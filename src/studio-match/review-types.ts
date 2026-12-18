@@ -13,7 +13,8 @@ export type Verdict = typeof verdicts[number];
  * One append-only review decision. `seq` starts at 1 and increases by one per record.
  * `evidenceDigest` is the `evidenceDigest(pair)` the reviewer saw. An undo names the
  * seq it retracts in `undoes`, repeats that decision's pair ID and digest, and may not
- * retract an undo or a decision that is already undone.
+ * retract an undo or a decision that is already undone: undo of an undo is refused
+ * (`invalid_undo`). There is no redo; to restore a retracted verdict, append a new decision.
  */
 export interface DecisionRecord {
   schema: typeof DECISION_SCHEMA;
@@ -28,15 +29,29 @@ export interface DecisionRecord {
   undoes: number | null;
 }
 
+/**
+ * Optional digests of what produced the evidence. Each supplied pin enters the evidence digest,
+ * so changing it makes earlier decisions stale even when band and probability are unchanged.
+ * Without pins, a recalibration that leaves band and probability equal is not detected.
+ */
+export interface EvidencePins {
+  model?: string;
+  profile?: string;
+  thresholds?: string;
+}
+
 /** One E1 candidate from the comparison of `sources[0]` (left) with `sources[1]` (right), with its E2 score and band. */
 export interface ReviewPair {
   candidate: Candidate;
   sources: readonly [string, string];
   score: PairScore;
   evidence: AlignmentEvidence;
+  pins?: EvidencePins;
 }
 
 export type ReviewStatus = "unreviewed" | "stale" | "accepted" | "rejected" | "distinguished" | "implied" | "conflict";
+/** Why an applied accept got its band: Verified needs E2 direct or approved-rule proof, otherwise Supported. */
+export type ReviewReason = "reviewed_with_proof" | "reviewed_without_proof";
 
 export interface ReviewedPair {
   pairId: string;
@@ -48,6 +63,8 @@ export interface ReviewedPair {
   /** Copy of the E2 evidence, never modified by review. */
   evidence: AlignmentEvidence;
   band: EvidenceBand | null;
+  /** Set on accepted pairs whose band review assigns; null otherwise (including blocked evidence). */
+  reviewReason: ReviewReason | null;
 }
 
 /** A source-qualified record: [source, id]. */
@@ -64,8 +81,20 @@ export interface StaleDecision {
   seq: number;
   pairId: string;
   decided: string;
-  /** Null when the pair is no longer a candidate. */
+  /** Null only in an `appendDecision` refusal for an unknown pair; replay reports those as orphaned. */
   current: string | null;
+}
+
+/**
+ * An effective decision whose pair ID is absent from the current candidates. Logs outlive
+ * candidate sets, so replay reports it instead of refusing. A typo and a pair that vanished
+ * after re-blocking are indistinguishable here; `appendDecision` refuses unknown pair IDs.
+ */
+export interface OrphanedDecision {
+  status: "orphaned";
+  seq: number;
+  pairId: string;
+  decided: string;
 }
 
 export interface ReviewedResult {
@@ -75,6 +104,7 @@ export interface ReviewedResult {
   aliases: Member[][];
   conflicts: ChainConflict[];
   stale: StaleDecision[];
+  orphaned: OrphanedDecision[];
 }
 
 export type ReviewRefusalReason = "invalid_pairs" | "duplicate_pair" | "invalid_decision" | "invalid_sequence"

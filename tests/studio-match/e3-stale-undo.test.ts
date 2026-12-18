@@ -7,15 +7,15 @@ const sha = (text: string) => createHash("sha256").update(text, "utf8").digest("
 const strip = ({ decisionDigest, ...rest }: { decisionDigest: string }) => rest;
 
 describe("E3 stale decisions and undo", () => {
-  it("reports a decision on changed or vanished evidence as stale and does not apply it", () => {
+  it("reports a decision on changed evidence as stale, a vanished pair as orphaned, and applies neither", () => {
     const before = chain(), now = chain({ band: "Tentative" });
     const old = evidenceDigest(before[0]!), current = evidenceDigest(now[0]!);
     expect(old).not.toBe(current);
     let log = decide([], before, "p-ab", "accept");
     log = [...log, record(2, "p-gone", "reject", "a".repeat(64))];
     const result = replayReview(now, log);
-    expect(result.stale).toEqual([{ seq: 1, pairId: "p-ab", decided: old, current },
-      { seq: 2, pairId: "p-gone", decided: "a".repeat(64), current: null }]);
+    expect(result.stale).toEqual([{ seq: 1, pairId: "p-ab", decided: old, current }]);
+    expect(result.orphaned).toEqual([{ status: "orphaned", seq: 2, pairId: "p-gone", decided: "a".repeat(64) }]);
     expect(result.pairs[0]).toMatchObject({ pairId: "p-ab", status: "stale", band: "Tentative", decision: 1 });
     expect(result.aliases).toEqual([]);
   });
@@ -51,7 +51,7 @@ describe("E3 stale decisions and undo", () => {
     log = decide(log, pairs, "p-ab", "undo", 2);
     const restored = replayReview(pairs, log);
     expect(strip(restored)).toEqual(strip(replayReview(pairs, accepted)));
-    expect(restored.pairs[0]).toMatchObject({ status: "accepted", band: "Verified", decision: 1 });
+    expect(restored.pairs[0]).toMatchObject({ status: "accepted", band: "Supported", decision: 1 });
     expect(strip(replayReview(pairs, decide(accepted, pairs, "p-ab", "undo", 1))))
       .toEqual(strip(replayReview(pairs, [])));
   });

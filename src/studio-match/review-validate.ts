@@ -7,6 +7,7 @@ import {
 
 const hex = /^[0-9a-f]{64}$/u;
 const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/u;
+const pinKeys = ["model", "profile", "thresholds"];
 const decisionKeys = ["evidenceDigest", "pairId", "reason", "reviewer", "schema", "seq", "time", "undoes", "verdict"];
 
 export function key(value: unknown): value is string {
@@ -29,15 +30,29 @@ function validatePair(pair: ReviewPair) {
   for (const value of Object.values(score.contributions ?? {})) requireReview(nullableNumber(value), "invalid_pairs");
   requireReview(record(evidence) && (evidence.band === null || grades.includes(evidence.band)), "invalid_pairs");
   requireReview(nullableNumber(evidence.probability) && key(evidence.reason), "invalid_pairs");
+  if (pair.pins === undefined) return;
+  requireReview(record(pair.pins), "invalid_pairs");
+  for (const [name, value] of Object.entries(pair.pins)) requireReview(pinKeys.includes(name) && key(value), "invalid_pairs");
 }
 
-/** Digest of exactly the evidence a reviewer sees for one pair. */
+/** True for a real calendar instant: the parsed date-time must round-trip (no Feb 30, no T24:00). */
+function realInstant(time: unknown): boolean {
+  if (typeof time !== "string" || !instant.test(time)) return false;
+  const parsed = Date.parse(time);
+  return !Number.isNaN(parsed) && new Date(parsed).toISOString().slice(0, 19) === time.slice(0, 19);
+}
+
+/**
+ * Digest of exactly the evidence a reviewer sees for one pair. Supplied pins are appended to
+ * the preimage; without pins (or with none set) the preimage and digest are unchanged.
+ */
 export function evidenceDigest(pair: ReviewPair): string {
   validatePair(pair);
   const { candidate: c, sources, score, evidence: e } = pair;
+  const pins = pair.pins === undefined || Object.keys(pair.pins).length === 0 ? [] : [{ ...pair.pins }];
   return digestOfPreimage([EVIDENCE_SCHEMA, c.pairId, c.kind, [...sources], c.left, c.right, [...c.reasons],
     score.rawScore, score.fallbackRank, score.contributions === null ? null : { ...score.contributions },
-    e.band, e.probability, e.reason]);
+    e.band, e.probability, e.reason, ...pins]);
 }
 
 /** Validates every pair before any result is built. Returns pairs and current digests by pair ID. */
@@ -59,8 +74,7 @@ function validateRecord(row: DecisionRecord, position: number, previous: Decisio
   requireReview(key(row.pairId) && hex.test(row.evidenceDigest), "invalid_decision");
   requireReview(key(row.reviewer) && key(row.reason), "invalid_decision");
   requireReview(row.seq === position + 1, "invalid_sequence");
-  requireReview(typeof row.time === "string" && instant.test(row.time)
-    && !Number.isNaN(Date.parse(row.time)), "invalid_decision");
+  requireReview(realInstant(row.time), "invalid_decision");
   requireReview(previous === undefined || Date.parse(previous.time) <= Date.parse(row.time), "invalid_sequence");
   requireReview((row.verdict === "undo") === (row.undoes !== null), "invalid_decision");
 }

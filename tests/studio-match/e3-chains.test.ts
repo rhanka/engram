@@ -17,7 +17,7 @@ describe("E3 conflicting chains", () => {
     expect(result.conflicts).toEqual([{ code: "conflicting_chain", members: [["X", "A"], ["Y", "B"], ["Z", "C"]],
       accepts: ["p-ab", "p-bc"], rejects: ["p-ac"] }]);
     expect(view(result)).toEqual({ "p-ab": ["conflict", "Tentative", 1], "p-bc": ["conflict", "Tentative", 2],
-      "p-ac": ["conflict", "Tentative", 4], "p-uv": ["accepted", "Verified", 3] });
+      "p-ac": ["conflict", "Unknown", 4], "p-uv": ["accepted", "Supported", 3] });
     expect(result.aliases).toEqual([[["X", "U"], ["Y", "V"]]]);
     expect(result.stale).toEqual([]);
   });
@@ -41,13 +41,13 @@ describe("E3 conflicting chains", () => {
     expect(result.conflicts).toEqual([{ code: "conflicting_chain", members: [["X", "A"], ["Y", "B"], ["Z", "C"]],
       accepts: ["p-ab", "p-bc"], rejects: ["p-ac"] }]);
     expect(view(result)["p-ab"]).toEqual(["conflict", null, 2]);
-    expect(view(result)["p-ac"]).toEqual(["conflict", "Tentative", 1]);
+    expect(view(result)["p-ac"]).toEqual(["conflict", "Unknown", 1]);
   });
 
   it("closes accepted equivalences transitively and implies the closing pair up to Supported", () => {
     const pairs = chain();
     const result = replayReview(pairs, decide(decide([], pairs, "p-ab", "accept"), pairs, "p-bc", "accept"));
-    expect(view(result)).toEqual({ "p-ab": ["accepted", "Verified", 1], "p-bc": ["accepted", "Verified", 2],
+    expect(view(result)).toEqual({ "p-ab": ["accepted", "Supported", 1], "p-bc": ["accepted", "Supported", 2],
       "p-ac": ["implied", "Supported", null], "p-uv": ["unreviewed", "Supported", null] });
     expect(result.aliases).toEqual([[["X", "A"], ["Y", "B"], ["Z", "C"]]]);
     expect(result.conflicts).toEqual([]);
@@ -67,7 +67,7 @@ describe("E3 conflicting chains", () => {
     const withReject = replayReview(links, decide(accepted, links, "l-3", "reject"));
     expect(withReject.conflicts).toEqual([]);
     expect(withReject.aliases).toEqual([]);
-    expect(view(withReject)).toEqual({ "l-1": ["accepted", "Verified", 1], "l-2": ["accepted", "Verified", 2],
+    expect(view(withReject)).toEqual({ "l-1": ["accepted", "Supported", 1], "l-2": ["accepted", "Supported", 2],
       "l-3": ["rejected", "Unknown", 3] });
   });
 
@@ -79,7 +79,7 @@ describe("E3 conflicting chains", () => {
       log = decide(log, pairs, "p-ac", "reject");
       const result = replayReview(pairs, log);
       expect(result.conflicts).toEqual([]);
-      expect(view(result)).toEqual({ "p-ab": ["accepted", "Unknown", 1], "p-bc": ["accepted", "Verified", 2],
+      expect(view(result)).toEqual({ "p-ab": ["accepted", "Unknown", 1], "p-bc": ["accepted", "Supported", 2],
         "p-ac": ["rejected", "Unknown", 3], "p-uv": ["unreviewed", "Supported", null] });
       expect(result.aliases).toEqual([[["Y", "B"], ["Z", "C"]]]);
     }
@@ -95,5 +95,21 @@ describe("E3 conflicting chains", () => {
     const result = view(replayReview(pairs, log));
     expect(result["p-ac"]).toEqual(["implied", "Unknown", null]);
     expect(result["p-uw"]).toEqual(["implied", "Verified", null]);
+  });
+});
+
+describe("E3 long chains", () => {
+  it("closes a long accepted chain unioned against its order with one rejection", () => {
+    const n = 400, id = (i: number) => `m${String(i).padStart(4, "0")}`;
+    const links = Array.from({ length: n - 1 }, (_, i) => pair(`c-${id(i)}`, [`S${i}`, id(i)], [`S${i + 1}`, id(i + 1)]));
+    const pairs = [...links, pair("c-close", ["S0", id(0)], [`S${n - 1}`, id(n - 1)])];
+    let log = [...links].reverse().reduce((acc, p) => decide(acc, pairs, p.candidate.pairId, "accept"), [] as never[]);
+    expect(replayReview(pairs, log).aliases).toHaveLength(1);
+    log = decide(log, pairs, "c-close", "reject");
+    const result = replayReview(pairs, log);
+    expect(result.conflicts).toHaveLength(1);
+    expect(result.conflicts[0]!.members).toHaveLength(n);
+    expect(result.conflicts[0]!.accepts).toHaveLength(n - 1);
+    expect(result.aliases).toEqual([]);
   });
 });

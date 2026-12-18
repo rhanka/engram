@@ -50,7 +50,7 @@ describe("E3 revalidation", () => {
   it("lets a reviewed band sit below its ceiling but never above it", () => {
     const { pairs, result } = reviewed();
     const lower = structuredClone(result);
-    lower.pairs[0]!.band = "Supported";
+    lower.pairs[0]!.band = "Tentative";
     expect(lower.pairs[0]!.status).toBe("accepted");
     expect(() => checkReviewed(lower, pairs)).not.toThrow();
   });
@@ -64,12 +64,12 @@ describe.skipIf(!togaf)(`E3 review replay gated on TOGAF profile 0.1.0${togaf ? 
   it("binds decisions to the pinned profile so a new profile pin makes them stale", () => {
     const manifest = JSON.parse(readFileSync(togafManifest, "utf8"));
     expect(manifest.profile).toBe("togaf@0.1.0");
-    // The comparison sources carry the profile pin, so the evidence digest covers it.
-    const pinned = (digest: string) => [pair("t-1", [`baseline|togaf@0.1.0|${digest}`, "app-1"],
-      [`target|togaf@0.1.0|${digest}`, "app-9"])];
+    // The profile pin enters the evidence digest preimage.
+    const pinned = (digest: string) => [pair("t-1", ["baseline", "app-1"], ["target", "app-9"],
+      { pins: { profile: `togaf@0.1.0|${digest}` } })];
     const now = pinned(manifest.bundleDigest), before = pinned("0".repeat(64));
     const log = decide([], before, "t-1", "accept");
     expect(replayReview(now, log).pairs[0]).toMatchObject({ status: "stale", band: "Tentative", decision: 1 });
-    expect(replayReview(before, log).pairs[0]).toMatchObject({ status: "accepted", band: "Verified" });
+    expect(replayReview(before, log).pairs[0]).toMatchObject({ status: "accepted", band: "Supported" });
   });
 });
