@@ -10,11 +10,17 @@ function leak(n) {
   if (ts.isIdentifier(n) && /^(Promise|subtle)$/.test(n.text) || ts.isAwaitExpression(n) && !ts.findAncestor(n, ts.isFunctionLike)) return "async";
   return ts.forEachChild(n, leak);
 }
+// A page realm has TextEncoder/TextDecoder (the XML reader decodes through one); the VM realm gets realm-local
+// twins over the host codec, so every Uint8Array the bundle sees is its own realm's. Probe-side source, not served.
+export const realmText = 'context.__enc = text => Array.from(new TextEncoder().encode(text));' +
+  'context.__dec = (bytes, label, options) => new TextDecoder(label, options).decode(Uint8Array.from(bytes));' +
+  'vm.runInContext("globalThis.TextEncoder = class { encode(text) { return new Uint8Array(__enc(String(text))) } };' +
+  'globalThis.TextDecoder = class { constructor(label, options) { this.a = [label, options] } decode(bytes) { return __dec(Array.from(bytes), ...this.a) } }", context);';
 // Only ESM linking and evaluation await. Clone JSON schemas inside their own realm.
 const probe = `
 import vm from "node:vm"; import fs from "node:fs"; import hash from "hash.js";
 const {served,tabs,modern}=JSON.parse(fs.readFileSync(0,"utf8")), context=vm.createContext();
-vm.runInContext("globalThis.structuredClone=x=>JSON.parse(JSON.stringify(x))",context);
+vm.runInContext("globalThis.structuredClone=x=>JSON.parse(JSON.stringify(x))",context); ${realmText}
 const mod=new vm.SourceTextModule(served,{context}); await mod.link(()=>{}); await mod.evaluate();
 const sync = value => { if (value?.then) process.exit(42); return value };
 const hashes = [], sha256Hex = text => { const hex = hash.sha256().update(text).digest("hex"); hashes.push(hex); return hex };
