@@ -1,8 +1,10 @@
-// engram.codec-port/0.1 — `importFile` for carrier-json (lot E3, r3 §2).
+// File codec dispatch and carrier-json extraction.
 // The file is read closed, its carrier verified, and the scene objects are
 // diffed against that carrier (P5). A tampered file never yields a partial
 // change list: it is refused or unverified with `changeList: null`.
 import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
+import { checkLimit } from "./bounds.js";
+import type { CodecPort } from "./port-surface.js";
 import { verifyCarrier } from "./carrier.js";
 import type { PivotCarrier } from "./carrier.js";
 import { CARRIER_JSON_FORMAT, CARRIER_JSON_ID } from "./carrier-json/codec.js";
@@ -74,31 +76,41 @@ export interface CarrierJsonImportInput {
   readonly state?: CodecState;
 }
 
-/** Imports one carrier-json file against the baseline its carrier carries. */
-export function importFile(input: CarrierJsonImportInput): ImportResult {
-  try {
-    // One read of the host's record: a field cannot differ between the check
-    // that refuses it and the call that consumes it.
-    const codec = input?.codec;
-    const bytes = input?.bytes;
-    const state = input?.state;
-    if (codec !== CARRIER_JSON_ID) {
-      return {
-        status: "refused", changeList: null,
-        diagnostics: [{ kind: "refused", code: "codec-unknown", message: `unknown codec: ${String(codec)}`, path: "codec" }],
-      };
+type Importer = CodecPort["importFile"];
+const typedArray = Object.getPrototypeOf(Uint8Array.prototype);
+const unreadable = (): ImportResult => ({
+  status: "refused", changeList: null,
+  diagnostics: [{ kind: "refused", code: "codec-read-malformed", message: "the file could not be read", path: "file" }],
+});
+const unknownCodec = ({ codec }: CarrierJsonImportInput): ImportResult => ({
+  status: "refused", changeList: null,
+  diagnostics: [{ kind: "refused", code: "codec-unknown", message: "unknown codec: " + String(codec), path: "codec" }],
+});
+
+export function makeImporter(readDeck: Importer): Importer {
+  return input => {
+    try {
+      const codec = input?.codec, bytes = input?.bytes, state = input?.state;
+      if (codec === "pptx") {
+        // Read the intrinsic brand and length even for Buffer subclasses with shadowed properties.
+        if (Reflect.get(typedArray, Symbol.toStringTag, bytes) !== "Uint8Array") return unreadable();
+        const bound = checkLimit("file.bytes", Reflect.get(typedArray, "byteLength", bytes));
+        if (bound.status !== "ok") return { ...bound, changeList: null };
+        return readDeck({ codec, bytes: new Uint8Array(bytes), state });
+      }
+      if (codec !== CARRIER_JSON_ID) return unknownCodec({ codec, bytes });
+      const read = extractCarrierJson(bytes, CARRIER_JSON_ID);
+      if (read.status !== "ok") return { status: read.status, changeList: null, diagnostics: read.diagnostics };
+      return diff({
+        codec: CARRIER_JSON_ID, observation: read.observation,
+        sections: [{ sectionId: read.sectionId, carrier: read.carrier }],
+        ...(state === undefined ? {} : { state }),
+      });
+    } catch {
+      return unreadable();
     }
-    const read = extractCarrierJson(bytes, CARRIER_JSON_ID);
-    if (read.status !== "ok") return { status: read.status, changeList: null, diagnostics: read.diagnostics };
-    return diff({
-      codec: CARRIER_JSON_ID, observation: read.observation,
-      sections: [{ sectionId: read.sectionId, carrier: read.carrier }],
-      ...(state === undefined ? {} : { state }),
-    });
-  } catch {
-    return {
-      status: "refused", changeList: null,
-      diagnostics: [{ kind: "refused", code: "codec-read-malformed", message: "the file could not be read", path: "file" }],
-    };
-  }
+  };
 }
+
+/** Internal carrier-json reader used to verify each written file. */
+export const importFile = makeImporter(unknownCodec);

@@ -24,6 +24,10 @@
       "types": "./dist/linked-node.d.ts",
       "import": "./dist/linked-node.js"
     },
+    "./codecs": {
+      "types": "./dist/codecs.d.ts",
+      "import": "./dist/codecs.js"
+    },
     "./llm-mesh": {
       "types": "./dist/llm-mesh.d.ts",
       "import": "./dist/llm-mesh.js"
