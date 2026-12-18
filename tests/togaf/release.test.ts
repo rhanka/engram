@@ -6,8 +6,8 @@ import * as bundles from "../../src/profile-bundle.js";
 import { LinkedRefusal } from "../../src/retrieval/linked/refusal.js";
 import { resolveTogafRelease } from "../../src/togaf/release.js";
 const nativeDigest = "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131";
-const manifestDigest = "e0d349e95de778c17a569376caf2d3784053836f6eacb4a2017184bc9c5510b1";
-const bundleDigest = "72b2f909015742a3731541d237ec99b9c25ae557988e7034f2f04b68ea58894d";
+const manifestDigest = "d59f8cdac7ea1c1e182c64bfa62f0a991c5ac3956cb6e820b0d916b4ac71a40c";
+const bundleDigest = "a5c646fcc20f3ef93211c858df65107824382cd52ab92694c7d4d6f8e356d010";
 const nativeBundleDigest = "2e437a5b2e4f566859d0789e78fcd3ede9192315b95804cd70dbe91127f38c5f";
 const pins = { nativeDigest, manifestDigest, bundleDigest }, bad = "0".repeat(64);
 const claim = { namespace: "engram", ref: "togaf@0.1.0", digest: nativeDigest };
@@ -56,6 +56,18 @@ it("resolves the delivered immutable pin without a base", () => {
   expect(result).toMatchObject({ pins, nativeBundleDigest, profile: { profile_hash: nativeDigest },
     semantics: { policy: { guidancePolicy: "prefer-same-level" } }, discovery: { schema: "studio.discovery-profile/1" } });
   expect(Object.isFrozen(result.semantics.policy)).toBe(true);
+});
+it.each([null, {}])("refuses non-iterable registrations %j", registrations => {
+  refused([trust(), claim, registrations as never], "invalid-profile");
+});
+it("refuses a symlink to the genuine manifest and a directory in its place", () => {
+  const path = dir + "manifest.json";
+  rmSync(path);
+  symlinkSync(process.cwd() + "/" + source + "manifest.json", path);
+  invalid();
+  rmSync(path);
+  mkdirSync(path);
+  invalid();
 });
 it("keeps native claim and registration refusals", () => {
   for (const version of ["0.01.0", "0.1.0-beta", "^0.1.0", "1.0.0", "0.1.9007199254740992", "latest"])

@@ -34,6 +34,9 @@ Level describes reuse. It says nothing about maturity. The grid needs no
 extra nodes. Each ABB has one `abbAt` edge and each SBB has one `sbbAt`
 edge to the Plateau named by its `plateauId`.
 
+Version 0.1.0 never exports ABB/SBB labels. The 0.2.0 exchange and lift
+work will add opt-in label export.
+
 ## Link reviews
 
 | State | Source | Predicate | Target | Status | Confidence | Score |
@@ -46,6 +49,10 @@ The contract influenced the choice of module. That decision alone cannot
 show that the module implements the contract. Record each direction separately.
 A solution can realize several contracts across levels and domains.
 
+Check reuse levels only on active `guides` links (candidate, validated or
+reference). Rejected and superseded links trigger neither the cross-level
+warning nor the inversion error.
+
 Prefer guidance at the same reuse level, as in `a1 guides s1`. The default
 `policy.guidancePolicy` in [semantics.json](../profiles/togaf/0.1.0/semantics.json)
 is `"prefer-same-level"`. A more specific ABB can also guide the choice of
@@ -53,7 +60,7 @@ a more general SBB. For example, an Industry contract might lead a team to
 reuse a Common Systems module. Review the `togaf-guidance-cross-level`
 warning on that link. On its own it leaves `ok: true`.
 
-A more general ABB guiding a more specific SBB always fails with
+An active link from a more general ABB to a more specific SBB fails with
 `togaf-level-inversion`. For strict validation, set the release policy to
 `"same-level-only"` to refuse both directions across levels with that code.
 The release bundle digest pins the policy for every read of the snapshot.

@@ -22,6 +22,25 @@ function fails(result: ReturnType<typeof diagnose>, ...diagnostics: Diagnostic[]
   expect(result.report).toStrictEqual({ ok: false, diagnostics });
 }
 
+const shape = (path: string) => ({ severity: "error", code: "togaf-shape-invalid", path, subjectRef: path } as const);
+it.each([
+  [null, [shape("data")]],
+  [{ nodes: null }, [shape("edges"), shape("nodes")]],
+  [{ edges: undefined }, [shape("edges"), shape("nodes")]],
+  [{ nodes: null, edges: [] }, [shape("nodes")]],
+  [{ nodes: [], edges: undefined }, [shape("edges")]],
+] as const)("refuses malformed extraction containers %j", (data, diagnostics) => {
+  const result = validate(data as never);
+  fails(result, ...diagnostics);
+  expect(result.native.valid).toBe(false);
+});
+it("refuses a non-array bindings container", () => {
+  fails(validate(sample(), null as never), shape("bindings"));
+});
+it("identifies a null binding by position", () => {
+  fails(validate(sample(), [null as never]), error("bindings", 0, "togaf-shape-invalid"));
+});
+
 it("warns only on the isolated baseline, and a candidate clears only its own plateau", () => {
   const d = sample();
   expect(validate(d).native).toMatchObject({ valid: true, issues: [] });

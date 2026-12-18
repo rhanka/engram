@@ -24,6 +24,10 @@ export function issue(path: "pack" | "nodes" | "edges" | "bindings", index: numb
   };
 }
 
+export function invalidContainer(path: "data" | "nodes" | "edges" | "bindings" | "comparison"): Diagnostic {
+  return { severity: "error", code: "togaf-shape-invalid", path, subjectRef: path };
+}
+
 export class TogafRefusal extends LinkedRefusal {
   constructor(readonly diagnostics: readonly Diagnostic[]) { super("invalid_input"); }
 }

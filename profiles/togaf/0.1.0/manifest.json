@@ -9,7 +9,7 @@
   },
   "bundleFormat": "engram.profile-bundle/0.1.0",
   "nativeBundleDigest": "2e437a5b2e4f566859d0789e78fcd3ede9192315b95804cd70dbe91127f38c5f",
-  "bundleDigest": "72b2f909015742a3731541d237ec99b9c25ae557988e7034f2f04b68ea58894d",
+  "bundleDigest": "a5c646fcc20f3ef93211c858df65107824382cd52ab92694c7d4d6f8e356d010",
   "files": [
     {
       "path": "profile.yaml",
@@ -29,7 +29,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "efefb643ec3da6acb198fbf1ea2c50e10e51d9d2788d7b833fc0637f6ece1d04"
+      "sha256": "0e1168e16fbb654752ee0a00a62671b4b2d84432fce6c8eab91278959d4a5c40"
     }
   ]
 }

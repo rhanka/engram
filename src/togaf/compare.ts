@@ -1,7 +1,7 @@
 import type { GraphNode } from "../types.js";
 import { authoredGaps, reviewedSnapshot, type Gap, type Snapshot } from "./decisions.js";
 import { ReviewRefusal } from "./annotations.js";
-import { diagnose } from "./diagnostics.js";
+import { invalidContainer, diagnose } from "./diagnostics.js";
 import { realizationCoverage } from "./evidence.js";
 import { checkGaps, differences, identity, indexSnapshot, type Index } from "./gap-rules.js";
 import { createTogafValidator, type TogafBundle } from "./rows.js";
@@ -65,12 +65,15 @@ function ledger(index: Index, gaps: Gap[], query: Comparison) {
 export function createTogafComparison(bundle: TogafBundle) {
   const validate = createTogafValidator(bundle);
   return (snapshot: Snapshot, query: Comparison) => {
+    const raw = snapshot?.data;
+    if (!Array.isArray(raw?.nodes) || !Array.isArray(raw?.edges))
+      return { ...validate(raw, snapshot?.bindings), ledger: undefined };
     let reviewed: ReturnType<typeof reviewedSnapshot>;
     try {
       reviewed = reviewedSnapshot(snapshot);
     } catch (error) {
       // Bad IDs can invalidate the evidence projection itself. Recover native orders 2–3 first.
-      const { report, native } = validate(snapshot.data, snapshot.bindings);
+      const { report, native } = validate(raw, snapshot.bindings);
       const early = report.diagnostics.filter(d => d.code === "togaf-shape-invalid" || d.code === "togaf-identity-invalid");
       if (early.length) return { ...diagnose(early), native, ledger: undefined };
       if (!(error instanceof ReviewRefusal)) throw error;
@@ -81,6 +84,8 @@ export function createTogafComparison(bundle: TogafBundle) {
     const findings = report.diagnostics.slice();
     const index = indexSnapshot(data, review);
     const gaps = checkGaps(data, index, findings);
+    if (!query || typeof query !== "object" || Array.isArray(query))
+      return { ...diagnose([...findings, invalidContainer("comparison")]), native, ledger: undefined };
     const { baselineId, targetId } = query;
     const validStates = [baselineId, targetId].every(id => index.nodes.get(id)?.node_type === "Plateau");
     if (!validStates || baselineId === targetId) {
