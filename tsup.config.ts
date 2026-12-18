@@ -148,6 +148,7 @@ const sheetEntry = { "sheet-ontology": "src/sheet-ontology/index.ts" };
 const sheetBrowserEntry = { "sheet-ontology-browser": "src/sheet-ontology-browser.ts" };
 const esmSharedEntries = {
   ...sharedEntries,
+  codecs: "src/diagram-pivot/codecs.ts",
   linked: "src/linked.ts",
   "linked-node": "src/linked-node.ts",
   ...corpusEntry,
