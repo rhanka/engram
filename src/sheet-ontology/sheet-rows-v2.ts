@@ -20,6 +20,13 @@ export class SheetV2Refusal extends LinkedRefusal {
   readonly ok = false; declare readonly code: "invalid_input";
   constructor(readonly reason: Reason, readonly tab: string, readonly subjectRef = "", readonly row = 0) { super("invalid_input"); }
 }
+// A host can throw a LinkedRefusal without sheet coordinates or an explicit ok flag.
+export type CaughtRefusal = LinkedRefusal & {
+  readonly ok?: false; readonly reason?: string; readonly tab?: string; readonly subjectRef?: string; readonly row?: number;
+};
+export function caughtRefusal(error: unknown): CaughtRefusal {
+  return error instanceof LinkedRefusal ? error : new SheetV2Refusal("invalid-sheet-import-v2", "");
+}
 const native: ResolvedMetamodel[] = pins.map(pin => ({
   ...pin, pin, nativeStatus: pin.lifecycle === "draft" ? "native-draft" : "native-superseded", mapping: [], sheetColumns: [], baseRef: null,
   projection: { ...NATIVE_DECLARATIONS[pin.profileId], profile: pin.profileId } as DiagramProfileProjection,
