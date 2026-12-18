@@ -174,7 +174,8 @@ describe("L0 writer inventory", () => {
     const sites = applyAllowlist([...inventoryTree(), ...scripts], allowances);
     expect(sites.length).toBeGreaterThan(150);
     expect(sites.filter(s => !s.reason).map(s => `${s.file}:${s.line} ${s.owner} ${s.kind}`)).toEqual([]);
-  });
+  // Parses the whole source tree: ~15 s locally, past the 30 s default on loaded CI runners.
+  }, 120_000);
 });
 
 const skills = skillDocuments.map(readSkill);
