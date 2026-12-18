@@ -44,7 +44,7 @@ it("pins yaml 2.9.0 and lists fx-01..09 with raw-byte hashes", () => {
   expect(files.includes("index.ts") && hit("node-crypto.ts")).toBe(true);
 });
 it("re-exports the merged public API of every S1-S8b module", () => {
-  const fns = ["canonicalJsonBytes", "parseYamlCell", "stringifyYamlCell", "splitCellParts", "joinCellParts", "deriveMajor", "expandMatrixEncoding",
+  const fns = ["validateSheetTabsV2", "importSheetTabsV2", "exportSheetTabsV2", "exportBaselineTab", "canonicalJsonBytes", "parseYamlCell", "stringifyYamlCell", "splitCellParts", "joinCellParts", "deriveMajor", "expandMatrixEncoding",
     "parseMetamodelRows", "classifyMetamodelRow", "createMetamodelResolver", "exportMetamodelRows", "buildNativeMetamodelRows", "diffMetamodelCore",
     "diffMetamodelAgainstNative", "decodeAttributes", "encodeAttributes", "decodeEndpoints", "encodeEndpoints", "exportDiagramToSheetRows",
     "importSheetRowsToDiagram", "stringifyHostRows", "isDiagramTab", "validateWorkbookTabs", "importSharedSemanticTab", "flattenSharedSemanticTab",

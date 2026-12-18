@@ -3,7 +3,7 @@
 // base32 text of the SHA-256 of the RFC 8785 text of a tuple. Internal to the
 // port: `keys` publishes the tuples, this module the encoding, so the one
 // derivation is written once and every prefix (`k1`, `op1`, `ik1`) reads it.
-import { digestOfPreimage } from "../ontology-guardian/canonical.js";
+import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
 import type { Refused } from "./port.js";
 import { invalid, refuse } from "./check-internal.js";
 
@@ -29,8 +29,8 @@ function encodeBase32(bytes: Uint8Array): string {
 }
 
 /** The SHA-256 of the RFC 8785 preimage, as bytes, from the shared digester. */
-function digestBytes(preimage: readonly unknown[]): Uint8Array {
-  const hex = digestOfPreimage(preimage);
+function digestBytes(hex: string): Uint8Array {
+  if (typeof hex !== "string" || !/^[a-f0-9]{64}$/.test(hex)) throw new Error("invalid SHA-256");
   const bytes = new Uint8Array(hex.length / 2);
   for (let index = 0; index < bytes.length; index += 1) {
     bytes[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16);
@@ -39,10 +39,16 @@ function digestBytes(preimage: readonly unknown[]): Uint8Array {
 }
 
 /** `prefix` + 26 base32 characters of the digest of the RFC 8785 preimage. */
-export function deriveKey(prefix: string, preimage: readonly unknown[]): Keyed | Refused {
+export function deriveKey(prefix: string, preimage: readonly unknown[], hash?: (text: string) => string): Keyed | Refused {
   try {
-    return { status: "ok", key: `${prefix}${encodeBase32(digestBytes(preimage)).slice(0, 26)}` };
+    const hex = hash === undefined ? digestOfPreimage(preimage) : hash(canonicalBytes(preimage));
+    return { status: "ok", key: `${prefix}${encodeBase32(digestBytes(hex)).slice(0, 26)}` };
   } catch {
     return refuse([invalid("", "the preimage is not a well-formed RFC 8785 value")]);
   }
+}
+
+/** Shared tuple for already checked addresses. Browser Sheet callers supply their synchronous host port. */
+export function deriveOccurrenceKey(viewId: string, recordRef: string, rank: number, hash?: (text: string) => string) {
+  return deriveKey("k1", [viewId, recordRef, rank], hash);
 }

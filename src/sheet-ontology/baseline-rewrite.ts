@@ -34,7 +34,7 @@ export function rewriteBaselineMarker(rows: readonly (readonly string[])[], opti
   if (typeof format !== "string") return stop(mk("sheet-meta-field-invalid", "engram.diagram", "the marker carries no scalar `format` (§1.2)", markerRow));
   if (format === BASELINE_CANONICAL_FORMAT) return { ok: true, rows: out, diagnostics: [] };
   const admission = admitSheetFormat(format);
-  if (!admission.ok) return stop(mk("sheet-format-unsupported", format, `only the open baseline spelling rewrites; ${format} is closed or unknown (#3)`, markerRow));
+  if (!admission.ok || admission.canonical !== SHEET_FORMAT_BASELINE) return stop(mk("sheet-format-unsupported", format, `only the open baseline spelling rewrites; ${format} is closed or unknown (#3)`, markerRow));
   // §1.2: the value seat is spliced in place (quotes kept), never re-emitted, so no other scalar can move.
   const node = parseDocument(text).get("format", true) as { readonly range?: readonly [number, number, number] } | undefined;
   if (node?.range === undefined) return stop(mk("sheet-meta-field-invalid", format, "the marker's `format` scalar has no source range (§1.2)", markerRow));
