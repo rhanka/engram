@@ -139,7 +139,11 @@ export function checkKeys(rows: readonly DecodedRow[], mk: Mk): readonly SheetDi
 
 /** §3.4 #8: the frozen tab limit, refused before per-row work. */
 export function checkLimits(count: number, options: { readonly maxRows?: number } | undefined, mk: Mk): readonly SheetDiagnostic[] {
-  const max = Number.isFinite(options?.maxRows) ? Math.min(options!.maxRows!, MAX_ROWS_PER_TAB) : MAX_ROWS_PER_TAB;
+  const { maxRows = MAX_ROWS_PER_TAB } = options ?? {};
+  if (!Number.isInteger(maxRows) || maxRows < 0) {
+    return [mk("sheet-cell-limit-exceeded", "", "maxRows must be a non-negative integer", "", 1)];
+  }
+  const max = Math.min(maxRows, MAX_ROWS_PER_TAB);
   return count > max ? [mk("sheet-cell-limit-exceeded", "", `tab holds ${count} rows, max ${max}`, "", 1)] : [];
 }
 

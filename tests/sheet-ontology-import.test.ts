@@ -176,6 +176,7 @@ describe("S7a §1.1/§1.5 stage 2 — `part` grouping without adjacency", () => 
     // M-4(2): `part = "2"` sits ABOVE `part = "1"`, so a sheet-order join would restore the wrong bytes.
     const res = run([sheet("entity", "entity:a", SPLIT_2, "2"), sheet("entity", "entity:b", "type: store\nattributes:\n  name: B"), sheet("entity", "entity:a", SPLIT_1, "1")]);
     expect(res.ok, JSON.stringify(res).slice(0, 400)).toBe(true);
+    if (!res.ok) throw new Error("expected the non-adjacent parts to assemble");
     expect(Object.keys(res.bundle.document.entities), "B=" + JSON.stringify(res.bundle.document.entities)).toEqual(["entity:a", "entity:b"]);
     expect(res.bundle.document.entities["entity:a"]!.attributes["name"]).toEqual({ kind: "text", value: WORKED_LONG });
   });
@@ -856,6 +857,13 @@ describe("S7a round-3 B-15/B-16 + M-6..M-13/B-7 — continuation claims, RFC 690
     const def = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("meta", "typedef:__proto__", "profile: mini@1\nbaseType: node\nattributes:\n  - name: name\n    kind: text\n    required: true")], resolverOf(resolved()));
     expect(def.ok, JSON.stringify(def).slice(0, 400)).toBe(true);
     if (def.ok) expect(Object.hasOwn(def.bundle.document.typeDefinitions, "__proto__")).toBe(true);
+  });
+  it.each([-1, NaN, Infinity, -Infinity, 1.5])("refuses an invalid maxRows of %s before decoding rows", maxRows => {
+    const result = importSheetRowsToDiagram([HEAD, MARK_ROW()], resolverOf(resolved()), { maxRows });
+    expect(result).toMatchObject({ ok: false, bundle: null, diagnostics: [{ code: "sheet-cell-limit-exceeded", row: 1 }] });
+  });
+  it("accepts exactly maxRows data rows without counting the header", () => {
+    expect(importSheetRowsToDiagram([HEAD, MARK_ROW()], resolverOf(resolved()), { maxRows: 1 }).ok).toBe(true);
   });
   it("M-13: `options.maxParts: NaN` never defeats the frozen parts ceiling", () => {
     const parts = Array.from({ length: 1001 }, (_, i) => sheet("entity", "entity:a", i === 0 ? "type: node\nattributes:\n  name: |-\n    l1" : `    l${i + 1}`, String(i + 1)));
