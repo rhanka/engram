@@ -12,9 +12,34 @@ function add(blocks: Blocks, left: string, right: string, reason: Reason) {
   blocks.set(left, targets);
 }
 
-export function native(a: readonly RecordKey[], b: readonly RecordKey[], pairs: Blocks) {
+export class PairBudget {
+  private remaining: number;
+  constructor(readonly result: BlockingResult) {
+    this.remaining = result.limits.pairBudget;
+  }
+
+  admit(size: number, cap?: "term_limit" | "token_limit" | "hub_limit") {
+    if (!cap && size <= this.remaining) {
+      this.remaining -= size;
+      return true;
+    }
+    this.result.skipped[cap ?? "budget_limit"]++;
+    this.result.skipped.pairs += size;
+    return false;
+  }
+}
+
+function* ordered(pairs: Blocks) {
+  for (const x of [...pairs.keys()].sort()) {
+    const targets = pairs.get(x)!;
+    for (const y of [...targets.keys()].sort()) yield [x, y, targets.get(y)!] as const;
+  }
+}
+
+export function native(a: readonly RecordKey[], b: readonly RecordKey[], pairs: Blocks, budget: PairBudget) {
   const keys = new Set(b.filter(r => !r.ownerKey).map(r => r.id));
-  for (const x of a) if (!x.ownerKey && keys.has(x.id)) add(pairs, x.id, x.id, "native");
+  const shared = a.filter(r => !r.ownerKey && keys.has(r.id)).map(r => r.id).sort();
+  for (const id of shared) if (budget.admit(1)) add(pairs, id, id, "native");
 }
 
 function insert<T>(map: Map<string, Set<T>>, key: string, row: T) {
@@ -46,16 +71,15 @@ function lexical(side: Inventory, result: BlockingResult) {
   return { term, token, classes };
 }
 
-export function entities(a: Inventory, b: Inventory, pairs: Blocks, result: BlockingResult, neighbours: boolean) {
+export function entities(a: Inventory, b: Inventory, pairs: Blocks, budget: PairBudget, neighbours: boolean) {
+  const { result } = budget;
   const left = lexical(a, result), right = lexical(b, result);
   for (const reason of ["term", "token"] as const) {
-    for (const [key, xs] of left[reason]) {
-      const ys = right[reason].get(key);
-      if (!ys) continue;
-      if (reason === "token" && xs.size + ys.size > result.limits.tokenMax) {
-        result.skipped.token_limit++;
-        continue;
-      }
+    const max = reason === "term" ? result.limits.termMax : result.limits.tokenMax;
+    const cap = reason === "term" ? "term_limit" : "token_limit";
+    for (const key of [...left[reason].keys()].sort()) {
+      const xs = left[reason].get(key)!, ys = right[reason].get(key);
+      if (!ys || !budget.admit(xs.size * ys.size, xs.size + ys.size > max ? cap : undefined)) continue;
       for (const x of xs) for (const y of ys) add(pairs, x, y, reason);
     }
   }
@@ -63,14 +87,12 @@ export function entities(a: Inventory, b: Inventory, pairs: Blocks, result: Bloc
   const l = buildStructuralIndex(a.links).neighbours, r = buildStructuralIndex(b.links).neighbours;
   // Freeze the seed set. A proposed neighbour must never become its own support.
   const extra: Blocks = new Map();
-  for (const [x, targets] of pairs) for (const [y, reasons] of targets) {
+  for (const [x, y, reasons] of ordered(pairs)) {
     if (!reasons.has("native") && !reasons.has("term")) continue;
     const xs = l.get(x), ys = r.get(y);
     if (!xs || !ys) continue;
-    if (Math.max(xs.size, ys.size) > result.limits.hubMax) {
-      result.skipped.hub_limit++;
-      continue;
-    }
+    const hub = Math.max(xs.size, ys.size) > result.limits.hubMax;
+    if (!budget.admit(xs.size * ys.size, hub ? "hub_limit" : undefined)) continue;
     for (const u of xs) for (const v of ys) {
       if (left.classes.has(u) && left.classes.get(u) === right.classes.get(v)) add(extra, u, v, "neighbour");
     }
@@ -78,20 +100,25 @@ export function entities(a: Inventory, b: Inventory, pairs: Blocks, result: Bloc
   for (const [u, vs] of extra) for (const v of vs.keys()) add(pairs, u, v, "neighbour");
 }
 
-export function links(a: Inventory, b: Inventory, matches: Blocks, pairs: Blocks, result: BlockingResult) {
-  const index = new Map<string, Set<Link>>();
-  for (const y of b.links) {
-    const predicate = mapped(y, b.predicates);
+function outgoing(side: Inventory, result: BlockingResult) {
+  const index = new Map<string, Set<{ link: Link; predicate: string }>>();
+  for (const link of side.links) {
+    const predicate = mapped(link, side.predicates);
     if (!predicate) { result.skipped.missing_predicate++; continue; }
-    insert(index, JSON.stringify([predicate, y.source_id]), y);
+    insert(index, link.source_id, { link, predicate });
   }
-  for (const x of a.links) {
-    const predicate = mapped(x, a.predicates);
-    if (!predicate) { result.skipped.missing_predicate++; continue; }
-    const targets = matches.get(x.target_id);
-    for (const source of matches.get(x.source_id)?.keys() ?? []) {
-      for (const y of index.get(JSON.stringify([predicate, source])) ?? []) {
-        if (targets?.has(y.target_id)) add(pairs, x.id, y.id, "endpoints");
+  return index;
+}
+
+export function links(a: Inventory, b: Inventory, matches: Blocks, pairs: Blocks, budget: PairBudget) {
+  const left = outgoing(a, budget.result), right = outgoing(b, budget.result);
+  if (!left.size || !right.size) return;
+  for (const [source, peer] of ordered(matches)) {
+    const xs = left.get(source), ys = right.get(peer);
+    if (!xs || !ys || !budget.admit(xs.size * ys.size)) continue;
+    for (const x of xs) for (const y of ys) {
+      if (x.predicate === y.predicate && matches.get(x.link.target_id)?.has(y.link.target_id)) {
+        add(pairs, x.link.id, y.link.id, "endpoints");
       }
     }
   }
