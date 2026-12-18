@@ -61,7 +61,10 @@ export interface BlockingResult {
     token_limit: number;
     hub_limit: number;
     budget_limit: number;
-    /** Sum of skipped block products, including overlaps and before predicate or class filters. */
+    /**
+     * Sum of skipped block products, including overlaps and before predicate or class filters.
+     * Link candidates of skipped entity blocks are never generated and are excluded from this count.
+     */
     pairs: number;
   };
 }
