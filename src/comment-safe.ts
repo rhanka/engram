@@ -10,3 +10,8 @@
 export function fwdSlash(): string {
   return String.fromCharCode(0x2f);
 }
+
+/** An `http:` URI whose two slashes come from `fwdSlash()`: `httpUri("www.w3.org/2000/xmlns/")`. */
+export function httpUri(rest: string): string {
+  return "http:" + fwdSlash() + fwdSlash() + rest;
+}

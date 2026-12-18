@@ -1,6 +1,3 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
 import { assert, expect, it, vi } from "vitest";
 import { LinkedRefusal } from "../src/retrieval/linked/refusal.js";
 import { checkSheetBrowser, stripHost } from "../scripts/check-sheet-browser.mjs";
@@ -8,19 +5,7 @@ import fx from "./fixtures/sheet-ontology/fx-01-generic-minimal.json";
 
 import { diFixture } from "./helpers/sheet-v2-di.js";
 import { multi, change as alter, format } from "./helpers/sheet-v2.js";
-// Resolve the actual import condition inside a fresh offline pack, never the source twin.
-function packedBrowser(path = "dist/sheet-ontology-browser.js") {
-  if (!existsSync(path)) throw new Error("build dist first: " + path);
-  mkdirSync(".tmp", { recursive: true });
-  const dir = mkdtempSync(".tmp/h4-");
-  try {
-    const file = execFileSync("npm", ["pack", "--offline", "--ignore-scripts", "--silent", "--pack-destination", dir], { encoding: "utf8" }).trim();
-    const read = (path: string) => execFileSync("tar", ["-xOzf", join(dir, file), "package/" + path]);
-    const entry = JSON.parse(read("package.json").toString()).exports["./sheet-ontology/browser"];
-    expect(entry.import).toBe("./dist/sheet-ontology-browser.js");
-    return read(entry.import.slice(2));
-  } finally { rmSync(dir, { recursive: true }); expect(existsSync(dir)).toBe(false); }
-}
+import { packedBrowser } from "./helpers/packed-browser.js";
 it("explains a missing bundle", () => expect(() => packedBrowser("dist/absent.js")).toThrow("build dist first: dist/absent.js"));
 const tab = fx.tabs[0]!, digest = "cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283";
 const host = { dialog: vi.fn(), insertSheet: vi.fn() };

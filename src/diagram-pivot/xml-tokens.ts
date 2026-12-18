@@ -2,6 +2,7 @@
 // public entry. It enforces the lexical rules and the token budget; readXml adds
 // depth, element count, namespace validity and expanded-attribute uniqueness.
 import { checkLimit, forbiddenRefusal } from "./bounds.js";
+import { hyphenPair } from "./xml-literals.js";
 import type { CheckResult } from "./port-check.js";
 import { MAX_XML_ADVISORIES } from "./xml-advisory.js";
 import type { XmlAdvisory } from "./xml-advisory.js";
@@ -10,6 +11,8 @@ import { decodeXmlValue, normalizeXmlLines } from "./xml-entities.js";
 import { malformed, malformedXml, XML_SPACE, XmlFailure, xmlLimit } from "./xml-limits.js";
 import { XmlCursor } from "./xml-tags.js";
 import type { XmlTag } from "./xml-tags.js";
+/** H3: built by a call so the served browser bundle holds neither comment delimiter as text (xml-literals.ts). */
+const COMMENT_OPEN = "<!" + hyphenPair(), COMMENT_CLOSE = hyphenPair() + ">";
 
 export type XmlToken = XmlTag
   | { readonly kind: "text"; readonly value: string; readonly whitespace: boolean; readonly sourceBytes: number }
@@ -46,9 +49,9 @@ function processingInstruction(cursor: XmlCursor): XmlToken {
 
 function markup(cursor: XmlCursor): XmlToken {
   const { source } = cursor;
-  if (cursor.take("<!--")) {
+  if (cursor.take(COMMENT_OPEN)) {
     const end = source.indexOf("--", cursor.at);
-    if (end < 0 || !source.startsWith("-->", end)) return malformed("invalid XML comment");
+    if (end < 0 || !source.startsWith(COMMENT_CLOSE, end)) return malformed("invalid XML comment");
     cursor.at = end + 3;
     return { kind: "comment" };
   }

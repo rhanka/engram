@@ -10,6 +10,7 @@ import {
   type LowerToSemanticXmlResult,
   type LoweringDiagnostic,
 } from "./lower-tables.js";
+import { XSI_XML_NAMESPACE } from "./nx.js";
 import { getTreeIndex, resolveNodeType } from "./tree-index.js";
 import { validateBpmnTree } from "./tree-normal-form.js";
 import { isContainmentSlot } from "./tree-types.js";
@@ -101,7 +102,7 @@ export function lowerToSemanticXml(
 
     if (depth === 0) {
       const nsAttrs = [`xmlns:${index.prefix}="${escapeXmlAttr(tables.nsUri)}"`];
-      if (usesXsi) nsAttrs.push('xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"');
+      if (usesXsi) nsAttrs.push(`xmlns:xsi="${XSI_XML_NAMESPACE}"`);
       attrs.unshift(...nsAttrs);
     }
     const pad = inline ? "" : "  ".repeat(depth);

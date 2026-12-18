@@ -14,7 +14,7 @@ import { BpmnLoweringError } from "./lower-tables.js"; import { lowerToSemanticX
 import { readBpmnXml, type BpmnXmlRefusalCode } from "./xml-read.js";
 type Reason = BpmnXmlRefusalCode | NativePinRefusalCode | SheetDiagnosticCode | SheetImportV2Refusal | "noncanonical-tree" | "noncanonical-document" | "invalid-document";
 export class SemanticSheetRefusal extends LinkedRefusal { readonly ok = false; constructor(readonly reason: Reason) { super("invalid_input"); } }
-type Options = SheetImportV2Options & { readonly maxRows?: number };
+export type SemanticSheetOptions = SheetImportV2Options & { readonly maxRows?: number }; type Options = SemanticSheetOptions;
 const mk: Mk = (code, subjectRef, message, path = "", row = 2) => ({ origin: "engram", severity: "error", code, nativeCode: code, subjectRef, message, path, row });
 export function importSemanticSheet(bytes: Uint8Array, options: Options): { ok: true; bundle: SheetImportV2Bundle; rows: string[][] } | SemanticSheetRefusal {
   try {

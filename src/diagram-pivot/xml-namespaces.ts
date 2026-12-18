@@ -1,9 +1,10 @@
 import type { XmlNameTable } from "./xml-intern.js";
+import { httpUri } from "./xml-literals.js";
 import { malformed } from "./xml-limits.js";
 import type { XmlRawAttribute } from "./xml-tags.js";
 
-const XML = "http://www.w3.org/XML/1998/namespace";
-const XMLNS = "http://www.w3.org/2000/xmlns/";
+const XML = httpUri("www.w3.org/XML/1998/namespace");
+const XMLNS = httpUri("www.w3.org/2000/xmlns/");
 
 export interface XmlAttribute extends XmlRawAttribute {
   readonly namespaceURI: string | null;
