@@ -123,7 +123,7 @@ it("allows ordinary labels and fields while filtering anchored host paths on loc
     expect(out.label).toBe(textValue);
     expect(out.fields.tier).toBe(textValue);
   }
-  for (const locator of ["Input / Output", "a/home/u/x", "AB/12"]) {
+  for (const locator of ["Input / Output", "a/home/u/x", "AB/12", "https://example.org/a"]) {
     const built = buildOfflineArchive({
       ...input,
       ontology: { ...ontology, links: [{ ...rel!, evidence: [{ ...evidence!, locator }] }] },
@@ -133,6 +133,8 @@ it("allows ordinary labels and fields while filtering anchored host paths on loc
   for (const locator of [
     "/etc/private", "A (/etc/passwd)", "A (/x)", "~/secret", "../../etc/x", "./local",
     "see C:/x", "C:\\secret", "\\\\host\\share", "file:///private",
+    "see:/etc/passwd", "[/etc/x]", "a;/etc/x", "x|/etc/x", "docs\\..\\..\\x",
+    "a,/etc/x", "{/etc/x}", "<~/x>", "]/etc/x", "}/etc/x", ">/etc/x",
   ]) {
     invalid(() => buildOfflineArchive({
       ...input, ontology: { ...ontology, links: [{ ...rel!, evidence: [{ ...evidence!, locator }] }] },
