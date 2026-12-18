@@ -107,10 +107,10 @@ export function script(bytes: Uint8Array) {
   return editDiagrams(bytes, slideId("A"), slideId("B"), 81920, style.theme);
 }
 
-export function editDiagrams(bytes: Uint8Array, a: number, b: number, dx: number, theme: typeof style.theme) {
+export function editDiagrams(bytes: Uint8Array, a: number, b: number, dx: number, theme: typeof style.theme, prefix = "") {
   return repack(bytes, page => {
     if (page.id === a) {
-      const beta = shape(page, "A", "Beta"), alpha = shape(page, "A", "Alpha");
+      const beta = shape(page, "A", prefix + "Beta"), alpha = shape(page, "A", prefix + "Alpha");
       page.objects = page.objects.filter(o => o !== beta).map(o => rewrite(o, node => {
         if (node.name === "a:endCxn") return set(node, { id: idOf(alpha)! });
         if (node.name !== "p:cNvCxnSpPr") return node;
@@ -119,10 +119,10 @@ export function editDiagrams(bytes: Uint8Array, a: number, b: number, dx: number
       return;
     }
     if (page.id !== b) return;
-    const alpha = shape(page, "B", "Alpha");
+    const alpha = shape(page, "B", prefix + "Alpha");
     page.objects.push(rewrite(alpha, n => n.name === "p:cNvPr" ? set(n, { id: "91" }) : n));
-    insert(page, shape(page, "B", "Beta"), "92", "Other");
-    insert(page, shape(page, "B", "Beta"), "93", "Unknown");
+    insert(page, shape(page, "B", prefix + "Beta"), "92", prefix + "Other");
+    insert(page, shape(page, "B", prefix + "Beta"), "93", prefix + "Unknown");
     page.objects[page.objects.indexOf(alpha)] = rewrite(alpha, node => {
       if (node.name === "a:t" && node.children[0] === "Alpha") return { ...node, children: ["Renamed"] };
       if (node.name === "a:off") return set(node, { x: String(Number(attr(node, "x")) + dx) });

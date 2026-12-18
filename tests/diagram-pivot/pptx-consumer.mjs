@@ -16,10 +16,13 @@ assert.deepEqual(port.PPTX_DESCRIPTOR, {
 });
 const rows = ["R06", "R11", "R27"];
 assert.deepEqual(port.PPTX_ONTOLOGY, rows);
-const theme = { id: "sent-tech.light", version: "0.1.0" };
 assert.deepEqual(port.PPTX_THEME_PINS, [
-  { ...theme, contentDigest: "2763f4b3d25623cfbd4c3e7b597c5cbde9832d4f7c9b01b30340dcbfdab13f86" },
-  { ...theme, contentDigest: "16d5a4d0814a34037d0f6e2c0e15b470781ed3f676194b6942ce314ee3eb5e06" },
+  {"contentDigest":"d9ea34379b732e17a41158399e70c7e9ed4f6b6d267af372bb52a9461253952a","id":"entropic.dark","version":"1.0.1"},
+  {"contentDigest":"b359c48d6dab9154eaacd4e46082971cc8f74383b4d1022ad60abedacf7d21c1","id":"entropic.light","version":"1.0.1"},
+  {"contentDigest":"1d88cbbcad347e0773f5616b511aa489baa990874995f518f0c52ebdc784feb4","id":"forge.dark","version":"1.0.1"},
+  {"contentDigest":"070963602d63cc6d93d05ab3cbf340277b0d4acc1939524898eddda54992a2b1","id":"forge.light","version":"1.0.1"},
+  {"contentDigest":"e5864ef0cd73273f851e2ab757ab942a12e25eaf0338a84f1e5f3018d8db676e","id":"sent-tech.dark","version":"1.0.1"},
+  {"contentDigest":"3313df86a0f55fd814b5727114c6054d7dc4c2c1354f8974361a0168754062e0","id":"sent-tech.light","version":"1.0.1"},
 ]);
 for (const value of [port.PPTX_DESCRIPTOR, port.PPTX_DESCRIPTOR.directions, port.PPTX_ONTOLOGY,
   port.FOCUS_COMPOSITION_PIN, port.PPTX_THEME_PINS, ...port.PPTX_THEME_PINS]) assert.ok(Object.isFrozen(value));
@@ -43,7 +46,7 @@ function mixed() {
   assert.equal(file.name, "deck.pptx");
   assert.equal(file.mediaType, "application/vnd.openxmlformats-officedocument.presentationml.presentation");
   assert.ok(file.bytes instanceof Uint8Array);
-  assert.deepEqual(Object.keys(request.diagrams), ["B", "A"]);
+  assert.deepEqual(Object.keys(request.diagrams), input.single ? ["A"] : ["B", "A"]);
   const reverse = obj => Object.fromEntries(Object.entries(obj).reverse());
   assert.deepEqual(port.exportFiles(request), result);
   assert.deepEqual(port.exportFiles({ ...reverse(request), diagrams: reverse(request.diagrams) }), result);

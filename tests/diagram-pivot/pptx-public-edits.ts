@@ -5,25 +5,25 @@ import { archiveOf } from "./pptx-gate-fixtures.js";
 import { child, children } from "./pptx-node-fixture.js";
 import { colours } from "./pptx-theme-fixture.js";
 
-const theme = { colours, majorFont: "Aptos Display", minorFont: "Aptos" };
-const alpha = "k1pwenjhquk2bk6drsvt6kpkiz25", beta = "k1aw7fokxn3vpe4fmmsver725ylm";
-const edge = { sectionId: "A", ref: "r", key: "k1dquz7b24der7vz5fy7amrsench" };
-const node = { sectionId: "B", ref: "Alpha", key: "k1ptghim4klmqbrjd35esomf2rfm" };
+const theme = { colours, majorFont: "Inter", minorFont: "Inter" };
+const alpha = "k1pie23kpd3oct7pbukzii5if6dr", beta = "k1e2pjhlrunjhpe4od75ep4ztvlq";
+const edge = { sectionId: "A", ref: "relation:r", key: "k1zgeqm2254s2ej5m2xp6oqt7pyu" };
+const node = { sectionId: "B", ref: "entity:Alpha", key: "k1pbzlfpyaukwd6cvk2g5rwzvimf" };
 export const changes: Change[] = [
-  { sectionId: "A", key: beta, ref: "Beta", kind: "deleted" },
+  { sectionId: "A", key: beta, ref: "entity:Beta", kind: "deleted" },
   { ...edge, kind: "detached", role: "source", before: alpha },
   { ...edge, kind: "reconnected", role: "target", before: beta, after: alpha },
   { ...node, kind: "moved", before: { box: [0, 10, 50, 60] }, after: { box: [5, 10, 50, 60] } },
   { ...node, kind: "renamed", field: "name", before: "Alpha", after: "Renamed" },
   { ...node, kind: "restyled" },
-  { sectionId: "B", key: "local:61682650:91", kind: "duplicate", ref: "Alpha", of: node.key, foreignId: "61682650:91" },
-  { sectionId: "B", key: "local:61682650:92", kind: "added", text: "Other", parent: null },
-  { sectionId: "B", key: "local:61682650:93", kind: "unsupported", reason: "no baseline record matches Unknown" },
+  { sectionId: "B", key: "local:61682650:91", kind: "duplicate", ref: "entity:Alpha", of: node.key, foreignId: "61682650:91" },
+  { sectionId: "B", key: "local:61682650:92", kind: "added", text: "entity:Other", parent: null },
+  { sectionId: "B", key: "local:61682650:93", kind: "unsupported", reason: "no baseline record matches entity:Unknown" },
 ];
 
 export function edits(bytes: Uint8Array) {
-  // The 200 x 100 scene is width constrained by the 640 pt slot.
-  return editDiagrams(bytes, 78335485, 61682650, 5 * (640 * 12700 / 200), theme);
+  // The 256 x 144 scene fills the 640 x 360 pt slot.
+  return editDiagrams(bytes, 78335485, 61682650, 5 * (640 * 12700 / 256), theme, "entity:");
 }
 
 // Copy a real narrative text box with no tags or description, giving it a drawn node's exact label.
