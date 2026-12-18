@@ -13,6 +13,12 @@ export function documentIdOf(definitionsId: string): string {
   return `${DOCUMENT_ID_PREFIX}${definitionsId}`;
 }
 
+/** Sheet capacity only. The BPMN reader validates the identifier alphabet separately. */
+export function boundedDocumentIdOf(definitionsId: string): string | undefined {
+  const id = documentIdOf(definitionsId);
+  return id.length <= MAX_DOCUMENT_ID_UNITS ? id : undefined;
+}
+
 /** The local id of a native record: everything after the `<kind>:` prefix. */
 export function localIdOf(recordId: string): string {
   const colon = recordId.indexOf(":");
