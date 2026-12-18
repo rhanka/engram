@@ -836,6 +836,10 @@ export type {
   ProfileNonBreakingChange,
 } from "./profile-bundle.js";
 export { buildProfileVersionIndex } from "./profile-version-index.js";
+export { resolveTogafRelease, TOGAF_INDEX } from "./togaf/registry.js";
+export { TogafIndexRefusal } from "./togaf/release.js";
+export { TogafRefusal } from "./togaf/diagnostics.js";
+export type { TogafPins } from "./togaf/verify.js";
 export type {
   ProfileVersionEntry,
   ProfileVersionIndex,
