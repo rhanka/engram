@@ -1,0 +1,36 @@
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { LinkedRefusal } from "../src/retrieval/linked/refusal.js";
+import { importSheetTabsV2 } from "../src/sheet-ontology/sheet-export-v2.js";
+import { SheetV2Refusal } from "../src/sheet-ontology/sheet-rows-v2.js";
+import fx from "./fixtures/sheet-ontology/fx-01-generic-minimal.json";
+import { diFixture } from "./helpers/sheet-v2-di.js";
+// docs/sheet-format.md: the migration section exists once, and its two executable claims hold.
+const doc = readFileSync("docs/sheet-format.md", "utf8");
+const section = doc.slice(doc.indexOf("\n## Migrating a 0.1.0 tab to 0.2.0\n"));
+
+it("documents the 0.1.0 to 0.2.0 migration under its own heading", () => {
+  expect(doc.split("\n").filter(line => line === "## Migrating a 0.1.0 tab to 0.2.0")).toHaveLength(1);
+  for (const claim of ["is not enough", "`<bucket>:<N>:<viewId>:<id>`", "`invalid-view-key`", "`occ:1:D:o`", "view-level only", "`part` column",
+    "`name: { $kind: text, value: Legend }`", "`importSemanticSheet`", "omits `viewKind`", "`ref: 2.0.0`", "`diagnostics[].message`", "`diagnostics[].path`"]) {
+    expect(section, claim).toContain(claim);
+  }
+});
+
+function refusedV2(result: unknown, reason: string, at: { tab: string; subjectRef: string; row: number }) {
+  expect(result).toBeInstanceOf(SheetV2Refusal);
+  expect(result).toBeInstanceOf(LinkedRefusal);
+  expect(result).toMatchObject({ ok: false, code: "invalid_input", reason, ...at });
+}
+
+it("refuses a 0.1.0 tab whose marker alone was changed", () => {
+  const tab = fx.tabs[0]!, swapped = { ...tab, rows: tab.rows.map(row => row.map(cell => cell.replace("engram.sheet-diagram/1", "engram.sheet-diagram/0.2.0"))) };
+  expect(swapped.rows[1]![2]).toContain("format: engram.sheet-diagram/0.2.0");
+  refusedV2(importSheetTabsV2([swapped]), "invalid-view-key", { tab: "Fx01 Main", subjectRef: "occ:a", row: 18 });
+});
+
+it("refuses a 0.1.0 view child key and admits its 0.2.0 spelling", () => {
+  const { tab } = diFixture();
+  expect(importSheetTabsV2([tab]).ok).toBe(true);
+  refusedV2(importSheetTabsV2([{ ...tab, rows: tab.rows.map(row => row.map(cell => cell === "occ:1:D:o" ? "occ:o" : cell)) }]), "invalid-view-key", { tab: "DI", subjectRef: "occ:o", row: 13 });
+});
