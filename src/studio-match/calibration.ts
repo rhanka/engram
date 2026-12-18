@@ -1,3 +1,9 @@
+/**
+ * @module
+ * Calibration refuses identity groups that span the fit and holdout sets with
+ * `split_overlap` to prevent leakage. Assign each identity group entirely to
+ * one side of `holdoutFrom` before calling `calibrateScores`.
+ */
 import { assessWith, type AlignmentEvidence, type AlignmentProof, type Withheld } from "./evidence.js";
 import { list, record, requireInput, text, unit } from "./e2-validation.js";
 import { fitIsotonic } from "./isotonic.js";

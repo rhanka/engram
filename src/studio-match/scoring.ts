@@ -8,6 +8,7 @@ type Feature = typeof features[number];
 export type ComparisonVector = Readonly<Record<Feature, number | null>>;
 
 interface Frequencies { m: number; u: number }
+/** The raw score and feature weights use natural logarithms and are measured in nats. */
 export interface ScoreModel {
   kind: Candidate["kind"];
   prior: number;
