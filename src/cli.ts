@@ -2480,6 +2480,7 @@ export async function main(): Promise<void> {
     hooks.emitLiveSignalFromHook(process.argv[3] ?? "", process.argv[4]);
     return;
   }
+  const { ENGRAM_LINKED_LOCKS: locks, ENGRAM_POSTGRES_URL: postgres } = process.env;
   loadProjectDotEnv();
   // Only warn for the platform(s) relevant to the current command.
   for (const platformName of getPlatformsToCheck(process.argv.slice(2))) {
@@ -6037,12 +6038,20 @@ export async function main(): Promise<void> {
   program
     .command("answer <question>")
     .description("GraphRAG answer pack (BM25 + RRF + PPR) for a question — engram_answer_pack_v1")
+    .option("--ontology-set <lock>", "Named lock in the host ENGRAM_LINKED_LOCKS registry (linked evidence JSON)")
+    .option("--store <backend>", "Linked answer backend (sqlite or postgres)")
     .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
     .option("--budget <n>", "Token budget surfaced in the pack", "2000")
     .option("--neighborhood <n>", "Max PPR neighborhood entries", "20")
     .option("--sub <q...>", "Host multi-query sub-queries (RRF-fused with the main query)")
     .option("--json", "Emit only the raw engram_answer_pack_v1 JSON")
-    .action(async (question, opts) => {
+    .action(async (question, opts, command) => {
+      if (opts.ontologySet !== undefined || opts.store !== undefined) {
+        const { linkedAnswerCli } = await import("./linked-answer-cli.js");
+        const graph = command.getOptionValueSource("graph") === "cli";
+        console.log(JSON.stringify(await linkedAnswerCli(question, opts, graph, locks, postgres)));
+        return;
+      }
       const { resolve: res } = await import("node:path");
       const gp = res(opts.graph);
       if (!existsSync(gp)) {
