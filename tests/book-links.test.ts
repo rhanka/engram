@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { assembleBookLinks, type BookLinkTab } from "../src/sheet-ontology/book-links.js";
-
-// A5 (NOTE §6 row A5, §1 pin lookup, §3 rows, §1.7): a linked tab and its flat source keep canonical graph and pin parity
-// across marker versions (`/1` reads `0.1.0`, draft `/2` reads `0.2.0`); a bad pin, a chained or dangling link refuse.
 const HEX = "aa".repeat(32), DOC = "document:demo", PIN = { metamodel: "mini", ref: "1.0.0", contentDigest: HEX };
 const F1 = "engram.sheet-diagram/1", F2 = "engram.sheet-diagram/0.2.0", F2D = "engram.sheet-diagram/2";
 const tab = (name: string, version: string, sourceTab?: string, over: Partial<BookLinkTab> = {}): BookLinkTab =>
   ({ tab: name, documentId: DOC, version, graphBytes: "{}", pin: PIN, ...(sourceTab === undefined ? {} : { sourceTab }), ...over });
 const links = (tabs: readonly BookLinkTab[]): unknown => { const a = assembleBookLinks(tabs); return a.ok ? a.tabs.map((t) => `${t.tab}|${t.version}|${t.sourceTab ?? "-"}`) : `${a.code}|${a.subjectRef}|${a.tab}`; };
-/** Same result, unprojected: `pin` and `documentId` stay in the assertion, so the exact pin is proved preserved. */
 const full = (tabs: readonly BookLinkTab[]): unknown => { const a = assembleBookLinks(tabs); return a.ok ? a.tabs : `${a.code}|${a.subjectRef}|${a.tab}`; };
 
 describe("A5 workbook links (`book-links`)", () => {

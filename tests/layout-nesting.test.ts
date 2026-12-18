@@ -22,10 +22,12 @@ describe("B5 layout nesting (`layout-nesting`)", () => {
     expect([nestingCarrier(a.byId.get("g")!.value), nestingCarrier(a.byId.get("d")!.value), nestingCarrier(a.byId.get("p")!.value), a.byId.get("g")?.value.resolvedBox, a.byKey.get(a.byId.get("p")!.key)?.id]).toEqual([{ geometry: { x: 1, y: 2, width: 10, height: 10 }, parentOccurrence: "c", positionSpace: "parent" }, { geometry: { x: 50, y: 60, width: 10, height: 10 }, parentOccurrence: "p" }, { geometry: { x: 10, y: 20, width: 10, height: 10 } }, { x: 16, y: 28, width: 10, height: 10 }, "p"]);
   });
   it("creates no folds: a B4 view's folds pass through untouched and no parent is invented as one", () => {
-    const brows: ViewRow[] = [{ type: "constraint", key: "layout.folds:v", row: 2, value: { g1: true } }, ...rowsOf(TREE, { presentation: { camera: { x: 0, y: 0, zoom: 1 } } })], s = assembleViewBuckets(brows), lifted = s.ok ? liftViewLayout(s.views[0] as ViewScope, brows) : null;
-    if (!lifted?.ok) throw new Error("view refused"); const a = run(brows, lifted.view); if (!a.ok) throw new Error(a.code); const noFolds = run(rowsOf(TREE)); if (!noFolds.ok) throw new Error(noFolds.code);
+    const brows: ViewRow[] = [{ type: "constraint", key: "layout.folds:v", row: 2, value: { g1: true } }, ...rowsOf(TREE, { presentation: { camera: { x: 0, y: 0, zoom: 1 } } })], s = assembleViewBuckets(brows);
+    if (!s.ok) throw new Error(s.code);
+    const lifted = liftViewLayout(s.views[0]!, brows);
+    if (!lifted.ok) throw new Error(lifted.code); const a = run(brows, lifted.view); if (!a.ok) throw new Error(a.code); const noFolds = run(rowsOf(TREE)); if (!noFolds.ok) throw new Error(noFolds.code);
     expect([a.ok, a.folds === lifted.view.folds, a.folds, noFolds.ok, Object.hasOwn(noFolds, "folds")]).toEqual([true, true, { g1: true }, true, false]);
-    const bare = liftViewLayout(s.views[0] as ViewScope, rowsOf(TREE, { presentation: { camera: { x: 0, y: 0, zoom: 1 } } })); if (!bare.ok) throw new Error(bare.code); const noBare = run(rowsOf(TREE), bare.view); if (!noBare.ok) throw new Error(noBare.code);
+    const bare = liftViewLayout(s.views[0]!, rowsOf(TREE, { presentation: { camera: { x: 0, y: 0, zoom: 1 } } })); if (!bare.ok) throw new Error(bare.code); const noBare = run(rowsOf(TREE), bare.view); if (!noBare.ok) throw new Error(noBare.code);
     expect([noBare.ok, Object.hasOwn(noBare, "folds"), run(brows, { ...lifted.view, folds: "x" as unknown as LayoutView["folds"] })]).toEqual([true, false, { ok: false, code: "invalid-nesting-value", subjectRef: "", row: 0 }]);
   });
   it("refuses cycles, foreign parents and malformed parent/space shapes with closed codes, never throwing", () => {
