@@ -26,7 +26,7 @@ it("pins the sole continuum discovery template to the native profile", () => {
 it("pins the default guidance policy, ranks, domains and comparison fields", () => {
   expect(JSON.parse(read("semantics.json"))).toStrictEqual({
     schema: "engram.togaf-semantics/0.1.0", profilePin,
-    policy: { allowCrossLevelGuidance: false },
+    policy: { guidancePolicy: "prefer-same-level" },
     ranks: { foundation: 0, "common-systems": 1, industry: 2, "organization-specific": 3 },
     domains: {
       BusinessService: "business", BusinessProcess: "business", DataEntity: "data",

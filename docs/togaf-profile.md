@@ -45,9 +45,18 @@ edge to the Plateau named by its `plateauId`.
 The contract influenced the choice of module. That decision alone cannot
 show that the module implements the contract. Record each direction separately.
 A solution can realize several contracts across levels and domains.
-Guidance requires equal levels by default. Set `allowCrossLevelGuidance`
-to true on the model to also let a more specific contract guide reuse of
-a more general solution. Preserve the setting with the snapshot.
+
+Prefer guidance at the same reuse level, as in `a1 guides s1`. The default
+`policy.guidancePolicy` in [semantics.json](../profiles/togaf/0.1.0/semantics.json)
+is `"prefer-same-level"`. A more specific ABB can also guide the choice of
+a more general SBB. For example, an Industry contract might lead a team to
+reuse a Common Systems module. Review the `togaf-guidance-cross-level`
+warning on that link. On its own it leaves `ok: true`.
+
+A more general ABB guiding a more specific SBB always fails with
+`togaf-level-inversion`. For strict validation, set the release policy to
+`"same-level-only"` to refuse both directions across levels with that code.
+The release bundle digest pins the policy for every read of the snapshot.
 
 In T, `a1 specializesAbb aF` refines the generic lookup. Both
 `specializesAbb` and `specializesSbb` point from child to parent within

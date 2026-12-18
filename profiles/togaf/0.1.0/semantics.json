@@ -6,7 +6,7 @@
     "contentDigest": "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131"
   },
   "policy": {
-    "allowCrossLevelGuidance": false
+    "guidancePolicy": "prefer-same-level"
   },
   "ranks": {
     "foundation": 0,
