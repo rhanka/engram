@@ -20,7 +20,10 @@ export function resolveTogafRelease(
 ) {
   const { authored, release } = verifyTogafPack(trust);
   const pin = { namespace: "engram", ref: TOGAF_REF, digest: release.pins.nativeDigest };
-  const built = buildProfileVersionIndex([{ pin, profile: authored }, ...registrations]);
+  let built: ReturnType<typeof buildProfileVersionIndex>;
+  try {
+    built = buildProfileVersionIndex([{ pin, profile: authored }, ...registrations]);
+  } catch { throw new TogafIndexRefusal("invalid-profile"); }
   if (!built.ok) throw new TogafIndexRefusal(built.code);
 
   let request: Claim;

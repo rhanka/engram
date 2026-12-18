@@ -5,6 +5,14 @@ import { decisions } from "../fixtures/togaf/reviews.json";
 import states from "../fixtures/togaf/states.json";
 const approval = decisions[0]!, deny = { ...approval, verdict: "deny" };
 const invalid = diagnostic("togaf-gap-invalid");
+it("refuses a null comparison snapshot", () => {
+  fails(comparator()(null as never, states.query),
+    { severity: "error", code: "togaf-shape-invalid", path: "data", subjectRef: "data" });
+});
+it("refuses a null comparison query", () => {
+  fails(comparator()(snapshot(sample()), null as never),
+    { severity: "error", code: "togaf-shape-invalid", path: "comparison", subjectRef: "comparison" });
+});
 it("accepts the example, repeated approval and superseded denial without suggesting replaced ends", () => {
   for (const records of [[approval], [approval, approval], [approval, { ...deny, status: "superseded" }]]) {
     const result = run(sample(), {}, records);

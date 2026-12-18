@@ -31,6 +31,15 @@ const edge = (type = "realization", a = "s", b = "a", directed = true) =>
 const s = block("SBB", "business-process", "BusinessProcess", "s");
 const a = block("ABB", "business-service", "BusinessService", "a");
 const fact = { predicate: "realizes", from: s, to: a, claim: edge() } as const;
+it.each(["toString", "__proto__", "constructor", "nope"])("denies unmapped predicate %s", predicate => {
+  check({ predicate, from: s, to: a, claim: {} } as unknown as Projection, denied);
+});
+it("refuses a null projection before checking for a predicate", () => {
+  const { report, refusal, omitted } = project("core", null as never);
+  refuses(refusal, "togaf-shape-invalid", "bindings");
+  expect(omitted).toBe(false);
+  expect(report).toStrictEqual({ ok: false, diagnostics: refusal!.diagnostics });
+});
 it("pins the native content and artifact separately and rejects drift", () => {
   expect(policy.native).toEqual({ profileId: "archimate@2", coordinate: "0.2.0", ref: ARCHIMATE_V2_PIN.version,
     contentDigest: ARCHIMATE_V2_PIN.contentDigest, artifactDigest: ARCHIMATE_V2.artifactDigest });
