@@ -1,0 +1,45 @@
+{
+  "coordinates": {
+    "tenant": "sandbox", "dataset": "catalog", "model": "comparison", "ontologyEntry": "blocks",
+    "revision": 7, "snapshot": "v7",
+    "nativeDigest": "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131",
+    "manifestDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "bundleDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "decisions": [
+    {"baselineId":"B","targetId":"T","beforeId":"s0","afterId":"s1","kind":"replace","verdict":"approve","status":"active"}
+  ],
+  "rows": {
+    "nodes": [{"id":"s1"},{"id":"a1","legacy":true}],
+    "links": [
+      {"id":"r/%","src":"s1","dst":"a1","relation":"realizes"},
+      {"id":"r2","src":"old","dst":"old2","_src":"s1","_tgt":"a1","relation":"realizes","legacy":true},
+      {"id":"r3","src":"s1","dst":"a1","relation":"other","legacy":true},
+      {"id":"r4","src":"a1","dst":"s1","relation":"guides"}
+    ]
+  },
+  "evidence": {
+    "citations": [{"source_file":"inventory","citationId":"item"},{"source_file":"notes","citationId":"line"}],
+    "evidenceIds": ["e1","e2"],
+    "nodes": [
+      {"id":"s1","observations":[{"source_file":"inventory","citationId":"item","evidence_refs":["e1"]}]}
+    ],
+    "relations": [
+      {
+        "id":"r/%",
+        "observations":[
+          {"source_file":"inventory","citationId":"item","evidence_refs":["e1"],"status":"validated","confidence":"EXTRACTED","confidence_score":0},
+          {"source_file":"notes","citationId":"line","evidence_refs":["e2"],"status":"candidate","confidence":"INFERRED","confidence_score":0.62}
+        ],
+        "annotation":{
+          "format":"engram.annotation/v1","subject_type":"relation","subject_id":"r/%","revision":7,"context":"{}",
+          "axes":{"reality":{"value":"existing","basis":"observed"},"validation":"checked","fidelity":"read"}
+        }
+      },
+      {"id":"r2","observations":[{"status":"rejected"}]},
+      {"id":"r4","observations":[
+        {"source_file":"inventory","citationId":"item","evidence_refs":["e1"],"status":"reference","confidence":"AMBIGUOUS","confidence_score":1}
+      ]}
+    ]
+  }
+}
