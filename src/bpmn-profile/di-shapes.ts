@@ -1,4 +1,5 @@
 // E1 · amendment §§2,6. D2 supplies the admitted M-A index. Input order lists shapes only. E2 owns mixed planes.
+import { BPMN_ID_PATTERN } from "./tree-types.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import type { IndexedNode, SemanticIndex } from "../sheet-ontology/bpmn-comparison/semantic-index.js";
 import type { Box } from "../sheet-ontology/layout-entity.js";
@@ -23,8 +24,8 @@ export function readDiShapes(model: SemanticIndex, input: unknown): { ok: true; 
   try {
     if (!Array.isArray(input)) return new DiShapeRefusal("invalid-view");
     const ids = new Set<string>(), records = new Map<unknown, IndexedNode>(), views: ShapeView[] = [];
-    function claim(id: unknown): id is string { // S-5, without importing the Node descriptor loader.
-      if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9_.-]{0,255}$/.test(id) || ids.has(id)) return false;
+    function claim(id: unknown): id is string {
+      if (typeof id !== "string" || !BPMN_ID_PATTERN.test(id) || ids.has(id)) return false;
       ids.add(id); return true; }
     for (const node of model.nodes) if (node.id) {
       if (!claim(node.id)) return new DiShapeRefusal("invalid-id"); records.set(node.recordId, node);
