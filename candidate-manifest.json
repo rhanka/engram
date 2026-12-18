@@ -69,6 +69,10 @@
       "types": "./dist/archi-mermaid.d.ts",
       "import": "./dist/archi-mermaid.js"
     },
+    "./codecs": {
+      "import": "./dist/codecs.js",
+      "types": "./dist/codecs.d.ts"
+    },
     "./lineage-registry": {
       "types": "./dist/lineage-registry.d.ts",
       "import": "./dist/lineage-registry.js"
