@@ -1,5 +1,6 @@
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import type { EvidenceBand } from "./evidence.js";
+import type { EvolutionGraph } from "./evolution-types.js";
 import type { DecisionRecord, Member, ReviewedResult, ReviewPair } from "./review.js";
 
 export const ARCHIVE_SCHEMA = "studio.offline-archive/1";
@@ -45,10 +46,11 @@ export interface ArchivedOntology extends MaterializedOntology {
   linkAlignments: readonly (readonly [Member, Member])[];
 }
 
-/** E4 carries pinned evolution handles. E5 owns deltas, checkpoints and replay. */
+/** E4 carries pinned evolution handles; E5 adds the optional replayable evolution graph. */
 export interface ArchiveEvolution {
   comparisonId: string;
   snapshots: readonly { id: string; digest: string }[];
+  graph?: EvolutionGraph;
 }
 export interface ArchiveInput {
   scope: string;
