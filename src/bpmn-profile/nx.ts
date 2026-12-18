@@ -1,4 +1,5 @@
 import { deepFreeze } from "./freeze.js";
+import { httpUri } from "../comment-safe.js";
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
@@ -6,8 +7,8 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-export const BPMN_XML_NAMESPACE = "http://www.omg.org/spec/BPMN/20100524/MODEL";
-export const XSI_XML_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
+export const BPMN_XML_NAMESPACE = httpUri("www.omg.org/spec/BPMN/20100524/MODEL");
+export const XSI_XML_NAMESPACE = httpUri("www.w3.org/2001/XMLSchema-instance");
 
 export const BPMN_ROOT_XMLNS: Readonly<Record<string, string>> = deepFreeze({
   "xmlns:bpmn": BPMN_XML_NAMESPACE,
@@ -15,9 +16,9 @@ export const BPMN_ROOT_XMLNS: Readonly<Record<string, string>> = deepFreeze({
 });
 
 export const BPMN_DI_ROOT_XMLNS: Readonly<Record<string, string>> = deepFreeze({
-  "xmlns:bpmndi": "http://www.omg.org/spec/BPMN/20100524/DI",
-  "xmlns:dc": "http://www.omg.org/spec/DD/20100524/DC",
-  "xmlns:di": "http://www.omg.org/spec/DD/20100524/DI",
+  "xmlns:bpmndi": httpUri("www.omg.org/spec/BPMN/20100524/DI"),
+  "xmlns:dc": httpUri("www.omg.org/spec/DD/20100524/DC"),
+  "xmlns:di": httpUri("www.omg.org/spec/DD/20100524/DI"),
 });
 
 export interface NormalizeXmlTreeOptions {
