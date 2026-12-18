@@ -1,0 +1,40 @@
+[
+  {
+    "package": "@sentropic/design-system-elements",
+    "version": "0.23.0",
+    "tarballSha256": "ab55bd420fc1bc31955004482adb1e0869e50d81c240e9c977eb4bc2bf8d0c76",
+    "files": {
+      "dist/index.js": "9ee1560301130d762c9ed5571ae6397b42c4a4098504d97ed2189c9b924290f2"
+    }
+  },
+  {
+    "package": "@sentropic/design-system-themes",
+    "version": "0.23.0",
+    "tarballSha256": "58792cffd32f289f9c91d973f8f7c6223cfc2fc9c27f85f5202ca1dc7344acb7",
+    "files": {
+      "office/v1/registry.json": "aa23378d53b77cff46e1f28623e5705f52b87e89fca2f68602a5fb2af68a3848",
+      "office/v1/manifest.json": "9838d07221aaeb21e30cbd72d940de8c077c4724ea165341308ae87228f79607",
+      "schema/office-registry-1.json": "0ed0128a5799db1e8b501b981ecb140b4a7a8e5c898ee9f44cabcd78c960c4e3"
+    }
+  },
+  {
+    "package": "@sentropic/design-system-tokens",
+    "version": "0.23.0",
+    "tarballSha256": "17abd74ace9b225423ebaf34afc5da09181bc29fa953c7725f7d731062667e4b",
+    "files": {
+      "dist/index.js": "415c2b4714cddb5e93d2460887f3d215ccefa389d2cd9213dd5a2873f42c3f03",
+      "dist/archimate-colors.js": "aecf680d31e0f6290d2c625162cf43b74fd4b5c3f500246fb418681e596258c6",
+      "dist/component.js": "0eab0b62e2a146ba48ad2f0bddf1d6214e4d6facf4bfe4971f2755e1270d91b8"
+    }
+  },
+  {
+    "package": "@sentropic/diagram-canvas",
+    "version": "0.32.0",
+    "tarballSha256": "e277fe10170e2c5cd7992c144cc0ded72580d6f7f6c6ff3a5802307831f71c3d",
+    "files": {
+      "contracts/diagram-shapes.v1.json": "c513d078de301fcf1b704ec230ccdce026c6a9521ce4ce0f8a932734ea3d9025",
+      "contracts/slide-16x9.v1.json": "db26156e6c52b2488716e981ddc560f3662497de7eda7415a8ff506b95bc0aa9",
+      "contracts/slide-16x9.v1.sha256": "3749d18f7e800c43aa6e795e1d5711c0172176d61de0a2a73410f439ed3b2a59"
+    }
+  }
+]

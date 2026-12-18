@@ -26,34 +26,34 @@ function audit(build, installed) {
     const js = readFileSync(join(installed, file), "utf8");
     assert.equal(js, readFileSync(join(build, file), "utf8"));
     assert.doesNotMatch(js, /\b(?:fetch|require|import)\s*\(|\b(?:process|globalThis)\s*\./);
+    const map = json(join(installed, file + ".map"));
+    assert.doesNotMatch(JSON.stringify(map), /(?:tests\/diagram-pivot|pptx-packed-provider|pptx-port-fixture|2763f4b3d25623cf)/);
     const output = outputs[file];
     for (const source of Object.keys(output.inputs)) sources.add(source);
     for (const dep of output.imports) (dep.external ? external : files).add(dep.path);
   }
   assert.ok(files.size > 1, "expected shared chunks");
   assert.deepEqual([...external].map(id => id.replace(/^node:/, "")), ["crypto"]);
-  for (const name of ["codecs", "to-pivot", "pptx/verify", "pptx/extract"]) {
+  for (const name of ["codecs", "to-pivot", "pptx/verify", "pptx/extract", "pptx/approved", "pptx/variant-shapes", "pptx/variant-geometry"]) {
     assert.ok(sources.has("src/diagram-pivot/" + name + ".ts"), name);
   }
   assert.ok(inputs["src/diagram-pivot/pptx/provider.ts"]);
+  assert.equal(Object.keys(inputs).some(p => /(^|\/)tests\/|pptx-.*fixture|pptx-packed-provider/.test(p)), false);
   assert.deepEqual([...sources].filter(path => !path.startsWith("src/diagram-pivot/")).sort(), [
     "src/comment-safe.ts", "src/json-value.ts", "src/model-schemas.ts", "src/ontology-guardian/archi-archimate.ts",
     "src/ontology-guardian/archi-profile.ts", "src/ontology-guardian/canonical-core.ts", "src/ontology-guardian/canonical.ts",
     "src/ontology-guardian/diagram-matrix-data.ts", "src/ontology-guardian/diagram-schemas.ts",
     "src/ontology-guardian/digests.ts", "src/ontology-guardian/types.ts", "src/sheet-ontology/format-version.ts",
-    "src/sheet-ontology/version-aliases.ts", "tests/diagram-pivot/pptx-packed-provider.ts", "tests/diagram-pivot/pptx-request-decks.ts",
+    "src/sheet-ontology/version-aliases.ts",
   ]);
 }
 
 export function pack(dir, types) {
   const build = join(dir, "build"), consumer = join(dir, "consumer"), installed = join(consumer, pkg);
   mkdirSync(installed, { recursive: true });
-  for (const path of ["src", "engram-memory/dist", "tsconfig.json", "package.json", "tsup.config.ts", "scripts/pdfjs-glyph-data.mjs", "scripts/dts-entries.ts",
-    "tests/diagram-pivot/pptx-packed-provider.ts", "tests/diagram-pivot/pptx-request-decks.ts"]) {
+  for (const path of ["src", "engram-memory/dist", "tsconfig.json", "package.json", "tsup.config.ts", "scripts/dts-entries.ts", "scripts/pdfjs-glyph-data.mjs"]) {
     cpSync(join(root, path), join(build, path), { recursive: true });
   }
-  writeFileSync(join(build, "src/diagram-pivot/pptx/provider.ts"),
-    'export { registry, readVariantShapes } from "../../../tests/diagram-pivot/pptx-packed-provider.js";\n');
   // Preserve real shared chunks. Only the gate suite needs the codecs-only declaration worker.
   writeFileSync(join(build, "packed.config.ts"), `
     import configs from "./tsup.config";
