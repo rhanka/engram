@@ -4,7 +4,6 @@
 // every expected key must be bound to an observed scene object, and the
 // untouched file must import clean, before anything reports verified.
 import { CARRIER_JSON_DESCRIPTOR, CARRIER_JSON_ID, encodeCarrierJson } from "./carrier-json/codec.js";
-import { detachHostValue } from "./carrier-json/host-input.js";
 import { extractCarrierJson, importFile } from "./import.js";
 import { occurrenceKey } from "./keys.js";
 import { CODEC_STATE_FORMAT } from "./codes.js";
@@ -13,7 +12,7 @@ import { compareCodePoints } from "./order.js";
 import type { Baseline, CodecRequest, HostFile, Refused } from "./port.js";
 import { verifiedReport } from "./report.js";
 import type { ExpectedKey, FoundKey } from "./report.js";
-import { validateCodecRequest } from "./request.js";
+import { checkRequest } from "./request.js";
 import { sealState } from "./state.js";
 import type { ExportDone } from "./port-surface.js";
 import type { LedgerEntry } from "./ledger.js";
@@ -31,12 +30,7 @@ export function exportFiles(request: CodecRequest): Refused | ExportDone {
 }
 
 function exportCarrierFiles(request: CodecRequest): Refused | ExportDone {
-  // One read of the caller's request: every check below walks this detached
-  // snapshot, so a symbol key, a hidden field or an accessor cannot pass
-  // validation and then be seen differently by the encoder.
-  const host = detachHostValue(request);
-  if (!host.ok) return refuse([invalid("", "a codec request is a plain JSON value")]);
-  const checked = validateCodecRequest(host.value);
+  const checked = checkRequest(request);
   if (checked.status !== "ok") return checked;
   const valid = checked.request;
   if (valid.codec !== CARRIER_JSON_ID) return unknownCodec(valid.codec);

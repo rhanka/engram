@@ -8,6 +8,9 @@
   "include": [
     "src/diagram-pivot/**/*.ts",
     "tests/diagram-pivot-port-contract.test.ts",
+    "tests/diagram-pivot/port-*.test.ts",
+    "tests/diagram-pivot/state-*.test.ts",
+    "tests/diagram-pivot/pptx-request*.test.ts",
     "tests/diagram-pivot-port-types.test.ts",
     "tests/diagram-pivot-registry.test.ts",
     "tests/diagram-pivot-keys.test.ts",

@@ -1,12 +1,8 @@
 import { FOCUS_COMPOSITION_PIN, FOCUS_COMPOSITION_SCHEMA } from "./composition-schema.js";
 import { invalid, isRecord, missing, refuse } from "./check-internal.js";
-import type { CodecDiagnostic, Refused } from "./port.js";
+import type { CodecDiagnostic, CompositionPin, Refused } from "./port.js";
 
-export interface CompositionPin {
-  readonly id: string;
-  readonly version: number;
-  readonly contentDigest: string;
-}
+export type { CompositionPin } from "./port.js";
 
 export type CompositionRun =
   | { readonly kind: "plain" | "strong" | "emphasis"; readonly text: string }
@@ -59,17 +55,18 @@ function matches(rule: Rule, value: unknown): boolean {
 }
 
 // Take only own data fields, so a getter cannot substitute an unchecked value.
-function field(object: object, key: string, path: string): unknown {
+function field(object: object, key: string, path: string, undefinedIsMissing = false): unknown {
   const descriptor = Object.getOwnPropertyDescriptor(object, key);
   if (!descriptor) throw new Failure(missing(path, `${key} is required`));
   if (!descriptor.enumerable || !("value" in descriptor)) throw new Failure(invalid(path, "expected a JSON field"));
+  if (undefinedIsMissing && descriptor.value === undefined) throw new Failure(missing(path, key + " is required"));
   return descriptor.value;
 }
 
-function readObject(rule: Rule, value: unknown, path: string) {
+function readObject(rule: Rule, value: unknown, path: string, request: boolean) {
   if (!isRecord(value)) throw new Failure(invalid(path, "expected an object"));
   if (rule.anyOf) {
-    const kind = field(value, "kind", path + ".kind");
+    const kind = field(value, "kind", path + ".kind", request);
     const branch = rule.anyOf.find(option => matches(option.properties!.kind!, kind));
     if (!branch) throw new Failure(invalid(path + ".kind", "unknown composition kind"));
     rule = branch;
@@ -79,7 +76,8 @@ function readObject(rule: Rule, value: unknown, path: string) {
     if (typeof key !== "string") throw new Failure(invalid(path, "expected a JSON property name"));
     const child = /^[a-zA-Z_]\w*$/.test(key) ? `${path}.${key}` : `${path}[${JSON.stringify(key)}]`;
     if (!Object.hasOwn(rule.properties!, key)) throw new Failure(invalid(child, "unknown composition field"));
-    result[key] = read(rule.properties![key]!, field(value, key, child), child);
+    const input = field(value, key, child, request && rule.required!.includes(key));
+    result[key] = read(rule.properties![key]!, input, child, request);
   }
   for (const key of rule.required!) {
     if (!Object.hasOwn(result, key)) throw new Failure(missing(`${path}.${key}`, `${key} is required`));
@@ -87,13 +85,13 @@ function readObject(rule: Rule, value: unknown, path: string) {
   return Object.freeze(result);
 }
 
-function readArray(rule: Rule, value: unknown, path: string) {
+function readArray(rule: Rule, value: unknown, path: string, request: boolean) {
   if (!Array.isArray(value)) throw new Failure(invalid(path, "expected an array"));
   const result: unknown[] = [];
   const seen = rule.uniqueItems ? new Set<unknown>() : undefined;
   for (let i = 0; i < value.length; i++) {
     const child = `${path}[${i}]`;
-    const item = read(rule.items!, field(value, String(i), child), child);
+    const item = read(rule.items!, field(value, String(i), child), child, request);
     if (seen?.has(item)) throw new Failure(invalid(child, "duplicate split point"));
     seen?.add(item);
     result.push(item);
@@ -102,9 +100,9 @@ function readArray(rule: Rule, value: unknown, path: string) {
   return Object.freeze(result);
 }
 
-function read(rule: Rule, value: unknown, path: string): unknown {
-  if (rule.anyOf || rule.type === "object") return readObject(rule, value, path);
-  if (rule.type === "array") return readArray(rule, value, path);
+function read(rule: Rule, value: unknown, path: string, request: boolean): unknown {
+  if (rule.anyOf || rule.type === "object") return readObject(rule, value, path, request);
+  if (rule.type === "array") return readArray(rule, value, path, request);
   if (rule.type === "integer") {
     if (typeof value === "number" && Number.isInteger(value) && value >= rule.minimum!) return value;
     throw new Failure(invalid(path, "expected a positive integer"));
@@ -117,7 +115,11 @@ function read(rule: Rule, value: unknown, path: string): unknown {
   throw new Failure(invalid(path, "unknown composition role or kind"));
 }
 
-export function readComposition(value: unknown, pin: CompositionPin): CheckedComposition | Refused {
+// Only the request contract treats explicitly undefined required inputs as missing.
+// A forged checked composition still fails the planner's structural recheck as invalid.
+export function readComposition(
+  value: unknown, pin: CompositionPin, context: "request" | "standalone" = "standalone",
+): CheckedComposition | Refused {
   try {
     for (const key of ["id", "version", "contentDigest"] as const) {
       if (!isRecord(pin) || Object.getOwnPropertyDescriptor(pin, key)?.value !== FOCUS_COMPOSITION_PIN[key]) {
@@ -127,7 +129,7 @@ export function readComposition(value: unknown, pin: CompositionPin): CheckedCom
         }]);
       }
     }
-    const { pages } = readObject(FOCUS_COMPOSITION_SCHEMA, value, "$");
+    const { pages } = readObject(FOCUS_COMPOSITION_SCHEMA, value, "$", context === "request");
     return Object.freeze({ status: "ok", pages: pages as readonly CompositionPage[] });
   } catch (error) {
     return refuse([error instanceof Failure ? error.diagnostic : invalid("$", "unreadable composition")]);
