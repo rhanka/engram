@@ -100,6 +100,10 @@ describe("shared provenance registry (L4)", () => {
       types: "./dist/linked-node.d.ts",
       import: "./dist/linked-node.js",
     });
+    expect(pkg.exports["./codecs"]).toEqual({
+      types: "./dist/codecs.d.ts",
+      import: "./dist/codecs.js",
+    });
     expect(pkg.exports["./sheet-ontology/browser"]).toEqual({
       types: "./dist/sheet-ontology-browser.d.ts",
       import: "./dist/sheet-ontology-browser.js",
