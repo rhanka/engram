@@ -23,7 +23,11 @@ export interface DecisionRecord {
   verdict: Verdict;
   evidenceDigest: string;
   reviewer: string;
-  /** UTC ISO-8601 instant, non-decreasing along the log. */
+  /**
+   * UTC ISO-8601 instant (1 to 9 fraction digits), informative only: the log is ordered by `seq`
+   * and a timestamp never decides which decision applies. Replay refuses a time that goes back by
+   * a whole millisecond; sub-millisecond digits are kept in the record and its digest, not compared.
+   */
   time: string;
   reason: string;
   undoes: number | null;
@@ -107,8 +111,12 @@ export interface ReviewedResult {
   orphaned: OrphanedDecision[];
 }
 
+/**
+ * Closed refusal reasons. `internal_error` is the fallback of every public entry point: any throw
+ * that is not already a ReviewRefusal (a defect, or a hostile input no check names) becomes it.
+ */
 export type ReviewRefusalReason = "invalid_pairs" | "duplicate_pair" | "invalid_decision" | "invalid_sequence"
-  | "invalid_undo" | "invalid_result" | "stale_decision";
+  | "invalid_undo" | "invalid_result" | "stale_decision" | "internal_error";
 
 export class ReviewRefusal extends LinkedRefusal {
   constructor(readonly reason: ReviewRefusalReason, readonly stale: readonly StaleDecision[] = []) {
@@ -118,4 +126,16 @@ export class ReviewRefusal extends LinkedRefusal {
 
 export function requireReview(valid: unknown, reason: ReviewRefusalReason): asserts valid {
   if (!valid) throw new ReviewRefusal(reason);
+}
+
+/** Wraps a public entry point so that only a ReviewRefusal escapes; any other throw becomes `fallback`. */
+export function refuseOnly<A extends unknown[], R>(run: (...args: A) => R, fallback: ReviewRefusalReason = "internal_error") {
+  return (...args: A): R => {
+    try {
+      return run(...args);
+    } catch (error) {
+      if (error instanceof ReviewRefusal) throw error;
+      throw new ReviewRefusal(fallback);
+    }
+  };
 }
