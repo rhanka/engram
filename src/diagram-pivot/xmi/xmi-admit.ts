@@ -1,10 +1,10 @@
-import type { MetadataBinding, MetadataBindings } from "../metadata-bind.js";
-import { assertStateHasNoExtensions } from "../sparx-ext.js";
+import type { MetadataBinding } from "../metadata-bind.js";
+import { sealDocumentExtensions, assertStateHasNoExtensions } from "../sparx-ext.js";
 import { checkDuplicateIds, deriveSourceId, resolveSparxIds, sparxBindingKey, type SparxDupVerdict, type SparxIdentifier } from "../sparx-ids.js";
 import { isRefusal } from "../sparx-ids-dup.js";
 import type { XmlElement } from "../xml-read.js";
 import { detectXmi } from "./xmi-detect.js";
-import { XMI_INVENTORY_PINS, XMI_PINNED_UML_NS, XMI_PINNED_XMI_NS, findXmiConstruct, verifyXmiInventoryPins } from "./xmi-inventory.js";
+import { XMI_INVENTORY_PINS, findXmiConstruct, verifyXmiInventoryPins } from "./xmi-inventory.js";
 import {
   admitExtensionElement, attrKey, bindingTargetsFor, collectExtensionIdentifiers, completeExtenderBindings, diagSort, localNameOf, refusedDiag, sealXmiExtensions,
   type XmiAdmitDiagnostic,
@@ -16,16 +16,14 @@ import {
 } from "./xmi-admit-options.js";
 import { discountXmiCarrierIds, extractXmiCarrier, withoutXmiCarrierSheets } from "../sparx-carrier-xmi.js";
 
+import { elementKey } from "./xmi-map-shared.js";
+import { EA_TEMPLATE, eaDiagrams, scanEa } from "./xmi-ea-admit.js";
+
 export type { XmiAdmitOptions, XmiAdmitResult, XmiBoundItem } from "./xmi-admit-options.js";
 
 const XMLNS_NS = "http://www.w3.org/2000/xmlns/";
 const STATE_EXPECT = { codec: "xmi", version: "0.1.0" } as const;
 
-const elementKey = (el: XmlElement): string => {
-  const local = localNameOf(el.name);
-  if (el.namespaceURI === XMI_PINNED_XMI_NS) return `xmi:${local}`;
-  return el.namespaceURI === XMI_PINNED_UML_NS ? `uml:${local}` : el.namespaceURI === null ? local : `${el.namespaceURI}:${local}`;
-};
 
 export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmitResult {
   const optCheck = validateXmiOptions(options);
@@ -96,7 +94,9 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
       } else walkModel(child, `${path}.${ck}[${idx}]`, scope, nextAssocPos, nextAssocCounts);
     });
   };
-  walkModel(root, "xmi:XMI", new Map());
+  const ea = eaDiagrams(root).length > 0;
+  if (ea) scanEa(root, tool, strict, mappedTags, diags, rawModel, extIds);
+  else walkModel(root, "xmi:XMI", new Map());
   if (diags.length > 0) return { status: "refused", diagnostics: diagSort(diags) };
 
   const refsBySource = new Map<string, Set<string>>();
@@ -149,7 +149,7 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
     completeMulti();
   } else if (options?.bindings !== undefined) completeMulti();
   const sealingBindings = options?.bindings !== undefined || options?.state !== undefined ? effectiveBindings : undefined;
-  const sealed = sealXmiExtensions(withoutXmiCarrierSheets(extensions, carrierIds), sealingBindings, { dialect: "xmi-2.5.1", tool, derived: [...derivedExempt] });
+  const sealed = ea ? sealDocumentExtensions([{ id: EA_TEMPLATE, namespace: EA_TEMPLATE, bytes }]) : sealXmiExtensions(withoutXmiCarrierSheets(extensions, carrierIds), sealingBindings, { dialect: "xmi-2.5.1", tool, derived: [...derivedExempt] });
   if (sealed.status !== "ok") return sealed;
   return {
     status: "ok", target: { xmiVersion: "2.5.1", umlVersion: "2.5.1", tool }, schemaPin: schemaPinOf(pins.descriptorDigest, schemaBytes),

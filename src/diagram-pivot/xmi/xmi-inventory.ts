@@ -1,3 +1,4 @@
+import { EA_FIELDS } from "./xmi-ea-inventory.js";
 import { digestOfPreimage } from "../../ontology-guardian/canonical.js";
 import { deepFreeze, invalid, isRecord, refuse } from "../check-internal.js";
 import type { CodecDiagnostic, Refused } from "../port.js";
@@ -105,7 +106,7 @@ const SCHEMA_TARGET_SPEC = deepFreeze({
 export const XMI_INVENTORY_PINS: XmiInventoryPins = deepFreeze({
   xmiVersion: XMI_PINNED_XMI_VERSION, umlVersion: XMI_PINNED_UML_VERSION, xmiNamespace: XMI_PINNED_XMI_NS, umlNamespace: XMI_PINNED_UML_NS,
   descriptorDigest: "sha256:865b52a7dc409a61b4e7518c900b87fb5fa8e9d3bf112f22be91866bd27a5950",
-  inventoryDigest: "sha256:b81661dad6cd30044516a9cf8f142252c37e8dfedb1104a24de9dbf913b78577",
+  inventoryDigest: "sha256:7e40fdf90383482ca40ae8a8de3906d3025b998f09d0a9e3af7507f8eb30377a",
 });
 
 export function findXmiConstruct(part: XmiPart, elementKey: string): XmiConstructEntry | undefined {
@@ -120,7 +121,7 @@ export function verifyXmiInventoryPins(
   if (pins.xmiVersion !== XMI_PINNED_XMI_VERSION) out.push(invalid("pins.xmiVersion", `expected ${XMI_PINNED_XMI_VERSION}`)); if (pins.umlVersion !== XMI_PINNED_UML_VERSION) out.push(invalid("pins.umlVersion", `expected ${XMI_PINNED_UML_VERSION}`));
   if (pins.xmiNamespace !== XMI_PINNED_XMI_NS || pins.umlNamespace !== XMI_PINNED_UML_NS) out.push(invalid("pins.namespace", "unpinned XMI/UML namespace"));
   const expectedSchema = `sha256:${digestOfPreimage(SCHEMA_TARGET_SPEC)}`;
-  const expectedInventory = `sha256:${digestOfPreimage({ constructs, metadataRows, extractionPoints: XMI_EXTRACTION_POINTS })}`;
+  const expectedInventory = `sha256:${digestOfPreimage({ constructs, metadataRows, ea: EA_FIELDS, extractionPoints: XMI_EXTRACTION_POINTS })}`;
   if (!isRealDigest(pins.descriptorDigest) || pins.descriptorDigest !== expectedSchema) out.push(invalid("pins.descriptorDigest", "descriptorDigest is empty, placeholder, or mismatched"));
   if (!isRealDigest(pins.inventoryDigest) || pins.inventoryDigest !== expectedInventory) out.push(invalid("pins.inventoryDigest", "inventoryDigest is empty, placeholder, or mismatched"));
   if (constructs.some((c) => !["project", "extension", "metadata"].includes(c.handling) || c.target.trim() === "")) out.push(invalid("inventory.constructs", "uncovered construct in inventory"));

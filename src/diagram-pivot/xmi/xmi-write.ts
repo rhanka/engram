@@ -1,3 +1,5 @@
+import { EA_TEMPLATE } from "./xmi-ea-admit.js";
+import { writeEa } from "./xmi-ea-write.js";
 // M5 — XMI 2.5.1 export: writes a projected pivot back to the pinned dialect
 // for the ArchiMate and ERD profiles, through the shared XML writer. Tool
 // identifiers stay GUID-stable through SH2 bindings (a bound pivot key keeps
@@ -66,6 +68,7 @@ function writeInner(input: unknown, opts: XmiWriteOptions): XmiWriteResult {
   for (const entry of typed.metadata ?? []) { const dec = decodeSubject(entry.subject); if (dec) metaMap.set(`${dec.kind}/${dec.key}`, entry); }
   const indexed = indexBindings(opts.bindings, tool);
   if (indexed.conflicts.length > 0) return refuseAll(indexed.conflicts.map((k) => ({ kind: "unverified" as const, code: "codec-binding-conflict" as const, path: "bindings", message: `pivot key is bound from two source identifiers: ${k}` })));
+  if (opts.holder?.extensions.some(e => e.id === EA_TEMPLATE)) return writeEa(typed, opts, indexed.byKey);
   const keys = new Set<string>([MODEL_KEY]), sourceIds = new Set<string>(), cache = new Map<string, string>(); const guid = (key: string): string => {
     const hit = cache.get(key); if (hit !== undefined) return hit;
     keys.add(key); const value = indexed.byKey.get(key) ?? deriveSourceId(DIALECT, [key]);
