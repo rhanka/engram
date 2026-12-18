@@ -4,6 +4,13 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`graphifyy@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Graphify line.
 
+## 0.32.0 (2026-12-18)
+
+- **Export and import PowerPoint decks.** The public `@sentropic/engram/codecs` entry supports PPTX round trips. Codec request 0.2 pins a theme for the whole deck and plans slide breaks for text and diagrams.
+- **Reproduce PowerPoint layouts.** Production builds pin the Office theme registry and shape definitions to published design-system releases, including `@sentropic/design-system-themes@0.23.0` and `@sentropic/diagram-canvas@0.32.0`.
+- **Prepare Studio data for the design-system bridge.** Engram now supplies graph, scene and citation inputs for bridge contract v2 and validates ontology edits without a browser.
+- **Build TypeScript declarations with the default Node.js heap.** Separate workers handle the largest entry points to reduce memory use in the shared worker.
+
 ## 0.31.0 (2026-12-17)
 
 - **Search across linked ontologies.** The new `@sentropic/engram/linked` and `@sentropic/engram/linked/node` entry points support ranked search across an authorized set of ontologies, with evidence for each answer. SQLite and PostgreSQL adapters stage projections and read them in batches.
