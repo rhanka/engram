@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import {
-  buildEvolutionGraph, EVOLUTION_SCHEMA, replayEvolutionGraph, type EvolutionGraph,
+  buildEvolutionGraph, EVOLUTION_SCHEMA, nodeDigest, replayEvolutionGraph, type EvolutionGraph,
 } from "../../src/studio-match/evolution.js";
 import { baseOntology, canonicalJson, evoRefused, hashJson, state } from "./e5-fixtures.js";
 
@@ -129,7 +129,8 @@ it("refuses cycles, disconnected nodes, unknown nodes and unsupported schemas", 
 
   const cyclicReplay: EvolutionGraph = {
     ...graph, edges: [...graph.edges, {
-      parent: "v3", child: "v2", parentHash: graph.nodes[2]!.hash, childHash: graph.nodes[1]!.hash, changes: [],
+      parent: "v3", child: "v2", parentHash: graph.nodes[2]!.hash, childHash: graph.nodes[1]!.hash,
+      parentDigest: nodeDigest(graph.nodes[2]!), childDigest: nodeDigest(graph.nodes[1]!), changes: [],
     }],
   };
   evoRefused(() => replayEvolutionGraph(cyclicReplay), "integrity_failure", "cycle_detected", { cycle: ["v2", "v3"] });
