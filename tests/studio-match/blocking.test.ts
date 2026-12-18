@@ -8,7 +8,8 @@ it("keeps homonyms as alternatives within mapped classes and unions overlapping 
     entity("D1"), entity("I1", "Store", "unknown"), { id: "S1", label: "Store" }]);
   const out = blockCandidates(a, b, policy);
   expect(rows(out.pairs)).toEqual(["001 001 native term token", "001 1 term token", "D1 D1 native"]);
-  expect(out.skipped).toEqual({ missing_type: 2, missing_predicate: 0, token_limit: 0, hub_limit: 0 });
+  expect(out.skipped).toEqual({ missing_type: 2, missing_predicate: 0, token_limit: 0, hub_limit: 0,
+    term_limit: 0, budget_limit: 0, pairs: 0 });
 });
 
 it("blocks whole terms even above token limits, counts a repeated alias once per record", () => {
@@ -17,7 +18,7 @@ it("blocks whole terms even above token limits, counts a repeated alias once per
   const out = blockCandidates(a, b, { ...policy, tokenMax: 2 });
   expect(rows(out.pairs)).toEqual(["B1 B3 term token", "B1 B4 token"]);
   expect(out.skipped.token_limit).toBe(1);
-  expect(out.limits).toEqual({ tokenMax: 2, hubMax: 50 });
+  expect(out.limits).toEqual({ tokenMax: 2, hubMax: 50, termMax: 100, pairBudget: 100_000 });
 });
 
 it("blocks by ordered mapped endpoints and preserves every parallel assertion", () => {
@@ -75,7 +76,7 @@ it("skips blank labels, local types and mapping targets", () => {
   expect(out.skipped.missing_type).toBe(3);
 });
 
-it("caps tokens only, including when a whole term alone exceeds the cap", () => {
+it("applies tokenMax only to tokens, even when a whole term alone exceeds it", () => {
   const a = side("A", [entity("B1", "Index")]);
   const b = side("B", [entity("B2", "Index"), entity("B3", "Index")]);
   const out = blockCandidates(a, b, { ...policy, tokenMax: 2 });

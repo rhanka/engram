@@ -31,6 +31,10 @@ export interface Policy {
   scope: string;
   partition: string;
   neighbours?: boolean;
+  /** Maximum combined number of distinct records per mapped class and whole term (default 100). */
+  termMax?: number;
+  /** Total pair checks across all passes, before filtering and deduplication (default 100,000). */
+  pairBudget?: number;
   /** Maximum combined number of distinct records per mapped class and token. */
   tokenMax?: number;
   /** Maximum distinct neighbours on either side of an anchor. */
@@ -48,7 +52,16 @@ export interface Candidate {
 
 export interface BlockingResult {
   pairs: Candidate[];
-  limits: { tokenMax: number; hubMax: number };
-  /** Unmapped record counts and skipped cross-source blocks, respectively. */
-  skipped: { missing_type: number; missing_predicate: number; token_limit: number; hub_limit: number };
+  limits: { termMax: number; tokenMax: number; hubMax: number; pairBudget: number };
+  skipped: {
+    missing_type: number;
+    missing_predicate: number;
+    /** Whole blocks skipped by each limit. A native match is a singleton block. */
+    term_limit: number;
+    token_limit: number;
+    hub_limit: number;
+    budget_limit: number;
+    /** Sum of skipped block products, including overlaps and before predicate or class filters. */
+    pairs: number;
+  };
 }

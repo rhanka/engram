@@ -66,10 +66,14 @@ it.each([
   ["partition_denied", { ...base, partition: "Q" }],
   ["source_collision", other],
   ["duplicate_entity", side("A", [entity("B1"), entity("B1")])],
+  ["duplicate_entity", side("A", [entity("B1"), { ...entity("B1"), ownerKey: true }])],
   ["duplicate_link", side("A", [entity("B1")], [edge, edge])],
+  ["duplicate_link", side("A", [entity("B1")], [edge, { ...edge, ownerKey: true }])],
   ["dangling_endpoint", { ...base, links: [link("R1", "C1", "B1")] }],
   ["dangling_endpoint", { ...base, links: [link("R1", "B1", "C1")] }],
   ["invalid_limit", base, { ...policy, tokenMax: 0 }],
+  ["invalid_limit", base, { ...policy, termMax: 0 }],
+  ["invalid_limit", base, { ...policy, pairBudget: 1.5 }],
   ["invalid_limit", base, { ...policy, hubMax: 1.5 }],
 ] as const)("refuses %s", (reason, a, config?: Policy) => {
   for (const [x, y] of [[a, other], [other, a]] as const) {
