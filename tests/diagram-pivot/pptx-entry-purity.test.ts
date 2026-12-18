@@ -13,8 +13,10 @@ it("ships the Node ESM entry and matching shared declarations only", () => {
   expect(subpaths["./codecs"]).toStrictEqual({ types: "./dist/codecs.d.ts", import: "./dist/codecs.js" });
   expect(Object.keys(subpaths["./codecs"])).toEqual(["types", "import"]);
   const entries = expect.objectContaining({ codecs: entry });
+  expect(config).toContainEqual(expect.objectContaining({ entry: entries, format: ["esm"] }));
+  // Declarations come from a DTS-only block with its own worker (keeps the shared worker under the default heap).
   expect(config).toContainEqual(expect.objectContaining({
-    entry: entries, format: ["esm"], dts: expect.objectContaining({ entry: entries }),
+    entry: { codecs: entry }, format: ["esm"], dts: expect.objectContaining({ only: true }),
   }));
   expect(config).not.toContainEqual(expect.objectContaining({ entry: entries, format: ["cjs"] }));
 });
