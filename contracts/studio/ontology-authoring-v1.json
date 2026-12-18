@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:engram:ontology-authoring:1",
+  "title": "engram.ontology-authoring@1",
+  "x-extension": ["engram.ontology-authoring@1"],
+  "x-profile": "generic@2",
+  "x-companion-version": 1,
+  "x-dispatch": {
+    "addEntity": ["type", "attributes"],
+    "connect": ["type", "sourceRole", "targetRole", "attributes"],
+    "setAttribute": ["field"],
+    "test": ["field"]
+  },
+  "definitions": {
+    "key": { "type": "string", "minLength": 1 },
+    "entity": { "type": "string", "pattern": "^entity:[A-Za-z0-9][A-Za-z0-9._-]*$" },
+    "relation": { "type": "string", "pattern": "^relation:[A-Za-z0-9][A-Za-z0-9._-]*$" },
+    "scalar": { "type": ["string", "number", "boolean"] },
+    "attributes": { "type": "object", "additionalProperties": { "$ref": "#/definitions/scalar" } }
+  },
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["op", "id", "type", "attributes"],
+      "properties": {
+        "op": { "const": "addEntity" }, "id": { "$ref": "#/definitions/entity" },
+        "type": { "$ref": "#/definitions/key" }, "attributes": { "$ref": "#/definitions/attributes" }
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["op", "id", "type", "source", "target", "sourceRole", "targetRole", "attributes"],
+      "properties": {
+        "op": { "const": "connect" }, "id": { "$ref": "#/definitions/relation" },
+        "type": { "$ref": "#/definitions/key" }, "attributes": { "$ref": "#/definitions/attributes" },
+        "source": { "$ref": "#/definitions/entity" }, "target": { "$ref": "#/definitions/entity" },
+        "sourceRole": { "$ref": "#/definitions/key" }, "targetRole": { "$ref": "#/definitions/key" }
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["op", "id", "field", "value"],
+      "properties": {
+        "op": { "enum": ["setAttribute", "test"] },
+        "id": { "oneOf": [{ "$ref": "#/definitions/entity" }, { "$ref": "#/definitions/relation" }] },
+        "field": { "$ref": "#/definitions/key" }, "value": { "$ref": "#/definitions/scalar" }
+      }
+    }
+  ],
+  "$comment": "The intent inventory reserves names and inputs. Only oneOf variants have executable handlers in this input build.",
+  "x-intents": {
+    "defineType": ["key","kind","label","parent","fields","membership","domains","ranges"],
+    "changeType": ["key","kind","label","parent","fields","membership","domains","ranges","migration"],
+    "retireType": ["key","replacement","migration"],
+    "mergeMatch": ["row","source","survivor","fields","edges","origins","evidence","reason"],
+    "splitEntity": ["original","retained","restored","new","mentions","aliases","fields","ends","citations","processes","sharing"],
+    "rejectMatch": ["row","candidate","canonical","reason","evidence"],
+    "bindCitation": ["binding","subject","citation","sourceRevision","anchorRevision","order","reason"],
+    "unbindCitation": ["binding","subject","citation","sourceRevision","anchorRevision","order","reason"],
+    "bindProcess": ["binding","subject","registry","partition","forest","record","role","choiceRevision","evidence","reason"],
+    "unbindProcess": ["binding","subject","registry","partition","forest","record","role","choiceRevision","evidence","reason"],
+    "dismissProcessChoices": ["subject","revision","reason"]
+  }
+}
