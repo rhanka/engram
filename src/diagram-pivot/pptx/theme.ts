@@ -3,10 +3,10 @@ import type { Refused } from "../port.js";
 import type { XmlElement } from "../xml-read.js";
 import { A, element as el } from "./xml.js";
 
-const SLOTS = [
+export const SLOTS = Object.freeze([
   "dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4",
   "accent5", "accent6", "hlink", "folHlink",
-] as const;
+] as const);
 
 export interface ThemeSlots {
   readonly colours: Readonly<Record<typeof SLOTS[number], string>>;
