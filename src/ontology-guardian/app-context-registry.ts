@@ -305,7 +305,7 @@ export function buildAppContextEntry(
     entryVersion: "1.0.0",
     publisher: {
       packageName: "@sentropic/engram",
-      packageVersion: "0.31.0",
+      packageVersion: "0.32.0",
     },
     compatibility: {
       entryContract: "1.1.4",
@@ -390,7 +390,7 @@ export function projectAppContextAdmissionEntry(
     projectProfileAdmissionEntry(payload, {
       family: "ENG",
       qualificationScope: {
-        libraries: [{ id: "@sentropic/engram", version: "0.31.0" }],
+        libraries: [{ id: "@sentropic/engram", version: "0.32.0" }],
         proofSets: [],
         selections: [{ phase: "build", readinessPolicy: "strict" }],
       },
