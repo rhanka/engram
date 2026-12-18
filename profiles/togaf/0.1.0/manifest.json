@@ -1,0 +1,35 @@
+{
+  "profile": "togaf@0.1.0",
+  "versionScheme": "semver-0.x",
+  "directory": "0.1.0",
+  "nativePin": {
+    "id": "togaf",
+    "version": "0.1.0",
+    "contentDigest": "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131"
+  },
+  "bundleFormat": "engram.profile-bundle/0.1.0",
+  "nativeBundleDigest": "2e437a5b2e4f566859d0789e78fcd3ede9192315b95804cd70dbe91127f38c5f",
+  "bundleDigest": "72b2f909015742a3731541d237ec99b9c25ae557988e7034f2f04b68ea58894d",
+  "files": [
+    {
+      "path": "profile.yaml",
+      "sha256": "441643089662e0388462bd3ba56c0ddecd7c0571441cfbfa323d64d3d59c86ec"
+    },
+    {
+      "path": "semantics.json",
+      "sha256": "9cbec8593b0a077312a0446c4b7ba43fbe45cb5e9741bd4dd7f748e2c1e9ac4d"
+    },
+    {
+      "path": "archimate.json",
+      "sha256": "43a5f5f4a8068095afd0f2884b26416ac6db96b53d2b6ceabb6dc0479dc38dbe"
+    },
+    {
+      "path": "discovery.json",
+      "sha256": "620f609784356a482140d79b70ea9fb0ed52e653c444219aea17041ea67e60ab"
+    },
+    {
+      "path": "README.md",
+      "sha256": "efefb643ec3da6acb198fbf1ea2c50e10e51d9d2788d7b833fc0637f6ece1d04"
+    }
+  ]
+}
