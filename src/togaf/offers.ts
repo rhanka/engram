@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import template from "../../profiles/togaf/0.1.0/discovery.json" with { type: "json" };
+import vendored from "./discovery-template.json" with { type: "json" };
 import { isDigest } from "../ontology-guardian/types.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import { invalid } from "./annotations.js";
@@ -18,7 +18,7 @@ export interface StudioAccess {
   allows(kind: "node" | "relation", id: string): boolean;
 }
 
-const discovery = structuredClone(template);
+const discovery = structuredClone(vendored.template);
 export const continuum = Object.freeze({
   rows: Object.freeze(discovery.slice.rows),
   levels: Object.freeze(discovery.slice.levels),

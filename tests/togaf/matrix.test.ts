@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import sparx from "../../engram-sparx/lib/archimate32-relations.json";
+import vendored from "../../src/togaf/sparx-relations.json";
 import notation from "../../src/diagram-pivot/notation-table.json";
 import * as data from "../../src/ontology-guardian/diagram-matrix-data.js";
 import { ARCHIMATE_V2 } from "../../src/ontology-guardian/diagram-profiles.js";
@@ -142,7 +143,7 @@ it("requires both tuple authorities even when only one denies", () => {
       spy.mockImplementation(t => (t === matrix.tuples) === governed); check(fact, denied);
     }
     spy.mockReturnValue(true);
-    vi.spyOn(sparx.allowed.BusinessProcess.BusinessService, "includes").mockReturnValueOnce(false); check(fact, denied, "sparx");
+    vi.spyOn(vendored.allowed.BusinessProcess.BusinessService, "includes").mockReturnValueOnce(false); check(fact, denied, "sparx");
     check({ predicate: "specializesAbb", from: block("ABB", "data-object", "DataEntity", "s"),
       to: block("ABB", "business-object", "DataEntity", "a"), claim: edge("specialization") }, denied);
   } finally { vi.restoreAllMocks(); }
