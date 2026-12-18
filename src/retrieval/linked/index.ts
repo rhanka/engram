@@ -1,14 +1,8 @@
 import { isDigest, type Digest, type Pin } from "../../ontology-guardian/types.js";
 export type { Digest, Pin };
 
-export const REFUSAL_CODES = Object.freeze([
-  "invalid_input", "unsupported_version", "integrity_failure", "unavailable_data", "stale_snapshot",
-  "permission_loss", "cancellation", "deadline", "closed_session",
-] as const);
-export type RefusalCode = typeof REFUSAL_CODES[number];
-export class LinkedRefusal extends Error {
-  constructor(readonly code: RefusalCode) { super(code); }
-}
+import { LinkedRefusal } from "./refusal.js";
+export { LinkedRefusal, REFUSAL_CODES, type RefusalCode } from "./refusal.js";
 function invalid(): never { throw new LinkedRefusal("invalid_input"); }
 function validString(s: string): boolean { return typeof s === "string" && !/[\uD800-\uDFFF]/u.test(s); }
 
