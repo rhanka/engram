@@ -2,9 +2,12 @@
  * Best-effort privacy and shape validation for offline archive inputs.
  * `safeText` checks locator, provenance-handle and identifier fields for anchored host-path
  * tokens (absolute POSIX paths, `~/`, `../`, `./`, Windows drive letters `C:\` or `C:/`,
- * UNC `\\host` and `file:` URIs). Ordinary labels and declared scalar values bypass this
- * heuristic, and unanchored relative segments such as `a/home/u/x` remain allowed because
- * they are indistinguishable from ordinary slash-delimited handles such as `AB/12`.
+ * UNC `\\host` and `file:` URIs) after whitespace or delimiter anchors (including `@` and
+ * backtick, while intentionally keeping `-` out so dates and ranges stay valid). Remaining
+ * best-effort gaps: unanchored relative segments (`a/home/u/x`) and other punctuation
+ * prefixes (`-`, `+`, `!`, `#`, `$`, `&`, `*`, `?`) remain allowed. Locator/handle fields
+ * may refuse separator patterns such as `a,/b` or `x;./y`; ordinary labels and declared
+ * scalar fields bypass this heuristic and are unaffected.
  */
 import { isProxy } from "node:util/types";
 import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
@@ -36,7 +39,7 @@ export function snapshot<T>(value: T): T {
   return JSON.parse(canonical) as T;
 }
 
-const hostPath = /(?:^|[\s"'=(,;|[\]{}<>\\]|:(?!\/\/))(?:\/[^\s]|~[\\/]|\.\.?[\\/]|[a-z]:[\\/]|\\\\[^\s\\]|file:)/iu;
+const hostPath = /(?:^|[\s"'=(,;|[\]{}<>\\@`]|:(?!\/\/))(?:\/[^\s]|~[\\/]|\.\.?[\\/]|[a-z]:[\\/]|\\\\[^\s\\]|file:)/iu;
 export const safeText = (value: unknown): value is string => text(value) && !hostPath.test(value);
 export const digestText = (value: unknown): boolean => typeof value === "string" && /^[a-f0-9]{64}$/u.test(value);
 export const versionText = (value: unknown): boolean =>

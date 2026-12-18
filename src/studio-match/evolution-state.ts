@@ -5,13 +5,18 @@ import { ArchiveRefusal, type ArchivedOntology, type InventoryPin } from "./arch
 import { byText, digestText, inventories, safeText, snapshot } from "./archive-validation.js";
 import { record } from "./e2-validation.js";
 import {
-  EvolutionRefusal, needEvo, type EvolutionChange, type EvolutionRefusalReason, type ReviewedState,
+  EvolutionRefusal, needEvo, type EvolutionChange, type EvolutionNode, type EvolutionRefusalReason, type ReviewedState,
 } from "./evolution-types.js";
 
 const targetOrder = ["profile", "class", "predicate", "entity", "link", "alias", "link_alignment"] as const;
 const kindOrder = ["field_edit", "rename", "split", "merge", "remove", "add"] as const;
 
 export const stateHash = (state: ArchivedOntology): string => digestOfPreimage(state);
+
+/** Integrity digest over canonical `{ hash, inventories, decisionDigest }` bound into edges. */
+export const nodeDigest = (
+  node: Pick<EvolutionNode, "hash" | "inventories" | "decisionDigest">,
+): string => digestOfPreimage({ decisionDigest: node.decisionDigest, hash: node.hash, inventories: node.inventories });
 
 export function evoShape(
   value: unknown,

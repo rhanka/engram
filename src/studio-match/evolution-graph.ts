@@ -2,15 +2,23 @@ import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import type { ArchivedOntology } from "./archive-types.js";
 import { byId, byText, digestText, safeText } from "./archive-validation.js";
 import { applyValidatedChanges } from "./evolution-apply.js";
+import { diffStates } from "./evolution-diff.js";
+import { canonicalizeHints } from "./evolution-hints.js";
 import {
-  canonicalizePins, canonicalizeState, evoShape, evoSnapshot, sortChanges, stateHash,
+  canonicalizePins, canonicalizeState, evoShape, evoSnapshot, nodeDigest, stateHash,
 } from "./evolution-state.js";
 import { checkTopology } from "./evolution-topology.js";
 import {
   EVOLUTION_SCHEMA, EvolutionRefusal, needEvo, type EvolutionArchiveContext, type EvolutionChange,
-  type EvolutionEdge, type EvolutionGraph, type EvolutionNode, type EvolutionReplayResult,
+  type EvolutionEdge, type EvolutionGraph, type EvolutionHints, type EvolutionNode, type EvolutionReplayResult,
 } from "./evolution-types.js";
 
+/**
+ * Verifies and replays an evolution DAG. Intermediate node `decisionDigest` and `inventories`
+ * are declared metadata bound by integrity via `nodeDigest({ hash, inventories, decisionDigest })`
+ * into each incident edge's `parentDigest`/`childDigest`; only the head node is cross-checked
+ * against the archive, and authenticity still comes only from the archive `expectedSha256` pin.
+ */
 export function verifyAndReplay(
   raw: unknown,
   archiveCtx?: EvolutionArchiveContext,
@@ -23,6 +31,7 @@ export function verifyAndReplay(
   needEvo(Array.isArray(value.nodes) && value.nodes.length > 0, "invalid_graph");
   const nodes: EvolutionNode[] = [];
   const nodeMap = new Map<string, EvolutionNode>();
+  const nodeDigests = new Map<string, string>();
   for (const row of value.nodes) {
     evoShape(row, "id hash inventories decisionDigest", "invalid_graph");
     needEvo(safeText(row.id) && digestText(row.hash) && digestText(row.decisionDigest), "invalid_graph");
@@ -33,6 +42,7 @@ export function verifyAndReplay(
       decisionDigest: row.decisionDigest as string,
     };
     nodeMap.set(node.id, node);
+    nodeDigests.set(node.id, nodeDigest(node));
     nodes.push(node);
   }
   nodes.sort(byId);
@@ -47,16 +57,19 @@ export function verifyAndReplay(
   const edges: EvolutionEdge[] = [];
   const edgeKeys = new Set<string>();
   for (const row of value.edges) {
-    evoShape(row, "parent child parentHash childHash changes", "invalid_graph");
+    evoShape(row, "parent child parentHash childHash parentDigest childDigest changes hints", "invalid_graph");
     needEvo(safeText(row.parent) && safeText(row.child)
-      && digestText(row.parentHash) && digestText(row.childHash) && Array.isArray(row.changes), "invalid_graph");
+      && digestText(row.parentHash) && digestText(row.childHash)
+      && digestText(row.parentDigest) && digestText(row.childDigest) && Array.isArray(row.changes), "invalid_graph");
     const key = `${row.parent}\0${row.child}`;
     needEvo(!edgeKeys.has(key), "invalid_graph");
     edgeKeys.add(key);
     edges.push({
       parent: row.parent, child: row.child,
       parentHash: row.parentHash as string, childHash: row.childHash as string,
+      parentDigest: row.parentDigest as string, childDigest: row.childDigest as string,
       changes: row.changes as EvolutionChange[],
+      ...(row.hints !== undefined ? { hints: row.hints as EvolutionHints } : {}),
     });
   }
   edges.sort((a, b) => byText(a.parent, b.parent) || byText(a.child, b.child));
@@ -73,13 +86,20 @@ export function verifyAndReplay(
 
   for (const id of order) {
     const parentNode = nodeMap.get(id)!, parentState = states.get(id)!;
+    const expectedParentDigest = nodeDigests.get(parentNode.id)!;
     for (const e of outgoing.get(id)!) {
-      const childNode = nodeMap.get(e.child)!;
+      const childNode = nodeMap.get(e.child)!, expectedChildDigest = nodeDigests.get(childNode.id)!;
       needEvo(e.parentHash === parentNode.hash, "wrong_parent_hash", {
         edge: [e.parent, e.child], expected: parentNode.hash, actual: e.parentHash,
       });
       needEvo(e.childHash === childNode.hash, "wrong_child_hash", {
         edge: [e.parent, e.child], expected: childNode.hash, actual: e.childHash,
+      });
+      needEvo(e.parentDigest === expectedParentDigest, "node_digest_mismatch", {
+        edge: [e.parent, e.child], node: parentNode.id, expected: expectedParentDigest, actual: e.parentDigest,
+      });
+      needEvo(e.childDigest === expectedChildDigest, "node_digest_mismatch", {
+        edge: [e.parent, e.child], node: childNode.id, expected: expectedChildDigest, actual: e.childDigest,
       });
       let childState: ArchivedOntology;
       try {
@@ -92,6 +112,14 @@ export function verifyAndReplay(
       }
       const actual = stateHash(childState);
       needEvo(actual === e.childHash, "replay_mismatch", { edge: [e.parent, e.child], expected: e.childHash, actual });
+      const canonHints = canonicalizeHints(parentState, childState, e.hints);
+      if (e.hints !== undefined) {
+        needEvo(canonHints !== undefined && canonicalBytes(e.hints) === canonicalBytes(canonHints),
+          "change_set_mismatch", { edge: [e.parent, e.child] });
+      }
+      const recomputed = diffStates(parentState, childState, canonHints);
+      needEvo(canonicalBytes(e.changes) === canonicalBytes(recomputed),
+        "change_set_mismatch", { edge: [e.parent, e.child] });
       states.set(e.child, childState);
     }
   }
@@ -106,11 +134,10 @@ export function verifyAndReplay(
       && canonicalBytes(headNode.inventories) === canonicalBytes(archiveCtx.inventories),
       "state_mismatch", { node: headNode.id });
   }
-  const canonicalEdges = edges.map(e => ({ ...e, changes: sortChanges(e.changes) }));
   return {
     graph: {
       schema: EVOLUTION_SCHEMA, root: value.root, head: value.head, base,
-      checkpoints: sortedCheckpoints, nodes, edges: canonicalEdges,
+      checkpoints: sortedCheckpoints, nodes, edges,
     },
     replay: { head: states.get(headNode.id)!, headHash: headNode.hash, states: Object.fromEntries(states) },
   };

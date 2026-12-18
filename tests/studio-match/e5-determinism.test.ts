@@ -19,9 +19,11 @@ it("matches independently computed literal evolution JSON and hashes under rever
     + '"entities":[{"fields":{"tier":2},"id":"B1","label":"One","type":"bp"}],"linkAlignments":[],"links":[],"predicates":[],"profile":"p@1"}';
   const h1 = digest(v1OntJson);
   const h2 = digest(v2OntJson);
+  const d1 = digest(`{"decisionDigest":"${emptyLogDigest}","hash":"${h1}","inventories":[{"digest":"${"a".repeat(64)}","revision":"v1","source":"X"}]}`);
+  const d2 = digest(`{"decisionDigest":"${emptyLogDigest}","hash":"${h2}","inventories":[{"digest":"${"a".repeat(64)}","revision":"v1","source":"X"}]}`);
   const expectedGraphJson = `{"base":${v1OntJson},"checkpoints":["v1","v2"],"edges":[`
     + `{"changes":[{"after":{"fields":{"tier":2}},"before":{"fields":{"tier":1}},"id":"B1","kind":"field_edit","target":"entity"}],`
-    + `"child":"v2","childHash":"${h2}","parent":"v1","parentHash":"${h1}"}],`
+    + `"child":"v2","childDigest":"${d2}","childHash":"${h2}","parent":"v1","parentDigest":"${d1}","parentHash":"${h1}"}],`
     + `"head":"v2","nodes":[`
     + `{"decisionDigest":"${emptyLogDigest}","hash":"${h1}","id":"v1","inventories":[{"digest":"${"a".repeat(64)}","revision":"v1","source":"X"}]},`
     + `{"decisionDigest":"${emptyLogDigest}","hash":"${h2}","id":"v2","inventories":[{"digest":"${"a".repeat(64)}","revision":"v1","source":"X"}]}],`

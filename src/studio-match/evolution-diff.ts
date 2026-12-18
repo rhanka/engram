@@ -51,16 +51,21 @@ function diffRecords<T extends RecordItem>(
   }
   const pGroups = new Map<string, string[]>(), cGroups = new Map<string, string[]>();
   const allLin = new Set<string>();
+  const groupKey = (id: string, map: ReadonlyMap<string, string>) => {
+    const lin = map.get(id);
+    return lin === undefined ? `id:${id}` : `lineage:${lin}`;
+  };
   for (const item of pItems) if (!doneP.has(item.id)) {
-    const lin = pLin.get(item.id) ?? item.id; allLin.add(lin);
-    pGroups.set(lin, [...(pGroups.get(lin) ?? []), item.id]);
+    const key = groupKey(item.id, pLin); allLin.add(key);
+    pGroups.set(key, [...(pGroups.get(key) ?? []), item.id]);
   }
   for (const item of cItems) if (!doneC.has(item.id)) {
-    const lin = cLin.get(item.id) ?? item.id; allLin.add(lin);
-    cGroups.set(lin, [...(cGroups.get(lin) ?? []), item.id]);
+    const key = groupKey(item.id, cLin); allLin.add(key);
+    cGroups.set(key, [...(cGroups.get(key) ?? []), item.id]);
   }
-  for (const lin of allLin) {
-    const ps = (pGroups.get(lin) ?? []).sort(byText), cs = (cGroups.get(lin) ?? []).sort(byText);
+  for (const key of allLin) {
+    const ps = (pGroups.get(key) ?? []).sort(byText), cs = (cGroups.get(key) ?? []).sort(byText);
+    const lin = key.startsWith("lineage:") ? key.slice(8) : key.slice(3);
     if (ps.length === 0 && cs.length === 1) out.push({ kind: "add", target, after: cMap.get(cs[0]!)! } as EvolutionChange);
     else if (ps.length === 1 && cs.length === 0) out.push({ kind: "remove", target, before: pMap.get(ps[0]!)! } as EvolutionChange);
     else if (ps.length === 1 && cs.length === 1) {
