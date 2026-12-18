@@ -51,7 +51,7 @@ const carriesId = (bucket: string): boolean => !["marker", "extension", "constra
  * required, so a user sort that puts `part = 2` above `part = 1` still joins in numeric order;
  * duplicate unsplit rows refuse `sheet-duplicate-key`, a duplicate marker `sheet-marker-misplaced`.
  */
-export function groupRows(data: readonly RawRow[], head: readonly string[], mk: Mk, maxPartsCap?: number): StageResult<SheetGroup> {
+export function groupRows(data: readonly RawRow[], head: readonly string[], mk: Mk, maxPartsCap?: number, multi = false): StageResult<SheetGroup> {
   const pi = partIndex(head), vi = head.indexOf("value"), groups = new Map<string, RawRow[]>(), diagnostics: SheetDiagnostic[] = [], maxParts = Number.isFinite(maxPartsCap) ? Math.min(maxPartsCap!, MAX_PARTS_PER_KEY) : MAX_PARTS_PER_KEY;
   let markerRow = 0;
   for (const d of data) {
@@ -81,7 +81,7 @@ export function groupRows(data: readonly RawRow[], head: readonly string[], mk: 
     // §1.3: the key's bucket must belong to its row type, and a `constraint` row names a declared section.
     const target = bucketOfRow(type, key);
     if (target === null) { refuse("sheet-invalid-key", `key ${key} leaves the §1.3 ${type} buckets`); continue; }
-    if (type === "constraint" && !SECTIONS.has(key)) { refuse("sheet-invalid-key", `${key} is not a declared constraint section (§1.3)`); continue; }
+    if (type === "constraint" && !SECTIONS.has(key) && !(multi && /^layout\.(hints|folds):.+$/.test(key))) { refuse("sheet-invalid-key", `${key} is not a declared constraint section (§1.3)`); continue; }
     // §1.1: a split record numbers its parts `1..k`, once each; the merged export adds the `part`
     // column as soon as ANY key splits, so an unsplit row carries a blank part everywhere.
     const parts = cells.map((row) => (pi < 0 ? "" : (row[pi] ?? "").trim())), numbered = parts.filter((p) => p !== ""), unsplit = numbered.length === 0;
@@ -102,7 +102,7 @@ export function groupRows(data: readonly RawRow[], head: readonly string[], mk: 
     if (spelling !== null) { diagnostics.push(mk("sheet-attribute-codec-error", key, `forbidden numeric spelling ${spelling} in ${type} | ${key} (§3.2, B-7)`, "", at)); continue; }
     // §1.3: identity is `id := mapKey`; a *different* inner id refuses, a matching one is dropped.
     const id = parsed.value["id"];
-    if (id !== undefined && carriesId(target.bucket) && id !== target.mapKey) { refuse("sheet-invalid-key", "inner id differs from the map key (§1.3)", String(id)); continue; }
+    if (id !== undefined && !(multi && type === "view") && carriesId(target.bucket) && id !== target.mapKey) { refuse("sheet-invalid-key", "inner id differs from the map key (§1.3)", String(id)); continue; }
     // B-15: continuation rows keep their cells so stage 4 can refuse (never silently discard) non-empty claims on them.
     // MINOR (round 3): `ordered` is part order, so `row` is the physical row supplying part 1 and column diagnostics
     // and hook contexts report that row, not whichever part the sheet happened to list first.
@@ -120,7 +120,7 @@ export function checkMarker(raw: readonly RawRow[], markerRow: number, mk: Mk, h
 }
 
 /** §1.1/§1.3: `(type, key)` uniqueness (`#6`) and the `type | key` grammar with its 200-char ceiling (`#5`). */
-export function checkKeys(rows: readonly DecodedRow[], mk: Mk): readonly SheetDiagnostic[] {
+export function checkKeys(rows: readonly DecodedRow[], mk: Mk, multi = false): readonly SheetDiagnostic[] {
   const diagnostics: SheetDiagnostic[] = [], keys = new Set<string>();
   let view: string | undefined;
   for (const row of rows) {
@@ -129,7 +129,7 @@ export function checkKeys(rows: readonly DecodedRow[], mk: Mk): readonly SheetDi
     keys.add(id);
     // §1.3: strictly ONE `view:<viewId>` per diagram tab; a second one refuses naming its own viewId.
     if (row.type === "view" && row.key.startsWith("view:")) {
-      if (view !== undefined) { diagnostics.push(mk("sheet-duplicate-key", row.key.slice(5), `a diagram tab holds at most one view row, not ${view} and ${row.key} (§1.3)`, "", row.row)); continue; }
+      if (!multi && view !== undefined) { diagnostics.push(mk("sheet-duplicate-key", row.key.slice(5), `a diagram tab holds at most one view row, not ${view} and ${row.key} (§1.3)`, "", row.row)); continue; }
       view = row.key;
     }
     if (!KEY.test(row.key)) diagnostics.push(mk("sheet-invalid-key", row.key, "key leaves the §1.1 grammar or exceeds 200 chars after its bucket prefix (#5)", "", row.row));

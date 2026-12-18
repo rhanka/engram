@@ -130,13 +130,13 @@ export function shapeGuard(document: NativeSemanticDocument, view: NativeViewDoc
 }
 
 /** §3.2 stage 7: `view.semanticDocumentId === document.documentId` (#25) and no dangling endpoint. */
-export function crossCheck(document: NativeSemanticDocument, view: NativeViewDocument | undefined, mk: Mk): readonly SheetDiagnostic[] {
+export function crossCheck(document: NativeSemanticDocument, view: NativeViewDocument | undefined, mk: Mk, targets: object = document.entities): readonly SheetDiagnostic[] {
   // §3.2: forward references are legal, so a relation endpoint is resolved against the finished
   // `document.entities`; a target no `entity` row declares refuses at its own RFC 6901 pointer.
-  const entities = document.entities as unknown as Readonly<Record<string, unknown>>, dangling: SheetDiagnostic[] = [];
+  const dangling: SheetDiagnostic[] = [];
   for (const [key, relation] of Object.entries(document.relations as unknown as Readonly<Record<string, { readonly endpoints?: readonly { readonly role: string; readonly target: string }[] }>>)) {
     for (const endpoint of relation.endpoints ?? []) {
-      if (!Object.hasOwn(entities, endpoint.target)) dangling.push(mk("sheet-attribute-codec-error", `relation|${key}`, `endpoint ${endpoint.role} targets ${endpoint.target}, which no entity row declares (§3.2)`, ptr("relations", key, endpoint.role)));
+      if (!Object.hasOwn(targets, endpoint.target)) dangling.push(mk("sheet-attribute-codec-error", `relation|${key}`, `endpoint ${endpoint.role} targets ${endpoint.target}, which no entity row declares (§3.2)`, ptr("relations", key, endpoint.role)));
     }
   }
   if (dangling.length > 0) return dangling;
