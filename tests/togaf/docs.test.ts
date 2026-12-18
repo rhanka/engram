@@ -17,6 +17,8 @@ it.each([pack + "README.md", guide])("attributes the interpretation and limits e
   expect(text).toContain("Chapter numbers in TOGAF 9.1 and ArchiMate 3.2 are unverified.");
   expect(text).toContain("Differences in definitions and chapter correspondence with the TOGAF Standard, 10th Edition are unverified.");
   expect(text).toContain("engram:togaf@0.1.0");
+  for (const term of ["guidancePolicy", "prefer-same-level", "same-level-only", "togaf-guidance-cross-level", "togaf-level-inversion"])
+    expect(text).toContain(term);
 });
 
 it("documents the native example, the approval boundary and the continuum", () => {
@@ -30,7 +32,6 @@ it("documents the native example, the approval boundary and the continuum", () =
     "| Solutions | — | Lookup module `s1` | — | — |",
   ]) expect(text).toContain(row);
   expect(text).toContain("Approving the replacement leaves the new realization provisional.");
-  expect(text).toContain("allowCrossLevelGuidance");
 });
 
 it("loads the cited example as an evidenced extraction with distinct states and a replacement", () => {

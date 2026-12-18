@@ -111,3 +111,18 @@ it("merges per subject in §4 order, sorting by path, order, then safe reference
   const pack = error("pack", 0, "togaf-pack-invalid");
   fails(diagnose([shape, pack, edge]), pack);
 });
+it("warns on each guiding link in the shipped pack, independently of coverage and other errors", () => {
+  const d = sample();
+  d.nodes[5]!.level = "organization-specific";
+  const guide = { severity: "warning", code: "togaf-guidance-cross-level", path: "edges", subjectRef: "edges[7]" } as const;
+  expect(validate(d)).toMatchObject({ report: { ok: true, diagnostics: [guide] }, refusal: undefined });
+  d.edges[6]!.status = "rejected";
+  d.edges.push({ ...d.edges[7]!, id: "another" });
+  const second = { ...guide, subjectRef: "edges[14]" };
+  expect(validate(d).report).toStrictEqual({ ok: true, diagnostics: [second, guide, warning(6)] });
+  d.edges[14]!.source = "aF";
+  fails(validate(d), error("edges", 14, "togaf-level-inversion"), guide, warning(6));
+  d.edges[7]!.source = "a0";
+  d.nodes[2]!.level = "industry";
+  fails(validate(d), error("edges", 7, "togaf-placement-invalid"), error("edges", 14, "togaf-level-inversion"), warning(6));
+});

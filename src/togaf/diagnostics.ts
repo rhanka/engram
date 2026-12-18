@@ -5,6 +5,7 @@ const order = [
   "togaf-gap-endpoints-invalid", "togaf-ref-invalid", "togaf-realization-invalid", "togaf-ends-invalid",
   "togaf-placement-invalid", "togaf-level-inversion", "togaf-specialization-cycle", "togaf-gap-invalid",
   "togaf-carrier-invalid", "togaf-realization-pair-denied", "togaf-matrix-denied", "togaf-realization-missing",
+  "togaf-guidance-cross-level",
 ] as const;
 export type Code = typeof order[number];
 export interface Diagnostic {
@@ -16,9 +17,9 @@ export interface Diagnostic {
 }
 
 /** Keep private row values out of the report, including malformed or unresolved identifiers. */
-export function issue(path: "nodes" | "edges" | "bindings", index: number, code: Code): Diagnostic {
+export function issue(path: "pack" | "nodes" | "edges" | "bindings", index: number, code: Code): Diagnostic {
   return {
-    severity: code === "togaf-realization-missing" ? "warning" : "error",
+    severity: code === "togaf-realization-missing" || code === "togaf-guidance-cross-level" ? "warning" : "error",
     code, path, subjectRef: path + "[" + index + "]",
   };
 }
