@@ -47,6 +47,7 @@ it("reports explicit undefined according to required and optional fields", () =>
   }
   both({ ...deck, diagrams: { A: { ...diagram, shapes: undefined } } }, missing, "diagrams.A.shapes");
   both({ ...deck, composition: { pages: undefined } }, missing, "composition.pages");
+  both({ ...deck, diagrams: undefined }, missing, "diagrams");
   both({ ...deck, state: undefined }, invalid, "state");
   both({ ...deck, strict: undefined }, invalid, "strict");
 });
@@ -128,4 +129,28 @@ it("distinguishes undefined required block inputs from optional split points", (
   both(withBlock({ ...block, kind: undefined }), missing, base + "kind");
   both(withBlock({ ...block, frame: undefined }), missing, base + "frame");
   both(withBlock({ ...block, splitPoints: undefined }), invalid, base + "splitPoints");
+});
+
+it("never satisfies a required input from Object.prototype", () => {
+  function inherited(key: string, value: unknown, input: unknown, path: string) {
+    const previous = Object.getOwnPropertyDescriptor(Object.prototype, key);
+    let result;
+    try {
+      Object.defineProperty(Object.prototype, key, { configurable: true, writable: true, value });
+      result = validateCodecRequest(input);
+    } finally {
+      if (previous) Object.defineProperty(Object.prototype, key, previous);
+      else Reflect.deleteProperty(Object.prototype, key);
+    }
+    expect(result).toStrictEqual({ status: "refused", diagnostics: [diagnostic(missing, path)] });
+  }
+  for (const key of roots) {
+    const { [key]: value, ...rest } = deck;
+    inherited(key, value, rest, key);
+  }
+  const { contentDigest, ...compositionPin } = deck.compositionPin;
+  inherited("contentDigest", contentDigest, { ...deck, compositionPin }, "compositionPin.contentDigest");
+  inherited("shapes", diagram.shapes, { ...deck, diagrams: { A: bare } }, "diagrams.A.shapes");
+  const { diagrams, ...rest } = deck;
+  inherited("diagrams", diagrams, rest, "diagrams");
 });

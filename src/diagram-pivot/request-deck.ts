@@ -19,6 +19,31 @@ function publicPath(diagnostic: CodecDiagnostic): CodecDiagnostic {
   };
 }
 
+// Draft 2020-12 cannot compare section IDs or frames across the two trees.
+function checkBindings(composition: CheckedComposition, diagrams: PptxRequest["diagrams"]): CodecDiagnostic[] {
+  const remaining = new Set(Object.keys(diagrams));
+  const diagnostics: CodecDiagnostic[] = [];
+  for (const [p, page] of composition.pages.entries()) {
+    for (const [b, block] of page.blocks.entries()) {
+      if (block.kind !== "diagram") continue;
+      const id = block.sectionId;
+      const path = "diagrams." + id;
+      if (!Object.hasOwn(diagrams, id)) {
+        diagnostics.push(missing(path, "diagram block requires a binding"));
+      } else if (!remaining.delete(id)) {
+        diagnostics.push(invalid(`composition.pages[${p}].blocks[${b}].sectionId`, "duplicate diagram binding"));
+      } else if (diagrams[id]!.frame !== block.frame) {
+        diagnostics.push({
+          kind: "refused", code: "codec-frame-unsupported", path: path + ".frame",
+          message: "diagram does not supply the composition frame",
+        });
+      }
+    }
+  }
+  for (const id of remaining) diagnostics.push(invalid("diagrams." + id, "no matching diagram block"));
+  return diagnostics;
+}
+
 /** Finish the common walk on the detached tree. Leave registry selection to export. */
 export function checkDeck(value: Record<string, unknown>, diagnostics: CodecDiagnostic[]): CheckedRequest {
   if (value.codec !== "pptx") {
@@ -30,7 +55,7 @@ export function checkDeck(value: Record<string, unknown>, diagnostics: CodecDiag
   }
 
   for (const key of PPTX_REQUIRED) {
-    if (value[key] === undefined) diagnostics.push(missing(key, key + " is required"));
+    if (!Object.hasOwn(value, key) || value[key] === undefined) diagnostics.push(missing(key, key + " is required"));
   }
   if (diagnostics.length) return refuse(diagnostics);
 
@@ -47,12 +72,15 @@ export function checkDeck(value: Record<string, unknown>, diagnostics: CodecDiag
   else {
     unknownFields(pin, PIN_MEMBERS, "compositionPin", diagnostics);
     for (const key of PIN_MEMBERS) {
-      if (pin[key] === undefined) diagnostics.push(missing("compositionPin." + key, key + " is required"));
+      if (!Object.hasOwn(pin, key) || pin[key] === undefined) diagnostics.push(missing("compositionPin." + key, key + " is required"));
     }
   }
   if (diagnostics.length) return refuse(diagnostics);
 
   const composition = readComposition(value.composition, pin as CompositionPin, "request");
   if (composition.status === "refused") return refuse(composition.diagnostics.map(publicPath));
-  return { status: "ok", request: value as unknown as PptxRequest, composition };
+  const request = value as unknown as PptxRequest;
+  const issues = checkBindings(composition, request.diagrams);
+  if (issues.length) return refuse(issues);
+  return { status: "ok", request, composition };
 }

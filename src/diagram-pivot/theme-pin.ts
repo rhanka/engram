@@ -3,7 +3,7 @@ import { invalid, isRecord, missing } from "./check-internal.js";
 import { DIGEST_PATTERN } from "./keys.js";
 import { compareCodePoints } from "./order.js";
 import type { CodecDiagnostic, ThemePin } from "./port.js";
-import { PIN_MEMBERS } from "./request-deck-schema.js";
+import { PIN_MEMBERS, VERSION_RANGE } from "./request-deck-schema.js";
 
 export class ThemeFailure {
   constructor(readonly diagnostic: CodecDiagnostic) {}
@@ -52,6 +52,7 @@ export function readThemePin(selection: unknown): ThemePin {
   const id = text(raw.id, "themePin.id"), version = text(raw.version, "themePin.version");
   if (tryCanonicalBytes(id) === null) bad("themePin.id");
   if (tryCanonicalBytes(version) === null) bad("themePin.version");
+  if (VERSION_RANGE.test(version)) bad("themePin.version");
   const contentDigest = raw.contentDigest;
   if (typeof contentDigest !== "string" || !DIGEST_PATTERN.test(contentDigest)) bad("themePin.contentDigest");
   return { id, version, contentDigest };

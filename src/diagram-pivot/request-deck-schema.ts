@@ -11,6 +11,9 @@ const text = {
 } as const;
 const closedPin = { type: "object", additionalProperties: false, required: PIN_MEMBERS } as const;
 
+// Versions are opaque labels. Exclude range operators, wildcards and hyphen ranges.
+export const VERSION_RANGE = /(?:^|\s)[~^<>=]|\*|\|\||\s-\s|^[vV]?(?:\d+\.){0,2}[xX](?:\.|$)/u;
+
 export const deckProperties = {
   composition: FOCUS_COMPOSITION_SCHEMA,
   compositionPin: {
@@ -24,17 +27,37 @@ export const deckProperties = {
   locale: { enum: ["fr", "en"] },
   themePin: {
     ...closedPin,
-    properties: { id: text, version: text, contentDigest: { type: "string", pattern: DIGEST_PATTERN.source } },
+    properties: {
+      id: text,
+      version: { ...text, not: { pattern: VERSION_RANGE.source } },
+      contentDigest: { type: "string", pattern: DIGEST_PATTERN.source },
+    },
   },
 } as const;
+
+// Focus already requires pages, blocks and kind. Only diagram blocks consume bindings.
+const diagramBlock = { properties: { kind: { const: "diagram" } } };
+const diagramPage = { properties: { blocks: { contains: diagramBlock } } };
+const hasDiagrams = { properties: { pages: { contains: diagramPage } } };
 
 export const deckCondition = {
   if: { required: ["codec"], properties: { codec: { const: "pptx" } } },
   then: {
     required: PPTX_REQUIRED,
+    if: { properties: { composition: hasDiagrams } },
+    then: { properties: { diagrams: { minProperties: 1 } } },
+    else: { properties: { diagrams: { maxProperties: 0 } } },
     properties: {
-      diagrams: { type: "object", additionalProperties: { type: "object", required: ["shapes"] } },
+      diagrams: {
+        "x-engram-rules": ["one-per-diagram-section", "matching-frame"],
+        additionalProperties: { required: ["shapes"] },
+      },
     },
   },
-  else: { properties: { themePin: false, composition: false, compositionPin: false, locale: false } },
+  else: {
+    properties: {
+      themePin: false, composition: false, compositionPin: false, locale: false,
+      diagrams: { minProperties: 1 },
+    },
+  },
 } as const;

@@ -52,7 +52,6 @@ export const CODEC_REQUEST_SCHEMA = deepFreeze({
     },
     diagrams: {
       type: "object",
-      minProperties: 1,
       additionalProperties: {
         type: "object",
         additionalProperties: false,

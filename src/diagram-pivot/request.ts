@@ -54,7 +54,7 @@ function walk(value: unknown): CheckedRequest {
   if (value.diagrams !== undefined) {
     if (!isRecord(value.diagrams)) {
       diagnostics.push(invalid("diagrams", "diagrams is a record of sections"));
-    } else if (Object.keys(value.diagrams).length === 0) {
+    } else if (value.codec !== "pptx" && Object.keys(value.diagrams).length === 0) {
       diagnostics.push(missing("diagrams", "at least one section is required"));
     } else {
       for (const [sectionId, diagram] of Object.entries(value.diagrams)) {
