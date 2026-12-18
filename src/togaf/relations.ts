@@ -1,10 +1,11 @@
 import type { Extraction, GraphNode } from "../types.js";
 import { issue, type Diagnostic } from "./diagnostics.js";
+import type { GuidancePolicy } from "./policy.js";
 import type { Link, TogafBundle } from "./rows.js";
 
 interface Context extends TogafBundle {
   data: Extraction;
-  guidance: boolean;
+  guidancePolicy: GuidancePolicy;
   ids: Map<string, number>;
   links: Link[];
   findings: Diagnostic[];
@@ -42,7 +43,7 @@ function checkNodes({ data, ids, links, profile, semantics, findings, invalid }:
   });
 }
 
-function linkError(a: GraphNode, b: GraphNode, relation: string, ctx: Context) {
+function linkDiagnostic(a: GraphNode, b: GraphNode, relation: string, ctx: Context) {
   const spec = ctx.profile.relation_types[relation]!;
   if (!spec.source_types.includes(a.node_type!) || !spec.target_types.includes(b.node_type!))
     return relation === "realizes" ? "togaf-realization-invalid" : "togaf-ends-invalid";
@@ -52,7 +53,10 @@ function linkError(a: GraphNode, b: GraphNode, relation: string, ctx: Context) {
   const ranks = ctx.semantics.ranks;
   const delta = ranks[a.level as string]! - ranks[b.level as string]!;
   if (specializes && delta < 0) return "togaf-level-inversion";
-  if (relation === "guides" && (delta < 0 || (!ctx.guidance && delta > 0))) return "togaf-level-inversion";
+  if (relation === "guides" && delta !== 0) {
+    if (delta < 0 || ctx.guidancePolicy === "same-level-only") return "togaf-level-inversion";
+    return "togaf-guidance-cross-level";
+  }
   return undefined;
 }
 
@@ -74,7 +78,7 @@ export function checkRelations(ctx: Context) {
       if (active && relation === "realizes") realizedOrBlocked.add(src);
       continue;
     }
-    const code = linkError(data.nodes[i]!, data.nodes[j]!, relation, ctx);
+    const code = linkDiagnostic(data.nodes[i]!, data.nodes[j]!, relation, ctx);
     if (code) findings.push(issue("edges", index, code));
     else if (active) {
       if (relation === "realizes") realizedOrBlocked.add(src);

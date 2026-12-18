@@ -17,16 +17,16 @@ function sample() {
 }
 const link = (d: Extraction, source: string, relation: string, target: string, status = "candidate") =>
   d.edges.push({ ...d.edges[3]!, id: "e" + d.edges.length, source, relation, target, status });
-const missing = "togaf-realization-missing";
+const missing = "togaf-realization-missing", advisory = "togaf-guidance-cross-level";
 const inversion = "togaf-level-inversion", cycle = "togaf-specialization-cycle";
 type Issue = [string, number, string];
 function check(d: Extraction, expected: Issue[], policy = semantics.policy, bindings: Binding[] = []) {
   const validate = createTogafValidator({ profile, semantics: { ...semantics, policy } });
   const { report, refusal } = validate(d, bindings);
   const diagnostics = expected.map(([path, i, code]) => ({
-    path, code, severity: code === missing ? "warning" : "error", subjectRef: path + "[" + i + "]",
+    path, code, severity: [missing, advisory].includes(code) ? "warning" : "error", subjectRef: path + "[" + i + "]",
   }));
-  const ok = expected.every(([, , code]) => code === missing);
+  const ok = diagnostics.every(d => d.severity === "warning");
   expect(report).toStrictEqual({ ok, diagnostics });
   if (!ok) {
     expect(refusal).toBeInstanceOf(LinkedRefusal);
@@ -107,15 +107,19 @@ it("checks admissible classes and kinds before ranks and builds cycles only from
   d.edges[5]!.relation = "guides";
   check(d, [["edges", 4, "togaf-ends-invalid"], ["edges", 5, "togaf-ends-invalid"]]);
 });
-it.each([{}, { allowCrossLevelGuidance: false }, { allowCrossLevelGuidance: true }])
-  ("checks both guidance directions with %j, while realization can cross domains and levels", policy => {
+it.each([
+  [{}, advisory],
+  [{ guidancePolicy: "prefer-same-level" }, advisory],
+  [{ guidancePolicy: "same-level-only" }, inversion],
+] as const)
+  ("checks both guidance directions with %j, while realization can cross domains and levels", (policy, crossLevel) => {
     const d = sample();
     link(d, "a1", "guides", "s1");
     check(d, [], policy);
     Object.assign(d.nodes[4]!, { kind: "DataEntity", layer: "data", level: "industry" });
     check(d, [["edges", 4, inversion]], policy);
     d.nodes[4]!.level = "foundation";
-    check(d, policy.allowCrossLevelGuidance ? [] : [["edges", 4, inversion]], policy);
+    check(d, [["edges", 4, crossLevel]], policy);
   });
 it("rejects cross-state links, even when the SBB has the same lineage in both states", () => {
   const d = sample();
