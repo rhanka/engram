@@ -585,6 +585,15 @@
     "count": 1
   },
   {
+    "file": "studio/src/host/reader.js",
+    "line": 41,
+    "owner": "network",
+    "kind": "edge-row-constructor",
+    "fingerprint": "8e05dc3424ad8a5f3225e46631318909ab6126f27f0acb69244101c3444ed6e1",
+    "reason": "Read-only host projection of a graph payload for the design-system bridge; record evidence is outside this view",
+    "count": 1
+  },
+  {
     "file": "studio/src/lib/classNodes.js",
     "line": 158,
     "owner": "pushEdge",
