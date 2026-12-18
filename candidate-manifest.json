@@ -1,10 +1,10 @@
 {
   "builtAgainstPreCandidateSha256": "1c96bada2a749155f29aae763fa73ea6379c385d619f70614110f59b6b10b730",
-  "engramSourceCommit": "3e0dbe5a33519cee7972d03fedfe1c94c053e357",
+  "engramSourceCommit": "69a4561d5d09e3ce99e9f8581ddb2096107136d0",
   "tarball": {
-    "filename": "sentropic-engram-0.31.0.tgz",
-    "sha256": "56317144cfefc7a7a00ebeb3b3983bb43392fcb03f23109255f9c9f524e19d85",
-    "integrity": "sha512-aqajuCGagA+dUminK1EHd658/LEM4dHjr8DWlZvZyfgrLauGrNIZ8bCi1SMXf4eVKilCfPxIZidZEuNun56rWA=="
+    "filename": "sentropic-engram-0.32.0.tgz",
+    "sha256": "6d870ce4ffbf3e290cfe0dbb53551009b3ad87ee051d7984456608fc88e80c38",
+    "integrity": "sha512-TBzfxlP35stS5HVrzy6FH/ZxoJVHIJzJeVf8B7guJpBb80OXl2b2xwvadPXP9Xh7KQhRtRM8leEyKkEWIavZrA=="
   },
   "exports": {
     ".": {
@@ -19,6 +19,10 @@
     "./linked/node": {
       "types": "./dist/linked-node.d.ts",
       "import": "./dist/linked-node.js"
+    },
+    "./codecs": {
+      "types": "./dist/codecs.d.ts",
+      "import": "./dist/codecs.js"
     },
     "./llm-mesh": {
       "types": "./dist/llm-mesh.d.ts",
@@ -69,10 +73,6 @@
       "types": "./dist/archi-mermaid.d.ts",
       "import": "./dist/archi-mermaid.js"
     },
-    "./codecs": {
-      "import": "./dist/codecs.js",
-      "types": "./dist/codecs.d.ts"
-    },
     "./lineage-registry": {
       "types": "./dist/lineage-registry.d.ts",
       "import": "./dist/lineage-registry.js"
@@ -106,9 +106,9 @@
     }
   },
   "registryArtifacts": {
-    "registry/entries.v1.json": "982d664ac44a9721b4717fe45bd1969082947d39e781de045aa9f964486db08d",
-    "registryEntryDigest": "3ca92370f79328aec1524b49a214e7b8c6fc3ad6d543d1a2f1ccec30b3ac5138",
-    "registry/publisher-assets.v1.json": "0a40e8f1b0f02984845d7dc746a905ae4e5ae40a6c60d34aaf965bd37d34596c",
+    "registry/entries.v1.json": "7bd7e44a64d67579e4aa10371c4912e1752fd2ddb645514ac602f5de968d79c8",
+    "registryEntryDigest": "ff91c1d35f837a05b611ab4aaeab3653eadd6ec5c7798b12032db358ec1a804a",
+    "registry/publisher-assets.v1.json": "0441e50e5cb6d31c4ad182228025888a8b7a1b92f28c5501c78590008c85203c",
     "dist/registry/manifest.js": "e18dcc9efc2138070a97b11e6e712ced624c2491c4c1440a4f4a6e3a88c8390f",
     "dist/registry/provider-manifest.js": "a88ae7f11e96475422674fb28b05966c64ba1e71b950e3cc78327cebc34c1ade",
     "dist/registry/base-manifest.json": "a0c484fecac059254a33f92c966070d85f690a4835e97cac814510c6124d542b",
