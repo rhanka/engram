@@ -27,14 +27,15 @@ describe("E3 evidence isolation", () => {
     expect(base.pairs.map(p => [p.status, p.band, p.decision]).sort()).toEqual([
       ["unreviewed", "Supported", null], ["unreviewed", "Supported", null], ["unreviewed", "Tentative", null],
       ["unreviewed", "Tentative", null], ["unreviewed", "Tentative", null], ["unreviewed", "Tentative", null]]);
-    const statuses = { accept: ["accepted", "Verified"], reject: ["rejected", "Unknown"],
-      distinguish: ["distinguished", "Unknown"] } as const;
+    // Entities carry approved-rule proof (Verified on accept); links have none (Supported on accept).
+    const statuses = (kind: string) => ({ accept: ["accepted", kind === "entity" ? "Verified" : "Supported"],
+      reject: ["rejected", "Unknown"], distinguish: ["distinguished", "Unknown"] }) as const;
     for (const target of pairs) {
       for (const verdict of verdicts.filter(v => v !== "undo")) {
         const result = replayReview(pairs, decide([], pairs, target.candidate.pairId, verdict));
         result.pairs.forEach((row, i) => {
           if (row.pairId === target.candidate.pairId) {
-            expect([row.status, row.band, row.decision]).toEqual([...statuses[verdict], 1]);
+            expect([row.status, row.band, row.decision]).toEqual([...statuses(target.candidate.kind)[verdict], 1]);
           } else {
             expect(row).toEqual(base.pairs[i]);
           }
@@ -57,7 +58,7 @@ describe("E3 evidence isolation", () => {
     }));
     expect(byIds).toEqual({
       "B1~B2": ["unreviewed", "Supported"], "S1~S2": ["unreviewed", "Supported"],
-      "R3~G7": ["accepted", "Verified"], "R3~G9": ["distinguished", "Unknown"],
+      "R3~G7": ["accepted", "Supported"], "R3~G9": ["distinguished", "Unknown"],
       "R8~G7": ["unreviewed", "Tentative"], "R8~G9": ["unreviewed", "Tentative"],
     });
     expect(result.aliases).toEqual([]);

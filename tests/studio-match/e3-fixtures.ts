@@ -6,12 +6,15 @@ import {
 import type { EvidenceBand } from "../../src/studio-match/evidence.js";
 
 type Evidence = ReviewPair["evidence"];
-interface Options { kind?: "entity" | "link"; band?: EvidenceBand | null; reason?: Evidence["reason"] }
+interface Options {
+  kind?: "entity" | "link"; band?: EvidenceBand | null; reason?: Evidence["reason"]; pins?: ReviewPair["pins"];
+}
 
 /** A synthetic E2-scored candidate from `sources[0]` (left) to `sources[1]` (right). */
 export function pair(pairId: string, [ls, left]: [string, string], [rs, right]: [string, string],
-  { kind = "entity", band = "Tentative", reason = "model" }: Options = {}): ReviewPair {
+  { kind = "entity", band = "Tentative", reason = "model", pins }: Options = {}): ReviewPair {
   return {
+    ...pins === undefined ? {} : { pins },
     candidate: { kind, left, right, pairId, reasons: kind === "entity" ? ["term"] : ["endpoints"] },
     sources: [ls, rs],
     score: { rawScore: 1.5, contributions: { label: 1.5, aliases: null, type: 0, nativeId: null, neighbours: null },
@@ -31,7 +34,8 @@ export function chain(ab: Options = {}): ReviewPair[] {
 }
 
 export function at(seq: number): string {
-  return `2026-12-18T10:00:${String(seq).padStart(2, "0")}Z`;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `2026-12-18T10:${pad(Math.floor(seq / 60))}:${pad(seq % 60)}Z`;
 }
 
 export function record(seq: number, pairId: string, verdict: Verdict, evidenceDigest: string,
