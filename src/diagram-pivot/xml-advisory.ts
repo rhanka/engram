@@ -3,11 +3,12 @@
 // vocabulary (C1–C4) — never a guarantee that a document carries no external
 // target, and never a refusal. A codec rejects what its vocabulary forbids.
 import type { XmlAttribute } from "./xml-namespaces.js";
+import { httpUri } from "./xml-literals.js";
 
-const XML = "http://www.w3.org/XML/1998/namespace";
-const INCLUDE = "http://www.w3.org/2001/XInclude";
-const XLINK = "http://www.w3.org/1999/xlink";
-const XSI = "http://www.w3.org/2001/XMLSchema-instance";
+const XML = httpUri("www.w3.org/XML/1998/namespace");
+const INCLUDE = httpUri("www.w3.org/2001/XInclude");
+const XLINK = httpUri("www.w3.org/1999/xlink");
+const XSI = httpUri("www.w3.org/2001/XMLSchema-instance");
 
 /** Advisory codes: the lexical names of the refusals they replace. */
 export const XML_ADVISORY_CODES = Object.freeze(["external-target-hint", "include-element-hint"] as const);
