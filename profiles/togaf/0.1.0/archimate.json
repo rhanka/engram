@@ -1,0 +1,93 @@
+{
+  "schema": "engram.togaf-archimate/0.1.0",
+  "profilePin": {
+    "id": "togaf",
+    "version": "0.1.0",
+    "contentDigest": "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131"
+  },
+  "native": {
+    "profileId": "archimate@2",
+    "coordinate": "0.2.0",
+    "ref": "2.0.0",
+    "contentDigest": "1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189",
+    "artifactDigest": "b7dd36d534e1aceb42d2aff433a1988f462a9eeaefe58bc541a3d6936a95b267"
+  },
+  "notation": {
+    "id": "diagram-notation",
+    "version": "2",
+    "contentDigest": "d8ea985f358cbbc74f8017af478a8c55310f3b9b3a737ecdcfde638b268b1483"
+  },
+  "edition": "3.2",
+  "blocks": {
+    "BusinessService": {"ABB": ["business-service"], "SBB": ["business-service"]},
+    "BusinessProcess": {"ABB": ["business-process"], "SBB": ["business-process"]},
+    "DataEntity": {"ABB": ["business-object", "data-object"], "SBB": ["data-object", "artifact"]},
+    "ApplicationService": {"ABB": ["application-service"], "SBB": ["application-service"]},
+    "ApplicationComponent": {"ABB": ["application-component"], "SBB": ["application-component"]},
+    "ApplicationFunction": {"ABB": ["application-function"], "SBB": ["application-function"]},
+    "ApplicationInterface": {"ABB": ["application-interface"], "SBB": ["application-interface"]},
+    "TechnologyService": {"ABB": ["technology-service"], "SBB": ["technology-service"]},
+    "TechnologyComponent": {"ABB": ["node", "system-software"], "SBB": ["node", "system-software", "device"]}
+  },
+  "context": {
+    "Capability": "capability",
+    "Requirement": "requirement",
+    "Principle": "principle",
+    "Constraint": "constraint",
+    "Plateau": "plateau",
+    "Gap": "gap",
+    "WorkPackage": "work-package"
+  },
+  "catalogue": {
+    "business-service": {"layer": "business", "aspect": "behaviour"},
+    "business-process": {"layer": "business", "aspect": "behaviour"},
+    "data-object": {"layer": "application", "aspect": "passive"},
+    "artifact": {"layer": "technology", "aspect": "passive"},
+    "application-service": {"layer": "application", "aspect": "behaviour"},
+    "application-component": {"layer": "application", "aspect": "active"},
+    "application-function": {"layer": "application", "aspect": "behaviour"},
+    "application-interface": {"layer": "application", "aspect": "active"},
+    "technology-service": {"layer": "technology", "aspect": "behaviour"},
+    "node": {"layer": "technology", "aspect": "active"},
+    "system-software": {"layer": "technology", "aspect": "active"},
+    "device": {"layer": "technology", "aspect": "active"},
+    "business-object": {"layer": "business", "aspect": "passive"},
+    "capability": {"layer": "strategy", "aspect": "behaviour"},
+    "requirement": {"layer": "motivation", "aspect": "motivation"},
+    "principle": {"layer": "motivation", "aspect": "motivation"},
+    "constraint": {"layer": "motivation", "aspect": "motivation"},
+    "plateau": {"layer": "implementation", "aspect": "composite"},
+    "gap": {"layer": "implementation", "aspect": "passive"},
+    "work-package": {"layer": "implementation", "aspect": "behaviour"}
+  },
+  "pairs": {
+    "core": {
+      "business-service": [],
+      "business-process": ["business-service"],
+      "data-object": ["business-object"],
+      "artifact": ["business-service", "business-process", "business-object", "data-object", "application-service", "application-component", "application-function", "application-interface", "technology-service", "system-software"],
+      "application-service": ["business-service"],
+      "application-component": ["business-service", "business-process", "application-service", "application-component", "application-function", "application-interface"],
+      "application-function": ["business-service", "business-process", "application-service"],
+      "application-interface": ["business-service"],
+      "technology-service": ["business-service", "application-service"],
+      "node": ["business-service", "business-process", "application-service", "application-component", "application-function", "application-interface", "technology-service", "system-software"],
+      "system-software": ["business-service", "business-process", "application-service", "application-component", "application-function", "application-interface", "technology-service", "system-software"],
+      "device": ["business-service", "business-process", "application-service", "application-component", "application-function", "application-interface", "technology-service", "system-software"]
+    },
+    "sparx": {
+      "business-service": [],
+      "business-process": ["business-service"],
+      "data-object": ["business-object"],
+      "artifact": [],
+      "application-service": [],
+      "application-component": ["business-service", "business-process", "application-component", "application-function", "application-interface"],
+      "application-function": ["business-service", "business-process"],
+      "application-interface": ["business-service"],
+      "technology-service": [],
+      "node": [],
+      "system-software": [],
+      "device": []
+    }
+  }
+}

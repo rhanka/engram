@@ -1,0 +1,126 @@
+id: togaf
+version: "0.1.0"
+default_language: en
+
+data_model:
+  format: engram.data-model/0.1.0
+  enums:
+    blockKind:
+      kind: enum
+      values: [BusinessService, BusinessProcess, DataEntity, ApplicationService, ApplicationComponent,
+        ApplicationFunction, ApplicationInterface, TechnologyService, TechnologyComponent]
+    layer: {kind: enum, values: [business, data, application, technology]}
+    level: {kind: enum, values: [foundation, common-systems, industry, organization-specific]}
+    gapKind: {kind: enum, values: [add, remove, change, replace]}
+
+citation_policy: {minimum_granularity: file, require_source_file: true}
+evidence_policy: {require_evidence_refs: true, min_refs: 1}
+hardening:
+  statuses: [candidate, validated, reference, rejected, superseded]
+  default_status: candidate
+
+node_types:
+  ABB:
+    key: [id]
+    unique: [[plateauId, lineageId]]
+    attributes:
+      - &id {name: id, type: &text {kind: string, minLength: 1}, nullable: false}
+      - &label {name: label, type: {kind: string, minLength: 1}, nullable: false}
+      - &plateau {name: plateauId, type: {kind: string, minLength: 1}, nullable: false}
+      - &lineage {name: lineageId, type: {kind: string, minLength: 1}, nullable: false}
+      - &kind {name: kind, type: {enumRef: blockKind}, nullable: false}
+      - &layer {name: layer, type: {enumRef: layer}, nullable: false}
+      - &level {name: level, type: {enumRef: level}, nullable: false}
+      - {name: contract, type: *text, nullable: false}
+    references:
+      - {fields: [plateauId], relation: abbAt, targetFields: [id]}
+  SBB:
+    key: [id]
+    unique: [[plateauId, lineageId]]
+    attributes:
+      - *id
+      - *label
+      - *plateau
+      - *lineage
+      - *kind
+      - *layer
+      - *level
+      - {name: implementationRef, type: *text, nullable: false}
+    references:
+      - {fields: [plateauId], relation: sbbAt, targetFields: [id]}
+  Capability: &named
+    key: [id]
+    attributes: [*id, *label]
+  Plateau: *named
+  WorkPackage: *named
+  Requirement: &statement
+    key: [id]
+    attributes: [*id, *label, {name: statement, type: *text, nullable: false}]
+  Principle: *statement
+  Constraint: *statement
+  Gap:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - {name: kind, type: {enumRef: gapKind}, nullable: false}
+      - {name: rationale, type: *text, nullable: false}
+      - {name: baselineId, type: *text, nullable: false}
+      - {name: targetId, type: *text, nullable: false}
+      - {name: beforeAbbId, type: *text, nullable: true}
+      - {name: beforeSbbId, type: *text, nullable: true}
+      - {name: afterAbbId, type: *text, nullable: true}
+      - {name: afterSbbId, type: *text, nullable: true}
+    references:
+      - {fields: [baselineId], relation: baseline, targetFields: [id]}
+      - {fields: [targetId], relation: target, targetFields: [id]}
+      - {fields: [beforeAbbId], relation: beforeAbb, targetFields: [id]}
+      - {fields: [beforeSbbId], relation: beforeSbb, targetFields: [id]}
+      - {fields: [afterAbbId], relation: afterAbb, targetFields: [id]}
+      - {fields: [afterSbbId], relation: afterSbb, targetFields: [id]}
+
+relation_types:
+  # Each populated foreign key contributes one edge.
+  abbAt:
+    source: ABB
+    target: Plateau
+    cardinality: &required {out: {min: 1, max: 1}, in: &many {min: 0, max: many}}
+  sbbAt: {source: SBB, target: Plateau, cardinality: *required}
+  baseline: {source: Gap, target: Plateau, cardinality: *required}
+  target: {source: Gap, target: Plateau, cardinality: *required}
+  beforeAbb:
+    source: Gap
+    target: ABB
+    cardinality: &optional {out: {min: 0, max: 1}, in: *many}
+  beforeSbb: {source: Gap, target: SBB, cardinality: *optional}
+  afterAbb: {source: Gap, target: ABB, cardinality: *optional}
+  afterSbb: {source: Gap, target: SBB, cardinality: *optional}
+
+  # Store directed pairs separately for each predicate.
+  realizes:
+    source: SBB
+    target: ABB
+    cardinality: &unbounded {out: {min: 0, max: many}, in: {min: 0, max: many}}
+    key: &pair [src, dst]
+    attributes: &fields
+      - {name: src, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: dst, type: {kind: string, minLength: 1}, nullable: false}
+    endpoints: &ends
+      source: {fields: [src], targetFields: [id]}
+      target: {fields: [dst], targetFields: [id]}
+  specializesAbb: {source: ABB, target: ABB, cardinality: *unbounded,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  specializesSbb: {source: SBB, target: SBB, cardinality: *unbounded,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  guides: {source: ABB, target: SBB, cardinality: *unbounded,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  supports: {source: ABB, target: Capability, cardinality: *unbounded,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  satisfies: {source: ABB, target: Requirement, cardinality: *unbounded,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  governedBy: {source: ABB, target: Principle, cardinality: *unbounded,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  constrains: {source: Constraint, target: ABB, cardinality: *unbounded,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  addresses: {source: WorkPackage, target: Gap, cardinality: *unbounded,
+    key: *pair, attributes: *fields, endpoints: *ends}
