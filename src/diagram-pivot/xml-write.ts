@@ -1,3 +1,5 @@
+import { decodeXml } from "./xml-encoding.js";
+import { tokenizeXml } from "./xml-tokens.js";
 import { checkLimit, READ_BOUNDS } from "./bounds.js";
 import { isRecord } from "./check-internal.js";
 import { XmlNameTable } from "./xml-intern.js";
@@ -119,6 +121,11 @@ class XmlWriter {
   }
 }
 
+function writerFailure(error: unknown): Refused {
+  if (error instanceof XmlFailure) return error.result;
+  return malformedXml("unexpected XML writer failure");
+}
+
 /** Writes a namespace-resolved tree in the canonical shape returned by readXml. */
 export function writeXml(root: unknown): XmlWriteResult {
   try {
@@ -126,8 +133,42 @@ export function writeXml(root: unknown): XmlWriteResult {
     writer.write(root);
     return { status: "ok", bytes: writer.finish() };
   } catch (error) {
-    if (error instanceof XmlFailure) return error.result;
-    // An unexpected failure still leaves the caller a closed result, never a throw.
-    return malformedXml("unexpected XML writer failure");
+    return writerFailure(error);
   }
+}
+
+/** Replace values on a previously read document without reformatting unrelated
+ * bytes. Token offsets refer to decoded text, excluding any UTF-8 BOM. */
+export function writeXmlEdits(bytes: Uint8Array, rows: readonly ReadonlyMap<string, string>[]): XmlWriteResult {
+  try {
+    return applyXmlEdits(bytes, rows);
+  } catch (error) {
+    return writerFailure(error);
+  }
+}
+
+function applyXmlEdits(bytes: Uint8Array, rows: readonly ReadonlyMap<string, string>[]): XmlWriteResult {
+  const { source, singleByte } = decodeXml(bytes);
+  const chunks: Uint8Array[] = [], enc = new TextEncoder();
+  let row = 0, last = 0, offset = bytes[0] === 0xef && !singleByte ? 3 : 0;
+  const scanned = tokenizeXml(bytes, token => {
+    if (token.kind !== "start") return;
+    const changes = rows[row++]!;
+    for (const { start, end, name, value } of token.attributes) {
+      const replacement = changes.get(name);
+      if (replacement === undefined || replacement === value) continue;
+      const from = singleByte ? start : offset + utf8Bytes(source.slice(last, start));
+      chunks.push(bytes.subarray(last === 0 ? 0 : offset, from));
+      const escaped = escapeValue(replacement, "attributeBytes").replaceAll("'", "&apos;");
+      chunks.push(enc.encode(singleByte ? escaped.replace(/[^\x00-\x7f]/gu, c => "&#" + c.codePointAt(0) + ";") : escaped));
+      offset = singleByte ? end : from + utf8Bytes(source.slice(start, end));
+      last = end;
+    }
+  });
+  if (scanned.status === "refused") return scanned;
+  chunks.push(bytes.subarray(last === 0 ? 0 : offset));
+  const output = new Uint8Array(chunks.reduce((sum, c) => sum + c.length, 0));
+  let at = 0;
+  for (const c of chunks) { output.set(c, at); at += c.length; }
+  return { status: "ok", bytes: output };
 }

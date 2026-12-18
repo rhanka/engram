@@ -3,7 +3,7 @@ import type { CodecDiagnostic } from "../port.js";
 import type { XmlElement } from "../xml-read.js";
 import { invalid } from "../check-internal.js";
 import { attr, kids } from "./xmi-map-metadata-helpers.js";
-import { elementKey, resolveEnds, type XmiAssocEnd, type XmiSheet } from "./xmi-map-shared.js";
+import { connectorSubject, elementKey, resolveEnds, type XmiAssocEnd, type XmiSheet } from "./xmi-map-shared.js";
 
 export interface ErdKeyEntry { readonly id: string; readonly key: string; readonly columns: readonly string[]; readonly primary: boolean }
 export interface AssocAttrInfo { readonly assoc: string; readonly ownerClassId: string }
@@ -47,7 +47,7 @@ export function reconcileAssociationEnds(
     if (srcs.length > 1 || tgts.length > 1) { diags.push(invalid(s.ref, "connector sheet has multiple source or target endpoints")); return undefined; }
     if (srcs.length !== tgts.length) { diags.push(invalid(s.ref, "connector sheet requires both source and target")); return undefined; }
     if (srcs.length === 1) {
-      const sr = attr(srcs[0], "xmi:idref")?.trim() ?? "", tr = attr(tgts[0], "xmi:idref")?.trim() ?? "";
+      const sr = connectorSubject(srcs[0], models), tr = connectorSubject(tgts[0], models);
       if (!sr || !tr) { diags.push(invalid(s.ref, "connector source and target require non-blank xmi:idref")); return undefined; }
       dirs.push({ sr, tr });
     }

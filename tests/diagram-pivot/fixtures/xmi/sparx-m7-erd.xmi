@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmlns:xmi="http://www.omg.org/spec/XMI/20131001" xmi:version="2.5.1" xmlns:uml="http://www.omg.org/spec/UML/20161101">
+  <xmi:Documentation exporter="Enterprise Architect" exporterVersion="16.1"/>
+  <uml:Model name="GAMMA" xmi:id="EAPK_22222222_2222_4333_8444_000000000000">
+    <packagedElement name="ALPHA" xmi:type="uml:Class" xmi:id="EAID_22222222_2222_4333_8444_000000000001">
+      <ownedAttribute name="BETA" isID="true" xmi:id="EAID_22222222_2222_4333_8444_000000000002" xmi:type="uml:Property"/>
+    </packagedElement>
+    <packagedElement name="BETA" xmi:type="uml:Class" xmi:id="EAID_22222222_2222_4333_8444_000000000003">
+      <ownedAttribute name="ALPHA" isID="true" xmi:id="EAID_22222222_2222_4333_8444_000000000004" xmi:type="uml:Property"/>
+    </packagedElement>
+    <packagedElement name="GAMMA" xmi:type="uml:Association" xmi:id="EAID_22222222_2222_4333_8444_000000000005"
+      memberEnd="EAID_22222222_2222_4333_8444_000000000006 EAID_22222222_2222_4333_8444_000000000007">
+      <ownedEnd xmi:id="EAID_22222222_2222_4333_8444_000000000006" type="EAID_22222222_2222_4333_8444_000000000001">
+        <lowerValue value="0"/><upperValue value="-1"/>
+      </ownedEnd>
+      <ownedEnd xmi:id="EAID_22222222_2222_4333_8444_000000000007" type="EAID_22222222_2222_4333_8444_000000000003">
+        <lowerValue value="1"/><upperValue value="1"/>
+      </ownedEnd>
+    </packagedElement>
+  </uml:Model>
+  <xmi:Extension extender="Enterprise Architect">
+    <elements>
+      <element xmi:idref="EAID_22222222_2222_4333_8444_000000000001" name="ALPHA">
+        <tags><tag name="GAMMA" value="BETA"/></tags>
+      </element>
+      <element xmi:idref="EAID_22222222_2222_4333_8444_000000000003" name="BETA"/>
+    </elements>
+    <connectors>
+      <connector name="GAMMA" xmi:idref="EAID_22222222_2222_4333_8444_000000000005">
+        <source xmi:idref="EAID_22222222_2222_4333_8444_000000000001"/>
+        <target xmi:idref="EAID_22222222_2222_4333_8444_000000000003"/>
+      </connector>
+    </connectors>
+    <diagrams>
+      <diagram type="Logical" name="ALPHA" xmi:id="EAID_22222222_2222_4333_8444_000000000008">
+        <elements>
+          <element geometry="Left=12;Top=20;Right=112;Bottom=80;" subject="EAID_22222222_2222_4333_8444_000000000001"/>
+          <element geometry="Left=240;Top=90;Right=330;Bottom=150;" subject="EAID_22222222_2222_4333_8444_000000000003"/>
+          <element geometry="EDGE=3$112:50$177:50$177:120$240:120" subject="EAID_22222222_2222_4333_8444_000000000005"/>
+        </elements>
+      </diagram>
+      <diagram type="Logical" name="BETA" xmi:id="EAID_22222222_2222_4333_8444_000000000009">
+        <elements>
+          <element geometry="Left=33;Top=44;Right=175;Bottom=99;" subject="EAID_22222222_2222_4333_8444_000000000001"/>
+        </elements>
+      </diagram>
+    </diagrams>
+  </xmi:Extension>
+</xmi:XMI>
