@@ -23,13 +23,14 @@ export function presentation(size: Size, masterId: string, slides: readonly Slid
   ]);
 }
 
-function contents(id = 1, objects: readonly XmlNode[] = []): XmlElement {
+function contents(id = 1, objects: readonly XmlNode[] = [], background: XmlElement[] = []): XmlElement {
   const origin = { x: 0, y: 0 };
   const extent = { cx: 0, cy: 0 };
   const transform = el("a:xfrm", {}, [
     el("a:off", origin), el("a:ext", extent), el("a:chOff", origin), el("a:chExt", extent),
   ]);
   return el("p:cSld", {}, [
+    ...background,
     el("p:spTree", {}, [
       el("p:nvGrpSpPr", {}, [el("p:cNvPr", { id, name: "" }), el("p:cNvGrpSpPr"), el("p:nvPr")]),
       el("p:grpSpPr", {}, [transform]),
@@ -40,7 +41,9 @@ function contents(id = 1, objects: readonly XmlNode[] = []): XmlElement {
 
 export function master(layoutId: string): XmlElement {
   return el("p:sldMaster", namespaces, [
-    contents(),
+    contents(1, [], [el("p:bg", {}, [el("p:bgPr", {}, [
+      el("a:solidFill", {}, [el("a:schemeClr", { val: "lt1" })]),
+    ])])]),
     el("p:clrMap", {
       bg1: "lt1", tx1: "dk1", bg2: "lt2", tx2: "dk2", hlink: "hlink", folHlink: "folHlink",
       accent1: "accent1", accent2: "accent2", accent3: "accent3",

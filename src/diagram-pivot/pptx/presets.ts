@@ -1,4 +1,4 @@
-import { invalid, refuse } from "../check-internal.js";
+import { invalid, isRecord, refuse } from "../check-internal.js";
 import type { PivotElement } from "../contract-fields.js";
 import { NOTATION_TABLE, type NotationSlot } from "../notation-table.js";
 import type { ApproximationKind, Refused } from "../port.js";
@@ -37,7 +37,8 @@ export function outOfScope(path: string, message: string): Refused {
 
 export function resolveSlot(slot: NotationSlot, attributes: By<unknown>): string {
   if (typeof slot === "string") return slot;
-  const value = own(attributes, slot.attribute);
+  const raw = own(attributes, slot.attribute);
+  const value = isRecord(raw) ? raw.value : raw;
   if (typeof value === "string" || typeof value === "boolean") {
     return own(slot.values, String(value)) ?? slot.default;
   }

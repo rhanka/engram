@@ -39,13 +39,13 @@ it("ships no test approval or fallback reader", () => {
   expect(Object.isFrozen(registry)).toBe(true);
   const { pivot, frame } = prepared();
   expect(readVariantShapes({}, pivot, frame)).toStrictEqual({ status: "refused", diagnostics: [{
-    kind: "refused", code: "codec-contract-unsupported", path: "shapes", message: expect.any(String),
+    kind: "refused", code: "codec-contract-unsupported", path: "shapes.pin", message: expect.any(String),
   }] });
   expect(port.listCodecs()).toEqual([]);
-  expect(port.PPTX_THEME_PINS).toEqual([]);
+  expect(port.PPTX_THEME_PINS).toHaveLength(6);
   expect(Object.isFrozen(port.PPTX_THEME_PINS)).toBe(true);
   expect(port.exportFiles(prose)).toStrictEqual({ status: "refused", diagnostics: [{
-    kind: "refused", code: "codec-contract-unsupported", path: "themePin.id", message: expect.any(String),
+    kind: "refused", code: "codec-contract-unsupported", path: "themePin.version", message: expect.any(String),
   }] });
 });
 
@@ -55,7 +55,7 @@ it("audits the complete runtime graph including the real projection and digest",
     treeShaking: false, write: false, metafile: true,
   });
   const files = Object.keys(metafile.inputs);
-  for (const file of ["to-pivot", "pptx/provider", "pptx/verify", "pptx/extract"]) {
+  for (const file of ["to-pivot", "pptx/provider", "pptx/approved", "pptx/variant-shapes", "pptx/variant-geometry", "pptx/verify", "pptx/extract"]) {
     expect(files).toContain("src/diagram-pivot/" + file + ".ts");
   }
   expect(files.filter(f => !f.startsWith("src/diagram-pivot/")).sort()).toEqual([
@@ -71,5 +71,5 @@ it("audits the complete runtime graph including the real projection and digest",
   expect(Object.values(metafile.outputs).flatMap(o => o.imports.map(i => i.path))).toEqual(["node:crypto"]);
   const code = outputFiles[0]!.text;
   expect(code).not.toMatch(/\b(?:fetch|require|setTimeout|setInterval|import)\s*\(|\b(?:process|globalThis)\s*\./);
-  expect(code).not.toMatch(/\b(?:Math\.random|Date\.now|new Date|randomUUID|randomBytes)\b|sent-tech\.light/);
+  expect(code).not.toMatch(/\b(?:Math\.random|Date\.now|new Date|randomUUID|randomBytes)\b|2763f4b3d25623cf|16d5a4d0814a3403|pptx-packed-provider|pptx-port-fixture/);
 });
