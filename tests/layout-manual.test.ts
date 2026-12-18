@@ -25,7 +25,7 @@ describe("B6 manual layout (`layout-manual`)", () => {
     for (const request of [{ presentation: { layoutMode: "auto" } }, {}]) {
       auto.mockClear(); expect(assembleManualLayout(input, { ...request, auto })).toEqual({ ok: true, mode: "auto", auto: "placed", draws: [] }); expect(auto).toHaveBeenCalledExactlyOnceWith(input); }
     expect.soft(getAuto).not.toHaveBeenCalled();
-    expect(assembleManualLayout(input, { auto: () => { throw new Error("unavailable"); } })).toMatchObject({ ok: false, code: "invalid-manual-mode" }); });
+    expect(assembleManualLayout(input, { auto: () => { throw new Error("unavailable"); } })).toEqual({ ok: false, code: "invalid-manual-mode", subjectRef: "auto", row: 0 }); });
   it("refuses a missing box and an incomplete legend origin with closed codes, never throwing", () => {
     const noBox = treeRows().map((r) => (r.key.endsWith(":g") ? { ...r, value: { entity: "entity:g" } } : r)), text = { presentation: { form: "legend-key", text: { title: "T" } } }, real = source(edgeRows());
     const pruned: ManualSource = { ...real, nesting: real.nesting.ok ? { ...real.nesting, byId: new Map([...real.nesting.byId].filter(([id]) => id !== "o2")) } : real.nesting };
