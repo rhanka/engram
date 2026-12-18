@@ -9,6 +9,7 @@ import {
   type ArchiveInput, type ArchiveOptions,
 } from "./archive-types.js";
 import { evolutionPayload, inventories, safeText, shape, snapshot, versionText } from "./archive-validation.js";
+import { verifyArchivedEvolution } from "./evolution.js";
 import { replayReview } from "./review.js";
 
 export { readOfflineArchive } from "./archive-read.js";
@@ -45,11 +46,18 @@ export function buildOfflineArchive(input: ArchiveInput, options: ArchiveOptions
     .filter(group => group.length >= 2), pins);
   const ontology = ontologyPayload(snapshot(input.ontology), pins, false);
   const linkAlignments = archiveLinkAlignments(selectLinkAlignments(review, pairs, authorized), pins);
-  const payload: PayloadMember[] = [jsonMember(ONTOLOGY_MEMBER, { ...ontology, aliases, linkAlignments })];
+  const archived = { ...ontology, aliases, linkAlignments };
+  const payload: PayloadMember[] = [jsonMember(ONTOLOGY_MEMBER, archived)];
 
   if (options.includeEvolution === true) {
     need(input.evolution !== undefined, "evolution_unavailable");
-    payload.push(jsonMember(EVOLUTION_MEMBER, evolutionPayload(snapshot(input.evolution))));
+    const evolution = evolutionPayload(snapshot(input.evolution));
+    if (evolution.graph !== undefined) {
+      evolution.graph = verifyArchivedEvolution(evolution.graph, evolution.snapshots, {
+        ontology: archived, inventories: pins, decisionDigest: review.decisionDigest,
+      });
+    }
+    payload.push(jsonMember(EVOLUTION_MEMBER, evolution));
   }
 
   const manifest = sealManifest({ scope, engramVersion, inventories: pins, decisionDigest: review.decisionDigest }, payload);
