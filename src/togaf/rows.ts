@@ -2,6 +2,7 @@ import { isRecord, validateProfileExtraction } from "../profile-validate.js";
 import { assertionIdentityOf } from "../relation-remap.js";
 import type { Extraction, GraphNode, NormalizedOntologyProfile } from "../types.js";
 import { diagnose, issue, type Diagnostic } from "./diagnostics.js";
+import { effectiveGuidancePolicy, type Policy } from "./policy.js";
 import { checkRelations } from "./relations.js";
 
 export interface Binding { binding: string; subjectKey: string; blockId: string }
@@ -10,7 +11,7 @@ export interface TogafBundle {
   semantics: {
     ranks: Readonly<Record<string, number>>;
     domains: Readonly<Record<string, string>>;
-    policy: { allowCrossLevelGuidance?: boolean };
+    policy: Policy;
   };
 }
 export interface Link { index: number; src: string; tgt: string; relation: string; active: boolean }
@@ -82,14 +83,14 @@ function indexNodes(data: Extraction, profile: NormalizedOntologyProfile, bindin
 /** Bind once to the verified release. Each call sees one authorized snapshot of raw observations. */
 export function createTogafValidator(bundle: TogafBundle) {
   const { profile, semantics } = bundle;
-  const guidance = semantics.policy.allowCrossLevelGuidance === true;
+  const guidancePolicy = effectiveGuidancePolicy(semantics.policy);
   // Native inspection uses dictionary lookups even for undeclared names such as "constructor".
   const nativeProfile = { ...profile, relation_types: Object.assign(Object.create(null), profile.relation_types) };
   return (data: Extraction, bindings: readonly Binding[] = []) => {
     const findings: Diagnostic[] = [], invalid = new Set<number>();
     const ids = indexNodes(data, profile, bindings, findings, invalid);
     const links = readLinks(data, profile, findings);
-    checkRelations({ data, profile, semantics, guidance, ids, links, findings, invalid });
+    checkRelations({ data, profile, semantics, guidancePolicy, ids, links, findings, invalid });
     const native = validateProfileExtraction(data, { profile: nativeProfile });
     return { ...diagnose(findings), native };
   };
