@@ -4336,5 +4336,14 @@
     "fingerprint": "9e975ce796792b07cfeb7a066935f07abecae9e72701dc66e1570de1f56997fa",
     "reason": "Read-only search projection preimage (canonical copy of validated assertions for a content-derived generation); no record write",
     "count": 1
+  },
+  {
+    "file": "src/togaf/evidence.ts",
+    "line": 109,
+    "owner": "inspectEvidence",
+    "kind": "edge-row-constructor",
+    "fingerprint": "d42711455658ab40286a842221485a8fc91577f3551114be5e13ef51a27c494d",
+    "reason": "Private TOGAF review projection of directed triples after upsertRelationEdge, retaining source reviews separately. No graph write.",
+    "count": 1
   }
 ]
