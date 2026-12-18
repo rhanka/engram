@@ -16,9 +16,9 @@ function paint(view: EdgeView, scope: ViewScope, model: SemanticIndex) {
     const text = (node.name ?? node.text ?? "") as string, bounds = m.bpmnDi.label?.bounds;
     if ("box" in m) { const flags = ["Participant", "Lane"].includes(localType) ? { isHorizontal: m.bpmnDi.isHorizontal ?? true } : model.treeIndex.isSubtype(localType, "SubProcess") ? { isExpanded: m.bpmnDi.isExpanded ?? false } : {};
       return { id, ref, box: m.box, ...flags, label: { text, bounds: bounds ?? m.box } }; }
+    // Pinned paint default: §6 leaves the point unspecified, so use the first segment's midpoint.
     const [a, b] = m.waypoints, point = { x: a!.x / 2 + b!.x / 2, y: a!.y / 2 + b!.y / 2 };
-    return { id, ref, waypoints: m.waypoints, label: bounds ? { text, bounds } : { text, point } };
-  });
+    return { id, ref, waypoints: m.waypoints, label: bounds ? { text, bounds } : { text, point } }; });
   const carriers = (rows: ViewScope["buckets"]["occ"]) => Object.fromEntries(rows.map(({ id, row }) => [id, members.get((row.value.bpmnDi as { id: string }).id)!.bpmnDi]));
   return { draws, bpmnDi: view.bpmnDi, shapes: carriers(scope.buckets.occ), edges: carriers(scope.buckets.rocc) }; }
 export type DiPaint = ReturnType<typeof paint>;
@@ -35,13 +35,13 @@ export function readDiPaint(sources: readonly Source[]): { ok: true; planes: Map
       if (group.length || pocc.length || summary.length || src.tab.rows.some(r => r.type === "constraint" && ["layout.hints", "layout.folds"].some(k => r.key === k || r.key === k + ":" + viewId))) return fail("layout-conflict");
       const extra = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).some(k => !["id", "viewId", "bpmnDi", ...keys].includes(k));
       if (occ.some(({ row: { value: v } }) => extra(v, ["entity", "geometry", "positionSpace"]) || (v.positionSpace !== undefined && v.positionSpace !== "canvas"))) return fail("layout-conflict");
-      const shapes = occ.map(({ row: { value: v } }) => ({ entity: v.entity, box: v.geometry, bpmnDi: v.bpmnDi })), ids = new Map(occ.map(s => [s.row.value.entity, s.id]));
-      const edges: unknown[] = [];
+      const edges: unknown[] = [], shapes = occ.map(({ row: { value: v } }) => ({ entity: v.entity, box: v.geometry, bpmnDi: v.bpmnDi })), ids = new Map(occ.map(s => [s.row.value.entity, s.id]));
       for (const { row: { value: v } } of rocc) {
         if (extra(v, ["relation", "waypoints", "endpoints", "strokeColor", "strokeStyle"])) return fail("layout-conflict");
-        const ends = document.relations[v.relation as string]?.endpoints.map(e => ({ role: e.role, occurrence: ids.get(e.target) ?? null }));
+        const { relation } = v; if (typeof relation !== "string" || !Object.hasOwn(document.relations, relation)) return fail("invalid-binding");
+        const ends = document.relations[relation]?.endpoints.map(e => ({ role: e.role, occurrence: ids.get(e.target) ?? null }));
         if (!ends || tryCanonicalBytes(v.endpoints) !== canonicalBytes(ends)) return fail("invalid-binding");
-        edges.push({ relation: v.relation, waypoints: v.waypoints, bpmnDi: v.bpmnDi }); }
+        edges.push({ relation, waypoints: v.waypoints, bpmnDi: v.bpmnDi }); }
       const batch = groups.get(documentId) ?? { owner: tab, document, scopes: [], input: [] }; batch.owner = tab; groups.set(documentId, batch);
       batch.scopes.push(scope); batch.input.push({ viewId, layoutMode: pres?.layoutMode, bpmnDi: pres?.bpmnDi, shapes, edges }); }
     for (const [id, { owner, document, scopes, input }] of groups) { tab = owner; subject = scopes.at(-1)!.viewId; row = scopes.at(-1)!.header.row;
