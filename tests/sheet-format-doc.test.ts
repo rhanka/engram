@@ -34,3 +34,9 @@ it("refuses a 0.1.0 view child key and admits its 0.2.0 spelling", () => {
   expect(importSheetTabsV2([tab]).ok).toBe(true);
   refusedV2(importSheetTabsV2([{ ...tab, rows: tab.rows.map(row => row.map(cell => cell === "occ:1:D:o" ? "occ:o" : cell)) }]), "invalid-view-key", { tab: "DI", subjectRef: "occ:o", row: 13 });
 });
+
+it("refuses a 0.2.0 marker that still carries viewSchemaVersion, as the guide says", () => {
+  for (const claim of ["`viewSchemaVersion`", "`sheet-meta-field-invalid`", "unchanged", "32 767", "30 000"]) expect(section, claim).toContain(claim);
+  const { tab } = diFixture(), rows = tab.rows.map((row, i) => i === 1 ? [row[0]!, row[1]!, `${row[2]}\nviewSchemaVersion: "2"`] : row);
+  refusedV2(importSheetTabsV2([{ ...tab, rows }]), "sheet-meta-field-invalid", { tab: "DI", subjectRef: "viewSchemaVersion", row: 2 });
+});
