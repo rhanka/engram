@@ -5,7 +5,7 @@ import { main } from "../src/cli.js";
 import { buildProjection } from "../src/retrieval/linked/projection.js";
 import { sqliteProjectionDriver } from "../src/retrieval/linked/sqlite-stage.js";
 import { DatabaseSync, hasNodeSqlite } from "./linked-sqlite-engine.js";
-import { alpha, beta, gamma, input, source, target, refused } from "./linked-sqlite-fixture.js";
+import { alpha, beta, gamma, input, original, source, target, refused } from "./linked-sqlite-fixture.js";
 
 async function run(...args: string[]) {
   const argv = process.argv;
@@ -27,7 +27,8 @@ function host() {
   vi.stubEnv("ENGRAM_POSTGRES_URL", undefined);
   onTestFinished(() => { vi.unstubAllEnvs(); rmSync(dir, { recursive: true, force: true }); });
   const publish = (value: unknown) => writeFileSync(locks, JSON.stringify({ garden: value }));
-  publish({ sqlite });
+  const { partition, snapshot, selectionDigest } = input;
+  publish({ partition, snapshot, selectionDigest, generation: original, entries: [alpha], sqlite });
   return { sqlite, publish, dir, locks };
 }
 

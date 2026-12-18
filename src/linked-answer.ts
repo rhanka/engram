@@ -10,17 +10,25 @@ export type AnswerBackend =
   | { store: "sqlite"; db: Parameters<typeof sqliteReader>[0]; entries: readonly string[]; currentFence: () => string }
   | { store: "postgres"; client: Parameters<typeof pgRead>[0]; authorize: Parameters<typeof pgRead>[2] };
 
-/** The host binds the verified lock and live authority independently of question options. */
-export async function answerLinked(question: string, lock: OntologySet, backend: AnswerBackend, options: EvidenceOptions = {}) {
+export function validateAnswerRequest(question: string, options: EvidenceOptions) {
+  if (typeof question !== "string") throw new LinkedRefusal("invalid_input");
   validateLimits(options);
   validateLimits({ text: question });
-  const request = { ...options }, { signal } = request;
-  if (typeof question !== "string" || signal !== undefined && !(signal instanceof AbortSignal))
-    throw new LinkedRefusal("invalid_input");
-  if (signal?.aborted) throw new LinkedRefusal("cancellation");
+}
+
+export function validateOntologySet(lock: OntologySet) {
   if (!isDigest(lock?.snapshot) || !isDigest(lock.generation) || !isDigest(lock.selectionDigest) ||
       typeof lock.partition !== "string" || !lock.partition || !Array.isArray(lock.entries) || !lock.entries.length ||
       Array.from(lock.entries).some(key => parseKey(key).kind !== "entry")) throw new LinkedRefusal("invalid_input");
+}
+
+/** The host binds the verified lock and live authority independently of question options. */
+export async function answerLinked(question: string, lock: OntologySet, backend: AnswerBackend, options: EvidenceOptions = {}) {
+  validateAnswerRequest(question, options);
+  const request = { ...options }, { signal } = request;
+  if (signal !== undefined && !(signal instanceof AbortSignal)) throw new LinkedRefusal("invalid_input");
+  if (signal?.aborted) throw new LinkedRefusal("cancellation");
+  validateOntologySet(lock);
   const roots = [...new Set(lock.entries)], { snapshot } = lock;
   async function work(read: ReturnType<typeof projectionReader>) {
     const members = await read.members([...roots].sort(), signal);
