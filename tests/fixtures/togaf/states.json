@@ -1,0 +1,25 @@
+{
+  "query": {"baselineId":"B","targetId":"T","baselineComplete":true,"targetComplete":true,"identityResolved":true},
+  "valid": [
+    {"kind":"remove","afterSbbId":null},
+    {"kind":"add","beforeSbbId":null},
+    {"kind":"add","beforeSbbId":null,"afterSbbId":null,"afterAbbId":"a1"},
+    {"kind":"remove","beforeSbbId":null,"beforeAbbId":"a0","afterSbbId":null},
+    {"kind":"change","beforeSbbId":null,"afterSbbId":null,"beforeAbbId":"a0","afterAbbId":"a1"},
+    {"kind":"replace"}
+  ],
+  "invalid": [
+    {"kind":"add"},
+    {"kind":"add","beforeSbbId":null,"afterSbbId":null},
+    {"kind":"remove"},
+    {"kind":"remove","beforeSbbId":null,"afterSbbId":null},
+    {"kind":"change","beforeSbbId":null},
+    {"kind":"change","afterSbbId":null},
+    {"kind":"change"},
+    {"kind":"replace","beforeSbbId":null},
+    {"kind":"replace","afterSbbId":null},
+    {"kind":"remove","beforeSbbId":"s1","afterSbbId":null},
+    {"kind":"add","beforeSbbId":null,"afterSbbId":"s0"},
+    {"kind":"remove","targetId":"B","afterSbbId":null}
+  ]
+}
