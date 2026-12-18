@@ -54,6 +54,7 @@ globalThis.__ENGRAM_UNDECLARED__ = globalThis.__ENGRAM_LOOSE_HASHES__ ?? [];
 function substitutions() {
   const through = {
     "src/ontology-guardian/canonical.js": { path: "recorder", namespace: "engram-digest-recorder" },
+    "src/bpmn-profile/descriptor.js": { path: resolve(ROOT, "src/bpmn-profile/bundle-inline.ts") },
     "src/bpmn-profile/bundle.js": { path: resolve(ROOT, "src/bpmn-profile/bundle-inline.ts") },
     "src/sheet-ontology/node-crypto.js": { path: resolve(ROOT, "src/sheet-ontology/node-crypto-absent.ts") },
   };

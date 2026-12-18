@@ -65,6 +65,7 @@ export function exportDiagramToSheetRows(bundle: PortableDiagramBundle, resolver
   const tab = options?.tabName, D = bundle.document as NativeSemanticDocument, V = bundle.view as NativeViewDocument | undefined;
   const mkErr: Mk = (code: SheetDiagnosticCode, subjectRef: string, message: string, path = "", row = 2): SheetDiagnostic => ({ origin: "engram", severity: "error", code, nativeCode: code, path, subjectRef, message, row, column: 2, ...(tab === undefined ? {} : { tab }) });
   const stop = (ds: readonly SheetDiagnostic[]): ExportDiagramResult => ({ ok: false, diagnostics: sortDiagnostics(ds) });
+  if ("views" in bundle) return stop([mkErr("sheet-format-unsupported", D.documentId, "use the explicit multi-view writer")]);
   const level1 = checkDocumentGates(bundle, mkErr);
   if (level1.length > 0) return stop(level1);
   const version = bundle.viewSchemaVersion ?? bundle.meta?.viewSchemaVersion ?? "2";

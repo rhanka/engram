@@ -1,6 +1,6 @@
 // A1 (NOTE §6 row A1, §5): the Sheet `format` marker registry. The historical
 // `engram.sheet-diagram/1` spelling is PERMANENTLY accepted and IS canonical `0.1.0`; the draft
-// `/2` and the public `0.2.0` stay CLOSED until C4 opens import/validation/writer. The legacy
+// `/2` stays closed. C4 opens the explicit `0.2.0` codec. The legacy
 // envelope is one `info` event per tab (`nativeCode: "sheet-format-deprecated"`) carried inside the
 // closed `sheet-meta-field-invalid` union member, so no diagnostic code is added.
 import type { SheetDiagnostic } from "./types.js";
@@ -15,7 +15,7 @@ interface Spelling { readonly spelling: string; readonly canonical: string; read
 const SPELLINGS: readonly Spelling[] = Object.freeze([
   { spelling: `${SHEET_FORMAT_FAMILY}/1`, canonical: SHEET_FORMAT_BASELINE, legacy: true, open: true },
   { spelling: `${SHEET_FORMAT_FAMILY}/2`, canonical: "0.2.0", legacy: true, open: false },
-  { spelling: `${SHEET_FORMAT_FAMILY}/0.2.0`, canonical: "0.2.0", legacy: false, open: false },
+  { spelling: `${SHEET_FORMAT_FAMILY}/0.2.0`, canonical: "0.2.0", legacy: false, open: true },
 ]);
 export type SheetFormatAdmission =
   | { readonly ok: true; readonly canonical: string; readonly spelling: string; readonly legacy: boolean }

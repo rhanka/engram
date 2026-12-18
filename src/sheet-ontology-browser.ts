@@ -13,6 +13,7 @@
 // `createSheetOntologyBrowser`, whose every call carries the validated port; re-exporting the raw twin as
 // well would hand a caller the copy that skips that validation. The module-level surface is the hash-free
 // half of the codec. tests/sheet-ontology-browser.test.ts derives the list instead of naming it.
+import { validateSheetTabsV2, importSheetTabsV2, exportSheetTabsV2, type ImportSheetTabsV2Result, type ExportSheetTabsV2Result } from "./sheet-ontology/sheet-export-v2.js";
 import { exportDiagramToSheetRows } from "./sheet-ontology/diagram-export.js";
 import { importSheetRowsToDiagram } from "./sheet-ontology/diagram-import.js";
 import { buildNativeMetamodelRows, exportMetamodelRows } from "./sheet-ontology/metamodel-export.js";
@@ -33,7 +34,7 @@ export { deriveMajor, NATIVE_DIAGRAM_PROFILE_PINS, expandMatrixEncoding } from "
 export { FORMAT, isRecord, asArray, contentPreimage, parseMetamodelRows, checkValue } from "./sheet-ontology/metamodel-rows.js";
 export { diffMetamodelCore } from "./sheet-ontology/metamodel-diff-core.js";
 export { diffMetamodelAgainstNative } from "./sheet-ontology/metamodel-diff.js";
-export { ordered, toPointer, sortDiagnostics } from "./sheet-ontology/diagram-export.js";
+export { exportBaselineTab, ordered, toPointer, sortDiagnostics } from "./sheet-ontology/diagram-export.js";
 export { stringifyHostRows } from "./sheet-ontology/diagram-import.js";
 export { METAMODELS_TAB, INDEX_FORMAT, isDiagramTab } from "./sheet-ontology/workbook-validate.js";
 export { importSharedSemanticTab, flattenSharedSemanticTab } from "./sheet-ontology/shared-semantics.js";
@@ -41,6 +42,9 @@ export type { SheetCryptoPort, SheetTab, PortableDiagramBundle, MetamodelResolve
 
 /** The API `createSheetOntologyBrowser` binds to one host port. */
 export interface SheetOntologyBrowser {
+  validateSheetTabsV2(tabs: readonly SheetTab[]): ReturnType<typeof validateSheetTabsV2>;
+  importSheetTabsV2(tabs: readonly SheetTab[]): ImportSheetTabsV2Result;
+  exportSheetTabsV2(tabs: readonly SheetTab[]): ExportSheetTabsV2Result;
   readonly crypto: SheetCryptoPort;
   readonly nativeProfilePins: readonly NativeProfilePin[];
   createMetamodelResolver(rows: readonly (readonly string[])[], pins?: readonly NativeProfilePin[]): CreateMetamodelResolverResult;
@@ -86,6 +90,9 @@ export function requireSheetCryptoPort(crypto: SheetCryptoPort): SheetCryptoPort
 export function createSheetOntologyBrowser(crypto: SheetCryptoPort): SheetOntologyBrowser {
   const port = requireSheetCryptoPort(crypto);
   return Object.freeze({
+    validateSheetTabsV2: (tabs: readonly SheetTab[]) => validateSheetTabsV2(tabs, port),
+    importSheetTabsV2: (tabs: readonly SheetTab[]) => importSheetTabsV2(tabs, port),
+    exportSheetTabsV2: (tabs: readonly SheetTab[]) => exportSheetTabsV2(tabs, port),
     crypto: port,
     nativeProfilePins: NATIVE_DIAGRAM_PROFILE_PINS,
     createMetamodelResolver: (rows: readonly (readonly string[])[], pins: readonly NativeProfilePin[] = NATIVE_DIAGRAM_PROFILE_PINS) =>
