@@ -34,8 +34,8 @@ Changing the marker to `format: engram.sheet-diagram/0.2.0` is not enough. A
 0.1.0 tab whose marker alone is edited is refused, because 0.2.0 also changes the
 view rows, the cell limits and the attribute codec:
 
-1. **View child keys.** A 0.1.0 view child key `group:<id>`, `occ:<id>` or
-   `rocc:<id>` becomes `<bucket>:<N>:<viewId>:<id>` in 0.2.0, where `N` is the
+1. **View child keys.** A 0.1.0 view child key in any view bucket (`group:<id>`,
+   `occ:<id>`, `pocc:<id>`, `rocc:<id>` or `summary:<id>`) becomes `<bucket>:<N>:<viewId>:<id>` in 0.2.0, where `N` is the
    UTF-16 length of `viewId` (for example `occ:1:D:o` under `view:D`). A key in the
    old form is refused with `invalid-view-key`.
 2. **Geometry.** Per-element geometry goes into the `view` rows of the occurrence
