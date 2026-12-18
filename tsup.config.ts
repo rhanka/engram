@@ -142,12 +142,14 @@ const sharedEntries = {
 
 // Corpus (P18): named corpus in the ESM map and its own CJS block below (commands-shared reads import.meta.url at load).
 const corpusEntry = { corpus: "src/corpus/index.ts" };
+// C4d D3 (CI memory): the public codecs entry gets its own DTS-only worker, like corpus.
+const codecsEntry = { codecs: "src/diagram-pivot/codecs.ts" };
 const sheetEntry = { "sheet-ontology": "src/sheet-ontology/index.ts" };
 // S9b: the browser subpath is its own entry, never a member of the shared blocks — it must stay a single file.
 const sheetBrowserEntry = { "sheet-ontology-browser": "src/sheet-ontology-browser.ts" };
 const esmSharedEntries = {
   ...sharedEntries,
-  codecs: "src/diagram-pivot/codecs.ts",
+  ...codecsEntry,
   linked: "src/linked.ts",
   "linked-node": "src/linked-node.ts",
   ...corpusEntry,
@@ -157,7 +159,7 @@ const esmSharedEntries = {
   dreaming: "src/dreaming/index.ts",
   ...sheetEntry,
 };
-const { corpus: _corpusDts, ...sharedDtsEntries } = esmSharedEntries;
+const { corpus: _corpusDts, codecs: _codecsDts, ...sharedDtsEntries } = esmSharedEntries;
 const cjsOptions: Options = {
   format: ["cjs"],
   sourcemap: true,
@@ -296,6 +298,15 @@ const configs: Options[] = [
     // P18 (CI memory): DTS-only block for the corpus subpath — its own worker and heap. The JavaScript of the corpus
     // entry is still emitted by the shared ESM block above (splitting) and by its CJS block.
     entry: corpusEntry,
+    format: ["esm"],
+    dts: { only: true, compilerOptions: { types: ["node"] } },
+    target: "node20",
+    external: optionalRuntimeDeps,
+  },
+  {
+    // C4d D3 (CI memory): DTS-only block for the public codecs subpath — its own worker and heap. Its JavaScript is
+    // emitted by the shared ESM block above (splitting).
+    entry: codecsEntry,
     format: ["esm"],
     dts: { only: true, compilerOptions: { types: ["node"] } },
     target: "node20",
