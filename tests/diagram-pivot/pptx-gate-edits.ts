@@ -27,7 +27,7 @@ function xml(root: XmlElement) {
 }
 
 // Recover slides and relationships from the gate's actual copy. C2a writes the edited trees through E4.
-export function repack(bytes: Uint8Array, edit: (page: Page) => void, fault?: TamperFault) {
+export function repack(bytes: Uint8Array, edit: (page: Page) => void, fault?: TamperFault, theme = style.theme) {
   const graph = archiveOf(bytes);
   function parts(source: string, type: string): Part[] {
     const parts: Part[] = [];
@@ -64,7 +64,7 @@ export function repack(bytes: Uint8Array, edit: (page: Page) => void, fault?: Ta
     const digest = fault === "digest-altered" ? "0".repeat(64) : digestOfPreimage(body);
     custom = { ...custom, bytes: xml({ ...root, children: [canonicalBytes({ body, digest })] }) };
   }
-  const result = pack(style.sizeEMU, style.theme, slides, fault === "carrier-stripped" ? undefined : custom);
+  const result = pack(style.sizeEMU, theme, slides, fault === "carrier-stripped" ? undefined : custom);
   assert(result instanceof Uint8Array);
   return result;
 }
@@ -104,8 +104,12 @@ function insert(page: Page, template: XmlElement, id: string, ref: string) {
 }
 
 export function script(bytes: Uint8Array) {
+  return editDiagrams(bytes, slideId("A"), slideId("B"), 81920, style.theme);
+}
+
+export function editDiagrams(bytes: Uint8Array, a: number, b: number, dx: number, theme: typeof style.theme) {
   return repack(bytes, page => {
-    if (page.id === slideId("A")) {
+    if (page.id === a) {
       const beta = shape(page, "A", "Beta"), alpha = shape(page, "A", "Alpha");
       page.objects = page.objects.filter(o => o !== beta).map(o => rewrite(o, node => {
         if (node.name === "a:endCxn") return set(node, { id: idOf(alpha)! });
@@ -114,14 +118,15 @@ export function script(bytes: Uint8Array) {
       }));
       return;
     }
+    if (page.id !== b) return;
     const alpha = shape(page, "B", "Alpha");
     page.objects.push(rewrite(alpha, n => n.name === "p:cNvPr" ? set(n, { id: "91" }) : n));
     insert(page, shape(page, "B", "Beta"), "92", "Other");
     insert(page, shape(page, "B", "Beta"), "93", "Unknown");
     page.objects[page.objects.indexOf(alpha)] = rewrite(alpha, node => {
       if (node.name === "a:t" && node.children[0] === "Alpha") return { ...node, children: ["Renamed"] };
-      if (node.name === "a:off") return set(node, { x: String(Number(attr(node, "x")) + 81920) });
+      if (node.name === "a:off") return set(node, { x: String(Number(attr(node, "x")) + dx) });
       return node.name === "a:srgbClr" ? set(node, { val: "00AA00" }) : node;
     });
-  });
+  }, undefined, theme);
 }
