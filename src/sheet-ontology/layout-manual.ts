@@ -28,7 +28,7 @@ export function assembleManualLayout(source: ManualSource, request: ManualReques
 function assemble(source: ManualSource, request: ManualRequest): ManualAssembly {
   const presentation = request?.presentation, rawMode = own(presentation, "layoutMode"), mode = rawMode === undefined ? "auto" : rawMode, di = request?.di === true, frozen = request?.frozen === true;
   if (mode !== "auto" && mode !== "manual") return fail("invalid-manual-mode", "layoutMode", 0);
-  if (mode === "auto") { const auto = request?.auto; return { ok: true, mode, draws: Object.freeze([]), auto: typeof auto === "function" ? auto(source) : undefined }; }
+  if (mode === "auto") try { const auto = request?.auto; return { ok: true, mode, draws: Object.freeze([]), auto: typeof auto === "function" ? auto(source) : undefined }; } catch { return fail("invalid-manual-mode", "auto", 0); }
   const frame = frameOf(own(presentation, "canvas")), camera = cameraOf(own(presentation, "camera")), keys = source?.keys, edges = source?.edges, nesting = source?.nesting;
   if (frame === false || camera === false) return fail("invalid-manual-frame", frame === false ? "canvas" : "camera", 0);
   for (const part of [keys, edges, nesting]) if (part?.ok === false) {

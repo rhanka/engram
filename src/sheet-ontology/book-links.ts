@@ -22,6 +22,12 @@ const refuse = (code: BookLinkRefusal, subjectRef: string, tab: string): BookLin
 interface Entry extends BookLink { readonly graphBytes: string }
 const pinOf = (v: unknown): BookLinkPin | null => { if (!isRecord(v)) return null; const { metamodel, ref, contentDigest } = v; return isText(metamodel) && isText(ref) && isText(contentDigest) ? Object.freeze({ metamodel, ref, contentDigest }) : null; };
 
+/** C3 needs the same one-hop check before it can read a linked document and compute its graph bytes. */
+export function resolveBookSource<T extends Pick<BookLinkTab, "sourceTab">>(byTab: ReadonlyMap<string, T>, entry: T): T | "dangling-link" | "chained-link" {
+  if (entry.sourceTab === undefined) return entry;
+  const source = byTab.get(entry.sourceTab);
+  return source === undefined ? "dangling-link" : source.sourceTab !== undefined ? "chained-link" : source;
+}
 /** §1.7/§3 rows: tabs in tab-name order; every link checked against the flat tab it names, in input order. */
 export function assembleBookLinks(tabs: readonly BookLinkTab[]): BookLinkIndex {
   if (!Array.isArray(tabs)) return refuse("invalid-link", "", "");
@@ -37,9 +43,8 @@ export function assembleBookLinks(tabs: readonly BookLinkTab[]): BookLinkIndex {
   }
   for (const entry of ordered) {
     if (entry.sourceTab === undefined) continue;
-    const source = byTab.get(entry.sourceTab);
-    if (source === undefined) return refuse("dangling-link", entry.sourceTab, entry.tab);
-    if (source.sourceTab !== undefined) return refuse("chained-link", entry.sourceTab, entry.tab);
+    const source = resolveBookSource(byTab, entry);
+    if (typeof source === "string") return refuse(source, entry.sourceTab, entry.tab);
     if (source.documentId !== entry.documentId || source.pin.metamodel !== entry.pin.metamodel || source.pin.ref !== entry.pin.ref || source.pin.contentDigest !== entry.pin.contentDigest)
       return refuse("pin-mismatch", entry.documentId, entry.tab);
     if (source.graphBytes !== entry.graphBytes) return refuse("divergent-graph-bytes", entry.documentId, entry.tab);
