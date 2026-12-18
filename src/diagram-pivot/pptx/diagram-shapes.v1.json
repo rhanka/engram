@@ -1,0 +1,574 @@
+{
+  "pin": {
+    "id": "ds:diagram-shapes",
+    "version": "1",
+    "contentDigest": "5ffbb36792e08f6bab2819bdce2f3b942fcb861c22af0b6686df42158ec18e38"
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "pin": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "const": "ds:diagram-shapes"
+          },
+          "version": {
+            "type": "string",
+            "const": "1"
+          },
+          "contentDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "contentDigest"
+        ],
+        "additionalProperties": false
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "conformance": {
+            "type": "string",
+            "const": "conformant"
+          },
+          "notationPin": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "diagram-notation"
+              },
+              "version": {
+                "type": "string",
+                "const": "2"
+              },
+              "contentDigest": {
+                "type": "string",
+                "const": "d8ea985f358cbbc74f8017af478a8c55310f3b9b3a737ecdcfde638b268b1483"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "contentDigest"
+            ],
+            "additionalProperties": false
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "entry": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "documentId": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "documentDigest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "projectionDigest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "entry",
+              "documentId",
+              "revision",
+              "documentDigest",
+              "projectionDigest"
+            ],
+            "additionalProperties": false
+          },
+          "layout": {
+            "type": "object",
+            "properties": {
+              "canvas": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+              },
+              "core": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+              },
+              "targetWidth": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "measureVersion": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "optionsDigest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "canvas",
+              "core",
+              "targetWidth",
+              "measureVersion",
+              "optionsDigest"
+            ],
+            "additionalProperties": false
+          },
+          "nodes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "entity": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "shape": {
+                  "type": "string",
+                  "enum": [
+                    "rect-square",
+                    "rect-rounded",
+                    "rect-top-band",
+                    "rect-double-band",
+                    "rect-wave",
+                    "rect-split-band",
+                    "box-3d",
+                    "rect-dogear",
+                    "rect-chamfered",
+                    "frame-dashed-tab",
+                    "circle-junction"
+                  ]
+                },
+                "layer": {
+                  "type": "string",
+                  "enum": [
+                    "business",
+                    "application",
+                    "technology",
+                    "physical",
+                    "motivation",
+                    "strategy",
+                    "implementation",
+                    "grouping",
+                    "location",
+                    "junction"
+                  ]
+                },
+                "variant": {
+                  "type": "string",
+                  "enum": [
+                    "and",
+                    "or"
+                  ]
+                }
+              },
+              "required": [
+                "entity",
+                "shape",
+                "layer"
+              ],
+              "additionalProperties": false
+            },
+            "propertyNames": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "edges": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "relation": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "source": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "target": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "relation",
+                "source",
+                "target"
+              ],
+              "additionalProperties": false
+            },
+            "propertyNames": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "contentBounds": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "width": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false
+          },
+          "placement": {
+            "type": "object",
+            "properties": {
+              "frame": {
+                "type": "string",
+                "const": "slide-16:9"
+              },
+              "viewId": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "scene": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "additionalProperties": false
+              },
+              "geometry": {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "frame": {
+                    "type": "string",
+                    "const": "engram-scene-px/1"
+                  },
+                  "origin": {
+                    "type": "string",
+                    "enum": [
+                      "scene",
+                      "preserved"
+                    ]
+                  },
+                  "boxes": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "width": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "routes": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 2
+                    },
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "labels": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "width": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "zoneBoxes": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "width": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "provenance": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "enum": [
+                        "approximate",
+                        "author"
+                      ]
+                    },
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "view",
+                  "frame",
+                  "origin",
+                  "boxes",
+                  "routes",
+                  "provenance",
+                  "digest"
+                ],
+                "additionalProperties": false
+              },
+              "sides": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "top",
+                        "right",
+                        "bottom",
+                        "left"
+                      ]
+                    },
+                    "target": {
+                      "type": "string",
+                      "enum": [
+                        "top",
+                        "right",
+                        "bottom",
+                        "left"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "target"
+                  ],
+                  "additionalProperties": false
+                },
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            },
+            "required": [
+              "frame",
+              "viewId",
+              "scene",
+              "geometry",
+              "sides"
+            ],
+            "additionalProperties": false
+          },
+          "themePin": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+              },
+              "contentDigest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "contentDigest"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "conformance",
+          "notationPin",
+          "source",
+          "layout",
+          "nodes",
+          "edges",
+          "contentBounds",
+          "placement"
+        ],
+        "additionalProperties": false
+      },
+      "contentDigest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "required": [
+      "pin",
+      "body",
+      "contentDigest"
+    ],
+    "additionalProperties": false
+  },
+  "rules": {
+    "profile": "archimate@2",
+    "pivot": "engram.diagram-pivot/0.2.0",
+    "expanded": true,
+    "frame": "slide-16:9",
+    "units": "engram-scene-px/1",
+    "axes": "right-down",
+    "padding": 16,
+    "grid": 64,
+    "aspect": [
+      16,
+      9
+    ],
+    "fit": "outward content bounds, centred common integer grid multiplier",
+    "coverage": "exact nodes, drawn edges, zones and visible edge labels by occurrence",
+    "endpoints": "source to target by role, all bends, final dock on owner boundary",
+    "provenance": "one per placed ID, approximate unless preserved, preserved origin iff any author",
+    "compensationEnds": [
+      "diamond-hollow",
+      "triangle-hollow",
+      "arrow-half-open"
+    ],
+    "digest": "RFC8785 SHA-256 lowercase hex, instance over {pin,body}, geometry excludes digest"
+  }
+}
