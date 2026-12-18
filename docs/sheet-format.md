@@ -32,7 +32,10 @@ which reads back to the same document. The bundle needs `TextEncoder` and
 
 Changing the marker to `format: engram.sheet-diagram/0.2.0` is not enough. A
 0.1.0 tab whose marker alone is edited is refused, because 0.2.0 also changes the
-view rows, the cell limits and the attribute codec:
+marker and the view rows. The cell limits and the attribute codec are unchanged
+from 0.1.0; points 3 and 4 restate them because a migrated tab is checked against
+them again. In the marker, drop `viewSchemaVersion`: a 0.2.0 marker row that
+still carries it is refused with `sheet-meta-field-invalid`. Then:
 
 1. **View child keys.** A 0.1.0 view child key in any view bucket (`group:<id>`,
    `occ:<id>`, `pocc:<id>`, `rocc:<id>` or `summary:<id>`) becomes `<bucket>:<N>:<viewId>:<id>` in 0.2.0, where `N` is the
@@ -46,7 +49,9 @@ view rows, the cell limits and the attribute codec:
    an element.
 3. **Long cells.** A value longer than one cell is split on line boundaries into
    several rows with the same `type` and `key`, numbered `1`, `2`, … in the
-   `part` column (at most 30 000 characters and 240 line feeds per part).
+   `part` column. Export writes at most 30 000 characters and 240 line feeds per
+   part; import admits a cell up to 32 767 UTF-16 units and 253 line feeds and
+   refuses a longer one with `sheet-cell-limit-exceeded`.
 4. **Attributes without a profile schema.** An attribute that the profile does
    not declare needs an explicit `$kind`, for example
    `name: { $kind: text, value: Legend }`; a bare value is refused.

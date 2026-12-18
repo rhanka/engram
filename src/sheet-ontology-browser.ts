@@ -26,7 +26,7 @@ import type { ExportMetamodelOptions, ExportMetamodelResult, SheetMetamodelDecla
 import type { CreateMetamodelResolverResult } from "./sheet-ontology/metamodel-rows.js";
 import type { ValidateWorkbookOptions, WorkbookValidationResult } from "./sheet-ontology/workbook-validate.js";
 import type { MetamodelResolver, NativeProfilePin, PortableDiagramBundle, SheetCryptoPort, SheetTab } from "./sheet-ontology/types.js";
-import { exportSemanticSheet, importSemanticSheet, type SemanticSheetOptions } from "./bpmn-profile/semantic-sheet.js";
+import { exportSemanticSheet, importSemanticSheet, SemanticSheetRefusal, type SemanticSheetOptions } from "./bpmn-profile/semantic-sheet.js";
 import type { NativeSemanticDocument } from "./ontology-guardian/diagram-native-types.js";
 
 export { MAX_ROWS_PER_TAB, MAX_PARTS_PER_KEY, SHEET_DIAGNOSTIC_CODES } from "./sheet-ontology/types.js";
@@ -94,6 +94,11 @@ export function requireSheetCryptoPort(crypto: SheetCryptoPort): SheetCryptoPort
   return crypto;
 }
 
+/** Review r1 MAJOR-1: spreading caller options runs their getters and Proxy traps, so it happens inside a catch. */
+function semantic<T>(run: () => T): T | SemanticSheetRefusal {
+  try { return run(); } catch { return new SemanticSheetRefusal("internal-error"); }
+}
+
 /** Browser entry: one required host port, everything the sheet codec hashes goes through it. */
 export function createSheetOntologyBrowser(crypto: SheetCryptoPort): SheetOntologyBrowser {
   const port = requireSheetCryptoPort(crypto);
@@ -114,7 +119,8 @@ export function createSheetOntologyBrowser(crypto: SheetCryptoPort): SheetOntolo
     exportMetamodelRows: (declarations: readonly SheetMetamodelDeclaration[], options?: ExportMetamodelOptions) =>
       exportMetamodelRows(declarations, { ...options, crypto: port }),
     buildNativeMetamodelRows: (options?: ExportMetamodelOptions) => buildNativeMetamodelRows({ ...options, crypto: port }),
-    importSemanticSheet: (bytes: Uint8Array, options?: BrowserSemanticSheetOptions) => importSemanticSheet(bytes, { ...options, crypto: port }),
-    exportSemanticSheet: (document: NativeSemanticDocument, options?: BrowserSemanticSheetOptions) => exportSemanticSheet(document, { ...options, crypto: port }),
+    importSemanticSheet: (bytes: Uint8Array, options?: BrowserSemanticSheetOptions) => semantic(() => importSemanticSheet(bytes, { ...options, crypto: port })),
+    exportSemanticSheet: (document: NativeSemanticDocument, options?: BrowserSemanticSheetOptions) =>
+      semantic(() => exportSemanticSheet(document, { ...options, crypto: port })),
   });
 }
