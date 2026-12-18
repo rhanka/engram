@@ -44,12 +44,13 @@ it("sparx-m7-cli refuses over-limit files before reading", () => {
   const path = join(dir, "BETA");
   writeFileSync(path, "");
   truncateSync(path, READ_BOUNDS.file.bytes + 1);
-  // Make an accidental full read observable even if the XML reader would
-  // eventually return the same limit code.
+  // Make an accidental full read of the over-limit file observable even if the XML
+  // reader would eventually return the same limit code; module loading still reads.
   const trap = join(dir, "trap.mjs");
   writeFileSync(trap, `import fs from "node:fs";
     import { syncBuiltinESMExports } from "node:module";
-    fs.readFileSync = () => { throw new Error("unexpected read"); };
+    const read = fs.readFileSync;
+    fs.readFileSync = (p, ...rest) => { if (String(p).endsWith("BETA")) throw new Error("unexpected read"); return read(p, ...rest); };
     syncBuiltinESMExports();`);
   expect(run([path], 1, ["--import", "./" + trap])).toEqual({ status: "refused", code: "codec-read-too-large" });
 });
