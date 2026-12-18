@@ -12,6 +12,7 @@ import {
 } from "./archive-types.js";
 import { digestText, evolutionPayload, inventories, safeText, versionText } from "./archive-validation.js";
 import { sealManifest, sha256Bytes, type PayloadMember } from "./archive-wire.js";
+import { EvolutionRefusal, verifyArchivedEvolution } from "./evolution.js";
 
 const byteLength = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), "byteLength")!.get!;
 
@@ -76,10 +77,20 @@ export function readOfflineArchive(bytes: Uint8Array, expectedSha256?: string): 
     need(Buffer.from(payload[0]!.bytes).equals(Buffer.from(canonicalBytes(ontology))));
     if (rawEvolution === undefined) return { manifest, ontology };
     const evolution = evolutionPayload(rawEvolution);
+    if (evolution.graph !== undefined) {
+      evolution.graph = verifyArchivedEvolution(evolution.graph, evolution.snapshots, {
+        ontology, inventories: manifest.inventories, decisionDigest: manifest.decisionDigest,
+      });
+    }
     need(Buffer.from(payload[1]!.bytes).equals(Buffer.from(canonicalBytes(evolution))));
     return { manifest, ontology, evolution };
   } catch (error) {
-    if (error instanceof ArchiveRefusal) throw new ArchiveRefusal("invalid_archived_content");
+    if (error instanceof EvolutionRefusal && (error.code === "integrity_failure" || error.code === "unsupported_version")) {
+      throw error;
+    }
+    if (error instanceof ArchiveRefusal || error instanceof EvolutionRefusal) {
+      throw new ArchiveRefusal("invalid_archived_content");
+    }
     throw new ArchiveRefusal("internal_error");
   }
 }

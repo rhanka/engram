@@ -36,7 +36,7 @@ export function snapshot<T>(value: T): T {
   return JSON.parse(canonical) as T;
 }
 
-const hostPath = /(?:^|[\s"'=(])(?:\/[^\s]|~[\\/]|\.\.?[\\/]|[a-z]:[\\/]|\\\\[^\s\\]|file:)/iu;
+const hostPath = /(?:^|[\s"'=(,;|[\]{}<>\\]|:(?!\/\/))(?:\/[^\s]|~[\\/]|\.\.?[\\/]|[a-z]:[\\/]|\\\\[^\s\\]|file:)/iu;
 export const safeText = (value: unknown): value is string => text(value) && !hostPath.test(value);
 export const digestText = (value: unknown): boolean => typeof value === "string" && /^[a-f0-9]{64}$/u.test(value);
 export const versionText = (value: unknown): boolean =>
@@ -66,7 +66,7 @@ export function inventories(value: unknown): InventoryPin[] {
 }
 
 export function evolutionPayload(value: unknown): ArchiveEvolution {
-  shape(value, "comparisonId snapshots");
+  shape(value, "comparisonId snapshots graph");
   need(safeText(value.comparisonId));
   const snapshots = rows(value.snapshots) as ArchiveEvolution["snapshots"][number][];
   need(snapshots.length > 0);
@@ -75,5 +75,8 @@ export function evolutionPayload(value: unknown): ArchiveEvolution {
     need(safeText(row.id) && digestText(row.digest));
   }
   unique(snapshots.map(row => row.id));
-  return { comparisonId: value.comparisonId, snapshots: snapshots.sort(byId) };
+  const sorted = snapshots.sort(byId);
+  return value.graph === undefined
+    ? { comparisonId: value.comparisonId, snapshots: sorted }
+    : { comparisonId: value.comparisonId, snapshots: sorted, graph: value.graph as ArchiveEvolution["graph"] };
 }
