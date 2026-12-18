@@ -18,6 +18,9 @@ import {
  * are declared metadata bound by integrity via `nodeDigest({ hash, inventories, decisionDigest })`
  * into each incident edge's `parentDigest`/`childDigest`; only the head node is cross-checked
  * against the archive, and authenticity still comes only from the archive `expectedSha256` pin.
+ * Lineage labels (rename/split/merge grouping) are builder-declared provenance carried by the
+ * edge hints: verification checks they are consistent with the parent and child states, but a
+ * different valid grouping of the same states is only excluded by the archive pin.
  */
 export function verifyAndReplay(
   raw: unknown,
