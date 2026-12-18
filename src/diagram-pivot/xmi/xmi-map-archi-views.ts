@@ -1,3 +1,5 @@
+import { eaDiagrams } from "./xmi-ea-admit.js";
+import { projectEaViews } from "./xmi-ea-views.js";
 // M3 — ArchiMate diagrams of an admitted XMI 2.5.1 file, keyed by occurrence.
 import type { CodecDiagnostic } from "../port.js";
 import type { XmlElement } from "../xml-read.js";
@@ -22,6 +24,7 @@ export interface XmiViewProjection {
 }
 
 export function projectXmiViews(input: XmiViewInput, diagnostics: CodecDiagnostic[]): XmiViewProjection {
+  if (eaDiagrams(input.root).length) return projectEaViews(input, diagnostics);
   const views: PivotView[] = [], placements: SparxViewPlacements[] = [], diagrams: XmiViewDiagram[] = [], routing: Record<string, string> = {};
   let index = 0;
   for (const extension of viewKids(input.root, "Extension")) for (const container of viewKids(extension, "diagrams")) for (const diagram of viewKids(container, "diagram")) {

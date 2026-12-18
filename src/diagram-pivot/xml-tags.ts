@@ -7,11 +7,13 @@ export interface XmlRawAttribute {
   readonly value: string;
 }
 
+interface LocatedAttribute extends XmlRawAttribute { readonly start: number; readonly end: number }
+
 export type XmlTag =
-  | { readonly kind: "start"; readonly name: string; readonly attributes: readonly XmlRawAttribute[]; readonly empty: boolean }
+  | { readonly kind: "start"; readonly name: string; readonly attributes: readonly LocatedAttribute[]; readonly empty: boolean }
   | { readonly kind: "end"; readonly name: string };
 
-const NO_ATTRIBUTES: readonly XmlRawAttribute[] = Object.freeze([]);
+const NO_ATTRIBUTES: readonly LocatedAttribute[] = Object.freeze([]);
 
 export class XmlCursor {
   at = 0;
@@ -57,7 +59,7 @@ export class XmlCursor {
 
     this.at++;
     const name = this.name();
-    let attributes: XmlRawAttribute[] | undefined;
+    let attributes: LocatedAttribute[] | undefined;
     for (;;) {
       const separated = this.space();
       if (this.take("/>")) return { kind: "start", name, attributes: attributes ?? NO_ATTRIBUTES, empty: true };
@@ -70,7 +72,7 @@ export class XmlCursor {
     }
   }
 
-  attribute(): XmlRawAttribute {
+  attribute(): LocatedAttribute {
     const name = this.name();
     this.space();
     if (!this.take("=")) return malformed("expected attribute equals sign");
@@ -83,6 +85,6 @@ export class XmlCursor {
     xmlLimit("attributeBytes", this.bytes(raw));
     if (raw.includes("<")) return malformed("unescaped less-than sign in attribute");
     this.at = end + 1;
-    return { name, value: decodeXmlValue(raw, true) };
+    return { name, value: decodeXmlValue(raw, true), start: end - raw.length, end };
   }
 }

@@ -20,6 +20,15 @@ export const elementKey = (el: XmlElement): string =>
       : el.namespaceURI === null ? localNameOf(el.name) : `${el.namespaceURI}:${localNameOf(el.name)}`;
 export const subjectOf = (kind: string, key: string): string => `${kind}/${key.replaceAll("%", "%25").replaceAll("/", "%2F")}`;
 
+// EA can point a connector end at a UMLDI shape. Compare its model
+// subject to the association ends, retaining the original ID for view lookup.
+export const isEaShape = (el: XmlElement | undefined) => attr(el, "xmi:type")?.endsWith("Shape");
+export function connectorSubject(end: XmlElement | undefined, models: ReadonlyMap<string, XmlElement>) {
+  const ref = attr(end, "xmi:idref")?.trim() ?? "";
+  const el = models.get(ref);
+  return isEaShape(el) ? attr(el, "modelElement") : ref;
+}
+
 export function indexSheets(root: XmlElement, diags: CodecDiagnostic[]): { byKey: Map<string, XmiSheet[]>; all: XmiSheet[] } {
   const byKey = new Map<string, XmiSheet[]>(), all: XmiSheet[] = [];
   kids(root, "Extension").forEach((ext, x) => {

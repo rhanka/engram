@@ -17,6 +17,7 @@ function versionMismatch(path: string, message: string): XmlReadResult {
 }
 
 function isOtherUml(namespace: string): boolean {
+  if (namespace === UML_NAMESPACE + "/UMLDI" || namespace === UML_NAMESPACE + "/UMLDC") return false;
   return namespace.startsWith(UML_NAMESPACE_BASE) || namespace.startsWith(OLD_UML_NAMESPACE_BASE);
 }
 
