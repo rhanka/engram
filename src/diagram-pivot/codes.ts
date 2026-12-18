@@ -16,7 +16,7 @@ export type { NestingCode, NestingRelationRule } from "./nesting-codes.js";
 export { METADATA_CODES, METADATA_REFUSED_CODES, METADATA_UNVERIFIED_CODES } from "./metadata-codes.js";
 export type { MetadataCode, MetadataRefusedCode } from "./metadata-codes.js";
 export const CODEC_PORT_CONTRACT = "engram.codec-port/0.1" as const;
-export const CODEC_REQUEST_FORMAT = "engram.codec-request/0.1" as const;
+export const CODEC_REQUEST_FORMAT = "engram.codec-request/0.2" as const;
 export const CHANGE_LIST_FORMAT = "engram.diagram-change-list/0.2.0" as const;
 /** The sealed payload of a `CodecState` (r3 §2 owning modules, r5 §4, M5).
  * Published as its own id: `CODEC_CONTRACTS` stays the three E1 ids. */

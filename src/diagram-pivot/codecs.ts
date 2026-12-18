@@ -24,7 +24,7 @@ export * from "./state-run.js";
 export * from "./report.js";
 export * from "./bounds.js";
 export * from "./request-schema.js";
-export * from "./request.js";
+export { validateCodecRequest, type RequestValidation } from "./request.js";
 export * from "./registry.js";
 export * from "./plan-check.js";
 export * from "./result-check.js";

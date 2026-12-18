@@ -22,9 +22,10 @@ export function detachHostValue(value: unknown, seen = new Set<object>()): Detac
   if (seen.has(value)) return { ok: false };
   const array = Array.isArray(value);
   if (!array && ![Object.prototype, null].includes(Object.getPrototypeOf(value))) return { ok: false };
-  if (Reflect.ownKeys(value).some((key) => typeof key !== "string")) return { ok: false };
   const descriptors = Object.getOwnPropertyDescriptors(value);
+  if (Object.getOwnPropertySymbols(descriptors).length) return { ok: false };
   const keys = Object.keys(descriptors).filter((key) => !(array && key === "length"));
+  if (array && keys.length !== descriptors.length!.value) return { ok: false };
   if (array && keys.some((key, index) => key !== String(index))) return { ok: false };
   const out: unknown[] | Record<string, unknown> = array ? [] : {};
   seen.add(value);
