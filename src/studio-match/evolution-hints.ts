@@ -81,3 +81,31 @@ export function parseHints(parent: ArchivedOntology, child: ArchivedOntology, ra
   }
   return { pLin, cLin, splits, merges };
 }
+
+function recordFromMap(map: ReadonlyMap<string, string>): Record<string, string> | undefined {
+  if (map.size === 0) return undefined;
+  return Object.fromEntries([...map.entries()].sort(([a], [b]) => byText(a, b)));
+}
+
+function sideToHints(side: LineageSide) {
+  const entities = recordFromMap(side.entities), links = recordFromMap(side.links);
+  if (!entities && !links) return undefined;
+  return { ...(entities ? { entities } : {}), ...(links ? { links } : {}) };
+}
+
+export function canonicalizeHints(
+  parent: ArchivedOntology, child: ArchivedOntology, raw?: EvolutionHints,
+): EvolutionHints | undefined {
+  if (raw === undefined) return undefined;
+  const { pLin, cLin, splits, merges } = parseHints(parent, child, raw);
+  const parentLineage = sideToHints(pLin), childLineage = sideToHints(cLin);
+  const sortedSplits = splits.length
+    ? [...splits].sort((a, b) => byText(a.target, b.target) || byText(a.from, b.from)) : undefined;
+  const sortedMerges = merges.length
+    ? [...merges].sort((a, b) => byText(a.target, b.target) || byText(a.to, b.to)) : undefined;
+  if (!parentLineage && !childLineage && !sortedSplits && !sortedMerges) return undefined;
+  return {
+    ...(parentLineage ? { parentLineage } : {}), ...(childLineage ? { childLineage } : {}),
+    ...(sortedSplits ? { splits: sortedSplits } : {}), ...(sortedMerges ? { merges: sortedMerges } : {}),
+  };
+}

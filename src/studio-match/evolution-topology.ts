@@ -48,5 +48,16 @@ export function checkTopology(
   if (seen.size < nodeIds.size) {
     throw new EvolutionRefusal("disconnected_graph", { missing: [...nodeIds].filter(id => !seen.has(id)).sort(byText) });
   }
+  const revAdj = new Map([...nodeIds].map(id => [id, [] as string[]]));
+  for (const e of edges) revAdj.get(e.child)!.push(e.parent);
+  const onPath = new Set<string>([head]);
+  const revWalk = [head];
+  while (revWalk.length > 0) {
+    for (const prev of revAdj.get(revWalk.pop()!)!) {
+      if (!onPath.has(prev)) { onPath.add(prev); revWalk.push(prev); }
+    }
+  }
+  const offPath = checkpoints.filter(id => !onPath.has(id)).sort(byText);
+  needEvo(offPath.length === 0, "off_path_checkpoint", { conflicts: offPath });
   return order;
 }
