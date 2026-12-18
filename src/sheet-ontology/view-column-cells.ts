@@ -20,7 +20,7 @@ const json = (leaf: unknown): string | undefined => { try { return canonicalJson
 /** A leaf is absent, present, or blocked by a present non-mapping on its path; own properties only (M-12). */ type Leaf = { readonly state: "absent" } | { readonly state: "blocked" } | { readonly state: "present"; readonly leaf: unknown };
 const leafAt = (value: unknown, path: readonly string[]): Leaf => path.reduce<Leaf>((found, segment) => (found.state !== "present" ? found : !isRecord(found.leaf) ? { state: "blocked" } : Object.hasOwn(found.leaf, segment) ? { state: "present", leaf: found.leaf[segment] } : { state: "absent" }), { state: "present", leaf: value });
 /** One declared leaf rendered: absent blank, present RFC 8785 JSON, a blocked path or a wrong shape unrenderable. */
-function render(decl: unknown, value: unknown): ViewColumnCell | undefined {
+export function render(decl: unknown, value: unknown): ViewColumnCell | undefined {
   if (!isRecord(decl) || typeof decl.header !== "string" || typeof decl.yamlPath !== "string" || !decl.yamlPath.startsWith("/")) return undefined;
   const path = segments(decl.yamlPath), kind = path[0] === "presentation" ? LEAVES.find(([leaf]) => leaf.length === path.length - 1 && leaf.every((segment, index) => segment === path[index + 1]))?.[1] : undefined;
   if (kind === undefined) return undefined;

@@ -43,10 +43,10 @@ describe("C3 private Sheet v2 lift (`sheet-import-v2`)", () => {
       run([T(), T({ tab: "Second" })]), run([T({ pins: [] })]), run([T({ version: "3" })])]).toEqual([
       fail("orphan-view-row", "occ:1:v:o1", 3), fail("orphan-layout-binding", "o1", 3), fail("invalid-entity-box", "o1", 3), fail("invalid-layout-edge", "r1", 5),
       fail("invalid-layout-camera", "camera", 2), fail("foreign-parent", "o1", 3), fail("invalid-view-column-pointer", "/presentation/unknown"), fail("duplicate-slot", "doc", 0, "Second"), fail("missing-native-pin", ""), fail("missing-native-pin", "3")]); });
-  it("refuses divergent book graphs, unsupported formats and host garbage closed, never throwing; public /2 and /0.2.0 stay closed", () => {
+  it("refuses divergent book graphs, unsupported formats and host garbage closed, never throwing; legacy readers stay strict", () => {
     const mk = ((c: string, s: string, m: string, p = "", row = 2) => ({ origin: "engram", code: c, nativeCode: c, severity: "error", path: p, subjectRef: s, message: m, row, column: 2 })) as never;
     const pub = [F2D, F2].map((f) => [admitSheetFormat(f), readMarker(R("meta", "engram.diagram", { format: f }, 2), mk), importSheetRowsToDiagram([["type", "key", "value"], ["meta", "engram.diagram", `format: ${f}`]], {} as never)].map((r) => (r.ok ? "admitted" : "code" in r ? r.code : r.diagnostics.map((d) => d.code))));
     expect([run([T(), T({ tab: "Second", rows: [], document: { ...DOC, revision: 9 } as never })]), run([T({ format: "engram.sheet-diagram/1" })]), run([T({ format: "engram.sheet-diagram/9" })]), liftSheetImportV2([T()], {} as never), ...[null, {}, "x", [null], [42]].map(run), ...pub]).toEqual([
       fail("divergent-graph-bytes", "doc", 0, "Second"), fail("unsupported-sheet-format", "engram.sheet-diagram/1"), fail("unsupported-sheet-format", "engram.sheet-diagram/9"), fail("invalid-sheet-import-v2", "", 0, ""), ...Array(5).fill(fail("invalid-sheet-import-v2", "", 0, "")),
-      ["closed-format", ["sheet-format-unsupported"], ["sheet-format-unsupported"]], ["closed-format", ["sheet-format-unsupported"], ["sheet-format-unsupported"]]]); });
+      ["closed-format", ["sheet-format-unsupported"], ["sheet-format-unsupported"]], ["admitted", ["sheet-format-unsupported"], ["sheet-format-unsupported"]]]); });
 });

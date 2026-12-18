@@ -7,7 +7,9 @@ import { BPMN_DESCRIPTOR_JSON } from "./descriptor-inline.generated.js";
 import { buildBpmnBundle } from "./bundle-build.js";
 import type { BpmnDescriptor } from "./descriptor-core.js";
 
-const built = buildBpmnBundle(JSON.parse(BPMN_DESCRIPTOR_JSON) as BpmnDescriptor);
+export * from "./descriptor-core.js";
+export const loadBpmnDescriptor = (): BpmnDescriptor => JSON.parse(BPMN_DESCRIPTOR_JSON);
+const built = buildBpmnBundle(loadBpmnDescriptor());
 
 export const BPMN_V2 = built.BPMN_V2;
 export const BPMN_V2_PIN = built.BPMN_V2_PIN;

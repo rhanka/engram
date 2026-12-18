@@ -113,7 +113,7 @@ export function exportMetamodelRows(declarations: readonly SheetMetamodelDeclara
   }
   return { ok: true, rows, stats: { rowCount: rows.length - 1, splitKeyCount: splitKeys, maxCellChars: maxChars, maxCellLineFeeds: maxLfs, partColumnEmitted: parted }, diagnostics };
 }
-const NATIVE_DECLARATIONS: Readonly<Record<string, Record<string, unknown>>> = {
+export const NATIVE_DECLARATIONS: Readonly<Record<string, Record<string, unknown>>> = {
   "generic@1": GENERIC_V1_DECLARATION as Record<string, unknown>, "archimate@1": ARCHIMATE_V1_DECLARATION as Record<string, unknown>, "uml@1": UML_V1_DECLARATION as Record<string, unknown>,
   "generic@2": GOVERNED_PROFILES["generic@2"]!.declaration as Record<string, unknown>, "archimate@2": GOVERNED_PROFILES["archimate@2"]!.declaration as Record<string, unknown>, "uml@2": GOVERNED_PROFILES["uml@2"]!.declaration as Record<string, unknown>,
   "archi@1": ARCHI_V1.declaration as unknown as Record<string, unknown>, "bpmn@2": BPMN_V2.declaration as unknown as Record<string, unknown>,

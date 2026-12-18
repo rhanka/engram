@@ -35,3 +35,8 @@ export type { ProfileDocsExample, ProfileDocsOverlay, ValueCodecKey } from "./pr
 export { ARCHIMATE_V2_DOCS_OVERLAY, buildArchimateDocs } from "./archimate-docs-overlay.js";
 export { MARKER_FORMAT, MARKER_DOCUMENT_ID, markerSchema, markerCell } from "./docs-marker.js";
 export type { MarkerPin, MarkerSchema } from "./docs-marker.js";
+export { validateSheetTabsV2, type ValidateSheetTabsV2Result } from "./sheet-validate-v2.js";
+export { exportBaselineTab } from "./diagram-export.js";
+export { importSheetTabsV2, exportSheetTabsV2 } from "./sheet-export-v2.js";
+export type { ImportSheetTabsV2Result, ExportSheetTabsV2Result } from "./sheet-export-v2.js";
+export type { SheetImportV2Bundle, SheetImportV2View, SheetImportV2Layout } from "./sheet-import-v2.js";

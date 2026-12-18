@@ -29,7 +29,7 @@ export const sortDiagnostics = (ds: readonly SheetDiagnostic[]): SheetDiagnostic
 
 /** §4 Stage 1: shape guards run in order and a single diagnostic aborts `row: 2`. */
 export function checkDocumentGates(bundle: { readonly document: NativeSemanticDocument; readonly view?: NativeViewDocument; readonly viewSchemaVersion?: string; readonly meta?: { readonly viewSchemaVersion?: string } }, mk: Mk): readonly SheetDiagnostic[] {
-  const D = bundle.document, V = bundle.view as unknown;
+  const D = bundle?.document, V = bundle?.view as unknown;
   const shape = checkSemanticShape(D);
   if (shape !== null) return [mk("sheet-semantic-shape-invalid", "", `document fails checkSemanticShape at ${shape}`, toPointer(shape))];
   if (!DOC_ID.test(D.documentId) || D.documentId.length > 200) return [mk("sheet-semantic-shape-invalid", D.documentId, "documentId must match ^document:[A-Za-z0-9._:/-]+$ within 200 chars", "/documentId")];
