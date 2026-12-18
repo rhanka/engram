@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { buildOfflineArchive, readOfflineArchive } from "../../src/studio-match/archive.js";
 import { approved, digest, fixture, members, refused, zip } from "./e4-fixtures.js";
 
@@ -97,4 +97,42 @@ it("validates schemas, authorized alias members and canonical order after succes
   check(value => { Object.assign(value.evolution!, { snapshots: [
     { id: "z", digest: "d".repeat(64) }, { id: "a", digest: "c".repeat(64) },
   ] }); });
+});
+
+it("accepts a valid re-sealed edit without a pin and refuses it under the original pin", () => {
+  const original = buildOfflineArchive(fixture());
+  const pin = digest(original);
+  const originalDigest = readOfflineArchive(original).manifest.archiveDigest;
+  const forged = reseal(original, body => { body.ontology.entities[0]!.label = "Re-sealed"; });
+  const reopened = readOfflineArchive(forged);
+  expect(reopened.ontology.entities[0]!.label).toBe("Re-sealed");
+  expect(reopened.manifest.archiveDigest).not.toBe(originalDigest);
+  refused(() => readOfflineArchive(forged, pin), "integrity_failure", "digest_mismatch");
+});
+
+it("refuses malformed expectedSha256 pins with invalid_pin instead of digest_mismatch", () => {
+  const bytes = buildOfflineArchive(fixture());
+  const pin = digest(bytes);
+  for (const badPin of [pin.toUpperCase(), "A".repeat(64), "a".repeat(63), "a".repeat(65), "", "g".repeat(64), 5 as never]) {
+    refused(() => readOfflineArchive(bytes, badPin), "invalid_input", "invalid_pin");
+  }
+});
+
+it("maps unexpected runtime errors during archive verification to closed internal_error", () => {
+  const bytes = buildOfflineArchive(fixture());
+  const originalClone = globalThis.structuredClone;
+  for (const failAt of [1, 2]) {
+    let calls = 0;
+    const spy = vi.spyOn(globalThis, "structuredClone").mockImplementation(((value: unknown, options?: StructuredSerializeOptions) => {
+      if (++calls === failAt) throw new RangeError("secret-runtime-detail");
+      return originalClone(value, options);
+    }) as typeof structuredClone);
+    try {
+      let caught: unknown;
+      try { readOfflineArchive(bytes); } catch (error) { caught = error; }
+      expect(caught).toMatchObject({ code: "unavailable_data", reason: "internal_error", message: "unavailable_data" });
+    } finally {
+      spy.mockRestore();
+    }
+  }
 });

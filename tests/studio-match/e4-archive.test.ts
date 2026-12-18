@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { buildOfflineArchive, readOfflineArchive } from "../../src/studio-match/archive.js";
+import { archiveAliases } from "../../src/studio-match/archive-alignments.js";
 import { approved, digest, emptyLogDigest, fixture, members, refused, zip } from "./e4-fixtures.js";
 import { replayReview } from "../../src/studio-match/review.js";
 import { decide, pair } from "./e3-fixtures.js";
@@ -104,4 +105,33 @@ it("preserves declared fields, observation IDs and nonalphabetical role order", 
     qualifiers: { observedAt: "2026-11-07T00:00:00Z", priority: false },
     evidence: [{ id: "ob-a", field: "priority" }, { id: "ob-z", field: "observedAt" }],
   });
+});
+
+const reverseKeys = <T>(v: T): T => Array.isArray(v) ? v.map(reverseKeys) as T
+  : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reverseKeys(x)])) as T : v;
+
+it("produces identical archive bytes under reversed keys and shuffled pairs, log, aliases and inventories", () => {
+  const base = approved();
+  const inventories = [...base.inventories, { source: "X", revision: "v2", digest: "d".repeat(64) }, { source: "Z", revision: "v1", digest: "e".repeat(64) }];
+  const pairs = [
+    ...base.pairs, pair("e2", ["Y", "P1"], ["Z", "Q1"]), pair("e3", ["X", "S1"], ["Y", "T1"]),
+    pair("l1", ["X", "R3"], ["Y", "G7"], { kind: "link" }), pair("l2", ["X", "R8"], ["Y", "G7"], { kind: "link" }),
+  ];
+  const ids = ["approved", "e2", "e3", "l1", "l2"];
+  const log = ids.reduce((acc, id) => decide(acc, pairs, id, "accept"), [] as typeof base.log);
+  const evolution = { comparisonId: "demo-comparison", snapshots: [{ id: "v2", digest: "f".repeat(64) }, ...base.evolution!.snapshots] };
+  const full = { ...base, inventories, pairs, log, reviewed: replayReview(pairs, log), evolution };
+  const expected = buildOfflineArchive(full, { includeEvolution: true });
+  const shuffledPairs = [...pairs].reverse();
+  const permuted = reverseKeys({
+    ...full, inventories: [...inventories].reverse(), pairs: shuffledPairs, reviewed: replayReview(shuffledPairs, log),
+    evolution: { ...evolution, snapshots: [...evolution.snapshots].reverse() },
+    ontology: { ...full.ontology, classes: [...full.ontology.classes].reverse(), entities: [...full.ontology.entities].reverse(), links: [...full.ontology.links].reverse() },
+  });
+  expect(Buffer.from(buildOfflineArchive(permuted, { includeEvolution: true }))).toEqual(Buffer.from(expected));
+  const revLog = [...ids].reverse().reduce((acc, id) => decide(acc, shuffledPairs, id, "accept"), [] as typeof base.log);
+  const alt = buildOfflineArchive({ ...full, pairs: shuffledPairs, log: revLog, reviewed: replayReview(shuffledPairs, revLog) }, { includeEvolution: true });
+  expect(Buffer.from(members(alt)[1]!.bytes)).toEqual(Buffer.from(members(expected)[1]!.bytes));
+  const canonicalAliases = readOfflineArchive(expected).ontology.aliases;
+  expect(archiveAliases([...canonicalAliases].reverse().map(g => [...g].reverse()), inventories)).toEqual(canonicalAliases);
 });

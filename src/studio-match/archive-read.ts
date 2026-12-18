@@ -30,8 +30,9 @@ function readManifest(entry: ZipWriteEntry, payload: readonly PayloadMember[]): 
   let pins: ArchiveManifest["inventories"];
   try {
     pins = inventories(structuredClone(value.inventories));
-  } catch {
-    throw new ArchiveRefusal("invalid_manifest");
+  } catch (error) {
+    if (error instanceof ArchiveRefusal) throw new ArchiveRefusal("invalid_manifest");
+    throw new ArchiveRefusal("internal_error");
   }
   const manifest = sealManifest({ scope, engramVersion, decisionDigest, inventories: pins }, payload);
   need(value.archiveDigest === manifest.archiveDigest, "digest_mismatch");
@@ -39,10 +40,15 @@ function readManifest(entry: ZipWriteEntry, payload: readonly PayloadMember[]): 
   return manifest;
 }
 
-/** An optional independently retained SHA-256 pins the exact ZIP, including its manifest. */
+/**
+ * Verifies and opens an offline archive. `archiveDigest` is an unkeyed SHA-256 (integrity only,
+ * not authenticity); only an out-of-band `expectedSha256` pin (64 lowercase hex characters)
+ * authenticates the exact ZIP bytes, including its manifest.
+ */
 export function readOfflineArchive(bytes: Uint8Array, expectedSha256?: string): OfflineArchive {
   need(isUint8Array(bytes), "unreadable_zip");
   need(byteLength.call(bytes) <= READ_BOUNDS.file.bytes, "read_limit");
+  need(expectedSha256 === undefined || digestText(expectedSha256), "invalid_pin");
   let snapshot: Uint8Array;
   try { snapshot = new Uint8Array(bytes); }
   catch { throw new ArchiveRefusal("unreadable_zip"); }
@@ -72,7 +78,8 @@ export function readOfflineArchive(bytes: Uint8Array, expectedSha256?: string): 
     const evolution = evolutionPayload(rawEvolution);
     need(Buffer.from(payload[1]!.bytes).equals(Buffer.from(canonicalBytes(evolution))));
     return { manifest, ontology, evolution };
-  } catch {
-    throw new ArchiveRefusal("invalid_archived_content");
+  } catch (error) {
+    if (error instanceof ArchiveRefusal) throw new ArchiveRefusal("invalid_archived_content");
+    throw new ArchiveRefusal("internal_error");
   }
 }

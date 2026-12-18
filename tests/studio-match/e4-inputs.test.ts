@@ -64,8 +64,8 @@ it("refuses malformed ontology declarations, fields, links, roles and undeclared
     check({ predicates: [{ ...predicate, roles }], links: [] });
   }
   for (const patch of [
-    { id: "" }, { label: "input /home/user/private" }, { type: "missing" },
-    { fields: [] }, { fields: null }, { fields: 1 }, { fields: { tier: "/etc/private" } },
+    { id: "" }, { label: "" }, { label: "   " }, { type: "missing" },
+    { fields: [] }, { fields: null }, { fields: 1 }, { fields: { tier: "   " } },
     { fields: { privateRow: "A1 data" } }, { fields: { tier: { hidden: "raw row" } } },
   ]) check({ entities: [service, { ...entity, ...patch }], links: [] });
   check({ entities: [...ontology.entities, entity] });
@@ -105,4 +105,37 @@ it("refuses non-byte inputs and detached buffers", () => {
   const detached = new Uint8Array(1);
   structuredClone(detached.buffer, { transfer: [detached.buffer] });
   refused(() => readOfflineArchive(detached), "integrity_failure", "unreadable_zip");
+});
+
+it("allows ordinary labels and fields while filtering anchored host paths on locators and handles", () => {
+  const input = fixture();
+  const { ontology } = input;
+  const [service, entity] = ontology.entities;
+  const [rel] = ontology.links;
+  const [evidence] = rel!.evidence;
+  const reviewSamples = ["Input / Output", "A (/etc/passwd)", "A (/x)", "see C:/x", "~/secret", "../../etc/x", "a/home/u/x"];
+  for (const textValue of reviewSamples) {
+    const built = buildOfflineArchive({
+      ...input,
+      ontology: { ...ontology, entities: [service!, { ...entity!, label: textValue, fields: { tier: textValue } }], links: [] },
+    });
+    const out = readOfflineArchive(built).ontology.entities.find(row => row.id === "B1")!;
+    expect(out.label).toBe(textValue);
+    expect(out.fields.tier).toBe(textValue);
+  }
+  for (const locator of ["Input / Output", "a/home/u/x", "AB/12"]) {
+    const built = buildOfflineArchive({
+      ...input,
+      ontology: { ...ontology, links: [{ ...rel!, evidence: [{ ...evidence!, locator }] }] },
+    });
+    expect(readOfflineArchive(built).ontology.links[0]!.evidence[0]!.locator).toBe(locator);
+  }
+  for (const locator of [
+    "/etc/private", "A (/etc/passwd)", "A (/x)", "~/secret", "../../etc/x", "./local",
+    "see C:/x", "C:\\secret", "\\\\host\\share", "file:///private",
+  ]) {
+    invalid(() => buildOfflineArchive({
+      ...input, ontology: { ...ontology, links: [{ ...rel!, evidence: [{ ...evidence!, locator }] }] },
+    }));
+  }
 });

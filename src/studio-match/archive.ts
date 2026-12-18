@@ -19,7 +19,15 @@ export {
   type OfflineArchive, type PredicateDeclaration,
 } from "./archive-types.js";
 
-/** Produces the exact ZIP bytes the Studio host can hand to its download client. */
+/**
+ * Produces the exact ZIP bytes the Studio host can hand to its download client.
+ *
+ * Trust model: `manifest.archiveDigest` is an unkeyed SHA-256 over the canonical manifest
+ * (which commits to the member digests and provenance). It detects accidental corruption
+ * and unsealed tampering, not authenticity: anyone who edits a member and recomputes its
+ * member digest and `archiveDigest` produces a self-consistent archive. Only an out-of-band
+ * `expectedSha256` pin passed to `readOfflineArchive` authenticates an archive's exact bytes.
+ */
 export function buildOfflineArchive(input: ArchiveInput, options: ArchiveOptions = {}): Uint8Array {
   shape(input, "scope engramVersion inventories ontology pairs log reviewed evolution");
   shape(options, "includeEvolution");
