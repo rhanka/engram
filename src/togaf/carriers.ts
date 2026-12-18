@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import sparx from "../../engram-sparx/lib/archimate32-relations.json" with { type: "json" };
+import sparx from "./sparx-relations.json" with { type: "json" };
 import notation from "../diagram-pivot/notation-table.json" with { type: "json" };
 import { ARCHIMATE_CATALOGUE, expandMatrixTuples, matrixAllows } from "../ontology-guardian/diagram-matrix-data.js";
 import { ARCHIMATE_V2 } from "../ontology-guardian/diagram-profiles.js";
