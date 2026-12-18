@@ -26,6 +26,8 @@ import type { ExportMetamodelOptions, ExportMetamodelResult, SheetMetamodelDecla
 import type { CreateMetamodelResolverResult } from "./sheet-ontology/metamodel-rows.js";
 import type { ValidateWorkbookOptions, WorkbookValidationResult } from "./sheet-ontology/workbook-validate.js";
 import type { MetamodelResolver, NativeProfilePin, PortableDiagramBundle, SheetCryptoPort, SheetTab } from "./sheet-ontology/types.js";
+import { exportSemanticSheet, importSemanticSheet, type SemanticSheetOptions } from "./bpmn-profile/semantic-sheet.js";
+import type { NativeSemanticDocument } from "./ontology-guardian/diagram-native-types.js";
 
 export { MAX_ROWS_PER_TAB, MAX_PARTS_PER_KEY, SHEET_DIAGNOSTIC_CODES } from "./sheet-ontology/types.js";
 export { EXPORT_MAX_CELL_CHARS, EXPORT_MAX_CELL_LFS, parseYamlCell, canonicalJsonBytes, splitCellParts, joinCellParts } from "./sheet-ontology/yaml-cell.js";
@@ -39,6 +41,10 @@ export { stringifyHostRows } from "./sheet-ontology/diagram-import.js";
 export { METAMODELS_TAB, INDEX_FORMAT, isDiagramTab } from "./sheet-ontology/workbook-validate.js";
 export { importSharedSemanticTab, flattenSharedSemanticTab } from "./sheet-ontology/shared-semantics.js";
 export type { SheetCryptoPort, SheetTab, PortableDiagramBundle, MetamodelResolver, NativeProfilePin, SheetDiagnostic } from "./sheet-ontology/types.js";
+export { SemanticSheetRefusal } from "./bpmn-profile/semantic-sheet.js";
+export { LinkedRefusal } from "./retrieval/linked/refusal.js";
+/** The BPMN semantic-sheet options a browser caller may set: the bound port replaces any `crypto`. */
+export type BrowserSemanticSheetOptions = Omit<SemanticSheetOptions, "crypto">;
 
 /** The API `createSheetOntologyBrowser` binds to one host port. */
 export interface SheetOntologyBrowser {
@@ -53,6 +59,8 @@ export interface SheetOntologyBrowser {
   exportDiagramToSheetRows(bundle: PortableDiagramBundle, resolver: MetamodelResolver, options?: ExportDiagramOptions): ExportDiagramResult;
   exportMetamodelRows(declarations: readonly SheetMetamodelDeclaration[], options?: ExportMetamodelOptions): ExportMetamodelResult;
   buildNativeMetamodelRows(options?: ExportMetamodelOptions): ExportMetamodelResult;
+  importSemanticSheet(bytes: Uint8Array, options?: BrowserSemanticSheetOptions): ReturnType<typeof importSemanticSheet>;
+  exportSemanticSheet(document: NativeSemanticDocument, options?: BrowserSemanticSheetOptions): ReturnType<typeof exportSemanticSheet>;
 }
 
 /** SHA-256 of the empty string: the vector that decides whether a port hashes at all (m1). */
@@ -106,5 +114,7 @@ export function createSheetOntologyBrowser(crypto: SheetCryptoPort): SheetOntolo
     exportMetamodelRows: (declarations: readonly SheetMetamodelDeclaration[], options?: ExportMetamodelOptions) =>
       exportMetamodelRows(declarations, { ...options, crypto: port }),
     buildNativeMetamodelRows: (options?: ExportMetamodelOptions) => buildNativeMetamodelRows({ ...options, crypto: port }),
+    importSemanticSheet: (bytes: Uint8Array, options?: BrowserSemanticSheetOptions) => importSemanticSheet(bytes, { ...options, crypto: port }),
+    exportSemanticSheet: (document: NativeSemanticDocument, options?: BrowserSemanticSheetOptions) => exportSemanticSheet(document, { ...options, crypto: port }),
   });
 }
