@@ -1,11 +1,14 @@
 import { PIVOT_FORMAT_0_2_0, type PivotDocument, type PivotRelation } from "../diagram-pivot/contract.js";
 import { oefElementRefs, oefModelRefs, oefPivotKeyOf, oefRelationshipRefs } from "../diagram-pivot/oef/oef-props.js";
 import { writeOef } from "../diagram-pivot/oef/oef-write.js";
+import type { RefusalCode } from "../retrieval/linked/refusal.js";
 import { readOfflineArchive } from "./archive-read.js";
+import { ArchiveRefusal, type OfflineArchive } from "./archive-types.js";
 
 export type OefEligibility =
   | { eligible: true; fidelity: "partial"; reasons: readonly ["archive_metadata_omitted", "identifiers_remapped"] }
-  | { eligible: false; reasons: readonly ["unsupported_profile" | "unsupported_roles" | "writer_refused"] };
+  | { eligible: false; reasons: readonly ["unsupported_profile" | "unsupported_roles" | "writer_refused"] }
+  | { eligible: false; reasons: readonly ["invalid_archive"]; refusal: { code: RefusalCode; reason: ArchiveRefusal["reason"] } };
 
 function nextRank(ranks: Map<string, number>, group: string): number {
   const rank = ranks.get(group) ?? 0;
@@ -15,7 +18,14 @@ function nextRank(ranks: Map<string, number>, group: string): number {
 
 /** Checks OEF 3.1 topology independently of the lossless offline archive. */
 export function archiveOefEligibility(bytes: Uint8Array): OefEligibility {
-  const { ontology, manifest } = readOfflineArchive(bytes);
+  let archive: OfflineArchive;
+  try {
+    archive = readOfflineArchive(bytes);
+  } catch (error) {
+    const refusal = error instanceof ArchiveRefusal ? error : new ArchiveRefusal("internal_error");
+    return { eligible: false, reasons: ["invalid_archive"], refusal: { code: refusal.code, reason: refusal.reason } };
+  }
+  const { ontology, manifest } = archive;
   const profile = ontology.profile;
   if (profile !== "archimate@2") return { eligible: false, reasons: ["unsupported_profile"] };
   const elementRefs = new Map<string, readonly string[]>();
