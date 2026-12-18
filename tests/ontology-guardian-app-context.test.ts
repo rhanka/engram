@@ -547,6 +547,7 @@ describe("G0 guardian registration for app-context@1 (Lot L1, §2.4)", () => {
     expect(manifest.entries.map((entry) => entry.kind).sort()).toEqual([
       "mcp",
       "ontology",
+      "ontology",
       "ontology-intent-catalog",
     ]);
 
@@ -568,10 +569,12 @@ describe("G0 guardian registration for app-context@1 (Lot L1, §2.4)", () => {
       (entry): entry is Extract<RegistryEnvelope, { readonly kind: "ontology" }> =>
         entry.kind === "ontology",
     );
-    expect(ontologyEntries).toHaveLength(1);
+    expect(ontologyEntries).toHaveLength(2);
     expect(ontologyEntries[0]!.id).toBe("sentropic.engram.app-context");
     expect(ontologyEntries[0]!.ontology).toEqual(PAYLOAD_APP_CONTEXT_V1);
-    expect("mcp" in ontologyEntries[0]!).toBe(false);
+    expect(ontologyEntries[1]!.id).toBe("sentropic.engram.togaf");
+    expect(ontologyEntries[1]!.ontology.canonicalRef).toBe("engram:togaf@0.1.0");
+    for (const entry of ontologyEntries) expect("mcp" in entry).toBe(false);
 
     // 2. Type-level regression: unnarrowed entry.mcp.manifestAsset fails TypeScript compilation,
     //    while kind-narrowed access compiles with zero diagnostics.
