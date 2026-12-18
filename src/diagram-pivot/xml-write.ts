@@ -121,6 +121,11 @@ class XmlWriter {
   }
 }
 
+function writerFailure(error: unknown): Refused {
+  if (error instanceof XmlFailure) return error.result;
+  return malformedXml("unexpected XML writer failure");
+}
+
 /** Writes a namespace-resolved tree in the canonical shape returned by readXml. */
 export function writeXml(root: unknown): XmlWriteResult {
   try {
@@ -128,15 +133,21 @@ export function writeXml(root: unknown): XmlWriteResult {
     writer.write(root);
     return { status: "ok", bytes: writer.finish() };
   } catch (error) {
-    if (error instanceof XmlFailure) return error.result;
-    // An unexpected failure still leaves the caller a closed result, never a throw.
-    return malformedXml("unexpected XML writer failure");
+    return writerFailure(error);
   }
 }
 
 /** Replace values on a previously read document without reformatting unrelated
  * bytes. Token offsets refer to decoded text, excluding any UTF-8 BOM. */
 export function writeXmlEdits(bytes: Uint8Array, rows: readonly ReadonlyMap<string, string>[]): XmlWriteResult {
+  try {
+    return applyXmlEdits(bytes, rows);
+  } catch (error) {
+    return writerFailure(error);
+  }
+}
+
+function applyXmlEdits(bytes: Uint8Array, rows: readonly ReadonlyMap<string, string>[]): XmlWriteResult {
   const { source, singleByte } = decodeXml(bytes);
   const chunks: Uint8Array[] = [], enc = new TextEncoder();
   let row = 0, last = 0, offset = bytes[0] === 0xef && !singleByte ? 3 : 0;

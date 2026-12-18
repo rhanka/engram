@@ -80,10 +80,10 @@ it("sparx-m7b-rejects illegal characters before emitting edits", () => {
   expect(writeXmi({ ...input, elements }, opts)).toMatchObject(failure("codec-read-malformed"));
 });
 it("sparx-m7b-XML spans preserve BOM, comments, whitespace and escaped text", () => {
-  const xml = "\ufeff<r a='É'><!--ALPHA--><n b= 'GAMMA'/></r>";
-  const result = writeXmlEdits(new TextEncoder().encode(xml), [new Map([["a", "BÉTA"]]), new Map([["b", "A&'"]])]);
+  const xml = "\ufeff<r a='É'><!--ALPHA--><n b= 'GAMMA' c='&#65;'/></r>";
+  const result = writeXmlEdits(new TextEncoder().encode(xml), [new Map([["a", "BÉTA"]]), new Map([["b", "A&'"], ["c", "A"]])]);
   if (result.status !== "ok") throw Error("write");
-  expect(Buffer.from(result.bytes).toString()).toBe("\ufeff<r a='BÉTA'><!--ALPHA--><n b= 'A&amp;&apos;'/></r>");
+  expect(Buffer.from(result.bytes).toString()).toBe("\ufeff<r a='BÉTA'><!--ALPHA--><n b= 'A&amp;&apos;' c='&#65;'/></r>");
 });
 it("sparx-m7b-XML spans preserve windows-1252 bytes", () => {
   const decl = '<?xml version="1.0" encoding="windows-1252"?>';
@@ -99,6 +99,21 @@ it("sparx-m7b-propagates oversized replacements through the writer", () => {
 it("sparx-m7b-refuses invalid XML edit bytes at the tokenizer", () => {
   expect(writeXmlEdits(new TextEncoder().encode('<r a="ALPHA"/>'), [new Map([["a", "\u0000"]])]))
     .toMatchObject(failure("codec-read-malformed"));
+});
+it("sparx-m7b checks edit size before validating characters", () => {
+  expect(writeXmlEdits(new TextEncoder().encode('<r a="A"/>'), [new Map([["a", "A".repeat(1048576) + "\u0000"]])]))
+    .toMatchObject({ status: "refused", diagnostics: [{ kind: "refused", code: "codec-read-too-large", path: "xml.attributeBytes" }] });
+});
+it.each([
+  ["invalid UTF-8", Uint8Array.of(0xff)],
+  ["invalid XML 1.0 declaration", new TextEncoder().encode('<?xml version="1.1"?><r/>')],
+  ["unexpected XML writer failure", Object.assign(new TextEncoder().encode("<r/>"), {
+    subarray() { throw new Error("cannot copy output"); },
+  })],
+] as const)("sparx-m7b XML edits return a refusal for %s", (message, input) => {
+  expect(writeXmlEdits(input, [])).toEqual({
+    status: "refused", diagnostics: [{ kind: "refused", code: "codec-read-malformed", path: "xml", message }],
+  });
 });
 it("sparx-m7b-keeps independent sheet names and numeric spellings on unchanged placements", () => {
   const { opts } = load();

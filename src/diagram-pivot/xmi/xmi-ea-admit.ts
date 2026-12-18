@@ -28,7 +28,9 @@ const diTypes: Record<string, readonly string[]> = {
 const standardDcTypes: Record<string, string> = { bounds: "Bounds", waypoint: "Point" };
 const dcNamespaces = [XMI_PINNED_UML_NS + "/UMLDC", "http://www.omg.org/spec/DD/20131001/DC"];
 function matchesType(path: string, name: string, type: string, scope: ReadonlyMap<string, string>) {
-  const local = localNameOf(type), uri = scope.get(type.split(":")[0]!);
+  const colon = type.indexOf(":");
+  if (colon <= 0) return false;
+  const local = type.slice(colon + 1), uri = scope.get(type.slice(0, colon));
   const standard = standardDcTypes[name];
   if (standard) {
     // EA 17.1 writes the property name itself as the dc type, including case.

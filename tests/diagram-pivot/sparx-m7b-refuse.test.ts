@@ -106,6 +106,13 @@ it.each([
   ["bounds namespace", "dc:bounds", "uml:bounds", "uml:Model/umldi:Diagram/ownedElement/bounds"],
   ["point namespace", "dc:waypoint", "uml:waypoint", "uml:Model/umldi:Diagram/ownedElement/waypoint"],
   ["standard point namespace", "dc:waypoint", "uml:Point", "uml:Model/umldi:Diagram/ownedElement/waypoint"],
+  ["unprefixed bounds", 'xmi:type="dc:bounds"', 'xmlns:Bounds="http://www.omg.org/spec/UML/20161101/UMLDC" xmi:type="Bounds"',
+    "uml:Model/umldi:Diagram/ownedElement/bounds"],
+  ["unprefixed bounds with a shorter prefix", 'xmi:type="dc:bounds"', 'xmlns:Bound="http://www.omg.org/spec/UML/20161101/UMLDC" xmi:type="Bounds"',
+    "uml:Model/umldi:Diagram/ownedElement/bounds"],
+  ["empty diagram prefix", "</uml:Model>",
+    '<umldi:Diagram xmlns="http://www.omg.org/spec/UML/20161101/UMLDI" xmi:id="ALPHA" xmi:type=":UMLClassDiagram"/></uml:Model>',
+    "uml:Model/umldi:Diagram"],
   ["model type namespace", "uml:Component", "umldi:Component", "uml:Model/packagedElement/packagedElement"],
 ])("sparx-m7b distinguishes unsupported %s from a missing inventory field", (_, from, to, path) => {
   expect(admitXmi(edit(from, to))).toMatchObject({ status: "refused", diagnostics: [{
