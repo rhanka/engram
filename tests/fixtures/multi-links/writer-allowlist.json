@@ -4336,5 +4336,23 @@
     "fingerprint": "9e975ce796792b07cfeb7a066935f07abecae9e72701dc66e1570de1f56997fa",
     "reason": "Read-only search projection preimage (canonical copy of validated assertions for a content-derived generation); no record write",
     "count": 1
+  },
+  {
+    "file": "src/table-adapter/read.ts",
+    "line": 52,
+    "owner": "decode",
+    "kind": "raw-edge-rewrite",
+    "fingerprint": "5ab118c625cea655bda99dcb613b252006b73cb9d001cb3ec7df6340c63ffc50",
+    "reason": "Records the source column's A1 address on the workbook observation. No graph edge is modified.",
+    "count": 1
+  },
+  {
+    "file": "src/table-adapter/read.ts",
+    "line": 53,
+    "owner": "decode",
+    "kind": "raw-edge-rewrite",
+    "fingerprint": "3965980084f3738258bcf207c1e80fecb6f99143a7db44559eed4eadb76652c7",
+    "reason": "Records the target column's A1 address on the workbook observation. No graph edge is modified.",
+    "count": 1
   }
 ]
