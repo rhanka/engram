@@ -240,7 +240,7 @@ describe("tests/release-dist-tag.test.ts", () => {
     expect(() => resolveReleaseDistTag(Object.create({ version: "0.29.0" }))).toThrow("Refusing non-plain release version");
   });
 
-  it("a package with no publishConfig.tag maps to latest", async () => {
+  it("defaults to latest without publishConfig.tag and resolves this release to next", async () => {
     const accessOnly = runWithManifest(
       JSON.stringify({
         name: "@sentropic/engram",
@@ -301,8 +301,8 @@ describe("tests/release-dist-tag.test.ts", () => {
     expect(repoRootRun.status).toBe(0);
     // Kills a mutant that changes the dist-tag behavior of the current root package.json.
     expect(repoRootRun.stdout).toBe(`${expectedRootTag}\n`);
-    // Kills a mutant if root package.json unexpectedly gained a non-latest tag inside this lot.
-    expect(expectedRootTag).toBe("latest");
+    // Guard the test release against falling back to latest.
+    expect(expectedRootTag).toBe("next");
 
     const symlinkRun = withTempDir("engram-symlink-dist-tag-", (dir) => {
       const linkPath = join(dir, "release-dist-tag-link.mjs");

@@ -4,6 +4,14 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`graphifyy@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Graphify line.
 
+## 0.31.0 (2026-12-17)
+
+- **Search across linked ontologies.** The new `@sentropic/engram/linked` and `@sentropic/engram/linked/node` entry points support ranked search across an authorized set of ontologies, with evidence for each answer. SQLite and PostgreSQL adapters stage projections and read them in batches.
+- **Verify Sparx model exchanges offline.** The bridge imports and exports ArchiMate Open Exchange Format (OEF) and XMI 2.5.1. Both paths were validated on files written by Enterprise Architect 17.1. Use `engram verify --against` to compare a model with its reference.
+- **Prepare PowerPoint round trips.** The private PPTX codec now plans slide breaks, draws native shapes and connectors, applies pinned themes, and checks edited decks for changes and integrity issues.
+- **Work with diagrams in the browser.** The new `@sentropic/engram/sheet-ontology/browser` entry point brings spreadsheet conversion to browser clients. The diagram pivot also supports reading and writing draw.io files.
+- **Trace citations to their sources.** Versioned citation IDs and source-specific locators identify the supporting material. Citation checks can collect issues across a set and distinguish partial grounding.
+
 ## 0.30.0 (2026-12-12)
 
 - **Hand a GraphLM corpus over offline.** The new `@sentropic/engram/corpus` subpath (ESM, CommonJS and types) exposes the writer and both verifiers, with `apache-arrow` as an optional peer. A headless CLI drives the producer, and `scripts/pack-corpus.mjs` packs a self-contained writer kit — lockfile, package cache, licences, schemas, Arrow profile and an inventory — that installs and writes a release without network, then delivers it with its receipts, frozen fragments, object pack, grader, replays and a reconciled handoff.

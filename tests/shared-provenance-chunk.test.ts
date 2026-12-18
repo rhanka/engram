@@ -91,17 +91,18 @@ describe("shared provenance registry (L4)", () => {
     const manifest = JSON.parse(readFileSync(join(root, "candidate-manifest.json"), "utf8")) as {
       exports: Record<string, Record<string, string>>;
     };
-    // Keep the candidate frozen and pin the exact targets of each later addition.
-    expect(manifest.exports["./linked"]).toBeUndefined();
-    expect(manifest.exports["./linked/node"]).toBeUndefined();
-    expect(manifest.exports["./corpus"]).toBeUndefined();
-    expect(manifest.exports["./sheet-ontology/browser"]).toBeUndefined();
-    expect(pkg.exports).toEqual({
-      ...manifest.exports,
-      "./linked": { types: "./dist/linked.d.ts", import: "./dist/linked.js" },
-      "./linked/node": { types: "./dist/linked-node.d.ts", import: "./dist/linked-node.js" },
-      "./corpus": { types: "./dist/corpus.d.ts", import: "./dist/corpus.js", require: "./dist/corpus.cjs" },
-      "./sheet-ontology/browser": { types: "./dist/sheet-ontology-browser.d.ts", import: "./dist/sheet-ontology-browser.js" },
+    expect(pkg.exports).toEqual(manifest.exports);
+    expect(pkg.exports["./linked"]).toEqual({
+      types: "./dist/linked.d.ts",
+      import: "./dist/linked.js",
+    });
+    expect(pkg.exports["./linked/node"]).toEqual({
+      types: "./dist/linked-node.d.ts",
+      import: "./dist/linked-node.js",
+    });
+    expect(pkg.exports["./sheet-ontology/browser"]).toEqual({
+      types: "./dist/sheet-ontology-browser.d.ts",
+      import: "./dist/sheet-ontology-browser.js",
     });
     expect(pkg.exports["./corpus"]).toEqual({
       types: "./dist/corpus.d.ts",
