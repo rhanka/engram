@@ -83,11 +83,26 @@ export interface DiagramInput {
   readonly shapes?: unknown;
 }
 
-export interface CodecRequest extends Omit<HostRequest, "diagrams"> {
+export type ThemePin = Readonly<{ id: string; version: string; contentDigest: string }>;
+export type CompositionPin = Readonly<{ id: string; version: number; contentDigest: string }>;
+
+interface DeckInputs {
+  readonly themePin: ThemePin;
+  readonly compositionPin: CompositionPin;
+  readonly composition: { readonly pages: readonly import("./composition-read.js").CompositionPage[] };
+  readonly locale: "fr" | "en";
+}
+
+export interface CodecRequest extends Omit<HostRequest, "diagrams">, Partial<DeckInputs> {
   readonly diagrams: Readonly<Record<string, DiagramInput>>;
   /** The prior state of the lineage (r5 §4): its bindings are reused. */
   readonly state?: CodecState;
 }
+
+export type PptxRequest = CodecRequest & DeckInputs & {
+  readonly codec: "pptx";
+  readonly diagrams: Readonly<Record<string, DiagramInput & { readonly shapes: unknown }>>;
+};
 
 export interface Baseline {
   readonly sectionId: string;

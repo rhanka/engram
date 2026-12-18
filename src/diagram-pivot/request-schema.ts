@@ -1,4 +1,4 @@
-// engram.codec-request/0.1 — the published schema (G-EN-A, r3 §3).
+// engram.codec-request/0.2 — the published schema (G-EN-A, r3 §3).
 // One field table per level feeds both the schema and the runtime validator, so
 // `codec-port-contract` runs the schema and the validator over one fixture list.
 // JSON Schema cannot state every rank invariant: the rank object declares them
@@ -6,8 +6,13 @@
 // published table and the schema itself are frozen at every level: the contract
 // a caller reads is the contract the validator applies.
 import { CODEC_REQUEST_FORMAT } from "./codes.js";
+import { deepFreeze } from "./check-internal.js";
+import { deckCondition, deckProperties } from "./request-deck-schema.js";
+export { PIN_MEMBERS, PPTX_REQUIRED } from "./request-deck-schema.js";
 
-export const REQUEST_FIELDS = Object.freeze(["codec", "diagrams", "state", "strict"] as const);
+export const REQUEST_FIELDS = Object.freeze([
+  "codec", "composition", "compositionPin", "diagrams", "locale", "state", "strict", "themePin",
+] as const);
 export const DIAGRAM_FIELDS = Object.freeze(["envelope", "frame", "ranks", "shapes"] as const);
 export const RANK_FIELDS = Object.freeze(["highWater", "live", "recordRef"] as const);
 export const STATE_FIELDS = Object.freeze(["codec", "digest", "payload", "version"] as const);
@@ -23,20 +28,14 @@ export type RankRule = (typeof RANK_RULES)[number];
 export const RANKS_RULES = Object.freeze(["ordered-by-record-ref"] as const);
 export type RanksRule = (typeof RANKS_RULES)[number];
 
-/** Freezes a published value and everything it holds, so no nested table of the
- * contract stays writable. */
-function deepFreeze<T>(value: T): T {
-  if (typeof value !== "object" || value === null) return value;
-  for (const nested of Object.values(value as Record<string, unknown>)) deepFreeze(nested);
-  return Object.freeze(value);
-}
-
 export const CODEC_REQUEST_SCHEMA = deepFreeze({
   $id: CODEC_REQUEST_FORMAT,
   type: "object",
   additionalProperties: false,
   required: REQUEST_REQUIRED,
+  ...deckCondition,
   properties: {
+    ...deckProperties,
     codec: { type: "string", minLength: 1, pattern: "\\S" },
     strict: { type: "boolean" },
     // r5 §4: the prior state of the lineage. Form only: the seal is E2's.
