@@ -21,6 +21,12 @@ it.each([pack + "README.md", guide])("attributes the interpretation and limits e
     expect(text).toContain(term);
 });
 
+it.each([pack + "README.md", guide])("defers opt-in label export to exchange work in %s", path => {
+  const text = prose(path);
+  expect(text).toContain("Version 0.1.0 never exports ABB/SBB labels.");
+  expect(text).toContain("The 0.2.0 exchange and lift work will add opt-in label export.");
+});
+
 it("documents the native example, the approval boundary and the continuum", () => {
   const text = prose(guide);
   expect(text).toContain("tests/fixtures/togaf/blocks.json");

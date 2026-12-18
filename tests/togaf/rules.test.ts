@@ -121,6 +121,16 @@ it.each([
     d.nodes[4]!.level = "foundation";
     check(d, [["edges", 4, crossLevel]], policy);
   });
+it.each(["rejected", "superseded"])("skips both rank diagnostics for %s guidance", status => {
+  const d = sample();
+  d.nodes[3]!.level = "industry";
+  link(d, "a1", "guides", "s1", status);
+  link(d, "aF", "guides", "s1", status);
+  check(d, []);
+  check(d, [], { guidancePolicy: "same-level-only" });
+  d.edges[4]!.target = "aF";
+  check(d, [["edges", 4, "togaf-ends-invalid"]]);
+});
 it("rejects cross-state links, even when the SBB has the same lineage in both states", () => {
   const d = sample();
   d.nodes.push({ ...d.nodes[4]!, id: "s0", plateauId: "B" });

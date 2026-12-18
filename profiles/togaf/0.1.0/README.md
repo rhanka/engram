@@ -25,11 +25,13 @@ state. Reuse its lineage only when the owner confirms continuity.
 | Which need does a contract meet? | ABB → `satisfies` → Requirement |
 | Which work addresses a difference? | WorkPackage → `addresses` → Gap |
 
-Prefer `guides` between blocks at the same reuse level. Under the default
+Only active `guides` links receive guidance level checks. Prefer guidance
+between blocks at the same level. Under the default
 `policy.guidancePolicy` of `"prefer-same-level"` in [semantics.json](semantics.json),
 a more specific ABB can guide a more general SBB. The link receives a
-`togaf-guidance-cross-level` warning and validation can succeed. A more
-general ABB guiding a more specific SBB always fails with `togaf-level-inversion`.
+`togaf-guidance-cross-level` warning and validation can succeed. An active
+link from a more general ABB to a more specific SBB fails with
+`togaf-level-inversion`.
 A release using `"same-level-only"` refuses either difference with that code.
 The release bundle digest pins the policy.
 
@@ -37,6 +39,9 @@ Both blocks can stand alone. A solution lacking an active realization
 calls for a review. A candidate link clears that warning but leaves coverage
 unconfirmed. Record a file citation and private evidence for every fact.
 Keep instances, source material, bindings, reviews and results private.
+
+Version 0.1.0 never exports ABB/SBB labels. The 0.2.0 exchange and lift
+work will add opt-in label export.
 
 ## Release contract
 
