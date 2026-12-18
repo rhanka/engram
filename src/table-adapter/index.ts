@@ -35,7 +35,13 @@ function resolveEnds(
   return undefined;
 }
 
-/** Convert a pinned cache into native semantic buckets and an independent source index. */
+/**
+ * Convert a pinned cache into native semantic buckets and an independent source index.
+ * A mapped tab with valid headers must have unique integer row numbers in [1, 1048576].
+ * An invalid coordinate refuses the whole workbook because evidence needs an unambiguous
+ * address. Skipped tabs contribute row counts only. Cell errors quarantine individual rows.
+ * Diagnostics follow tab name, row number and field order, with attributes sorted by name.
+ */
 export function adaptTables(mapping: TableMapping, snapshot: WorkbookSnapshot): TableResult {
   const { claims, counts, findings, inventory } = register(mapping, snapshot);
   const entities = new Map<string, Entity>();
