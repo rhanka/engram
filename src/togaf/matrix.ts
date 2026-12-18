@@ -41,6 +41,7 @@ const governed = matrices.get("relationship-matrix/archimate-3.2")!;
 
 function permits(target: Target, fact: Fact, from: Carrier, to: Carrier) {
   const { predicate, claim, original } = fact;
+  if (typeof predicate !== "string" || !Object.hasOwn(mappings, predicate)) return false;
   const [left, right, type] = mappings[predicate];
   if (from.role !== left || to.role !== right || from.id === to.id) return false;
   if (type === "specialization" && from.type !== to.type) return false;
@@ -61,6 +62,7 @@ export function createProjection(policy: ArchimatePolicy) {
     return context.get(role) === type;
   }
   function check(target: Target, input: Projection) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) return issue("bindings", 0, "togaf-shape-invalid");
     if (!("predicate" in input)) {
       if (!legal(input) || (target === "sparx" && !sparxElement(input.type)))
         return issue("bindings", 0, "togaf-carrier-invalid");

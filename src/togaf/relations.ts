@@ -43,7 +43,7 @@ function checkNodes({ data, ids, links, profile, semantics, findings, invalid }:
   });
 }
 
-function linkDiagnostic(a: GraphNode, b: GraphNode, relation: string, ctx: Context) {
+function linkDiagnostic(a: GraphNode, b: GraphNode, { relation, active }: Link, ctx: Context) {
   const spec = ctx.profile.relation_types[relation]!;
   if (!spec.source_types.includes(a.node_type!) || !spec.target_types.includes(b.node_type!))
     return relation === "realizes" ? "togaf-realization-invalid" : "togaf-ends-invalid";
@@ -53,7 +53,7 @@ function linkDiagnostic(a: GraphNode, b: GraphNode, relation: string, ctx: Conte
   const ranks = ctx.semantics.ranks;
   const delta = ranks[a.level as string]! - ranks[b.level as string]!;
   if (specializes && delta < 0) return "togaf-level-inversion";
-  if (relation === "guides" && delta !== 0) {
+  if (active && relation === "guides" && delta !== 0) {
     if (delta < 0 || ctx.guidancePolicy === "same-level-only") return "togaf-level-inversion";
     return "togaf-guidance-cross-level";
   }
@@ -78,7 +78,7 @@ export function checkRelations(ctx: Context) {
       if (active && relation === "realizes") realizedOrBlocked.add(src);
       continue;
     }
-    const code = linkDiagnostic(data.nodes[i]!, data.nodes[j]!, relation, ctx);
+    const code = linkDiagnostic(data.nodes[i]!, data.nodes[j]!, link, ctx);
     if (code) findings.push(issue("edges", index, code));
     else if (active) {
       if (relation === "realizes") realizedOrBlocked.add(src);

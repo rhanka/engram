@@ -1,7 +1,7 @@
 import { isRecord, validateProfileExtraction } from "../profile-validate.js";
 import { assertionIdentityOf } from "../relation-remap.js";
 import type { Extraction, GraphNode, NormalizedOntologyProfile } from "../types.js";
-import { diagnose, issue, type Diagnostic } from "./diagnostics.js";
+import { diagnose, invalidContainer, issue, type Diagnostic } from "./diagnostics.js";
 import { effectiveGuidancePolicy, type Policy } from "./policy.js";
 import { checkRelations } from "./relations.js";
 
@@ -70,7 +70,16 @@ function indexNodes(data: Extraction, profile: NormalizedOntologyProfile, bindin
     if (lineages.has(key)) reject(i, "togaf-identity-invalid");
     lineages.add(key);
   });
-  for (const { binding, subjectKey, blockId } of bindings) {
+  if (!Array.isArray(bindings)) {
+    findings.push(invalidContainer("bindings"));
+    return ids;
+  }
+  for (const [index, row] of bindings.entries()) {
+    if (!isRecord(row) || !text(row.binding) || !text(row.subjectKey) || !text(row.blockId)) {
+      findings.push(issue("bindings", index, "togaf-shape-invalid"));
+      continue;
+    }
+    const { binding, subjectKey, blockId } = row;
     const i = ids.get(blockId);
     if (i === undefined || invalid.has(i) || !data.nodes[i]!.lineageId) continue;
     const key = JSON.stringify([binding, subjectKey, data.nodes[i]!.plateauId]);
@@ -88,10 +97,16 @@ export function createTogafValidator(bundle: TogafBundle) {
   const nativeProfile = { ...profile, relation_types: Object.assign(Object.create(null), profile.relation_types) };
   return (data: Extraction, bindings: readonly Binding[] = []) => {
     const findings: Diagnostic[] = [], invalid = new Set<number>();
+    const native = validateProfileExtraction(data, { profile: nativeProfile });
+    if (!isRecord(data)) findings.push(invalidContainer("data"));
+    else {
+      if (!Array.isArray(data.nodes)) findings.push(invalidContainer("nodes"));
+      if (!Array.isArray(data.edges)) findings.push(invalidContainer("edges"));
+    }
+    if (findings.length) return { ...diagnose(findings), native };
     const ids = indexNodes(data, profile, bindings, findings, invalid);
     const links = readLinks(data, profile, findings);
     checkRelations({ data, profile, semantics, guidancePolicy, ids, links, findings, invalid });
-    const native = validateProfileExtraction(data, { profile: nativeProfile });
     return { ...diagnose(findings), native };
   };
 }
