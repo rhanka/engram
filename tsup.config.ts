@@ -165,6 +165,11 @@ const esmSharedEntries = {
 const { corpus: _corpusDts, codecs: _codecsDts, ...declarations } = esmSharedEntries;
 const { sharedDtsEntries, isolated } = declarationEntries(declarations, optionalRuntimeDeps);
 const cjsOptions: Options = {
+  // Root and sheet entries both load BPMN pins relative to the bundle at module initialization.
+  banner: { js: "const __importMetaUrl = require('url').pathToFileURL(__filename).href;" },
+  esbuildOptions(options) {
+    options.define = { ...options.define, "import.meta.url": "__importMetaUrl" };
+  },
   format: ["cjs"],
   sourcemap: true,
   target: "node20",
@@ -224,21 +229,12 @@ const configs: Options[] = [
     entry: corpusEntry,
     esbuildPlugins: [metafileEvidence("corpus-cjs")],
     dts: false,
-    banner: { js: "const __importMetaUrl = require('url').pathToFileURL(__filename).href;" },
-    esbuildOptions(options) {
-      options.define = { ...options.define, "import.meta.url": "__importMetaUrl" };
-    },
   },
   {
     ...cjsOptions,
     entry: sheetEntry,
     esbuildPlugins: [metafileEvidence("sheet-cjs")],
     dts: { compilerOptions: { types: ["node"] } },
-    // BPMN pins resolve vendored files relative to the sheet bundle at load time.
-    banner: { js: "const __importMetaUrl = require('url').pathToFileURL(__filename).href;" },
-    esbuildOptions(options) {
-      options.define = { ...options.define, "import.meta.url": "__importMetaUrl" };
-    },
   },
   {
     entry: { cli: "src/cli.ts" },

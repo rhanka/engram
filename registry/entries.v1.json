@@ -468,6 +468,126 @@
           "sha256": "9b9a6fdc8fc749eafa7b71c1b8b4843452cf22edf2c70b2248d93792bd98a8b8"
         }
       ]
+    },
+    {
+      "format": "sentropic.registry-entry/v1",
+      "contractVersion": "1.1.4",
+      "kind": "ontology",
+      "id": "sentropic.engram.togaf",
+      "name": "Engram TOGAF Ontology Profile (0.1.0)",
+      "description": "Compare required behavior with the solutions chosen for two states.",
+      "entryVersion": "0.1.0",
+      "publisher": {
+        "packageName": "@sentropic/engram",
+        "packageVersion": "0.32.0"
+      },
+      "compatibility": {
+        "entryContract": "1.1.4",
+        "packages": [],
+        "schemaProfiles": [
+          "togaf/0.1.0"
+        ],
+        "requiredHostFeatures": [
+          "ontology-descriptors"
+        ],
+        "optionalHostFeatures": []
+      },
+      "parameters": {
+        "schemaVersion": "1",
+        "schema": {
+          "$ref": "engram:togaf"
+        },
+        "defaults": {}
+      },
+      "bindings": [
+        {
+          "key": "profile",
+          "contract": "engram:engram-profile/1#sha256=49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131",
+          "required": true
+        }
+      ],
+      "assets": [
+        {
+          "role": "profile-manifest",
+          "path": "profiles/togaf/0.1.0/manifest.json",
+          "mediaType": "application/json",
+          "sha256": "d59f8cdac7ea1c1e182c64bfa62f0a991c5ac3956cb6e820b0d916b4ac71a40c"
+        },
+        {
+          "role": "profile-data",
+          "path": "profiles/togaf/0.1.0/profile.yaml",
+          "mediaType": "application/yaml",
+          "sha256": "441643089662e0388462bd3ba56c0ddecd7c0571441cfbfa323d64d3d59c86ec"
+        }
+      ],
+      "ontology": {
+        "canonicalRef": "engram:togaf@0.1.0",
+        "namespace": "engram",
+        "owner": "engram",
+        "profileShape": "engram-profile",
+        "artifactKind": "profile",
+        "profilePin": {
+          "id": "togaf",
+          "version": "0.1.0",
+          "contentDigest": "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131"
+        },
+        "stack": [
+          {
+            "id": "togaf",
+            "version": "0.1.0",
+            "contentDigest": "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131"
+          }
+        ],
+        "digests": {
+          "contentDigest": "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131",
+          "pinsDigest": "3aaa74fffc16bba27a09abec9ba10cc1e9dfd73303c3c8adf30437e7f62875be",
+          "resultEvidence": {
+            "evidenceState": "resolved",
+            "digest": "c63b26d49a76e056fa9866c0bdce239ae5cd767fe37c96c0ce328a6ee62d01ba"
+          }
+        },
+        "ruleSheets": [],
+        "lifecycle": "draft",
+        "provenance": {
+          "sourceRef": "profiles/togaf/0.1.0/manifest.json",
+          "sourceRevision": "d59f8cdac7ea1c1e182c64bfa62f0a991c5ac3956cb6e820b0d916b4ac71a40c"
+        },
+        "lineage": {
+          "parents": [],
+          "mappings": [],
+          "migrations": []
+        },
+        "conflictPolicy": "engram:g0-conflicts@1",
+        "completeness": "complete",
+        "corpusRef": {
+          "ref": "engram:togaf-lot-corpus/0.1.0",
+          "digest": "d49adfc2fb1eb28ae7a715ed468dcdeb214b25fb8c3461924f247a401a1fe708"
+        },
+        "receipts": [],
+        "migrations": [],
+        "consumers": [],
+        "compatibility": {
+          "renderer": "transitional:engram-togaf-renderer-unqualified",
+          "adapter": "transitional:engram-togaf-adapter-unqualified"
+        },
+        "visibility": "public",
+        "linkedTools": [],
+        "artifactBinding": {
+          "artifactKind": "profile",
+          "profilePin": {
+            "id": "togaf",
+            "version": "0.1.0",
+            "contentDigest": "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131"
+          },
+          "stack": [
+            {
+              "id": "togaf",
+              "version": "0.1.0",
+              "contentDigest": "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131"
+            }
+          ]
+        }
+      }
     }
   ]
 }
