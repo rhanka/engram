@@ -81,6 +81,7 @@ const codes = {
   invalid_review_binding: "invalid_input",
   evolution_unavailable: "unavailable_data",
   archive_limit: "invalid_input",
+  invalid_pin: "invalid_input",
   unreadable_zip: "integrity_failure",
   read_limit: "integrity_failure",
   member_layout: "integrity_failure",
@@ -90,6 +91,7 @@ const codes = {
   invalid_manifest: "integrity_failure",
   digest_mismatch: "integrity_failure",
   invalid_archived_content: "integrity_failure",
+  internal_error: "unavailable_data",
 } as const;
 
 export class ArchiveRefusal extends LinkedRefusal {
