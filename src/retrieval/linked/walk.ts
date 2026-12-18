@@ -65,19 +65,25 @@ export function walk(source: WalkSource, refs: readonly string[], options: WalkO
   return traverse(source, refs, options);
 }
 
-async function traverse(source: WalkSource, refs: readonly string[], options: WalkOptions, steps?: number): Promise<WalkResult> {
+/** Validate before an adapter reads the directory used to narrow the walk. */
+export function validateWalkInputs(refs: readonly string[], options: WalkOptions, defaultScope?: readonly string[]) {
   validateLimits(options);
-  const { direction = "out", signal, hops = WALK_DEFAULTS.hops,
-    seeds = WALK_DEFAULTS.seeds, nodes = WALK_DEFAULTS.nodes, edges = WALK_DEFAULTS.edges,
-    entries = WALK_DEFAULTS.entries } = options;
+  const { direction = "out", signal, scope: requested = defaultScope } = options;
   if (!["out", "in", "both"].includes(direction) || !Array.isArray(refs)) throw new LinkedRefusal("invalid_input");
   if (signal !== undefined && !(signal instanceof AbortSignal)) throw new LinkedRefusal("invalid_input");
   if (signal?.aborted) throw new LinkedRefusal("cancellation");
-  const predicates = filter(options.predicates), scope = filter(options.scope);
+  const predicates = filter(options.predicates), scope = filter(requested);
   const statuses: ReadonlySet<string | undefined> | undefined = filter(options.statuses);
   for (const key of scope ?? []) {
     if (parseKey(key).kind !== "entry") throw new LinkedRefusal("invalid_input");
   }
+  return { direction, signal, predicates, scope, statuses };
+}
+
+async function traverse(source: WalkSource, refs: readonly string[], options: WalkOptions, steps?: number): Promise<WalkResult> {
+  const { direction, signal, predicates, scope, statuses } = validateWalkInputs(refs, options);
+  const { hops = WALK_DEFAULTS.hops, seeds = WALK_DEFAULTS.seeds, nodes = WALK_DEFAULTS.nodes,
+    edges = WALK_DEFAULTS.edges, entries = WALK_DEFAULTS.entries } = options;
   const allowed = (owner: string) => !scope || scope.has(owner);
   const visited = new Map<string, WalkVertex>(), emitted = new Map<string, AssertionVisit>();
   const used = new Set<string>(), reasons = new Set<Reason>();
