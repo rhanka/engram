@@ -3,13 +3,13 @@ import { cmp, RANK } from "./diagram-export-guards.js";
 import { CELL_CHARS, bucketOfRow, type DecodedRow } from "./diagram-import-rows.js";
 import { NODE_SHEET_CRYPTO_PORT } from "./node-crypto.js";
 import { liftSheetImportV2, type SheetImportV2Bundle } from "./sheet-import-v2.js";
-import { checkBindings, decodeTab, SheetV2Refusal } from "./sheet-rows-v2.js";
+import { checkBindings, decodeTab, SheetV2Refusal, caughtRefusal, type CaughtRefusal } from "./sheet-rows-v2.js";
 export { validateSheetTabsV2 } from "./sheet-validate-v2.js";
 import type { SheetCryptoPort, SheetTab } from "./types.js";
 import { render } from "./view-column-cells.js";
 
 type Decoded = ReturnType<typeof decodeTab>;
-type Outcome<T> = T | SheetV2Refusal | DiPaintRefusal;
+type Outcome<T> = T | SheetV2Refusal | DiPaintRefusal | CaughtRefusal;
 export type ImportSheetTabsV2Result = Outcome<{ ok: true; bundles: readonly SheetImportV2Bundle[] }>;
 export type ExportSheetTabsV2Result = Outcome<{ ok: true; tabs: readonly SheetTab[] }>;
 function admit<T>(tabs: readonly SheetTab[], crypto: SheetCryptoPort, finish: (decoded: Decoded[], bundles: readonly SheetImportV2Bundle[]) => T): Outcome<T> {
@@ -20,7 +20,7 @@ function admit<T>(tabs: readonly SheetTab[], crypto: SheetCryptoPort, finish: (d
       return finish(decoded, result.bundles);
     }
     return result instanceof DiPaintRefusal ? result : new SheetV2Refusal(result.code, result.tab, result.subjectRef, result.row);
-  } catch (e) { return e instanceof SheetV2Refusal ? e : new SheetV2Refusal("invalid-sheet-import-v2", ""); }
+  } catch (e) { return caughtRefusal(e); }
 }
 /** Import and validate the complete set of physical 0.2.0 diagram tabs, including links and DI. */
 export function importSheetTabsV2(tabs: readonly SheetTab[], crypto = NODE_SHEET_CRYPTO_PORT): ImportSheetTabsV2Result {

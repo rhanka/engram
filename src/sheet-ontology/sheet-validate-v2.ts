@@ -6,10 +6,10 @@ import { assembleBookSlots, type BookSlot } from "./book-slots.js";
 import { NODE_SHEET_CRYPTO_PORT } from "./node-crypto.js";
 import { isSemantic, markerOf } from "./shared-semantics-marker.js";
 import { liftSheetImportV2 } from "./sheet-import-v2.js";
-import { decodeTab, checkBindings, SheetV2Refusal } from "./sheet-rows-v2.js";
+import { decodeTab, checkBindings, SheetV2Refusal, caughtRefusal, type CaughtRefusal } from "./sheet-rows-v2.js";
 import type { SheetDiagnostic, SheetTab } from "./types.js";
 
-export type ValidateSheetTabsV2Result = { ok: true; slots: readonly BookSlot[]; diagnostics: readonly SheetDiagnostic[] } | DiPaintRefusal | SheetV2Refusal;
+export type ValidateSheetTabsV2Result = { ok: true; slots: readonly BookSlot[]; diagnostics: readonly SheetDiagnostic[] } | SheetV2Refusal | DiPaintRefusal | CaughtRefusal;
 export function validateSheetTabsV2(tabs: readonly SheetTab[], crypto = NODE_SHEET_CRYPTO_PORT): ValidateSheetTabsV2Result {
   try {
     const decoded = tabs.map(t => decodeTab(t, crypto, markerOf(t)?.value.format === "engram.sheet-diagram/1"));
@@ -35,5 +35,5 @@ export function validateSheetTabsV2(tabs: readonly SheetTab[], crypto = NODE_SHE
       return ids.length ? ids.map(viewId => ({ ...base, viewId })) : [base];
     }));
     return slots.ok ? { ok: true, slots: slots.slots, diagnostics: decoded.flatMap(t => t.diagnostics) } : new SheetV2Refusal(slots.code, slots.tab, slots.subjectRef);
-  } catch (e) { return e instanceof SheetV2Refusal ? e : new SheetV2Refusal("invalid-sheet-import-v2", ""); }
+  } catch (e) { return caughtRefusal(e); }
 }
