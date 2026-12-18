@@ -12,7 +12,7 @@ function expectBrowserInputs(inputs: string[]) {
   const allowed = [
     "src/linked.ts", "src/search.ts", "src/ontology-guardian/types.ts",
     ...["bm25", "ppr", "query", "rrf"].map(name => `src/retrieval/${name}.ts`),
-    ...["index", "identity", "closure", "literal", "trigrams", "ranking", "walk", "seeds", "evidence"]
+    ...["index", "refusal", "identity", "closure", "literal", "trigrams", "ranking", "walk", "seeds", "evidence"]
       .map(name => `src/retrieval/linked/${name}.ts`),
   ];
   expect(inputs.filter(path => !allowed.includes(path))).toEqual([]);
