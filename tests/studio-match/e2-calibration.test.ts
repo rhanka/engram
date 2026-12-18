@@ -74,6 +74,29 @@ it("requires proof, corroboration, compatible roles and a sufficient lead for su
   expect(capFinding(["Verified"], ["Tentative", null])).toEqual({ sourceGrades: ["Verified"], band: "Unknown" });
 });
 
+it("reports identical reliability, Brier and withholding for shuffled input", () => {
+  const rows = [
+    ...reviewed,
+    { group: "i", time: 1, score: 1, matched: true },
+    { group: "j", time: 10, score: 2, matched: false },
+    { group: "k", time: 10, score: 2, matched: false },
+  ];
+  const shuffled = [10, 4, 3, 6, 8, 0, 7, 9, 5, 2, 1].map(index => rows[index]!);
+  const original = calibrateScores(rows, policy);
+  const permuted = calibrateScores(shuffled, policy);
+  expect(original.reliability?.brier).toBeCloseTo(23 / 54, 14);
+  expect(original.withheld).toBe("reliability");
+  expect(permuted.reliability).toEqual(original.reliability);
+  expect(permuted.withheld).toBe(original.withheld);
+});
+
+it("refuses identity groups with distinct reviews on both sides of the holdout cutoff", () => {
+  const group = "connected";
+  const rows = [...reviewed, { group, time: 9, score: 1, matched: true },
+    { group, time: 10, score: 0, matched: false }];
+  refusal(() => calibrateScores(rows, policy), "split_overlap");
+});
+
 it("draws an order-independent audit sample", () => {
   for (const ids of [["a", "b", "c", "d"], ["d", "b", "a", "c"]]) {
     expect(sampleAudit(ids, 2, 12)).toEqual(["c", "a"]);

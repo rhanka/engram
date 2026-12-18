@@ -6,7 +6,10 @@ export type Withheld = "insufficient_data" | "reliability" | "drift";
 
 const proofKinds = ["model", "verified", "rule", "inference", "missing"] as const;
 export interface AlignmentProof {
-  /** Independent proof is supplied by the caller after checking its scope, validity and citations. */
+  /**
+   * Independent proof is supplied by the caller after checking its scope, validity and citations.
+   * Direct verified proof establishes the claim without checking competitors.
+   */
   proof: typeof proofKinds[number];
   /** Unresolved alternatives for either endpoint. Null denotes a plausible, unscored rival. */
   competitors: readonly (number | null)[];
@@ -34,19 +37,24 @@ export function assessWith(
   requireInput(typeof input.compatible === "boolean" && typeof input.corroborated === "boolean", "invalid_assessment");
 
   const probability = score === null ? null : predict?.(score) ?? null;
+  function hasUnresolvedCompetitor(): boolean {
+    return input.competitors.some(rival => {
+      if (rival === null || probability === null || predict === null) return true;
+      const lead = probability - predict(rival);
+      return lead <= 0 || lead < margin;
+    });
+  }
   if (!input.compatible) return { band: "Unknown", probability, reason: "incompatible" };
   if (input.proof === "missing") return { band: "Unknown", probability, reason: "missing_proof" };
   if (input.proof === "verified") return { band: "Verified", probability, reason: "independent_proof" };
-  if (input.proof === "rule") return { band: "Supported", probability, reason: "independent_proof" };
+  if (input.proof === "rule") {
+    if (hasUnresolvedCompetitor()) return { band: "Tentative", probability, reason: "competitor" };
+    return { band: "Supported", probability, reason: "independent_proof" };
+  }
   if (input.proof === "inference") return { band: "Tentative", probability, reason: "independent_proof" };
   if (probability === null) return { band: null, probability, reason: withheld ?? "missing_score" };
   if (probability < floor) return { band: "Unknown", probability, reason: "below_floor" };
-  const contested = input.competitors.some(rival => {
-    if (rival === null) return true;
-    const lead = probability - predict!(rival);
-    return lead <= 0 || lead < margin;
-  });
-  if (contested) return { band: "Tentative", probability, reason: "competitor" };
+  if (hasUnresolvedCompetitor()) return { band: "Tentative", probability, reason: "competitor" };
   if (probability < support) return { band: "Tentative", probability, reason: "model" };
   if (!input.corroborated) return { band: "Tentative", probability, reason: "uncorroborated" };
   return { band: "Supported", probability, reason: "model" };

@@ -96,6 +96,15 @@ it("checks unknown schema mappings and one-sided anchor evidence", () => {
   expect(vector([{ left: "a", right: "b" }])?.neighbours).toBe(0);
 });
 
+it("treats one-sided anchored entity neighbours as missing", () => {
+  const a = side("A", [entity("a", "Lookup"), entity("pa", "Provider")], [link("r", "a", "pa")]);
+  const b = side("B", [entity("b", "Lookup"), entity("pb", "Provider")]);
+  const leftFirst = compareCandidates(a, b, policy, [{ left: "pa", right: "pb" }]);
+  const rightFirst = compareCandidates(b, a, policy, [{ left: "pb", right: "pa" }]);
+  expect(leftFirst.comparisons.find(row => row.candidate.left === "a")?.vector.neighbours).toBeNull();
+  expect(rightFirst.comparisons.find(row => row.candidate.left === "b")?.vector.neighbours).toBeNull();
+});
+
 it("refuses hostile inventories, policies and reviewed anchors", () => {
   const { a, b } = parallel();
   for (const bad of [null, { ...a, ...hostile("__proto__") }, { ...a, entities: 0 },

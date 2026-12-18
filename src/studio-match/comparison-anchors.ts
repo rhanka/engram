@@ -37,6 +37,7 @@ export function neighbourhoods(inventory: Inventory, anchors: ReadonlyMap<string
   return sets;
 }
 
+/** Returns null for missing evidence when either side lacks anchored neighbours. */
 export function neighbourAgreement(a?: ReadonlySet<string>, b?: ReadonlySet<string>): number | null {
   return a && b ? jaccard(a, b) : null;
 }
