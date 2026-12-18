@@ -38,18 +38,14 @@ export type EvolutionChange =
   | { kind: "merge"; target: "link"; lineageId: string; from: readonly string[]; to: string; before: readonly ArchiveLink[]; after: ArchiveLink };
 
 export interface EvolutionNode {
-  id: string;
-  hash: string;
-  inventories: readonly InventoryPin[];
-  decisionDigest: string;
+  id: string; hash: string; inventories: readonly InventoryPin[]; decisionDigest: string;
 }
 
 export interface EvolutionEdge {
-  parent: string;
-  child: string;
-  parentHash: string;
-  childHash: string;
+  parent: string; child: string; parentHash: string; childHash: string;
+  parentDigest: string; childDigest: string;
   changes: readonly EvolutionChange[];
+  hints?: EvolutionHints;
 }
 
 export interface EvolutionGraph {
@@ -115,6 +111,9 @@ const codes = {
   disconnected_graph: "integrity_failure",
   wrong_parent_hash: "integrity_failure",
   wrong_child_hash: "integrity_failure",
+  node_digest_mismatch: "integrity_failure",
+  off_path_checkpoint: "integrity_failure",
+  change_set_mismatch: "integrity_failure",
   replay_mismatch: "integrity_failure",
   state_mismatch: "integrity_failure",
   snapshot_mismatch: "integrity_failure",

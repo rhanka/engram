@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { buildOfflineArchive, readOfflineArchive, type ArchiveInput } from "../../src/studio-match/archive.js";
 import {
-  archiveEvolution, buildEvolutionGraph, materializeReviewedState, replayEvolutionGraph,
+  archiveEvolution, buildEvolutionGraph, materializeReviewedState, nodeDigest, replayEvolutionGraph,
 } from "../../src/studio-match/evolution.js";
 import { replayReview } from "../../src/studio-match/review.js";
 import { digest, emptyLogDigest, fixture, members, refused, zip } from "./e4-fixtures.js";
@@ -86,7 +86,8 @@ it("refuses tampered evolution graphs inside re-sealed archives with closed code
   evoRefused(tamperEvo(b => {
     const g = b.evolution!.graph!;
     (g.edges as unknown[]).push({
-      parent: "v2", child: "v1", parentHash: g.nodes[1]!.hash, childHash: g.nodes[0]!.hash, changes: [],
+      parent: "v2", child: "v1", parentHash: g.nodes[1]!.hash, childHash: g.nodes[0]!.hash,
+      parentDigest: nodeDigest(g.nodes[1]!), childDigest: nodeDigest(g.nodes[0]!), changes: [],
     });
   }), "integrity_failure", "cycle_detected");
 

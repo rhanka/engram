@@ -6,8 +6,9 @@ import { byId, byText, inventories, safeText, shape, snapshot } from "./archive-
 import { applyValidatedChanges } from "./evolution-apply.js";
 import { diffStates } from "./evolution-diff.js";
 import { verifyAndReplay } from "./evolution-graph.js";
+import { canonicalizeHints } from "./evolution-hints.js";
 import {
-  canonicalizePins, canonicalizeReviewedState, canonicalizeState, evoShape, evoSnapshot, stateHash,
+  canonicalizePins, canonicalizeReviewedState, canonicalizeState, evoShape, evoSnapshot, nodeDigest, stateHash,
 } from "./evolution-state.js";
 import { checkTopology } from "./evolution-topology.js";
 import {
@@ -17,7 +18,7 @@ import {
 } from "./evolution-types.js";
 import { replayReview } from "./review.js";
 
-export { stateHash } from "./evolution-state.js";
+export { nodeDigest, stateHash } from "./evolution-state.js";
 export {
   EVOLUTION_SCHEMA, EvolutionRefusal,
   type ClassPatch, type EntityPatch, type EvolutionArchiveContext, type EvolutionChange,
@@ -47,9 +48,14 @@ export function materializeReviewedState(input: MaterializeStateInput): Reviewed
 export function diffReviewedStates(parent: ReviewedState, child: ReviewedState, hints?: EvolutionHints): EvolutionEdge {
   const p = canonicalizeReviewedState(parent), c = canonicalizeReviewedState(child);
   const cleanHints = hints === undefined ? undefined : evoSnapshot(hints, "invalid_lineage");
+  const parentHash = stateHash(p.ontology), childHash = stateHash(c.ontology);
+  const parentDigest = nodeDigest({ hash: parentHash, inventories: p.inventories, decisionDigest: p.decisionDigest });
+  const childDigest = nodeDigest({ hash: childHash, inventories: c.inventories, decisionDigest: c.decisionDigest });
+  const canonHints = canonicalizeHints(p.ontology, c.ontology, cleanHints);
   return {
-    parent: p.id, child: c.id, parentHash: stateHash(p.ontology), childHash: stateHash(c.ontology),
-    changes: diffStates(p.ontology, c.ontology, cleanHints),
+    parent: p.id, child: c.id, parentHash, childHash, parentDigest, childDigest,
+    changes: diffStates(p.ontology, c.ontology, canonHints),
+    ...(canonHints ? { hints: canonHints } : {}),
   };
 }
 

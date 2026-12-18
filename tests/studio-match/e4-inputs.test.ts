@@ -113,7 +113,7 @@ it("allows ordinary labels and fields while filtering anchored host paths on loc
   const [service, entity] = ontology.entities;
   const [rel] = ontology.links;
   const [evidence] = rel!.evidence;
-  const reviewSamples = ["Input / Output", "A (/etc/passwd)", "A (/x)", "see C:/x", "~/secret", "../../etc/x", "a/home/u/x"];
+  const reviewSamples = ["Input / Output", "A (/etc/passwd)", "A (/x)", "see C:/x", "~/secret", "../../etc/x", "a/home/u/x", "a,/b", "a@/etc/x", "a`/etc/x"];
   for (const textValue of reviewSamples) {
     const built = buildOfflineArchive({
       ...input,
@@ -123,7 +123,7 @@ it("allows ordinary labels and fields while filtering anchored host paths on loc
     expect(out.label).toBe(textValue);
     expect(out.fields.tier).toBe(textValue);
   }
-  for (const locator of ["Input / Output", "a/home/u/x", "AB/12", "https://example.org/a"]) {
+  for (const locator of ["Input / Output", "a/home/u/x", "AB/12", "https://example.org/a", "a-/etc/x", "2026-01-01/2026-12-31"]) {
     const built = buildOfflineArchive({
       ...input,
       ontology: { ...ontology, links: [{ ...rel!, evidence: [{ ...evidence!, locator }] }] },
@@ -134,7 +134,7 @@ it("allows ordinary labels and fields while filtering anchored host paths on loc
     "/etc/private", "A (/etc/passwd)", "A (/x)", "~/secret", "../../etc/x", "./local",
     "see C:/x", "C:\\secret", "\\\\host\\share", "file:///private",
     "see:/etc/passwd", "[/etc/x]", "a;/etc/x", "x|/etc/x", "docs\\..\\..\\x",
-    "a,/etc/x", "{/etc/x}", "<~/x>", "]/etc/x", "}/etc/x", ">/etc/x",
+    "a,/etc/x", "a,/b", "{/etc/x}", "<~/x>", "]/etc/x", "}/etc/x", ">/etc/x", "a@/etc/x", "a`/etc/x",
   ]) {
     invalid(() => buildOfflineArchive({
       ...input, ontology: { ...ontology, links: [{ ...rel!, evidence: [{ ...evidence!, locator }] }] },
