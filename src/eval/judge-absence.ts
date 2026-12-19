@@ -1,13 +1,12 @@
 import { sha256Hex } from "../ontology-guardian/canonical.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import { ABSENT_CONFIRMED_SHAPE } from "./absence-tokens.js";
-import { txt, validatePayload } from "./judge-ext-input-payload.js";
+import { validatePayload } from "./judge-ext-input-payload.js";
 import { projectPayloadToKeyUnit } from "./judge-ext-key-unit.js";
 import type { AbsencePayload, SourceExcerpt } from "./judge-ext-payload-types.js";
 import type { AbsenceKeyUnit, ExtKeyBase } from "./judge-ext-types.js";
+import { isTrimmed, isWellFormed } from "./judge-text.js";
 
-const stringIsWellFormed = (String.prototype as unknown as { isWellFormed(this: string): boolean }).isWellFormed;
-const wellFormed = (value: unknown): value is string => typeof value === "string" && stringIsWellFormed.call(value);
 
 /** Offline registration for the source, card and (when applicable) this obligation's entire verified region. */
 export interface AbsenceRegistration extends ExtKeyBase {
@@ -31,7 +30,7 @@ type AbsenceResult = AbsenceRefusal | { readonly ok: true; readonly unit: null }
 export function buildAbsenceUnit(token: unknown, scope: unknown, registration: AbsenceRegistration): AbsenceResult {
   try {
     const { absenceTokens, source, sourceSha256, cardDigest, registeredCardDigests, verifiedRegion } = registration;
-    if (!wellFormed(token) || !txt(token) || !absenceTokens.has(token)) {
+    if (!isTrimmed(token) || !absenceTokens.has(token)) {
       return new AbsenceRefusal("INVALID_JUDGE_EXT_UNIT");
     }
     // Spec §4.5: only ABSENT_CONFIRMED_SHAPE produces a judged unit; other registered tokens
@@ -39,13 +38,13 @@ export function buildAbsenceUnit(token: unknown, scope: unknown, registration: A
     if (token !== ABSENT_CONFIRMED_SHAPE) {
       return Object.freeze({ ok: true, unit: null });
     }
-    if (!wellFormed(source) || !wellFormed(sourceSha256) || !wellFormed(cardDigest)) {
+    if (!isWellFormed(source) || !isWellFormed(sourceSha256) || !isWellFormed(cardDigest)) {
       return new AbsenceRefusal("INVALID_JUDGE_EXT_UNIT");
     }
     const checkedRegion = scope === "whole-source" ? { start: 0, end: source.length, text: source } : verifiedRegion;
     const payload = validatePayload("absence", { kind: "absence", token, scope, checkedRegion }, { absenceTokens }) as AbsencePayload;
     const region = payload.checkedRegion;
-    if (!wellFormed(region.text)) {
+    if (!isWellFormed(region.text)) {
       return new AbsenceRefusal("INVALID_JUDGE_EXT_UNIT");
     }
     if (sha256Hex(source) !== sourceSha256 || source.slice(region.start, region.end) !== region.text) {
