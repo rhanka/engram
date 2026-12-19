@@ -94,6 +94,18 @@ export interface D6FileOrPathRef {
   readonly contentDisclosureAuthorized: boolean; // False => zero excerpt/content reaches external models, caches, or logs (D6)
 }
 
+export interface SpeechTurnJournalFieldsV1 {
+  readonly promptCitation?: SessionDbCitationTuple;
+  readonly reasoningCitations?: readonly SessionDbCitationTuple[];
+  readonly planCitation?: SessionDbCitationTuple;
+  readonly authorModelRef?: string;
+}
+
+export interface ToolResultJournalFieldsV1 {
+  readonly callCitation?: SessionDbCitationTuple;
+  readonly durationMs?: number;
+}
+
 export type RawSessionEventPayload =
   | {
       readonly kind: 'speech_turn';
@@ -113,6 +125,10 @@ export type RawSessionEventPayload =
       readonly boundedTurnText?: string;
       readonly truncatedInProjection?: boolean;
       readonly triggerTurnSweep: boolean; // True on outbound send per D12=turn
+      readonly promptCitation?: SpeechTurnJournalFieldsV1['promptCitation'];
+      readonly reasoningCitations?: SpeechTurnJournalFieldsV1['reasoningCitations'];
+      readonly planCitation?: SpeechTurnJournalFieldsV1['planCitation'];
+      readonly authorModelRef?: SpeechTurnJournalFieldsV1['authorModelRef'];
     }
   | {
       readonly kind: 'tool_result';
@@ -124,6 +140,8 @@ export type RawSessionEventPayload =
       readonly significance: ToolResultSignificance;
       readonly sessionCitation: SessionDbCitationTuple;
       readonly touchedFiles: readonly D6FileOrPathRef[];
+      readonly callCitation?: ToolResultJournalFieldsV1['callCitation'];
+      readonly durationMs?: ToolResultJournalFieldsV1['durationMs'];
     }
   | {
       readonly kind: 'file_ref';
@@ -433,14 +451,21 @@ function checkCommon(value: Record<string, unknown>): void {
   assertInstant(value.deadlineAt, "deadlineAt");
 }
 
-function checkTuple(value: unknown): void {
-  shape(value, "sessionCitation", ["sessionId", "entryId", "ordinal", "contentDigest"], ["branchEpoch", "parentEntryId"]);
-  assertOpaque(value.sessionId, "sessionCitation.sessionId");
-  assertOpaque(value.entryId, "sessionCitation.entryId");
-  integer(value.ordinal, "sessionCitation.ordinal");
-  assertDigest(value.contentDigest, "sessionCitation.contentDigest");
-  if (Object.hasOwn(value, "branchEpoch")) integer(value.branchEpoch, "sessionCitation.branchEpoch");
-  if (Object.hasOwn(value, "parentEntryId")) assertOpaque(value.parentEntryId, "sessionCitation.parentEntryId");
+const MODEL_REF_RE = /^[^\s:\x00-\x1f\x7f][^:\x00-\x1f\x7f]*:[^\s:\x00-\x1f\x7f][^\x00-\x1f\x7f]*$/;
+
+function checkModelRef(value: unknown, field: string): void {
+  assertString(value, field, 0, 256);
+  requireValue(value === value.trim() && MODEL_REF_RE.test(value), field);
+}
+
+function checkTuple(value: unknown, field = "sessionCitation"): void {
+  shape(value, field, ["sessionId", "entryId", "ordinal", "contentDigest"], ["branchEpoch", "parentEntryId"]);
+  assertOpaque(value.sessionId, `${field}.sessionId`);
+  assertOpaque(value.entryId, `${field}.entryId`);
+  integer(value.ordinal, `${field}.ordinal`);
+  assertDigest(value.contentDigest, `${field}.contentDigest`);
+  if (Object.hasOwn(value, "branchEpoch")) integer(value.branchEpoch, `${field}.branchEpoch`);
+  if (Object.hasOwn(value, "parentEntryId")) assertOpaque(value.parentEntryId, `${field}.parentEntryId`);
 }
 
 function checkCitations(value: unknown): void {
@@ -543,18 +568,26 @@ function checkPayload(payload: unknown): void {
   switch (payload.kind) {
     case "speech_turn":
       shape(payload, "payload", ["kind", "speakerRole", "hostId", "deliveryPath", "sessionCitation", "triggerTurnSweep"],
-        ["boundedTurnText", "truncatedInProjection"]);
+        ["boundedTurnText", "truncatedInProjection", "promptCitation", "reasoningCitations", "planCitation", "authorModelRef"]);
       choice(payload.speakerRole, "speakerRole", ["owner", "user", "assistant", "conductor", "system"]);
       checkHostId(payload.hostId, "hostId");
       choice(payload.deliveryPath, "deliveryPath", ["push-hook", "post-agent-hook", "poll-scan", "mcp-opportunistic", "in-process"]);
       checkTuple(payload.sessionCitation);
       if (Object.hasOwn(payload, "boundedTurnText")) assertString(payload.boundedTurnText, "boundedTurnText", 0, Infinity);
       if (Object.hasOwn(payload, "truncatedInProjection")) choice(payload.truncatedInProjection, "truncatedInProjection", [true, false]);
+      if (Object.hasOwn(payload, "promptCitation")) checkTuple(payload.promptCitation, "promptCitation");
+      if (Object.hasOwn(payload, "reasoningCitations")) {
+        list(payload.reasoningCitations, "reasoningCitations");
+        requireValue(payload.reasoningCitations.length <= 256, "reasoningCitations");
+        for (const entry of payload.reasoningCitations) checkTuple(entry, "reasoningCitations");
+      }
+      if (Object.hasOwn(payload, "planCitation")) checkTuple(payload.planCitation, "planCitation");
+      if (Object.hasOwn(payload, "authorModelRef")) checkModelRef(payload.authorModelRef, "authorModelRef");
       choice(payload.triggerTurnSweep, "triggerTurnSweep", [true, false]);
       return;
     case "tool_result":
       shape(payload, "payload", ["kind", "hostId", "toolName", "invocationId", "succeeded", "significance", "sessionCitation", "touchedFiles"],
-        ["exitCode"]);
+        ["exitCode", "callCitation", "durationMs"]);
       checkHostId(payload.hostId, "hostId");
       assertOpaque(payload.toolName, "toolName");
       assertOpaque(payload.invocationId, "invocationId");
@@ -564,6 +597,8 @@ function checkPayload(payload: unknown): void {
       checkTuple(payload.sessionCitation);
       list(payload.touchedFiles, "touchedFiles");
       for (const file of payload.touchedFiles) checkFile(file);
+      if (Object.hasOwn(payload, "callCitation")) checkTuple(payload.callCitation, "callCitation");
+      if (Object.hasOwn(payload, "durationMs")) integer(payload.durationMs, "durationMs");
       return;
     case "file_ref":
       shape(payload, "payload", ["kind", "file"], ["gitCommitOid", "sessionCitation"]);
