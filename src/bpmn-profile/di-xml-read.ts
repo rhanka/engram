@@ -7,11 +7,13 @@ import { indexSemanticTree, type SemanticIndex } from "../sheet-ontology/bpmn-co
 import { readDiEdges, type DiEdgeRefusal, type EdgeView } from "./di-edges.js";
 import { BPMN_DI_ROOT_XMLNS, BPMN_XML_NAMESPACE, XSI_XML_NAMESPACE } from "./nx.js";
 import { readBpmnXmlElement, type BpmnXmlReadOptions, type BpmnXmlRefusalCode } from "./xml-read.js";
+import { assignRefusalDetail, type BpmnRefusalDetail } from "./xml-refusal.js";
 
 export type DiXmlRefusalReason = BpmnXmlRefusalCode | DiEdgeRefusal["reason"] | "layout-conflict";
 export class DiXmlRefusal extends LinkedRefusal {
-  readonly ok = false; declare readonly code: "invalid_input";
-  constructor(readonly reason: DiXmlRefusalReason) { super("invalid_input"); }
+  readonly ok = false; declare readonly code: "invalid_input"; declare readonly path?: string; declare readonly rule?: string;
+  /** X1: the D1 reader and XML parser refusals carry their `path`/`message`/`rule`; DI refusals stay the bare reason. */
+  constructor(readonly reason: DiXmlRefusalReason, detail: BpmnRefusalDetail = {}) { super("invalid_input"); assignRefusalDetail(this, detail); }
 }
 export type BpmnDiXmlReadResult = { readonly ok: true; readonly tree: Record<string, unknown>; readonly model: SemanticIndex; readonly views: readonly EdgeView[] } | DiXmlRefusal;
 
@@ -107,7 +109,7 @@ export function readBpmnDiXml(bytes: Uint8Array, options?: BpmnXmlReadOptions): 
     const parsed = readXml(bytes);
     if (parsed.status === "refused") {
       const first = parsed.diagnostics[0]!;
-      return new DiXmlRefusal(first.code === "codec-read-forbidden" ? "external-entity" : "malformed-xml");
+      return new DiXmlRefusal(first.code === "codec-read-forbidden" ? "external-entity" : "malformed-xml", { path: first.path ?? "xml", message: first.message });
     }
     const diagrams: XmlElement[] = [], semanticChildren: XmlNode[] = [];
     if (isTag(parsed.root, BPMN_XML_NAMESPACE, "definitions")) {
@@ -117,7 +119,7 @@ export function readBpmnDiXml(bytes: Uint8Array, options?: BpmnXmlReadOptions): 
       }
     }
     const sem = diagrams.length === 0 ? readBpmnXmlElement(parsed.root, options) : readBpmnXmlElement({ ...parsed.root, children: semanticChildren }, options, BPMN_DI_ROOT_XMLNS);
-    if (!sem.ok) return new DiXmlRefusal(sem.code);
+    if (!sem.ok) return new DiXmlRefusal(sem.code, sem);
     const model = indexSemanticTree(sem.tree);
     if (diagrams.length === 0) return { ok: true, tree: sem.tree, model, views: [] };
     const di = readDiEdges(model, diagrams.map(d => readDiagram(d, model)));
