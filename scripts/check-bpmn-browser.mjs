@@ -40,8 +40,11 @@ let out; try { out = vm.runInContext(\`(() => {
   for (const o of options) hostile.push(seen(sync(api.importSemanticSheet(enc.encode(__xml), o))), seen(sync(api.exportSemanticSheet(read.ok ? read.bundle.document : null, o))));
   const c = sync(api.importSemanticSheet(enc.encode(__commented))), cw = c.ok ? sync(api.exportSemanticSheet(c.bundle.document)) : c;
   const commentedOut = c.ok ? { rows: c.rows, xml: cw.ok ? cw.xml : seen(cw) } : seen(c);
+  // X1: a documentation directly under definitions keeps its reader path and message across the realm boundary.
+  const d = sync(api.importSemanticSheet(enc.encode(__xml.replace("<bpmn:process", "<bpmn:documentation>x</bpmn:documentation><bpmn:process"))));
+  const diagnosed = { ...seen(d), path: d.path, message: d.message, rule: Object.hasOwn(d, "rule") };
   return JSON.stringify({ env: [typeof require, typeof process, typeof Buffer], read: read.ok ? { rows: read.rows } : seen(read),
-    xml: write.ok ? write.xml : seen(write), hostile, commented: commentedOut });
+    xml: write.ok ? write.xml : seen(write), hostile, commented: commentedOut, diagnosed });
 })()\`, context); } catch (e) { process.exit(e === "async" ? 42 : 1) }
 process.stdout.write(out);
 `;
