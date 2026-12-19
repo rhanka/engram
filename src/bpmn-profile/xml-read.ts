@@ -3,7 +3,7 @@
 // refusals and never a throw. DI is refused on purpose (the E lots admit it); only the pinned declarations
 // and the `xsi:type` naming an element's own type survive NX, so S-3 refuses every other attribute, exactly
 // as NX-1 and NX-4 require.
-import { readXml } from "../diagram-pivot/xml-read.js";
+import { readXml, type XmlElement } from "../diagram-pivot/xml-read.js";
 import { loadBpmnDescriptor } from "./descriptor.js";
 import { normalizeXmlTree } from "./nx.js";
 import { getTreeIndex } from "./tree-index.js";
@@ -15,8 +15,7 @@ import { Refusal, stop, type BpmnXmlReadOptions, type BpmnXmlReadResult } from "
 
 export type { BpmnXmlReadOptions, BpmnXmlReadResult, BpmnXmlRefusalCode } from "./xml-refusal.js";
 
-/** Reads BPMN semantic XML into the normalized tree that the profile tables, M-A and the lowerer consume. */
-export function readBpmnXml(bytes: Uint8Array, options?: BpmnXmlReadOptions): BpmnXmlReadResult {
+function readBpmnCore(load: () => XmlElement, options?: BpmnXmlReadOptions, extraRootXmlns?: Readonly<Record<string, string>>): BpmnXmlReadResult {
   try {
     const suppliedDescriptor = options?.descriptor, descriptorBytes = options?.descriptorBytes, sha256Hex = options?.sha256Hex;
     const descriptor = suppliedDescriptor ?? loadBpmnDescriptor();
@@ -28,12 +27,7 @@ export function readBpmnXml(bytes: Uint8Array, options?: BpmnXmlReadOptions): Bp
     if (supplied && !isPinnedBytesImage(descriptor, descriptorBytes ?? "")) {
       stop("descriptor-mismatch", "$", "a supplied descriptor must be the image of its pinned bytes");
     }
-    const parsed = readXml(bytes);
-    if (parsed.status === "refused") {
-      const first = parsed.diagnostics[0]!;
-      stop(first.code === "codec-read-forbidden" ? "external-entity" : "malformed-xml", first.path ?? "xml", first.message);
-    }
-    const index = getTreeIndex(), tree = normalizeXmlTree(buildBpmnTree(parsed.root, descriptor.uri, index)) as Record<string, unknown>;
+    const index = getTreeIndex(), tree = normalizeXmlTree(buildBpmnTree(load(), descriptor.uri, index), extraRootXmlns ? { extraRootXmlns } : undefined) as Record<string, unknown>;
     const mismatch = referenceTypeMismatch(tree, index);
     if (mismatch !== undefined) stop("reference-type-mismatch", mismatch.path, mismatch.message);
     const [finding] = validateBpmnTree(tree, { index }).findings;
@@ -43,4 +37,21 @@ export function readBpmnXml(bytes: Uint8Array, options?: BpmnXmlReadOptions): Bp
     try { if (error instanceof Refusal) return error.result; } catch { /* fall through to the closed refusal */ }
     return { ok: false, code: "internal-error", path: "$", message: "unexpected BPMN XML reader failure" };
   }
+}
+
+/** Reads an already-parsed BPMN Definitions element, optionally admitting pinned root DI namespace declarations. */
+export function readBpmnXmlElement(root: XmlElement, options?: BpmnXmlReadOptions, extraRootXmlns?: Readonly<Record<string, string>>): BpmnXmlReadResult {
+  return readBpmnCore(() => root, options, extraRootXmlns);
+}
+
+/** Reads BPMN semantic XML into the normalized tree that the profile tables, M-A and the lowerer consume. */
+export function readBpmnXml(bytes: Uint8Array, options?: BpmnXmlReadOptions): BpmnXmlReadResult {
+  return readBpmnCore(() => {
+    const parsed = readXml(bytes);
+    if (parsed.status === "refused") {
+      const first = parsed.diagnostics[0]!;
+      stop(first.code === "codec-read-forbidden" ? "external-entity" : "malformed-xml", first.path ?? "xml", first.message);
+    }
+    return parsed.root;
+  }, options);
 }

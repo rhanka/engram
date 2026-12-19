@@ -6,6 +6,7 @@ import { exportSemanticSheet, importSemanticSheet, SemanticSheetRefusal } from "
 import { LinkedRefusal } from "../src/retrieval/linked/refusal.js";
 import { NODE_SHEET_CRYPTO_PORT as crypto } from "../src/sheet-ontology/node-crypto.js";
 import { createSheetOntologyBrowser } from "../src/sheet-ontology-browser.js";
+import { DI_PROCESS_XML } from "./bpmn/di-xml-fixture.js";
 import { bytes, XML } from "./bpmn/xml-fixture.js";
 import { packedBrowser } from "./helpers/packed-browser.js";
 // H4 for the BPMN semantic-sheet surface of `./sheet-ontology/browser` (synthetic fixture only).
@@ -57,7 +58,7 @@ it.each([
 
 it("bundles the BPMN graph into the checked browser build with no Node built-in, Node hash or XSD module", () => {
   const inputs = Object.keys(JSON.parse(readFileSync(".metafiles/sheet-browser.json", "utf8")).inputs);
-  for (const file of ["src/bpmn-profile/semantic-sheet.ts", "src/bpmn-profile/xml-read.ts", "src/bpmn-profile/lower.ts", "src/sheet-ontology/node-crypto-absent.ts"]) expect(inputs).toContain(file);
+  for (const file of ["src/bpmn-profile/semantic-sheet.ts", "src/bpmn-profile/xml-read.ts", "src/bpmn-profile/di-xml-read.ts", "src/bpmn-profile/di-sheet-rows.ts", "src/bpmn-profile/lower.ts", "src/sheet-ontology/node-crypto-absent.ts"]) expect(inputs).toContain(file);
   expect(inputs.filter(file => !file.includes("/") || file.startsWith("node:") || /node-crypto\.ts$|xsd\.ts$|bpmn-profile\/(descriptor|bundle)\.ts$/.test(file))).toEqual([]);
 });
 
@@ -114,4 +115,19 @@ it("round-trips canonical BPMN XML byte-identically through the packed bundle ru
     typed("external-entity"), typed("external-entity"), typed("internal-error"), typed("internal-error"), typed("internal-error"), typed("internal-error"),
   ]);
   expect(result.commented).toEqual({ rows: node.rows, xml });
+}, 120_000);
+
+it("imports BPMN DI XML into 0.2.0 view rows on the browser facade and packed VM realm", () => {
+  const di = api.importSemanticSheet(bytes(DI_PROCESS_XML)); assert(di.ok);
+  expect(di.rows.filter(r => r[0] === "view").map(r => r[1])).toContain("view:Diag_1");
+  const lifted = api.importSheetTabsV2([{ name: "BPMN", rows: di.rows }]); assert(lifted.ok);
+  expect(lifted.bundles[0]!.views.Diag_1!.layout.entities.S_Gw).toStrictEqual({ box: { x: 310, y: 53, width: 50, height: 50 }, bpmnDi: { id: "S_Gw", isMarkerVisible: true } });
+  const validated = api.validateSheetTabsV2([{ name: "BPMN", rows: di.rows }]); assert(validated.ok);
+  expect(validated.slots.map(s => [s.documentId, s.viewId])).toStrictEqual([["document:Defs_E5a", "Diag_1"]]);
+  const commentedDi = DI_PROCESS_XML.replace("<bpmndi:BPMNDiagram ", "<!-- di comment -->\n<bpmndi:BPMNDiagram ");
+  const realm = checkBpmnBrowser(packedBrowser(), DI_PROCESS_XML, commentedDi);
+  assert(realm.ok, JSON.stringify(realm).slice(0, 300));
+  expect(realm.read.rows.filter((r: string[]) => r[0] === "view").map((r: string[]) => r[1])).toContain("view:Diag_1");
+  expect(realm.read.rows).toStrictEqual(di.rows);
+  expect(realm.commented.rows).toStrictEqual(di.rows);
 }, 120_000);
