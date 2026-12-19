@@ -68,7 +68,9 @@ describe("judge-ext-input (ext-input/v0)", () => {
     expect(readExtInput(wrap(U1, "class", P_CLS, CARD, sha256Hex(bad)), MAN, O({ resolveSource: () => bad })))
       .toMatchObject({ ok: false, refusals: [{ line: 1, code: E }] });
   });
-  it("checks manifest and JSONL text before LF framing slices it, keeping the existing codes (#1021 r3)", () => {
+  // Observes String.prototype.slice only: LF framing (startsWith/endsWith/split) may still read the raw JSONL before the guard,
+  // accepted because line and code equal main's (NOTE-wf-classification, clarification after #1023 r2).
+  it("never slices ill-formed manifest or JSONL text, keeping main's line and code (#1021 r3)", () => {
     const probe = (jsonl: string, manifest: string) => {
       const slice = vi.spyOn(String.prototype, "slice");
       try {
