@@ -4,7 +4,7 @@
 import { readXml, type XmlAttribute, type XmlElement, type XmlNode } from "../diagram-pivot/xml-read.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import { indexSemanticTree, type SemanticIndex } from "../sheet-ontology/bpmn-comparison/semantic-index.js";
-import { readDiEdges, type DiEdgeRefusal, type EdgeView } from "./di-edges.js"; import type { DiAt } from "./di-shapes.js";
+import { readDiEdges, type DiEdgeRefusal, type EdgeView } from "./di-edges.js"; import { nestedPath, type DiAt } from "./di-shapes.js";
 import { BPMN_DI_ROOT_XMLNS, BPMN_XML_NAMESPACE, XSI_XML_NAMESPACE } from "./nx.js";
 import { readBpmnXmlElement, type BpmnXmlReadOptions, type BpmnXmlRefusalCode } from "./xml-read.js";
 import { assignRefusalDetail, type BpmnRefusalDetail } from "./xml-refusal.js";
@@ -112,9 +112,9 @@ function readDiagram(el: XmlElement, path: string, model: SemanticIndex, points:
 /** The `$.diagrams…` path a located DI refusal names, through the plane-child paths the reader recorded. */
 function pathOf(at: DiAt | undefined, paths: readonly Paths[]): string | undefined {
   if (at === undefined) return undefined;
-  const [v, part, k, sub] = at, base = `$.diagrams[${v}]`;
+  const [v, part, k, ...nested] = at, base = `$.diagrams[${v}]`;
   const element = part === "child" ? `${base}.plane.planeElement[${k}]` : part === "shape" || part === "edge" ? paths[v]?.[`${part}s`][k ?? -1] : undefined;
-  return part === undefined ? base : part === "plane" ? `${base}.plane` : element === undefined ? base : sub ? `${element}.label` : element;
+  return part === undefined ? base : part === "plane" ? `${base}.plane` : element === undefined ? base : element + nestedPath(nested, "waypoint");
 }
 
 /** Reads BPMN 2.0 XML with optional BPMNDI planes into the normalized semantic tree and validated E2 views. */
