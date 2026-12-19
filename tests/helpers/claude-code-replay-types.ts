@@ -111,8 +111,17 @@ export interface ExecutedReplayStep {
   readonly injectedTokens: number;
 }
 
+export interface ReplaySpyInstance {
+  mockImplementation(fn: (...args: any[]) => any): unknown;
+  mockRestore(): void;
+}
+
+export type ReplaySpyOn = (target: any, method: any) => ReplaySpyInstance;
+
 export interface ReplayRunOptions {
   readonly decisions?: readonly string[];
+  readonly decisionsBeforeSourceLine?: Readonly<Record<number, readonly string[]>>;
+  readonly spyOn?: ReplaySpyOn;
 }
 
 export interface ClaudeCodeReplayResult {
