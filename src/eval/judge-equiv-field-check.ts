@@ -1,7 +1,8 @@
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import {
-  checkSpan, fail, isNonBlank, isTrimmed, isWellFormed, JudgeEquivRefusal, snapArray, snapRecord, snapSet,
+  checkSpan, fail, JudgeEquivRefusal, snapArray, snapRecord, snapSet,
 } from "./judge-equiv-closed.js";
+import { isNonBlank, isTrimmed, isWellFormed } from "./judge-text.js";
 import { parseFieldValueForPath, type FieldCodec } from "./judge-ext-value.js";
 import { isTxLocusId, type FieldValue } from "./judge-ext-types.js";
 import type { FieldOperand, QuoteSpan, SourceExcerpt } from "./judge-ext-payload-types.js";

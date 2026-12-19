@@ -2,7 +2,7 @@ import { canonicalBytes, sha256Hex } from "../src/ontology-guardian/canonical.js
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { EXT_INPUT_MANIFEST_SCHEMA, EXT_INPUT_REFUSAL_CODES, EXT_INPUT_SCHEMA, readExtInput } from "../src/eval/judge-ext-input.js";
 import type { ExtDigest, ExtInputRefusal, ExtInputResult, ExtInputUnit, ReadExtInputOptions } from "../src/eval/judge-ext-input.js";
-import { RefusalError } from "../src/eval/judge-ext-input-payload.js";
+import { RefusalError, validatePayload } from "../src/eval/judge-ext-input-payload.js";
 import type { ExtJudgePayload } from "../src/eval/judge-ext-payload-types.js";
 import { D, CARD, U1, U2, U3, U4, SRC, SRC_SHA, EX, Q1, Q2, EV1, EV2, B, S, G, N, E, R, T, M, TOKENS, RES, OPTS, O, MAN_VALUE, lf, MAN, readUntrustedManifest, ENV, raw, wrap, P_CLS, P_PAIR, AMT, P_FLD, P_ABS, cls, ev, fld, LINES, VALID_JSONL, Case, CASES } from "./eval-judge-ext-input-cases.js";
 
@@ -53,6 +53,12 @@ describe("judge-ext-input (ext-input/v0)", () => {
     const forged = Object.assign(Object.create(RefusalError.prototype), { code, message });
     const opts = new Proxy(OPTS, { getPrototypeOf() { throw forged; } });
     expect(readExtInput(VALID_JSONL, MAN, opts)).toEqual({ ok: false, refusals: [{ line: 0, code: S, detail: "unexpected input error" }] });
+  });
+  it("refuses lone-surrogate trimmed text with the existing unit and token codes", () => {
+    const code = (kind: "class" | "absence", raw: unknown) => { try { validatePayload(kind, raw, { absenceTokens: new Set(["ABS_NO_EVIDENCE", "ABS_\ud800"]) }); return "ok"; } catch (e) { return (e as RefusalError).code; } };
+    expect([code("class", P_CLS), code("absence", P_ABS)]).toEqual(["ok", "ok"]);
+    expect(code("class", { ...P_CLS, item: { ...EV1, mentionRole: "P\ud800" } })).toBe("INVALID_EXT_INPUT_UNIT");
+    expect(code("absence", { ...P_ABS, token: "ABS_\ud800" })).toBe("INVALID_EXT_INPUT_TOKEN");
   });
   it("keeps the ext-input type invariants", () => {
     type Read = { readonly ok: true; readonly units: readonly ExtInputUnit[]; readonly diagnosticOnly: readonly ExtDigest[] };

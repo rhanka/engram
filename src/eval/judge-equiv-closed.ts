@@ -5,6 +5,7 @@ import { LinkedRefusal, type RefusalCode } from "../retrieval/linked/refusal.js"
 import type { MaskedAnchors, MaskedEvent, QuoteSpan, SourceExcerpt } from "./judge-ext-payload-types.js";
 import { isCompatibleDeterministicUnresolvedRow, type DeterministicUnresolvedRow } from "./judge-ext-registry-types.js";
 import { isTxLocusId, type Digest } from "./judge-ext-types.js";
+import { isTrimmed, isWellFormed } from "./judge-text.js";
 
 export const JUDGE_EQUIV_REFUSAL_CODES = Object.freeze([
   "INVALID_JUDGE_EXT_SCHEMA", "INVALID_JUDGE_EXT_IDENTITY", "INVALID_JUDGE_EXT_UNIT", "INVALID_JUDGE_EXT_VERDICT",
@@ -42,10 +43,6 @@ const EVENT_KEYS = ["tx_locus_id", "eventType", "mentionRole", "entity", "anchor
 const TEXT_ANCHORS = ["buyer_norm", "round_norm", "target_norm"] as const;
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-const strIsWellFormed = (String.prototype as unknown as { isWellFormed(this: string): boolean }).isWellFormed;
-export const isWellFormed = (v: unknown): v is string => typeof v === "string" && strIsWellFormed.call(v);
-export const isNonBlank = (v: unknown): v is string => isWellFormed(v) && v.trim().length > 0;
-export const isTrimmed = (v: unknown): v is string => isNonBlank(v) && v === v.trim();
 const isNat = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 
 export function fail(reason: JudgeEquivRefusalCode, detail: JudgeEquivRefusalDetail = {}, code: RefusalCode = "invalid_input"): never {

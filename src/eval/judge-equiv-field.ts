@@ -1,6 +1,7 @@
 import { digestOfPreimage, sha256Hex } from "../ontology-guardian/canonical.js";
 import { isDigest } from "../ontology-guardian/types.js";
-import { fail, isTrimmed, JudgeEquivRefusal, snapArray, snapRecord, snapSet } from "./judge-equiv-closed.js";
+import { fail, JudgeEquivRefusal, snapArray, snapRecord, snapSet } from "./judge-equiv-closed.js";
+import { isTrimmed } from "./judge-text.js";
 import {
   closedFieldResult, fieldDigest, fieldPathOf, readFieldBindings, readFieldCandidate,
   requireVisibleClause, routeField, type FieldBindings, type FieldCheckStatus,

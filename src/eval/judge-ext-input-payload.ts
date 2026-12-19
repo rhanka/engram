@@ -1,6 +1,7 @@
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import * as P from "./judge-ext-payload-types.js";
 import { isTxLocusId, type ExtUnitKind, type FieldValue } from "./judge-ext-types.js";
+import { isTrimmed } from "./judge-text.js";
 export const EXT_INPUT_REFUSAL_CODES = ["INVALID_EXT_INPUT_BYTES", "INVALID_EXT_INPUT_SCHEMA", "INVALID_EXT_INPUT_DIGEST",
   "INVALID_EXT_INPUT_UNIT", "INVALID_EXT_INPUT_EVIDENCE", "INVALID_EXT_INPUT_ORDER", "INVALID_EXT_INPUT_TOKEN", "INVALID_EXT_INPUT_MANIFEST"] as const;
 export type ExtInputRefusalCode = (typeof EXT_INPUT_REFUSAL_CODES)[number];
@@ -10,7 +11,6 @@ export interface CheckOpts {
 export class RefusalError extends Error { constructor(readonly code: ExtInputRefusalCode, detail: string) { super(detail); } }
 export function need(cond: unknown, code: ExtInputRefusalCode, detail: string): asserts cond { if (!cond) throw new RefusalError(code, detail); }
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/, FP = new Set(["buyer", "raised_amount", "valuation_amount", "round", "event_month", "investors[]"]);
-export const txt = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v === v.trim();
 const isNat = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && !Object.is(v, -0);
 export function closedRecord(v: unknown, req: readonly string[], opt: readonly string[], what: string): Record<string, unknown> {
   const p = typeof v === "object" && v !== null && !Array.isArray(v) ? Object.getPrototypeOf(v) : undefined;
@@ -35,10 +35,10 @@ function checkSpan<K extends "quote" | "text">(v: unknown, key: K, what: string,
 }
 function checkEvent(v: unknown, ex: P.SourceExcerpt, what: string, opts: CheckOpts): P.MaskedEvent {
   const r = closedRecord(v, ["tx_locus_id", "eventType", "mentionRole", "entity", "anchors", "evidence"], [], what);
-  need(isTxLocusId(r.tx_locus_id) && txt(r.eventType) && txt(r.mentionRole) && txt(r.entity), "INVALID_EXT_INPUT_UNIT", `${what} invalid`);
+  need(isTxLocusId(r.tx_locus_id) && isTrimmed(r.eventType) && isTrimmed(r.mentionRole) && isTrimmed(r.entity), "INVALID_EXT_INPUT_UNIT", `${what} invalid`);
   const a = closedRecord(r.anchors, [], ["buyer_norm", "raised_amount_eur", "round_norm", "event_month_iso", "target_norm"], `${what}.anchors`);
   const amt = a.raised_amount_eur, mon = a.event_month_iso;
-  need(!(["buyer_norm", "round_norm", "target_norm"] as const).some((k) => Object.hasOwn(a, k) && !txt(a[k])), "INVALID_EXT_INPUT_UNIT", "anchor text");
+  need(!(["buyer_norm", "round_norm", "target_norm"] as const).some((k) => Object.hasOwn(a, k) && !isTrimmed(a[k])), "INVALID_EXT_INPUT_UNIT", "anchor text");
   need((!Object.hasOwn(a, "raised_amount_eur") || (typeof amt === "number" && Number.isFinite(amt) && amt >= 0 && !Object.is(amt, -0)))
     && (!Object.hasOwn(a, "event_month_iso") || (typeof mon === "string" && MONTH_RE.test(mon))), "INVALID_EXT_INPUT_UNIT", "anchor format");
   need(!Object.hasOwn(a, "round_norm") || !opts.roundLabels || opts.roundLabels.has(a.round_norm as string), "INVALID_EXT_INPUT_TOKEN", "anchor round");
@@ -51,7 +51,7 @@ function checkEvent(v: unknown, ex: P.SourceExcerpt, what: string, opts: CheckOp
 function checkFieldVal(fp: string, v: unknown, opts: CheckOpts, what: string): FieldValue {
   if (fp === "event_month") need(typeof v === "string" && MONTH_RE.test(v), "INVALID_EXT_INPUT_UNIT", `${what} invalid`);
   else if (fp === "buyer" || fp === "investors[]" || fp === "round") {
-    need(txt(v), "INVALID_EXT_INPUT_UNIT", `${what} invalid`);
+    need(isTrimmed(v), "INVALID_EXT_INPUT_UNIT", `${what} invalid`);
     need(fp !== "round" || !opts.roundLabels || opts.roundLabels.has(v), "INVALID_EXT_INPUT_TOKEN", `${what} round`);
   } else {
     const r = closedRecord(v, ["value", "currency"], [], what);
@@ -66,7 +66,7 @@ export function validatePayload(kind: ExtUnitKind, raw: unknown, opts: CheckOpts
   if (kind === "absence") {
     const r = closedRecord(raw, ["kind", "token", "scope", "checkedRegion"], [], "payload");
     need(r.kind === kind && (r.scope === "whole-source" || r.scope === "verified-region"), "INVALID_EXT_INPUT_UNIT", "absence header");
-    need(txt(r.token) && opts.absenceTokens.has(r.token), "INVALID_EXT_INPUT_TOKEN", "unknown absence token");
+    need(isTrimmed(r.token) && opts.absenceTokens.has(r.token), "INVALID_EXT_INPUT_TOKEN", "unknown absence token");
     return Object.freeze({ kind, token: r.token, scope: r.scope, checkedRegion: checkSpan(r.checkedRegion, "text", "checkedRegion") });
   }
   const extra = kind === "class" ? ["item"] : kind === "event-pair" ? ["itemX", "itemY"] : ["fieldPath", "valueX", "valueY", "tx_locus_ids", "quotes"];
