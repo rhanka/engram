@@ -55,13 +55,18 @@ it("r2: resolution -0 is read as 0, so import, export and re-import project iden
   const ex = exchangeBpmnSheet(bytes(xml), complete); if (!ex.ok) throw ex;
   const p1 = projectBpmnXml(bytes(ex.xml), complete); if (!p1.ok) throw p1; expect(p1.projection).toStrictEqual(p0.projection);
 });
-it("r2: an 8,000-shape plane is indexed in linear time", () => {
-  const N = 8000, ids = Array.from({ length: N }, (_, i) => `T${i}`);
+function medianDiEdgesMs(N: number): number {
+  const ids = Array.from({ length: N }, (_, i) => `T${i}`);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<bpmn:definitions xmlns:bpmn="${BPMN_XML_NAMESPACE}" id="Definitions_1" targetNamespace="urn:x"><bpmn:process id="Process_1" isExecutable="false">${ids.map(id => `<bpmn:task id="${id}"/>`).join("")}</bpmn:process></bpmn:definitions>`;
   const read = readBpmnDiXml(bytes(xml), complete); if (!read.ok) throw read;
   const view = { viewId: "D", layoutMode: "manual", edges: [], bpmnDi: { planeId: "P", planeElement: read.model.byId.get("Process_1")!.recordId, elementOrder: ids.map(id => `${id}_di`) },
     shapes: ids.map((id, i) => ({ entity: read.model.byId.get(id)!.recordId, box: { x: i, y: 0, width: 1, height: 1 }, bpmnDi: { id: `${id}_di` } })) };
   expect(readDiEdges(read.model, [view]).ok).toBe(true);
   const runs = [0, 1, 2, 3, 4].map(() => { const t = performance.now(); readDiEdges(read.model, [view]); return performance.now() - t; }).sort((a, b) => a - b);
-  expect(runs[2]).toBeLessThan(36); // main measured 8–9 ms; the quadratic r1 index took 74–78 ms
+  return runs[2];
+}
+it("r2: the DI plane index scales linearly (8,000 vs 2,000 shapes)", () => {
+  // Machine-independent: a linear index grows ~4x for 4x the shapes; the quadratic r1 index grew ~16x.
+  const small = medianDiEdgesMs(2000), large = medianDiEdgesMs(8000);
+  expect(large / Math.max(small, 0.5)).toBeLessThan(9);
 });
