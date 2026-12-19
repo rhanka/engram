@@ -5,6 +5,7 @@ import { canonicalBytes, parseCanonicalJsonObject, sha256Hex } from "../ontology
 import type { Digest } from "../ontology-guardian/types.js";
 import { EXT_JUDGE_VERDICTS_SCHEMA, parseExtJudgeVerdictsFile, type ExtJudgeVerdictsFile } from "./judge-ext.js";
 import type { FieldCodec } from "./judge-ext-value.js";
+import { isWellFormed } from "./judge-text.js";
 export const V1_JUDGE_VERDICTS_SCHEMA = "engram.citation-validator.judge-verdicts/v1";
 export type ExtJudgeVerdictsBytesResult =
   | { readonly ok: true; readonly file: ExtJudgeVerdictsFile; readonly fileSha256: Digest }
@@ -13,19 +14,8 @@ export type ExtJudgeFileSha256Result = { readonly ok: true; readonly fileSha256:
 const UTF8_FAIL = "persisted bytes must be well-formed UTF-8 text";
 const fail = (reason: string): { readonly ok: false; readonly reason: string } => ({ ok: false, reason: `eval-judge-ext-bytes: ${reason}` });
 const bomBytes = (b: Uint8Array): boolean => b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf;
-const wellFormed = (text: string): boolean => {
-  for (let i = 0; i < text.length; i += 1) {
-    const unit = text.charCodeAt(i);
-    if (unit >= 0xd800 && unit <= 0xdbff) {
-      const next = text.charCodeAt(i + 1);
-      if (!(next >= 0xdc00 && next <= 0xdfff)) { return false; }
-      i += 1;
-    } else if (unit >= 0xdc00 && unit <= 0xdfff) { return false; }
-  }
-  return true;
-};
 const decodeUtf8 = (input: unknown): string | null => {
-  if (typeof input === "string") { return wellFormed(input) ? input : null; }
+  if (typeof input === "string") { return isWellFormed(input) ? input : null; }
   if (input instanceof Uint8Array) { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(input); }
   return null;
 };

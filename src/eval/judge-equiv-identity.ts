@@ -1,4 +1,5 @@
-import { fail, isWellFormed, snapRecord } from "./judge-equiv-closed.js";
+import { fail, snapRecord } from "./judge-equiv-closed.js";
+import { isWellFormed } from "./judge-text.js";
 import { parseExtJudgeIdentity } from "./judge-ext-identity.js";
 import type { ExtJudgeIdentity } from "./judge-ext-types.js";
 
