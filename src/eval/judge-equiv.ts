@@ -11,7 +11,7 @@ import type { DeterministicUnresolvedRow, UnresolvedEventPairCode } from "./judg
 import type { Digest, EventPairKeyUnit, ExtJudgeIdentity, Pair } from "./judge-ext-types.js";
 import {
   ANCHOR_KEYS, JUDGE_EQUIV_REFUSAL_CODES, JudgeEquivRefusal, checkEvent, checkSpan, fail, indexUnresolved,
-  isTrimmed, snapArray, snapRecord, snapSet, type JudgeEquivRefusalCode, type JudgeEquivRefusalDetail,
+  isNonBlank, isTrimmed, isWellFormed, snapArray, snapRecord, snapSet, type JudgeEquivRefusalCode, type JudgeEquivRefusalDetail,
 } from "./judge-equiv-closed.js";
 
 export { JUDGE_EQUIV_REFUSAL_CODES, JudgeEquivRefusal, type JudgeEquivRefusalCode, type JudgeEquivRefusalDetail };
@@ -83,7 +83,7 @@ function maskJointAnchors(a: MaskedAnchors, b: MaskedAnchors): Pair<MaskedAnchor
 export function buildEquivEventPairUnits(input: unknown): EquivEventPairBatchResult {
   try {
     const rec = snapRecord(input, BATCH_REQ, BATCH_OPT, "INVALID_JUDGE_EXT_SCHEMA");
-    if (typeof rec.source !== "string" || rec.source.length === 0) { fail("INVALID_JUDGE_EXT_UNIT"); }
+    if (!isWellFormed(rec.source) || rec.source.length === 0) { fail("INVALID_JUDGE_EXT_UNIT"); }
     if (sha256Hex(rec.source) !== rec.sourceSha256) { fail("INVALID_JUDGE_EXT_DIGEST", {}, "integrity_failure"); }
     const sourceSha256 = rec.sourceSha256 as Digest;
     if (!isDigest(rec.cardDigest)) { fail("INVALID_JUDGE_EXT_DIGEST", {}, "integrity_failure"); }
@@ -94,6 +94,10 @@ export function buildEquivEventPairUnits(input: unknown): EquivEventPairBatchRes
     if (Object.hasOwn(rec, "judge")) {
       const parsed = parseExtJudgeIdentity(snapRecord(rec.judge, JUDGE_REQ, JUDGE_OPT, "INVALID_JUDGE_EXT_IDENTITY"));
       if (!parsed.ok) { fail("INVALID_JUDGE_EXT_IDENTITY"); }
+      const { model, rubricVersion, modelVersion } = parsed.identity;
+      if (!isWellFormed(model) || !isWellFormed(rubricVersion) || (modelVersion !== undefined && !isWellFormed(modelVersion))) {
+        fail("INVALID_JUDGE_EXT_IDENTITY");
+      }
       judge = parsed.identity;
     }
     const unresolved = indexUnresolved(rec.unresolvedRows, rec.cardDigest);
@@ -112,7 +116,7 @@ export function buildEquivEventPairUnits(input: unknown): EquivEventPairBatchRes
         skipped.push(Object.freeze({ unitId: p.unitId, code: uRow.code }));
         continue;
       }
-      if (typeof p.cardExcerpt !== "string" || p.cardExcerpt.trim().length === 0) { fail("INVALID_JUDGE_EXT_UNIT"); }
+      if (!isNonBlank(p.cardExcerpt)) { fail("INVALID_JUDGE_EXT_UNIT"); }
       const ex = checkSpan(p.sourceExcerpt, "text", rec.source, 0) as SourceExcerpt;
       const evA = checkEvent(p.itemA, ex, roundLabels);
       const evB = checkEvent(p.itemB, ex, roundLabels);
@@ -129,6 +133,11 @@ export function buildEquivEventPairUnits(input: unknown): EquivEventPairBatchRes
         : Object.freeze({ unitId: p.unitId, payload, keyUnit, judgeKey: extJudgeKey(keyUnit, judge) });
       units.push(entry);
     }
+    const orphans: string[] = [];
+    for (const [uid, row] of unresolved) {
+      if (row.kind === "event-pair" && !seen.has(uid)) { orphans.push(uid); }
+    }
+    if (orphans.length > 0) { fail("INVALID_DETERMINISTIC_UNRESOLVED", { conflicts: orphans }); }
     return Object.freeze({ ok: true as const, units: Object.freeze(units), skippedUnresolved: Object.freeze(skipped) });
   } catch (err) {
     return err instanceof JudgeEquivRefusal ? err : new JudgeEquivRefusal("INVALID_JUDGE_EXT_SCHEMA");
