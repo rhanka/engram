@@ -435,7 +435,8 @@ describe('tests/mcp-memory-v2-preflight.test.ts', () => {
     } as McpMemoryStandardInvocation);
     expect(v2History.ok).toBe(false);
     if (!v2History.ok) {
-      expect(v2History.error.code).toBe('INVALID_SCHEMA');
+      // Row 34 (SJ-5b) owns session_context: a v2 history call with no session binding is UNAUTHORIZED (SJ §2.4).
+      expect(v2History.error.code).toBe('UNAUTHORIZED');
     }
     // The plain v1 input keeps working in both profiles.
     const plainInput = { query: 'retry policy and backoff', purpose_ref: 'purpose:sj5c' };
