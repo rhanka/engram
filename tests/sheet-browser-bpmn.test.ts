@@ -78,6 +78,18 @@ it("reads an XML comment inside the document as the same rows, and writes the ca
   expect(out.xml).toBe(canonical());
 });
 
+it("passes reader diagnostics through, and gives the options guard a fixed message with no caller text", () => {
+  const xml = XML.replace("<bpmn:process", "<bpmn:documentation>x</bpmn:documentation><bpmn:process"), doc = api.importSemanticSheet(bytes(xml));
+  refused(doc, "unsupported-element"); expect(doc).toMatchObject({ path: "$.documentation", message: "Documentation has no slot in Definitions" });
+  expect(Object.hasOwn(doc, "rule")).toBe(false);
+  const omitted = api.importSemanticSheet(bytes(XML.replace('isForCompensation="false" ', "")));
+  refused(omitted, "invalid-tree"); expect(omitted).toMatchObject({ rule: "N-1", path: "$.rootElements[0].flowElements[0].isForCompensation", message: "default not explicit on Activity.isForCompensation" });
+  expect(api.importSemanticSheet(bytes(XML.replace('isForCompensation="false" ', "")), { completeDefaults: true }).ok).toBe(true);
+  const guard = api.importSemanticSheet(bytes(XML), { get maxRows() { throw new Error("secret"); } } as never);
+  refused(guard, "internal-error"); expect(guard).toMatchObject({ message: "unexpected failure while reading the BPMN semantic sheet options" });
+  expect(Object.hasOwn(guard, "path")).toBe(false);
+});
+
 it("refuses a non-document on export", () => refused(api.exportSemanticSheet(null as never), "invalid-document"));
 
 it("rewrites the single export clause into an IIFE and refuses every other module shape", () => {
@@ -115,6 +127,7 @@ it("round-trips canonical BPMN XML byte-identically through the packed bundle ru
     typed("external-entity"), typed("external-entity"), typed("internal-error"), typed("internal-error"), typed("internal-error"), typed("internal-error"),
   ]);
   expect(result.commented).toEqual({ rows: node.rows, xml });
+  expect(result.diagnosed).toEqual({ ...typed("unsupported-element"), path: "$.documentation", message: "Documentation has no slot in Definitions", rule: false });
 }, 120_000);
 
 it("imports BPMN DI XML into 0.2.0 view rows on the browser facade and packed VM realm", () => {
