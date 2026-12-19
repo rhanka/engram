@@ -4,6 +4,14 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`graphifyy@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Graphify line.
 
+## 0.34.0 (2026-12-19)
+
+- **Exchange BPMN files with bpmn.io on the Sheet format.** `createSheetOntologyBrowser` on `@sentropic/engram/sheet-ontology/browser` now provides `projectBpmnXml`, `importBpmnSheet`, `exportBpmnSheet` and `exchangeBpmnSheet`. Import reads diagram layout (DI) with namespace awareness. Export writes DI XML as the exact inverse of that import. Exchange projects exactly and reaches a byte fixed point. Files written by bpmn.io import as expected: documentation without an id, diagram names, expanded call activities, `-0` coordinates and sub-process drill-down planes (BPMN 2.0.2 §12.2.3.2).
+- **Read why a BPMN file is refused.** Semantic refusals carry closed reasons and diagnostic paths, including the tab in multi-tab files. The opt-in `completeDefaults` option writes the implied defaults out instead of refusing.
+- **Judge evaluations with three new adapters.** J-CLASS judges classifications. J-ABSENCE judges absent facts and ships an unresolved registry. J-EQUIV judges equivalence with event-pair and field-value units. All judge adapters now share one helper that checks that text is well formed.
+- **Give memory sessions their context.** The session context query now returns the scope, the ontologies and the mandate. An end-to-end proof replays a session journal from start to end.
+- **Archive and evolve ontology matches in the studio.** An offline archive keeps a matching result with its inputs and decisions. An evolution graph shows how matches change between revisions.
+
 ## 0.33.0 (2026-12-18)
 
 - **Exchange diagrams as Sheet format 0.2.0.** The public format `engram.sheet-diagram/0.2.0` is open for import, validation and explicit export through `importSheetTabsV2`, `exportSheetTabsV2` and `validateSheetTabsV2`, on Node and on `@sentropic/engram/sheet-ontology/browser`. It supports several views per tab and view positions. Ordinary export still writes 0.1.0. See `docs/sheet-format.md` to migrate.
