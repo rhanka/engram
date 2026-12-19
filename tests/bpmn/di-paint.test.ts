@@ -40,8 +40,10 @@ it("checks both local ends and rejects anchors even on a matching route", () => 
   bad("invalid-binding", patch(2, { relation: "relation:missing" })); for (const ends of [undefined, [], [...endpoints, endpoints[0]], [...endpoints].reverse(), ...[0,1].flatMap(i => [{ occurrence: "l" }, { anchor: { side: "north", position: .25 } }].map(p => endpoints.map((e,j) => i === j ? { ...e, ...p } : e)))]) bad("invalid-binding", patch(2, { endpoints: ends })); });
 it("requires a closed plane and manual members, with document-wide DI ids", () => {
   bad("invalid-view", patch(0, { presentation: { ...presentation, layoutMode: "auto" } })); bad("invalid-plane", patch(0, { presentation: { camera: presentation.camera, layoutMode: "manual" } }));
-  bad("invalid-shape", patch(1, { bpmnDi: null })); bad("invalid-edge", patch(2, { bpmnDi: null })); bad("invalid-plane", patch(0, { presentation: { ...presentation, bpmnDi: { ...bpmnDi, extra: 0 } } }));
-  bad("invalid-plane", { ...tab, rows: [row("view:D", { presentation: { ...presentation, bpmnDi: null } })] }); bad("invalid-id", tab, { ...tab, ...{ sourceTab: "A" }, tab: "B", rows: rows.map(r => ({ ...r, key: r.key.replace(":D", ":F") })) }); });
+  for (const [reason, at, key] of [["invalid-shape", 1, "occ:1:D:o"], ["invalid-edge", 2, "rocc:1:D:r"]] as const) // X2: the occurrence row is named
+    expect(liftSheetImportV2([patch(at, { bpmnDi: null })], { crypto })).toMatchObject({ reason, tab: "A", subjectRef: key, row: 2, path: `$.tabs["A"].rows["${key}"]` }); bad("invalid-plane", patch(0, { presentation: { ...presentation, bpmnDi: { ...bpmnDi, extra: 0 } } }));
+  bad("invalid-plane", { ...tab, rows: [row("view:D", { presentation: { ...presentation, bpmnDi: null } })] }); const twin = { ...tab, ...{ sourceTab: "A" }, tab: "B", rows: rows.map(r => ({ ...r, key: r.key.replace(":D", ":F") })) };
+  expect(liftSheetImportV2([tab, twin], { crypto })).toMatchObject({ reason: "invalid-id", tab: "B", subjectRef: "rocc:1:F:r", row: 2, path: '$.tabs["B"].rows["rocc:1:F:r"]' }); });
 it("checks the pinned M-A inverse and closes hostile access", () => {
   for (const change of [{ metamodel: "x" }, { ref: "1" }, { contentDigest: "x" }]) bad("invalid-model", { ...tab, pin: { ...pin, ...change } });
   const noDefaults = structuredClone(document); Reflect.deleteProperty(noDefaults.entities["entity:Task_1"]!.attributes, "startQuantity"); bad("invalid-model", { ...tab, document: noDefaults }); bad("invalid-model", { ...tab, document: { ...document, revision: 1 } });
