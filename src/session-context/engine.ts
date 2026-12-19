@@ -398,6 +398,7 @@ interface JournalQueryFacts {
 interface JournalQueryNote extends JournalQueryFacts {
   readonly finished: Promise<void>;
   commit?: () => Promise<SessionContextQueryV1>;
+  registryRefusal?: LinkedRefusal;
 }
 
 const journalQueryNote = new AsyncLocalStorage<JournalQueryNote>();
@@ -406,8 +407,12 @@ const journalQueryNote = new AsyncLocalStorage<JournalQueryNote>();
 export async function withSessionContextNoteV1<T>(facts: JournalQueryFacts, ingest: () => Promise<T>): Promise<T> {
   let release!: () => void;
   const finished = new Promise<void>((resolve) => { release = resolve; });
+  const note: JournalQueryNote = { ...facts, finished };
   try {
-    return await journalQueryNote.run({ ...facts, finished }, ingest);
+    const result = await journalQueryNote.run(note, ingest);
+    // Ingest converts prepareQuery errors to a generic write failure.
+    if (note.registryRefusal !== undefined) throw note.registryRefusal;
+    return result;
   } finally {
     release();
   }
@@ -878,14 +883,19 @@ export function createSessionContextEngineV1(options: {
   };
   const scopedQuery = async (
     key: SessionContextEngineKeyV1,
-    request?: SessionContextRequestV1,
-    binding?: JournalQueryFacts["binding"],
+    note: JournalQueryNote,
   ): Promise<SessionContextQueryV1> => {
+    const { request, binding } = note;
     const head = latest(keyOf(key));
     const { digest, objectiveLoopId, trackScope, mandateDigest, ...base } = head ?? buildInitialQuery(key);
-    const registry = options.lineageRegistryForWorkspace?.({ tenantId: key.tenantId, workspaceId: key.workspaceId });
+    const registry = request === undefined ? undefined
+      : options.lineageRegistryForWorkspace?.({ tenantId: key.tenantId, workspaceId: key.workspaceId });
     const listed = await registry?.listTemplates();
-    if (listed?.ok === false) throw new LinkedRefusal("integrity_failure");
+    if (listed?.ok === false) {
+      note.registryRefusal = new LinkedRefusal("integrity_failure");
+      throw note.registryRefusal;
+    }
+    // SJ-15 t1 clears the scope for any request without a loop, including a reset-only request.
     const loop = request === undefined ? { objectiveLoopId, trackScope } : request.loop;
     const mandate = binding === undefined ? mandateDigest : binding.mandate_digest;
     const bare = {
@@ -907,7 +917,7 @@ export function createSessionContextEngineV1(options: {
     await flushQuery(key);
     const slot = keyOf(key);
     const replayKey = JSON.stringify([slot, note.idempotencyKey]);
-    const query = appliedNotes.has(replayKey) ? latest(slot)! : await scopedQuery(key, note.request, note.binding);
+    const query = appliedNotes.has(replayKey) ? latest(slot)! : await scopedQuery(key, note);
     const commit = async (): Promise<SessionContextQueryV1> => {
       pendingQueries.set(slot, { key, query, replayKey, occurredAt: now() });
       await flushQuery(key);
