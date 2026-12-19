@@ -33,7 +33,7 @@ describe("release configuration", () => {
     expect(lock.packages?.[""]?.name).toBe("@sentropic/engram");
     expect(lock.version).toBe("0.34.0");
     expect(lock.packages?.[""]?.version).toBe("0.34.0");
-    expect(changelog).toContain("## 0.34.0 (2026-12-18)");
+    expect(changelog).toContain("## 0.34.0 (2026-12-19)");
   });
 
   it("runs the main TypeScript CI test matrix on Node 20, 22, and 24", () => {
