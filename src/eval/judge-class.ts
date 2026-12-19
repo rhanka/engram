@@ -11,7 +11,7 @@ import { canonicalBytes, digestOfPreimage, sha256Hex } from "../ontology-guardia
 import { isDigest } from "../ontology-guardian/types.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import type { ActionVote } from "./judge-action.js";
-import { closedArray, closedRecord, validatePayload } from "./judge-ext-input-payload.js";
+import { closedArray, closedRecord, validatePayload, type FrozenField } from "./judge-ext-input-payload.js";
 import type { ClassPayload } from "./judge-ext-payload-types.js";
 import { CLASS_REASON_ROWS, type ClassAction, type ClassReason } from "./judge-ext-reasons.js";
 import { isCompatibleDeterministicUnresolvedRow, type UnresolvedClass, type UnresolvedClassCode } from "./judge-ext-registry-types.js";
@@ -79,25 +79,26 @@ function classRegistry(raw: unknown, sourceSha256: Digest, cardDigest: Digest): 
   return byUnit;
 }
 
-// A trimmed but ill-formed eventType/mentionRole names no registered entry: keep it a registered-input mismatch (as
-// before §1.3 moved into the shared validator) by validating a stand-in name and checking the given name below.
-const illName = (v: unknown): boolean => typeof v === "string" && v.trim().length > 0 && v === v.trim() && !isWellFormed(v);
+// Names and source spans are compared with frozen inputs (registries, frozen source): the comparison decides, so a value that
+// cannot equal its frozen counterpart stays a registered-input mismatch. The shared validator checks their shape only; this
+// adapter compares by bounds then equality against the well-formed frozen source (never slicing caller text), then guards
+// the spans before any digest (a frozen slice may still split a surrogate pair).
+const FROZEN: ReadonlySet<FrozenField> = new Set(["eventType", "mentionRole", "sourceExcerpt", "evidence"]);
 function classUnit(unitId: string, item: unknown, sourceExcerpt: unknown, ctx: Ctx): ClassUnit {
-  const X = "INVALID_JUDGE_EXT_UNIT", what = "item or excerpt is not closed";
-  const i = closed(() => closedRecord(item, ["tx_locus_id", "eventType", "mentionRole", "entity", "anchors", "evidence"], [], "item"), X, what, unitId);
-  const probe = { kind: "class", sourceExcerpt, cardExcerpt: "registered card excerpt attached below", item: { ...i,
-    ...(illName(i.eventType) ? { eventType: "_" } : {}), ...(illName(i.mentionRole) ? { mentionRole: "_" } : {}) } };
-  const { item: event, sourceExcerpt: excerpt } = closed(() => validatePayload("class", probe, NO_TOKENS), X, what, unitId) as ClassPayload;
-  const M = "JUDGE_EXT_REGISTERED_INPUT_MISMATCH";
-  must(ctx.source.slice(excerpt.start, excerpt.end) === excerpt.text, M, "source excerpt differs from the frozen source", unitId);
-  const classExcerpt = ctx.excerpts.get(i.eventType as string);
+  const X = "INVALID_JUDGE_EXT_UNIT", M = "JUDGE_EXT_REGISTERED_INPUT_MISMATCH";
+  const probe = { kind: "class", item, sourceExcerpt, cardExcerpt: "registered card excerpt attached below" };
+  const checked = closed(() => validatePayload("class", probe, NO_TOKENS, FROZEN), X, "item or excerpt is not closed", unitId);
+  const { item: event, sourceExcerpt: excerpt } = checked as ClassPayload;
+  const atSource = (sp: { start: number; end: number }, t: string) => sp.end <= ctx.source.length && ctx.source.slice(sp.start, sp.end) === t;
+  must(atSource(excerpt, excerpt.text), M, "source excerpt differs from the frozen source", unitId);
+  must(event.evidence.every((q) => atSource(q, q.quote)), X, "item or excerpt is not closed", unitId);
+  const classExcerpt = ctx.excerpts.get(event.eventType);
   must(classExcerpt !== undefined, M, "eventType is not a registered card class", unitId);
-  must(ctx.roles.has(i.mentionRole as string), M, "mentionRole is not a registered mention role", unitId);
+  must(ctx.roles.has(event.mentionRole), M, "mentionRole is not a registered mention role", unitId);
+  must(isWellFormed(excerpt.text) && event.evidence.every((q) => isWellFormed(q.quote)), X, "item or excerpt contains invalid Unicode", unitId);
   const cardExcerpt = canonicalBytes({ classExcerpt, domainEligibilityDigest: ctx.domainEligibilityDigest });
   const payload: ClassPayload = Object.freeze({ kind: "class", item: event, sourceExcerpt: excerpt, cardExcerpt });
-  // JCS refuses lone surrogates in item/excerpt strings by throwing; keep that a closed unit refusal bound to unitId.
-  const jcs = closed(() => ({ itemDigest: digestOfPreimage(event), excerptDigest: digestOfPreimage(excerpt), payloadBytes: canonicalBytes(payload) }),
-    "INVALID_JUDGE_EXT_UNIT", "item or excerpt contains invalid Unicode", unitId);
+  const jcs = { itemDigest: digestOfPreimage(event), excerptDigest: digestOfPreimage(excerpt), payloadBytes: canonicalBytes(payload) };
   const unit: ClassKeyUnit = Object.freeze({
     sourceSha256: ctx.sourceSha256, cardDigest: ctx.cardDigest, kind: "class", tx_locus_id: event.tx_locus_id, eventType: event.eventType,
     itemDigest: jcs.itemDigest, excerptDigest: jcs.excerptDigest, cardExcerptDigest: digestOfPreimage(cardExcerpt),
