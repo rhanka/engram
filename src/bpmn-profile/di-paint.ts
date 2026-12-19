@@ -14,7 +14,7 @@ function paint(view: EdgeView, scope: ViewScope, model: SemanticIndex) {
   const draws = view.bpmnDi.elementOrder.map(id => {
     const m = members.get(id)!, ref = "entity" in m ? m.entity : m.relation, { node, localType } = model.byId.get(localIdOf(ref))!;
     const text = (node.name ?? node.text ?? "") as string, bounds = m.bpmnDi.label?.bounds;
-    if ("box" in m) { const flags = ["Participant", "Lane"].includes(localType) ? { isHorizontal: m.bpmnDi.isHorizontal ?? true } : model.treeIndex.isSubtype(localType, "SubProcess") ? { isExpanded: m.bpmnDi.isExpanded ?? false } : {};
+    if ("box" in m) { const flags = ["Participant", "Lane"].includes(localType) ? { isHorizontal: m.bpmnDi.isHorizontal ?? true } : model.treeIndex.isSubtype(localType, "SubProcess") ? { isExpanded: m.bpmnDi.isExpanded ?? false } : localType === "ExclusiveGateway" ? { isMarkerVisible: m.bpmnDi.isMarkerVisible ?? false } : {};
       return { id, ref, box: m.box, ...flags, label: { text, bounds: bounds ?? m.box } }; }
     // Pinned paint default: §6 leaves the point unspecified, so use the first segment's midpoint.
     const [a, b] = m.waypoints, point = { x: a!.x / 2 + b!.x / 2, y: a!.y / 2 + b!.y / 2 };

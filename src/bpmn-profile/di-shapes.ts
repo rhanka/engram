@@ -3,7 +3,7 @@ import { BPMN_ID_PATTERN } from "./tree-types.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import type { IndexedNode, SemanticIndex } from "../sheet-ontology/bpmn-comparison/semantic-index.js";
 import type { Box } from "../sheet-ontology/layout-entity.js";
-export interface DiLabel { id?: string; bounds: Box } export interface DiShape { id: string; isHorizontal?: boolean; isExpanded?: boolean; label?: DiLabel }
+export interface DiLabel { id?: string; bounds: Box } export interface DiShape { id: string; isHorizontal?: boolean; isExpanded?: boolean; isMarkerVisible?: boolean; label?: DiLabel }
 export interface DiPlane { planeId: string; planeElement: string; elementOrder: string[] }
 export interface BoundShape { entity: string; box: Box; bpmnDi: DiShape }
 export interface ShapeView { viewId: string; layoutMode: "manual"; bpmnDi: DiPlane; shapes: BoundShape[] }
@@ -41,12 +41,13 @@ export function readDiShapes(model: SemanticIndex, input: unknown): { ok: true; 
       for (const pool of (root.node.participants ?? []) as { processRef?: string }[]) if (pool.processRef) scope.add(pool.processRef);
       for (const item of view.shapes) {
         const row = closed(item, "entity", "box", "bpmnDi"); if (!row) return new DiShapeRefusal("invalid-shape");
-        const di = closed(row.bpmnDi, "id", "isHorizontal", "isExpanded", "label"); if (!di) return new DiShapeRefusal("invalid-shape");
+        const di = closed(row.bpmnDi, "id", "isHorizontal", "isExpanded", "isMarkerVisible", "label"); if (!di) return new DiShapeRefusal("invalid-shape");
         const node = records.get(row.entity), box = bounds(row.box);
         if (node?.kind !== "entity" || !scope.has(node.ownerRoot) || drawn.has(node.recordId)) return new DiShapeRefusal("invalid-member");
         if (!claim(di.id)) return new DiShapeRefusal("invalid-id"); if (!box) return new DiShapeRefusal("invalid-bounds");
         if ("isHorizontal" in di && (typeof di.isHorizontal !== "boolean" || !["Participant", "Lane"].includes(node.localType))) return new DiShapeRefusal("invalid-flag");
         if ("isExpanded" in di && (typeof di.isExpanded !== "boolean" || !model.treeIndex.isSubtype(node.localType, "SubProcess"))) return new DiShapeRefusal("invalid-flag");
+        if ("isMarkerVisible" in di && (typeof di.isMarkerVisible !== "boolean" || node.localType !== "ExclusiveGateway")) return new DiShapeRefusal("invalid-flag");
         if ("label" in di) {
           const label = closed(di.label, "id", "bounds"); if (!label) return new DiShapeRefusal("invalid-shape");
           if ("id" in label && !claim(label.id)) return new DiShapeRefusal("invalid-id");
