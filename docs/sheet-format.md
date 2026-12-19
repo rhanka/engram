@@ -28,6 +28,26 @@ refused as `malformed-xml`; a cell over the limit or a tab over `maxRows` as
 which reads back to the same document. The bundle needs `TextEncoder` and
 `TextDecoder` from the page; it reads no Node built-in, file or network.
 
+A refusal also says where and why, when the reader or the sheet codec knows it:
+`path` locates the element or slot (`$` is the `definitions` element, for example
+`$.rootElements[0].flowElements[0].isForCompensation`), `message` is the finding
+text, and `rule` is the tree rule of an `invalid-tree` refusal (for example `N-1`,
+an omitted default). `reason` stays the closed code. Without a finding, `path` and
+`rule` are absent and `message` is the code; the options guard of the browser
+factory answers `internal-error` with a fixed `message` and never forwards the
+thrown value or its stack.
+
+By default every attribute that the pinned `bpmn@2` descriptor declares with a
+default must be written out, as in 0.33.0. The opt-in option
+`completeDefaults: true` fills each omitted one (for example `isInterrupting`,
+`startQuantity` or `expressionLanguage`) from the descriptor before validation;
+a present value is kept and an unknown attribute is still refused. The resulting
+rows are those of the explicit document, and `exportSemanticSheet` writes the
+explicit canonical form. With diagram interchange (`bpmndi`) planes, the option
+completes the semantic part the same way and the view rows are unchanged. A `bpmn:documentation` directly under
+`bpmn:definitions` is not conforming BPMN 2.0 (`tDefinitions` has no
+documentation slot) and is refused as `unsupported-element` at `$.documentation`.
+
 ## Migrating a 0.1.0 tab to 0.2.0
 
 Changing the marker to `format: engram.sheet-diagram/0.2.0` is not enough. A
