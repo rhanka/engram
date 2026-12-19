@@ -4,7 +4,8 @@
  * role in the same tenant, workspace and worktree; a binding with no role
  * reads its own session only. Each match goes through the one disclosure
  * function of SJ-2c: another session's match reaches a reader that may not
- * see its text as a reference (digest, locator, lines) only. Writes nothing.
+ * see its text, or that needs D7/D8 screening this facet does not carry,
+ * as a reference (digest, locator, lines) only. Writes nothing.
  */
 import { createHash } from 'node:crypto';
 import type { SessionFrontCommitV1 } from '../../engram-memory/dist/session-front-engine.js';
@@ -63,7 +64,8 @@ export function createSessionHistorySearchV1(journal: SessionHistoryJournalV1): 
           const decision = decideSessionDisclosure({ transport: 'mcp_search', currentSessionPseudoId: binding.session_pseudo_id, sourceSessionPseudoId: event.sessionRef, binding });
           if (!decision.ok) throw new Error('session disclosure refused');
           const base = { event_record_id: event.eventRecordId, digest: sha256(line), locator: event.locator, line_start: index + 1, line_end: index + 1 };
-          matches.push(decision.value.disclosure === 'text' ? { ...base, disclosure: 'text', text: line } : { ...base, disclosure: 'reference' });
+          const text = decision.value.disclosure === 'text' && !decision.value.requiresExternalScreening;
+          matches.push(text ? { ...base, disclosure: 'text', text: line } : { ...base, disclosure: 'reference' });
         }
       }
       return matches;
