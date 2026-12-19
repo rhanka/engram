@@ -5,6 +5,7 @@
 // as NX-1 and NX-4 require.
 import { readXml } from "../diagram-pivot/xml-read.js";
 import { loadBpmnDescriptor } from "./descriptor.js";
+import { completeDescriptorDefaults } from "./xml-defaults.js";
 import { normalizeXmlTree } from "./nx.js";
 import { getTreeIndex } from "./tree-index.js";
 import { validateBpmnTree } from "./tree-normal-form.js";
@@ -34,6 +35,7 @@ export function readBpmnXml(bytes: Uint8Array, options?: BpmnXmlReadOptions): Bp
       stop(first.code === "codec-read-forbidden" ? "external-entity" : "malformed-xml", first.path ?? "xml", first.message);
     }
     const index = getTreeIndex(), tree = normalizeXmlTree(buildBpmnTree(parsed.root, descriptor.uri, index)) as Record<string, unknown>;
+    if (options?.completeDefaults === true) completeDescriptorDefaults(tree, index);
     const mismatch = referenceTypeMismatch(tree, index);
     if (mismatch !== undefined) stop("reference-type-mismatch", mismatch.path, mismatch.message);
     const [finding] = validateBpmnTree(tree, { index }).findings;

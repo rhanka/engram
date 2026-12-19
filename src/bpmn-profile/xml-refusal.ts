@@ -6,7 +6,8 @@ import type { BpmnTreeRuleCode } from "./tree-types.js";
 export type BpmnXmlRefusalCode = "malformed-xml" | "external-entity" | "malformed-element" | "duplicate-slot"
   | "descriptor-mismatch" | "descriptor-digest-mismatch" | "unsupported-namespace" | "unsupported-element"
   | "reference-type-mismatch" | "invalid-tree" | "internal-error";
-export interface BpmnXmlReadOptions { readonly descriptor?: BpmnDescriptor; readonly descriptorBytes?: string; readonly sha256Hex?: (text: string) => string }
+/** `completeDefaults` (X1, opt-in): fill every omitted attribute that the pinned descriptor declares with a default. */
+export interface BpmnXmlReadOptions { readonly descriptor?: BpmnDescriptor; readonly descriptorBytes?: string; readonly sha256Hex?: (text: string) => string; readonly completeDefaults?: boolean }
 export type BpmnXmlReadResult = { readonly ok: true; readonly tree: Record<string, unknown> }
   | { readonly ok: false; readonly code: BpmnXmlRefusalCode; readonly path: string; readonly message: string; readonly rule?: BpmnTreeRuleCode };
 /** Thrown to unwind to the single refusal return; readBpmnXml never lets it escape. */
