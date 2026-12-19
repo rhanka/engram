@@ -1,5 +1,5 @@
 // L16a2 (EM-J5b, SPEC_EVAL_JUDGE_EXT_V1_1.r3 §§1-5, §7, §11): J-EQUIV event-pair adapter.
-// Pure, offline, deterministic, closed-refusal (never throws). Field-value units split to L16b.
+// Pure, offline, deterministic, closed-refusal (never throws).
 import { digestOfPreimage, sha256Hex } from "../ontology-guardian/canonical.js";
 import { isDigest } from "../ontology-guardian/types.js";
 import { parseExtJudgeIdentity } from "./judge-ext-identity.js";
@@ -15,6 +15,7 @@ import {
 } from "./judge-equiv-closed.js";
 
 export { JUDGE_EQUIV_REFUSAL_CODES, JudgeEquivRefusal, type JudgeEquivRefusalCode, type JudgeEquivRefusalDetail };
+export * from "./judge-equiv-field.js";
 
 export interface EquivEventPairCandidate {
   readonly unitId: string;
