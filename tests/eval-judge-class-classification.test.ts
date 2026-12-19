@@ -1,8 +1,7 @@
 // PR #1021 round 3 (NOTE-wf-classification): J-CLASS refusal classification for every field compared with a frozen input,
 // × {lone surrogate, extended by a lone surrogate}. Expected reasons are main's (02c2f57f0): the frozen comparison decides
-// (registered-input mismatch); a span equal to a frozen slice that splits a surrogate pair stays a unit refusal. The two
-// "width unread" rows witness the order (#1021 r3 MAJOR): an ill-formed span's width is never read, so it reaches the
-// frozen comparison (main and #1021 refused it on width with INVALID_JUDGE_EXT_UNIT).
+// (registered-input mismatch); a span equal to a frozen slice that splits a surrogate pair stays a unit refusal. The structural
+// width check runs first, as on main: a span whose text width differs from its bounds refuses as a unit even when ill-formed.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { buildClassUnits } from "../src/eval/judge-class.js";
@@ -32,9 +31,9 @@ describe("J-CLASS frozen-compared fields keep main's refusal classification", ()
     ["sourceExcerpt", "extended", () => run({}, { start: 0, end: SRC.length + 1, text: SRC + L }), M],
     ["sourceExcerpt", "lone, equal to a frozen slice", () => run({ evidence: [{ ...HALF }] }, { start: 19, end: 20, text: HI }), X],
     ["sourceExcerpt", "lone, frozen slice, unregistered role", () => run({ evidence: [{ ...HALF }], mentionRole: "x" }, { start: 19, end: 20, text: HI }), M],
-    ["sourceExcerpt", "extended, width unread", () => run({}, { start: 0, end: SRC.length, text: SRC + L }), M],
-    ["evidence", "extended, width unread, excerpt mismatch", () => run({ evidence: [{ start: 0, end: 18, quote: `Acme acquired Beta${L}` }] },
-      { start: 0, end: SRC.length + 1, text: SRC + L }), M],
+    ["sourceExcerpt", "extended, original bounds", () => run({}, { start: 0, end: SRC.length, text: SRC + L }), X],
+    ["evidence", "extended past its width, excerpt mismatch", () => run({ evidence: [{ start: 0, end: 18, quote: `Acme acquired Beta${L}` }] },
+      { start: 0, end: SRC.length + 1, text: SRC + L }), X],
     ["sourceExcerpt", "well-formed, wrong width (control)", () => run({ evidence: [{ start: 0, end: 4, quote: "Acme" }] }, { start: 0, end: 5, text: "Acme" }), X],
     ["evidence", "well-formed, wrong width, excerpt mismatch (control)", () => run({ evidence: [{ start: 0, end: 18, quote: "Acme acquired Bet" }] },
       { start: 0, end: SRC.length + 1, text: SRC + L }), X],
