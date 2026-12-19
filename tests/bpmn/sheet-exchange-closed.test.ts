@@ -1,10 +1,12 @@
-// E5b RED: mutant fixed-point failures (dropped waypoint / label), hostile inputs, split refusals,
+// E5b: mutant fixed-point failures (dropped waypoint / label), hostile inputs, split refusals,
 // shared inverse re-import count, and browser entry parity.
 import { afterEach, assert, expect, it, vi } from "vitest";
 import * as diWrite from "../../src/bpmn-profile/di-xml-write.js";
 import { BpmnExchangeRefusal, exchangeBpmnSheet, exportBpmnSheet, importBpmnSheet, projectBpmnXml } from "../../src/bpmn-profile/index.js";
 import * as semanticSheet from "../../src/bpmn-profile/semantic-sheet.js";
 import { LinkedRefusal } from "../../src/retrieval/linked/refusal.js";
+import * as sheetExportV2 from "../../src/sheet-ontology/sheet-export-v2.js";
+import { SheetV2Refusal } from "../../src/sheet-ontology/sheet-rows-v2.js";
 import { NODE_SHEET_CRYPTO_PORT as crypto } from "../../src/sheet-ontology/node-crypto.js";
 import { createSheetOntologyBrowser } from "../../src/sheet-ontology-browser.js";
 import type { SheetTab } from "../../src/sheet-ontology/types.js";
@@ -141,4 +143,21 @@ it("exposes bound BPMN exchange operations on the browser entry with closed host
   const noDi = api.exchangeBpmnSheet(bytes(XML)); assert(noDi.ok);
   expect(noDi.xml).not.toContain("bpmndi");
   refused(api.exchangeBpmnSheet(bytes(DI_MINIMAL_XML), { get maxRows(): never { throw new Error("boom"); } } as never), "internal-error");
+});
+
+it("collapses a forged non-member refusal reason and refuses a multi-bundle spelling mismatch", () => {
+  const imp = importBpmnSheet(bytes(DI_TWO_DIAGRAMS_XML), { crypto }); assert(imp.ok);
+  const tabs = splitTabs(imp.rows);
+  const lift = vi.spyOn(sheetExportV2, "importSheetTabsV2");
+  lift.mockReturnValueOnce(new SheetV2Refusal("bogus-reason" as never, "Sem"));
+  refused(exportBpmnSheet(tabs, { crypto }), "invalid-sheet-import-v2");
+  lift.mockReturnValueOnce(new SheetV2Refusal("dangling-link", "Sem"));
+  refused(exportBpmnSheet(tabs, { crypto }), "dangling-link");
+  const { views, ...base } = imp.bundle, [a, b] = Object.keys(views);
+  assert(a !== undefined && b !== undefined);
+  const part = (viewId: string, spelling: string) => ({ ...base, meta: { ...base.meta, spelling }, views: { [viewId]: views[viewId]! } });
+  lift.mockReturnValueOnce({ ok: true, bundles: [part(a, base.meta.spelling), part(b, base.meta.spelling)] });
+  const merged = exchangeBpmnSheet(tabs, { crypto }); assert(merged.ok);
+  lift.mockReturnValueOnce({ ok: true, bundles: [part(a, base.meta.spelling), part(b, `${base.meta.spelling}-x`)] });
+  refused(exportBpmnSheet(tabs, { crypto }), "invalid-sheet-import-v2");
 });
