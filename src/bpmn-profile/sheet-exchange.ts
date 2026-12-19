@@ -61,7 +61,7 @@ function liftTabs(tabs: readonly SheetTab[], crypto: SheetCryptoPort): { readonl
   if (tabs.length === 0) return fail("invalid-sheet-import-v2");
   const lifted = importSheetTabsV2(tabs, crypto);
   if (lifted instanceof LinkedRefusal) {
-    return fail(lifted instanceof SheetV2Refusal || lifted instanceof DiPaintRefusal ? lifted.reason : undefined);
+    return lifted instanceof DiPaintRefusal ? fail(lifted.reason, lifted) : fail(lifted instanceof SheetV2Refusal ? lifted.reason : undefined);
   }
   const { bundles } = lifted;
   if (bundles.length === 0) return fail("invalid-sheet-import-v2");

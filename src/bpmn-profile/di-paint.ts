@@ -4,11 +4,20 @@ import { LinkedRefusal } from "../retrieval/linked/refusal.js"; import type { Vi
 import { comparisonProfile, deriveComparisonDocument, indexSemanticTree, reconstructSemanticTree, type SemanticIndex } from "../sheet-ontology/bpmn-comparison/index.js";
 import type { SheetImportV2Tab } from "../sheet-ontology/sheet-import-v2.js"; import { validateBpmnTree } from "./tree-normal-form.js";
 import type { LayoutGuardianRefusal } from "../sheet-ontology/layout-guardian.js"; import { localIdOf } from "../sheet-ontology/bpmn-comparison/record-keys.js";
-import { readDiEdges, type DiEdgeRefusal, type EdgeView } from "./di-edges.js"; import { isExpandable } from "./di-shapes.js";
+import { readDiEdges, type DiEdgeRefusal, type EdgeView } from "./di-edges.js"; import { isExpandable, locate, type DiAt } from "./di-shapes.js";
 type Source = { tab: SheetImportV2Tab; document: NativeSemanticDocument; views: readonly ViewScope[] };
 export class DiPaintRefusal extends LinkedRefusal {
-  readonly ok = false; declare readonly code: "invalid_input";
-  constructor(readonly reason: DiEdgeRefusal["reason"] | LayoutGuardianRefusal | "invalid-model" | "invalid-binding" | "layout-conflict", readonly tab: string, readonly subjectRef: string, readonly row: number) { super("invalid_input"); } }
+  readonly ok = false; declare readonly code: "invalid_input"; declare readonly path?: string;
+  /** X2: a DI value refusal names the occurrence row (`subjectRef` = its key, `row`) or view header that carries the faulty value, with the
+   *  validator's `message` and a `path` `$.tabs["<tab>"].rows["<key>"]`, then `.label` or `.plane` as in the XML reader's paths. */
+  constructor(readonly reason: DiEdgeRefusal["reason"] | LayoutGuardianRefusal | "invalid-model" | "invalid-binding" | "layout-conflict", readonly tab: string, readonly subjectRef: string, readonly row: number, path?: string, message?: string) {
+    super("invalid_input"); if (path !== undefined) (this as { path?: string }).path = path; locate(this, undefined, message); } }
+/** Resolves a DI locator against the tab rows its input came from: a shape or edge index is its occ/rocc row, anything else the view header. */
+function atRow(at: DiAt | undefined, tab: string, scopes: readonly ViewScope[]): { subject: string; row: number; path?: string } | undefined {
+  const scope = at && scopes[at[0]]; if (!scope) return;
+  const [, part, k, sub] = at!, slice = part === "shape" ? scope.buckets.occ[k!] : part === "edge" ? scope.buckets.rocc[k!] : undefined, { key, row } = slice?.row ?? scope.header;
+  return { subject: slice ? key : scope.viewId, row, path: `$.tabs[${JSON.stringify(tab)}].rows[${JSON.stringify(key)}]${slice ? (sub ? ".label" : "") : part ? ".plane" : ""}` };
+}
 function paint(view: EdgeView, scope: ViewScope, model: SemanticIndex) {
   const members = new Map([...view.shapes, ...view.edges].map(m => [m.bpmnDi.id, m] as const));
   const draws = view.bpmnDi.elementOrder.map(id => {
@@ -47,7 +56,8 @@ export function readDiPaint(sources: readonly Source[]): { ok: true; planes: Map
     for (const [id, { owner, document, scopes, input }] of groups) { tab = owner; subject = scopes.at(-1)!.viewId; row = scopes.at(-1)!.header.row;
       const tree = reconstructSemanticTree(document), model = indexSemanticTree(tree);
       if (!validateBpmnTree(tree).valid || canonicalBytes(deriveComparisonDocument(model, id)) !== canonicalBytes(document)) return fail("invalid-model");
-      const result = readDiEdges(model, input); if (!result.ok) return fail(result.reason);
+      const result = readDiEdges(model, input), there = !result.ok && atRow(result.at, tab, scopes);
+      if (!result.ok) return new DiPaintRefusal(result.reason, tab, there ? there.subject : subject, there ? there.row : row, there ? there.path : undefined, result.message === result.code ? undefined : result.message);
       result.views.forEach((view, i) => planes.set(scopes[i]!, paint(view, scopes[i]!, model))); }
     return { ok: true, planes };
   } catch { return fail("internal-error"); }

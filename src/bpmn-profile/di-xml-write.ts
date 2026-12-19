@@ -96,6 +96,7 @@ export function writeBpmnDiSheet(tab: SheetTab, options: SemanticSheetOptions): 
     const lifted = importSheetTabsV2([tab], crypto);
     if (!(lifted instanceof LinkedRefusal)) return writeBpmnDiXml(lifted.bundles[0]!, { ...options, crypto });
     const reason = lifted instanceof SheetV2Refusal || lifted instanceof DiPaintRefusal ? lifted.reason : undefined;
-    return new DiWriteRefusal(typeof reason === "string" ? reason : "invalid-sheet-import-v2");
+    const detail = lifted instanceof DiPaintRefusal ? { path: lifted.path, message: lifted.message === lifted.code ? undefined : lifted.message } : {};
+    return new DiWriteRefusal(typeof reason === "string" ? reason : "invalid-sheet-import-v2", detail);
   } catch { return new DiWriteRefusal("internal-error"); }
 }
