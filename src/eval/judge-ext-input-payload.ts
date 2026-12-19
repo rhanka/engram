@@ -1,7 +1,7 @@
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import * as P from "./judge-ext-payload-types.js";
 import { isTxLocusId, type ExtUnitKind, type FieldValue } from "./judge-ext-types.js";
-import { isTrimmed } from "./judge-text.js";
+import { isNonBlank, isTrimmed, isWellFormed } from "./judge-text.js";
 export const EXT_INPUT_REFUSAL_CODES = ["INVALID_EXT_INPUT_BYTES", "INVALID_EXT_INPUT_SCHEMA", "INVALID_EXT_INPUT_DIGEST",
   "INVALID_EXT_INPUT_UNIT", "INVALID_EXT_INPUT_EVIDENCE", "INVALID_EXT_INPUT_ORDER", "INVALID_EXT_INPUT_TOKEN", "INVALID_EXT_INPUT_MANIFEST"] as const;
 export type ExtInputRefusalCode = (typeof EXT_INPUT_REFUSAL_CODES)[number];
@@ -29,7 +29,7 @@ export function closedArray(v: unknown, what: string): readonly unknown[] {
 function checkSpan<K extends "quote" | "text">(v: unknown, key: K, what: string,
   ex?: P.SourceExcerpt): { readonly start: number; readonly end: number } & Record<K, string> {
   const r = closedRecord(v, ["start", "end", key], [], what), s = r.start, e = r.end, t = r[key];
-  need(isNat(s) && isNat(e) && s < e && typeof t === "string" && t.length === e - s, "INVALID_EXT_INPUT_EVIDENCE", `${what} span invalid`);
+  need(isNat(s) && isNat(e) && s < e && isWellFormed(t) && t.length === e - s, "INVALID_EXT_INPUT_EVIDENCE", `${what} span invalid`);
   if (ex) need(ex.start <= s && e <= ex.end && ex.text.slice(s - ex.start, e - ex.start) === t, "INVALID_EXT_INPUT_EVIDENCE", `${what} outside excerpt`);
   return Object.freeze({ start: s, end: e, [key]: t } as { readonly start: number; readonly end: number } & Record<K, string>);
 }
@@ -71,7 +71,7 @@ export function validatePayload(kind: ExtUnitKind, raw: unknown, opts: CheckOpts
   }
   const extra = kind === "class" ? ["item"] : kind === "event-pair" ? ["itemX", "itemY"] : ["fieldPath", "valueX", "valueY", "tx_locus_ids", "quotes"];
   const r = closedRecord(raw, ["kind", "sourceExcerpt", "cardExcerpt", ...extra], [], "payload");
-  need(r.kind === kind && typeof r.cardExcerpt === "string" && r.cardExcerpt.trim().length > 0, "INVALID_EXT_INPUT_UNIT", "payload header");
+  need(r.kind === kind && isNonBlank(r.cardExcerpt), "INVALID_EXT_INPUT_UNIT", "payload header");
   const ex = checkSpan(r.sourceExcerpt, "text", "sourceExcerpt");
   if (kind === "class") return Object.freeze({ kind, item: checkEvent(r.item, ex, "item", opts), sourceExcerpt: ex, cardExcerpt: r.cardExcerpt });
   if (kind === "event-pair") {

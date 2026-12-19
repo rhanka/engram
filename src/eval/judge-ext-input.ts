@@ -3,6 +3,7 @@ import { EXT_PAYLOAD_KINDS, type ExtJudgePayload } from "./judge-ext-payload-typ
 import type { ExtUnitKind } from "./judge-ext-types.js";
 import { EXT_INPUT_REFUSAL_CODES, RefusalError, closedArray, closedRecord, need, validatePayload,
   type CheckOpts, type ExtInputRefusalCode } from "./judge-ext-input-payload.js";
+import { isWellFormed } from "./judge-text.js";
 
 export { EXT_INPUT_REFUSAL_CODES, type ExtInputRefusalCode };
 export const EXT_INPUT_SCHEMA = "engram.eval.ext-input/v0";
@@ -62,6 +63,7 @@ function verifySource(unit: ExtInputUnit, resolve: (sha: ExtDigest) => string | 
   let src: unknown;
   try { src = resolve(unit.sourceSha256); } catch { throw new RefusalError("INVALID_EXT_INPUT_EVIDENCE", "source resolver threw"); }
   need(typeof src === "string", "INVALID_EXT_INPUT_EVIDENCE", "source not found");
+  need(isWellFormed(src), "INVALID_EXT_INPUT_EVIDENCE", "source is not well-formed UTF-16");
   need(sha256Hex(src) === unit.sourceSha256, "INVALID_EXT_INPUT_EVIDENCE", "source digest mismatch");
   const ex = unit.payload.kind === "absence" ? unit.payload.checkedRegion : unit.payload.sourceExcerpt;
   need(ex.end <= src.length && src.slice(ex.start, ex.end) === ex.text, "INVALID_EXT_INPUT_EVIDENCE", "source slice mismatch");

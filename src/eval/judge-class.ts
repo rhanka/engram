@@ -79,15 +79,20 @@ function classRegistry(raw: unknown, sourceSha256: Digest, cardDigest: Digest): 
   return byUnit;
 }
 
+// A trimmed but ill-formed eventType/mentionRole names no registered entry: keep it a registered-input mismatch (as
+// before §1.3 moved into the shared validator) by validating a stand-in name and checking the given name below.
+const illName = (v: unknown): boolean => typeof v === "string" && v.trim().length > 0 && v === v.trim() && !isWellFormed(v);
 function classUnit(unitId: string, item: unknown, sourceExcerpt: unknown, ctx: Ctx): ClassUnit {
-  const probe = { kind: "class", item, sourceExcerpt, cardExcerpt: "registered card excerpt attached below" };
-  const checked = closed(() => validatePayload("class", probe, NO_TOKENS), "INVALID_JUDGE_EXT_UNIT", "item or excerpt is not closed", unitId);
-  const { item: event, sourceExcerpt: excerpt } = checked as ClassPayload;
+  const X = "INVALID_JUDGE_EXT_UNIT", what = "item or excerpt is not closed";
+  const i = closed(() => closedRecord(item, ["tx_locus_id", "eventType", "mentionRole", "entity", "anchors", "evidence"], [], "item"), X, what, unitId);
+  const probe = { kind: "class", sourceExcerpt, cardExcerpt: "registered card excerpt attached below", item: { ...i,
+    ...(illName(i.eventType) ? { eventType: "_" } : {}), ...(illName(i.mentionRole) ? { mentionRole: "_" } : {}) } };
+  const { item: event, sourceExcerpt: excerpt } = closed(() => validatePayload("class", probe, NO_TOKENS), X, what, unitId) as ClassPayload;
   const M = "JUDGE_EXT_REGISTERED_INPUT_MISMATCH";
   must(ctx.source.slice(excerpt.start, excerpt.end) === excerpt.text, M, "source excerpt differs from the frozen source", unitId);
-  const classExcerpt = ctx.excerpts.get(event.eventType);
+  const classExcerpt = ctx.excerpts.get(i.eventType as string);
   must(classExcerpt !== undefined, M, "eventType is not a registered card class", unitId);
-  must(ctx.roles.has(event.mentionRole), M, "mentionRole is not a registered mention role", unitId);
+  must(ctx.roles.has(i.mentionRole as string), M, "mentionRole is not a registered mention role", unitId);
   const cardExcerpt = canonicalBytes({ classExcerpt, domainEligibilityDigest: ctx.domainEligibilityDigest });
   const payload: ClassPayload = Object.freeze({ kind: "class", item: event, sourceExcerpt: excerpt, cardExcerpt });
   // JCS refuses lone surrogates in item/excerpt strings by throwing; keep that a closed unit refusal bound to unitId.
