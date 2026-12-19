@@ -35,7 +35,7 @@ it("requires closed finite boxes and positive dimensions, including labels", () 
     bad("invalid-bounds", [view([{ ...shape(), box: { ...box, ...patch } as typeof box }])]);
   bad("invalid-bounds", [view([shape("S", "Lane", { label: {} })])]); });
 it("rejects extra fields, malformed containers, bad order and throwing access", () => {
-  const v = view(); for (const change of [{ resolution: 1 }, { elementOrder: [] }, { elementOrder: ["T"] }, { elementOrder: ["S", "S"] }, { elementOrder: "S" }])
+  const v = view(); for (const change of [{ zoom: 1 }, { elementOrder: [] }, { elementOrder: ["T"] }, { elementOrder: ["S", "S"] }, { elementOrder: "S" }])
     bad("invalid-plane", [{ ...v, bpmnDi: { ...v.bpmnDi, ...change } }]);
   bad("invalid-plane", [{ ...v, shapes: [shape(), shape("T", "Sub")], bpmnDi: { ...v.bpmnDi, elementOrder: ["S", "S"] } }]);
   for (const patch of [{ isMessageVisible: true }, { label: null }, { label: [] }, { label: true }, { label: { ...label, text: "" } }]) bad("invalid-shape", [view([shape("S", "Lane", patch)])]);

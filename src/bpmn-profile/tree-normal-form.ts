@@ -42,8 +42,9 @@ export function validateTreeNormalForm(
         emit("N-1", `${path}.${d.name}`, `default not explicit on ${d.declaringType}.${d.name}`);
       }
     }
+    // tBaseElement@id is optional; a Documentation alone may omit it (M-A4 keys it by parent and position).
     if (info.idSlot) {
-      if (!Object.hasOwn(node, info.idSlot.name) || node[info.idSlot.name] === undefined) {
+      if ((!Object.hasOwn(node, info.idSlot.name) || node[info.idSlot.name] === undefined) && info.name !== "Documentation") {
         emit("N-2", `${path}.${info.idSlot.name}`, "id-bearing element requires an id");
       }
     } else if (Object.hasOwn(node, "id")) {
