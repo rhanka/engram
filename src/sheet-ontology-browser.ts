@@ -65,7 +65,7 @@ export interface SheetOntologyBrowser {
   buildNativeMetamodelRows(options?: ExportMetamodelOptions): ExportMetamodelResult;
   importSemanticSheet(bytes: Uint8Array, options?: BrowserSemanticSheetOptions): ReturnType<typeof importSemanticSheet>;
   exportSemanticSheet(document: NativeSemanticDocument, options?: BrowserSemanticSheetOptions): ReturnType<typeof exportSemanticSheet>;
-  projectBpmnXml(bytes: Uint8Array): ReturnType<typeof projectBpmnXml>;
+  projectBpmnXml(bytes: Uint8Array, options?: Pick<BrowserBpmnExchangeOptions, "completeDefaults">): ReturnType<typeof projectBpmnXml>;
   importBpmnSheet(bytes: Uint8Array, options?: BrowserBpmnExchangeOptions): ReturnType<typeof importBpmnSheet>;
   exportBpmnSheet(input: BpmnSheetExportInput, options?: BrowserBpmnExchangeOptions): ReturnType<typeof exportBpmnSheet>;
   exchangeBpmnSheet(input: Uint8Array | BpmnSheetExportInput, options?: BrowserBpmnExchangeOptions): ReturnType<typeof exchangeBpmnSheet>;
@@ -137,7 +137,7 @@ export function createSheetOntologyBrowser(crypto: SheetCryptoPort): SheetOntolo
     importSemanticSheet: (bytes: Uint8Array, options?: BrowserSemanticSheetOptions) => semantic(() => importSemanticSheet(bytes, { ...options, crypto: port })),
     exportSemanticSheet: (document: NativeSemanticDocument, options?: BrowserSemanticSheetOptions) =>
       semantic(() => exportSemanticSheet(document, { ...options, crypto: port })),
-    projectBpmnXml: (bytes: Uint8Array) => projectBpmnXml(bytes),
+    projectBpmnXml: (bytes: Uint8Array, options?: Pick<BrowserBpmnExchangeOptions, "completeDefaults">) => projectBpmnXml(bytes, options),
     importBpmnSheet: (bytes: Uint8Array, options?: BrowserBpmnExchangeOptions) => exchange(() => importBpmnSheet(bytes, { ...options, crypto: port })),
     exportBpmnSheet: (input: BpmnSheetExportInput, options?: BrowserBpmnExchangeOptions) => exchange(() => exportBpmnSheet(input, { ...options, crypto: port })),
     exchangeBpmnSheet: (input: Uint8Array | BpmnSheetExportInput, options?: BrowserBpmnExchangeOptions) => exchange(() => exchangeBpmnSheet(input, { ...options, crypto: port })),
