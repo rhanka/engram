@@ -5,6 +5,7 @@
 // required and non-empty iff ENDPOINT_UNRESOLVED, fieldPath present on field-value rows. It never throws.
 import { isDigest } from "../ontology-guardian/types.js";
 import { isTxLocusId, type Digest, type FieldPath, type Pair, type TxLocusId } from "./judge-ext-types.js";
+import { isTrimmed } from "./judge-text.js";
 
 export const DETERMINISTIC_UNRESOLVED_SCHEMA = "engram.eval.deterministic-unresolved/v1" as const;
 export type DeterministicUnresolvedSchema = typeof DETERMINISTIC_UNRESOLVED_SCHEMA;
@@ -75,7 +76,7 @@ const isPlainRow = (value: unknown): value is Record<string, unknown> => typeof 
   !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 const isKind = (value: unknown): value is DeterministicUnresolvedKind =>
   value === "class" || value === "event-pair" || value === "field-value";
-const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.trim() === value;
+const isText = isTrimmed; // §1.3: unit ids, endpoint ids and field paths are well-formed trimmed text
 const isDataMember = (row: Record<string, unknown>, key: string | symbol): boolean => {
   const descriptor = Object.getOwnPropertyDescriptor(row, key);
   return descriptor !== undefined && "value" in descriptor && descriptor.enumerable === true;
