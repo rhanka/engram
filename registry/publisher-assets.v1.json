@@ -36,7 +36,7 @@
       "role": "provider",
       "path": "dist/mcp-memory.js",
       "mediaType": "application/javascript",
-      "sha256": "0ade9256cc8303d928dc899e2772c60d6b5047664f87a04b3eb905360dd50d5d"
+      "sha256": "2681bfb30951f040d54a91f7a8d81d315a3f24ebd4468fef7f78d500efb32a18"
     },
     {
       "role": "validator",
@@ -147,7 +147,7 @@
       "sha256": "db682617520ebe117128ed2d64587f2a393ccc1e73dd360cbf8bb3a6bb382c3d"
     }
   ],
-  "entryJcsSha256": "391c2b6e061fd6f449573c32a1bcbee55e3674b8172cd515867dd50508e39d73",
+  "entryJcsSha256": "d6c94acc314ee95016b2996411b4f827e877512b752ec0fa4a32289553b17e5d",
   "tarballSha256": "0000000000000000000000000000000000000000000000000000000000000000",
   "tarballIntegrity": "pending-pack-refresh",
   "baseManifestSha256": "a0c484fecac059254a33f92c966070d85f690a4835e97cac814510c6124d542b",
