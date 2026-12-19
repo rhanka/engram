@@ -42,6 +42,7 @@ export { METAMODELS_TAB, INDEX_FORMAT, isDiagramTab } from "./sheet-ontology/wor
 export { importSharedSemanticTab, flattenSharedSemanticTab } from "./sheet-ontology/shared-semantics.js";
 export type { SheetCryptoPort, SheetTab, PortableDiagramBundle, MetamodelResolver, NativeProfilePin, SheetDiagnostic } from "./sheet-ontology/types.js";
 export { SemanticSheetRefusal } from "./bpmn-profile/semantic-sheet.js";
+export type { SemanticSheetRefusalDetail } from "./bpmn-profile/semantic-sheet.js";
 export { LinkedRefusal } from "./retrieval/linked/refusal.js";
 /** The BPMN semantic-sheet options a browser caller may set: the bound port replaces any `crypto`. */
 export type BrowserSemanticSheetOptions = Omit<SemanticSheetOptions, "crypto">;
@@ -94,9 +95,13 @@ export function requireSheetCryptoPort(crypto: SheetCryptoPort): SheetCryptoPort
   return crypto;
 }
 
-/** Review r1 MAJOR-1: spreading caller options runs their getters and Proxy traps, so it happens inside a catch. */
+/**
+ * Review r1 MAJOR-1: spreading caller options runs their getters and Proxy traps, so it happens inside a catch.
+ * X1: refusals pass through with their `path`, `message` and `rule`; the guard adds a fixed message and never
+ * reads the thrown value, so no caller stack or text crosses the boundary.
+ */
 function semantic<T>(run: () => T): T | SemanticSheetRefusal {
-  try { return run(); } catch { return new SemanticSheetRefusal("internal-error"); }
+  try { return run(); } catch { return new SemanticSheetRefusal("internal-error", { message: "unexpected failure while reading the BPMN semantic sheet options" }); }
 }
 
 /** Browser entry: one required host port, everything the sheet codec hashes goes through it. */
