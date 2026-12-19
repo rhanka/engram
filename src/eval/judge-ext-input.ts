@@ -50,7 +50,7 @@ function uniqueDigests(raw: unknown, what: string): { readonly list: readonly st
   return { list: Object.freeze(list), set };
 }
 function parseManifest(raw: string): { readonly manifest: ExtInputManifest; readonly unitSet: ReadonlySet<string> } {
-  need(typeof raw === "string", "INVALID_EXT_INPUT_SCHEMA", "manifest must be text");
+  need(isWellFormed(raw), "INVALID_EXT_INPUT_SCHEMA", "manifest must be well-formed text"); // §1.3 before LF framing
   need(raw.endsWith("\n") && !raw.endsWith("\n\n"), "INVALID_EXT_INPUT_SCHEMA", "manifest needs exactly one LF");
   const parsed = canonicalLine(raw.slice(0, -1), "manifest", "INVALID_EXT_INPUT_SCHEMA");
   const m = closedRecord(parsed, ["schema", "cardDigest", "units", "diagnosticOnly"], [], "manifest");
@@ -87,12 +87,13 @@ export function readExtInput(jsonl: string, manifest: string, options: ReadExtIn
     const { manifest: man, unitSet } = parseManifest(manifest);
     need(typeof jsonl === "string" && !jsonl.startsWith("\uFEFF"), "INVALID_EXT_INPUT_BYTES", "invalid jsonl input");
     need(jsonl === "" || jsonl.endsWith("\n"), "INVALID_EXT_INPUT_BYTES", "missing terminating LF");
-    const lines = jsonl === "" ? [] : jsonl.slice(0, -1).split("\n");
+    const lines = jsonl.split("\n"); // LF framing splits between code units only; each line is guarded before any read
+    lines.pop();
     const units: ExtInputUnit[] = [], refusals: ExtInputRefusal[] = [], seen = new Set<string>();
     for (let idx = 0; idx < lines.length; idx++) {
       const line = lines[idx]!;
       try {
-        need(!line.endsWith("\r") && line.trim().length > 0, "INVALID_EXT_INPUT_BYTES", "invalid line terminator or blank");
+        need(isWellFormed(line) && !line.endsWith("\r") && line.trim().length > 0, "INVALID_EXT_INPUT_BYTES", "invalid line terminator or blank");
         const env = closedRecord(canonicalLine(line, "line", "INVALID_EXT_INPUT_BYTES"), ENV_KEYS, [], "envelope");
         need(env.schema === EXT_INPUT_SCHEMA, "INVALID_EXT_INPUT_SCHEMA", "invalid envelope schema");
         need(isExtDigest(env.unitId) && isExtDigest(env.sourceSha256) && isExtDigest(env.cardDigest), "INVALID_EXT_INPUT_DIGEST", "invalid digest");

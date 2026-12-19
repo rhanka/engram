@@ -1,5 +1,6 @@
 import { canonicalBytes, sha256Hex } from "../src/ontology-guardian/canonical.js";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { isWellFormed } from "../src/eval/judge-text.js";
 import { EXT_INPUT_MANIFEST_SCHEMA, EXT_INPUT_REFUSAL_CODES, EXT_INPUT_SCHEMA, readExtInput } from "../src/eval/judge-ext-input.js";
 import type { ExtDigest, ExtInputRefusal, ExtInputResult, ExtInputUnit, ReadExtInputOptions } from "../src/eval/judge-ext-input.js";
 import { RefusalError, validatePayload } from "../src/eval/judge-ext-input-payload.js";
@@ -66,6 +67,18 @@ describe("judge-ext-input (ext-input/v0)", () => {
     const bad = `${SRC}\ud800`;
     expect(readExtInput(wrap(U1, "class", P_CLS, CARD, sha256Hex(bad)), MAN, O({ resolveSource: () => bad })))
       .toMatchObject({ ok: false, refusals: [{ line: 1, code: E }] });
+  });
+  it("checks manifest and JSONL text before LF framing slices it, keeping the existing codes (#1021 r3)", () => {
+    const probe = (jsonl: string, manifest: string) => {
+      const slice = vi.spyOn(String.prototype, "slice");
+      try {
+        const res = readExtInput(jsonl, manifest, OPTS);
+        return { res, illFormedSlices: slice.mock.contexts.filter((t) => !isWellFormed(String(t))).length };
+      } finally { slice.mockRestore(); }
+    };
+    const badMan = MAN.replace(EXT_INPUT_MANIFEST_SCHEMA, `${EXT_INPUT_MANIFEST_SCHEMA}\ud800`);
+    expect(probe(VALID_JSONL, badMan)).toMatchObject({ res: { ok: false, refusals: [{ line: 0, code: S }] }, illFormedSlices: 0 });
+    expect(probe(`\ud800${VALID_JSONL}`, MAN)).toMatchObject({ res: { ok: false, refusals: [{ line: 1, code: B }] }, illFormedSlices: 0 });
   });
   it("keeps the ext-input type invariants", () => {
     type Read = { readonly ok: true; readonly units: readonly ExtInputUnit[]; readonly diagnosticOnly: readonly ExtDigest[] };
