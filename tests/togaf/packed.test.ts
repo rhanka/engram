@@ -19,7 +19,7 @@ const profilePin = { id: "togaf", version: "0.1.0", contentDigest: pins.nativeDi
 const dir = "profiles/togaf/0.1.0/", path = dir + "manifest.json", registry = "registry/entries.v1.json";
 const trust = { model: pins, snapshot: { ...pins } }, bad = "0".repeat(64);
 const draft = { admitted: false, code: "missing-receipt",
-  reason: "required receipt family-corpus from @sentropic/engram@0.33.0 missing: no candidate" };
+  reason: "required receipt family-corpus from @sentropic/engram@0.34.0 missing: no candidate" };
 const sha = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
 const packIssue = { diagnostics: [{ code: "togaf-pack-invalid", severity: "error", path: "pack", subjectRef: "pack[0]" }] };
 function refused(call: () => unknown, type: typeof TogafRefusal | typeof import("../../src/togaf/release.js").TogafIndexRefusal, details: object) {
