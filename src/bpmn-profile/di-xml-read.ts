@@ -112,8 +112,9 @@ function readDiagram(el: XmlElement, path: string, model: SemanticIndex, points:
 /** The `$.diagrams…` path a located DI refusal names, through the plane-child paths the reader recorded. */
 function pathOf(at: DiAt | undefined, paths: readonly Paths[]): string | undefined {
   if (at === undefined) return undefined;
-  const [v, part, k] = at, base = `$.diagrams[${v}]`;
-  return part === undefined ? base : part === "plane" ? `${base}.plane` : paths[v]?.[part === "shape" ? "shapes" : "edges"][k ?? -1] ?? base;
+  const [v, part, k, sub] = at, base = `$.diagrams[${v}]`;
+  const element = part === "child" ? `${base}.plane.planeElement[${k}]` : part === "shape" || part === "edge" ? paths[v]?.[`${part}s`][k ?? -1] : undefined;
+  return part === undefined ? base : part === "plane" ? `${base}.plane` : element === undefined ? base : sub ? `${element}.label` : element;
 }
 
 /** Reads BPMN 2.0 XML with optional BPMNDI planes into the normalized semantic tree and validated E2 views. */

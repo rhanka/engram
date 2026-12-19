@@ -7,8 +7,9 @@ export interface DiLabel { id?: string; bounds: Box } export interface DiShape {
 /** `name`, `documentation` and `resolution` are the optional di:Diagram attributes of the plane's BPMNDiagram. */
 export interface DiPlane { planeId: string; planeElement: string; elementOrder: string[]; name?: string; documentation?: string; resolution?: number }
 export const PLANE_KEYS = ["planeId", "planeElement", "elementOrder", "name", "documentation", "resolution"] as const;
-/** X2: where a DI refusal points — the input view, then its plane or the index of one of its shapes or edges. */
-export type DiAt = readonly [view: number, part?: "plane" | "shape" | "edge", index?: number];
+/** X2: where a DI refusal points — the input view, then its plane, the index of one of its shapes or edges, or a position
+ *  in its element order (`child`); `label` narrows to that element's label. */
+export type DiAt = readonly [view: number, part?: "plane" | "shape" | "edge" | "child", index?: number, sub?: "label"];
 export interface BoundShape { entity: string; box: Box; bpmnDi: DiShape }
 export interface ShapeView { viewId: string; layoutMode: "manual"; bpmnDi: DiPlane; shapes: BoundShape[] }
 type Reason = "invalid-view" | "invalid-plane" | "invalid-id" | "invalid-member" | "invalid-flag" | "invalid-bounds" | "invalid-shape" | "internal-error";
@@ -63,9 +64,10 @@ export function readDiShapes(model: SemanticIndex, input: unknown): { ok: true; 
         const node = records.get(row.entity), box = bounds(row.box);
         if (node?.kind !== "entity" || !scope.has(node.ownerRoot) || drawn.has(node.recordId)) return no("invalid-member", "a shape draws one entity of its plane once");
         if (!claim(di.id)) return no("invalid-id", "the shape id is not a free BPMN id"); if (!box) return no("invalid-bounds", "shape bounds are finite with a positive size");
-        if ("isHorizontal" in di && (typeof di.isHorizontal !== "boolean" || !["Participant", "Lane"].includes(node.localType))) return no("invalid-flag", `isHorizontal does not apply to ${node.localType}`);
-        if ("isExpanded" in di && (typeof di.isExpanded !== "boolean" || !isExpandable(model, node.localType))) return no("invalid-flag", `isExpanded does not apply to ${node.localType}`);
-        if ("isMarkerVisible" in di && (typeof di.isMarkerVisible !== "boolean" || node.localType !== "ExclusiveGateway")) return no("invalid-flag", `isMarkerVisible does not apply to ${node.localType}`);
+        const flag = (name: string, applies: boolean) => !(name in di) ? undefined : typeof di[name] !== "boolean" ? no("invalid-flag", `${name} is not a boolean`)
+          : applies ? undefined : no("invalid-flag", `${name} does not apply to ${node.localType}`);
+        const badFlag = flag("isHorizontal", ["Participant", "Lane"].includes(node.localType)) ?? flag("isExpanded", isExpandable(model, node.localType)) ?? flag("isMarkerVisible", node.localType === "ExclusiveGateway");
+        if (badFlag) return badFlag;
         if ("label" in di) {
           const label = closed(di.label, "id", "bounds"); if (!label) return no("invalid-shape", "a label carries id and bounds only");
           if ("id" in label && !claim(label.id)) return no("invalid-id", "the label id is not a free BPMN id");
