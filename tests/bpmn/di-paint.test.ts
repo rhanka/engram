@@ -43,7 +43,7 @@ it("requires a closed plane and manual members, with document-wide DI ids", () =
   for (const [reason, at, key] of [["invalid-shape", 1, "occ:1:D:o"], ["invalid-edge", 2, "rocc:1:D:r"]] as const) // X2: the occurrence row is named
     expect(liftSheetImportV2([patch(at, { bpmnDi: null })], { crypto })).toMatchObject({ reason, tab: "A", subjectRef: key, row: 2, path: `$.tabs["A"].rows["${key}"]` }); bad("invalid-plane", patch(0, { presentation: { ...presentation, bpmnDi: { ...bpmnDi, extra: 0 } } }));
   bad("invalid-plane", { ...tab, rows: [row("view:D", { presentation: { ...presentation, bpmnDi: null } })] }); const twin = { ...tab, ...{ sourceTab: "A" }, tab: "B", rows: rows.map(r => ({ ...r, key: r.key.replace(":D", ":F") })) };
-  expect(liftSheetImportV2([tab, twin], { crypto })).toMatchObject({ reason: "invalid-id", tab: "B", subjectRef: "rocc:1:F:r", row: 2, path: '$.tabs["B"].rows["rocc:1:F:r"]' }); });
+  expect(liftSheetImportV2([tab, twin], { crypto })).toMatchObject({ reason: "invalid-id", tab: "B", subjectRef: "F", row: 2, path: '$.tabs["B"].rows["view:F"].plane' }); }); // r3: the plane id P is F's first reused DI id in document order
 it("checks the pinned M-A inverse and closes hostile access", () => {
   for (const change of [{ metamodel: "x" }, { ref: "1" }, { contentDigest: "x" }]) bad("invalid-model", { ...tab, pin: { ...pin, ...change } });
   const noDefaults = structuredClone(document); Reflect.deleteProperty(noDefaults.entities["entity:Task_1"]!.attributes, "startQuantity"); bad("invalid-model", { ...tab, document: noDefaults }); bad("invalid-model", { ...tab, document: { ...document, revision: 1 } });
