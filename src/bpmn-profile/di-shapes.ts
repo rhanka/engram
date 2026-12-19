@@ -69,16 +69,16 @@ export function readDiShapes(model: SemanticIndex, input: unknown): { ok: true; 
         const badFlag = flag("isHorizontal", ["Participant", "Lane"].includes(node.localType)) ?? flag("isExpanded", isExpandable(model, node.localType)) ?? flag("isMarkerVisible", node.localType === "ExclusiveGateway");
         if (badFlag) return badFlag;
         if ("label" in di) {
-          const label = closed(di.label, "id", "bounds"); if (!label) return no("invalid-shape", "a label carries id and bounds only");
-          if ("id" in label && !claim(label.id)) return no("invalid-id", "the label id is not a free BPMN id");
-          const area = bounds(label.bounds); if (!area) return no("invalid-bounds", "label bounds are finite with a positive size");
+          const label = closed(di.label, "id", "bounds"), there = [...at, "label"] as const; if (!label) return no("invalid-shape", "a label carries id and bounds only");
+          if ("id" in label && !claim(label.id)) return new DiShapeRefusal("invalid-id", there, "the label id is not a free BPMN id");
+          const area = bounds(label.bounds); if (!area) return new DiShapeRefusal("invalid-bounds", there, "label bounds are finite with a positive size");
           di.label = { ...label, bounds: area };
         }
         drawn.add(node.recordId); shapes.set(di.id, { entity: node.recordId, box, bpmnDi: di as unknown as DiShape });
       }
       const order = [...plane.elementOrder];
       if (order.length !== shapes.size || new Set(order).size !== order.length || !order.every(id => shapes.has(id))) return new DiShapeRefusal("invalid-plane", P, "the element order lists every shape once");
-      const bpmnDi = { ...plane, planeElement: root.recordId, elementOrder: order } as DiPlane;
+      const bpmnDi = { ...plane, planeElement: root.recordId, elementOrder: order, ...("resolution" in plane ? { resolution: (plane.resolution as number) || 0 } : {}) } as DiPlane; // -0 reads as 0
       views.push({ viewId: view.viewId, layoutMode: "manual", bpmnDi, shapes: order.map(id => shapes.get(id)!) });
     }
     return { ok: true, views };

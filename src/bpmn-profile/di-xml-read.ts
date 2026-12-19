@@ -59,7 +59,7 @@ function readLabel(el: XmlElement, path: string, ownerCode: "invalid-shape" | "i
   let bounds: Record<string, number> | undefined;
   for (const c of elementsOf(el, path, ownerCode)) {
     if (!isTag(c, DC_NS, "Bounds")) foreign(el, c, path, ownerCode);
-    if (bounds !== undefined) twice(c, path);
+    if (bounds !== undefined) twice(c, `${path}.bounds`);
     bounds = readBounds(c, `${path}.bounds`);
   }
   return { ...(a.id === undefined ? {} : { id: a.id }), ...(bounds === undefined ? {} : { bounds }) };
@@ -68,8 +68,8 @@ function readShape(el: XmlElement, path: string, model: SemanticIndex) {
   const a = attrsOf(el, path, ["id", "bpmnElement", "isHorizontal", "isExpanded", "isMarkerVisible"], "invalid-shape");
   let box: Record<string, number> | undefined, label: Record<string, unknown> | undefined;
   for (const c of elementsOf(el, path, "invalid-shape")) {
-    if (isTag(c, DC_NS, "Bounds")) { if (box !== undefined) twice(c, path); box = readBounds(c, `${path}.bounds`); }
-    else if (isTag(c, BPMNDI_NS, "BPMNLabel")) { if (label !== undefined) twice(c, path); label = readLabel(c, `${path}.label`, "invalid-shape"); }
+    if (isTag(c, DC_NS, "Bounds")) { if (box !== undefined) twice(c, `${path}.bounds`); box = readBounds(c, `${path}.bounds`); }
+    else if (isTag(c, BPMNDI_NS, "BPMNLabel")) { if (label !== undefined) twice(c, `${path}.label`); label = readLabel(c, `${path}.label`, "invalid-shape"); }
     else foreign(el, c, path, "invalid-shape");
   }
   const bpmnDi: Record<string, unknown> = { id: a.id };
@@ -82,7 +82,7 @@ function readEdge(el: XmlElement, path: string, model: SemanticIndex, points: Re
   const waypoints: Record<string, number>[] = []; let label: Record<string, unknown> | undefined;
   for (const c of elementsOf(el, path, "invalid-edge")) {
     if (isTag(c, DI_NS, "waypoint")) waypoints.push(readWaypoint(c, `${path}.waypoint[${waypoints.length}]`, points));
-    else if (isTag(c, BPMNDI_NS, "BPMNLabel")) { if (label !== undefined) twice(c, path); label = readLabel(c, `${path}.label`, "invalid-edge"); }
+    else if (isTag(c, BPMNDI_NS, "BPMNLabel")) { if (label !== undefined) twice(c, `${path}.label`); label = readLabel(c, `${path}.label`, "invalid-edge"); }
     else foreign(el, c, path, "invalid-edge");
   }
   return { relation: model.byId.get(a.bpmnElement ?? "")?.recordId, waypoints, bpmnDi: { id: a.id, ...(label === undefined ? {} : { label }) } };
@@ -92,7 +92,7 @@ function readDiagram(el: XmlElement, path: string, model: SemanticIndex, points:
   const a = attrsOf(el, path, ["id", "name", "documentation", "resolution"], "invalid-view"), planePath = `${path}.plane`; let plane: XmlElement | undefined;
   for (const c of elementsOf(el, path, "invalid-view")) {
     if (!isTag(c, BPMNDI_NS, "BPMNPlane")) foreign(el, c, path, "invalid-view");
-    if (plane !== undefined) twice(c, path);
+    if (plane !== undefined) twice(c, planePath);
     plane = c;
   }
   if (plane === undefined) stop("invalid-plane", path, "BPMNDiagram holds no BPMNPlane");
