@@ -12,18 +12,23 @@ import { EXPECTED_PROMPT_1_TEXT, fixtureBytes } from './helpers/claude-code-repl
 // reference for an unauthorized external reader) and SJ:665 (SJ-5b t1–t5).
 const scope = { scope_ref: 'mem:scope', store_id: 'memory:canonical' };
 const WT = `wt:${'a'.repeat(64)}`;
-const ME = 'sess_pseudo:0001', PAST = 'sess_pseudo:0002';
+const ME = 'sess_pseudo:0001', PAST = 'sess_pseudo:0002', SIBLING = 'sess_pseudo:0003';
+// Host lifecycle: PAST has closed; ME and SIBLING (same role, same space) are active.
+const LIFECYCLE: Record<string, 'active' | 'closed'> = { [ME]: 'active', [PAST]: 'closed', [SIBLING]: 'active' };
 const sha = (text: string) => `sha256:${createHash('sha256').update(text, 'utf8').digest('hex')}`;
 const binding = (over: Record<string, unknown> = {}) => ({
   tenant_id: 'tenant:one', workspace_id: 'ws:one', derived_worktree_id: WT, session_pseudo_id: ME,
   role_ref: 'role:build', mandate_digest: sha('mandate'), reader_is_local: false, reader_content_authorized: false, ...over,
 });
-const event = (over: Partial<SessionHistoryEventV1> = {}): SessionHistoryEventV1 => ({
+type Event = Omit<SessionHistoryEventV1, 'sessionClosed'>;
+const event = (over: Partial<Event> = {}): Event => ({
   tenantId: 'tenant:one', workspaceId: 'ws:one', worktreeId: WT, sessionRef: PAST, roleRef: 'role:build',
   eventRecordId: 'event_past1', locator: 'entry:past-1', text: 'first line\nthe retry limit is five\nlast line', ...over,
 });
-function journal(events: SessionHistoryEventV1[], enabled = true): SessionHistoryJournalV1 {
-  return { version: 1, journalEnabled: vi.fn(async () => enabled), readHistory: vi.fn(async () => structuredClone(events)) };
+/** The journal reads each event's closure from the host lifecycle, never from the event. */
+function journal(events: readonly (Event | SessionHistoryEventV1)[], enabled = true): SessionHistoryJournalV1 {
+  const read = () => events.map(e => ('sessionClosed' in e ? structuredClone(e) : { ...e, sessionClosed: LIFECYCLE[e.sessionRef] === 'closed' }));
+  return { version: 1, journalEnabled: vi.fn(async () => enabled), readHistory: vi.fn(async () => read()) };
 }
 function invocation(sessionBinding?: Record<string, unknown>) {
   return {
@@ -34,18 +39,25 @@ function invocation(sessionBinding?: Record<string, unknown>) {
     deadline_at: '2026-08-16T12:35:16.789Z', ...(sessionBinding ? { session_binding: sessionBinding } : {}),
   } as any;
 }
-async function setup(history?: SessionHistoryJournalV1, seeds: string[] = []) {
+/** Every host port is traced in `trace`; `abortAt` aborts the invocation when that port resolves. */
+async function setup(history?: SessionHistoryJournalV1, seeds: string[] = [], abortAt?: string) {
   const fixture = buildMemory({ authorizationExpiresAt: '2026-08-16T12:39:56.789Z' });
   for (const text of seeds) await seedAccepted(fixture.memory, text);
-  const facets = createMemoryReadFacetsV1(fixture.dependencies, scope);
+  const facets = createMemoryReadFacetsV1(fixture.dependencies, scope), controller = new AbortController(), trace: string[] = [];
+  const port = <F extends (...args: any[]) => Promise<any>>(name: string | ((n: number) => string), fn: F, n = 0) => (async (...args: any[]) => {
+    const value = await fn(...args), label = typeof name === 'string' ? name : name(n++);
+    trace.push(label); if (label === abortAt) controller.abort(); return value;
+  }) as F;
   const pages = createMemoryReadPageStoreV1({ clock: { now: () => NOW }, ttl_ms: 60_000, max_entries: 8 });
-  const host = { clock: { now: () => NOW }, authenticate: vi.fn(async () => true), authorize: vi.fn(async () => true), authorizeContinuation: vi.fn(async () => true), pages };
-  const tools = createMemoryReadToolsV1({ facets, host, v2: history ? { history: createSessionHistorySearchV1(history) } : {} });
-  return { tools, store: fixture.store, pages };
+  const host = { clock: { now: () => NOW }, authenticate: port('authenticate', async () => true), authorize: port('authorize', async () => true), authorizeContinuation: port('authorizeContinuation', async () => true),
+    pages: { issue: port('issue', (state: any) => pages.issue(state)), load: port('load', (handle: string) => pages.load(handle)), dispose: (handle: string) => pages.dispose(handle) } };
+  const recallPort = { version: 3 as const, recall: port(n => (n % 2 ? 'final' : 'recall'), facets.recallPort.recall) };
+  const tools = createMemoryReadToolsV1({ facets: { ...facets, recallPort }, host, v2: history ? { history: { search: port('journal', createSessionHistorySearchV1(history).search) } } : {} });
+  return { tools, store: fixture.store, pages, controller, trace };
 }
 const ask = (query: string, over: Record<string, unknown> = {}) => ({ query, purpose_ref: 'purpose:l7', session_context: 'history', ...over });
 const plain = (query: string, over: Record<string, unknown> = {}) => ({ query, purpose_ref: 'purpose:l7', ...over });
-async function history(events: SessionHistoryEventV1[], query: string, sessionBinding = binding()) {
+async function history(events: readonly (Event | SessionHistoryEventV1)[], query: string, sessionBinding = binding()) {
   const result: any = await (await setup(journal(events))).tools.search(ask(query), invocation(sessionBinding));
   expect(result.ok).toBe(true);
   return result.output.value.history_matches as any[];
@@ -58,10 +70,15 @@ describe('tests/session-search-history.test.ts', () => {
       event_record_id: 'event_past1', locator: 'entry:past-1', line_start: 2, line_end: 2,
       digest: sha('the retry limit is five'), disclosure: 'text', text: 'the retry limit is five',
     }]);
+    // Control: the same line from an active sibling of the same role and space is not history.
+    expect(await history([event({ sessionRef: SIBLING, eventRecordId: 'event_sib1' })], 'retry limit', reader)).toEqual([]);
     const run = await replayClaudeCodeSession(fixtureBytes());
     const recorded = run.commits.find((c: any) => c.kind === 'event' && c.turnText) as any;
-    const roles = { [recorded.event.sessionRef]: 'role:build' };
-    const events = sessionHistoryEventsFromCommitsV1(run.commits, roles);
+    const sessions = { [recorded.event.sessionRef]: { roleRef: 'role:build', closed: true } };
+    const events = sessionHistoryEventsFromCommitsV1(run.commits, sessions);
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.every(e => e.sessionClosed)).toBe(true);
+    expect(sessionHistoryEventsFromCommitsV1(run.commits, { [recorded.event.sessionRef]: { roleRef: 'role:build', closed: false } }).some(e => e.sessionClosed)).toBe(false);
     const onRecording = await history(events, 'Passe la limite de tentatives à 5', binding({
       tenant_id: recorded.scope.tenantId, workspace_id: recorded.scope.workspaceId, derived_worktree_id: recorded.event.worktreeId,
       reader_is_local: true, reader_model_ref: 'local:model',
@@ -129,13 +146,16 @@ describe('tests/session-search-history.test.ts', () => {
     expect(Object.keys(j)).toEqual(['version', 'journalEnabled', 'readHistory']);
   });
 
-  it('t6: a cancellation during the journal read is CANCELLED, never a page', async () => {
-    const controller = new AbortController();
-    const j = journal([event({ sessionRef: ME })]);
-    j.readHistory = vi.fn(async () => { controller.abort(); return [event({ sessionRef: ME })]; });
-    const result: any = await (await setup(j)).tools.search(ask('retry limit'), invocation(binding()), { signal: controller.signal });
-    expect(j.readHistory).toHaveBeenCalledTimes(1);
-    expect(result.ok).toBe(false);
-    expect(result.error.code).toBe('CANCELLED');
+  // SJ-5b r3 note §1: after EVERY awaited host port, a cancelled invocation is CANCELLED and no later port runs. N-A: load × history
+  // (the v2 schema refuses a page handle with session_context), issue × history (no handle), journal × plain. Row journal × history is t6.
+  it.each([['load', 'plain'], ['recall', 'plain'], ['issue', 'plain'], ['final', 'plain'], ['recall', 'history'], ['journal', 'history'], ['final', 'history']])('t6: a cancellation when %s resolves, %s search, is CANCELLED and no later port runs', async (abortAt, kind) => {
+    for (const at of [undefined, abortAt]) { // undefined: the uncancelled positive control reaches the port and succeeds
+      const { tools, controller, trace } = await setup(journal([event({ sessionRef: ME })]), ['the retry limit is five', 'the retry limit is six'], at);
+      const base = plain('retry limit', { limit: 1 }), first: any = abortAt === 'load' ? await tools.search(base, invocation(binding())) : undefined;
+      const input = { ...(kind === 'history' ? ask('retry limit', { limit: 1 }) : base), ...(first ? { page_cursor: first.output.value.next_page_cursor } : {}) };
+      const result: any = await tools.search(input, invocation(binding()), { signal: controller.signal });
+      expect(trace).toContain(abortAt);
+      expect(at ? [result.error?.code, trace.at(-1)] : [result.ok]).toEqual(at ? ['CANCELLED', abortAt] : [true]);
+    }
   });
 });
