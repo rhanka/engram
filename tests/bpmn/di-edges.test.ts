@@ -43,5 +43,5 @@ it("rejects unsupported DI and malformed label bounds", () => {
   for (const patch of [{ anchors: [] }, { labels: [] }, { bpmnDi: null }]) bad("invalid-edge", [withEdge(patch)]); });
 it("closes malformed views, unsupported planes and throwing access", () => {
   for (const input of ["", [null], [{ ...view, edges: "" }], [{ ...view, layoutMode: "auto" }], [{ ...view, extra: 1 }]]) bad("invalid-view", input);
-  for (const bpmnDi of [null, { ...view.bpmnDi, elementOrder: "SET" }, { ...view.bpmnDi, resolution: 1 }]) bad("invalid-plane", [{ ...view, bpmnDi }]);
+  for (const bpmnDi of [null, { ...view.bpmnDi, elementOrder: "SET" }, { ...view.bpmnDi, zoom: 1 }]) bad("invalid-plane", [{ ...view, bpmnDi }]);
   bad("internal-error", [withEdge({ bpmnDi: { get id() { throw null; } } })]); });
