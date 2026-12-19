@@ -59,6 +59,13 @@ describe("judge-ext-input (ext-input/v0)", () => {
     expect([code("class", P_CLS), code("absence", P_ABS)]).toEqual(["ok", "ok"]);
     expect(code("class", { ...P_CLS, item: { ...EV1, mentionRole: "P\ud800" } })).toBe("INVALID_EXT_INPUT_UNIT");
     expect(code("absence", { ...P_ABS, token: "ABS_\ud800" })).toBe("INVALID_EXT_INPUT_TOKEN");
+    expect(code("class", { ...P_CLS, cardExcerpt: "Rule \ud800" })).toBe("INVALID_EXT_INPUT_UNIT");
+    expect(code("class", { ...P_CLS, sourceExcerpt: { start: 0, end: SRC.length + 1, text: `${SRC}\ud800` } })).toBe("INVALID_EXT_INPUT_EVIDENCE");
+  });
+  it("refuses a resolved source with a lone surrogate even when its digest matches", () => {
+    const bad = `${SRC}\ud800`;
+    expect(readExtInput(wrap(U1, "class", P_CLS, CARD, sha256Hex(bad)), MAN, O({ resolveSource: () => bad })))
+      .toMatchObject({ ok: false, refusals: [{ line: 1, code: E }] });
   });
   it("keeps the ext-input type invariants", () => {
     type Read = { readonly ok: true; readonly units: readonly ExtInputUnit[]; readonly diagnosticOnly: readonly ExtDigest[] };
