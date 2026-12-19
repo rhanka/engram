@@ -2,7 +2,7 @@
 import { canonicalBytes, tryCanonicalBytes } from "../ontology-guardian/canonical.js"; import { contentDiagramPreimage } from "../ontology-guardian/digests.js";
 import { checkSemanticShape } from "../ontology-guardian/diagram-document-shape.js"; import type { NativeSemanticDocument } from "../ontology-guardian/diagram-native-types.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
-import { comparisonProfile, deriveComparisonDocument, indexSemanticTree, reconstructSemanticTree } from "../sheet-ontology/bpmn-comparison/index.js";
+import { comparisonProfile, deriveComparisonDocument, reconstructSemanticTree } from "../sheet-ontology/bpmn-comparison/index.js";
 import { boundedDocumentIdOf, localIdOf } from "../sheet-ontology/bpmn-comparison/record-keys.js";
 import { exportDiagramToSheetRows } from "../sheet-ontology/diagram-export.js"; import { buildDocument } from "../sheet-ontology/diagram-import-assemble.js";
 import { checkLimits, groupRows, type Mk } from "../sheet-ontology/diagram-import-rows.js";
@@ -11,23 +11,24 @@ import { liftSheetImportV2, type SheetImportV2Bundle, type SheetImportV2Options,
 import type { ResolvedMetamodel, SheetDiagnosticCode } from "../sheet-ontology/types.js";
 import { BPMN_V2 } from "./bundle.js";
 import { BpmnLoweringError } from "./lower-tables.js"; import { lowerToSemanticXml } from "./lower.js";
-import { readBpmnXml, type BpmnXmlRefusalCode } from "./xml-read.js";
-type Reason = BpmnXmlRefusalCode | NativePinRefusalCode | SheetDiagnosticCode | SheetImportV2Refusal | "noncanonical-tree" | "noncanonical-document" | "invalid-document";
+import { DiPaintRefusal } from "./di-paint.js"; import { appendDiViewRows } from "./di-sheet-rows.js"; import { readBpmnDiXml } from "./di-xml-read.js"; import type { BpmnXmlRefusalCode } from "./xml-read.js";
+type Reason = BpmnXmlRefusalCode | DiPaintRefusal["reason"] | NativePinRefusalCode | SheetDiagnosticCode | SheetImportV2Refusal | "noncanonical-tree" | "noncanonical-document" | "invalid-document";
 export class SemanticSheetRefusal extends LinkedRefusal { readonly ok = false; constructor(readonly reason: Reason) { super("invalid_input"); } }
 export type SemanticSheetOptions = SheetImportV2Options & { readonly maxRows?: number }; type Options = SemanticSheetOptions;
 const mk: Mk = (code, subjectRef, message, path = "", row = 2) => ({ origin: "engram", severity: "error", code, nativeCode: code, subjectRef, message, path, row });
 export function importSemanticSheet(bytes: Uint8Array, options: Options): { ok: true; bundle: SheetImportV2Bundle; rows: string[][] } | SemanticSheetRefusal {
   try {
-    const parsed = readBpmnXml(bytes); if (!parsed.ok) return new SemanticSheetRefusal(parsed.code);
-    const index = indexSemanticTree(parsed.tree), documentId = boundedDocumentIdOf(index.definitions.id);
+    const parsed = readBpmnDiXml(bytes); if (!parsed.ok) return new SemanticSheetRefusal(parsed.reason);
+    const index = parsed.model, documentId = boundedDocumentIdOf(index.definitions.id);
     if (documentId === undefined) return new SemanticSheetRefusal("sheet-meta-field-invalid");
     const document = deriveComparisonDocument(index, documentId), pin = comparisonProfile(), projection = { ...BPMN_V2.declaration, profile: pin.profileId };
     const primary: ResolvedMetamodel = { ...pin, pin, projection, nativeStatus: "native-draft", sheetColumns: [], mapping: [], baseRef: null };
     const resolver = { resolve: () => null, resolveByProfileId: (id: string) => [primary].filter(p => p.profileId === id), listPins: () => [pin] };
     const encoded = exportDiagramToSheetRows({ document }, resolver); if (!encoded.ok) return new SemanticSheetRefusal(encoded.diagnostics[0]!.code);
-    const format = "engram.sheet-diagram/0.2.0", rows = encoded.rows, [limit] = checkLimits(rows.length - 1, options, mk); if (limit) return new SemanticSheetRefusal(limit.code);
+    const merged = appendDiViewRows(encoded.rows, parsed.views, document); if (!merged.ok) return new SemanticSheetRefusal(merged.reason);
+    const format = "engram.sheet-diagram/0.2.0", rows = merged.rows, [limit] = checkLimits(rows.length - 1, options, mk); if (limit) return new SemanticSheetRefusal(limit.code);
     rows[1]![2] = rows[1]![2]!.replace("engram.sheet-diagram/1", format);
-    const grouped = groupRows(rows.slice(1).map((cells, i) => ({ cells, row: i + 2 })), rows[0]!, mk);
+    const grouped = groupRows(rows.slice(1).map((cells, i) => ({ cells, row: i + 2 })), rows[0]!, mk, undefined, true);
     if (!grouped.ok) return new SemanticSheetRefusal(grouped.diagnostics[0]!.code);
     const decoded = grouped.value.rows, { metamodel, ref, contentDigest } = pin, { profileRefs, schemaVersion, revision } = document;
     const meta = { documentId, metamodel, ref, contentDigest, profileRefs, schemaVersion, revision, format: "engram.sheet-diagram/1" as const };
@@ -37,8 +38,8 @@ export function importSemanticSheet(bytes: Uint8Array, options: Options): { ok: 
     const host = options?.crypto, hash = host?.sha256Hex; let hashFailed = false;
     // P4 closes hash exceptions as digest mismatches. Preserve the distinction for D2.
     const crypto = typeof hash !== "function" ? host : { sha256Hex(text: string) { try { return hash.call(host, text); } catch { hashFailed = true; return ""; } } };
-    const lifted = liftSheetImportV2([{ tab: "BPMN", format, documentId, pin, rows: decoded, document: built.value.document }], { crypto });
-    if (!lifted.ok) return new SemanticSheetRefusal(lifted.code);
+    const lifted = liftSheetImportV2([{ tab: "BPMN", format, documentId, pin, ...(parsed.views.length ? { pins: [{ claim: { metamodel, ref } }] } : {}), rows: decoded, document: built.value.document }], { crypto });
+    if (!lifted.ok) return new SemanticSheetRefusal(hashFailed ? "internal-error" : lifted instanceof DiPaintRefusal ? lifted.reason : lifted.code);
     const verified = resolveNativeExactPin(pin, crypto, { content: canonicalBytes(contentDiagramPreimage(projection)), declaration: canonicalBytes(BPMN_V2.declaration) });
     if (!verified.ok) return new SemanticSheetRefusal(hashFailed ? "internal-error" : verified.code);
     const bundle = lifted.bundles[0]!;
