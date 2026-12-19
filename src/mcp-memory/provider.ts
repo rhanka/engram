@@ -98,12 +98,8 @@ import {
   validateMemoryHostBindingSetV1,
   type MemoryHostBindingSetV1,
 } from '../mcp/memory/topology.js';
-import {
-  createMemoryReadToolsV1,
-  type MemoryReadHostV1,
-  type MemoryReadInvocationV1,
-  type MemoryReadPageStoreV1,
-} from '../memory-tools/reads.js';
+import { createMemoryReadToolsV1, type MemoryReadHostV1, type MemoryReadInvocationV1, type MemoryReadPageStoreV1 } from '../memory-tools/reads.js';
+import { createSessionHistorySearchV1, type SessionHistoryJournalV1 } from '../memory-tools/session-history.js';
 import {
   createMemoryWriteToolsV1,
   type MemoryWriteFacetsV1,
@@ -366,6 +362,8 @@ export interface McpMemoryProviderOptions {
    * at activation, never per request.
    */
   readonly coSignatureReceipt?: unknown;
+  /** SJ-5b: the journal facet of `session_context: "history"`, used only when `v2` is bound. */
+  readonly sessionHistory?: SessionHistoryJournalV1;
   /** Host's immutable compiled plan, consumed once here, never per request. */
   readonly plan: McpMemoryDispatchPlanV1;
   /** Bound catalog source id (`mcp:engram-memory`). */
@@ -894,7 +892,8 @@ export function createEngramMemoryProviderV1(
 ): AppConnectorProviderAdapter {
   const profileMode = preflight(options);
   const { readFacets, writeFacets, readHost, writeHost, policyId, plan, sourceId, generation, accessBoundary } = options;
-  const readers = createMemoryReadToolsV1({ facets: readFacets, host: readHost });
+  const history = profileMode === 'v2' && options.sessionHistory ? createSessionHistorySearchV1(options.sessionHistory) : undefined;
+  const readers = createMemoryReadToolsV1({ facets: readFacets, host: readHost, ...(profileMode === 'v2' ? { v2: history ? { history } : {} } : {}) });
 
   // The compiled dispatch is bound ONCE at activation from the host's
   // immutable plan. It is never rebuilt per request; per-request work is the
