@@ -15,7 +15,7 @@ import { Refusal, stop, type BpmnXmlReadOptions, type BpmnXmlReadResult } from "
 
 export type { BpmnXmlReadOptions, BpmnXmlReadResult, BpmnXmlRefusalCode } from "./xml-refusal.js";
 
-function readBpmnCore(load: () => XmlElement, options?: BpmnXmlReadOptions, extraRootXmlns?: Readonly<Record<string, string>>): BpmnXmlReadResult {
+function readBpmnCore(load: () => XmlElement, options?: BpmnXmlReadOptions): BpmnXmlReadResult {
   try {
     const suppliedDescriptor = options?.descriptor, descriptorBytes = options?.descriptorBytes, sha256Hex = options?.sha256Hex;
     const descriptor = suppliedDescriptor ?? loadBpmnDescriptor();
@@ -27,7 +27,7 @@ function readBpmnCore(load: () => XmlElement, options?: BpmnXmlReadOptions, extr
     if (supplied && !isPinnedBytesImage(descriptor, descriptorBytes ?? "")) {
       stop("descriptor-mismatch", "$", "a supplied descriptor must be the image of its pinned bytes");
     }
-    const index = getTreeIndex(), tree = normalizeXmlTree(buildBpmnTree(load(), descriptor.uri, index), extraRootXmlns ? { extraRootXmlns } : undefined) as Record<string, unknown>;
+    const index = getTreeIndex(), tree = normalizeXmlTree(buildBpmnTree(load(), descriptor.uri, index)) as Record<string, unknown>;
     const mismatch = referenceTypeMismatch(tree, index);
     if (mismatch !== undefined) stop("reference-type-mismatch", mismatch.path, mismatch.message);
     const [finding] = validateBpmnTree(tree, { index }).findings;
@@ -39,9 +39,9 @@ function readBpmnCore(load: () => XmlElement, options?: BpmnXmlReadOptions, extr
   }
 }
 
-/** Reads an already-parsed BPMN Definitions element, optionally admitting pinned root DI namespace declarations. */
-export function readBpmnXmlElement(root: XmlElement, options?: BpmnXmlReadOptions, extraRootXmlns?: Readonly<Record<string, string>>): BpmnXmlReadResult {
-  return readBpmnCore(() => root, options, extraRootXmlns);
+/** Reads an already-parsed BPMN Definitions element; the DI reader strips its root DI declarations first. */
+export function readBpmnXmlElement(root: XmlElement, options?: BpmnXmlReadOptions): BpmnXmlReadResult {
+  return readBpmnCore(() => root, options);
 }
 
 /** Reads BPMN semantic XML into the normalized tree that the profile tables, M-A and the lowerer consume. */
