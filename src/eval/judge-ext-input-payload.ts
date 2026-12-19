@@ -9,7 +9,7 @@ export interface CheckOpts {
   readonly absenceTokens: ReadonlySet<string>; readonly roundLabels?: ReadonlySet<string>; readonly currencies?: ReadonlySet<string>;
 }
 // Class fields a caller compares with frozen inputs itself (J-CLASS: registries and frozen source). For them the validator checks
-// shape only and never reads their width or slices them; the caller compares first, then rejects ill-formed text.
+// shape only and never slices them; the caller compares first, then rejects ill-formed text before any slice or digest.
 export type FrozenField = "eventType" | "mentionRole" | "sourceExcerpt" | "evidence";
 const NONE: ReadonlySet<FrozenField> = new Set();
 const shape = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v === v.trim();
@@ -34,7 +34,7 @@ export function closedArray(v: unknown, what: string): readonly unknown[] {
 function checkSpan<K extends "quote" | "text">(v: unknown, key: K, what: string,
   ex?: P.SourceExcerpt, own = false, exFrozen = false): { readonly start: number; readonly end: number } & Record<K, string> {
   const r = closedRecord(v, ["start", "end", key], [], what), s = r.start, e = r.end, t = r[key];
-  need(isNat(s) && isNat(e) && s < e && typeof t === "string" && (own || (isWellFormed(t) && t.length === e - s)), "INVALID_EXT_INPUT_EVIDENCE", `${what} span invalid`);
+  need(isNat(s) && isNat(e) && s < e && typeof t === "string" && (own || isWellFormed(t)) && t.length === e - s, "INVALID_EXT_INPUT_EVIDENCE", `${what} span invalid`);
   if (ex) need(ex.start <= s && e <= ex.end && ((exFrozen && !isWellFormed(ex.text)) || ex.text.slice(s - ex.start, e - ex.start) === t), "INVALID_EXT_INPUT_EVIDENCE", `${what} outside excerpt`);
   return Object.freeze({ start: s, end: e, [key]: t } as { readonly start: number; readonly end: number } & Record<K, string>);
 }

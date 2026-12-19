@@ -81,8 +81,8 @@ function classRegistry(raw: unknown, sourceSha256: Digest, cardDigest: Digest): 
 
 // Names and source spans are compared with frozen inputs (registries, frozen source): the comparison decides, so a value that
 // cannot equal its frozen counterpart stays a registered-input mismatch. The shared validator checks their shape only; this
-// adapter compares by bounds then equality against the well-formed frozen source (never slicing caller text); a caller span's
-// width is read only once it is unequal and shown well-formed. Spans are guarded before any digest (a frozen slice may split a pair).
+// adapter compares by bounds then equality against the well-formed frozen source (never slicing caller text), then guards
+// the spans before any digest (a frozen slice may still split a surrogate pair).
 const FROZEN: ReadonlySet<FrozenField> = new Set(["eventType", "mentionRole", "sourceExcerpt", "evidence"]);
 function classUnit(unitId: string, item: unknown, sourceExcerpt: unknown, ctx: Ctx): ClassUnit {
   const X = "INVALID_JUDGE_EXT_UNIT", M = "JUDGE_EXT_REGISTERED_INPUT_MISMATCH";
@@ -90,8 +90,6 @@ function classUnit(unitId: string, item: unknown, sourceExcerpt: unknown, ctx: C
   const checked = closed(() => validatePayload("class", probe, NO_TOKENS, FROZEN), X, "item or excerpt is not closed", unitId);
   const { item: event, sourceExcerpt: excerpt } = checked as ClassPayload;
   const atSource = (sp: { start: number; end: number }, t: string) => sp.end <= ctx.source.length && ctx.source.slice(sp.start, sp.end) === t;
-  const width = (sp: { start: number; end: number }, t: string) => atSource(sp, t) || !isWellFormed(t) || t.length === sp.end - sp.start;
-  must(width(excerpt, excerpt.text) && event.evidence.every((q) => width(q, q.quote)), X, "item or excerpt is not closed", unitId);
   must(atSource(excerpt, excerpt.text), M, "source excerpt differs from the frozen source", unitId);
   must(event.evidence.every((q) => atSource(q, q.quote)), X, "item or excerpt is not closed", unitId);
   const classExcerpt = ctx.excerpts.get(event.eventType);
