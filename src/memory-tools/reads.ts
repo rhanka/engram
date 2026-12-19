@@ -166,6 +166,8 @@ export function createMemoryReadToolsV1(options: { facets: MemoryReadFacetsV1; h
         if (!issued) return failure(tool, ctx, 'RATE_LIMITED');
         if (!/^page_[0-9a-f]{48}$/.test(issued) || issued === packet.next_page_cursor) return failure(tool, ctx, 'STORE_UNAVAILABLE');
       }
+      // SJ-5b: journal I/O precedes the final execution and authorization checks.
+      const history_matches = asked !== undefined && binding ? await v2!.history!.search(binding, arg.query, limit) : undefined;
       const finalError = check(ctx);
       if (finalError) return failure(tool, ctx, finalError);
       if (await host.authenticate(structuredClone(ctx), tool) !== true || await host.authorize(structuredClone(ctx), tool, arg.purpose_ref) !== true) return failure(tool, ctx, 'UNAUTHORIZED');
@@ -176,8 +178,6 @@ export function createMemoryReadToolsV1(options: { facets: MemoryReadFacetsV1; h
       const final = await facets.recallPort.recall({ ...request, as_of: { valid_time: packet.rank_receipt.valid_as_of, system_cursor: packet.rank_receipt.system_as_of } });
       if (!final.ok) return neutralFailure(tool, ctx, final.error);
       if (final.value.next_page_cursor !== packet.next_page_cursor || final.value.rank_receipt.snapshot_digest !== packet.rank_receipt.snapshot_digest || JSON.stringify(final.value.records) !== JSON.stringify(packet.records)) return failure(tool, ctx, 'STALE_PAGE');
-      if (execution.signal?.aborted) return failure(tool, ctx, 'CANCELLED');
-      const history_matches = asked !== undefined && binding ? await v2!.history!.search(binding, arg.query, limit) : undefined;
       const body = { records: [...final.value.records], rank_receipt: final.value.rank_receipt, ...(issued ? { next_page_cursor: issued } : {}), ...(history_matches ? { history_matches } : {}) };
       const value = { ...body, response_digest: receiptDigest('memory-search-page', body, 'response_digest') };
       if (!(v2 ? validateSearchOutputV2(value) : validateSearchOutputV1(value)).ok) return failure(tool, ctx, 'STORE_UNAVAILABLE');

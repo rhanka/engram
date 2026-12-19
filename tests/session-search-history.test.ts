@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMemoryReadFacetsV1 } from '../engram-memory/reads.js';
 import { createMemoryReadToolsV1, createMemoryReadPageStoreV1 } from '../src/memory-tools/reads.js';
 import { createSessionHistorySearchV1, sessionHistoryEventsFromCommitsV1, type SessionHistoryEventV1, type SessionHistoryJournalV1 } from '../src/memory-tools/session-history.js';
-import { buildMemory, NOW } from './memory-l7-fixture.js';
+import { buildMemory, NOW, seedAccepted } from './memory-l7-fixture.js';
 import { replayClaudeCodeSession } from './helpers/claude-code-replay.js';
 import { EXPECTED_PROMPT_1_TEXT, fixtureBytes } from './helpers/claude-code-replay-test-fixtures.js';
 
@@ -34,17 +34,19 @@ function invocation(sessionBinding?: Record<string, unknown>) {
     deadline_at: '2026-08-16T12:35:16.789Z', ...(sessionBinding ? { session_binding: sessionBinding } : {}),
   } as any;
 }
-function setup(history?: SessionHistoryJournalV1) {
+async function setup(history?: SessionHistoryJournalV1, seeds: string[] = []) {
   const fixture = buildMemory({ authorizationExpiresAt: '2026-08-16T12:39:56.789Z' });
+  for (const text of seeds) await seedAccepted(fixture.memory, text);
   const facets = createMemoryReadFacetsV1(fixture.dependencies, scope);
   const pages = createMemoryReadPageStoreV1({ clock: { now: () => NOW }, ttl_ms: 60_000, max_entries: 8 });
   const host = { clock: { now: () => NOW }, authenticate: vi.fn(async () => true), authorize: vi.fn(async () => true), authorizeContinuation: vi.fn(async () => true), pages };
   const tools = createMemoryReadToolsV1({ facets, host, v2: history ? { history: createSessionHistorySearchV1(history) } : {} });
   return { tools, store: fixture.store, pages };
 }
-const ask = (query: string) => ({ query, purpose_ref: 'purpose:l7', session_context: 'history' });
+const ask = (query: string, over: Record<string, unknown> = {}) => ({ query, purpose_ref: 'purpose:l7', session_context: 'history', ...over });
+const plain = (query: string, over: Record<string, unknown> = {}) => ({ query, purpose_ref: 'purpose:l7', ...over });
 async function history(events: SessionHistoryEventV1[], query: string, sessionBinding = binding()) {
-  const result: any = await setup(journal(events)).tools.search(ask(query), invocation(sessionBinding));
+  const result: any = await (await setup(journal(events))).tools.search(ask(query), invocation(sessionBinding));
   expect(result.ok).toBe(true);
   return result.output.value.history_matches as any[];
 }
@@ -66,7 +68,7 @@ describe('tests/session-search-history.test.ts', () => {
     }));
     expect(onRecording.length).toBeGreaterThan(0);
     expect(onRecording[0]).toMatchObject({ disclosure: 'text', text: EXPECTED_PROMPT_1_TEXT, digest: sha(EXPECTED_PROMPT_1_TEXT) });
-    expect(events.map(e => e.eventRecordId)).toContain(onRecording[0].event_record_id);
+    expect(onRecording[0]).toMatchObject({ event_record_id: 'raw_s5cpzv5awk2ipnra2caulfa7i4mt5vnkwzt2cfo3rxzfu3q2wbdq', locator: 'entry:a3e2cabd-e7da-49d8-8c41-1ff12d365fa5' });
   });
 
   it('t2: another role, workspace or tenant gives no match, and a session with no role searches its own journal only', async () => {
@@ -87,30 +89,53 @@ describe('tests/session-search-history.test.ts', () => {
       { event_record_id: 'event_own1', locator: 'entry:own-1', line_start: 2, line_end: 2, digest: sha('the retry limit is five'), disclosure: 'text', text: 'the retry limit is five' },
     ]);
     expect(JSON.stringify(found[0])).not.toContain('retry limit is five');
+    // D7/D8: a verified, content-authorized external reader still needs screening this facet lacks.
+    const authorized = await history([event(), own], 'retry limit', binding({ reader_model_ref: 'external:model', reader_content_authorized: true }));
+    expect(authorized.map(m => m.disclosure)).toEqual(['reference', 'text']);
+    expect(JSON.stringify(authorized[0])).not.toContain('retry limit is five');
   });
 
   it('t4: no binding is UNAUTHORIZED, a binding with no journal facet is CAPABILITY_UNAVAILABLE, and a workspace that has not opted in gets no history while the call succeeds', async () => {
     const code = (r: any) => (r.ok ? undefined : r.error.code);
-    expect(code(await setup(journal([event()])).tools.search(ask('retry limit'), invocation()))).toBe('UNAUTHORIZED');
-    expect(code(await setup().tools.search(ask('retry limit'), invocation(binding())))).toBe('CAPABILITY_UNAVAILABLE');
+    expect(code(await (await setup(journal([event()]))).tools.search(ask('retry limit'), invocation()))).toBe('UNAUTHORIZED');
+    expect(code(await (await setup()).tools.search(ask('retry limit'), invocation(binding())))).toBe('CAPABILITY_UNAVAILABLE');
     const off = journal([event()], false);
-    const result: any = await setup(off).tools.search(ask('retry limit'), invocation(binding()));
+    const { tools } = await setup(off, ['the retry limit is five']);
+    const base: any = await tools.search(plain('retry limit'), invocation(binding()));
+    const result: any = await tools.search(ask('retry limit'), invocation(binding()));
     expect(result.ok).toBe(true);
     expect(result.output.value).not.toHaveProperty('history_matches');
+    expect(result.output.value.records).toHaveLength(1);
+    expect(result.output.value.records).toEqual(base.output.value.records);
+    expect(result.output.value.rank_receipt).toEqual(base.output.value.rank_receipt);
     expect(off.readHistory).not.toHaveBeenCalled();
   });
 
   it('t5: the handler writes to no store', async () => {
     const j = journal([event(), event({ sessionRef: ME, eventRecordId: 'event_own1' })]);
-    const { tools, store, pages } = setup(j);
-    const before = (store as any).exportStateForPersistence();
+    const { tools, store, pages } = await setup(j, ['the retry limit is five', 'the retry limit is six']);
     const issue = vi.spyOn(pages, 'issue');
-    const result: any = await tools.search(ask('retry limit'), invocation(binding()));
+    const control: any = await tools.search(plain('retry limit', { limit: 1 }), invocation(binding()));
+    expect(control.output.value.next_page_cursor).toMatch(/^page_/);
+    expect(issue).toHaveBeenCalledTimes(1);
+    issue.mockClear();
+    const before = (store as any).exportStateForPersistence();
+    const result: any = await tools.search(ask('retry limit', { limit: 1 }), invocation(binding()));
     expect(result.ok).toBe(true);
-    expect(result.output.value.history_matches).toHaveLength(2);
+    expect(result.output.value.history_matches).toHaveLength(1);
     expect(result.output.value).not.toHaveProperty('next_page_cursor');
     expect((store as any).exportStateForPersistence()).toEqual(before);
     expect(issue).not.toHaveBeenCalled();
     expect(Object.keys(j)).toEqual(['version', 'journalEnabled', 'readHistory']);
+  });
+
+  it('t6: a cancellation during the journal read is CANCELLED, never a page', async () => {
+    const controller = new AbortController();
+    const j = journal([event({ sessionRef: ME })]);
+    j.readHistory = vi.fn(async () => { controller.abort(); return [event({ sessionRef: ME })]; });
+    const result: any = await (await setup(j)).tools.search(ask('retry limit'), invocation(binding()), { signal: controller.signal });
+    expect(j.readHistory).toHaveBeenCalledTimes(1);
+    expect(result.ok).toBe(false);
+    expect(result.error.code).toBe('CANCELLED');
   });
 });
