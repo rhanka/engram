@@ -8,8 +8,16 @@ export interface DiLabel { id?: string; bounds: Box } export interface DiShape {
 export interface DiPlane { planeId: string; planeElement: string; elementOrder: string[]; name?: string; documentation?: string; resolution?: number }
 export const PLANE_KEYS = ["planeId", "planeElement", "elementOrder", "name", "documentation", "resolution"] as const;
 /** X2: where a DI refusal points — the input view, then its plane, the index of one of its shapes or edges, or a position
- *  in its element order (`child`); `label` narrows to that element's label. */
-export type DiAt = readonly [view: number, part?: "plane" | "shape" | "edge" | "child", index?: number, sub?: "label"];
+ *  in its element order (`child`); the nested steps narrow to the value inside that element (`label`, `bounds`, `waypoint`, index). */
+export type DiAt = readonly [view: number, part?: "plane" | "shape" | "edge" | "child", index?: number, ...nested: DiStep[]];
+export type DiStep = "label" | "bounds" | "waypoint" | number;
+/** Formats the nested steps of a DI locator; each input names its waypoint list (`waypoint` in XML, `waypoints` in a tab row). */
+export const nestedPath = (steps: readonly DiStep[], waypoint: string): string =>
+  steps.map(s => typeof s === "number" ? `[${s}]` : `.${s === "waypoint" ? waypoint : s}`).join("");
+/** The plane position of a raw shape or edge row, read from its `bpmnDi.id`; unplaced rows sort last. */
+export const rankOf = (pos: ReadonlyMap<unknown, number>, raw: unknown): number => {
+  const di = raw !== null && typeof raw === "object" ? (raw as { bpmnDi?: unknown }).bpmnDi : undefined;
+  return pos.get(di !== null && typeof di === "object" ? (di as { id?: unknown }).id : undefined) ?? Number.MAX_SAFE_INTEGER; };
 export interface BoundShape { entity: string; box: Box; bpmnDi: DiShape }
 export interface ShapeView { viewId: string; layoutMode: "manual"; bpmnDi: DiPlane; shapes: BoundShape[] }
 type Reason = "invalid-view" | "invalid-plane" | "invalid-id" | "invalid-member" | "invalid-flag" | "invalid-bounds" | "invalid-shape" | "internal-error";
@@ -24,6 +32,15 @@ export function locate(target: Error, at?: DiAt, message?: string): void {
 /** BPMN 2.0.2 §12.2.3.3: isExpanded is for SubProcess (with AdHocSubProcess, Transaction), SubChoreography, CallActivity, CallChoreography. */
 export const isExpandable = (model: SemanticIndex, localType: string): boolean =>
   ["SubProcess", "SubChoreography", "CallActivity", "CallChoreography"].some(t => model.treeIndex.isSubtype(localType, t));
+/** BPMN 2.0.2 §12.2.3.2 (BPMNPlane.bpmnElement): a Process, Collaboration (with Choreography), SubProcess (with AdHocSubProcess,
+ *  Transaction) or SubChoreography. A root plane draws what its root and pools own; a sub-plane draws what its element contains. */
+export function planeScope(model: SemanticIndex, root: IndexedNode | undefined): ((node: IndexedNode) => boolean) | undefined {
+  const is = (t: string) => !!root && model.treeIndex.isSubtype(root.localType, t);
+  if (!root || !["Process", "Collaboration", "SubProcess", "SubChoreography"].some(is)) return;
+  if (is("SubProcess") || is("SubChoreography")) return node => { for (let p = node.parent; p; p = p.parent) if (p.recordId === root.recordId) return true; return false; };
+  const owners = new Set<string | undefined>([root.id, ...((root.node.participants ?? []) as { processRef?: string }[]).flatMap(p => p.processRef ? [p.processRef] : [])]);
+  return node => owners.has(node.ownerRoot);
+}
 const planeAttrs = (p: Record<string, unknown>): boolean => ["name", "documentation"].every(k => !(k in p) || typeof p[k] === "string")
   && (!("resolution" in p) || Number.isFinite(p.resolution));
 function closed(raw: unknown, ...keys: string[]): Record<string, unknown> | undefined {
@@ -52,26 +69,26 @@ export function readDiShapes(model: SemanticIndex, input: unknown): { ok: true; 
       if (!plane || !Array.isArray(plane.elementOrder)) return new DiShapeRefusal("invalid-plane", P, "a plane carries its element order");
       if (!planeAttrs(plane)) return new DiShapeRefusal("invalid-view", [v], "diagram name and documentation are strings, resolution a finite number");
       const root = records.get(plane.planeElement);
-      if (!root || !["Process", "Collaboration"].includes(root.localType)) return new DiShapeRefusal("invalid-plane", P, "a plane references a Process or a Collaboration");
+      const inPlane = planeScope(model, root); if (!root || !inPlane) return new DiShapeRefusal("invalid-plane", P, "a plane references a Process, Collaboration, SubProcess or SubChoreography");
       if (!claim(view.viewId)) return new DiShapeRefusal("invalid-id", [v], "the diagram id is not a free BPMN id");
       if (!claim(plane.planeId)) return new DiShapeRefusal("invalid-id", P, "the plane id is not a free BPMN id");
-      const scope = new Set<string | undefined>([root.id]), drawn = new Set<string>(), shapes = new Map<string, BoundShape>();
-      for (const pool of (root.node.participants ?? []) as { processRef?: string }[]) if (pool.processRef) scope.add(pool.processRef);
-      for (const [j, item] of view.shapes.entries()) {
+      const drawn = new Set<string>(), shapes = new Map<string, BoundShape>();
+      const pos = new Map((plane.elementOrder as unknown[]).map((id, k) => [id, k])); // shapes are read in plane (document) order
+      for (const [j, item] of [...view.shapes.entries()].sort(([, a], [, b]) => rankOf(pos, a) - rankOf(pos, b))) {
         const at = [v, "shape", j] as const, no = (reason: Reason, message: string) => new DiShapeRefusal(reason, at, message);
         const row = closed(item, "entity", "box", "bpmnDi"); if (!row) return no("invalid-shape", "a shape carries entity, box and bpmnDi");
         const di = closed(row.bpmnDi, "id", "isHorizontal", "isExpanded", "isMarkerVisible", "label"); if (!di) return no("invalid-shape", "a shape carries an admitted DI attribute only");
         const node = records.get(row.entity), box = bounds(row.box);
-        if (node?.kind !== "entity" || !scope.has(node.ownerRoot) || drawn.has(node.recordId)) return no("invalid-member", "a shape draws one entity of its plane once");
+        if (node?.kind !== "entity" || !inPlane(node) || drawn.has(node.recordId)) return no("invalid-member", "a shape draws one entity of its plane once");
         if (!claim(di.id)) return no("invalid-id", "the shape id is not a free BPMN id"); if (!box) return no("invalid-bounds", "shape bounds are finite with a positive size");
         const flag = (name: string, applies: boolean) => !(name in di) ? undefined : typeof di[name] !== "boolean" ? no("invalid-flag", `${name} is not a boolean`)
           : applies ? undefined : no("invalid-flag", `${name} does not apply to ${node.localType}`);
         const badFlag = flag("isHorizontal", ["Participant", "Lane"].includes(node.localType)) ?? flag("isExpanded", isExpandable(model, node.localType)) ?? flag("isMarkerVisible", node.localType === "ExclusiveGateway");
         if (badFlag) return badFlag;
         if ("label" in di) {
-          const label = closed(di.label, "id", "bounds"), there = [...at, "label"] as const; if (!label) return no("invalid-shape", "a label carries id and bounds only");
+          const label = closed(di.label, "id", "bounds"), there = [...at, "label"] as const; if (!label) return new DiShapeRefusal("invalid-shape", there, "a label carries id and bounds only");
           if ("id" in label && !claim(label.id)) return new DiShapeRefusal("invalid-id", there, "the label id is not a free BPMN id");
-          const area = bounds(label.bounds); if (!area) return new DiShapeRefusal("invalid-bounds", there, "label bounds are finite with a positive size");
+          const area = bounds(label.bounds); if (!area) return new DiShapeRefusal("invalid-bounds", [...there, "bounds"], "label bounds are finite with a positive size");
           di.label = { ...label, bounds: area };
         }
         drawn.add(node.recordId); shapes.set(di.id, { entity: node.recordId, box, bpmnDi: di as unknown as DiShape });
