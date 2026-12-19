@@ -2,7 +2,7 @@
 import { LinkedRefusal } from "../retrieval/linked/refusal.js"; import type { SemanticIndex } from "../sheet-ontology/bpmn-comparison/semantic-index.js";
 import { layoutEdgeFor, type LayoutPoint } from "../sheet-ontology/layout-edge.js"; import type { Box } from "../sheet-ontology/layout-entity.js";
 import { isRecord } from "../sheet-ontology/metamodel-rows.js";
-import { locate, PLANE_KEYS, rankOf, readDiShapes, type DiAt, type DiLabel, type DiShapeRefusal, type ShapeView } from "./di-shapes.js"; import { BPMN_ID_PATTERN } from "./tree-types.js";
+import { locate, planeScope, PLANE_KEYS, rankOf, readDiShapes, type DiAt, type DiLabel, type DiShapeRefusal, type ShapeView } from "./di-shapes.js"; import { BPMN_ID_PATTERN } from "./tree-types.js";
 export interface BoundEdge { relation: string; waypoints: readonly LayoutPoint[]; bpmnDi: { id: string; label?: DiLabel } }
 export interface EdgeView extends ShapeView { edges: BoundEdge[] }
 export class DiEdgeRefusal extends LinkedRefusal { readonly ok = false; declare readonly at?: DiAt;
@@ -62,11 +62,11 @@ export function readDiEdges(model: SemanticIndex, input: unknown): { ok: true; v
     const nodes = new Map([...model.byId.values()].map(n => [n.recordId, n])), views: EdgeView[] = [];
     for (const [i, view] of shapes.views.entries()) {
       const { order, edges, at } = batches[i]!, root = nodes.get(view.bpmnDi.planeElement)!, drawn = new Set<string>();
-      const scope = new Set([root.id, ...((root.node.participants ?? []) as { processRef?: string }[]).map(p => p.processRef)]);
+      const inPlane = planeScope(model, root)!;
       const boxes = new Map<unknown, Box>(view.shapes.map(s => [nodes.get(s.entity)!.id, s.box]));
       for (const [id, edge] of edges) {
         const n = nodes.get(edge.relation), no = (reason: DiEdgeRefusal["reason"], message: string) => new DiEdgeRefusal(reason, at.get(id), message);
-        if (n?.kind !== "relation" || !scope.has(n.ownerRoot) || drawn.has(n.recordId)) return no("invalid-member", "an edge draws one relation of its plane once");
+        if (n?.kind !== "relation" || !inPlane(n) || drawn.has(n.recordId)) return no("invalid-member", "an edge draws one relation of its plane once");
         const from = boxes.get(n.node.sourceRef), to = boxes.get(n.node.targetRef); if (!from || !to) return no("invalid-member", "an edge needs both ends drawn on its plane");
         if (!inside(edge.waypoints[0]!, from) || !inside(edge.waypoints.at(-1)!, to)) return no("invalid-route", "the first and last waypoints lie within the source and target bounds"); drawn.add(n.recordId);
       }
