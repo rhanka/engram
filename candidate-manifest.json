@@ -1,10 +1,10 @@
 {
   "builtAgainstPreCandidateSha256": "1c96bada2a749155f29aae763fa73ea6379c385d619f70614110f59b6b10b730",
-  "engramSourceCommit": "a6c66bdf037992dfbe26d2190f2edd548afc38b5",
+  "engramSourceCommit": "c4579f14bf68c16dd50991858c17bab3bc362554",
   "tarball": {
-    "filename": "sentropic-engram-0.33.0.tgz",
-    "sha256": "c6ee8e846bab50537825da4f39503dfd5e470ff3cc5ca513ebecd8dcbbcd7161",
-    "integrity": "sha512-FfnYHxXxmXZJZzu3Ld1FQUIdPVbXZUjdhbBsLY7QILJ5A8uYxhOsFKA63b0J3gJvlHABuMnRwffvOwpqIDUIHQ=="
+    "filename": "sentropic-engram-0.34.0.tgz",
+    "sha256": "a512161766fde41dcececb4176bdd3d8976355e49ec4b1565c502c0fc187671e",
+    "integrity": "sha512-aV3yfTqFLg8Qnf2tay3itzwK/5ub3p1/neDLxWd1tyscApS9qJysAwgj9ZR3wZsjKeVv5RgNEiXixspAj4Ff/g=="
   },
   "exports": {
     ".": {
@@ -106,15 +106,15 @@
     }
   },
   "registryArtifacts": {
-    "registry/entries.v1.json": "207c02fbe84402e6afbd6f0f92c18e43be701af87ecfe9e60b6b1a97c7909af0",
-    "registryEntryDigest": "f6bcbebc7b4c4a0a4ef62202edb41e892c85905c28fd515b696830a821b5d4ac",
-    "registry/publisher-assets.v1.json": "84d5347e4cb6bfe8a5139c0e42ddfc1e4996b2fefddb74df8c5fc444139f4bc6",
+    "registry/entries.v1.json": "25fa6d9e39d040419ca761c0a1eb38d9d94f3bcdf987efe8ed8c1562d566d5a2",
+    "registryEntryDigest": "dbeb8507446d3a1fac60e4e09a10f4126230c7ed9448b54205ab25d5a9f8ce62",
+    "registry/publisher-assets.v1.json": "0698c21d5084de72d690d992418a8d92e4b7806b9b3cd118f7406b656ab165fc",
     "dist/registry/manifest.js": "e18dcc9efc2138070a97b11e6e712ced624c2491c4c1440a4f4a6e3a88c8390f",
     "dist/registry/provider-manifest.js": "a88ae7f11e96475422674fb28b05966c64ba1e71b950e3cc78327cebc34c1ade",
     "dist/registry/base-manifest.json": "a0c484fecac059254a33f92c966070d85f690a4835e97cac814510c6124d542b",
-    "dist/registry/definitions.js": "370bff47947640801e0dc33320cb6a673b12c97ff4c0ea3a4593bfe1b9981646",
-    "dist/mcp-memory.js": "6b8430bdc0b5a96cc32f985c1ce86dfb1a9482f33e4c314e96cfc29e11d784cd",
-    "dist/registry/validator.js": "b812cc704c7463af624534885e2e5b3c8a75ba11ab1495ebbaa29b81e63a6909",
+    "dist/registry/definitions.js": "8539a0ff746a8f1a53abb6199d71552690f5897acbfabae5027b66d63f922011",
+    "dist/mcp-memory.js": "0dd4848032712a7115103a601c4b78e1b9ae45bbc3cb40d713318dc7bc4aa099",
+    "dist/registry/validator.js": "fefb7cc51c0e3b71c64c9bfb9e3fe8eb17e4868f4d019496dbd513e35245f859",
     "dist/registry/wire-profile.json": "19cd5fd28c4412c11e9a52061c0584549b3abc4dc136fccf92e6c16ddfc7c974",
     "dist/registry/tool-schema-profile.json": "5ea308592fae260753230a48329e0300968edc642305288aedc7caa02c3a3ad0",
     "dist/registry/parameter-schema.json": "c9edd6402957c92f96c7461f30f29b64801c6f17c224c4258984e6ee3beaca47",
