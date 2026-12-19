@@ -52,6 +52,16 @@ describe("J-CLASS frozen-compared fields keep main's refusal classification", ()
     expect([run({}, EX, { unresolved: [{ ...row, endpointIds: ["r1"] }] }), run({}, EX, { unresolved: [{ ...row, endpointIds: [`r${L}`] }] })])
       .toEqual(["ok", "INVALID_DETERMINISTIC_UNRESOLVED/"]);
   });
+  it("guards coincident evidence quotes before their lexical tie-break, so quote order no longer decides (#1023 r2)", () => {
+    const at = (quotes: string[]) => { // frozen source "A"; a width-one ill-formed excerpt bypasses quote-to-excerpt equality
+      const r = buildClassUnits({ sourceSha256: sha("A"), cardDigest: "c".repeat(64), domainEligibilityDigest: "e".repeat(64), source: "A",
+        classExcerpts: { acquisition: ACQ }, mentionRoles: ["primary"], unresolved: [], occurrences: [{ unitId: "u1",
+          item: { ...ITEM, evidence: quotes.map((quote) => ({ start: 0, end: 1, quote })) }, sourceExcerpt: { start: 0, end: 1, text: "\uD802" } }] });
+      return r.ok ? "ok" : `${r.refusal.reason}/${r.refusal.unitId}`;
+    };
+    expect([at(["\uD800", "\uD801"]), at(["\uD801", "\uD800"]), at(["B", "\uD801"]), at(["\uD801", "B"])]).toEqual([X, X, X, X]);
+    expect([at(["B", "C"]), at(["C", "B"])]).toEqual([M, X]); // well-formed operands: main's tie-break still decides
+  });
   it("well-formed control builds", () => {
     expect([run(), run({ evidence: [{ start: 19, end: 21, quote: "\u{1F600}" }] })]).toEqual(["ok", "ok"]);
   });
