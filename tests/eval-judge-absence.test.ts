@@ -5,10 +5,7 @@ import { buildAbsenceUnit, type AbsenceRegistration } from "../src/eval/judge-ab
 import { readUnresolvedRegistry, writeUnresolvedRegistry } from "../src/eval/unresolved-registry.js";
 import { LinkedRefusal } from "../src/retrieval/linked/refusal.js";
 
-const TOKEN = "ABSENT_CONFIRMED_SHAPE";
-const CARD = "a".repeat(64);
-const SOURCE = "b".repeat(64);
-const OTHER = "c".repeat(64);
+const TOKEN = "ABSENT_CONFIRMED_SHAPE", CARD = "a".repeat(64), SOURCE = "b".repeat(64), OTHER = "c".repeat(64);
 const registration = { cardDigest: CARD, sourceSha256s: new Set([SOURCE, OTHER]), fieldPaths: new Set(["sample"]) };
 const scope: AbsenceRegistration = {
   source: "α🌱\nchecked",
@@ -43,22 +40,32 @@ function refusal(result: unknown, reason = "INVALID_DETERMINISTIC_UNRESOLVED"): 
 it("absence_judged_only_for_confirmed_shape_token", () => {
   expect(buildAbsenceUnit("ABSENT_NO_EVIDENCE", "whole-source", scope)).toEqual({ ok: true, unit: null });
   expect(buildAbsenceUnit("REGISTERED_OTHER", "whole-source", scope)).toEqual({ ok: true, unit: null });
-  refusal(buildAbsenceUnit("n/a", "whole-source", scope), "INVALID_JUDGE_EXT_UNIT");
-  refusal(buildAbsenceUnit(" ", "whole-source", { ...scope, absenceTokens: new Set([" "]) }), "INVALID_JUDGE_EXT_UNIT");
-  refusal(buildAbsenceUnit(TOKEN, "whole-source", { ...scope, absenceTokens: new Set() }), "INVALID_JUDGE_EXT_UNIT");
+  const early = buildAbsenceUnit("ABSENT_NO_EVIDENCE", "excerpt", { ...scope, sourceSha256: OTHER, cardDigest: OTHER, verifiedRegion: undefined });
+  expect(early).toEqual({ ok: true, unit: null });
+  expect(Object.isFrozen(early)).toBe(true);
+  for (const [tok, reg] of [["n/a", scope], [" ", { ...scope, absenceTokens: new Set([" "]) }],
+    ["ABSENT_\ud800", { ...scope, absenceTokens: new Set(["ABSENT_\ud800"]) }], [TOKEN, { ...scope, absenceTokens: new Set<string>() }]] as const) {
+    refusal(buildAbsenceUnit(tok, "whole-source", reg), "INVALID_JUDGE_EXT_UNIT");
+  }
 });
 
 it("absence_payload_carries_full_checked_region", () => {
-  expect(buildAbsenceUnit(TOKEN, "whole-source", scope)).toEqual({
+  const whole = buildAbsenceUnit(TOKEN, "whole-source", scope);
+  expect(whole).toEqual({
     ok: true, payload: { kind: "absence", token: TOKEN, scope: "whole-source", checkedRegion: { start: 0, end: 11, text: "α🌱\nchecked" } },
     unit: { kind: "absence", token: TOKEN, scope: "whole-source", cardDigest: CARD, sourceSha256: scope.sourceSha256,
       regionDigest: "48a8578120cb4c5f3772937ffccfa970197a51c52ea2bc6a189cc98cff13578b" },
   });
-  expect(buildAbsenceUnit(TOKEN, "verified-region", scope)).toEqual({
+  const verified = buildAbsenceUnit(TOKEN, "verified-region", scope);
+  expect(verified).toEqual({
     ok: true, payload: { kind: "absence", token: TOKEN, scope: "verified-region", checkedRegion: { start: 4, end: 11, text: "checked" } },
     unit: { kind: "absence", token: TOKEN, scope: "verified-region", cardDigest: CARD, sourceSha256: scope.sourceSha256,
       regionDigest: "7708395fcee4c959fb8848f3e5ba405d86c2d1a9e64399e1847b34df28696fac" },
   });
+  for (const res of [whole, verified]) {
+    if (!res.ok || res.unit === null) throw new Error("expected judged absence unit");
+    expect([res, res.payload, res.payload.checkedRegion, res.unit].every(Object.isFrozen)).toBe(true);
+  }
 });
 
 it("absence_refuses_invalid_scope_and_registration", () => {
@@ -73,7 +80,10 @@ it("absence_refuses_invalid_scope_and_registration", () => {
     ...scope, source: "\ud800checked", sourceSha256: "0a2647275faede77e96f3eeb8fe1d7005eca925c056f56ac3347f4d382f17d02",
     verifiedRegion: { start: 1, end: 8, text: "checked" },
   };
-  refusal(buildAbsenceUnit(TOKEN, "verified-region", invalidUnicode), "INVALID_JUDGE_EXT_UNIT");
+  for (const bad of [invalidUnicode, { ...scope, verifiedRegion: { start: 2, end: 11, text: scope.source.slice(2, 11) } },
+    { ...scope, verifiedRegion: { start: 4, end: 11, text: "\ud800hecked" } }, { ...scope, sourceSha256: "\ud800" }, { ...scope, cardDigest: "\udc00" }]) {
+    refusal(buildAbsenceUnit(TOKEN, "verified-region", bad), "INVALID_JUDGE_EXT_UNIT");
+  }
 });
 
 it("registry_round_trip_canonical_and_closed_codes", () => {

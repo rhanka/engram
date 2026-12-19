@@ -9,6 +9,8 @@ import { compareCodeUnitStrings } from "./judge-ext-order.js";
 import { isCompatibleDeterministicUnresolvedRow, type DeterministicUnresolvedRow } from "./judge-ext-registry-types.js";
 
 const FILENAME = "deterministic-unresolved.jsonl";
+const stringIsWellFormed = (String.prototype as unknown as { isWellFormed(this: string): boolean }).isWellFormed;
+const wellFormed = (value: unknown): value is string => typeof value === "string" && stringIsWellFormed.call(value);
 
 /** Caller-supplied registration for one card and one obligation enumeration. */
 export interface RegistryRegistration {
@@ -33,6 +35,16 @@ interface RegistrySnapshot {
 }
 type RegistryResult = RegistrySnapshot | UnresolvedRegistryRefusal;
 
+function hasWellFormedRowStrings(row: DeterministicUnresolvedRow): boolean {
+  const extras = row.kind === "field-value" ? [row.fieldPath] : row.kind === "event-pair" ? (row.relatedClassUnitIds ?? []) : [];
+  return wellFormed(row.unitId) && row.endpointIds.every(wellFormed) && extras.every(wellFormed);
+}
+function freezeRow(row: DeterministicUnresolvedRow): DeterministicUnresolvedRow {
+  Object.freeze(row.loci);
+  Object.freeze(row.endpointIds);
+  if (row.kind === "event-pair" && row.relatedClassUnitIds !== undefined) Object.freeze(row.relatedClassUnitIds);
+  return Object.freeze(row);
+}
 function classIndexKey(source: string, endpointId: string): string {
   return `${source}:${endpointId}`;
 }
@@ -47,7 +59,7 @@ function validateRows(rows: readonly unknown[], registration: RegistryRegistrati
       throw new UnresolvedRegistryRefusal();
     }
     const row = raw as DeterministicUnresolvedRow;
-    if (row.cardDigest !== cardDigest || !sourceSha256s.has(row.sourceSha256)) {
+    if (!hasWellFormedRowStrings(row) || row.cardDigest !== cardDigest || !sourceSha256s.has(row.sourceSha256)) {
       throw new UnresolvedRegistryRefusal();
     }
     if (row.kind === "field-value" && !fieldPaths.has(row.fieldPath)) {
@@ -83,13 +95,14 @@ function validateRows(rows: readonly unknown[], registration: RegistryRegistrati
   return checked;
 }
 
-function snapshot(rows: DeterministicUnresolvedRow[], bytes: string): RegistrySnapshot {
-  return {
+function snapshot(rows: readonly DeterministicUnresolvedRow[], bytes: string): RegistrySnapshot {
+  const frozen = Object.freeze(rows.map(freezeRow));
+  return Object.freeze({
     ok: true,
-    rows,
-    deterministicUnresolvedDigest: digestOfPreimage(rows),
+    rows: frozen,
+    deterministicUnresolvedDigest: digestOfPreimage(frozen),
     deterministicUnresolvedSha256: sha256Hex(bytes),
-  };
+  });
 }
 
 /** Atomically publish L13a rows with their validated card and source stamps. */
@@ -112,6 +125,7 @@ export function writeUnresolvedRegistry(directory: string, rows: unknown, regist
   }
 }
 
+/** Read canonical JSONL rows as frozen records. Does not check file mode 0600 (not required by spec §7.6). */
 export function readUnresolvedRegistry(directory: string, registration: RegistryRegistration): RegistryResult {
   try {
     const raw = readFileSync(join(directory, FILENAME));
