@@ -22,7 +22,7 @@ export const TOGAF_INDEX = deepFreeze([{
 const id = "sentropic.engram.togaf", canonicalRef = "engram:" + TOGAF_REF;
 const contentDigest = "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131";
 const profilePin = { id: "togaf", version: "0.1.0", contentDigest };
-const publisher = { packageName: "@sentropic/engram", packageVersion: "0.33.0" };
+const publisher = { packageName: "@sentropic/engram", packageVersion: "0.34.0" };
 type Registration = Extract<RegistryEnvelope, { kind: "ontology" }>;
 type Profile = Extract<OntologyPayload, { artifactKind: "profile" }>;
 
