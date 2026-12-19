@@ -30,19 +30,19 @@
       "role": "definitions",
       "path": "dist/registry/definitions.js",
       "mediaType": "application/javascript",
-      "sha256": "370bff47947640801e0dc33320cb6a673b12c97ff4c0ea3a4593bfe1b9981646"
+      "sha256": "8539a0ff746a8f1a53abb6199d71552690f5897acbfabae5027b66d63f922011"
     },
     {
       "role": "provider",
       "path": "dist/mcp-memory.js",
       "mediaType": "application/javascript",
-      "sha256": "6b8430bdc0b5a96cc32f985c1ce86dfb1a9482f33e4c314e96cfc29e11d784cd"
+      "sha256": "0dd4848032712a7115103a601c4b78e1b9ae45bbc3cb40d713318dc7bc4aa099"
     },
     {
       "role": "validator",
       "path": "dist/registry/validator.js",
       "mediaType": "application/javascript",
-      "sha256": "b812cc704c7463af624534885e2e5b3c8a75ba11ab1495ebbaa29b81e63a6909"
+      "sha256": "fefb7cc51c0e3b71c64c9bfb9e3fe8eb17e4868f4d019496dbd513e35245f859"
     },
     {
       "role": "wire-profile",
@@ -147,9 +147,9 @@
       "sha256": "db682617520ebe117128ed2d64587f2a393ccc1e73dd360cbf8bb3a6bb382c3d"
     }
   ],
-  "entryJcsSha256": "f6bcbebc7b4c4a0a4ef62202edb41e892c85905c28fd515b696830a821b5d4ac",
-  "tarballSha256": "c6ee8e846bab50537825da4f39503dfd5e470ff3cc5ca513ebecd8dcbbcd7161",
-  "tarballIntegrity": "sha512-FfnYHxXxmXZJZzu3Ld1FQUIdPVbXZUjdhbBsLY7QILJ5A8uYxhOsFKA63b0J3gJvlHABuMnRwffvOwpqIDUIHQ==",
+  "entryJcsSha256": "b9e6316ec205b2e0a013b7b6565d9c4cc168fe53de69ebbb685d735bc3901307",
+  "tarballSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "tarballIntegrity": "pending-pack-refresh",
   "baseManifestSha256": "a0c484fecac059254a33f92c966070d85f690a4835e97cac814510c6124d542b",
   "effectiveManifestSha256": "a88ae7f11e96475422674fb28b05966c64ba1e71b950e3cc78327cebc34c1ade",
   "schemas": [
@@ -202,11 +202,11 @@
   "validator": {
     "id": "sentropic.engram.memory-publisher-validator/v1",
     "version": "1.0.0",
-    "sha256": "b812cc704c7463af624534885e2e5b3c8a75ba11ab1495ebbaa29b81e63a6909"
+    "sha256": "fefb7cc51c0e3b71c64c9bfb9e3fe8eb17e4868f4d019496dbd513e35245f859"
   },
   "executableProvenance": {
-    "sourceHead": "a6c66bdf037992dfbe26d2190f2edd548afc38b5",
-    "codeArchiveSha256": "c6ee8e846bab50537825da4f39503dfd5e470ff3cc5ca513ebecd8dcbbcd7161",
+    "sourceHead": "pending-pack-refresh",
+    "codeArchiveSha256": "0000000000000000000000000000000000000000000000000000000000000000",
     "dependencyClosureSha256": "244f213e5c061a89d3aa96ade5d002ad90c891689f76d10de0756c5667edb28b"
   }
 }
