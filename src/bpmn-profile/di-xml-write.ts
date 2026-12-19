@@ -11,9 +11,11 @@ import { localIdOf } from "../sheet-ontology/bpmn-comparison/record-keys.js";
 import { cmp } from "../sheet-ontology/diagram-export-guards.js";
 import type { Box } from "../sheet-ontology/layout-entity.js";
 import { importSheetTabsV2 } from "../sheet-ontology/sheet-export-v2.js";
+import { SheetV2Refusal } from "../sheet-ontology/sheet-rows-v2.js";
 import type { SheetImportV2Bundle, SheetImportV2View } from "../sheet-ontology/sheet-import-v2.js";
 import type { SheetTab } from "../sheet-ontology/types.js";
 import type { BoundEdge } from "./di-edges.js";
+import { DiPaintRefusal } from "./di-paint.js";
 import type { DiLabel, DiPlane, DiShape } from "./di-shapes.js";
 import { escapeXmlAttr } from "./lower-tables.js";
 import { BPMN_DI_ROOT_XMLNS, BPMN_XML_NAMESPACE } from "./nx.js";
@@ -67,9 +69,12 @@ export function writeBpmnDiXml(bundle: SheetImportV2Bundle, options: SemanticShe
     const semantic = exportSemanticSheet(bundle.document, options);
     if (!semantic.ok) return new DiWriteRefusal(semantic.reason);
     const ids = Object.keys(bundle.views).sort(cmp);
-    if (ids.length === 0) return { ok: true, xml: semantic.xml };
+    if (ids.length === 0) { // Ruling 1 holds on zero views too: layoutHints, folds or any other field have no XML inverse.
+      return tryCanonicalBytes(graph(bundle)) === canonicalBytes({ document: bundle.document, views: {} }) ? { ok: true, xml: semantic.xml } : new DiWriteRefusal("missing-inverse");
+    }
     const diagrams = ids.map(id => diagram(id, bundle.views[id]!, bundle.document)).join("\n");
-    const xml = `${semantic.xml.replace(ANCHOR, ANCHOR + DECLS).slice(0, -CLOSE.length)}${diagrams}\n${CLOSE}`;
+    const head = semantic.xml.replace(ANCHOR, ANCHOR + DECLS); // An empty definitions element lowers self-closing.
+    const xml = `${head.endsWith(CLOSE) ? head.slice(0, -CLOSE.length) : head.replace(/ \/>\n$/, ">\n")}${diagrams}\n${CLOSE}`;
     const back = importSemanticSheet(new TextEncoder().encode(xml), options);
     if (!back.ok) return new DiWriteRefusal(back.reason);
     return tryCanonicalBytes(graph(bundle)) === canonicalBytes(graph(back.bundle)) ? { ok: true, xml } : new DiWriteRefusal("missing-inverse");
@@ -79,9 +84,16 @@ export function writeBpmnDiXml(bundle: SheetImportV2Bundle, options: SemanticShe
   }
 }
 
-/** Admits one physical 0.2.0 tab (semantic and view rows) through importSheetTabsV2, then writes its BPMN DI XML. */
+/** Admits one physical 0.2.0 tab (semantic and view rows) through importSheetTabsV2, then writes its BPMN DI XML.
+ *  Closed: a missing crypto port never falls back to the Node port, a host throw is internal-error, and only the
+ *  sheet admission's own refusal classes lend their reason; any other LinkedRefusal is invalid-sheet-import-v2. */
 export function writeBpmnDiSheet(tab: SheetTab, options: SemanticSheetOptions): DiWriteResult {
-  const lifted = importSheetTabsV2([tab], options.crypto);
-  if (!lifted.ok) return new DiWriteRefusal((lifted.reason ?? "invalid-sheet-import-v2") as DiWriteReason);
-  return writeBpmnDiXml(lifted.bundles[0]!, options);
+  try {
+    const crypto = options?.crypto;
+    if (typeof crypto?.sha256Hex !== "function") return new DiWriteRefusal("invalid-sheet-import-v2");
+    const lifted = importSheetTabsV2([tab], crypto);
+    if (!(lifted instanceof LinkedRefusal)) return writeBpmnDiXml(lifted.bundles[0]!, { ...options, crypto });
+    const reason = lifted instanceof SheetV2Refusal || lifted instanceof DiPaintRefusal ? lifted.reason : undefined;
+    return new DiWriteRefusal(typeof reason === "string" ? reason : "invalid-sheet-import-v2");
+  } catch { return new DiWriteRefusal("internal-error"); }
 }
