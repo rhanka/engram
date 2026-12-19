@@ -18,6 +18,8 @@ async function loadReplayHelper() {
     bundle: true,
     write: false,
     platform: "node",
+    // Native addons are loaded lazily by the SQLite store only; never bundle them into the replay helper.
+    external: ["fs-ext", "*.node"],
     format: "esm",
     banner: {
       js: `import { createRequire as __createRequire } from "node:module"; const require = __createRequire(${JSON.stringify(pathToFileURL(join(ROOT, "package.json")).href)});`,
