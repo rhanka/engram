@@ -145,19 +145,19 @@
           "role": "definitions",
           "path": "dist/registry/definitions.js",
           "mediaType": "application/javascript",
-          "sha256": "370bff47947640801e0dc33320cb6a673b12c97ff4c0ea3a4593bfe1b9981646"
+          "sha256": "8539a0ff746a8f1a53abb6199d71552690f5897acbfabae5027b66d63f922011"
         },
         {
           "role": "provider",
           "path": "dist/mcp-memory.js",
           "mediaType": "application/javascript",
-          "sha256": "6b8430bdc0b5a96cc32f985c1ce86dfb1a9482f33e4c314e96cfc29e11d784cd"
+          "sha256": "0dd4848032712a7115103a601c4b78e1b9ae45bbc3cb40d713318dc7bc4aa099"
         },
         {
           "role": "validator",
           "path": "dist/registry/validator.js",
           "mediaType": "application/javascript",
-          "sha256": "b812cc704c7463af624534885e2e5b3c8a75ba11ab1495ebbaa29b81e63a6909"
+          "sha256": "fefb7cc51c0e3b71c64c9bfb9e3fe8eb17e4868f4d019496dbd513e35245f859"
         },
         {
           "role": "wire-profile",
