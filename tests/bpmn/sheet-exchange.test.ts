@@ -1,4 +1,4 @@
-// E5b RED: public BPMN <-> 0.2.0 Sheet exchange — exact P(X) = P(E(I(X))), byte-for-byte fixed point
+// E5b: public BPMN <-> 0.2.0 Sheet exchange — exact P(X) = P(E(I(X))), byte-for-byte fixed point
 // E(I(E(I(X)))) = E(I(X)), z,a -> a,z ordering, same-graph & distinct-root comparisons, split/linked tabs, no-DI parity.
 import { createHash } from "node:crypto";
 import { assert, expect, it } from "vitest";
