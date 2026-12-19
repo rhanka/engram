@@ -1,12 +1,12 @@
 import { digestOfPreimage, sha256Hex } from "../ontology-guardian/canonical.js";
 import { isDigest } from "../ontology-guardian/types.js";
-import { fail, JudgeEquivRefusal, snapArray, snapRecord, snapSet } from "./judge-equiv-closed.js";
+import { fail, isTrimmed, JudgeEquivRefusal, snapArray, snapRecord, snapSet } from "./judge-equiv-closed.js";
 import {
-  closedFieldResult, fieldDigest, fieldPathOf, isFieldText, readFieldBindings, readFieldCandidate,
+  closedFieldResult, fieldDigest, fieldPathOf, readFieldBindings, readFieldCandidate,
   requireVisibleClause, routeField, type FieldBindings, type FieldCheckStatus,
 } from "./judge-equiv-field-check.js";
 import { fieldUnresolvedIndex, matchFieldUnresolved } from "./judge-equiv-field-registry.js";
-import { parseExtJudgeIdentity } from "./judge-ext-identity.js";
+import { readJudge } from "./judge-equiv-identity.js";
 import { extJudgeKey } from "./judge-ext-key.js";
 import { projectOrderedFieldOperands } from "./judge-ext-order.js";
 import type { FieldOperand, FieldValuePayload, SourceExcerpt } from "./judge-ext-payload-types.js";
@@ -52,15 +52,6 @@ export type EquivFieldValueBatchResult = JudgeEquivRefusal | {
 
 const SCHEMA = "INVALID_JUDGE_EXT_SCHEMA" as const;
 const UNIT = "INVALID_JUDGE_EXT_UNIT" as const;
-const IDENTITY = "INVALID_JUDGE_EXT_IDENTITY" as const;
-
-function readJudge(raw: unknown): ExtJudgeIdentity {
-  const identity = snapRecord(raw, ["model", "promptDigest", "rubricVersion"], ["modelVersion"], IDENTITY);
-  const parsed = parseExtJudgeIdentity(identity);
-  if (!parsed.ok) { fail(IDENTITY); }
-  if (Object.values(parsed.identity).some((value) => !value.isWellFormed())) { fail(IDENTITY); }
-  return parsed.identity;
-}
 
 function makeUnit(
   unitId: string, fieldPath: string, ref: FieldOperand, pred: FieldOperand, sourceExcerpt: SourceExcerpt,
@@ -102,7 +93,7 @@ export function buildEquivFieldValueUnits(input: unknown): EquivFieldValueBatchR
     for (const raw of snapArray(batch.pairs, SCHEMA)) {
       const pair = snapRecord(raw, ["unitId", "eventPairUnitId", "fieldPath", "sourceExcerpt", "cardExcerpt"], ["ref", "pred"], UNIT);
       const { unitId, eventPairUnitId } = pair;
-      if (!isFieldText(unitId) || !isFieldText(eventPairUnitId)) { fail(UNIT); }
+      if (!isTrimmed(unitId) || !isTrimmed(eventPairUnitId)) { fail(UNIT); }
       if (seen.has(unitId)) { fail(UNIT, { conflicts: [unitId] }); }
       seen.add(unitId);
       const path = fieldPathOf(pair.fieldPath);
@@ -127,6 +118,11 @@ export function buildEquivFieldValueUnits(input: unknown): EquivFieldValueBatchR
       requireVisibleClause(pred, ctx, ex);
       units.push(makeUnit(unitId, path, ref, pred, ex, cardExcerpt, sourceSha256, cardDigest, judge));
     }
+    const orphans: string[] = [];
+    for (const [unitId, row] of unresolved) {
+      if (row.kind === "field-value" && !seen.has(unitId)) { orphans.push(unitId); }
+    }
+    if (orphans.length > 0) { fail("INVALID_DETERMINISTIC_UNRESOLVED", { conflicts: orphans }); }
     return Object.freeze({ ok: true as const, units: Object.freeze(units), skipped: Object.freeze(skipped) });
   });
 }

@@ -30,6 +30,13 @@ test("validates the optional endpoint linkage and gives a blocked parent precede
   });
 });
 
+test("refuses an unresolved field row whose unit is absent from the batch", () => {
+  const input = fieldInput();
+  expectRefusal(buildEquivFieldValueUnits({ ...input, unresolvedRows: [field] }), UNRESOLVED, {
+    conflicts: [field.unitId],
+  });
+});
+
 test.each([
   [{ ...event, sourceSha256: "b".repeat(64) }, "pair-1"],
   [{ ...field, unitId: "pair-1" }, "pair-1"],
