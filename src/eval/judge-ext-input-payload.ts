@@ -8,6 +8,11 @@ export type ExtInputRefusalCode = (typeof EXT_INPUT_REFUSAL_CODES)[number];
 export interface CheckOpts {
   readonly absenceTokens: ReadonlySet<string>; readonly roundLabels?: ReadonlySet<string>; readonly currencies?: ReadonlySet<string>;
 }
+// Class fields a caller compares with frozen inputs itself (J-CLASS: registries and frozen source). For them the validator checks
+// shape only and never slices them; the caller compares first, then rejects ill-formed text before any slice or digest.
+export type FrozenField = "eventType" | "mentionRole" | "sourceExcerpt" | "evidence";
+const NONE: ReadonlySet<FrozenField> = new Set();
+const shape = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v === v.trim();
 export class RefusalError extends Error { constructor(readonly code: ExtInputRefusalCode, detail: string) { super(detail); } }
 export function need(cond: unknown, code: ExtInputRefusalCode, detail: string): asserts cond { if (!cond) throw new RefusalError(code, detail); }
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/, FP = new Set(["buyer", "raised_amount", "valuation_amount", "round", "event_month", "investors[]"]);
@@ -27,22 +32,22 @@ export function closedArray(v: unknown, what: string): readonly unknown[] {
   return Object.freeze(Array.from({ length: v.length }, (_, i) => desc[String(i)]!.value));
 }
 function checkSpan<K extends "quote" | "text">(v: unknown, key: K, what: string,
-  ex?: P.SourceExcerpt): { readonly start: number; readonly end: number } & Record<K, string> {
+  ex?: P.SourceExcerpt, own = false, exFrozen = false): { readonly start: number; readonly end: number } & Record<K, string> {
   const r = closedRecord(v, ["start", "end", key], [], what), s = r.start, e = r.end, t = r[key];
-  need(isNat(s) && isNat(e) && s < e && isWellFormed(t) && t.length === e - s, "INVALID_EXT_INPUT_EVIDENCE", `${what} span invalid`);
-  if (ex) need(ex.start <= s && e <= ex.end && ex.text.slice(s - ex.start, e - ex.start) === t, "INVALID_EXT_INPUT_EVIDENCE", `${what} outside excerpt`);
+  need(isNat(s) && isNat(e) && s < e && typeof t === "string" && (own || isWellFormed(t)) && t.length === e - s, "INVALID_EXT_INPUT_EVIDENCE", `${what} span invalid`);
+  if (ex) need(ex.start <= s && e <= ex.end && ((exFrozen && !isWellFormed(ex.text)) || ex.text.slice(s - ex.start, e - ex.start) === t), "INVALID_EXT_INPUT_EVIDENCE", `${what} outside excerpt`);
   return Object.freeze({ start: s, end: e, [key]: t } as { readonly start: number; readonly end: number } & Record<K, string>);
 }
-function checkEvent(v: unknown, ex: P.SourceExcerpt, what: string, opts: CheckOpts): P.MaskedEvent {
+function checkEvent(v: unknown, ex: P.SourceExcerpt, what: string, opts: CheckOpts, f = NONE): P.MaskedEvent {
   const r = closedRecord(v, ["tx_locus_id", "eventType", "mentionRole", "entity", "anchors", "evidence"], [], what);
-  need(isTxLocusId(r.tx_locus_id) && isTrimmed(r.eventType) && isTrimmed(r.mentionRole) && isTrimmed(r.entity), "INVALID_EXT_INPUT_UNIT", `${what} invalid`);
+  need(isTxLocusId(r.tx_locus_id) && (f.has("eventType") ? shape : isTrimmed)(r.eventType) && (f.has("mentionRole") ? shape : isTrimmed)(r.mentionRole) && isTrimmed(r.entity), "INVALID_EXT_INPUT_UNIT", `${what} invalid`);
   const a = closedRecord(r.anchors, [], ["buyer_norm", "raised_amount_eur", "round_norm", "event_month_iso", "target_norm"], `${what}.anchors`);
   const amt = a.raised_amount_eur, mon = a.event_month_iso;
   need(!(["buyer_norm", "round_norm", "target_norm"] as const).some((k) => Object.hasOwn(a, k) && !isTrimmed(a[k])), "INVALID_EXT_INPUT_UNIT", "anchor text");
   need((!Object.hasOwn(a, "raised_amount_eur") || (typeof amt === "number" && Number.isFinite(amt) && amt >= 0 && !Object.is(amt, -0)))
     && (!Object.hasOwn(a, "event_month_iso") || (typeof mon === "string" && MONTH_RE.test(mon))), "INVALID_EXT_INPUT_UNIT", "anchor format");
   need(!Object.hasOwn(a, "round_norm") || !opts.roundLabels || opts.roundLabels.has(a.round_norm as string), "INVALID_EXT_INPUT_TOKEN", "anchor round");
-  const ev = closedArray(r.evidence, `${what}.evidence`).map((item, i) => checkSpan(item, "quote", `${what}.evidence[${i}]`, ex) as P.QuoteSpan);
+  const ev = closedArray(r.evidence, `${what}.evidence`).map((item, i) => checkSpan(item, "quote", `${what}.evidence[${i}]`, ex, f.has("evidence"), f.has("sourceExcerpt")) as P.QuoteSpan);
   need(ev.length > 0 && ev.every((c, i) => i === 0 || ev[i - 1]!.start < c.start || (ev[i - 1]!.start === c.start
     && (ev[i - 1]!.end < c.end || (ev[i - 1]!.end === c.end && ev[i - 1]!.quote < c.quote)))), "INVALID_EXT_INPUT_EVIDENCE", `${what}.evidence`);
   return Object.freeze({ tx_locus_id: r.tx_locus_id, eventType: r.eventType, mentionRole: r.mentionRole, entity: r.entity,
@@ -61,7 +66,7 @@ function checkFieldVal(fp: string, v: unknown, opts: CheckOpts, what: string): F
   }
   return v as string;
 }
-export function validatePayload(kind: ExtUnitKind, raw: unknown, opts: CheckOpts): P.ExtJudgePayload {
+export function validatePayload(kind: ExtUnitKind, raw: unknown, opts: CheckOpts, frozen = NONE): P.ExtJudgePayload {
   need(P.EXT_PAYLOAD_KINDS.includes(kind), "INVALID_EXT_INPUT_UNIT", "unknown kind");
   if (kind === "absence") {
     const r = closedRecord(raw, ["kind", "token", "scope", "checkedRegion"], [], "payload");
@@ -72,8 +77,8 @@ export function validatePayload(kind: ExtUnitKind, raw: unknown, opts: CheckOpts
   const extra = kind === "class" ? ["item"] : kind === "event-pair" ? ["itemX", "itemY"] : ["fieldPath", "valueX", "valueY", "tx_locus_ids", "quotes"];
   const r = closedRecord(raw, ["kind", "sourceExcerpt", "cardExcerpt", ...extra], [], "payload");
   need(r.kind === kind && isNonBlank(r.cardExcerpt), "INVALID_EXT_INPUT_UNIT", "payload header");
-  const ex = checkSpan(r.sourceExcerpt, "text", "sourceExcerpt");
-  if (kind === "class") return Object.freeze({ kind, item: checkEvent(r.item, ex, "item", opts), sourceExcerpt: ex, cardExcerpt: r.cardExcerpt });
+  const f = kind === "class" ? frozen : NONE, ex = checkSpan(r.sourceExcerpt, "text", "sourceExcerpt", undefined, f.has("sourceExcerpt"));
+  if (kind === "class") return Object.freeze({ kind, item: checkEvent(r.item, ex, "item", opts, f), sourceExcerpt: ex, cardExcerpt: r.cardExcerpt });
   if (kind === "event-pair") {
     const itemX = checkEvent(r.itemX, ex, "itemX", opts), itemY = checkEvent(r.itemY, ex, "itemY", opts);
     need(canonicalBytes(itemX) <= canonicalBytes(itemY), "INVALID_EXT_INPUT_ORDER", "itemX > itemY");
