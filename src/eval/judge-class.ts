@@ -44,6 +44,9 @@ interface Ctx {
 
 const IN_KEYS = ["sourceSha256", "cardDigest", "domainEligibilityDigest", "source", "classExcerpts", "mentionRoles", "occurrences", "unresolved"];
 const NO_TOKENS = Object.freeze({ absenceTokens: new Set<string>() });
+// §1.3 closed JSON: every registered string is well-formed UTF-16 (no lone surrogate), and identifiers are also trimmed text.
+const wellFormed = (v: unknown): v is string => typeof v === "string" && (v as string & { isWellFormed(): boolean }).isWellFormed();
+const wellTxt = (v: unknown): v is string => txt(v) && wellFormed(v);
 
 function must(cond: unknown, reason: JudgeClassCode, detail: string, unitId = ""): asserts cond {
   if (!cond) {
@@ -66,7 +69,7 @@ function classRegistry(raw: unknown, sourceSha256: Digest, cardDigest: Digest): 
   const byUnit = new Map<string, UnresolvedClassCode>();
   let previous = "";
   for (const candidate of rows) {
-    must(isCompatibleDeterministicUnresolvedRow(candidate), U, "unresolved row is not a closed registry row");
+    must(isCompatibleDeterministicUnresolvedRow(candidate) && wellTxt((candidate as UnresolvedClass).unitId), U, "unresolved row is not a closed registry row");
     const row = candidate as UnresolvedClass;
     must(row.kind === "class", U, "the J-CLASS adapter consumes U_det^CLASS rows only", row.unitId);
     must(row.cardDigest === cardDigest && row.sourceSha256 === sourceSha256, U, "registry row from another card/source context", row.unitId);
@@ -88,11 +91,14 @@ function classUnit(unitId: string, item: unknown, sourceExcerpt: unknown, ctx: C
   must(ctx.roles.has(event.mentionRole), M, "mentionRole is not a registered mention role", unitId);
   const cardExcerpt = canonicalBytes({ classExcerpt, domainEligibilityDigest: ctx.domainEligibilityDigest });
   const payload: ClassPayload = Object.freeze({ kind: "class", item: event, sourceExcerpt: excerpt, cardExcerpt });
+  // JCS refuses lone surrogates in item/excerpt strings by throwing; keep that a closed unit refusal bound to unitId.
+  const jcs = closed(() => ({ itemDigest: digestOfPreimage(event), excerptDigest: digestOfPreimage(excerpt), payloadBytes: canonicalBytes(payload) }),
+    "INVALID_JUDGE_EXT_UNIT", "item or excerpt contains invalid Unicode", unitId);
   const unit: ClassKeyUnit = Object.freeze({
     sourceSha256: ctx.sourceSha256, cardDigest: ctx.cardDigest, kind: "class", tx_locus_id: event.tx_locus_id, eventType: event.eventType,
-    itemDigest: digestOfPreimage(event), excerptDigest: digestOfPreimage(excerpt), cardExcerptDigest: digestOfPreimage(cardExcerpt),
+    itemDigest: jcs.itemDigest, excerptDigest: jcs.excerptDigest, cardExcerptDigest: digestOfPreimage(cardExcerpt),
   });
-  return Object.freeze({ unitId, payload, payloadBytes: canonicalBytes(payload), unit });
+  return Object.freeze({ unitId, payload, payloadBytes: jcs.payloadBytes, unit });
 }
 
 function build(input: unknown): ClassBuildResult {
@@ -100,12 +106,13 @@ function build(input: unknown): ClassBuildResult {
   const r = closedRecord(input, IN_KEYS, [], "input");
   const { sourceSha256, cardDigest, domainEligibilityDigest, source } = r;
   must(isDigest(sourceSha256) && isDigest(cardDigest) && isDigest(domainEligibilityDigest), S, "digests must be 64 lowercase hex");
-  must(typeof source === "string" && sha256Hex(source) === sourceSha256, "JUDGE_EXT_REGISTERED_INPUT_MISMATCH", "source does not hash to sourceSha256");
+  must(wellFormed(source), S, "source must be a well-formed UTF-16 string");
+  must(sha256Hex(source) === sourceSha256, "JUDGE_EXT_REGISTERED_INPUT_MISMATCH", "source does not hash to sourceSha256");
   const classIds = typeof r.classExcerpts === "object" && r.classExcerpts !== null ? Object.keys(r.classExcerpts) : [];
   const excerpts = closedRecord(r.classExcerpts, [], classIds, "classExcerpts");
-  must(classIds.length > 0 && classIds.every((id) => txt(excerpts[id])), S, "classExcerpts must map class ids to trimmed excerpts");
+  must(classIds.length > 0 && classIds.every((id) => wellTxt(id) && wellTxt(excerpts[id])), S, "classExcerpts must map trimmed class ids to trimmed excerpts");
   const roles = closedArray(r.mentionRoles, "mentionRoles");
-  must(roles.length > 0 && roles.every(txt), S, "mentionRoles must be a non-empty list of trimmed strings");
+  must(roles.length > 0 && roles.every(wellTxt) && new Set(roles).size === roles.length, S, "mentionRoles must be distinct trimmed strings");
   const ctx: Ctx = { sourceSha256, cardDigest, domainEligibilityDigest, source,
     excerpts: new Map(classIds.map((id) => [id, excerpts[id] as string])), roles: new Set(roles as string[]) };
   const registry = classRegistry(r.unresolved, sourceSha256, cardDigest);
@@ -114,7 +121,7 @@ function build(input: unknown): ClassBuildResult {
   for (const raw of closedArray(r.occurrences, "occurrences")) {
     const o = closedRecord(raw, ["unitId", "item", "sourceExcerpt"], [], "occurrence");
     const unitId = o.unitId;
-    must(txt(unitId), S, "occurrence unitId must be a trimmed non-empty string");
+    must(wellTxt(unitId), S, "occurrence unitId must be a trimmed non-empty well-formed string");
     must(previous === undefined || previous < unitId, "INVALID_JUDGE_EXT_ORDER", "occurrences must be strictly ascending by unitId", unitId);
     previous = unitId;
     if (!registry.has(unitId)) {
