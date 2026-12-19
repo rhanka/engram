@@ -48,6 +48,9 @@ function checkEvent(v: unknown, ex: P.SourceExcerpt, what: string, opts: CheckOp
     && (!Object.hasOwn(a, "event_month_iso") || (typeof mon === "string" && MONTH_RE.test(mon))), "INVALID_EXT_INPUT_UNIT", "anchor format");
   need(!Object.hasOwn(a, "round_norm") || !opts.roundLabels || opts.roundLabels.has(a.round_norm as string), "INVALID_EXT_INPUT_TOKEN", "anchor round");
   const ev = closedArray(r.evidence, `${what}.evidence`).map((item, i) => checkSpan(item, "quote", `${what}.evidence[${i}]`, ex, f.has("evidence"), f.has("sourceExcerpt")) as P.QuoteSpan);
+  // Coincident spans fall back to a lexical quote tie-break: guard both operands first so their order cannot decide (#1023 r2).
+  need(ev.every((c, i) => i === 0 || ev[i - 1]!.start !== c.start || ev[i - 1]!.end !== c.end || (isWellFormed(ev[i - 1]!.quote)
+    && isWellFormed(c.quote))), "INVALID_EXT_INPUT_EVIDENCE", `${what}.evidence invalid Unicode`);
   need(ev.length > 0 && ev.every((c, i) => i === 0 || ev[i - 1]!.start < c.start || (ev[i - 1]!.start === c.start
     && (ev[i - 1]!.end < c.end || (ev[i - 1]!.end === c.end && ev[i - 1]!.quote < c.quote)))), "INVALID_EXT_INPUT_EVIDENCE", `${what}.evidence`);
   return Object.freeze({ tx_locus_id: r.tx_locus_id, eventType: r.eventType, mentionRole: r.mentionRole, entity: r.entity,
