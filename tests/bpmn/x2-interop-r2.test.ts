@@ -11,11 +11,11 @@ import { BPMN_IO } from "./x2-fixture.js";
 import { bytes } from "./xml-fixture.js";
 const complete = { crypto, completeDefaults: true } as const;
 const imported = importBpmnSheet(bytes(BPMN_IO), complete); if (!imported.ok) throw imported;
-const CALL = "occ:13:BPMNDiagram_1:Call_1_di", FLOW = "rocc:13:BPMNDiagram_1:Flow_1_di";
+const CALL = "occ:13:BPMNDiagram_1:Call_1_di", FLOW = "rocc:13:BPMNDiagram_1:Flow_1_di", VIEW = "view:BPMNDiagram_1";
 const label = (id: string, width = 20) => `<bpmndi:BPMNLabel id="${id}"><dc:Bounds x="280" y="100" width="${width}" height="10" /></bpmndi:BPMNLabel>`;
 const yamlLabel = (id: string, width = 20) => `\n  label:\n    id: ${id}\n    bounds:\n      x: 280\n      y: 100\n      width: ${width}\n      height: 10`;
 const xmlOf = { edgeLabel: (id: string, w?: number) => BPMN_IO.replace("</bpmndi:BPMNEdge>", `${label(id, w)}</bpmndi:BPMNEdge>`),
-  callLabel: (id: string) => BPMN_IO.replace("</bpmndi:BPMNShape>\n      <bpmndi:BPMNEdge", `${label(id)}</bpmndi:BPMNShape>\n      <bpmndi:BPMNEdge`) };
+  callLabel: (id: string, l = label(id)) => BPMN_IO.replace("</bpmndi:BPMNShape>\n      <bpmndi:BPMNEdge", `${l}</bpmndi:BPMNShape>\n      <bpmndi:BPMNEdge`) };
 const tabOf = (key: string, edit: (value: string) => string) => ({ name: "BPMN", rows: imported.rows.map(r => r[1] === key ? [r[0]!, r[1]!, edit(r[2]!)] : r) });
 const rowPath = (key: string, sub = "") => `$.tabs["BPMN"].rows["${key}"]${sub}`;
 function refusedXml(xml: string, reason: BpmnExchangeRefusal["reason"], path: string) {
@@ -32,12 +32,16 @@ it.each([
   ["label own invalid id", "invalid-id", "the label id is not a free BPMN id", xmlOf.callLabel("9bad"), "$.diagrams[0].plane.planeElement[1].label", CALL, (v: string) => v + yamlLabel("9bad"), ".label"],
   ["shape flag junk", "invalid-flag", "isExpanded is not a boolean", BPMN_IO.replace('isExpanded="false"', 'isExpanded="junk"'), "$.diagrams[0].plane.planeElement[1]", CALL, (v: string) => v.replace("isExpanded: false", "isExpanded: junk"), ""],
   ["edge waypoint invalid", "invalid-route", "the first and last waypoints lie within the source and target bounds", BPMN_IO.replace('x="260"', 'x="0"'), "$.diagrams[0].plane.planeElement[2]", FLOW, wp, ""],
+  // r3: the nested location of the faulty value survives (a label, its bounds, one waypoint, one element-order entry).
+  ["label extra attribute", "invalid-shape", "a label carries id and bounds only", xmlOf.callLabel("L", label("L").replace('id="L"', 'id="L" labelStyle="S"')), "$.diagrams[0].plane.planeElement[1].label", CALL, (v: string) => v + yamlLabel("L").replace("id: L", "id: L\n    labelStyle: S"), ".label"],
+  ["edge label zero bounds", "invalid-bounds", "label bounds are finite with a positive size", xmlOf.edgeLabel("EdgeLabel", 0), "$.diagrams[0].plane.planeElement[2].label.bounds", FLOW, (v: string) => v + yamlLabel("EdgeLabel", 0), ".label.bounds"],
+  ["nonnumeric waypoint", "invalid-route", "a route has two or more distinct consecutive finite waypoints", BPMN_IO.replace('<di:waypoint x="320"', '<di:waypoint x="a"'), "$.diagrams[0].plane.planeElement[2].waypoint[1]", FLOW, (v: string) => v.replace("  - x: 320", "  - x: a"), ".waypoints[1]"],
+  ["duplicate element-order entry", "invalid-plane", "the element order lists each id once", BPMN_IO.replace('id="Call_1_di"', 'id="Task_1_di"'), "$.diagrams[0].plane.planeElement[1]", VIEW, (v: string) => v.replace("[Task_1_di, Call_1_di,", "[Task_1_di, Task_1_di,"), ".plane.elementOrder[1]"],
 ] as const)("r2 table: %s names the same element from XML and from a tab", (_, reason, message, xml, path, key, edit, sub) => {
   refusedXml(xml, reason, path); refusedTab(tabOf(key, edit), reason, rowPath(key, sub), message);
 });
-it("r2: label bounds and a second diagram's shape label point at the label", () => {
-  refusedXml(xmlOf.edgeLabel("EdgeLabel", 0), "invalid-bounds", "$.diagrams[0].plane.planeElement[2].label");
-  const second = '<bpmndi:BPMNDiagram id="BPMNDiagram_2"><bpmndi:BPMNPlane id="BPMNPlane_2" bpmnElement="Process_1"><bpmndi:BPMNShape id="Other_di" bpmnElement="Task_1">'
+it("r2: a second diagram's shape label points at the label", () => {
+    const second = '<bpmndi:BPMNDiagram id="BPMNDiagram_2"><bpmndi:BPMNPlane id="BPMNPlane_2" bpmnElement="Process_1"><bpmndi:BPMNShape id="Other_di" bpmnElement="Task_1">'
     + `<dc:Bounds x="0" y="0" width="10" height="10" />${label("Task_1")}</bpmndi:BPMNShape></bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>`;
   refusedXml(BPMN_IO.replace("</bpmn:definitions>", second), "invalid-id", "$.diagrams[1].plane.planeElement[0].label");
 });
