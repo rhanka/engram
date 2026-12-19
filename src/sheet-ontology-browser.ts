@@ -27,6 +27,7 @@ import type { CreateMetamodelResolverResult } from "./sheet-ontology/metamodel-r
 import type { ValidateWorkbookOptions, WorkbookValidationResult } from "./sheet-ontology/workbook-validate.js";
 import type { MetamodelResolver, NativeProfilePin, PortableDiagramBundle, SheetCryptoPort, SheetTab } from "./sheet-ontology/types.js";
 import { exportSemanticSheet, importSemanticSheet, SemanticSheetRefusal, type SemanticSheetOptions } from "./bpmn-profile/semantic-sheet.js";
+import { BpmnExchangeRefusal, exchangeBpmnSheet, exportBpmnSheet, importBpmnSheet, projectBpmnXml, type BpmnExchangeOptions, type BpmnSheetExportInput } from "./bpmn-profile/index.js";
 import type { NativeSemanticDocument } from "./ontology-guardian/diagram-native-types.js";
 
 export { MAX_ROWS_PER_TAB, MAX_PARTS_PER_KEY, SHEET_DIAGNOSTIC_CODES } from "./sheet-ontology/types.js";
@@ -42,9 +43,11 @@ export { METAMODELS_TAB, INDEX_FORMAT, isDiagramTab } from "./sheet-ontology/wor
 export { importSharedSemanticTab, flattenSharedSemanticTab } from "./sheet-ontology/shared-semantics.js";
 export type { SheetCryptoPort, SheetTab, PortableDiagramBundle, MetamodelResolver, NativeProfilePin, SheetDiagnostic } from "./sheet-ontology/types.js";
 export { SemanticSheetRefusal } from "./bpmn-profile/semantic-sheet.js";
+export { BpmnExchangeRefusal } from "./bpmn-profile/index.js";
 export { LinkedRefusal } from "./retrieval/linked/refusal.js";
 /** The BPMN semantic-sheet options a browser caller may set: the bound port replaces any `crypto`. */
 export type BrowserSemanticSheetOptions = Omit<SemanticSheetOptions, "crypto">;
+export type BrowserBpmnExchangeOptions = Omit<BpmnExchangeOptions, "crypto">;
 
 /** The API `createSheetOntologyBrowser` binds to one host port. */
 export interface SheetOntologyBrowser {
@@ -61,6 +64,10 @@ export interface SheetOntologyBrowser {
   buildNativeMetamodelRows(options?: ExportMetamodelOptions): ExportMetamodelResult;
   importSemanticSheet(bytes: Uint8Array, options?: BrowserSemanticSheetOptions): ReturnType<typeof importSemanticSheet>;
   exportSemanticSheet(document: NativeSemanticDocument, options?: BrowserSemanticSheetOptions): ReturnType<typeof exportSemanticSheet>;
+  projectBpmnXml(bytes: Uint8Array): ReturnType<typeof projectBpmnXml>;
+  importBpmnSheet(bytes: Uint8Array, options?: BrowserBpmnExchangeOptions): ReturnType<typeof importBpmnSheet>;
+  exportBpmnSheet(input: BpmnSheetExportInput, options?: BrowserBpmnExchangeOptions): ReturnType<typeof exportBpmnSheet>;
+  exchangeBpmnSheet(input: Uint8Array | BpmnSheetExportInput, options?: BrowserBpmnExchangeOptions): ReturnType<typeof exchangeBpmnSheet>;
 }
 
 /** SHA-256 of the empty string: the vector that decides whether a port hashes at all (m1). */
@@ -98,6 +105,9 @@ export function requireSheetCryptoPort(crypto: SheetCryptoPort): SheetCryptoPort
 function semantic<T>(run: () => T): T | SemanticSheetRefusal {
   try { return run(); } catch { return new SemanticSheetRefusal("internal-error"); }
 }
+function exchange<T>(run: () => T): T | BpmnExchangeRefusal {
+  try { return run(); } catch { return new BpmnExchangeRefusal("internal-error"); }
+}
 
 /** Browser entry: one required host port, everything the sheet codec hashes goes through it. */
 export function createSheetOntologyBrowser(crypto: SheetCryptoPort): SheetOntologyBrowser {
@@ -122,5 +132,9 @@ export function createSheetOntologyBrowser(crypto: SheetCryptoPort): SheetOntolo
     importSemanticSheet: (bytes: Uint8Array, options?: BrowserSemanticSheetOptions) => semantic(() => importSemanticSheet(bytes, { ...options, crypto: port })),
     exportSemanticSheet: (document: NativeSemanticDocument, options?: BrowserSemanticSheetOptions) =>
       semantic(() => exportSemanticSheet(document, { ...options, crypto: port })),
+    projectBpmnXml: (bytes: Uint8Array) => projectBpmnXml(bytes),
+    importBpmnSheet: (bytes: Uint8Array, options?: BrowserBpmnExchangeOptions) => exchange(() => importBpmnSheet(bytes, { ...options, crypto: port })),
+    exportBpmnSheet: (input: BpmnSheetExportInput, options?: BrowserBpmnExchangeOptions) => exchange(() => exportBpmnSheet(input, { ...options, crypto: port })),
+    exchangeBpmnSheet: (input: Uint8Array | BpmnSheetExportInput, options?: BrowserBpmnExchangeOptions) => exchange(() => exchangeBpmnSheet(input, { ...options, crypto: port })),
   });
 }
