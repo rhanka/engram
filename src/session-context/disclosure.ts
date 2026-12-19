@@ -13,11 +13,8 @@ import {
   type PiiArmorRedactionReceiptV1,
   type PiiArmorStampV1,
 } from "../../engram-memory/dist/index.js";
-import {
-  isValidWorktreeId,
-  type SessionContextItemRefV1,
-  type Sha256Digest,
-} from "../session-front-contracts.js";
+import type { SessionContextItemRefV1, Sha256Digest } from "../session-front-contracts.js";
+import { isValidWorktreeId } from "../session-front/worktree-id.js";
 import { MAX_SELECTOR_REF_BYTES } from "./gate.js";
 import { SESSION_CONTEXT_SLICE_ORDER, type SessionContextSliceV1 } from "./view.js";
 

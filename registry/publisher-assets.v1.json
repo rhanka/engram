@@ -30,19 +30,19 @@
       "role": "definitions",
       "path": "dist/registry/definitions.js",
       "mediaType": "application/javascript",
-      "sha256": "8539a0ff746a8f1a53abb6199d71552690f5897acbfabae5027b66d63f922011"
+      "sha256": "91c69115763d71cfcdb3b77ffa008cd1853990a4446916c6b1e29b4da1a10cbd"
     },
     {
       "role": "provider",
       "path": "dist/mcp-memory.js",
       "mediaType": "application/javascript",
-      "sha256": "0dd4848032712a7115103a601c4b78e1b9ae45bbc3cb40d713318dc7bc4aa099"
+      "sha256": "ab9c615c46af10724a99ce414bfd71d025af421d23ee7ae6fb6ab2a47c1c03ee"
     },
     {
       "role": "validator",
       "path": "dist/registry/validator.js",
       "mediaType": "application/javascript",
-      "sha256": "fefb7cc51c0e3b71c64c9bfb9e3fe8eb17e4868f4d019496dbd513e35245f859"
+      "sha256": "a2a7b2b957d18f3c6bcdfa61ef983a92bf8c73b7d40ce29047ca5b81b75ccf9c"
     },
     {
       "role": "wire-profile",
@@ -147,7 +147,7 @@
       "sha256": "db682617520ebe117128ed2d64587f2a393ccc1e73dd360cbf8bb3a6bb382c3d"
     }
   ],
-  "entryJcsSha256": "b9e6316ec205b2e0a013b7b6565d9c4cc168fe53de69ebbb685d735bc3901307",
+  "entryJcsSha256": "957570fdfe66d650be5ae0a7cba781afd9912eda071f892d1415dd3d0d80c2f8",
   "tarballSha256": "0000000000000000000000000000000000000000000000000000000000000000",
   "tarballIntegrity": "pending-pack-refresh",
   "baseManifestSha256": "a0c484fecac059254a33f92c966070d85f690a4835e97cac814510c6124d542b",
@@ -202,7 +202,7 @@
   "validator": {
     "id": "sentropic.engram.memory-publisher-validator/v1",
     "version": "1.0.0",
-    "sha256": "fefb7cc51c0e3b71c64c9bfb9e3fe8eb17e4868f4d019496dbd513e35245f859"
+    "sha256": "a2a7b2b957d18f3c6bcdfa61ef983a92bf8c73b7d40ce29047ca5b81b75ccf9c"
   },
   "executableProvenance": {
     "sourceHead": "pending-pack-refresh",
