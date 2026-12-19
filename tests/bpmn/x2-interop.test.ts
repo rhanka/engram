@@ -38,7 +38,7 @@ it.each([
   ["invalid-view", 'name="Main"', 'resolution="high"', "$.diagrams[0]", "BPMNDiagram resolution is not a real number"],
   ["invalid-flag", 'bpmnElement="Task_1"', 'bpmnElement="Task_1" isExpanded="true"', "$.diagrams[0].plane.planeElement[0]", "isExpanded does not apply to Task"],
   ["invalid-route", '<di:waypoint x="260" y="120" />', '<di:waypoint x="260" y="120"><x /></di:waypoint>', `${EDGE}.waypoint[0]`, "waypoint holds a child element"],
-  ["invalid-route", 'x="320" y="120" />', 'x="320" y="z" />', EDGE, "a route has two or more distinct consecutive finite waypoints"],
+  ["invalid-route", 'x="320" y="120" />', 'x="320" y="z" />', `${EDGE}.waypoint[1]`, "a route has two or more distinct consecutive finite waypoints"],
   ["invalid-route", 'x="320" y="120" />', 'x="500" y="120" />', EDGE, "the first and last waypoints lie within the source and target bounds"],
 ] as const)("2: a DI %s refusal names its element (%s -> %s)", (reason, from, to, path, message) => {
   for (const r of [importBpmnSheet(swap(from, to), complete), exchangeBpmnSheet(swap(from, to), complete)]) refused(r, reason, { path, message });
