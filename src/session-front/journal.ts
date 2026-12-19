@@ -1,4 +1,5 @@
 import type { Result } from "../../engram-memory/dist/contracts/index.js";
+import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import {
   admitExternalScreeningConfig,
   admitSessionBinding,
@@ -1125,9 +1126,19 @@ async function executeNoteSessionEvent(
       binding,
       request: envelope.contextRequest,
     }, () => config.ingest.recordSessionEvent(envelope));
-  } catch {
+  } catch (error) {
     if (hasReader) {
       takeJournalFacts(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
+    }
+    if (error instanceof LinkedRefusal && error.code === "integrity_failure") {
+      return {
+        recorded: { ok: false, error: {
+          operation: "capture",
+          code: "JOURNAL_CORRUPT",
+          message: "Session context registry failed integrity verification.",
+          retryable: false,
+        } },
+      };
     }
     return {
       recorded: {
