@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "engram.session-replay-fixture-manifest/v1",
+  "fixtureId": "F-CC",
+  "file": "claude-code-retry.jsonl",
+  "bytes": 551957,
+  "lines": 123,
+  "maxBytes": 1048576,
+  "sha256": "sha256:69c6fdfcc6bd0a0a5bf82728526d2c93cf78f09660d5a79ac099b91e45fe64a2",
+  "provenance": {
+    "hostId": "claude",
+    "claudeCodeVersion": "2.1.353",
+    "model": "claude-opus-5-5",
+    "authorModelRef": "anthropic:claude-opus-5-5",
+    "sessionId": "f12ffcc0-5973-4ad8-81dd-fedf0f52c472",
+    "entrypoint": "cli",
+    "permissionMode": "auto",
+    "recordedAt": "2026-12-19T04:32:52.490Z",
+    "recorder": "h2a-swarm-claude-fixture-recorder/2026-12-19",
+    "redaction": {
+      "rule": "conductor-redacted-f-cc-v1",
+      "accountAndOrgUuidPlaceholder": "00000000-0000-4000-8000-000000000000",
+      "accountAndOrgUuidsReplaced": 2,
+      "emailPlaceholder": "redacted@example.invalid",
+      "emailsReplaced": 12
+    },
+    "scenario": "message 1 = 1 shell call (set MAX_ATTEMPTS = 5 in src/retry.js, sha256sum, npm test failing at 5); manual /compact; message 3 = explain failure with no command; exit (auto mode, no approval prompt)"
+  }
+}
