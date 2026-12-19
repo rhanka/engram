@@ -1,9 +1,13 @@
-import { describe, expect, it } from "vitest";
+import http from "node:http";
+import https from "node:https";
+import net from "node:net";
+import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_BYTES_PER_TOKEN, DEFAULT_VIEW_MAX_TOKENS } from "../src/session-context/view.js";
 import { replayClaudeCodeSession } from "./helpers/claude-code-replay.js";
 import {
   EXPECTED_PROMPT_1_TEXT,
   fixtureBytes,
+  independentSha256,
 } from "./helpers/claude-code-replay-test-fixtures.js";
 
 describe("tests/session-context-replay.test.ts", () => {
@@ -19,6 +23,26 @@ describe("tests/session-context-replay.test.ts", () => {
     expect(prompt2Step!.receipt.readySlices).toEqual([]);
     expect(Object.hasOwn(prompt2Step!.receipt, "readySlicePayloads")).toBe(false);
     expect(prompt2Step!.injectedBytes).toBe(0);
+  });
+
+  it("t2-control: when an outside decision arrives between prompts, diff delivery injects > 0 bytes", async () => {
+    const outsideDecision = "Outside review landed: enforce bounded retry backoff before merging.";
+    const run = await replayClaudeCodeSession(fixtureBytes(), {
+      decisionsBeforeSourceLine: { 89: [outsideDecision] },
+    });
+    const prompt2Step = run.steps.find((s) => s.sourceLine === 89);
+    expect(prompt2Step).toBeDefined();
+    expect(prompt2Step!.envelope.contextRequest?.held).toBeDefined();
+    const delivery = prompt2Step!.receipt.contextDelivery;
+    expect(delivery).toBeDefined();
+    expect(delivery!.mode).toBe("diff");
+    expect(delivery!.items.length).toBeGreaterThan(0);
+    expect(prompt2Step!.receipt.readySlices).toContain("memory");
+    const memoryPayload = prompt2Step!.receipt.readySlicePayloads?.memory ?? "";
+    expect(memoryPayload).toContain(independentSha256(outsideDecision));
+    expect(delivery!.byteLength).toBeGreaterThan(0);
+    expect(delivery!.byteLength).toBe(Buffer.byteLength(memoryPayload, "utf8"));
+    expect(prompt2Step!.injectedBytes).toBe(delivery!.byteLength);
   });
 
   it("t3: at the compaction boundary reset compaction gives the full view, with the same sessionPseudoId", async () => {
@@ -64,22 +88,28 @@ describe("tests/session-context-replay.test.ts", () => {
   });
 
   it("t4: the run makes no model call", async () => {
-    let fetchCalls = 0;
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = (async () => {
-      fetchCalls += 1;
-      throw new Error("Replay must never call fetch or invoke a model");
-    }) as typeof globalThis.fetch;
+    const origFetch = globalThis.fetch;
+    const origHttpRequest = http.request;
+    const origHttpGet = http.get;
+    const origHttpsRequest = https.request;
+    const origHttpsGet = https.get;
+    const origNetConnect = net.connect;
+    const origNetCreateConnection = net.createConnection;
 
-    try {
-      const run = await replayClaudeCodeSession(fixtureBytes());
-      expect(run.modelCalls).toBe(0);
-      expect(fetchCalls).toBe(0);
-      for (const step of run.steps) {
-        expect(Object.hasOwn(step.receipt.contextDelivery ?? {}, "annotatedThroughOrdinal")).toBe(false);
-      }
-    } finally {
-      globalThis.fetch = originalFetch;
+    const run = await replayClaudeCodeSession(fixtureBytes(), {
+      spyOn: (target, method) => vi.spyOn(target, method),
+    });
+
+    expect(run.modelCalls).toBe(0);
+    for (const step of run.steps) {
+      expect(Object.hasOwn(step.receipt.contextDelivery ?? {}, "annotatedThroughOrdinal")).toBe(false);
     }
+    expect(globalThis.fetch).toBe(origFetch);
+    expect(http.request).toBe(origHttpRequest);
+    expect(http.get).toBe(origHttpGet);
+    expect(https.request).toBe(origHttpsRequest);
+    expect(https.get).toBe(origHttpsGet);
+    expect(net.connect).toBe(origNetConnect);
+    expect(net.createConnection).toBe(origNetCreateConnection);
   });
 });
