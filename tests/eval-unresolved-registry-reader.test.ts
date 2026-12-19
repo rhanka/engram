@@ -113,3 +113,10 @@ it("registry_refuses_lone_surrogate_strings_on_write_and_read", () => {
   writeFileSync(path, escaped);
   refusal(readUnresolvedRegistry(directory, registration));
 });
+
+// Existing-behaviour coverage (passes before the shared guard): the reference check on write and canonical JSON on read refuse it.
+it("registry_refuses_lone_surrogate_related_class_unit_ids_on_write_and_read", () => {
+  refusal(writeUnresolvedRegistry(directory, [classU1, { ...pairU2, relatedClassUnitIds: ["u\ud800"] }], registration));
+  writeFileSync(path, jsonl(classU1, pairU2).replace('"relatedClassUnitIds":["u1"]', '"relatedClassUnitIds":["u\\ud800"]'));
+  refusal(readUnresolvedRegistry(directory, registration));
+});

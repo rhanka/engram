@@ -7,10 +7,9 @@ import { writeImmutable0600 } from "./judge-bundle-write.js";
 import { closedArray, closedRecord } from "./judge-ext-input-payload.js";
 import { compareCodeUnitStrings } from "./judge-ext-order.js";
 import { isCompatibleDeterministicUnresolvedRow, type DeterministicUnresolvedRow } from "./judge-ext-registry-types.js";
+import { isWellFormed } from "./judge-text.js";
 
 const FILENAME = "deterministic-unresolved.jsonl";
-const stringIsWellFormed = (String.prototype as unknown as { isWellFormed(this: string): boolean }).isWellFormed;
-const wellFormed = (value: unknown): value is string => typeof value === "string" && stringIsWellFormed.call(value);
 
 /** Caller-supplied registration for one card and one obligation enumeration. */
 export interface RegistryRegistration {
@@ -37,7 +36,7 @@ type RegistryResult = RegistrySnapshot | UnresolvedRegistryRefusal;
 
 function hasWellFormedRowStrings(row: DeterministicUnresolvedRow): boolean {
   const extras = row.kind === "field-value" ? [row.fieldPath] : row.kind === "event-pair" ? (row.relatedClassUnitIds ?? []) : [];
-  return wellFormed(row.unitId) && row.endpointIds.every(wellFormed) && extras.every(wellFormed);
+  return isWellFormed(row.unitId) && row.endpointIds.every(isWellFormed) && extras.every(isWellFormed);
 }
 function freezeRow(row: DeterministicUnresolvedRow): DeterministicUnresolvedRow {
   Object.freeze(row.loci);
