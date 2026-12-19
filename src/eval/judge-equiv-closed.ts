@@ -7,13 +7,8 @@ import { isCompatibleDeterministicUnresolvedRow, type DeterministicUnresolvedRow
 import { isTxLocusId, type Digest } from "./judge-ext-types.js";
 
 export const JUDGE_EQUIV_REFUSAL_CODES = Object.freeze([
-  "INVALID_JUDGE_EXT_SCHEMA",
-  "INVALID_JUDGE_EXT_IDENTITY",
-  "INVALID_JUDGE_EXT_UNIT",
-  "INVALID_JUDGE_EXT_VERDICT",
-  "INVALID_JUDGE_EXT_DIGEST",
-  "INVALID_DETERMINISTIC_UNRESOLVED",
-  "JUDGE_EXT_REGISTERED_INPUT_MISMATCH",
+  "INVALID_JUDGE_EXT_SCHEMA", "INVALID_JUDGE_EXT_IDENTITY", "INVALID_JUDGE_EXT_UNIT", "INVALID_JUDGE_EXT_VERDICT",
+  "INVALID_JUDGE_EXT_DIGEST", "INVALID_DETERMINISTIC_UNRESOLVED", "JUDGE_EXT_REGISTERED_INPUT_MISMATCH",
 ] as const);
 
 export type JudgeEquivRefusalCode = (typeof JUDGE_EQUIV_REFUSAL_CODES)[number];
@@ -47,7 +42,10 @@ const EVENT_KEYS = ["tx_locus_id", "eventType", "mentionRole", "entity", "anchor
 const TEXT_ANCHORS = ["buyer_norm", "round_norm", "target_norm"] as const;
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export const isTrimmed = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v === v.trim();
+const strIsWellFormed = (String.prototype as unknown as { isWellFormed(this: string): boolean }).isWellFormed;
+export const isWellFormed = (v: unknown): v is string => typeof v === "string" && strIsWellFormed.call(v);
+export const isNonBlank = (v: unknown): v is string => isWellFormed(v) && v.trim().length > 0;
+export const isTrimmed = (v: unknown): v is string => isNonBlank(v) && v === v.trim();
 const isNat = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 
 export function fail(reason: JudgeEquivRefusalCode, detail: JudgeEquivRefusalDetail = {}, code: RefusalCode = "invalid_input"): never {
@@ -107,7 +105,7 @@ export function checkSpan<K extends "text" | "quote">(raw: unknown, key: K, pare
   if (!isNat(start) || !isNat(end) || start >= end) { fail("INVALID_JUDGE_EXT_UNIT"); }
   if (start < parentStart || end > parentStart + parentText.length) { fail("INVALID_JUDGE_EXT_UNIT"); }
   const slice = parentText.slice(start - parentStart, end - parentStart);
-  if (text !== slice) { fail("INVALID_JUDGE_EXT_UNIT"); }
+  if (text !== slice || !isWellFormed(slice)) { fail("INVALID_JUDGE_EXT_UNIT"); }
   return Object.freeze({ start, end, [key]: slice } as SpanOf<K>);
 }
 
@@ -142,6 +140,7 @@ export function checkEvent(raw: unknown, ex: SourceExcerpt, roundLabels: Readonl
   const rawEv = snapArray(rec.evidence, "INVALID_JUDGE_EXT_UNIT");
   if (rawEv.length === 0) { fail("INVALID_JUDGE_EXT_UNIT"); }
   const ev = rawEv.map((item) => checkSpan(item, "quote", ex.text, ex.start) as QuoteSpan);
+  // Exact-slice binding makes equal (start, end) imply equal quote, matching §2.2 (start, end, quote) order.
   for (let i = 1; i < ev.length; i += 1) {
     const prev = ev[i - 1]!;
     const cur = ev[i]!;
@@ -157,6 +156,9 @@ export function indexUnresolved(rawRows: unknown, cardDigest: Digest): ReadonlyM
   for (const raw of rows) {
     if (!isCompatibleDeterministicUnresolvedRow(raw)) { fail("INVALID_DETERMINISTIC_UNRESOLVED"); }
     const row = raw as DeterministicUnresolvedRow;
+    const texts = [row.unitId, ...row.endpointIds, ...(row.kind === "event-pair" ? row.relatedClassUnitIds ?? [] : []),
+      ...(row.kind === "field-value" ? [row.fieldPath] : [])];
+    if (!texts.every(isWellFormed)) { fail("INVALID_DETERMINISTIC_UNRESOLVED"); }
     if (row.cardDigest !== cardDigest || byId.has(row.unitId)) { fail("INVALID_DETERMINISTIC_UNRESOLVED", { conflicts: [row.unitId] }); }
     byId.set(row.unitId, row);
   }
