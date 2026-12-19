@@ -1,7 +1,7 @@
 // E5a: namespace-aware BPMN DI XML reader. Splits BPMNDiagram children from the semantic
 // definitions (delegating semantic validation to D1) and projects each plane into the E2/E1
 // view shape so readDiEdges/readDiShapes remain the single source of truth for DI validation.
-import { readXml, type XmlElement, type XmlNode } from "../diagram-pivot/xml-read.js";
+import { readXml, type XmlAttribute, type XmlElement, type XmlNode } from "../diagram-pivot/xml-read.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import { indexSemanticTree, type SemanticIndex } from "../sheet-ontology/bpmn-comparison/semantic-index.js";
 import { readDiEdges, type DiEdgeRefusal, type EdgeView } from "./di-edges.js";
@@ -15,7 +15,7 @@ export class DiXmlRefusal extends LinkedRefusal {
 }
 export type BpmnDiXmlReadResult = { readonly ok: true; readonly tree: Record<string, unknown>; readonly model: SemanticIndex; readonly views: readonly EdgeView[] } | DiXmlRefusal;
 
-const BPMNDI_NS = BPMN_DI_ROOT_XMLNS["xmlns:bpmndi"]!, DC_NS = BPMN_DI_ROOT_XMLNS["xmlns:dc"]!, DI_NS = BPMN_DI_ROOT_XMLNS["xmlns:di"]!;
+const BPMNDI_NS = BPMN_DI_ROOT_XMLNS["xmlns:bpmndi"]!, DC_NS = BPMN_DI_ROOT_XMLNS["xmlns:dc"]!, DI_NS = BPMN_DI_ROOT_XMLNS["xmlns:di"]!, DI_URIS = [BPMNDI_NS, DC_NS, DI_NS];
 const REAL = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/;
 class Stop { constructor(readonly reason: DiXmlRefusalReason) {} }
 function stop(reason: DiXmlRefusalReason): never { throw new Stop(reason); }
@@ -24,10 +24,10 @@ const isTag = (el: XmlElement, ns: string, local: string): boolean => el.namespa
 const real = (raw: string | undefined): number => raw !== undefined && REAL.test(raw) ? Number(raw) : Number.NaN;
 const bool = (raw: string): boolean | string => raw === "true" ? true : raw === "false" ? false : raw;
 
-function attrsOf(el: XmlElement, allowed: readonly string[], code: DiXmlRefusalReason, allowXsiPoint = false): Record<string, string> {
+function attrsOf(el: XmlElement, allowed: readonly string[], code: DiXmlRefusalReason, points?: ReadonlySet<string>): Record<string, string> {
   const out: Record<string, string> = Object.create(null);
   for (const a of el.attributes) {
-    if (allowXsiPoint && a.namespaceURI === XSI_XML_NAMESPACE && localName(a.name) === "type" && a.value === "dc:Point") continue;
+    if (points && a.namespaceURI === XSI_XML_NAMESPACE && localName(a.name) === "type" && points.has(a.value)) continue;
     if (!allowed.includes(a.name)) stop(code);
     out[a.name] = a.value;
   }
@@ -43,8 +43,8 @@ function readBounds(el: XmlElement): Record<string, number> {
   if (elementsOf(el, "invalid-bounds").length > 0) stop("invalid-bounds");
   return { x: real(a.x), y: real(a.y), width: real(a.width), height: real(a.height) };
 }
-function readWaypoint(el: XmlElement): Record<string, number> {
-  const a = attrsOf(el, ["x", "y"], "invalid-route", true);
+function readWaypoint(el: XmlElement, points: ReadonlySet<string>): Record<string, number> {
+  const a = attrsOf(el, ["x", "y"], "invalid-route", points);
   if (elementsOf(el, "invalid-route").length > 0) stop("invalid-route");
   return { x: real(a.x), y: real(a.y) };
 }
@@ -73,17 +73,17 @@ function readShape(el: XmlElement, model: SemanticIndex) {
   if (label !== undefined) bpmnDi.label = label;
   return { entity: model.byId.get(a.bpmnElement ?? "")?.recordId, box, bpmnDi };
 }
-function readEdge(el: XmlElement, model: SemanticIndex) {
+function readEdge(el: XmlElement, model: SemanticIndex, points: ReadonlySet<string>) {
   const a = attrsOf(el, ["id", "bpmnElement"], "invalid-edge");
   const waypoints: Record<string, number>[] = []; let label: Record<string, unknown> | undefined;
   for (const c of elementsOf(el, "invalid-edge")) {
-    if (isTag(c, DI_NS, "waypoint")) waypoints.push(readWaypoint(c));
+    if (isTag(c, DI_NS, "waypoint")) waypoints.push(readWaypoint(c, points));
     else if (isTag(c, BPMNDI_NS, "BPMNLabel")) { if (label !== undefined) stop("layout-conflict"); label = readLabel(c, "invalid-edge"); }
     else stop("invalid-edge");
   }
   return { relation: model.byId.get(a.bpmnElement ?? "")?.recordId, waypoints, bpmnDi: { id: a.id, ...(label === undefined ? {} : { label }) } };
 }
-function readDiagram(el: XmlElement, model: SemanticIndex) {
+function readDiagram(el: XmlElement, model: SemanticIndex, points: ReadonlySet<string>) {
   const a = attrsOf(el, ["id"], "invalid-view"); let plane: XmlElement | undefined;
   for (const c of elementsOf(el, "invalid-view")) {
     if (!isTag(c, BPMNDI_NS, "BPMNPlane")) stop("invalid-view");
@@ -95,7 +95,7 @@ function readDiagram(el: XmlElement, model: SemanticIndex) {
   const shapes: unknown[] = [], edges: unknown[] = [], elementOrder: unknown[] = [];
   for (const c of elementsOf(plane, "invalid-plane")) {
     if (isTag(c, BPMNDI_NS, "BPMNShape")) { const s = readShape(c, model); shapes.push(s); elementOrder.push(s.bpmnDi.id); }
-    else if (isTag(c, BPMNDI_NS, "BPMNEdge")) { const e = readEdge(c, model); edges.push(e); elementOrder.push(e.bpmnDi.id); }
+    else if (isTag(c, BPMNDI_NS, "BPMNEdge")) { const e = readEdge(c, model, points); edges.push(e); elementOrder.push(e.bpmnDi.id); }
     else stop("invalid-plane");
   }
   return { viewId: a.id, layoutMode: "manual", bpmnDi: { planeId: pa.id, planeElement: model.byId.get(pa.bpmnElement ?? "")?.recordId, elementOrder }, shapes, edges };
@@ -116,11 +116,15 @@ export function readBpmnDiXml(bytes: Uint8Array, options?: BpmnXmlReadOptions): 
         else semanticChildren.push(c);
       }
     }
-    const sem = diagrams.length === 0 ? readBpmnXmlElement(parsed.root, options) : readBpmnXmlElement({ ...parsed.root, children: semanticChildren }, options, BPMN_DI_ROOT_XMLNS);
+    // A root declaration of a DI namespace URI is admitted under any prefix; `<prefix>:Point` then names dc:Point.
+    const diDecl = (a: XmlAttribute) => a.name.startsWith("xmlns:") && DI_URIS.includes(a.value);
+    const points = new Set(parsed.root.attributes.filter(a => diDecl(a) && a.value === DC_NS).map(a => `${a.name.slice(6)}:Point`));
+    const semanticRoot = { ...parsed.root, attributes: parsed.root.attributes.filter(a => !diDecl(a)), children: semanticChildren };
+    const sem = readBpmnXmlElement(diagrams.length === 0 ? parsed.root : semanticRoot, options);
     if (!sem.ok) return new DiXmlRefusal(sem.code);
     const model = indexSemanticTree(sem.tree);
     if (diagrams.length === 0) return { ok: true, tree: sem.tree, model, views: [] };
-    const di = readDiEdges(model, diagrams.map(d => readDiagram(d, model)));
+    const di = readDiEdges(model, diagrams.map(d => readDiagram(d, model, points)));
     return di.ok ? { ok: true, tree: sem.tree, model, views: di.views } : new DiXmlRefusal(di.reason);
   } catch (error) {
     try { if (error instanceof Stop) return new DiXmlRefusal(error.reason); } catch { /* untrusted throw */ }
