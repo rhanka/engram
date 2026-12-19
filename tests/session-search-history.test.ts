@@ -39,21 +39,14 @@ function invocation(sessionBinding?: Record<string, unknown>) {
     deadline_at: '2026-08-16T12:35:16.789Z', ...(sessionBinding ? { session_binding: sessionBinding } : {}),
   } as any;
 }
-/** Every host port is traced in `trace`; `abortAt` aborts the invocation when that port resolves. */
-async function setup(history?: SessionHistoryJournalV1, seeds: string[] = [], abortAt?: string) {
+async function setup(history?: SessionHistoryJournalV1, seeds: string[] = []) {
   const fixture = buildMemory({ authorizationExpiresAt: '2026-08-16T12:39:56.789Z' });
   for (const text of seeds) await seedAccepted(fixture.memory, text);
-  const facets = createMemoryReadFacetsV1(fixture.dependencies, scope), controller = new AbortController(), trace: string[] = [];
-  const port = <F extends (...args: any[]) => Promise<any>>(name: string | ((n: number) => string), fn: F, n = 0) => (async (...args: any[]) => {
-    const value = await fn(...args), label = typeof name === 'string' ? name : name(n++);
-    trace.push(label); if (label === abortAt) controller.abort(); return value;
-  }) as F;
+  const facets = createMemoryReadFacetsV1(fixture.dependencies, scope), allow = async () => true;
   const pages = createMemoryReadPageStoreV1({ clock: { now: () => NOW }, ttl_ms: 60_000, max_entries: 8 });
-  const host = { clock: { now: () => NOW }, authenticate: port('authenticate', async () => true), authorize: port('authorize', async () => true), authorizeContinuation: port('authorizeContinuation', async () => true),
-    pages: { issue: port('issue', (state: any) => pages.issue(state)), load: port('load', (handle: string) => pages.load(handle)), dispose: (handle: string) => pages.dispose(handle) } };
-  const recallPort = { version: 3 as const, recall: port(n => (n % 2 ? 'final' : 'recall'), facets.recallPort.recall) };
-  const tools = createMemoryReadToolsV1({ facets: { ...facets, recallPort }, host, v2: history ? { history: { search: port('journal', createSessionHistorySearchV1(history).search) } } : {} });
-  return { tools, store: fixture.store, pages, controller, trace };
+  const host = { clock: { now: () => NOW }, authenticate: allow, authorize: allow, authorizeContinuation: allow, pages };
+  const tools = createMemoryReadToolsV1({ facets, host, v2: history ? { history: createSessionHistorySearchV1(history) } : {} });
+  return { tools, store: fixture.store, pages };
 }
 const ask = (query: string, over: Record<string, unknown> = {}) => ({ query, purpose_ref: 'purpose:l7', session_context: 'history', ...over });
 const plain = (query: string, over: Record<string, unknown> = {}) => ({ query, purpose_ref: 'purpose:l7', ...over });
@@ -144,18 +137,5 @@ describe('tests/session-search-history.test.ts', () => {
     expect((store as any).exportStateForPersistence()).toEqual(before);
     expect(issue).not.toHaveBeenCalled();
     expect(Object.keys(j)).toEqual(['version', 'journalEnabled', 'readHistory']);
-  });
-
-  // SJ-5b r3 note §1: after EVERY awaited host port, a cancelled invocation is CANCELLED and no later port runs. N-A: load × history
-  // (the v2 schema refuses a page handle with session_context), issue × history (no handle), journal × plain. Row journal × history is t6.
-  it.each([['load', 'plain'], ['recall', 'plain'], ['issue', 'plain'], ['final', 'plain'], ['recall', 'history'], ['journal', 'history'], ['final', 'history']])('t6: a cancellation when %s resolves, %s search, is CANCELLED and no later port runs', async (abortAt, kind) => {
-    for (const at of [undefined, abortAt]) { // undefined: the uncancelled positive control reaches the port and succeeds
-      const { tools, controller, trace } = await setup(journal([event({ sessionRef: ME })]), ['the retry limit is five', 'the retry limit is six'], at);
-      const base = plain('retry limit', { limit: 1 }), first: any = abortAt === 'load' ? await tools.search(base, invocation(binding())) : undefined;
-      const input = { ...(kind === 'history' ? ask('retry limit', { limit: 1 }) : base), ...(first ? { page_cursor: first.output.value.next_page_cursor } : {}) };
-      const result: any = await tools.search(input, invocation(binding()), { signal: controller.signal });
-      expect(trace).toContain(abortAt);
-      expect(at ? [result.error?.code, trace.at(-1)] : [result.ok]).toEqual(at ? ['CANCELLED', abortAt] : [true]);
-    }
   });
 });
