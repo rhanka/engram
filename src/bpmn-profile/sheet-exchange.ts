@@ -12,7 +12,7 @@ import type { EdgeView } from "./di-edges.js";
 import { DiPaintRefusal } from "./di-paint.js";
 import { readBpmnDiXml } from "./di-xml-read.js";
 import { DiWriteRefusal, writeBpmnDiXml, type DiWriteReason } from "./di-xml-write.js";
-import { importSemanticSheet, type SemanticSheetOptions } from "./semantic-sheet.js";
+import { importSemanticSheet, type SemanticSheetOptions } from "./semantic-sheet.js"; import type { BpmnRefusalDetail } from "./xml-refusal.js";
 
 export type BpmnExchangeReason = DiWriteReason;
 export class BpmnExchangeRefusal extends DiWriteRefusal {}
@@ -46,11 +46,10 @@ type UnlistedReason = Exclude<BpmnExchangeReason, SheetDiagnosticCode | (typeof 
 const exhaustive: [UnlistedReason] extends [never] ? true : UnlistedReason = true; void exhaustive;
 const KNOWN_REASONS: ReadonlySet<unknown> = new Set<string>([...SHEET_DIAGNOSTIC_CODES, ...OTHER_REASONS]);
 
-const encode = (xml: string): Uint8Array => new TextEncoder().encode(xml);
-const graphOf = ({ meta: _meta, ...rest }: SheetImportV2Bundle) => rest;
+const encode = (xml: string): Uint8Array => new TextEncoder().encode(xml), graphOf = ({ meta: _meta, ...rest }: SheetImportV2Bundle) => rest;
 const isBytes = (v: unknown): v is Uint8Array => ArrayBuffer.isView(v) && Object.prototype.toString.call(v) === "[object Uint8Array]";
-// Single refusal factory: own literals and forwarded producer reasons all pass the membership gate.
-const fail = (reason: unknown) => new BpmnExchangeRefusal(KNOWN_REASONS.has(reason) ? reason as BpmnExchangeReason : "invalid-sheet-import-v2");
+// Single refusal factory: own and forwarded reasons pass the membership gate; X2: a forwarded refusal keeps path/message/rule.
+const fail = (reason: unknown, from?: BpmnRefusalDetail & { readonly code?: string }) => new BpmnExchangeRefusal(KNOWN_REASONS.has(reason) ? reason as BpmnExchangeReason : "invalid-sheet-import-v2", from && { path: from.path, rule: from.rule, message: from.message === from.code ? undefined : from.message });
 
 function readOptions(options: BpmnExchangeOptions): { readonly ok: true; readonly crypto: SheetCryptoPort; readonly opts: BpmnExchangeOptions } | BpmnExchangeRefusal {
   const crypto = options?.crypto;
@@ -96,11 +95,11 @@ function resolveBundle(input: BpmnSheetExportInput, crypto: SheetCryptoPort): { 
   return fail("invalid-sheet-import-v2");
 }
 
-/** Exact projection P(X): typed semantic tree + DI views sorted by UTF-16 viewId, preserving plane order. */
-export function projectBpmnXml(bytes: Uint8Array): BpmnProjectionResult {
+/** Exact projection P(X): typed semantic tree + DI views sorted by UTF-16 viewId, preserving plane order; `completeDefaults` as on import. */
+export function projectBpmnXml(bytes: Uint8Array, options?: Pick<BpmnExchangeOptions, "completeDefaults">): BpmnProjectionResult {
   try {
-    const parsed = readBpmnDiXml(bytes);
-    if (!parsed.ok) return fail(parsed.reason);
+    const parsed = readBpmnDiXml(bytes, { completeDefaults: options?.completeDefaults });
+    if (!parsed.ok) return fail(parsed.reason, parsed);
     const views = [...parsed.views].sort((a, b) => cmp(a.viewId, b.viewId));
     return { ok: true, projection: { tree: parsed.tree, views } };
   } catch { return fail("internal-error"); }
@@ -112,7 +111,7 @@ export function importBpmnSheet(bytes: Uint8Array, options: BpmnExchangeOptions)
     const cfg = readOptions(options);
     if (!cfg.ok) return cfg;
     const res = importSemanticSheet(bytes, cfg.opts);
-    return res.ok ? res : fail(res.reason);
+    return res.ok ? res : fail(res.reason, res);
   } catch { return fail("internal-error"); }
 }
 
@@ -124,7 +123,7 @@ export function exportBpmnSheet(input: BpmnSheetExportInput, options: BpmnExchan
     const resolved = resolveBundle(input, cfg.crypto);
     if (!resolved.ok) return resolved;
     const out = writeBpmnDiXml(resolved.bundle, cfg.opts);
-    return out.ok ? out : fail(out.reason);
+    return out.ok ? out : fail(out.reason, out);
   } catch { return fail("internal-error"); }
 }
 
@@ -134,27 +133,27 @@ export function exchangeBpmnSheet(input: Uint8Array | BpmnSheetExportInput, opti
     const cfg = readOptions(options);
     if (!cfg.ok) return cfg;
     if (isBytes(input)) {
-      const p0 = projectBpmnXml(input); if (!p0.ok) return p0;
-      const first = importSemanticSheet(input, cfg.opts); if (!first.ok) return fail(first.reason);
-      const out1 = writeBpmnDiXml(first.bundle, cfg.opts); if (!out1.ok) return fail(out1.reason);
+      const p0 = projectBpmnXml(input, cfg.opts); if (!p0.ok) return p0;
+      const first = importSemanticSheet(input, cfg.opts); if (!first.ok) return fail(first.reason, first);
+      const out1 = writeBpmnDiXml(first.bundle, cfg.opts); if (!out1.ok) return fail(out1.reason, out1);
       const bytes1 = encode(out1.xml);
-      const p1 = projectBpmnXml(bytes1); if (!p1.ok) return p1;
+      const p1 = projectBpmnXml(bytes1, cfg.opts); if (!p1.ok) return p1;
       if (canonicalBytes(p0.projection) !== canonicalBytes(p1.projection)) return fail("missing-inverse");
-      const second = importSemanticSheet(bytes1, cfg.opts); if (!second.ok) return fail(second.reason);
+      const second = importSemanticSheet(bytes1, cfg.opts); if (!second.ok) return fail(second.reason, second);
       if (canonicalBytes(second.rows) !== canonicalBytes(first.rows) || canonicalBytes(graphOf(second.bundle)) !== canonicalBytes(graphOf(first.bundle))) {
         return fail("missing-inverse");
       }
-      const out2 = writeBpmnDiXml(second.bundle, cfg.opts); if (!out2.ok) return fail(out2.reason);
+      const out2 = writeBpmnDiXml(second.bundle, cfg.opts); if (!out2.ok) return fail(out2.reason, out2);
       if (out2.xml !== out1.xml) return fail("missing-inverse");
       return { ok: true, xml: out1.xml, bundle: first.bundle, rows: first.rows, projection: p0.projection };
     }
     const resolved = resolveBundle(input, cfg.crypto); if (!resolved.ok) return resolved;
-    const out1 = writeBpmnDiXml(resolved.bundle, cfg.opts); if (!out1.ok) return fail(out1.reason);
+    const out1 = writeBpmnDiXml(resolved.bundle, cfg.opts); if (!out1.ok) return fail(out1.reason, out1);
     const bytes1 = encode(out1.xml);
-    const p1 = projectBpmnXml(bytes1); if (!p1.ok) return p1;
-    const back = importSemanticSheet(bytes1, cfg.opts); if (!back.ok) return fail(back.reason);
+    const p1 = projectBpmnXml(bytes1, cfg.opts); if (!p1.ok) return p1;
+    const back = importSemanticSheet(bytes1, cfg.opts); if (!back.ok) return fail(back.reason, back);
     if (canonicalBytes(graphOf(back.bundle)) !== canonicalBytes(graphOf(resolved.bundle))) return fail("missing-inverse");
-    const out2 = writeBpmnDiXml(back.bundle, cfg.opts); if (!out2.ok) return fail(out2.reason);
+    const out2 = writeBpmnDiXml(back.bundle, cfg.opts); if (!out2.ok) return fail(out2.reason, out2);
     if (out2.xml !== out1.xml) return fail("missing-inverse");
     return { ok: true, xml: out1.xml, bundle: back.bundle, rows: back.rows, projection: p1.projection };
   } catch { return fail("internal-error"); }

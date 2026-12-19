@@ -4,13 +4,27 @@ import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import type { IndexedNode, SemanticIndex } from "../sheet-ontology/bpmn-comparison/semantic-index.js";
 import type { Box } from "../sheet-ontology/layout-entity.js";
 export interface DiLabel { id?: string; bounds: Box } export interface DiShape { id: string; isHorizontal?: boolean; isExpanded?: boolean; isMarkerVisible?: boolean; label?: DiLabel }
-export interface DiPlane { planeId: string; planeElement: string; elementOrder: string[] }
+/** `name`, `documentation` and `resolution` are the optional di:Diagram attributes of the plane's BPMNDiagram. */
+export interface DiPlane { planeId: string; planeElement: string; elementOrder: string[]; name?: string; documentation?: string; resolution?: number }
+export const PLANE_KEYS = ["planeId", "planeElement", "elementOrder", "name", "documentation", "resolution"] as const;
+/** X2: where a DI refusal points — the input view, then its plane or the index of one of its shapes or edges. */
+export type DiAt = readonly [view: number, part?: "plane" | "shape" | "edge", index?: number];
 export interface BoundShape { entity: string; box: Box; bpmnDi: DiShape }
 export interface ShapeView { viewId: string; layoutMode: "manual"; bpmnDi: DiPlane; shapes: BoundShape[] }
 type Reason = "invalid-view" | "invalid-plane" | "invalid-id" | "invalid-member" | "invalid-flag" | "invalid-bounds" | "invalid-shape" | "internal-error";
 export class DiShapeRefusal extends LinkedRefusal {
-  readonly ok = false; constructor(readonly reason: Reason) { super("invalid_input"); }
+  readonly ok = false; declare readonly at?: DiAt;
+  constructor(readonly reason: Reason, at?: DiAt, message?: string) { super("invalid_input"); locate(this, at, message); }
 }
+/** Sets `at` and `message` only when supplied, so an unlocated refusal keeps its bare shape. */
+export function locate(target: Error, at?: DiAt, message?: string): void {
+  if (at !== undefined) (target as { at?: DiAt }).at = at; if (message !== undefined) target.message = message;
+}
+/** BPMN 2.0.2 §12.2.3.3: isExpanded is for SubProcess (with AdHocSubProcess, Transaction), SubChoreography, CallActivity, CallChoreography. */
+export const isExpandable = (model: SemanticIndex, localType: string): boolean =>
+  ["SubProcess", "SubChoreography", "CallActivity", "CallChoreography"].some(t => model.treeIndex.isSubtype(localType, t));
+const planeAttrs = (p: Record<string, unknown>): boolean => ["name", "documentation"].every(k => !(k in p) || typeof p[k] === "string")
+  && (!("resolution" in p) || Number.isFinite(p.resolution));
 function closed(raw: unknown, ...keys: string[]): Record<string, unknown> | undefined {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return;
   const copy = { ...raw }; return Object.keys(copy).every(k => keys.includes(k)) ? copy : undefined;
@@ -30,35 +44,40 @@ export function readDiShapes(model: SemanticIndex, input: unknown): { ok: true; 
     for (const node of model.nodes) if (node.id) {
       if (!claim(node.id)) return new DiShapeRefusal("invalid-id"); records.set(node.recordId, node);
     }
-    for (const raw of input) {
-      const view = closed(raw, "viewId", "layoutMode", "bpmnDi", "shapes");
-      if (view?.layoutMode !== "manual" || !Array.isArray(view.shapes)) return new DiShapeRefusal("invalid-view");
-      const plane = closed(view.bpmnDi, "planeId", "planeElement", "elementOrder");
-      if (!plane || !Array.isArray(plane.elementOrder)) return new DiShapeRefusal("invalid-plane");
-      const root = records.get(plane.planeElement); if (!root || !["Process", "Collaboration"].includes(root.localType)) return new DiShapeRefusal("invalid-plane");
-      if (!claim(view.viewId) || !claim(plane.planeId)) return new DiShapeRefusal("invalid-id");
+    for (const [v, raw] of input.entries()) {
+      const view = closed(raw, "viewId", "layoutMode", "bpmnDi", "shapes"), P = [v, "plane"] as const;
+      if (view?.layoutMode !== "manual" || !Array.isArray(view.shapes)) return new DiShapeRefusal("invalid-view", [v], "a view is a manual plane with a shape list");
+      const plane = closed(view.bpmnDi, ...PLANE_KEYS);
+      if (!plane || !Array.isArray(plane.elementOrder)) return new DiShapeRefusal("invalid-plane", P, "a plane carries its element order");
+      if (!planeAttrs(plane)) return new DiShapeRefusal("invalid-view", [v], "diagram name and documentation are strings, resolution a finite number");
+      const root = records.get(plane.planeElement);
+      if (!root || !["Process", "Collaboration"].includes(root.localType)) return new DiShapeRefusal("invalid-plane", P, "a plane references a Process or a Collaboration");
+      if (!claim(view.viewId)) return new DiShapeRefusal("invalid-id", [v], "the diagram id is not a free BPMN id");
+      if (!claim(plane.planeId)) return new DiShapeRefusal("invalid-id", P, "the plane id is not a free BPMN id");
       const scope = new Set<string | undefined>([root.id]), drawn = new Set<string>(), shapes = new Map<string, BoundShape>();
       for (const pool of (root.node.participants ?? []) as { processRef?: string }[]) if (pool.processRef) scope.add(pool.processRef);
-      for (const item of view.shapes) {
-        const row = closed(item, "entity", "box", "bpmnDi"); if (!row) return new DiShapeRefusal("invalid-shape");
-        const di = closed(row.bpmnDi, "id", "isHorizontal", "isExpanded", "isMarkerVisible", "label"); if (!di) return new DiShapeRefusal("invalid-shape");
+      for (const [j, item] of view.shapes.entries()) {
+        const at = [v, "shape", j] as const, no = (reason: Reason, message: string) => new DiShapeRefusal(reason, at, message);
+        const row = closed(item, "entity", "box", "bpmnDi"); if (!row) return no("invalid-shape", "a shape carries entity, box and bpmnDi");
+        const di = closed(row.bpmnDi, "id", "isHorizontal", "isExpanded", "isMarkerVisible", "label"); if (!di) return no("invalid-shape", "a shape carries an admitted DI attribute only");
         const node = records.get(row.entity), box = bounds(row.box);
-        if (node?.kind !== "entity" || !scope.has(node.ownerRoot) || drawn.has(node.recordId)) return new DiShapeRefusal("invalid-member");
-        if (!claim(di.id)) return new DiShapeRefusal("invalid-id"); if (!box) return new DiShapeRefusal("invalid-bounds");
-        if ("isHorizontal" in di && (typeof di.isHorizontal !== "boolean" || !["Participant", "Lane"].includes(node.localType))) return new DiShapeRefusal("invalid-flag");
-        if ("isExpanded" in di && (typeof di.isExpanded !== "boolean" || !model.treeIndex.isSubtype(node.localType, "SubProcess"))) return new DiShapeRefusal("invalid-flag");
-        if ("isMarkerVisible" in di && (typeof di.isMarkerVisible !== "boolean" || node.localType !== "ExclusiveGateway")) return new DiShapeRefusal("invalid-flag");
+        if (node?.kind !== "entity" || !scope.has(node.ownerRoot) || drawn.has(node.recordId)) return no("invalid-member", "a shape draws one entity of its plane once");
+        if (!claim(di.id)) return no("invalid-id", "the shape id is not a free BPMN id"); if (!box) return no("invalid-bounds", "shape bounds are finite with a positive size");
+        if ("isHorizontal" in di && (typeof di.isHorizontal !== "boolean" || !["Participant", "Lane"].includes(node.localType))) return no("invalid-flag", `isHorizontal does not apply to ${node.localType}`);
+        if ("isExpanded" in di && (typeof di.isExpanded !== "boolean" || !isExpandable(model, node.localType))) return no("invalid-flag", `isExpanded does not apply to ${node.localType}`);
+        if ("isMarkerVisible" in di && (typeof di.isMarkerVisible !== "boolean" || node.localType !== "ExclusiveGateway")) return no("invalid-flag", `isMarkerVisible does not apply to ${node.localType}`);
         if ("label" in di) {
-          const label = closed(di.label, "id", "bounds"); if (!label) return new DiShapeRefusal("invalid-shape");
-          if ("id" in label && !claim(label.id)) return new DiShapeRefusal("invalid-id");
-          const area = bounds(label.bounds); if (!area) return new DiShapeRefusal("invalid-bounds");
+          const label = closed(di.label, "id", "bounds"); if (!label) return no("invalid-shape", "a label carries id and bounds only");
+          if ("id" in label && !claim(label.id)) return no("invalid-id", "the label id is not a free BPMN id");
+          const area = bounds(label.bounds); if (!area) return no("invalid-bounds", "label bounds are finite with a positive size");
           di.label = { ...label, bounds: area };
         }
         drawn.add(node.recordId); shapes.set(di.id, { entity: node.recordId, box, bpmnDi: di as unknown as DiShape });
       }
       const order = [...plane.elementOrder];
-      if (order.length !== shapes.size || new Set(order).size !== order.length || !order.every(id => shapes.has(id))) return new DiShapeRefusal("invalid-plane");
-      views.push({ viewId: view.viewId, layoutMode: "manual", bpmnDi: { planeId: plane.planeId, planeElement: root.recordId, elementOrder: order }, shapes: order.map(id => shapes.get(id)!) });
+      if (order.length !== shapes.size || new Set(order).size !== order.length || !order.every(id => shapes.has(id))) return new DiShapeRefusal("invalid-plane", P, "the element order lists every shape once");
+      const bpmnDi = { ...plane, planeElement: root.recordId, elementOrder: order } as DiPlane;
+      views.push({ viewId: view.viewId, layoutMode: "manual", bpmnDi, shapes: order.map(id => shapes.get(id)!) });
     }
     return { ok: true, views };
   } catch { return new DiShapeRefusal("internal-error"); }

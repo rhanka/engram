@@ -50,7 +50,7 @@ it.each([
   ["wrong bpmndi namespace", DI_MINIMAL_XML.replace("http://www.omg.org/spec/BPMN/20100524/DI", "urn:bad-di"), "unsupported-namespace"],
   ["BPMNDiagram under non-definitions root", `<?xml version="1.0" encoding="UTF-8"?><bpmn:process id="P" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"><bpmndi:BPMNDiagram id="D"/></bpmn:process>`, "unsupported-namespace"],
   ["wrong dc namespace", DI_MINIMAL_XML.replace("http://www.omg.org/spec/DD/20100524/DC", "urn:bad-dc"), "invalid-tree"],
-  ["BPMNDiagram extra attribute", DI_MINIMAL_XML.replace('id="Diag_M"', 'id="Diag_M" resolution="96"'), "invalid-view"],
+  ["BPMNDiagram extra attribute", DI_MINIMAL_XML.replace('id="Diag_M"', 'id="Diag_M" zoom="96"'), "invalid-view"],
   ["BPMNDiagram z attribute", DI_MINIMAL_XML.replace('id="Diag_M"', 'id="Diag_M" z="1"'), "invalid-view"],
   ["BPMNDiagram foreign ns attribute", DI_MINIMAL_XML.replace('id="Diag_M"', 'id="Diag_M" xmlns:x="urn:x"'), "invalid-view"],
   ["BPMNDiagram text content", DI_MINIMAL_XML.replace('<bpmndi:BPMNPlane', 'stray<bpmndi:BPMNPlane'), "invalid-view"],

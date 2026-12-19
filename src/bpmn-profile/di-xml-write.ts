@@ -3,7 +3,7 @@
 // only when it carries every view exactly (P(X) = P(E(I(X)))), so a view or field XML cannot hold refuses.
 // Pinned emission: root declarations `bpmndi`/`dc`/`di` right after `xmlns:bpmn`, diagrams sorted by UTF-16 id,
 // plane children in `elementOrder`, attribute order id, bpmnElement, isHorizontal, isExpanded, isMarkerVisible
-// (each only when present), numbers as `String(n)` (shortest round-trip decimal, -0 as 0), two-space indent.
+// (each only when present), BPMNDiagram id, name, documentation, resolution (the last three only when present), numbers as `String(n)` (shortest round-trip decimal, -0 as 0), two-space indent.
 import { canonicalBytes, tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import type { NativeSemanticDocument } from "../ontology-guardian/diagram-native-types.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
@@ -20,17 +20,19 @@ import type { DiLabel, DiPlane, DiShape } from "./di-shapes.js";
 import { escapeXmlAttr } from "./lower-tables.js";
 import { BPMN_DI_ROOT_XMLNS, BPMN_XML_NAMESPACE } from "./nx.js";
 import { exportSemanticSheet, importSemanticSheet, type SemanticSheetOptions, type SemanticSheetRefusal } from "./semantic-sheet.js";
+import { assignRefusalDetail, type BpmnRefusalDetail } from "./xml-refusal.js";
 
 export type DiWriteReason = SemanticSheetRefusal["reason"] | "missing-inverse" | "dangling-id";
 export class DiWriteRefusal extends LinkedRefusal {
-  readonly ok = false; declare readonly code: "invalid_input";
-  constructor(readonly reason: DiWriteReason) { super("invalid_input"); }
+  readonly ok = false; declare readonly code: "invalid_input"; declare readonly path?: string; declare readonly rule?: string;
+  /** X2: a forwarded reader or sheet refusal keeps its `path`/`message`/`rule`; an own refusal stays the bare reason. */
+  constructor(readonly reason: DiWriteReason, detail: BpmnRefusalDetail = {}) { super("invalid_input"); assignRefusalDetail(this, detail); }
 }
 export type DiWriteResult = { readonly ok: true; readonly xml: string } | DiWriteRefusal;
 
 const ANCHOR = ` xmlns:bpmn="${BPMN_XML_NAMESPACE}"`, CLOSE = "</bpmn:definitions>\n";
 const DECLS = Object.entries(BPMN_DI_ROOT_XMLNS).map(([k, v]) => ` ${k}="${v}"`).join("");
-const FLAGS = ["isHorizontal", "isExpanded", "isMarkerVisible"] as const;
+const FLAGS = ["isHorizontal", "isExpanded", "isMarkerVisible"] as const, DIAGRAM = ["name", "documentation", "resolution"] as const;
 class Stop { constructor(readonly reason: DiWriteReason) {} }
 function stop(reason: DiWriteReason): never { throw new Stop(reason); }
 const attr = (name: string, value: string | number | boolean): string => ` ${name}="${escapeXmlAttr(String(value))}"`;
@@ -58,7 +60,7 @@ function diagram(viewId: string, { view, layout }: SheetImportV2View, document: 
       `${p}<bpmndi:BPMNEdge${attr("id", di.id)}${element(view.relationOccurrences[occ]?.relation, document.relations)}>`,
       ...r.waypoints.map(w => `${q}<di:waypoint${attr("x", w.x)}${attr("y", w.y)} />`), ...label(di.label, q), `${p}</bpmndi:BPMNEdge>`]);
   }
-  return [`  <bpmndi:BPMNDiagram${attr("id", viewId)}>`, `    <bpmndi:BPMNPlane${attr("id", plane.planeId)}${element(plane.planeElement, document.entities)}>`,
+  return [`  <bpmndi:BPMNDiagram${attr("id", viewId)}${DIAGRAM.map(k => plane[k] === undefined ? "" : attr(k, plane[k])).join("")}>`, `    <bpmndi:BPMNPlane${attr("id", plane.planeId)}${element(plane.planeElement, document.entities)}>`,
     ...plane.elementOrder.flatMap(id => (members.get(id) ?? stop("dangling-id"))()), "    </bpmndi:BPMNPlane>", "  </bpmndi:BPMNDiagram>"].join("\n");
 }
 const graph = ({ meta: _meta, ...rest }: SheetImportV2Bundle) => rest;
@@ -67,7 +69,7 @@ const graph = ({ meta: _meta, ...rest }: SheetImportV2Bundle) => rest;
 export function writeBpmnDiXml(bundle: SheetImportV2Bundle, options: SemanticSheetOptions): DiWriteResult {
   try {
     const semantic = exportSemanticSheet(bundle.document, options);
-    if (!semantic.ok) return new DiWriteRefusal(semantic.reason);
+    if (!semantic.ok) return new DiWriteRefusal(semantic.reason, semantic);
     const ids = Object.keys(bundle.views).sort(cmp);
     if (ids.length === 0) { // Ruling 1 holds on zero views too: layoutHints, folds or any other field have no XML inverse.
       return tryCanonicalBytes(graph(bundle)) === canonicalBytes({ document: bundle.document, views: {} }) ? { ok: true, xml: semantic.xml } : new DiWriteRefusal("missing-inverse");
@@ -76,7 +78,7 @@ export function writeBpmnDiXml(bundle: SheetImportV2Bundle, options: SemanticShe
     const head = semantic.xml.replace(ANCHOR, ANCHOR + DECLS); // An empty definitions element lowers self-closing.
     const xml = `${head.endsWith(CLOSE) ? head.slice(0, -CLOSE.length) : head.replace(/ \/>\n$/, ">\n")}${diagrams}\n${CLOSE}`;
     const back = importSemanticSheet(new TextEncoder().encode(xml), options);
-    if (!back.ok) return new DiWriteRefusal(back.reason);
+    if (!back.ok) return new DiWriteRefusal(back.reason, back);
     return tryCanonicalBytes(graph(bundle)) === canonicalBytes(graph(back.bundle)) ? { ok: true, xml } : new DiWriteRefusal("missing-inverse");
   } catch (error) {
     try { if (error instanceof Stop) return new DiWriteRefusal(error.reason); } catch { /* untrusted throw */ }
