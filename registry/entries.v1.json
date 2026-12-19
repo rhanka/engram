@@ -151,7 +151,7 @@
           "role": "provider",
           "path": "dist/mcp-memory.js",
           "mediaType": "application/javascript",
-          "sha256": "ab9c615c46af10724a99ce414bfd71d025af421d23ee7ae6fb6ab2a47c1c03ee"
+          "sha256": "39c8e92a6993dad2528ff88b473f9569341bb47acf4a7edaf0d3c6e90b9b8868"
         },
         {
           "role": "validator",
