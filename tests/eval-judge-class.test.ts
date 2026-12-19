@@ -83,12 +83,12 @@ describe("L15 J-CLASS units", () => {
     ["revoked proxy occurrence", { occurrences: [DEAD] }, S, ""],
     ["unsorted occurrences", { occurrences: [occ("u2"), occ("u1")] }, "INVALID_JUDGE_EXT_ORDER", "u1"],
     ["duplicate occurrences", { occurrences: [occ("u1"), occ("u1")] }, "INVALID_JUDGE_EXT_ORDER", "u1"],
-    ["unregistered eventType", { occurrences: [occ("u1", { ...ITEM, eventType: "merger" })] }, M, "u1"],
-    ["unregistered mentionRole", { occurrences: [occ("u1", { ...ITEM, mentionRole: "secondary" })] }, M, "u1"],
+    ["unregistered eventType", { occurrences: [occ("u1", { ...ITEM, eventType: "merger" })] }, M, "u1"], ["eventType with a lone surrogate", { occurrences: [occ("u1", { ...ITEM, eventType: `acquisition${L}` })] }, M, "u1"],
+    ["unregistered mentionRole", { occurrences: [occ("u1", { ...ITEM, mentionRole: "secondary" })] }, M, "u1"], ["mentionRole with a lone surrogate", { occurrences: [occ("u1", { ...ITEM, mentionRole: `primary${L}` })] }, M, "u1"],
     ["excerpt differs from frozen source", { occurrences: [occ("u1", ITEM, { ...EXCERPT, text: `${SRC.slice(0, 32)}!` })] }, M, "u1"],
     ["shifted excerpt", { occurrences: [occ("u1", { ...ITEM, evidence: [{ start: 1, end: 2, quote: "A" }] }, { start: 1, end: 5, text: "Acme" })] }, M, "u1"],
     ["evidence outside excerpt", { occurrences: [occ("u1", ITEM, { start: 20, end: 33, text: SRC.slice(20) })] }, X, "u1"],
-    ["placeholder locus", { occurrences: [occ("u1", { ...ITEM, tx_locus_id: "C?#T?" })] }, X, "u1"],
+    ["placeholder locus", { occurrences: [occ("u1", { ...ITEM, tx_locus_id: "C?#T?" })] }, X, "u1"], ["lone-surrogate role on a placeholder locus", { occurrences: [occ("u1", { ...ITEM, tx_locus_id: "C?#T?", mentionRole: `primary${L}` })] }, X, "u1"],
     ["item entity with a lone surrogate", { occurrences: [occ("u1", { ...ITEM, entity: `Acme${L}` })] }, X, "u1"],
   ])("refuses %s", (_name, extra, reason, unitId) => {
     refused(buildClassUnits(input(extra)), reason, unitId);

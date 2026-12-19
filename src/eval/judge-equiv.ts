@@ -11,8 +11,9 @@ import type { DeterministicUnresolvedRow, UnresolvedEventPairCode } from "./judg
 import type { Digest, EventPairKeyUnit, ExtJudgeIdentity, Pair } from "./judge-ext-types.js";
 import {
   ANCHOR_KEYS, JUDGE_EQUIV_REFUSAL_CODES, JudgeEquivRefusal, checkEvent, checkSpan, fail, indexUnresolved,
-  isNonBlank, isTrimmed, isWellFormed, snapArray, snapRecord, snapSet, type JudgeEquivRefusalCode, type JudgeEquivRefusalDetail,
+  snapArray, snapRecord, snapSet, type JudgeEquivRefusalCode, type JudgeEquivRefusalDetail,
 } from "./judge-equiv-closed.js";
+import { isNonBlank, isTrimmed, isWellFormed } from "./judge-text.js";
 
 export { JUDGE_EQUIV_REFUSAL_CODES, JudgeEquivRefusal, type JudgeEquivRefusalCode, type JudgeEquivRefusalDetail };
 export * from "./judge-equiv-field.js";
