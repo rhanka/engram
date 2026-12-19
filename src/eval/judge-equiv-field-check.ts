@@ -1,13 +1,13 @@
-/// <reference lib="es2024.string" />
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
-import { checkSpan, fail, isTrimmed, JudgeEquivRefusal, snapArray, snapRecord, snapSet } from "./judge-equiv-closed.js";
+import {
+  checkSpan, fail, isNonBlank, isTrimmed, isWellFormed, JudgeEquivRefusal, snapArray, snapRecord, snapSet,
+} from "./judge-equiv-closed.js";
 import { parseFieldValueForPath, type FieldCodec } from "./judge-ext-value.js";
 import { isTxLocusId, type FieldValue } from "./judge-ext-types.js";
 import type { FieldOperand, QuoteSpan, SourceExcerpt } from "./judge-ext-payload-types.js";
 
 const UNIT = "INVALID_JUDGE_EXT_UNIT" as const;
 const PATHS = new Set(["buyer", "raised_amount", "valuation_amount", "round", "event_month", "investors[]"]);
-export const isFieldText = (value: unknown): value is string => isTrimmed(value) && value.isWellFormed();
 
 export type FieldCheckStatus = "satisfied" | "missing" | "needs_judge";
 
@@ -51,14 +51,14 @@ function checkValue(path: string, raw: unknown, codec: FieldCodec): FieldValue {
   const parsed = parseFieldValueForPath(path, data, codec);
   if (!parsed.ok) { fail(UNIT); }
   const { value } = parsed;
-  if (typeof value === "string" && !value.isWellFormed()) { fail(UNIT); }
+  if (typeof value === "string" && !isWellFormed(value)) { fail(UNIT); }
   if (typeof value === "object" && Object.is(value.value, -0)) { fail(UNIT); }
   return value;
 }
 
 export function fieldSpan<K extends "text" | "quote">(raw: unknown, key: K, text: string, offset: number) {
   const span = checkSpan(raw, key, text, offset);
-  if (!span[key].isWellFormed() || Object.is(span.start, -0)) { fail(UNIT); }
+  if (Object.is(span.start, -0)) { fail(UNIT); }
   return span;
 }
 
@@ -69,11 +69,11 @@ const within = (span: { start: number; end: number }, clause: SourceExcerpt): bo
 export function readFieldBindings(raw: unknown): FieldContext {
   const data = snapRecord(raw, ["source", "codec", "loci"], [], UNIT);
   const source = data.source;
-  if (typeof source !== "string" || source.length === 0 || !source.isWellFormed()) { fail(UNIT); }
+  if (!isWellFormed(source) || source.length === 0) { fail(UNIT); }
   const inventories = snapRecord(data.codec, ["currencies", "roundLabels"], [], UNIT);
   const codec = {
-    currencies: new Set(snapSet(inventories.currencies, isFieldText, UNIT)),
-    roundLabels: new Set(snapSet(inventories.roundLabels, isFieldText, UNIT)),
+    currencies: new Set(snapSet(inventories.currencies, isTrimmed, UNIT)),
+    roundLabels: new Set(snapSet(inventories.roundLabels, isTrimmed, UNIT)),
   };
   const loci = new Map<string, LocusBinding>();
   for (const rawLocus of snapArray(data.loci, UNIT)) {
@@ -109,7 +109,7 @@ export function readFieldOperand(raw: unknown, path: string, ctx: FieldContext, 
 export function readFieldCandidate(pair: Record<string, unknown>, fieldPath: string, ctx: FieldContext) {
   const ex = fieldSpan(pair.sourceExcerpt, "text", ctx.source, 0);
   const { cardExcerpt } = pair;
-  if (typeof cardExcerpt !== "string" || cardExcerpt.trim().length === 0 || !cardExcerpt.isWellFormed()) { fail(UNIT); }
+  if (!isNonBlank(cardExcerpt)) { fail(UNIT); }
   const ref = Object.hasOwn(pair, "ref") ? readFieldOperand(pair.ref, fieldPath, ctx, ex) : undefined;
   const pred = Object.hasOwn(pair, "pred") ? readFieldOperand(pair.pred, fieldPath, ctx, ex) : undefined;
   return { ref, pred, ex, cardExcerpt };
