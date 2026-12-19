@@ -84,7 +84,7 @@ it("keeps the exact legacy fields, digests, ids and salts", () => {
   expect(ENVELOPE_APP_CONTEXT_V1).toEqual({ format: "sentropic.registry-entry/v1", contractVersion: "1.1.4", kind: "ontology",
     id: "sentropic.engram.app-context", name: "Engram Application Context Ontology Profile (v1)",
     description: "Multi-plane application context ontology profile (specs, track delivery, data model, UI routes/components, API endpoints, code symbols, git history, and MCP configuration).",
-    entryVersion: "1.0.0", publisher: { packageName: "@sentropic/engram", packageVersion: "0.32.0" },
+    entryVersion: "1.0.0", publisher: { packageName: "@sentropic/engram", packageVersion: "0.33.0" },
     compatibility: { entryContract: "1.1.4", packages: [], schemaProfiles: ["app-context/1"], requiredHostFeatures: ["ontology-descriptors"], optionalHostFeatures: [] },
     parameters: { schemaVersion: "1", schema: { $ref: "engram:app-context" }, defaults: {} },
     bindings: [{ key: "profile", contract: `engram:engram-profile/1#sha256=${LEGACY_CONTENT}`, required: true }],

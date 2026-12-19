@@ -4,6 +4,14 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`graphifyy@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Graphify line.
 
+## 0.33.0 (2026-12-18)
+
+- **Exchange diagrams as Sheet format 0.2.0.** The public format `engram.sheet-diagram/0.2.0` is open for import, validation and explicit export through `importSheetTabsV2`, `exportSheetTabsV2` and `validateSheetTabsV2`, on Node and on `@sentropic/engram/sheet-ontology/browser`. It supports several views per tab and view positions. Ordinary export still writes 0.1.0. See `docs/sheet-format.md` to migrate.
+- **Edit BPMN models as semantic sheets in the browser.** `createSheetOntologyBrowser` now provides `importSemanticSheet` and `exportSemanticSheet`, and refuses hostile options, external entities and comments.
+- **Compare architecture states with TOGAF.** The neutral profile `engram.togaf/0.1.0` covers the four architecture domains, gap analysis between two states and closed diagnostic codes. It ships as a draft registry entry.
+- **Match ontologies in the studio.** A mapping descriptor reads ordinary traceability tables with stable identifiers. Blocking keys propose candidate pairs. Scoring weighs each pair and calibrates it to evidence bands.
+- **Replay review decisions.** Decisions are append-only and bound to evidence digests. Replay flags decisions whose evidence changed as stale, decisions whose pair is absent from the current candidates as orphaned, and contradictory decisions as conflicts. Revalidation recomputes the result instead of trusting the stored verdict.
+
 ## 0.32.0 (2026-12-18)
 
 - **Export and import PowerPoint decks.** The public `@sentropic/engram/codecs` entry supports PPTX round trips. Codec request 0.2 pins a theme for the whole deck and plans slide breaks for text and diagrams.
