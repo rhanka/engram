@@ -1,4 +1,5 @@
 import type { Result } from "../../engram-memory/dist/contracts/index.js";
+import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import {
   admitExternalScreeningConfig,
   admitSessionBinding,
@@ -15,7 +16,7 @@ import {
   type AdmittedSessionBinding,
   type SessionExternalScreeningConfigV1,
 } from "../session-context/disclosure.js";
-import type { SessionContextEngineV1, SessionContextReaderV1 } from "../session-context/engine.js";
+import { withSessionContextNoteV1, type SessionContextEngineV1, type SessionContextReaderV1 } from "../session-context/engine.js";
 import {
   DEFAULT_BYTES_PER_TOKEN,
   diffSessionContextViews,
@@ -1112,10 +1113,32 @@ async function executeNoteSessionEvent(
   }
   let recorded: Result<RawSessionEventReceipt>;
   try {
-    recorded = await config.ingest.recordSessionEvent(envelope);
-  } catch {
+    const binding = host.binding;
+    recorded = await withSessionContextNoteV1({
+      key: {
+        tenantId: envelope.tenantId,
+        workspaceId: envelope.workspaceId,
+        derivedWorktreeId: envelope.derivedWorktreeId,
+        sessionId: envelope.sessionPseudoId,
+        roleRef: binding?.role_ref ?? envelope.mandateRef?.role ?? undefined,
+      },
+      idempotencyKey: envelope.idempotencyKey,
+      binding,
+      request: envelope.contextRequest,
+    }, () => config.ingest.recordSessionEvent(envelope));
+  } catch (error) {
     if (hasReader) {
       takeJournalFacts(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
+    }
+    if (error instanceof LinkedRefusal && error.code === "integrity_failure") {
+      return {
+        recorded: { ok: false, error: {
+          operation: "capture",
+          code: "JOURNAL_CORRUPT",
+          message: "Session context registry failed integrity verification.",
+          retryable: false,
+        } },
+      };
     }
     return {
       recorded: {
