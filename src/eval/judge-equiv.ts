@@ -1,8 +1,8 @@
 // L16a2 (EM-J5b, SPEC_EVAL_JUDGE_EXT_V1_1.r3 §§1-5, §7, §11): J-EQUIV event-pair adapter.
-// Pure, offline, deterministic, closed-refusal (never throws). Field-value units split to L16b.
+// Pure, offline, deterministic, closed-refusal (never throws).
 import { digestOfPreimage, sha256Hex } from "../ontology-guardian/canonical.js";
 import { isDigest } from "../ontology-guardian/types.js";
-import { parseExtJudgeIdentity } from "./judge-ext-identity.js";
+import { readJudge } from "./judge-equiv-identity.js";
 import { extJudgeKey } from "./judge-ext-key.js";
 import { orderEventPair } from "./judge-ext-order.js";
 import type { EventPairPayload, MaskedAnchors, MaskedEvent, SourceExcerpt } from "./judge-ext-payload-types.js";
@@ -15,6 +15,7 @@ import {
 } from "./judge-equiv-closed.js";
 
 export { JUDGE_EQUIV_REFUSAL_CODES, JudgeEquivRefusal, type JudgeEquivRefusalCode, type JudgeEquivRefusalDetail };
+export * from "./judge-equiv-field.js";
 
 export interface EquivEventPairCandidate {
   readonly unitId: string;
@@ -65,8 +66,6 @@ const BATCH_REQ = ["source", "sourceSha256", "cardDigest", "registeredCardDigest
 const BATCH_OPT = ["roundLabels", "judge"] as const;
 const PAIR_KEYS = ["unitId", "itemA", "itemB", "sourceExcerpt", "cardExcerpt"] as const;
 const VERDICT_KEYS = ["acceptable", "reasonCode", "actionCategory"] as const;
-const JUDGE_REQ = ["model", "promptDigest", "rubricVersion"] as const;
-const JUDGE_OPT = ["modelVersion"] as const;
 
 function maskJointAnchors(a: MaskedAnchors, b: MaskedAnchors): Pair<MaskedAnchors> {
   const outA: Record<string, unknown> = {};
@@ -90,16 +89,7 @@ export function buildEquivEventPairUnits(input: unknown): EquivEventPairBatchRes
     const regCards = snapSet(rec.registeredCardDigests, isDigest, "INVALID_JUDGE_EXT_SCHEMA");
     if (!regCards.has(rec.cardDigest)) { fail("JUDGE_EXT_REGISTERED_INPUT_MISMATCH", { missing: [rec.cardDigest] }, "integrity_failure"); }
     const roundLabels = Object.hasOwn(rec, "roundLabels") ? snapSet(rec.roundLabels, isTrimmed, "INVALID_JUDGE_EXT_UNIT") : undefined;
-    let judge: ExtJudgeIdentity | undefined;
-    if (Object.hasOwn(rec, "judge")) {
-      const parsed = parseExtJudgeIdentity(snapRecord(rec.judge, JUDGE_REQ, JUDGE_OPT, "INVALID_JUDGE_EXT_IDENTITY"));
-      if (!parsed.ok) { fail("INVALID_JUDGE_EXT_IDENTITY"); }
-      const { model, rubricVersion, modelVersion } = parsed.identity;
-      if (!isWellFormed(model) || !isWellFormed(rubricVersion) || (modelVersion !== undefined && !isWellFormed(modelVersion))) {
-        fail("INVALID_JUDGE_EXT_IDENTITY");
-      }
-      judge = parsed.identity;
-    }
+    const judge = Object.hasOwn(rec, "judge") ? readJudge(rec.judge) : undefined;
     const unresolved = indexUnresolved(rec.unresolvedRows, rec.cardDigest);
     const rawPairs = snapArray(rec.pairs, "INVALID_JUDGE_EXT_SCHEMA");
     const seen = new Set<string>();
