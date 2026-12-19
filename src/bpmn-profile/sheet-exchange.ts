@@ -45,12 +45,12 @@ const OTHER_REASONS = [
 type UnlistedReason = Exclude<BpmnExchangeReason, SheetDiagnosticCode | (typeof OTHER_REASONS)[number]>;
 const exhaustive: [UnlistedReason] extends [never] ? true : UnlistedReason = true; void exhaustive;
 const KNOWN_REASONS: ReadonlySet<unknown> = new Set<string>([...SHEET_DIAGNOSTIC_CODES, ...OTHER_REASONS]);
-const closedReason = (reason: unknown): BpmnExchangeReason => KNOWN_REASONS.has(reason) ? reason as BpmnExchangeReason : "invalid-sheet-import-v2";
 
 const encode = (xml: string): Uint8Array => new TextEncoder().encode(xml);
 const graphOf = ({ meta: _meta, ...rest }: SheetImportV2Bundle) => rest;
 const isBytes = (v: unknown): v is Uint8Array => ArrayBuffer.isView(v) && Object.prototype.toString.call(v) === "[object Uint8Array]";
-const fail = (reason: BpmnExchangeReason) => new BpmnExchangeRefusal(reason);
+// Single refusal factory: own literals and forwarded producer reasons all pass the membership gate.
+const fail = (reason: unknown) => new BpmnExchangeRefusal(KNOWN_REASONS.has(reason) ? reason as BpmnExchangeReason : "invalid-sheet-import-v2");
 
 function readOptions(options: BpmnExchangeOptions): { readonly ok: true; readonly crypto: SheetCryptoPort; readonly opts: BpmnExchangeOptions } | BpmnExchangeRefusal {
   const crypto = options?.crypto;
@@ -62,7 +62,7 @@ function liftTabs(tabs: readonly SheetTab[], crypto: SheetCryptoPort): { readonl
   if (tabs.length === 0) return fail("invalid-sheet-import-v2");
   const lifted = importSheetTabsV2(tabs, crypto);
   if (lifted instanceof LinkedRefusal) {
-    return fail(closedReason(lifted instanceof SheetV2Refusal || lifted instanceof DiPaintRefusal ? lifted.reason : undefined));
+    return fail(lifted instanceof SheetV2Refusal || lifted instanceof DiPaintRefusal ? lifted.reason : undefined);
   }
   const { bundles } = lifted;
   if (bundles.length === 0) return fail("invalid-sheet-import-v2");
