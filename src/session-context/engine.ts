@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { canonicalizeJcs } from "../../engram-memory/dist/canonical-json.js";
 import { decodeStrictObject } from "../../engram-memory/dist/privacy/pseudonym.js";
@@ -57,6 +58,8 @@ import {
   type SessionContextViewEntryV1,
 } from "./view.js";
 import { selectDreamingRecallForDeliveryV1 } from "../dreaming/index.js";
+import type { LineageRegistryStore } from "../lineage-registry/ports.js";
+import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 
 export { SESSION_SHADOW_MODES, type SessionShadowModeV1 };
 
@@ -385,6 +388,31 @@ export function admitAuthoredViewEntry(
 
 export interface SessionContextEngineKeyV1 { readonly tenantId: string; readonly workspaceId: string; readonly derivedWorktreeId: string; readonly roleRef?: string; readonly sessionId: string; }
 
+interface JournalQueryFacts {
+  readonly key: SessionContextEngineKeyV1;
+  readonly idempotencyKey: string;
+  readonly binding?: { readonly mandate_digest?: Sha256Digest };
+  readonly request?: SessionContextRequestV1;
+}
+
+interface JournalQueryNote extends JournalQueryFacts {
+  readonly finished: Promise<void>;
+  commit?: () => Promise<SessionContextQueryV1>;
+}
+
+const journalQueryNote = new AsyncLocalStorage<JournalQueryNote>();
+
+/** Carries admitted journal facts through the frozen ingest callbacks. */
+export async function withSessionContextNoteV1<T>(facts: JournalQueryFacts, ingest: () => Promise<T>): Promise<T> {
+  let release!: () => void;
+  const finished = new Promise<void>((resolve) => { release = resolve; });
+  try {
+    return await journalQueryNote.run({ ...facts, finished }, ingest);
+  } finally {
+    release();
+  }
+}
+
 type SessionReadOnlySliceV1 = "track" | "git" | "architecture" | "rules";
 
 interface SessionReadOnlyComputationV1 {
@@ -467,6 +495,7 @@ export function createSessionContextEngineV1(options: {
   readonly rulesProvider?: SessionContextRulesProviderV1;
   readonly countTokens?: (text: string) => number;
   readonly shadowMode?: SessionShadowModeV1;
+  readonly lineageRegistryForWorkspace?: (scope: SessionFrontScopeV1) => Pick<LineageRegistryStore, "listTemplates"> | undefined;
 }): SessionContextEngineV1 {
   const shadowMode = options.shadowMode;
   if (
@@ -543,6 +572,13 @@ export function createSessionContextEngineV1(options: {
   const keyOfSession = new Map<string, string>();
   const sessionKeysBySpace = new Map<string, Set<string>>();
   const persisted = new Set<string>();
+  const appliedNotes = new Set<string>();
+  const pendingQueries = new Map<string, {
+    key: SessionContextEngineKeyV1;
+    query: SessionContextQueryV1;
+    replayKey: string;
+    occurredAt: string;
+  }>();
   const chains = new Map<string, Promise<void>>();
   let cursor = "0";
   const fail = (
@@ -812,19 +848,78 @@ export function createSessionContextEngineV1(options: {
     };
     return { ...bare, digest: queryDigestOf(bare) };
   };
-  const persistQuery = async (key: SessionContextEngineKeyV1, query: SessionContextQueryV1): Promise<void> => {
+  const persistQuery = async (key: SessionContextEngineKeyV1, query: SessionContextQueryV1, occurredAt = now()): Promise<void> => {
     const mark = `${query.queryId}:v${query.version}`;
     if (persisted.has(mark)) return;
     const neutral = { queryId: query.queryId, version: query.version, tenantId: query.tenantId, workspaceId: query.workspaceId, worktreeId: query.derivedWorktreeId, ...(query.roleRef === undefined ? { sessionId: key.sessionId } : { roleRef: query.roleRef }), pinnedRefs: [...query.pinnedEventRecordIds], selectorIds: query.selectors.map((selector) => selector.selectorId) };
-    const receipt = await l0.recordEvent({ scope: { tenantId: key.tenantId, workspaceId: key.workspaceId }, idempotencyKey: `sj1a:${mark}`, worktreeId: key.derivedWorktreeId, sessionRef: key.sessionId, purposeRef: "memory.capture.session/v1", retention: { derivative_rule: "retain" }, actorRef: options.actorRef, cloneId: options.cloneId, assignmentDigest: null, occurredAt: now(), payload: { kind: "session_context_query", ...neutral, neutralDigest: sessionFrontQueryDigestV1(neutral) }, queueExtraction: false }, { syncState: "synced" });
+    const receipt = await l0.recordEvent({ scope: { tenantId: key.tenantId, workspaceId: key.workspaceId }, idempotencyKey: `sj1a:${mark}`, worktreeId: key.derivedWorktreeId, sessionRef: key.sessionId, purposeRef: "memory.capture.session/v1", retention: { derivative_rule: "retain" }, actorRef: options.actorRef, cloneId: options.cloneId, assignmentDigest: null, occurredAt, payload: { kind: "session_context_query", ...neutral, neutralDigest: sessionFrontQueryDigestV1(neutral) }, queueExtraction: false }, { syncState: "synced" });
     if (!receipt.ok) throw new Error(`session_context_query v${query.version} not committed: ${receipt.error.code}`);
     persisted.add(mark);
     if (BigInt(receipt.value.cursor) > BigInt(cursor)) cursor = receipt.value.cursor;
+  };
+  const saveQuery = async (key: SessionContextEngineKeyV1, query: SessionContextQueryV1, occurredAt: string): Promise<void> => {
+    const slot = keyOf(key);
+    if (latest(slot) !== query) {
+      await persistQuery(key, query, occurredAt);
+      const versions = queries.get(slot) ?? [];
+      versions.push(query);
+      queries.set(slot, versions);
+    }
+  };
+  const flushQuery = async (key: SessionContextEngineKeyV1): Promise<void> => {
+    const slot = keyOf(key);
+    const pending = pendingQueries.get(slot);
+    if (pending !== undefined) {
+      await saveQuery(pending.key, pending.query, pending.occurredAt);
+      appliedNotes.add(pending.replayKey);
+      bindSession(pending.key, slot);
+      pendingQueries.delete(slot);
+    }
+  };
+  const scopedQuery = async (
+    key: SessionContextEngineKeyV1,
+    request?: SessionContextRequestV1,
+    binding?: JournalQueryFacts["binding"],
+  ): Promise<SessionContextQueryV1> => {
+    const head = latest(keyOf(key));
+    const { digest, objectiveLoopId, trackScope, mandateDigest, ...base } = head ?? buildInitialQuery(key);
+    const registry = options.lineageRegistryForWorkspace?.({ tenantId: key.tenantId, workspaceId: key.workspaceId });
+    const listed = await registry?.listTemplates();
+    if (listed?.ok === false) throw new LinkedRefusal("integrity_failure");
+    const loop = request === undefined ? { objectiveLoopId, trackScope } : request.loop;
+    const mandate = binding === undefined ? mandateDigest : binding.mandate_digest;
+    const bare = {
+      ...base,
+      ...(mandate === undefined ? {} : { mandateDigest: mandate }),
+      ...(loop?.objectiveLoopId === undefined ? {} : { objectiveLoopId: loop.objectiveLoopId }),
+      trackScope: loop?.trackScope ?? [],
+      ontologies: listed?.records.map((record) => record.templateEnvelope) ?? base.ontologies,
+    };
+    if (head !== undefined && queryDigestOf(bare) === digest) return head;
+    const next = { ...bare, version: head === undefined ? 1 : head.version + 1 };
+    return deepFreeze({ ...next, digest: queryDigestOf(next) });
+  };
+  const activeNote = (key: SessionContextEngineKeyV1): JournalQueryNote | undefined => {
+    const note = journalQueryNote.getStore();
+    return note?.key.sessionId === key.sessionId && keyOf(note.key) === keyOf(key) ? note : undefined;
+  };
+  const stageNote = async (key: SessionContextEngineKeyV1, note: JournalQueryNote) => {
+    await flushQuery(key);
+    const slot = keyOf(key);
+    const replayKey = JSON.stringify([slot, note.idempotencyKey]);
+    const query = appliedNotes.has(replayKey) ? latest(slot)! : await scopedQuery(key, note.request, note.binding);
+    const commit = async (): Promise<SessionContextQueryV1> => {
+      pendingQueries.set(slot, { key, query, replayKey, occurredAt: now() });
+      await flushQuery(key);
+      return query;
+    };
+    return { query, commit };
   };
   const ensureQuery = async (
     key: SessionContextEngineKeyV1,
     bind = true,
   ): Promise<SessionContextQueryV1> => {
+    await flushQuery(key);
     const keyString = keyOf(key);
     const head = latest(keyString);
     if (head !== undefined) {
@@ -846,17 +941,37 @@ export function createSessionContextEngineV1(options: {
   return {
     async prepareQuery(key) {
       const keyString = keyOf(key);
+      const note = activeNote(key);
+      if (note !== undefined) {
+        // Hold the query queue through the raw event write. An unsuccessful
+        // write never calls noteSessionEvent, so its candidate stays private.
+        return new Promise((resolve, reject) => {
+          void enqueue(keyString, async () => {
+            const staged = await stageNote(key, note);
+            note.commit = staged.commit;
+            resolve(staged.query);
+            await note.finished;
+          }).catch(reject);
+        });
+      }
       const pending = chains.get(keyString);
       if (pending !== undefined) {
         await pending;
       }
       return latest(keyString) ?? buildInitialQuery(key);
     },
-    noteSessionEvent(key) { return enqueue(keyOf(key), () => ensureQuery(key)); },
+    noteSessionEvent(key) {
+      const note = activeNote(key);
+      return note?.commit?.() ?? enqueue(keyOf(key), async () => {
+        if (note === undefined) return ensureQuery(key);
+        return (await stageNote(key, note)).commit();
+      });
+    },
     notePinnedRequest(key, requestText) { return enqueue(keyOf(key), async () => {
       const head = await ensureQuery(key);
       const ref = `pinned:${head.queryId}:v${head.version + 1}`;
-      const bare = { schemaVersion: head.schemaVersion, queryId: head.queryId, version: head.version + 1, tenantId: head.tenantId, workspaceId: head.workspaceId, derivedWorktreeId: head.derivedWorktreeId, ...(head.roleRef === undefined ? {} : { roleRef: head.roleRef }), trackScope: head.trackScope, ontologies: head.ontologies, pinnedEventRecordIds: [...head.pinnedEventRecordIds, ref], selectors: head.selectors };
+      const { digest: _digest, ...previous } = head;
+      const bare = { ...previous, version: head.version + 1, pinnedEventRecordIds: [...head.pinnedEventRecordIds, ref] };
       const full = { ...bare, digest: queryDigestOf(bare) };
       await persistQuery(key, full);
       pinned.set(ref, { text: requestText, source: key.sessionId });
@@ -1137,6 +1252,7 @@ export function createSessionContextEngineV1(options: {
       const keyString = keyOf(key);
       return enqueue(keyString, async () => {
         try {
+          await flushQuery(key);
           const citedIds = new Set<string>();
           for (const amendment of amendments) {
             const ids = (amendment as { sourceEventRecordIds?: unknown }).sourceEventRecordIds;

@@ -4295,7 +4295,7 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(singleOut.recorded.ok).toBe(true);
     if (singleOut.recorded.ok) {
       expect(singleOut.recorded.value.status).toBe("recorded");
-      expect(singleOut.recorded.value.readySlices).toEqual([]);
+      expect(singleOut.recorded.value.readySlices).toEqual(["track"]);
       expect(singleOut.recorded.value.contextDelivery?.mode).toBe("full");
     }
     assertSingleRead(pEnv.stats);
