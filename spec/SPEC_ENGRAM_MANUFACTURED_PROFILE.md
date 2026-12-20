@@ -620,7 +620,7 @@ Trace from serial `0001`: `ProducedUnit` (`definitionSnapshotRef`, `itemRef = st
 | T2 | Requirement → Characteristic | Direct or derived `Characteristic` value lies outside `[lowerLimit, upperLimit]` | `mfg-design-out-of-limits` | `error` | definition (L3) |
 | T3 | Requirement → Control plan | A `critical` or `major` `Requirement` (unless `verificationMethod = "calculation"`; in `0.1.0`, `incoming-inspection` is not exempted and requires an `Operation` with `verifies`) has no `Operation` referencing it via `verifies` in a plan for its assembly | `mfg-requirement-unverified` | `error` | definition (L4) |
 | T4 | Control → Measurement | An `OperationRecord` executed an `Operation` that `verifies` a `Requirement`, yet no active `Measurement` exists for `(unitId, requirementRef)` | `mfg-measurement-missing` | `error` | binder / record (L10) |
-| T5 | Record → Definition | A `Measurement.requirementRef`, `OperationRecord.operationRef`, `ProducedUnit.itemRef`, `ProducedUnit.configurationRef` (when non-null), `InstalledComponent.occurrenceRef`/`bomLineRef`, or `Nonconformity.measurementRefs[]` entry does not resolve in the pinned definition snapshot (or record dataset for `measurementRefs`) | `mfg-trace-unresolved` | `refusal` | binder / record (L9–L10) |
+| T5 | Record → Definition | A `Measurement.requirementRef`, `OperationRecord.operationRef`, `ProducedUnit.itemRef`, `ProducedUnit.configurationRef` (when non-null), `InstalledComponent.occurrenceRef`/`bomLineRef`, or `Nonconformity.measurementRefs[]` entry does not resolve in the pinned definition snapshot (or record dataset for `measurementRefs`); or, in definition validation, a `Requirement.defId` or `Characteristic.defId` does not resolve in `CharacteristicDef` (§3.3) | `mfg-trace-unresolved` | `refusal` | definition (L3) / binder / record (L9–L10) |
 | T6 | Measurement → Nonconformity | An **active** `Measurement` with `computedVerdict = "nonconforming"` is not listed in `measurementRefs` of any `Nonconformity` on the same `unitId` | `mfg-nonconformity-missing` | `error` | record (L10) |
 | T7 | Unit → Structure | An `InstalledComponent` targets an unknown `occurrenceRef`/`bomLineRef`, sets both refs with mismatched ownership (`occurrenceRef.bomLineId !== bomLineRef`), or installs a `componentUnitId` whose `itemRef` differs from the planned component without `substitution = true` (and without valid `deviationPermitRef` waiver) | `mfg-as-built-mismatch` | `error` | binder (L9–L10) |
 | T8 | End-to-end | Unit completeness state (rework-aware; see §8.2) | *(computed state: `complete` \| `incomplete`)* | `computed` | record / binder (L10) |
@@ -654,7 +654,7 @@ Deterministic sorting mirrors `src/togaf/diagnostics.ts` (`path`, severity/order
 | `mfg-bom-cycle` | `error` | Cycle in `BomLine` parent-child graph or `WorkCentre.parentWorkCentreId` |
 | `mfg-precedence-order-conflict` | `error` | Cycle in `precedes` or `src.sequence >= dst.sequence` |
 | `mfg-subject-arity` | `error` | `Requirement`, `Characteristic`, or `Representation` does not set exact one subject FK |
-| `mfg-identity-duplicate` | `error` | Two `Item` rows share `partNumber` and `revision` |
+| `mfg-identity-duplicate` | `error` | Two `Item` rows share `partNumber` and `revision`; or duplicate `Requirement` `(subjectType, subjectId, defId, authority)` / `Characteristic` `(subjectType, subjectId, defId)` (§3.3; extended in lot L3) |
 | `mfg-operation-id-scope` | `error` | `operationId` set on a row other than a process `Requirement` or `Characteristic` |
 | `mfg-annotation-target-missing` | `error` | `Annotation` sets zero target FKs |
 | `mfg-occurrence-overflow` | `error` | Discrete `Occurrence` count exceeds `BomLine.quantity` |
@@ -662,14 +662,17 @@ Deterministic sorting mirrors `src/togaf/diagnostics.ts` (`path`, severity/order
 | `mfg-config-conflict` | `error` | Multiple default choices or multiple selected lines in one `alternativeGroup`; `alternativeGroup` present without `selection = "one-of"` or absent on a `one-of` line (§3.3 iff); a `selects` target that is an unknown line id or not reachable from `Configuration.rootItemId` (§3.4 relation 41 — no separate code assigned) |
 | `mfg-placement-invalid` | `error` | `placement` JSON fails §10.2 schema or non-unit quaternion |
 | `mfg-effectivity-range-invalid` | `error` | `BomLine` sets both effectivity dates with `effectiveFrom` after `effectiveTo` (§3.3; added in lot L2 — the catalogue previously named only the binder-side `mfg-effectivity-out-of-range` of T9) |
-| `mfg-unit-mismatch` | `error` | Incompatible UCUM dimensions in rollup, requirement, or measurement comparison |
+| `mfg-unit-mismatch` | `error` | Incompatible UCUM dimensions in rollup, requirement, or measurement comparison; or `rollupRule = "sum"` over an affine unit with non-zero offset (e.g., `Cel`, `[degF]`) (§6.1–§6.2; extended in lot L3) |
+| `mfg-decimal-invalid` | `refusal` | Non-canonical decimal string in a `dec(p,s)` value, quantity, limit, or tolerance (§6.1; added in lot L3 — the catalogue previously had no dedicated code for malformed decimal text) |
+| `mfg-range-invalid` | `error` | `Requirement` limit ordering/completeness violation (`lowerLimit > upperLimit`, none of `nominal`/`lowerLimit`/`upperLimit` set for `quantity`/`money`, or any set for `enum`/`text`) or `Characteristic` `value > valueMax` (§3.3; added in lot L3 — no prior §8.3 code existed) |
+| `mfg-rollup-basis-invalid` | `error` | `CharacteristicDef` sets `rollupRule = "sum"` with `rollupBasis = "none"` (§6.2; added in lot L3 — no prior §8.3 code existed) |
 | `mfg-currency-mismatch` | `error` | Cross-currency cost aggregation without an explicit dated/sourced FX entry |
 | `mfg-custom-rule-unknown` | `error` | `CharacteristicDef.customRuleId` not registered in `semantics.json` |
 | `mfg-supersession-invalid` | `error` | Cycle, branch, cross-unit, or cross-requirement `supersedesMeasurementId` |
 | `mfg-person-roles-invalid` | `error` | `Person.roles` is not a JSON array of pairwise-distinct non-empty strings (non-array, non-string element, empty string, or duplicate element; `[]` is valid) |
 | `mfg-participation-arity` | `error` | `Participation` sets zero or more than one of `operationRecordId` / `measurementId` / `nonconformityId`, a duplicate `(host, sequence)`, or a duplicate `(host, personId)` pair |
 | `mfg-reverification-invalid` | `error` | Missing or invalid `reverificationMeasurementRef` for `rework`/`repair` |
-| `mfg-override-divergence` | `warning` | Direct assembly `Characteristic` diverges from derived rollup beyond tolerance |
+| `mfg-override-divergence` | `warning` | Direct assembly `Characteristic` interval is not contained within `[derivedMin - tolerance, derivedMax + tolerance]` (default tolerance `0`; §6.2) |
 | `mfg-verdict-divergence` | `warning` | `Measurement.statedVerdict` contradicts `computedVerdict` |
 | `mfg-verdict-indeterminate` | `warning` | Scalar `Measurement` targets a nominal-only `Requirement` (`lowerLimit == null && upperLimit == null`), yielding `computedVerdict = "indeterminate"` with no bounds to evaluate |
 | `mfg-uninstalled-occurrence` | `warning` | Resolved `Occurrence` or `BomLine` is never covered by any `Operation` (`actsOn`/`consumes`) |

@@ -4,19 +4,25 @@ import type { BomLineRow, OccurrenceRow } from "./structure-rules.js";
 /** Canonical non-negative decimal string per §6.1 (dec(p,s) stored as plain decimal text). */
 const DECIMAL = /^(\d+)(?:\.(\d+))?$/;
 
+/** Split a canonical non-negative decimal string into [intPart, fracPart], or null if invalid. */
+export function splitUnsignedDecimal(value: string): readonly [string, string] | null {
+  const match = DECIMAL.exec(value);
+  return match === null ? null : [match[1]!, match[2] ?? ""];
+}
+
 /**
  * Parse a canonical decimal string to its integer part. Non-canonical input
  * (exponent, hex, sign, whitespace, empty) refuses with invalid_input instead of
  * being silently coerced or skipped (§6.1 exact decimal arithmetic).
  */
 export function decimalIntPart(value: string, subjectRef: string): bigint {
-  const match = DECIMAL.exec(value);
-  if (match === null) {
+  const parts = splitUnsignedDecimal(value);
+  if (parts === null) {
     throw new ManufacturedStructureRefusal([
       issue("refusal", "mfg-occurrence-overflow", "nodes", subjectRef),
     ]);
   }
-  return BigInt(match[1]!);
+  return BigInt(parts[0]);
 }
 
 /** §3.3 Occurrence: discrete-count lines cap occurrence count at quantity (mfg-occurrence-overflow). */
