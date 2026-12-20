@@ -33,7 +33,6 @@ import {
   type AppConnectorProviderAdapter,
   type MemoryToolName,
   type PublicMemoryErrorCode,
-  type SessionContextBindingV1,
   type StpConnectorContext,
 } from '@sentropic/mcp-platform/memory';
 import {
@@ -74,7 +73,6 @@ import {
   MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V1,
   MEMORY_MCP_WIRE_PROFILE_ID_V1,
   isValidOpaqueRef,
-  isValidSha256Digest,
   validateCaptureInputV1,
   validateForgetInputV1,
   validateGetInputV1,
@@ -104,6 +102,8 @@ import {
   type MemoryReadInvocationV1,
   type MemoryReadPageStoreV1,
 } from '../memory-tools/reads.js';
+import { createSessionHistorySearchV1, type SessionHistoryJournalV1 } from '../memory-tools/session-history.js';
+import { accessAllows, accessReady, prepareInvocation, providerSearchPrefix, readAuthInvocation, toolFailure, validateInvocation, type Between, type MemorySelectionV1 } from './search-invocation.js';
 import {
   createMemoryWriteToolsV1,
   type MemoryWriteFacetsV1,
@@ -366,6 +366,8 @@ export interface McpMemoryProviderOptions {
    * at activation, never per request.
    */
   readonly coSignatureReceipt?: unknown;
+  /** SJ-5b: the journal facet of `session_context: "history"`, used only when `v2` is bound. */
+  readonly sessionHistory?: SessionHistoryJournalV1;
   /** Host's immutable compiled plan, consumed once here, never per request. */
   readonly plan: McpMemoryDispatchPlanV1;
   /** Bound catalog source id (`mcp:engram-memory`). */
@@ -400,25 +402,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
-}
-
-function mandateCoversBinding(
-  mandate: H2AMandateEnvelope,
-  binding: NonNullable<StpConnectorContext['memory']>['binding'],
-  clock: MemoryWriteHostV1['clock'],
-): boolean {
-  if (!isRecord(mandate) || !isNonEmptyString(mandate.mandateId) || !isValidOpaqueRef(mandate.instance) ||
-      (mandate.instance !== binding.agent_id && mandate.instance !== binding.connector_instance_ref) ||
-      !isValidOpaqueRef(mandate.scope) || mandate.scope !== binding.scope_ref ||
-      !Array.isArray(mandate.rights) || !Array.from(mandate.rights).every(isNonEmptyString) ||
-      !isValidSha256Digest(mandate.envelopeDigest) ||
-      !Array.isArray(mandate.signatures) || mandate.signatures.length === 0 ||
-      !Array.from(mandate.signatures).every((signature) => isRecord(signature) &&
-        isNonEmptyString(signature.by) && isNonEmptyString(signature.alg) && isNonEmptyString(signature.value))) {
-    return false;
-  }
-  return mandate.expiresAt === undefined ||
-    (isNonEmptyString(mandate.expiresAt) && Date.parse(mandate.expiresAt) > Date.parse(clock.now()));
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -894,7 +877,8 @@ export function createEngramMemoryProviderV1(
 ): AppConnectorProviderAdapter {
   const profileMode = preflight(options);
   const { readFacets, writeFacets, readHost, writeHost, policyId, plan, sourceId, generation, accessBoundary } = options;
-  const readers = createMemoryReadToolsV1({ facets: readFacets, host: readHost });
+  const history = profileMode === 'v2' && options.sessionHistory ? createSessionHistorySearchV1(options.sessionHistory) : undefined;
+  const readers = createMemoryReadToolsV1({ facets: readFacets, host: readHost, ...(profileMode === 'v2' ? { v2: history ? { history } : {} } : {}) });
 
   // The compiled dispatch is bound ONCE at activation from the host's
   // immutable plan. It is never rebuilt per request; per-request work is the
@@ -941,24 +925,23 @@ export function createEngramMemoryProviderV1(
     try {
       // STEP 2 — authenticate the host binding before emitting a domain
       // envelope. Once authenticated, a memory access denial is an M6 refusal.
+      // SJ-5b: search runs STEPS 2-7 as one step chain (./search-invocation.ts); get and the
+      // writes keep the order below. Both share the STEPS 3-6 helpers `validate` and `prepare`.
+      const readAuth = () => readAuthInvocation(buildAuthInvocation(verified, policyId), boundIds.policy_epoch, policyId);
+      const inputKey = readInputIdempotencyKey(req.input), purposeRef = boundIds.purpose_ref;
+      const selection = { dispatch, verified, tool, purposeRef, key: req.idempotencyKey ?? inputKey, elicitationRef: req.elicitationRef, sourceId, generation, profileMode, policyId };
+      const validate = (between?: Between) => validateInvocation(selection, () => isClosedToolInput(tool, req.input, profileMode), between);
+      const prepare = (selected: MemorySelectionV1, between?: Between) => {
+        if (readPurposeRef(tool, req.input, purposeRef) !== purposeRef) throw new MemoryTrustedContextError();
+        return prepareInvocation(selection, selected, inputKey, read, between);
+      };
+      if (tool === 'engram_memory_search') {
+        return successResult(await readers.runSearch(req.input, execution, providerSearchPrefix(verified, { readHost, accessBoundary, authInvocation: readAuth }, signal, validate, prepare)));
+      }
       try {
-        const authInvocation = buildAuthInvocation(verified, policyId);
-        const { connector_instance_ref, transport_attachment_ref: _attachment, ...common } = authInvocation;
-        const readAuthInvocation: MemoryReadInvocationV1 = {
-          ...common, connector_instance_id: connector_instance_ref, policy_id: policyId,
-          policy_version: verified.memory!.binding.policy_epoch,
-          authorization_epoch: verified.memory!.binding.policy_epoch,
-        };
-        const authenticated =
-          read
-            ? await readHost.authenticate(
-              structuredClone(readAuthInvocation),
-              tool,
-            )
-            : await writeHost.authenticate(
-              structuredClone(authInvocation),
-              tool,
-            );
+        const authenticated = read
+          ? await readHost.authenticate(structuredClone(readAuth()), tool)
+          : await writeHost.authenticate(structuredClone(buildAuthInvocation(verified, policyId)), tool);
         if (authenticated !== true) {
           throw new MemoryTrustedContextError();
         }
@@ -966,138 +949,31 @@ export function createEngramMemoryProviderV1(
         if (error instanceof MemoryTrustedContextError) throw error;
         throw new MemoryTrustedContextError();
       }
-      if (accessBoundary === undefined || !isValidOpaqueRef(boundIds.scope_ref) ||
-          !isValidOpaqueRef(boundIds.agent_id) || !isValidOpaqueRef(boundIds.connector_instance_ref)) {
+      if (!accessReady(accessBoundary, boundIds)) {
         return failureResult(tool, verified.auditId, 'UNAUTHORIZED');
       }
       let mandate: H2AMandateEnvelope | undefined;
       try {
         const access = await accessBoundary.authenticate(verified, tool);
-        if (access?.hasMemoryIdentity !== true || !isValidOpaqueRef(access.workspaceScopeRef)) {
-          return failureResult(tool, verified.auditId, 'UNAUTHORIZED');
-        }
-        mandate = access.verifiedMandate;
-        if (mandate !== undefined && !mandateCoversBinding(mandate, boundIds, read ? readHost.clock : writeHost.clock)) {
-          return failureResult(tool, verified.auditId, 'UNAUTHORIZED');
-        }
-        const allowed = read
-          ? access.workspaceScopeRef === boundIds.scope_ref || mandate?.rights.includes('memory:read') === true
-          : mandate?.rights.includes(MANDATE_RIGHT_BY_WRITE_TOOL[tool]) === true;
+        const allowed = accessAllows(access, boundIds, read ? readHost.clock : writeHost.clock, read ? undefined : MANDATE_RIGHT_BY_WRITE_TOOL[tool]);
         if (!allowed) {
           return failureResult(tool, verified.auditId, 'UNAUTHORIZED');
         }
+        mandate = allowed.mandate;
       } catch {
         return failureResult(tool, verified.auditId, 'UNAUTHORIZED');
       }
       if (isAborted(signal)) {
         return failureResult(tool, verified.auditId, 'CANCELLED');
       }
-
-      // STEP 3 — selection from the host's immutable compiled plan (bound at
-      // activation). The full selection is kept, including
-      // `confirmationRequired` and the stronger host gates. A missing purpose
-      // is an argument-validation failure (post-authentication `INVALID_SCHEMA`,
-      // never a context error). A malformed envelope idempotency key is also
-      // an argument failure, never a context error; every other refusal (a
-      // forged source, stale generation, principal/tenant mismatch, missing
-      // scope/claim, or an elicitation binding that differs from the verified
-      // host binding) stays a typed refusal.
-      const purposeRef = verified.memory?.binding?.purpose_ref;
-      if (!isNonEmptyString(purposeRef)) {
-        return failureResult(tool, verified.auditId, 'INVALID_SCHEMA');
-      }
-      const inputKey = readInputIdempotencyKey(req.input);
-      let selected: ReturnType<CompiledMemoryDispatch['select']>;
-      try {
-        selected = dispatch.select({
-          toolName: tool,
-          ctx: verified,
-          purposeRef,
-          ...(req.idempotencyKey !== undefined || inputKey !== undefined
-            ? { idempotencyKey: (req.idempotencyKey ?? inputKey) as string }
-            : {}),
-          ...(req.elicitationRef !== undefined ? { elicitationRef: req.elicitationRef } : {}),
-          expectedPrincipalSub: verified.principal.sub,
-          expectedTenantRef: verified.tenantRef,
-          expectedSourceId: sourceId,
-          expectedGeneration: generation,
-        });
-      } catch (error) {
-        if (
-          error instanceof MemoryDispatchRefusal &&
-          error.refusalCode === 'source_binding_mismatch' &&
-          /envelope idempotency key/i.test(error.message)
-        ) {
-          return failureResult(tool, verified.auditId, 'INVALID_SCHEMA');
-        }
-        throw error;
-      }
+      const abortedAt = (auditId: string) => (isAborted(signal) ? toolFailure(tool, auditId, 'CANCELLED') : undefined);
+      const selected = validate(abortedAt);
+      if ('ok' in selected) return successResult(selected);
+      const readInvocation = prepare(selected, abortedAt);
+      if ('ok' in readInvocation) return successResult(readInvocation);
       const projection = selected.projection;
       const auditId: string = selected.auditRef;
       const confirmationRequired = selected.selection.confirmationRequired;
-      if (isAborted(signal)) {
-        return failureResult(tool, auditId, 'CANCELLED');
-      }
-
-      // STEP 4 — argument validation against the closed schema. Invalid
-      // arguments give the M6 validation error, never a context error.
-      // SJ-5c: with `v2` on, search validates against the `v2` schema.
-      if (!isClosedToolInput(tool, req.input, profileMode)) {
-        return failureResult(tool, auditId, 'INVALID_SCHEMA');
-      }
-
-      if (readPurposeRef(tool, req.input, purposeRef) !== purposeRef) {
-        throw new MemoryTrustedContextError();
-      }
-
-      // STEP 5 — confirmation. Reads expose no confirmation port: under a
-      // selected stronger gate they are refused closed (never disclosed
-      // without the required gate). Mutation confirmation is enforced inside
-      // the facade's first-effect guard (it needs the reservation's operation
-      // digest); the invocation below carries the verified selection gate plus
-      // the injected elicitation and session bindings unchanged. A refusal is
-      // returned before any effect.
-      if (confirmationRequired && read) {
-        return failureResult(tool, auditId, 'gate_failed');
-      }
-
-      // STEP 6 — first-effect guard: the abort signal and the reservation
-      // binding are checked before the facade is invoked, so a pre-dispatch
-      // abort never dispatches and a conflicting envelope key never effects.
-      if (isAborted(signal)) {
-        return failureResult(tool, auditId, 'CANCELLED');
-      }
-      const boundKey = projection.envelope_bindings.idempotency_key;
-      if (inputKey !== undefined && boundKey !== undefined && inputKey !== boundKey) {
-        return failureResult(tool, auditId, 'DIGEST_CONFLICT');
-      }
-
-      // SJ-5c t5: the `v2` projection carries the host-verified session
-      // binding; a `v2`-bound provider copies it into the read invocation
-      // unchanged. No binding in the projection: none in the invocation. A
-      // `v1`-bound provider never surfaces it, whatever the projection says.
-      const projectionSessionBinding =
-        profileMode === 'v2'
-          ? (projection as { readonly session_binding?: SessionContextBindingV1 }).session_binding
-          : undefined;
-      const readInvocation: MemoryReadInvocationV1 = {
-        auditId,
-        authorization: projection.neutral_authorization as AuthorizationContextV1,
-        scope_ref: projection.neutral_scope_ref,
-        store_id: projection.trusted_context.store_id,
-        principal_namespace: projection.neutral_principal.principal_namespace,
-        principal_id: projection.neutral_principal.principal_id,
-        tenant_id: projection.neutral_principal.tenant_id,
-        connector_instance_id: projection.routing_provenance.connector_instance_ref,
-        agent_id: projection.agent_id,
-        session_id: projection.session_attachment.logical_session_ref,
-        generation: projection.routing_provenance.active_generation,
-        policy_id: policyId,
-        policy_version: projection.routing_provenance.policy_epoch,
-        authorization_epoch: projection.trusted_context.policy_epoch ?? projection.routing_provenance.policy_epoch,
-        deadline_at: projection.lifecycle_binding.deadline_at,
-        ...(projectionSessionBinding !== undefined ? { session_binding: projectionSessionBinding } : {}),
-      };
       const elicitationRef = projection.envelope_bindings.elicitation_ref ?? req.elicitationRef;
       const writeInvocation: MemoryWriteInvocationV1 = {
         auditId,
@@ -1125,9 +1001,6 @@ export function createEngramMemoryProviderV1(
       };
 
       // STEP 7 — await the cancellable facade, preserving observed commit state.
-      if (tool === 'engram_memory_search') {
-        return successResult(await readers.search(req.input, readInvocation, execution));
-      }
       if (tool === 'engram_memory_get') {
         return successResult(await readers.get(req.input, readInvocation, execution));
       }
