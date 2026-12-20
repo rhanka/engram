@@ -1,43 +1,18 @@
 import type { Result } from "../../engram-memory/dist/contracts/index.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import {
-  admitExternalScreeningConfig,
-  admitSessionBinding,
-  decideSessionDisclosure,
-  DisclosureEntryRefusal,
-  disclosureFailure,
-  enterDisclosure,
-  readClosedObjectOnce,
-  readDenseArrayOnce,
-  readSha256Digest,
-  screenAdmittedItemForExternalReader,
-  sha256Text,
-  type AdmittedExternalScreeningConfig,
-  type AdmittedSessionBinding,
-  type SessionExternalScreeningConfigV1,
+  admitExternalScreeningConfig, admitSessionBinding, decideSessionDisclosure, DisclosureEntryRefusal, disclosureFailure,
+  enterDisclosure, readClosedObjectOnce, readDenseArrayOnce, readSha256Digest, screenAdmittedItemForExternalReader, sha256Text,
+  type AdmittedExternalScreeningConfig, type AdmittedSessionBinding, type SessionExternalScreeningConfigV1,
 } from "../session-context/disclosure.js";
 import { withSessionContextNoteV1, type SessionContextEngineV1, type SessionContextReaderV1 } from "../session-context/engine.js";
+import { DEFAULT_BYTES_PER_TOKEN, diffSessionContextViews, resolveViewMaxTokens, SESSION_CONTEXT_SLICE_ORDER, type SessionContextSliceV1 } from "../session-context/view.js";
 import {
-  DEFAULT_BYTES_PER_TOKEN,
-  diffSessionContextViews,
-  resolveViewMaxTokens,
-  SESSION_CONTEXT_SLICE_ORDER,
-  type SessionContextSliceV1,
-} from "../session-context/view.js";
-import {
-  validateRawSessionEventEnvelope,
-  type EngramSessionIngestFrontPort,
-  type EngramSessionJournalPortV1,
-  type RawSessionEventEnvelope,
-  type RawSessionEventReceipt,
-  type SessionContextBindingV1,
-  type SessionContextDeliveryV1,
-  type SessionContextItemRefV1,
-  type SessionContextQueryV1,
-  type SessionJournalHostFactsV1,
-  type SessionJournalOutcomeV1,
-  type SessionReadOnlyDeliveryV1,
-  type Sha256Digest,
+  fromSessionContextWire, validateRawSessionEventEnvelope,
+  type EngramSessionIngestFrontPort, type EngramSessionJournalPortV1, type RawSessionEventEnvelope, type RawSessionEventReceipt,
+  type SessionContextAmendmentV1, type SessionContextBindingV1, type SessionContextDeliveryV1, type SessionContextGateVerdictV1,
+  type SessionContextItemRefV1, type SessionContextQueryV1, type SessionJournalHostFactsV1, type SessionJournalOutcomeV1,
+  type SessionReadOnlyDeliveryV1, type Sha256Digest,
 } from "../session-front-contracts.js";
 import type { SessionFrontStoreV1 } from "../../engram-memory/dist/session-front-engine.js";
 
@@ -100,56 +75,21 @@ function takeJournalFacts(
 
 declare const JOURNAL_ADMITTED: unique symbol;
 
-type AdmittedJournal<Kind extends string, Shape> = Shape & {
-  readonly [JOURNAL_ADMITTED]: Kind;
-};
+type AdmittedJournal<Kind extends string, Shape> = Shape & { readonly [JOURNAL_ADMITTED]: Kind };
 
-export interface EngramSessionJournalOptionsV1 {
-  readonly ingest: EngramSessionIngestFrontPort;
-  readonly contextEngine?: SessionContextEngineV1;
-  readonly externalScreening?: SessionExternalScreeningConfigV1;
-}
+export interface EngramSessionJournalOptionsV1 { readonly ingest: EngramSessionIngestFrontPort; readonly contextEngine?: SessionContextEngineV1; readonly externalScreening?: SessionExternalScreeningConfigV1; }
 
 type ReadOnlySliceV1 = SessionReadOnlyDeliveryV1["allowedSlices"][number];
-
-type AdmittedReadOnlyPolicy = AdmittedJournal<
-  "readonly-policy",
-  {
-    readonly policyDigest: Sha256Digest;
-    readonly allowedSlices: readonly ReadOnlySliceV1[];
-  }
->;
-
-type AdmittedHostFacts = AdmittedJournal<
-  "host-facts",
-  {
-    readonly binding?: AdmittedSessionBinding;
-    readonly readOnlyPolicy?: AdmittedReadOnlyPolicy;
-  }
->;
-
+type AdmittedReadOnlyPolicy = AdmittedJournal<"readonly-policy", { readonly policyDigest: Sha256Digest; readonly allowedSlices: readonly ReadOnlySliceV1[] }>;
+type AdmittedHostFacts = AdmittedJournal<"host-facts", { readonly binding?: AdmittedSessionBinding; readonly readOnlyPolicy?: AdmittedReadOnlyPolicy }>;
 type AdmittedEnvelope = AdmittedJournal<"envelope", RawSessionEventEnvelope>;
+type AdmittedJournalConfig = AdmittedJournal<"journal-config", { readonly ingest: EngramSessionIngestFrontPort; readonly contextEngine?: SessionContextEngineV1; readonly externalScreening?: AdmittedExternalScreeningConfig }>;
 
-type AdmittedJournalConfig = AdmittedJournal<
-  "journal-config",
-  {
-    readonly ingest: EngramSessionIngestFrontPort;
-    readonly contextEngine?: SessionContextEngineV1;
-    readonly externalScreening?: AdmittedExternalScreeningConfig;
-  }
->;
-
-const OPTIONS_KEYS: ReadonlySet<string> = new Set([
-  "ingest",
-  "contextEngine",
-  "externalScreening",
-]);
+const OPTIONS_KEYS: ReadonlySet<string> = new Set(["ingest", "contextEngine", "externalScreening"]);
 const OPTIONS_APART_KEYS: ReadonlySet<string> = new Set(["ingest", "contextEngine"]);
 const HOST_FACTS_KEYS: ReadonlySet<string> = new Set(["binding", "readOnlyPolicy"]);
 const READONLY_POLICY_KEYS: ReadonlySet<string> = new Set(["policyDigest", "allowedSlices"]);
-const READONLY_SLICES: ReadonlySet<string> = new Set(
-  SESSION_CONTEXT_SLICE_ORDER.filter((slice) => slice !== "memory"),
-);
+const READONLY_SLICES: ReadonlySet<string> = new Set(SESSION_CONTEXT_SLICE_ORDER.filter((slice) => slice !== "memory"));
 
 function admitReadOnlyPolicy(raw: unknown, label: string): AdmittedReadOnlyPolicy {
   const { fields } = readClosedObjectOnce(raw, label, READONLY_POLICY_KEYS);
@@ -1097,14 +1037,49 @@ function readOnlyDeliveryOrRefusal(
   }
 }
 
+async function applyNoteAmendments(
+  config: AdmittedJournalConfig,
+  envelope: AdmittedEnvelope,
+  host: AdmittedHostFacts,
+  facts: JournalFactsV1 | undefined,
+  receipt: RawSessionEventReceipt,
+  verdictCache: Map<string, readonly SessionContextGateVerdictV1[]>,
+): Promise<Result<RawSessionEventReceipt>> {
+  const wire = envelope.contextAmendments;
+  if (wire === undefined) return { ok: true, value: receipt };
+  if (wire.length === 0) return { ok: true, value: { ...receipt, contextAmendmentVerdicts: [] } };
+  const cacheKey = JSON.stringify([envelope.tenantId, envelope.workspaceId, receipt.eventRecordId]);
+  if (receipt.status === "duplicate_exact") {
+    const cached = verdictCache.get(cacheKey);
+    return { ok: true, value: cached === undefined ? receipt : { ...receipt, contextAmendmentVerdicts: cached.map((v) => ({ ...v })) } };
+  }
+  const engine = config.contextEngine ?? facts?.contextEngine;
+  const applyProp = engine !== undefined && typeof engine === "object" ? readDataPropertyOnChain(engine, "applyContextAmendments") : { found: false as const };
+  if (!applyProp.found || typeof applyProp.value !== "function") return disclosureFailure("CAPABILITY_UNAVAILABLE", "Session context engine is required for contextAmendments.");
+  const roleRef = host.binding?.role_ref ?? envelope.mandateRef?.role ?? undefined;
+  const key = { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId, derivedWorktreeId: envelope.derivedWorktreeId, ...(roleRef === undefined ? {} : { roleRef }), sessionId: envelope.sessionPseudoId };
+  const amendments = fromSessionContextWire<readonly SessionContextAmendmentV1[]>(wire).map((a) => ({
+    ...a,
+    sourceEventRecordIds: a.sourceEventRecordIds.includes(receipt.eventRecordId) ? [...a.sourceEventRecordIds] : [...a.sourceEventRecordIds, receipt.eventRecordId],
+  }));
+  const applied = (await Reflect.apply(applyProp.value, engine, [{ key, amendments }])) as Result<{ readonly verdicts: readonly SessionContextGateVerdictV1[] }>;
+  if (!applied.ok) return applied;
+  const verdicts = applied.value.verdicts.map((v) => ({ ...v }));
+  verdictCache.set(cacheKey, verdicts);
+  return { ok: true, value: { ...receipt, contextAmendmentVerdicts: verdicts } };
+}
+
 async function executeNoteSessionEvent(
   config: AdmittedJournalConfig,
   envelope: AdmittedEnvelope,
   host: AdmittedHostFacts,
+  verdictCache: Map<string, readonly SessionContextGateVerdictV1[]>,
 ): Promise<SessionJournalOutcomeV1> {
   if (host.binding !== undefined) {
     const disagreement = checkEnvelopeBindingAgreement(envelope, host.binding);
     if (disagreement !== undefined) return { recorded: disagreement };
+  } else if (envelope.contextAmendments !== undefined) {
+    return readOnlyDeliveryOrRefusal(config, envelope, host, disclosureFailure("UNAUTHORIZED", "contextAmendments requires a verified session binding."));
   }
   const plan = resolveDeliveryPlan(envelope, host, config);
   const hasReader = plan.reader !== undefined;
@@ -1157,6 +1132,11 @@ async function executeNoteSessionEvent(
     facts = takeJournalFacts(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
   }
   if (!recorded.ok) return readOnlyDeliveryOrRefusal(config, envelope, host, recorded);
+  if (envelope.contextAmendments !== undefined) {
+    const amended = await applyNoteAmendments(config, envelope, host, facts, recorded.value, verdictCache);
+    if (!amended.ok) return { recorded: amended };
+    recorded = amended;
+  }
   try {
     if (!hasReader || facts === undefined) return { recorded };
     if (recorded.value.contextDelivery === undefined) return { recorded };
@@ -1313,6 +1293,7 @@ export function createEngramSessionJournalPort(
       noteSessionEvent: async () => ({ recorded: config }),
     });
   }
+  const verdictCache = new Map<string, readonly SessionContextGateVerdictV1[]>();
   return Object.freeze({
     version: 1 as const,
     ingest: config.value.ingest,
@@ -1324,11 +1305,7 @@ export function createEngramSessionJournalPort(
       if (!admittedHost.ok) return { recorded: admittedHost };
       const admittedEnvelope = validateRawSessionEventEnvelope(envelope);
       if (!admittedEnvelope.ok) return { recorded: admittedEnvelope };
-      return executeNoteSessionEvent(
-        config.value,
-        admittedEnvelope.value as AdmittedEnvelope,
-        admittedHost.value,
-      );
+      return executeNoteSessionEvent(config.value, admittedEnvelope.value as AdmittedEnvelope, admittedHost.value, verdictCache);
     },
   });
 }
@@ -1344,12 +1321,13 @@ function journalBrandsAreRequired(
   admittedBinding: AdmittedSessionBinding,
   recordedFailure: Result<RawSessionEventReceipt>,
 ): void {
+  const cache = new Map<string, readonly SessionContextGateVerdictV1[]>();
   // @ts-expect-error raw options must cross admitJournalConfig first
-  void executeNoteSessionEvent(rawOptions, admittedEnvelope, admittedHost);
+  void executeNoteSessionEvent(rawOptions, admittedEnvelope, admittedHost, cache);
   // @ts-expect-error raw envelope must cross validateRawSessionEventEnvelope first
-  void executeNoteSessionEvent(admittedConfig, rawEnvelope, admittedHost);
+  void executeNoteSessionEvent(admittedConfig, rawEnvelope, admittedHost, cache);
   // @ts-expect-error raw host facts must cross admitHostFacts first
-  void executeNoteSessionEvent(admittedConfig, admittedEnvelope, rawHost);
+  void executeNoteSessionEvent(admittedConfig, admittedEnvelope, rawHost, cache);
   // @ts-expect-error raw binding must cross admitSessionBinding first
   checkEnvelopeBindingAgreement(admittedEnvelope, rawBinding);
   // @ts-expect-error raw envelope must not reach checkEnvelopeBindingAgreement
