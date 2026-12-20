@@ -1405,12 +1405,16 @@ describe("Row 13 · 1-E4 — Derived worktree graph (D21)", () => {
       // Kills a mutant that exports isValidWorktreeId from engram-live/derived-worktree-graph.ts.
       expect(Object.hasOwn(liveDerived, "isValidWorktreeId")).toBe(false);
 
-      // Positive control: the ONE definition exists in src/session-front-contracts.ts.
-      const productSource = readFileSync(join(ROOT, "src", "session-front-contracts.ts"), "utf8");
-      // Kills a mutant where the AST scanner fails to detect a real isValidWorktreeId declaration.
-      expect(findDeclaredOrExportedNames(productSource, "isValidWorktreeId")).toEqual([
-        "declaration:isValidWorktreeId",
-      ]);
+      // Positive control (SJ-5b r3 ruling): exactly ONE definition in the product, exported by
+      // src/session-front-contracts.ts. The leaf src/session-front/worktree-id.ts declares it (off the session
+      // engine import graph); session-front-contracts.ts re-exports it with no declaration; every other src/ file
+      // declares none. Mutants killed, in order: the AST scanner misses a real declaration, or a second definition
+      // appears anywhere else in src/ (session-front-contracts.ts included); the re-export is dropped or becomes a
+      // declaration; session-front-contracts.ts exports a different function under that name.
+      const productHits = listAllLiveTsFiles(join(ROOT, "src")).map((rel) => [rel, readFileSync(join(ROOT, "src", rel), "utf8")] as const).filter(([, text]) => text.includes("isValidWorktreeId")).map(([rel, text]) => [rel, findDeclaredOrExportedNames(text, "isValidWorktreeId")] as const);
+      expect(productHits.filter(([, hits]) => hits.some((hit) => !hit.startsWith("export:")))).toEqual([["session-front/worktree-id.ts", ["declaration:isValidWorktreeId"]]]);
+      expect(productHits.find(([rel]) => rel === "session-front-contracts.ts")?.[1]).toEqual(["export:isValidWorktreeId"]);
+      expect(isValidWorktreeId).toBe((await import("../src/session-front/worktree-id.js")).isValidWorktreeId);
     },
   );
 
