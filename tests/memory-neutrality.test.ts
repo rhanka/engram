@@ -377,6 +377,9 @@ const TEST_ALLOWED_HOST_EDGES = new Set([
   "tests/mcp-memory-l4-pipeline.test.ts -> src/mcp/memory/policy",
   "tests/mcp-memory-l4-pipeline.test.ts -> src/mcp/memory/schemas",
   "tests/mcp-memory-l4-pipeline.test.ts -> src/memory-tools/reads",
+  // SJ-5b drives the product read facade with the session-history journal facet over the neutral read facets.
+  "tests/session-search-history.test.ts -> src/memory-tools/reads",
+  "tests/session-search-history.test.ts -> src/memory-tools/session-history",
   "tests/session-front-ingest.test.ts -> src/session-front-contracts",
   "tests/session-context-engine.test.ts -> src/session-front-contracts",
   "tests/session-context-engine.test.ts -> src/session-context/engine",

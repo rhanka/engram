@@ -2,22 +2,11 @@ import { createHash } from "node:crypto";
 import type { SessionContextBindingV1 } from "@sentropic/mcp-platform/memory";
 import type { MemoryErrorCode, Result } from "../../engram-memory/dist/contracts/index.js";
 import { assertDigest } from "../../engram-memory/dist/validation.js";
-import {
-  PII_CATEGORY_RULES_V1,
-  createConfidentialityDenyListV1,
-  evaluateEgressBoundaryV1,
-  screenForDenyListV1,
-  validateConfidentialityDenyListV1,
-  type ConfidentialityDenyListV1,
-  type PiiArmorExpectedPolicyV1,
-  type PiiArmorRedactionReceiptV1,
-  type PiiArmorStampV1,
-} from "../../engram-memory/dist/index.js";
-import {
-  isValidWorktreeId,
-  type SessionContextItemRefV1,
-  type Sha256Digest,
-} from "../session-front-contracts.js";
+// SJ-5b: the deep privacy modules, never the barrel (which re-exports the session-front engine).
+import { PII_CATEGORY_RULES_V1, createConfidentialityDenyListV1, screenForDenyListV1, validateConfidentialityDenyListV1, type ConfidentialityDenyListV1 } from "../../engram-memory/dist/privacy/deny-list.js";
+import { evaluateEgressBoundaryV1, type PiiArmorExpectedPolicyV1, type PiiArmorRedactionReceiptV1, type PiiArmorStampV1 } from "../../engram-memory/dist/privacy/pii-armor.js";
+import type { SessionContextItemRefV1, Sha256Digest } from "../session-front-contracts.js";
+import { isValidWorktreeId } from "../session-front/worktree-id.js";
 import { MAX_SELECTOR_REF_BYTES } from "./gate.js";
 import { SESSION_CONTEXT_SLICE_ORDER, type SessionContextSliceV1 } from "./view.js";
 

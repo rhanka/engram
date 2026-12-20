@@ -4,9 +4,13 @@ import { receiptDigest } from '../../engram-memory/dist/digests.js';
 import type { MemoryReadFacetsV1 } from '../../engram-memory/dist/reads.js';
 import type { AuthorizationContextV1, ClockPort, MemoryErrorV1 } from '../../engram-memory/dist/contracts/index.js';
 import type { SessionContextBindingV1 } from './session-binding.js';
-import { DEFAULT_RECALL_CAPABILITY_POLICY, type GetInputV1, type SearchInputV1, type SearchPageV1, type ToolResultV1, type PublicMemoryErrorCode } from '../mcp/memory/contracts.js';
+import type { SessionHistorySearchV1 } from './session-history.js';
+import type { GetInputV1, ToolResultV1, PublicMemoryErrorCode } from '../mcp/memory/contracts.js';
 import { createToolSuccessEnvelope, isValidTrustedAuditId, mapNeutralMemoryErrorToPublic, TrustedContextUnavailableProtocolError } from '../mcp/memory/errors.js';
-import { isValidCursor, isValidInstant, isValidOpaqueRef, validateGetInputV1, validateGetOutputV1, validateSearchInputV1, validateSearchOutputV1 } from '../mcp/memory/schemas.js';
+import { isValidCursor, isValidInstant, isValidOpaqueRef, validateGetInputV1, validateGetOutputV1 } from '../mcp/memory/schemas.js';
+import { runSteps } from './read-steps.js';
+import { IDENTITY_REFS as refs, jsonSize as size } from './search-pages.js';
+import { searchEntry, type SearchFacadeV1, type SearchResultV1, type SearchStep } from './search-pipeline.js';
 
 type ReadTool = 'engram_memory_search' | 'engram_memory_get';
 export interface MemoryReadInvocationV1 {
@@ -78,19 +82,22 @@ export interface MemoryReadHostV1 {
   authorizeContinuation(state: MemoryReadPageStateV1, context: MemoryReadInvocationV1): Promise<boolean>;
   pages: MemoryReadPageStoreV1;
 }
-const refs = ['scope_ref', 'store_id', 'principal_namespace', 'principal_id', 'tenant_id', 'connector_instance_id', 'agent_id', 'session_id', 'policy_id', 'policy_version'] as const;
-const size = (v: unknown) => Buffer.byteLength(JSON.stringify(v), 'utf8');
 
 /** M13 option B: explicit in-process operations, no listener, broker or activation. */
-export function createMemoryReadToolsV1(options: { facets: MemoryReadFacetsV1; host: MemoryReadHostV1 }) {
-  const { facets, host } = options;
+/** SJ-5b: `v2` validates the `v2` search input; `history` is the journal facet of `session_context: "history"`. */
+export function createMemoryReadToolsV1(options: { facets: MemoryReadFacetsV1; host: MemoryReadHostV1; v2?: { history?: SessionHistorySearchV1 } }) {
+  const { facets, host, v2 } = options;
   const executions = new WeakMap<MemoryReadInvocationV1, MemoryExecutionControlV1>();
-  async function context(input: MemoryReadInvocationV1, tool: ReadTool, execution: MemoryExecutionControlV1): Promise<MemoryReadInvocationV1> {
+  function trusted(input: MemoryReadInvocationV1): MemoryReadInvocationV1 {
     let ctx: MemoryReadInvocationV1;
     try { ctx = structuredClone(input); } catch { throw new TrustedContextUnavailableProtocolError(); }
     if (!ctx || !isValidTrustedAuditId(ctx.auditId) || refs.some(k => !isValidOpaqueRef(ctx[k])) || !isValidCursor(ctx.generation) || !isValidCursor(ctx.authorization_epoch) || !isValidInstant(ctx.deadline_at)
       || !ctx.authorization || typeof ctx.authorization.credential !== 'string' || Object.keys(ctx.authorization).some(k => !['credential', 'context_ref'].includes(k))
       || (ctx.authorization.context_ref !== undefined && !isValidOpaqueRef(ctx.authorization.context_ref))) throw new TrustedContextUnavailableProtocolError();
+    return ctx;
+  }
+  async function context(input: MemoryReadInvocationV1, tool: ReadTool, execution: MemoryExecutionControlV1): Promise<MemoryReadInvocationV1> {
+    const ctx = trusted(input);
     try {
       if (await host.authenticate(structuredClone(ctx), tool) !== true) throw new TrustedContextUnavailableProtocolError();
     } catch { throw new TrustedContextUnavailableProtocolError(); }
@@ -104,9 +111,11 @@ export function createMemoryReadToolsV1(options: { facets: MemoryReadFacetsV1; h
     if (executions.get(ctx)?.signal?.aborted) return 'CANCELLED';
     const now = host.clock.now();
     if (!isValidInstant(now)) return 'STORE_UNAVAILABLE';
-    const remaining = Date.parse(ctx.deadline_at) - Date.parse(now);
-    if (remaining <= 0) return 'DEADLINE_EXCEEDED';
-    if (remaining > 30_000) return 'INVALID_SCHEMA';
+    if (Date.parse(ctx.deadline_at) - Date.parse(now) <= 0) return 'DEADLINE_EXCEEDED';
+    return entry(ctx, now);
+  }
+  function entry(ctx: MemoryReadInvocationV1, now: string): PublicMemoryErrorCode | undefined {
+    if (Date.parse(ctx.deadline_at) - Date.parse(now) > 30_000) return 'INVALID_SCHEMA';
     if (ctx.scope_ref !== facets.scope_ref || ctx.store_id !== facets.store_id) return 'UNAUTHORIZED';
     if (facets.recallPort?.version !== 3 || typeof facets.recallPort.recall !== 'function' || facets.readPort?.version !== 1 || typeof facets.readPort.readCurrent !== 'function') return 'CAPABILITY_UNAVAILABLE';
     return undefined;
@@ -116,77 +125,15 @@ export function createMemoryReadToolsV1(options: { facets: MemoryReadFacetsV1; h
     if (size(result.structuredContent) > limit || size(result) > 2_097_152) return failure(tool, ctx, 'RESULT_TOO_LARGE');
     return result.structuredContent;
   }
-  function pageBinding(ctx: MemoryReadInvocationV1, input: SearchInputV1): string {
-    const identity = Object.fromEntries([...refs, 'generation', 'authorization_epoch'].map(k => [k, ctx[k as keyof MemoryReadInvocationV1]]));
-    return receiptDigest('memory-page-binding', { identity, query_utf8: [...new TextEncoder().encode(input.query)], purpose_ref: input.purpose_ref, limit: input.limit ?? 10, max_packet_bytes: input.max_packet_bytes ?? 65536, capability_policy: input.capability_policy ?? DEFAULT_RECALL_CAPABILITY_POLICY });
+  const facade: SearchFacadeV1 = { facets, host, ...(v2 ? { v2 } : {}), trusted, entry, failure: (ctx, code) => failure('engram_memory_search', ctx, code), neutralFailure: (ctx, error) => neutralFailure('engram_memory_search', ctx, error), envelope: (ctx, value, limit) => envelope('engram_memory_search', ctx, value, limit) };
+  /** SJ-5b: runs `chain(enter)` (the provider prepends its prefix); a handle not published by an accepted success is disposed once, outside the runner. */
+  async function runSearch(input: unknown, execution: MemoryExecutionControlV1, chain: (enter: (ctx: MemoryReadInvocationV1) => SearchStep) => SearchStep): Promise<SearchResultV1> {
+    const handles = new Set<unknown>();
+    let result: SearchResultV1 | undefined;
+    try { return (result = await runSteps(chain(searchEntry(facade, input, execution, handles)))); }
+    finally { if (result?.ok !== true) for (const handle of handles) { try { await host.pages.dispose(handle as string); } catch { /* expires under the host's finite lifetime */ } } }
   }
-  async function search(input: unknown, invocation: MemoryReadInvocationV1, execution: MemoryExecutionControlV1 = {}): Promise<ToolResultV1<SearchPageV1>> {
-    const ctx = await context(invocation, 'engram_memory_search', execution);
-    const tool = 'engram_memory_search';
-    let issued: string | undefined;
-    try {
-      const checked = validateSearchInputV1(input);
-      if (!checked.ok) return failure(tool, ctx, 'INVALID_SCHEMA');
-      const arg = checked.value;
-      const error = check(ctx);
-      if (error) return failure(tool, ctx, error);
-      let searchAuthorized = false;
-      try {
-        searchAuthorized = await host.authorize(structuredClone(ctx), tool, arg.purpose_ref) === true;
-      } catch {
-        return failure(tool, ctx, 'STORE_UNAVAILABLE');
-      }
-      if (execution.signal?.aborted) return failure(tool, ctx, 'CANCELLED');
-      if (!searchAuthorized) return failure(tool, ctx, 'UNAUTHORIZED');
-      const binding_digest = pageBinding(ctx, arg);
-      let state: MemoryReadPageStateV1 | undefined;
-      if (arg.page_cursor !== undefined) {
-        // Raw neutral cursors are never accepted at this surface.
-        if (!/^page_[0-9a-f]{48}$/.test(arg.page_cursor)) return failure(tool, ctx, 'STALE_PAGE');
-        state = await host.pages.load(arg.page_cursor);
-        if (!state || state.binding_digest !== binding_digest || !isValidOpaqueRef(state.internal_engine_cursor)
-          || await host.authorizeContinuation(structuredClone(state), structuredClone(ctx)) !== true) return failure(tool, ctx, 'STALE_PAGE');
-      }
-      const limit = arg.limit ?? 10, max_packet_bytes = arg.max_packet_bytes ?? 65536;
-      const envelopeOverhead = size(createToolSuccessEnvelope({}, ctx.auditId).structuredContent) - size({});
-      const request = {
-        query: arg.query, purpose_ref: arg.purpose_ref, authorization: ctx.authorization,
-        capability_policy: arg.capability_policy ?? DEFAULT_RECALL_CAPABILITY_POLICY,
-        // M2 lines 240/384: budget the whole envelope. response_digest adds
-        // two bytes over packet_digest; the host handle is shorter than its cursor.
-        budgets: { max_candidates: 2000, max_results: limit, max_packet_bytes: max_packet_bytes - envelopeOverhead - 2, deadline_at: ctx.deadline_at },
-        page: { size: limit, ...(state ? { cursor: state.internal_engine_cursor } : {}) },
-      };
-      if (execution.signal?.aborted) return failure(tool, ctx, 'CANCELLED');
-      const result = await facets.recallPort.recall(request);
-      if (!result.ok) return neutralFailure(tool, ctx, result.error);
-      const packet = result.value;
-      if (state && (packet.rank_receipt.profile !== state.selected_profile || packet.rank_receipt.profile_version !== state.profile_version || packet.rank_receipt.valid_as_of !== state.valid_as_of || packet.rank_receipt.system_as_of !== state.system_as_of)) return failure(tool, ctx, 'STALE_PAGE');
-      if (packet.next_page_cursor !== undefined) {
-        issued = await host.pages.issue({ binding_digest, internal_engine_cursor: packet.next_page_cursor, selected_profile: packet.rank_receipt.profile, profile_version: packet.rank_receipt.profile_version, valid_as_of: packet.rank_receipt.valid_as_of, system_as_of: packet.rank_receipt.system_as_of });
-        if (!issued) return failure(tool, ctx, 'RATE_LIMITED');
-        if (!/^page_[0-9a-f]{48}$/.test(issued) || issued === packet.next_page_cursor) return failure(tool, ctx, 'STORE_UNAVAILABLE');
-      }
-      const finalError = check(ctx);
-      if (finalError) return failure(tool, ctx, finalError);
-      if (await host.authenticate(structuredClone(ctx), tool) !== true || await host.authorize(structuredClone(ctx), tool, arg.purpose_ref) !== true) return failure(tool, ctx, 'UNAUTHORIZED');
-      if (state && await host.authorizeContinuation(structuredClone(state), structuredClone(ctx)) !== true) return failure(tool, ctx, 'STALE_PAGE');
-      // Host pagination/policy ports awaited after the first engine result. Re-enter
-      // the neutral facets on the SAME pins so their canonical check is last.
-      if (execution.signal?.aborted) return failure(tool, ctx, 'CANCELLED');
-      const final = await facets.recallPort.recall({ ...request, as_of: { valid_time: packet.rank_receipt.valid_as_of, system_cursor: packet.rank_receipt.system_as_of } });
-      if (!final.ok) return neutralFailure(tool, ctx, final.error);
-      if (final.value.next_page_cursor !== packet.next_page_cursor || final.value.rank_receipt.snapshot_digest !== packet.rank_receipt.snapshot_digest || JSON.stringify(final.value.records) !== JSON.stringify(packet.records)) return failure(tool, ctx, 'STALE_PAGE');
-      if (execution.signal?.aborted) return failure(tool, ctx, 'CANCELLED');
-      const body = { records: [...final.value.records], rank_receipt: final.value.rank_receipt, ...(issued ? { next_page_cursor: issued } : {}) };
-      const value = { ...body, response_digest: receiptDigest('memory-search-page', body, 'response_digest') };
-      if (!validateSearchOutputV1(value).ok) return failure(tool, ctx, 'STORE_UNAVAILABLE');
-      const response = envelope(tool, ctx, value, max_packet_bytes);
-      if (response.ok) issued = undefined;
-      return response;
-    } catch { return failure(tool, ctx, 'STORE_UNAVAILABLE'); }
-    finally { if (issued !== undefined) { try { await host.pages.dispose(issued); } catch { /* expires under the host's finite lifetime */ } } }
-  }
+  const search = (input: unknown, invocation: MemoryReadInvocationV1, execution: MemoryExecutionControlV1 = {}) => runSearch(input, execution, enter => enter(invocation));
   async function get(input: unknown, invocation: MemoryReadInvocationV1, execution: MemoryExecutionControlV1 = {}): Promise<ToolResultV1<import('../../engram-memory/dist/contracts/index.js').MemoryReadPacketV1>> {
     const ctx = await context(invocation, 'engram_memory_get', execution);
     const tool = 'engram_memory_get';
@@ -217,5 +164,5 @@ export function createMemoryReadToolsV1(options: { facets: MemoryReadFacetsV1; h
       return envelope(tool, ctx, final.value, arg.max_packet_bytes ?? 65536);
     } catch { return failure(tool, ctx, 'STORE_UNAVAILABLE'); }
   }
-  return { search, get };
+  return { search, get, runSearch };
 }
