@@ -21,7 +21,9 @@ export const MFG_L4_CODES = [
   "mfg-requirement-unverified", "mfg-uninstalled-occurrence", "mfg-operation-scope-invalid",
   "mfg-plan-invalid",
 ] as const;
-export const MFG_CODES = [...MFG_L2_CODES, ...MFG_L3_CODES, ...MFG_L4_CODES] as const;
+/** §8.3 diagnostic codes added by the L5 offers, FX, and cost rollup modules. */
+export const MFG_L5_CODES = ["mfg-currency-mismatch"] as const;
+export const MFG_CODES = [...MFG_L2_CODES, ...MFG_L3_CODES, ...MFG_L4_CODES, ...MFG_L5_CODES] as const;
 export type MfgCode = (typeof MFG_CODES)[number];
 
 /** Deterministic severity rank per §8.1 / §8.3: refusals, errors, warnings, then info. */
