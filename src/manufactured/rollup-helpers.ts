@@ -56,8 +56,11 @@ export const combine = (rule: "sum" | "max" | "min", acc: Range | null, next: Ra
   : [minRational(acc[0], next[0]), minRational(acc[1], next[1])];
 export const toCanon = (r: Rational, from: string, def: CharacteristicDefRow) =>
   def.valueKind === "money" ? (from === def.canonicalUnit ? r : null) : convertUnit(r, from, def.canonicalUnit!);
-export const lineQty = (l: BomLineRow, basis: CharacteristicDefRow["rollupBasis"]) =>
-  basis === "installed" ? parseDecimal(l.quantity) : basis === "procured" ? parseDecimal(l.procuredQuantity ?? l.quantity) : RATIONAL_ONE;
+export const lineQty = (l: BomLineRow, basis: CharacteristicDefRow["rollupBasis"]): Rational | null =>
+  basis === "installed" ? parseDecimal(l.quantity)
+  : basis === "procured" ? parseDecimal(l.procuredQuantity ?? l.quantity)
+  : basis === "per-item" || basis === "none" ? RATIONAL_ONE
+  : null;
 
 /** True iff `inner` is contained within `[outer[0] - tol, outer[1] + tol]`. */
 export const isIntervalContained = (inner: Range, outer: Range, tol: Rational): boolean =>
