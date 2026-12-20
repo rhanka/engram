@@ -1,0 +1,20 @@
+{
+  "schema": "studio.discovery-profile/1",
+  "profilePin": {
+    "id": "manufactured",
+    "version": "0.1.0",
+    "contentDigest": "e9699d48cf7ff54cacd96ec2a5b885c334e08a730f48206a4d4650093a62241e"
+  },
+  "info": {
+    "views": [
+      { "id": "structure", "family": "tree", "version": "0.1.0" }
+    ]
+  },
+  "slice": {
+    "cancellable": true,
+    "scope": "configuration",
+    "rows": { "Item": "Items", "BomLine": "BOM Lines", "Operation": "Operations" },
+    "relations": ["lineOf", "component", "actsOn", "verifies"],
+    "fallback": ["grouped-list", "graph", "catalogue"]
+  }
+}
