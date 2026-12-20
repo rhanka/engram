@@ -588,6 +588,126 @@
           ]
         }
       }
+    },
+    {
+      "format": "sentropic.registry-entry/v1",
+      "contractVersion": "1.1.4",
+      "kind": "ontology",
+      "id": "sentropic.engram.manufactured",
+      "name": "Engram Manufactured Object Ontology Profile (0.1.0)",
+      "description": "Definition profile for manufactured objects across design, plan, cost, and representation partitions.",
+      "entryVersion": "0.1.0",
+      "publisher": {
+        "packageName": "@sentropic/engram",
+        "packageVersion": "0.35.0"
+      },
+      "compatibility": {
+        "entryContract": "1.1.4",
+        "packages": [],
+        "schemaProfiles": [
+          "manufactured/0.1.0"
+        ],
+        "requiredHostFeatures": [
+          "ontology-descriptors"
+        ],
+        "optionalHostFeatures": []
+      },
+      "parameters": {
+        "schemaVersion": "1",
+        "schema": {
+          "$ref": "engram:manufactured"
+        },
+        "defaults": {}
+      },
+      "bindings": [
+        {
+          "key": "profile",
+          "contract": "engram:engram-profile/1#sha256=e9699d48cf7ff54cacd96ec2a5b885c334e08a730f48206a4d4650093a62241e",
+          "required": true
+        }
+      ],
+      "assets": [
+        {
+          "role": "profile-manifest",
+          "path": "profiles/manufactured/0.1.0/manifest.json",
+          "mediaType": "application/json",
+          "sha256": "6a234c1276ce22c41e983c39b36cc3d4f51c51901c8edce9db43d78d6ee9c991"
+        },
+        {
+          "role": "profile-data",
+          "path": "profiles/manufactured/0.1.0/profile.yaml",
+          "mediaType": "application/yaml",
+          "sha256": "bc82efd5f0ff1bad820888be43008f15b0f5588ee2010584946a077ebc06ccdc"
+        }
+      ],
+      "ontology": {
+        "canonicalRef": "engram:manufactured@0.1.0",
+        "namespace": "engram",
+        "owner": "engram",
+        "profileShape": "engram-profile",
+        "artifactKind": "profile",
+        "profilePin": {
+          "id": "manufactured",
+          "version": "0.1.0",
+          "contentDigest": "e9699d48cf7ff54cacd96ec2a5b885c334e08a730f48206a4d4650093a62241e"
+        },
+        "stack": [
+          {
+            "id": "manufactured",
+            "version": "0.1.0",
+            "contentDigest": "e9699d48cf7ff54cacd96ec2a5b885c334e08a730f48206a4d4650093a62241e"
+          }
+        ],
+        "digests": {
+          "contentDigest": "e9699d48cf7ff54cacd96ec2a5b885c334e08a730f48206a4d4650093a62241e",
+          "pinsDigest": "f5d1e450afccfd796f198c8c0e3806716df0a126976ee8a3a4c12c81adca3909",
+          "resultEvidence": {
+            "evidenceState": "resolved",
+            "digest": "b2cf46967fc38760b5b8e1765fba971b7239fc14fb4f512e2cffff68ccc21b5f"
+          }
+        },
+        "ruleSheets": [],
+        "lifecycle": "draft",
+        "provenance": {
+          "sourceRef": "profiles/manufactured/0.1.0/manifest.json",
+          "sourceRevision": "6a234c1276ce22c41e983c39b36cc3d4f51c51901c8edce9db43d78d6ee9c991"
+        },
+        "lineage": {
+          "parents": [],
+          "mappings": [],
+          "migrations": []
+        },
+        "conflictPolicy": "engram:g0-conflicts@1",
+        "completeness": "complete",
+        "corpusRef": {
+          "ref": "engram:manufactured-lot-corpus/0.1.0",
+          "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "receipts": [],
+        "migrations": [],
+        "consumers": [],
+        "compatibility": {
+          "renderer": "transitional:engram-manufactured-renderer-unqualified",
+          "adapter": "transitional:engram-manufactured-adapter-unqualified"
+        },
+        "visibility": "public",
+        "linkedTools": [],
+        "artifactBinding": {
+          "artifactKind": "profile",
+          "profilePin": {
+            "id": "manufactured",
+            "version": "0.1.0",
+            "contentDigest": "e9699d48cf7ff54cacd96ec2a5b885c334e08a730f48206a4d4650093a62241e"
+          },
+          "stack": [
+            {
+              "id": "manufactured",
+              "version": "0.1.0",
+              "contentDigest": "e9699d48cf7ff54cacd96ec2a5b885c334e08a730f48206a4d4650093a62241e"
+            }
+          ]
+        }
+      }
     }
   ]
 }

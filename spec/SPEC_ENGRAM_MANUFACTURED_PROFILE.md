@@ -654,6 +654,8 @@ Deterministic sorting mirrors `src/togaf/diagnostics.ts` (`path`, severity/order
 | `mfg-bom-cycle` | `error` | Cycle in `BomLine` parent-child graph or `WorkCentre.parentWorkCentreId` |
 | `mfg-precedence-order-conflict` | `error` | Cycle in `precedes` or `src.sequence >= dst.sequence` |
 | `mfg-subject-arity` | `error` | `Requirement`, `Characteristic`, or `Representation` does not set exact one subject FK |
+| `mfg-identity-duplicate` | `error` | Two `Item` rows share `partNumber` and `revision` |
+| `mfg-operation-id-scope` | `error` | `operationId` set on a row other than a process `Requirement` or `Characteristic` |
 | `mfg-annotation-target-missing` | `error` | `Annotation` sets zero target FKs |
 | `mfg-occurrence-overflow` | `error` | Discrete `Occurrence` count exceeds `BomLine.quantity` |
 | `mfg-interface-scope-invalid` | `error` | `Interface` joins occurrences from different assemblies, self-joins, or mismatched feature owner |
