@@ -105,7 +105,10 @@ export const minRational = (a: Rational, b: Rational): Rational => (cmpRational(
 export const maxRational = (a: Rational, b: Rational): Rational => (cmpRational(a, b) >= 0 ? a : b);
 export { ONE as RATIONAL_ONE, ZERO as RATIONAL_ZERO };
 
-/** Format as canonical decimal text, rounding half-away-from-zero at `maxScale` digits if needed. */
+/**
+ * Format as canonical decimal text, rounding half-away-from-zero at `maxScale` digits if needed.
+ * Equivalent to spec §6.5 "half-up" for non-negative values (all cost prices/rates are validated >= 0).
+ */
 export function formatDecimal(value: Rational, maxScale = 10): string {
   const neg = value.num < 0n;
   const absNum = neg ? -value.num : value.num;
