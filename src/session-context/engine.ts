@@ -1293,10 +1293,9 @@ export function createSessionContextEngineV1(options: {
             ...(journalEnabled === undefined ? {} : { journalEnabled }),
             ...(maxSelectors === undefined ? {} : { maxSelectors }),
             callerScope: {
-              tenantId: current.tenantId,
-              workspaceId: current.workspaceId,
-              derivedWorktreeId: current.derivedWorktreeId,
+              tenantId: current.tenantId, workspaceId: current.workspaceId, derivedWorktreeId: current.derivedWorktreeId,
               ...(current.roleRef === undefined ? {} : { roleRef: current.roleRef }),
+              ...(current.mandateDigest === undefined ? {} : { mandateDigest: current.mandateDigest }),
               sessionPseudoId: key.sessionId,
             },
             ...(refScopes === undefined ? {} : { refScopes }),
