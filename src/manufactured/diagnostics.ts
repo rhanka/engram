@@ -15,7 +15,13 @@ export const MFG_L3_CODES = [
   "mfg-identity-duplicate", "mfg-trace-unresolved",
   "mfg-range-invalid", "mfg-rollup-basis-invalid",
 ] as const;
-export const MFG_CODES = [...MFG_L2_CODES, ...MFG_L3_CODES] as const;
+/** §8.1 / §8.3 diagnostic codes added by the L4 interfaces, process, control-plan, view, and annotation modules. */
+export const MFG_L4_CODES = [
+  "mfg-interface-scope-invalid", "mfg-precedence-order-conflict", "mfg-annotation-target-missing",
+  "mfg-requirement-unverified", "mfg-uninstalled-occurrence", "mfg-operation-scope-invalid",
+  "mfg-plan-invalid",
+] as const;
+export const MFG_CODES = [...MFG_L2_CODES, ...MFG_L3_CODES, ...MFG_L4_CODES] as const;
 export type MfgCode = (typeof MFG_CODES)[number];
 
 /** Deterministic severity rank per §8.1 / §8.3: refusals, errors, warnings, then info. */
@@ -35,7 +41,8 @@ export function issue(
   return { severity, code, path, subjectRef };
 }
 
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+/** Lexicographic string order, shared by every manufactured module (§8.3 deterministic sorting). */
+export const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Sort deterministically: path, severity rank, code order, subjectRef — mirrors src/togaf/diagnostics.ts. */
 export function sortDiagnostics(findings: readonly MfgDiagnostic[]): MfgDiagnostic[] {
