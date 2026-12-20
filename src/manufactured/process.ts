@@ -4,7 +4,7 @@ import type {
   ActsOnInterfaceRow, ActsOnRow, AssemblyPlanRow, ConsumesRow, ItemKindRef, ItemRow,
   OperationRow, PrecedesRow, UsesToolRow, VerifiesRow, WorkCentreRow,
 } from "./plan-types.js";
-import { cmpRational, parseDecimal, RATIONAL_ZERO } from "./units.js";
+import { cmpRational, parseDecimal, RATIONAL_ZERO, type Rational } from "./units.js";
 
 export type { AssemblyPlanRow, ItemRow, OperationRow, PrecedesRow, WorkCentreRow } from "./plan-types.js";
 
@@ -45,6 +45,19 @@ export function checkPlans(
   return sortDiagnostics(out);
 }
 
+/** Shared L4/L5 predicate: parse and validate an Operation's operators and optional durationMinutes (§3.3). */
+export function validateOperationEffort(o: Pick<OperationRow, "operators" | "durationMinutes">): {
+  readonly operatorsValid: boolean;
+  readonly duration: Rational | null;
+  readonly durationStatus: "missing" | "invalid-decimal" | "negative" | "ok";
+} {
+  const operatorsValid = Number.isInteger(o.operators) && o.operators >= 1;
+  if (o.durationMinutes === null) return { operatorsValid, duration: null, durationStatus: "missing" };
+  const duration = parseDecimal(o.durationMinutes);
+  if (duration === null) return { operatorsValid, duration: null, durationStatus: "invalid-decimal" };
+  return { operatorsValid, duration, durationStatus: cmpRational(duration, RATIONAL_ZERO) < 0 ? "negative" : "ok" };
+}
+
 /**
  * §3.3 Operation: `planId` must resolve, `sequence >= 1` defines the total order, the
  * (planId, sequence) pair is unique, `operators >= 1`, `durationMinutes >= 0` as an exact
@@ -67,13 +80,10 @@ export function checkOperations(
     const key = JSON.stringify([o.planId, o.sequence]);
     if (seen.has(key)) out.push(issue("error", "mfg-identity-duplicate", "nodes", ref));
     else seen.add(key);
-    let range = !Number.isInteger(o.sequence) || o.sequence < 1;
-    if (!Number.isInteger(o.operators) || o.operators < 1) range = true;
-    if (o.durationMinutes !== null) {
-      const duration = parseDecimal(o.durationMinutes);
-      if (duration === null) out.push(issue("refusal", "mfg-decimal-invalid", "nodes", ref));
-      else if (cmpRational(duration, RATIONAL_ZERO) < 0) range = true;
-    }
+    const effort = validateOperationEffort(o);
+    let range = !Number.isInteger(o.sequence) || o.sequence < 1 || !effort.operatorsValid;
+    if (effort.durationStatus === "invalid-decimal") out.push(issue("refusal", "mfg-decimal-invalid", "nodes", ref));
+    else if (effort.durationStatus === "negative") range = true;
     if (range) out.push(issue("error", "mfg-range-invalid", "nodes", ref));
     if (o.workCentreId !== null && !wcIds.has(o.workCentreId)) {
       out.push(issue("refusal", "mfg-trace-unresolved", "nodes", ref));
