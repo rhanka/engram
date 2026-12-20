@@ -32,12 +32,13 @@ Partner teams authoring ontologies outside `engram` cannot register lineages, ca
 ### 0.2 Motivating External Partner Ontologies
 
 1. **Sentropic Ecosystem Ontology** (sentropic-led, `engram` partner) — **`unverified`**: no repo path, profile file, schema, or digest was present in the inspected workspace. Modeled here as a chartered partner lineage (§1.4, §2).
-2. **Design System `ui@1`** (`sentropic-ds:ui@1`, read-only inspection) — observed at `sent-tech-design-system/.site-marketing-wt/packages/ui-ontology/` (branch `feat/site-marketing-primitives-r5`, commit `fbabb4ff97211a50a26673c9fbc9e7c9c55b8333`). The root path `sent-tech-design-system/packages/ui-ontology/` did **not** exist in the inspected checkout.
+2. **Design System `ui@1`** (`sentropic-ds:ui@1`, read-only inspection) — the design-system `ui-ontology` is on the design system's `origin/main` (commit `080d72fc8e2526c3bd7d6569899b3a94399ae779`), profile byte-identical to the inspected one (`rawSha256` `689f9b5f...`, matching `profile-pin.json`). Also observed at `sent-tech-design-system/.site-marketing-wt/packages/ui-ontology/` (branch `feat/site-marketing-primitives-r5`, commit `fbabb4ff97211a50a26673c9fbc9e7c9c55b8333`).
    - Observed: `profiles/ui/v1/profile.yaml` (`1999` lines; `20` node types, `30` relation types), `profile-pin.json`, `src/node-id.ts` (`uiNodeId`), `scripts/verify-engram.mjs`, `package.json` (`@sentropic/ui-ontology` `0.0.0`, `private: true`, `MIT`), `README.md`.
-   - Withheld registration: `profiles/ui/v1/profile.yaml:1174-1179,1956-1959` and `README.md:21-24` withhold `engram` catalogue registration until a third-party registration contract, format amendment, and cluster-mesh discovery exist.
+   - Withheld registration: `profiles/ui/v1/profile.yaml:1174-1179,1956-1959` and `README.md:21-24` withhold `engram` catalogue registration on **two** conditions: (1) a third-party registration contract, and (2) cluster-mesh discovery. This lot lifts **only the first** condition (the third-party contract); the second (cluster-mesh discovery) **remains**.
    - Verified gaps vs `engram` `0.35.0`: pinned to `engram` `0.27.0` (`566cbbd4b214bb89fa5899b1b8ea0f772042b414`, `profile-pin.json:2-6`); omits `metamodel_version: "engram.metamodel/v1"`; uses `version: "1"` instead of SemVer `"1.0.0"`; uses `{ source, target, status }` cardinality (`profile.yaml:1197-1209`), which fails `validateRelationCardinality` (`src/profile-validate.ts:19-44`, invoked only when `metamodel_version === "engram.metamodel/v1"` at `src/ontology-profile.ts:450`); uses `presentation_vocabulary: diagram-notation@1` and per-relation `presentation` (outside `hashOntologyPresentation`, `src/ontology-profile.ts:656-665`); declares `no_cross_emission` (`profile.yaml:1270-1272,1950-1953`) and describes `engram`-authored `ui-bridge@1` (`profile.yaml:1878-1940`).
    - Legacy `0.27.0` pins (`profile-pin.json:20-40`): `profileHash` `90aa64383475611882a57ca6a739f418dc5a4e7fba2b56df541434b65ef442de`, `parsedHash` `b31716eba96b3b87ba1997ad17c01d8d5aa1fd6513d1821c831d2e6a84ebf728`, `bundleDigest` `8decbdeba380c239875fa9c90ff7568528d9e8242687b9734925b804aa730afd`, `rawSha256` `689f9b5f07387d4c89153c16febdcf112acfae249cb82edfd2a941a03888b24d`. Post-amendment `engram.metamodel/v1` digests are **`unverified`**.
-3. **Presentation / Communication-Support Profile** (drafted in another repository) — **`unverified`**: `sent-tech-design-system/scratchpad/vision/presentation-ontology/` was empty on disk; no draft file, repo URL, or publisher handle was found.
+3. **Presentation / Communication-Support Profile** (drafted in another repository) — the presentation profile draft **exists** in another repository: `16` node types, `22` relation types, publisher label `sentropic-pres` (**provisional** — the repository's visibility is unverified, so its local path is deliberately not cited here). `sent-tech-design-system/scratchpad/vision/presentation-ontology/` was empty on disk in the inspected checkout; the draft was inspected read-only in a separate repository.
+4. **A private domain ontology from another project** — exists as a partner case; no identifier, lineage name, or publisher name is recorded here (private; see the OPEN licence-mandate item in §13).
 
 ### 0.3 Additional Verified Code Facts in `engram`
 
@@ -79,6 +80,10 @@ flowchart LR
   ARCHI & ENG & TRK & H2A & BR --> REG --> QRY
   INST -. "extractor ingest, NOT registry" .-> QRY
 ```
+
+**Registration-hold scope:** the `ui@1` draft withholds `engram` catalogue registration on two conditions — (1) a third-party registration contract and (2) cluster-mesh discovery. This lot lifts **only the first** (the third-party contract); the second (cluster-mesh discovery) **remains** and is out of scope here (§0.3 item 7, U6).
+
+**Storage boundary:** the *engram Git repository* (this repo: source code, charters as Git-reviewed static records, `registry/entries.v1.json`) is distinct from the *registry storage* behind `LineageRegistryStoragePort` (`src/lineage-registry/ports.ts:189`; today only the in-memory adapter exists, `createInMemoryLineageRegistryStorage`, `src/lineage-registry/store.ts:1694`). Pinned rows go to **registry storage**, never to the Git repository (§7).
 
 ### 0.5 Non-Goals
 
@@ -123,7 +128,7 @@ Rules:
    - Built-ins/families: `archi`, `archimate`, `h2a`, `track`, `trk`, `engram`, `eng`, `graphify`, `mem`, `memory`, `hrn`, `rpk`, `dia`, `mech`, `d2d`.
    - Governance/runtime: `system`, `core`, `meta`, `metamodel`, `bridge`, `bridges`, `internal`, `builtin`, `default`, `global`, `local`, `root`, `admin`, `owner`, `control`, `mandate`, `registry`, `catalog`, `catalogue`, `public`, `private`, `ext`, `self`, `test`, `tests`, `example`, `sample`, `mock`, `stub`, `null`, `undefined`, `true`, `false`, `prototype`, `constructor`, `proto`, `tostring`, `valueof`.
    - Spoof prefixes `archi-*`, `engram-*`, `track-*`, `h2a-*` refuse unless explicitly chartered. `"sentropic"` and `"sentropic-ds"` are **not** pre-granted; each requires an explicit charter (§2.2).
-3. **Reserved `<domain>` tokens:** `internal`, `admin`, `bridge`, `bridges`, `registry`, `catalog`, `meta`, `root`, `default`, `all`, `latest`.
+3. **Reserved `<domain>` tokens:** `internal`, `admin`, `bridge`, `bridges`, `registry`, `catalog`, `meta`, `root`, `default`, `all`, `latest`. The `bridge`/`bridges` reservation means partner-authored bridge lineages (including the **OPEN** `ext.* <-> ext.*` and private-lineage bridge cases of §4.7 item 4) must use a non-reserved `<domain>`.
 4. **Key & ref syntax:** `(lineage, templateId, templateVersion)` is unique globally; `templateId` uses `TEMPLATE_ID_RE` (`src/metamodel/validate-common.ts:59`); `canonicalRef` is `<lineage>:<templateId>@<templateVersion>`.
 5. **`importAlias` anti-shadowing:** `importAlias` matching a built-in lineage name while pinning a different lineage refuses (`MM_TP_IMPORT_ALIAS_SHADOW`).
 
@@ -133,7 +138,7 @@ Rules:
 | :--- | :--- | :--- | :--- | :--- |
 | Sentropic ecosystem | `ext.sentropic.ecosystem` | `ecosystem` *(illustrative)* | `unverified` | `unverified` |
 | Design system `ui@1` | `ext.sentropic-ds.ui` | `ui` | `1.0.0` (from `"1"`) | Draft verified (`node-id.ts` prefixes unchanged) |
-| Presentation profile | `ext.sentropic.presentation` *(illustrative)* | `presentation` *(illustrative)* | `unverified` | `unverified` |
+| Presentation profile | `ext.sentropic.presentation` *(illustrative)* | `presentation` *(illustrative)* | `unverified` | Draft exists in another repository (`16` node types, `22` relation types); publisher label `sentropic-pres` **provisional**; repository visibility `unverified` |
 
 `ui@1`'s G0 display `namespace`/`owner` may retain `"sentropic-ds"` while its registry key uses `lineage: "ext.sentropic-ds.ui"`.
 
@@ -345,6 +350,8 @@ Route all strict `=== "engram.metamodel/v1"` checks in `src/ontology-profile.ts:
 
 `validateRelationCardinality` (`src/profile-validate.ts:19-44`) enforces `{ out?: { min, max }, in?: { min, max } }`. For `ui@1`'s `{ source, target, status }` draft (`profiles/ui/v1/profile.yaml:1197-1209`), end-multiplicity maps as: `source` -> `in` (how many sources per target), `target` -> `out` (how many targets per source), with `"1"` -> `{ min: 1, max: 1 }`, `"0..1"` -> `{ min: 0, max: 1 }`, `"0..n"` -> `{ min: 0, max: "many" }`, `"1..n"` -> `{ min: 1, max: "many" }`. Until `OD-3` resolves, `{ source, target, status }` fails under `engram.metamodel/v1` with `MM_REL_INVALID_CARDINALITY`.
 
+**Cardinality counts (verified against both partner drafts):** `60` cardinalities across the two partner drafts and their bridge drafts — `ui@1`: `30` in-profile relation cardinalities + `3` in its `ui-bridge@1` draft; presentation draft: `22` in-profile + `5` in its `x_presentation.bridges` — of which `5` are `provisional` (`3` in `ui@1`, `2` in the presentation draft). The presentation draft uses the **same** `{ source, target, status }` cardinality writing as `ui@1`.
+
 ### 4.5 `no_cross_emission` Enforcement
 
 Generalized from `ui@1` (`profiles/ui/v1/profile.yaml:1270-1272,1950-1953`):
@@ -365,6 +372,7 @@ Generalized from `ui@1` (`profiles/ui/v1/profile.yaml:1270-1272,1950-1953`):
 1. `profile_role: "bridge"` exempts the profile from **both** empty-`node_types` checks — the plain string error at `src/ontology-profile.ts:384-386` and the `MM_NODE_EMPTY_SET` code emitted at `src/metamodel/validate-nodes.ts:390` and `src/metamodel/semver-gate.ts:538` — and enforces: `node_types: {}` (`MM_TP_BRIDGE_DECLARES_NODE_TYPES`), `>= 2` distinct pinned lineages (`MM_TP_BRIDGE_REQUIRES_TWO_LINEAGES`), non-empty `relation_types` with external `<importAlias>:<TypeId>` endpoints only, and zero `registries`/`file_projections`/`domain_policies`.
 2. Bridges connecting a built-in lineage to a third-party lineage live in `lineage: "engram"` (matching `ui-bridge@1` at `profiles/ui/v1/profile.yaml:1878-1883`). Transitioning to `published` requires `CoReviewSignoff` from every distinct pinned lineage owner (`MM_TP_BRIDGE_COREVIEW_MISSING`).
 3. Relations require `requires_evidence: true` and explicit `assertion_basis` (e.g., full locator equality, never name/slug matching, `profile.yaml:1915-1925`).
+4. **OPEN — bridges between two third-party lineages (`ext.* <-> ext.*`) and bridges touching a `private:<tenant>` lineage:** ownership, authoring lineage, and visibility of such bridges are explicitly **open** design points (pending the owner's fifth question on private partners; see §13). The domain names `bridge` / `bridges` are **reserved** (§1.3 item 3), so partner-authored bridge lineages must use a non-reserved `<domain>`.
 
 ### 4.8 G0 `EXT` Family Alignment
 
@@ -458,7 +466,8 @@ export interface CrossLineageCatalogQueryPort {
 | **Ontology instances / fragments** (e.g., `generated/ui@1/<producerId>/...`) | Producer / app repos | Stay in their repositories; never stored in `engram` lineage registry or `registry/entries.v1.json` (`README.md:4-5`) |
 | Partner runtime code, renderers, MCP servers, design tokens | Partner repo | Zero-load invariant (`FX-CAT-PUB`) |
 | Partner signing private keys & credentials | Partner KMS / CI | Only public Ed25519 SPKI PEM keys enter `trustRoot` |
-| Metamodel validator, charter store, pinned rows, `engram`-authored bridges, receipts, query port | `engram` repo | Core governance and integrity surface |
+| Metamodel validator, charter store, `engram`-authored bridges, receipts, query port | `engram` Git repo | Core governance and integrity surface |
+| **Pinned rows** (registered lineage/template rows, digests, `pinnedRawBytes`, `pinnedBundleJson`) | **Registry storage** behind `LineageRegistryStoragePort` (`src/lineage-registry/ports.ts:189`; today only the in-memory adapter exists, `createInMemoryLineageRegistryStorage`, `src/lineage-registry/store.ts:1694`) | Pinned rows go to **registry storage**, never to the engram Git repository |
 
 ---
 
@@ -545,14 +554,14 @@ Additional residuals: truncated 32-hex node IDs (`uiNodeId`, `src/node-id.ts:28-
 - **Recommendation:** **Option A** if `engram.metamodel/v1` stays frozen, or **Option B** if native `provisional` handling is desired. Reject **Option C**.
 
 ### `OD-4` — Raw Profile Byte Storage vs Reference-Only Pinning
-- **Options:** **(A)** Store verbatim `pinnedRawBytes` (`<= 8 MiB`) for public profiles; allow `null` (ref-only) for `private:<tenant>` — preserves offline `hydrate`, defends against force-push, matches `LineageRegistryStoredRow` (`ports.ts:163`), never stores instances. **(B)** Always reference-only — breaks offline re-verification. **(C)** Reference-only plus optional mirror cache — split source of truth for KB-sized files.
+- **Options:** **(A)** Store verbatim `pinnedRawBytes` (`<= 8 MiB`) for public profiles; allow `null` (ref-only) for `private:<tenant>` — preserves offline `hydrate`, defends against force-push, matches `LineageRegistryStoredRow` (`ports.ts:162`), never stores instances. **(B)** Always reference-only — breaks offline re-verification. **(C)** Reference-only plus optional mirror cache — split source of truth for KB-sized files.
 - **Recommendation:** **Option A**.
 
 ---
 
 ## 12. Test-First Lot Plan
 
-**Rules:** Node.js / TypeScript / Vitest only; **zero Python**; **every new production `.ts` file `<= 150` counted lines** (non-blank, non-comment SLOC). Modifications to existing files that already exceed 150 counted lines (e.g. `src/ontology-profile.ts` at 766 lines) are permitted only as net-neutral or net-negative line deltas with the delta stated per lot; such files are never expanded. New logic lives under `src/lineage-registry/third-party/`; oversized existing files (`store.ts` `1804`, `semver-gate.ts` `1802`, `profile-bundle.ts` `1641`) are not expanded. Tests are written first and observed red before implementation.
+**Rules:** Node.js / TypeScript / Vitest only; **zero Python**; **every new production `.ts` file `<= 150` counted lines** (non-blank, non-comment SLOC). Modifications to existing files that already exceed 150 counted lines (e.g. `src/ontology-profile.ts` at 766 lines) are permitted only as net-neutral or net-negative line deltas with the delta stated per lot; such files are never expanded. New logic lives under `src/lineage-registry/third-party/`; oversized existing files (`store.ts` `1804`, `semver-gate.ts` `1802`, `profile-bundle.ts` `1641`) are not expanded. Tests are written first and observed red before implementation. **Scope note:** this lot lifts only the **first** of the two `ui@1` registration-hold conditions (the third-party contract); the second (cluster-mesh discovery, U6) remains out of scope.
 
 | Lot | Scope | First-Written Tests (`tests/third-party-lineage/`) | Prod Files (Est. Counted Lines) | Deps | Exit Command |
 | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -573,13 +582,15 @@ Additional residuals: truncated 32-hex node IDs (`uiNodeId`, `src/node-id.ts:28-
 | # | Claim | Status | Verification Required |
 | :---: | :--- | :---: | :--- |
 | **U1** | Repo URL, schema, publisher handle, and version of **Sentropic ecosystem ontology** | `unverified` | Inspect partner repo and charter it |
-| **U2** | Repo URL, contents, schema, and version of **presentation / communication-support profile** (`scratchpad/vision/presentation-ontology/` empty) | `unverified` | Locate draft repo before charting/pinning |
+| **U2** | Canonical repo URL, repository visibility, and charterability of the **presentation / communication-support profile** draft (draft exists in another repository: `16` node types, `22` relation types; publisher label `sentropic-pres` **provisional**; local path deliberately not cited) | `unverified` | Confirm repository visibility and canonical URL before charting/pinning |
 | **U3** | Canonical remote Git URL of `sent-tech-design-system` | `unverified` | Confirm for `charter.allowedSourceRepos` |
 | **U4** | Post-amendment `engram.metamodel/v1` digests for `ui@1` | `unverified` | Re-measure after `OD-3` + SemVer `1.0.0` migration |
 | **U5** | `ui@1` `closureDigest`, `coverageDigest`, and `family-corpus` receipt | `unverified` | Generate in partner CI after `TP-5` |
-| **U6** | `cluster-mesh` federated discovery & dynamic charter revocation | `unverified` | Separate repo; out of scope for v1 |
+| **U6** | `cluster-mesh` federated discovery & dynamic charter revocation — the **second** of the two `ui@1` registration-hold conditions; this lot lifts only the first (third-party contract), this one remains | `unverified` | Separate repo; out of scope for v1 |
 | **U7** | Owner resolution of `OD-1`–`OD-4` | `unverified` | Decide before `TP-0` |
-| **U8** | Whether `sent-tech-design-system` `feat/site-marketing-primitives-r5` (`fbabb4ff...`) merged `packages/ui-ontology` to default branch | `unverified` | Confirm merge SHA before registering `ui@1` |
+| **U8** | Whether `sent-tech-design-system` `feat/site-marketing-primitives-r5` (`fbabb4ff...`) merged `packages/ui-ontology` to default branch | `unverified` | Confirm merge SHA before registering `ui@1` — **resolved factually**: `ui-ontology` is on `origin/main` at commit `080d72fc8`, profile byte-identical (§0.2 item 2) |
+| **U9** | **OPEN** — reference-only mode leaves `pinnedBundleJson` and `nodeTypeIds` non-null (§3.2, `pinnedRawBytes: Uint8Array \| null` vs `pinnedBundleJson: string` and `nodeTypeIds: readonly string[]`) | `open` | Design point pending owner question 4 (`OD-4`): should ref-only rows also null out `pinnedBundleJson`/`nodeTypeIds`? |
+| **U10** | **OPEN** — the licence mandate on `private:<tenant>` entries (charter `licenceAllowlist` §2.2; `ThirdPartyProvenance.licenceClosure` §2.4; G0 `EXT` gate §4.1 stage 10 and §4.8; `MM_TP_LICENCE_NOT_ALLOWED` §9; lot `TP-5` §12; G0 §5.3; `src/ontology-guardian/companion-publication.ts:107-108,275-277`) | `open` | Whether the `{MIT, Apache-2.0, CC0}` licence mandate applies to `private:<tenant>` entries is pending the owner's fifth question on private partners |
 
 ---
 
@@ -597,3 +608,21 @@ Review: `.tmp/REVIEW-lineage-3p.md` — verdict APPROVE WITH MINORS, eight findi
 | 6 | `bundleDigest` citations imprecise; §4.1 stage 5 cited `:599` (the `bundleProfile` export line) | `computeBundleDigest` definition at `src/profile-bundle.ts:186`, call site at `:564`; `bundleProfile` export at `:599` | §3.1 and §4.1 stage 5 now cite `:186` (definition) and `:564` (call) consistently |
 | 7 | §12 150-line cap vs `TP-3` modifying already-oversized `src/ontology-profile.ts` (766 lines) with an impossible `+6/-8` budget | Eight strict `=== "engram.metamodel/v1"` checks confirmed at `src/ontology-profile.ts:387,449,578,588,617,675,720,735`; file is 766 lines | §4.3 moves `isMetamodelV1Tag` into a new small module (`src/metamodel/metamodel-version-tag.ts`, `~15` lines) leaving a pure call-site substitution (net `+1`); §12 rules now state the 150-line cap applies to new files and that modifications to oversized files are limited to stated net-neutral/negative deltas; `TP-3` row updated |
 | 8 | §4.8 licence intersection redundant with charter `licenceAllowlist` type | G0 `licenceClosure` row at `SPEC_ONTOLOGY_GUARDIAN_G0_CONTRACTS.md:717` states the three-licence set; charter type (§2.2) restricts `licenceAllowlist` to the same three | §2.2 invariants gain a clarifying sentence: the intersection is always the allowlist itself and never widens it |
+
+---
+
+## Revision log (factual amendments after dossier completion)
+
+Factual amendments applied after the decision dossier was completed, independent of the owner's pending answers. Each was verified against code or read-only partner drafts (file:line) before writing. Architecture, §11 recommendations, and anything depending on the owner's answers are unchanged.
+
+| # | Amendment | Verification (file:line) | Resolution |
+| :---: | :--- | :--- | :--- |
+| 1 | Presentation profile draft exists in another repository; do not cite its local path (repository visibility unverified); publisher label provisional | Draft inspected read-only: `16` node types, `22` in-profile relation types; publisher label `sentropic-pres` | §0.2 item 3, §1.4 presentation row, and U2 updated: draft exists (`16` node types, `22` relation types); local path deliberately not cited; `sentropic-pres` marked **provisional** |
+| 2 | Design-system `ui-ontology` is on the design system's `origin/main`, profile byte-identical to the inspected one | `git show origin/main:packages/ui-ontology/profiles/ui/v1/profile.yaml` at commit `080d72fc8e2526c3bd7d6569899b3a94399ae779`; `sha256` matches the inspected worktree copy and `profile-pin.json` `rawSha256` `689f9b5f...` | §0.2 item 2 now states `ui-ontology` is on `origin/main` (commit `080d72fc8`), byte-identical; U8 annotated resolved |
+| 3 | This lot lifts only the **first** of the two `ui@1` registration-hold conditions | `profiles/ui/v1/profile.yaml:1956-1959` ("NO engram catalog registration before the third-party registration contract + cluster-mesh discovery") and `README.md:21-24` | §0.2 item 2 withheld-registration bullet, §0.4 note, U6, and §12 rules note now state: lot lifts only the third-party contract (first condition); cluster-mesh discovery (second) remains |
+| 4 | Add a fourth partner case: a private domain ontology from another project | Partner case exists; no identifier, lineage name, or publisher name recorded | §0.2 gains item 4 with no identifier, lineage name, or publisher name |
+| 5 | Cardinality counts across both partner drafts and their bridge drafts | `ui@1` profile: `30` in-profile + `3` bridge (`ui-bridge@1` section) cardinalities, `3` provisional; presentation draft: `22` in-profile + `5` bridge (`x_presentation.bridges`) cardinalities, `2` provisional; both use `{ source, target, status }` | §4.4 gains a counts paragraph: `60` cardinalities total, `5` provisional; presentation draft uses the same writing as `ui@1` |
+| 6 | Distinguish the engram Git repository from registry storage | `LineageRegistryStoragePort` at `src/lineage-registry/ports.ts:189`; only the in-memory adapter exists (`createInMemoryLineageRegistryStorage`, `src/lineage-registry/store.ts:1694`) | §0.4 gains a storage-boundary note; §7 table row split: pinned rows go to **registry storage**, never to the Git repository |
+| 7 | Bridges between two third-party lineages and bridges touching a private lineage are explicitly OPEN; reserve `bridge`/`bridges` domain names | §1.3 item 3 already reserves `bridge`/`bridges` as `<domain>` tokens; §4.7 item 2 covered only built-in↔third-party bridges | §4.7 gains item 4 (OPEN `ext.* <-> ext.*` and private-lineage bridges, pending the owner's fifth question); §1.3 item 3 notes the reservation constrains partner-authored bridge lineages |
+| 8 | Citation fix | `pinnedRawBytes` field at `src/lineage-registry/ports.ts:162` (not `:163`) | §11 `OD-4` Option A citation corrected `ports.ts:163` -> `ports.ts:162` |
+| 9 | Add OPEN items to §13 unverified/open index | §3.2 row schema: `pinnedRawBytes: Uint8Array \| null` but `pinnedBundleJson: string` and `nodeTypeIds: readonly string[]` non-null; licence mandate sites: §2.2 `licenceAllowlist`, §2.4 `licenceClosure`, §4.1 stage 10, §4.8, §9 `MM_TP_LICENCE_NOT_ALLOWED`, §12 `TP-5`; `src/ontology-guardian/companion-publication.ts:107-108,275-277` (`listOf` non-empty predicate; `licenceClosure` closed schema with `oneOf("MIT", "Apache-2.0", "CC0")`) | §13 gains U9 (OPEN: reference-only mode leaves `pinnedBundleJson`/`nodeTypeIds` non-null, pending owner question 4) and U10 (OPEN: licence mandate on `private:<tenant>` entries, pending the owner's fifth question on private partners) |
