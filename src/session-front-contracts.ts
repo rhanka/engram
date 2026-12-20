@@ -801,7 +801,7 @@ function validated<T>(input: unknown, check: (snapshot: unknown) => void): Resul
 /** Strict, side-effect-free validation of the wire envelope. */
 export function validateRawSessionEventEnvelope(input: unknown): Result<RawSessionEventEnvelope> {
   return validated(input, (value) => {
-    shape(value, "envelope", [...commonFields, "cloneId", "actorPseudoId", "mandateRef", "occurredAt", "payload"], ["contextRequest"]);
+    shape(value, "envelope", [...commonFields, "cloneId", "actorPseudoId", "mandateRef", "occurredAt", "payload"], ["contextRequest", "contextAmendments"]);
     choice(value.schemaVersion, "schemaVersion", ["engram.session-event/v1"]);
     checkCommon(value);
     assertOpaque(value.cloneId, "cloneId");
@@ -811,6 +811,12 @@ export function validateRawSessionEventEnvelope(input: unknown): Result<RawSessi
     checkPayload(value.payload);
     if (Object.hasOwn(value, "contextRequest")) checkContextRequest(value.contextRequest);
     assertObject(value.payload, "payload");
+    if (Object.hasOwn(value, "contextAmendments")) {
+      requireValue(value.payload.kind === "tool_result" && value.payload.toolName === "engram_memory_search", "contextAmendments");
+      list(value.contextAmendments, "contextAmendments");
+      requireValue(value.contextAmendments.length <= 256, "contextAmendments");
+      checkContextAmendments(fromSessionContextWire(value.contextAmendments), ["agent"]);
+    }
     requireValue((value.payload.kind === "external_hmi_input") === (value.purposeRef === "memory.capture.hmi/v1"), "purposeRef");
     if (value.payload.kind === "mandate_binding") {
       const refNull = value.mandateRef === null;
@@ -823,62 +829,30 @@ export function validateRawSessionEventEnvelope(input: unknown): Result<RawSessi
   });
 }
 
-function checkContextAmendments(value: unknown): void {
+function checkContextAmendments(value: unknown, allowedBy: readonly ("agent" | "shadow")[] = ["shadow"]): void {
   list(value, "contextAmendments");
   requireValue(value.length <= 256, "contextAmendments");
   for (const amendment of value) {
     assertObject(amendment, "contextAmendment");
     if (amendment.op === "keep") {
-      shape(
-        amendment,
-        "contextAmendment",
-        ["op", "by", "sourceEventRecordIds", "basedOnVersion", "match"],
-        ["authorModelRef"],
-      );
+      shape(amendment, "contextAmendment", ["op", "by", "sourceEventRecordIds", "basedOnVersion", "match"], ["authorModelRef"]);
       assertObject(amendment.match, "contextAmendment.match");
       if (amendment.match.kind === "text") {
         shape(amendment.match, "contextAmendment.match", ["kind", "text"]);
-        assertString(
-          amendment.match.text,
-          "contextAmendment.match.text",
-          1,
-          MAX_SELECTOR_TEXT_BYTES,
-        );
+        assertString(amendment.match.text, "contextAmendment.match.text", 1, MAX_SELECTOR_TEXT_BYTES);
       } else if (amendment.match.kind === "ref") {
         shape(amendment.match, "contextAmendment.match", ["kind", "ref"]);
-        assertString(
-          amendment.match.ref,
-          "contextAmendment.match.ref",
-          1,
-          MAX_SELECTOR_REF_BYTES,
-        );
-      } else {
-        throw new SchemaFailure("contextAmendment.match.kind is invalid");
-      }
+        assertString(amendment.match.ref, "contextAmendment.match.ref", 1, MAX_SELECTOR_REF_BYTES);
+      } else throw new SchemaFailure("contextAmendment.match.kind is invalid");
     } else if (amendment.op === "drop") {
-      shape(
-        amendment,
-        "contextAmendment",
-        ["op", "by", "sourceEventRecordIds", "basedOnVersion", "selectorId"],
-        ["authorModelRef"],
-      );
-      requireValue(
-        isValidSessionContextSelectorId(amendment.selectorId),
-        "contextAmendment.selectorId",
-      );
-    } else {
-      throw new SchemaFailure("contextAmendment.op is invalid");
-    }
-    choice(amendment.by, "contextAmendment.by", ["shadow"]);
+      shape(amendment, "contextAmendment", ["op", "by", "sourceEventRecordIds", "basedOnVersion", "selectorId"], ["authorModelRef"]);
+      requireValue(isValidSessionContextSelectorId(amendment.selectorId), "contextAmendment.selectorId");
+    } else throw new SchemaFailure("contextAmendment.op is invalid");
+    choice(amendment.by, "contextAmendment.by", allowedBy);
     checkSources(amendment.sourceEventRecordIds);
-    requireValue(
-      amendment.sourceEventRecordIds.length <= 256,
-      "contextAmendment.sourceEventRecordIds",
-    );
+    requireValue(amendment.sourceEventRecordIds.length <= 256, "contextAmendment.sourceEventRecordIds");
     integer(amendment.basedOnVersion, "contextAmendment.basedOnVersion", 0);
-    if (Object.hasOwn(amendment, "authorModelRef")) {
-      assertString(amendment.authorModelRef, "contextAmendment.authorModelRef", 0, 512);
-    }
+    if (Object.hasOwn(amendment, "authorModelRef")) assertString(amendment.authorModelRef, "contextAmendment.authorModelRef", 0, 512);
   }
 }
 
@@ -944,10 +918,12 @@ export interface SessionContextGateVerdictV1 { readonly selectorId: string; read
 // ── Block A (SJ-2a): journal envelope and receipt members (S1-d, S1-e).
 export interface SessionJournalEnvelopeFieldsV1 {
   readonly contextRequest?: SessionContextRequestV1;
+  readonly contextAmendments?: readonly SessionContextWire<SessionContextAmendmentV1>[];
 }
 
 export interface SessionJournalReceiptFieldsV1 {
   readonly contextDelivery?: SessionContextDeliveryV1;
+  readonly contextAmendmentVerdicts?: readonly SessionContextGateVerdictV1[];
   /**
    * SJ-16e t1, t2 (S1-i): id of the role proposal ready for this workspace,
    * named once on the next receipt. Suppression is once per front instance
@@ -1160,18 +1136,5 @@ export interface EngramSessionJournalPortV1 {
   ): Promise<SessionJournalOutcomeV1>;
 }
 
-export {
-  createEngramSessionJournalPort,
-  type EngramSessionJournalOptionsV1,
-} from "./session-front/journal.js";
-export {
-  decideSessionDisclosure,
-  type SessionDisclosureDecisionV1,
-  type SessionDisclosureInputV1,
-  type SessionDisclosureReaderClassV1,
-  type SessionDisclosureReaderKindV1,
-  type SessionDisclosureTransportV1,
-  type SessionExternalScreeningConfigV1,
-  type SessionPiiArmorCallbackV1,
-  type SessionPiiArmorResultV1,
-} from "./session-context/disclosure.js";
+export { createEngramSessionJournalPort, type EngramSessionJournalOptionsV1 } from "./session-front/journal.js";
+export { decideSessionDisclosure, type SessionDisclosureDecisionV1, type SessionDisclosureInputV1, type SessionDisclosureReaderClassV1, type SessionDisclosureReaderKindV1, type SessionDisclosureTransportV1, type SessionExternalScreeningConfigV1, type SessionPiiArmorCallbackV1, type SessionPiiArmorResultV1 } from "./session-context/disclosure.js";

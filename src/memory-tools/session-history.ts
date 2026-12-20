@@ -10,8 +10,22 @@
  */
 import { createHash } from 'node:crypto';
 import type { SessionFrontCommitV1 } from '../../engram-memory/dist/session-front-engine.js';
-import type { SessionContextWire, SessionHistoryMatchV1 } from '../session-front-contracts.js';
+import type {
+  SessionContextAmendmentV1,
+  SessionContextGateVerdictV1,
+  SessionContextQueryV1,
+  SessionContextSelectorMatchV1,
+  SessionContextWire,
+  SessionHistoryMatchV1,
+  Sha256Digest,
+} from '../session-front-contracts.js';
 import { decideSessionDisclosure } from '../session-context/disclosure.js';
+import {
+  deriveSessionContextSelectorId,
+  evaluateSessionContextAmendment,
+  isValidSessionContextSelectorId,
+  projectSelectorWithheld,
+} from '../session-context/gate.js';
 import type { SessionContextBindingV1 } from './session-binding.js';
 
 /** One journal event with committed turn text, as the host's journal holds it. */
@@ -93,4 +107,77 @@ export function sessionHistoryEventsFromCommitsV1(commits: readonly SessionFront
     });
   }
   return events;
+}
+
+const toWire = <T>(value: T): SessionContextWire<T> => {
+  if (Array.isArray(value)) return value.map(toWire) as SessionContextWire<T>;
+  if (value === null || typeof value !== 'object') return value as SessionContextWire<T>;
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry === undefined) continue;
+    out[key.replace(/[A-Z]/g, ch => `_${ch.toLowerCase()}`)] = toWire(entry);
+  }
+  return out as SessionContextWire<T>;
+};
+
+const emptyQueryForBinding = (b: SessionContextBindingV1): SessionContextQueryV1 => ({
+  schemaVersion: 'engram.session-context-query/v1', queryId: 'query_pending', version: 1, digest: `sha256:${'0'.repeat(64)}` as Sha256Digest,
+  tenantId: b.tenant_id, workspaceId: b.workspace_id, derivedWorktreeId: b.derived_worktree_id,
+  ...(b.role_ref === undefined ? {} : { roleRef: b.role_ref }), ...(b.mandate_digest === undefined ? {} : { mandateDigest: b.mandate_digest }),
+  trackScope: [], ontologies: [], pinnedEventRecordIds: [], selectors: [],
+});
+
+/** Project a session context query to snake_case wire form, withholding text selectors through SJ-2c disclosure. */
+export function projectSessionContextQueryWireV1(
+  binding: SessionContextBindingV1,
+  query: SessionContextQueryV1,
+  selectorSessions?: Readonly<Record<string, string>>,
+): SessionContextWire<SessionContextQueryV1> {
+  const selectors = query.selectors.map(selector => {
+    if (selector.match.kind !== 'text') return selector;
+    const source = selectorSessions !== undefined && Object.hasOwn(selectorSessions, selector.selectorId) ? selectorSessions[selector.selectorId] : undefined;
+    const decision = decideSessionDisclosure({ transport: 'mcp_search', currentSessionPseudoId: binding.session_pseudo_id, ...(source === undefined ? {} : { sourceSessionPseudoId: source }), binding });
+    if (!decision.ok) throw new Error('session disclosure refused');
+    return decision.value.disclosure === 'text' && !decision.value.requiresExternalScreening ? selector : projectSelectorWithheld(selector);
+  });
+  return toWire({ ...query, selectors });
+}
+
+export interface SessionContextAskInputV1 {
+  readonly binding: SessionContextBindingV1; readonly query?: SessionContextQueryV1; readonly journalEnabled: boolean;
+  readonly op: 'keep' | 'drop'; readonly queryText: string; readonly match?: SessionContextSelectorMatchV1;
+  readonly maxSelectors?: number; readonly selectorSessions?: Readonly<Record<string, string>>;
+}
+
+export interface SessionContextAskResultV1 {
+  readonly session_context_query?: SessionContextWire<SessionContextQueryV1>;
+  readonly session_context_amendment?: SessionContextWire<SessionContextAmendmentV1>;
+  readonly session_context_verdict: SessionContextWire<SessionContextGateVerdictV1>;
+}
+
+/** Pure SJ-6b ask projection (SJ §2.4, SJ:667): evaluates the SJ-6a gate without writing to any store. */
+export function askSessionContextV1(input: SessionContextAskInputV1): SessionContextAskResultV1 {
+  if (input.op === 'drop' && input.match !== undefined) throw new Error('INVALID_SCHEMA: drop amendment must not carry a match');
+  if (input.op === 'keep' && input.match !== undefined && input.match.kind === 'withheld') throw new Error('INVALID_SCHEMA: withheld match is not accepted as input');
+  if (input.op !== 'keep' && input.op !== 'drop') throw new Error('INVALID_SCHEMA: invalid session context op');
+  const basedOnVersion = input.query === undefined ? 0 : input.query.version;
+  let amendment: SessionContextAmendmentV1;
+  if (input.op === 'keep') {
+    const match = (input.match ?? { kind: 'text', text: input.queryText }) as Exclude<SessionContextSelectorMatchV1, { readonly kind: 'withheld' }>;
+    try { deriveSessionContextSelectorId(match); } catch { throw new Error('INVALID_SCHEMA: invalid selector match'); }
+    amendment = { op: 'keep', by: 'agent', sourceEventRecordIds: [], basedOnVersion, match };
+  } else {
+    const selectorId = isValidSessionContextSelectorId(input.queryText) ? input.queryText : deriveSessionContextSelectorId({ kind: 'text', text: input.queryText });
+    amendment = { op: 'drop', by: 'agent', sourceEventRecordIds: [], basedOnVersion, selectorId };
+  }
+  const { verdict } = evaluateSessionContextAmendment(input.query ?? emptyQueryForBinding(input.binding), amendment, {
+    journalEnabled: input.journalEnabled === true,
+    ...(input.maxSelectors === undefined ? {} : { maxSelectors: input.maxSelectors }),
+  });
+  if (input.journalEnabled !== true) return { session_context_verdict: toWire(verdict) };
+  return {
+    ...(input.query === undefined ? {} : { session_context_query: projectSessionContextQueryWireV1(input.binding, input.query, input.selectorSessions) }),
+    session_context_amendment: toWire(amendment),
+    session_context_verdict: toWire(verdict),
+  };
 }
