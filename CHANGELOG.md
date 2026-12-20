@@ -4,6 +4,11 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`graphifyy@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Graphify line.
 
+## 0.35.0 (2026-12-20)
+
+- **Search past sessions from memory search.** The memory search tool now reaches the session history through a journal port and a read port, with one step runner and a cancellation boundary. Results come from a pure projection, so nothing is written while searching.
+- **Ask and correct session context through search.** `askSessionContextV1` projects an amendment request on the context gate without writing. Context amendments are accepted only on the memory search result envelope and committed on the note of that call: one version per note, idempotent replay, refused when the journal is off or capture is revoked.
+
 ## 0.34.0 (2026-12-19)
 
 - **Exchange BPMN files with bpmn.io on the Sheet format.** `createSheetOntologyBrowser` on `@sentropic/engram/sheet-ontology/browser` now provides `projectBpmnXml`, `importBpmnSheet`, `exportBpmnSheet` and `exchangeBpmnSheet`. Import reads diagram layout (DI) with namespace awareness. Export writes DI XML as the exact inverse of that import. Exchange projects exactly and reaches a byte fixed point. Files written by bpmn.io import as expected: documentation without an id, diagram names, expanded call activities, `-0` coordinates and sub-process drill-down planes (BPMN 2.0.2 §12.2.3.2).
