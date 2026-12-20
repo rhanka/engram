@@ -7,19 +7,30 @@ export const MFG_L2_CODES = [
 ] as const;
 export type MfgL2Code = (typeof MFG_L2_CODES)[number];
 
-/** Deterministic severity rank per §8.3: refusals first, then errors, then warnings. */
-const severityRank = { refusal: 0, error: 1, warning: 2 } as const;
+/** §8.1 / §8.3 diagnostic codes added by the L3 characteristics, requirements, and rollup modules. */
+export const MFG_L3_CODES = [
+  "mfg-subject-arity", "mfg-unit-mismatch", "mfg-decimal-invalid",
+  "mfg-custom-rule-unknown", "mfg-requirement-without-value",
+  "mfg-design-out-of-limits", "mfg-override-divergence",
+  "mfg-identity-duplicate", "mfg-trace-unresolved",
+  "mfg-range-invalid", "mfg-rollup-basis-invalid",
+] as const;
+export const MFG_CODES = [...MFG_L2_CODES, ...MFG_L3_CODES] as const;
+export type MfgCode = (typeof MFG_CODES)[number];
+
+/** Deterministic severity rank per §8.1 / §8.3: refusals, errors, warnings, then info. */
+const severityRank = { refusal: 0, error: 1, warning: 2, info: 3 } as const;
 
 export interface MfgDiagnostic {
-  readonly severity: "refusal" | "error" | "warning";
-  readonly code: MfgL2Code;
+  readonly severity: keyof typeof severityRank;
+  readonly code: MfgCode;
   readonly path: string;
   readonly subjectRef: string;
 }
 
 /** Build one diagnostic. Raw private row values are never echoed (§8.3). */
 export function issue(
-  severity: MfgDiagnostic["severity"], code: MfgL2Code, path: string, subjectRef: string,
+  severity: MfgDiagnostic["severity"], code: MfgCode, path: string, subjectRef: string,
 ): MfgDiagnostic {
   return { severity, code, path, subjectRef };
 }
@@ -31,7 +42,7 @@ export function sortDiagnostics(findings: readonly MfgDiagnostic[]): MfgDiagnost
   return [...findings].sort((a, b) =>
     compare(a.path, b.path)
     || severityRank[a.severity] - severityRank[b.severity]
-    || MFG_L2_CODES.indexOf(a.code) - MFG_L2_CODES.indexOf(b.code)
+    || MFG_CODES.indexOf(a.code) - MFG_CODES.indexOf(b.code)
     || compare(a.subjectRef, b.subjectRef));
 }
 
