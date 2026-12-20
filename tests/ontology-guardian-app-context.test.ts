@@ -542,38 +542,38 @@ describe("G0 guardian registration for app-context@1 (Lot L1, §2.4)", () => {
   });
 
   it("exposes a discriminated union in src/registry/manifest.ts requiring kind narrowing before .mcp access while preserving the memory-only contract (R2 MAJOR 3)", () => {
-    // 1. Runtime regression: manifest contains both mcp and ontology entries; narrowing selects each safely
+    // 1. Runtime regression: manifest contains both mcp and ontology entries; narrowing selects each safely.
+    //    Entries are looked up by id (never by index or count) so future registry appends do not break this test.
     expect(manifest.format).toBe("sentropic.registry-package/v1");
-    expect(manifest.entries.map((entry) => entry.kind).sort()).toEqual([
-      "mcp",
-      "ontology",
-      "ontology",
-      "ontology-intent-catalog",
-    ]);
+    const kinds = manifest.entries.map((entry) => entry.kind);
+    expect(kinds).toEqual(expect.arrayContaining(["mcp", "ontology", "ontology-intent-catalog"]));
 
     const mcpEntries = manifest.entries.filter(
       (entry): entry is MemoryRegistryEntryV1 => entry.kind === "mcp",
     );
-    expect(mcpEntries).toHaveLength(1);
-    expect(mcpEntries[0]!.id).toBe("sentropic.engram.memory");
-    expect(mcpEntries[0]!.mcp.manifestAsset).toBe("dist/registry/provider-manifest.js");
+    const memoryEntry = mcpEntries.find((entry) => entry.id === "sentropic.engram.memory");
+    expect(memoryEntry).toBeDefined();
+    expect(memoryEntry!.mcp.manifestAsset).toBe("dist/registry/provider-manifest.js");
 
     // Memory-only contract remains usable for callers that require MemoryRegistryPackageV1
     const memoryOnlyPkg: MemoryRegistryPackageV1 = {
       format: manifest.format,
       entries: mcpEntries,
     };
-    expect(memoryOnlyPkg.entries[0]!.mcp.connectorIds).toEqual(["engram-memory"]);
+    expect(memoryOnlyPkg.entries.map((entry) => entry.id)).toContain("sentropic.engram.memory");
+    expect(memoryEntry!.mcp.connectorIds).toEqual(["engram-memory"]);
 
     const ontologyEntries = manifest.entries.filter(
       (entry): entry is Extract<RegistryEnvelope, { readonly kind: "ontology" }> =>
         entry.kind === "ontology",
     );
-    expect(ontologyEntries).toHaveLength(2);
-    expect(ontologyEntries[0]!.id).toBe("sentropic.engram.app-context");
-    expect(ontologyEntries[0]!.ontology).toEqual(PAYLOAD_APP_CONTEXT_V1);
-    expect(ontologyEntries[1]!.id).toBe("sentropic.engram.togaf");
-    expect(ontologyEntries[1]!.ontology.canonicalRef).toBe("engram:togaf@0.1.0");
+    const ontologyById = new Map(ontologyEntries.map((entry) => [entry.id, entry]));
+    const appContextEntry = ontologyById.get("sentropic.engram.app-context");
+    expect(appContextEntry?.ontology).toEqual(PAYLOAD_APP_CONTEXT_V1);
+    const togafEntry = ontologyById.get("sentropic.engram.togaf");
+    expect(togafEntry?.ontology.canonicalRef).toBe("engram:togaf@0.1.0");
+    const manufacturedEntry = ontologyById.get("sentropic.engram.manufactured");
+    expect(manufacturedEntry?.ontology.canonicalRef).toBe("engram:manufactured@0.1.0");
     for (const entry of ontologyEntries) expect("mcp" in entry).toBe(false);
 
     // 2. Type-level regression: unnarrowed entry.mcp.manifestAsset fails TypeScript compilation,
