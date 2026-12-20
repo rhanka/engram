@@ -54,10 +54,18 @@ export function checkConfigurationSelection(
   const children = childrenOf(lines);
   const out: MfgDiagnostic[] = [];
   const chosen = new Set<string>();
+  const seenEdges = new Set<string>();
   selects.forEach((s, i) => {
     if (s.src !== config.id) return;
     const line = byId.get(s.dst);
     const subjectRef = `selects[${i}]`;
+    const edgeKey = JSON.stringify([s.src, s.dst]);
+    if (seenEdges.has(edgeKey)) {
+      // §3.4 relation 41 declares key: [src, dst]: a duplicate edge is refused.
+      out.push(issue("error", "mfg-identity-duplicate", "edges", subjectRef));
+      return;
+    }
+    seenEdges.add(edgeKey);
     if (line === undefined) {
       out.push(issue("error", "mfg-config-conflict", "edges", subjectRef));
       return;

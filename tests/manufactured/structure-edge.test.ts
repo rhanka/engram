@@ -47,6 +47,15 @@ it("refuses a selection whose line is not reachable from the configuration root"
   ]);
 });
 
+it("refuses a duplicate (src, dst) selects edge", () => {
+  const lines = [line("l1", { parentItemId: "root", componentItemId: "part-b" })];
+  const config: ConfigurationRow = { id: "cfg-1", rootItemId: "root" };
+  const dup = [{ src: "cfg-1", dst: "l1" }, { src: "cfg-1", dst: "l1" }];
+  expect(checkConfigurationSelection(config, dup, lines)).toEqual([
+    expect.objectContaining({ severity: "error", code: "mfg-identity-duplicate", subjectRef: "selects[1]" }),
+  ]);
+});
+
 // MINOR-3: alternativeGroup iff selection = "one-of" (§3.3)
 it("refuses an alternativeGroup on a non-one-of line and a one-of line without group", () => {
   const stray = [line("l1", { selection: "required", alternativeGroup: "g1", isDefaultChoice: true })];
