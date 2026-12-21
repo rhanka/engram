@@ -117,6 +117,7 @@
     "src/skills",
     "skills/engram-memory",
     "registry/entries.v1.json",
+    "contracts/diagram-intents-1.json",
     "profiles/app-context/v1/profile.yaml",
     "profiles/app-context/0.1.0/profile.yaml",
     "profiles/togaf/0.1.0/manifest.json",
