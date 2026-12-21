@@ -1,0 +1,36 @@
+{
+  "name": "@sentropic/engram-ontologies",
+  "version": "0.0.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "description": "Engram ontology catalogue package — dual-versioned domain ontologies, registry envelope, and metadata-only browsing exports.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rhanka/engram.git",
+    "directory": "engram-ontologies"
+  },
+  "homepage": "https://github.com/rhanka/engram",
+  "bugs": {
+    "url": "https://github.com/rhanka/engram/issues"
+  },
+  "exports": {
+    "./registry/manifest-json": "./registry/entries.v1.json"
+  },
+  "files": [
+    "dist",
+    "registry/entries.v1.json"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "@sentropic/engram": ">=0.37.0 <0.39.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}
