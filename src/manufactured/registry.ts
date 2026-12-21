@@ -27,7 +27,7 @@ const id = "sentropic.engram.manufactured";
 const canonicalRef = "engram:" + MANUFACTURED_REF;
 const contentDigest = "e9699d48cf7ff54cacd96ec2a5b885c334e08a730f48206a4d4650093a62241e";
 const profilePin = { id: "manufactured", version: "0.1.0", contentDigest };
-const publisher = { packageName: "@sentropic/engram", packageVersion: "0.35.0" };
+const publisher = { packageName: "@sentropic/engram", packageVersion: "0.36.0" };
 type Registration = Extract<RegistryEnvelope, { kind: "ontology" }>;
 type Profile = Extract<OntologyPayload, { artifactKind: "profile" }>;
 
