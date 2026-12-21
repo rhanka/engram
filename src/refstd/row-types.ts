@@ -1,4 +1,4 @@
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
 
 export type RefstdRowCode = "refstd-column-invalid" | "refstd-input-invalid";
 export type RegistryTableKind = "node" | "standard" | "layer" | "relation";

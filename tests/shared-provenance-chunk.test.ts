@@ -92,7 +92,7 @@ describe("shared provenance registry (L4)", () => {
       exports: Record<string, Record<string, string>>;
     };
     expect(Object.keys(pkg.exports).sort()).toEqual(
-      [...Object.keys(manifest.exports), "./authoring"].sort(),
+      [...Object.keys(manifest.exports), "./authoring", "./authoring/xml"].sort(),
     );
     for (const [key, value] of Object.entries(manifest.exports)) {
       expect(pkg.exports[key], `exports[${key}]`).toEqual(value);
@@ -100,6 +100,10 @@ describe("shared provenance registry (L4)", () => {
     expect(pkg.exports["./authoring"]).toEqual({
       types: "./dist/authoring.d.ts",
       import: "./dist/authoring.js",
+    });
+    expect(pkg.exports["./authoring/xml"]).toEqual({
+      types: "./dist/authoring/xml.d.ts",
+      import: "./dist/authoring/xml.js",
     });
     expect(pkg.exports["./linked"]).toEqual({
       types: "./dist/linked.d.ts",

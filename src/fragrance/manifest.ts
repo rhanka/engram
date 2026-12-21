@@ -1,7 +1,4 @@
-import { isRecord } from "../model-schemas.js";
-import { parseStrictIJson } from "../ontology-guardian/archi-shapes.js";
-import type { Digest, Pin } from "../ontology-guardian/types.js";
-import { PROFILE_BUNDLE_SCHEMA_0_1_0 } from "../profile-bundle.js";
+import { PROFILE_BUNDLE_SCHEMA_0_1_0, isRecord, parseStrictIJson, type Digest, type Pin } from "../authoring/index.js";
 import { FRAGRANCE_CONTEXT_VERSION, FRAGRANCE_JSON_LD_VERSION } from "./context.js";
 import { FRAGRANCE_ASSERTION_PREFIX, FRAGRANCE_ENTITY_PREFIX, FRAGRANCE_TERM_PREFIX } from "./namespaces.js";
 

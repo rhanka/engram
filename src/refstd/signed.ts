@@ -1,5 +1,5 @@
 import { KeyObject, createPrivateKey, createPublicKey, generateKeyPairSync, sign as cryptoSign, verify as cryptoVerify } from "node:crypto";
-import { canonicalizeJcs } from "../../engram-memory/dist/canonical-json.js";
+import { canonicalizeJcs } from "../authoring/index.js";
 /** Re-exported so reference-standard tests canonicalize through this module, never the memory package directly. */
 export { canonicalizeJcs };
 

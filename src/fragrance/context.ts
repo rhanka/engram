@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { parseStrictIJson } from "../ontology-guardian/archi-shapes.js";
-import type { Digest } from "../ontology-guardian/types.js";
-import type { NormalizedOntologyProfile } from "../types.js";
+import { parseStrictIJson, type Digest, type NormalizedOntologyProfile } from "../authoring/index.js";
 import { FRAGRANCE_TERM_PREFIX, fragranceTermIri, isFragranceTermId } from "./namespaces.js";
 
 export const FRAGRANCE_CONTEXT_VERSION = "0.1.0";

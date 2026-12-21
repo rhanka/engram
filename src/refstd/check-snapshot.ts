@@ -1,5 +1,5 @@
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
-import type { Pin } from "../ontology-guardian/types.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
+import type { Pin } from "../authoring/index.js";
 import { REFSTD_PROFILE_ID, makeRefstdDiagnostic } from "./codes.js";
 import type { RefstdCheckInput } from "./check-custody.js";
 import type { LayerRow, NodeRow, RelationRow, StandardRow } from "./row-types.js";

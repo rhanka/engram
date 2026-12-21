@@ -1,6 +1,6 @@
 // Per-scope conflict resolution and rule-5 override/contradiction rules for composeMappings (lot N4).
-import { digestOfPreimage } from "../ontology-guardian/canonical.js";
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import { digestOfPreimage } from "../authoring/index.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
 import type { DerivedMatch } from "./compose-table.js";
 import type { ComposedMappingRow } from "./compose-types.js";
 import { compareCodePoints, composeDiag } from "./compose-validate.js";

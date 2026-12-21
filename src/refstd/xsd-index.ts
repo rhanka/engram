@@ -3,7 +3,7 @@
 // module says what those documents declare, in which namespace, and how an
 // occurrence attribute parses. It expands nothing, and it carries the shared
 // expansion budget every module below charges against.
-import type { XmlElement } from "../diagram-pivot/xml-read.js";
+import type { XmlElement } from "../authoring/xml.js";
 import { beginBudget, type Budget } from "./xsd-budget.js";
 import { xsdFail, type SchemaDoc, type XsdResult } from "./xsd-load.js";
 import { attr, childLocal, vocabChildren } from "./xsd-vocab.js";

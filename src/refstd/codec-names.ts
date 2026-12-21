@@ -1,5 +1,5 @@
-import { NamespaceBindings } from "../diagram-pivot/xml-namespaces.js";
-import { XML_QNAME } from "../diagram-pivot/xml-names.js";
+import { NamespaceBindings } from "../authoring/xml.js";
+import { XML_QNAME } from "../authoring/xml.js";
 import { copyList, hasFields, ownFields, reject, type CodecOptions } from "./codec-types.js";
 import type { DeclarationRecord } from "./record.js";
 

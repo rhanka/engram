@@ -1,6 +1,6 @@
 // Reference-standard@1 rule-sheet descriptor, pin, and closed relation/layer checks (lot R1).
-import { digestOfPreimage } from "../ontology-guardian/canonical.js";
-import type { Pin } from "../ontology-guardian/types.js";
+import { digestOfPreimage } from "../authoring/index.js";
+import type { Pin } from "../authoring/index.js";
 
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === "object") {

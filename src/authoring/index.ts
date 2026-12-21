@@ -1,6 +1,7 @@
 /**
  * Bounded public core authoring surface for domain ontology packages
- * (`src/togaf`, `src/manufactured`, and future catalogue families).
+ * (`src/togaf`, `src/manufactured`, `src/fragrance`, `src/refstd`, and future
+ * catalogue families).
  *
  * Exports only the functions, constants, and types actually consumed by domain
  * code. Frozen by `tests/core-authoring-surface.test.ts`.
@@ -8,23 +9,30 @@
  * Note: this surface may be re-homed under `./schema` after the schema-library
  * decision.
  */
-export { canonDecimal, compareDecimal } from "../decimal.js";
+export { canonicalizeJcs } from "../canonical-json.js";
+export { canonDecimal, compareDecimal, decimalDigitStats, splitDecimal } from "../decimal.js";
+export { CANONICAL_DATA_MODEL_FORMAT } from "../model-schemas.js";
 export {
   GRAPH_FORMAT_VERSION,
   assertionIdentityOf,
   edgeKey,
   upsertRelationEdge,
 } from "../graph.js";
+export { parseStrictIJson } from "../ontology-guardian/archi-shapes.js";
 export {
   checkAdmission,
   checkProfilePayloadCoherence,
   projectProfileAdmissionEntry,
 } from "../ontology-guardian/admission.js";
+export { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
 export type { OntologyPayload, RegistryEnvelope } from "../ontology-guardian/catalog.js";
 export { pinsDigestOf } from "../ontology-guardian/digests.js";
+export { sortDiagnostics } from "../ontology-guardian/diagnostics.js";
+export type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
 export { isDigest } from "../ontology-guardian/types.js";
-export type { Pin } from "../ontology-guardian/types.js";
+export type { Digest, Pin } from "../ontology-guardian/types.js";
 export {
+  bindOntologyProfile,
   deepFreeze,
   normalizeOntologyProfile,
   parseOntologyProfile,
@@ -35,6 +43,7 @@ export {
   bundleProfileCanonical,
   verifyProfileBundle,
 } from "../profile-bundle.js";
+export type { CanonicalProfileBundle } from "../profile-bundle.js";
 export { isRecord, validateProfileExtraction } from "../profile-validate.js";
 export { buildProfileVersionIndex } from "../profile-version-index.js";
 export type {
@@ -58,5 +67,6 @@ export type {
   GraphEdge,
   GraphNode,
   NormalizedOntologyProfile,
+  NormalizedProjectConfig,
 } from "../types.js";
 export { archimateMatrixAllows, getArchimateAuthority } from "./archimate-authority.js";
