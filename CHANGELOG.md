@@ -4,6 +4,12 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`graphifyy@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Graphify line.
 
+## 0.36.0 (2026-12-20)
+
+- **Describe manufactured objects with a draft profile.** `engram.manufactured/0.1.0` is registered as a draft. It covers parts and assemblies, bills of material with occurrences, configurations with one-of choices and effectivity dates, characteristics and requirements with UCUM units, and exact-decimal rollups that are never persisted. Direct values stay visible beside derived ones.
+- **Plan assembly and control.** Interfaces, assembly operations with work centres, a control plan tied to requirements and characteristics, a manufacturing view kept apart from the design view, and annotations, each with closed diagnostics.
+- **Cost a product from its offers.** Offers with preferred, lowest-price and envelope policies, explicit dated and sourced exchange rates, and parts plus labour totals under one cost basis. Lines that are not verified make the coverage partial.
+
 ## 0.35.0 (2026-12-20)
 
 - **Search past sessions from memory search.** The memory search tool now reaches the session history through a journal port and a read port, with one step runner and a cancellation boundary. Results come from a pure projection, so nothing is written while searching.
