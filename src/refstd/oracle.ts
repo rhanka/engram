@@ -1,5 +1,5 @@
 import { createHash, type KeyObject } from "node:crypto";
-import { canonicalizeJcs } from "../../engram-memory/dist/canonical-json.js";
+import { canonicalizeJcs } from "../authoring/index.js";
 import { edTrustRoot, exactKeys, IDENT, isB64, isHex64, isRecord, parseSigned, refuse, signMessage, verifyMessage, type Refusal } from "./signed.js";
 
 export const ORACLE_VERDICT_FORMAT = "engram.refstd-oracle-verdict/1";

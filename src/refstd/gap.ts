@@ -1,5 +1,5 @@
 // Reference-standard@1 deterministic gap computation (lot R6).
-import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
+import { canonicalBytes, digestOfPreimage } from "../authoring/index.js";
 import { REFSTD_PROFILE_ID, makeRefstdDiagnostic } from "./codes.js";
 import { collectGapFindings, orgNodeStatus, refNodeStatus, resolveEffectiveLayers } from "./gap-findings.js";
 import { cmpCp, isObj, normalizeOrgInstance, snapshotInputs, verifyReferenceReceipt } from "./gap-normalize.js";

@@ -1,8 +1,7 @@
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { Digest } from "../ontology-guardian/types.js";
-import type { NormalizedOntologyProfile } from "../types.js";
+import type { Digest, NormalizedOntologyProfile } from "../authoring/index.js";
 import { readFragranceArtefacts, readFragranceFile } from "./artefacts.js";
 import { verifyFragranceContext } from "./context.js";
 import { checkFragranceManifest, parseFragranceManifest, type FragranceReleaseManifest } from "./manifest.js";

@@ -1,6 +1,6 @@
 // Closed option and result types for reference-standard@1 CLI (lot R8).
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
-import type { NormalizedOntologyProfile } from "../types.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
+import type { NormalizedOntologyProfile } from "../authoring/index.js";
 import type { ReferenceReceipt } from "./check.js";
 import type { GapOrganisationInput, RefstdGapReport } from "./gap.js";
 import type { RegistrationManifest } from "./registration.js";

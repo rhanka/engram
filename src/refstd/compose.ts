@@ -1,5 +1,5 @@
 // Reference-standard@1 mapping composition engine (lot N4, r3/r4 §4, erratum r4.1 §3).
-import { sortDiagnostics, type EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import { sortDiagnostics, type EngramDiagnostic } from "../authoring/index.js";
 import { applyScopeOverrides, isPositiveMatch, resolveScopeDerived, type PathCand } from "./compose-rules.js";
 import { composeMatch } from "./compose-table.js";
 import type {

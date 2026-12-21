@@ -3,7 +3,7 @@
 // A base the subset does not carry is refused by name, never approximated. The
 // facet list keeps every repeated pattern, and every name and value is escaped,
 // so two different facet sets never share one canonical string.
-import type { XmlElement } from "../diagram-pivot/xml-read.js";
+import type { XmlElement } from "../authoring/xml.js";
 import { spend } from "./xsd-budget.js";
 import { xsdFail, type XsdResult } from "./xsd-load.js";
 import { attr, childLocal, ctxOf, onlyChildren, qnameOf, refKey, vocabChildren, type Ctx } from "./xsd-index.js";

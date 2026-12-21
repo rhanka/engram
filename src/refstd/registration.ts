@@ -1,9 +1,9 @@
 // Local registration YAML validator, sha256 verifier, and profile binder (lot R8).
 import { readFileSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
-import { bindOntologyProfile } from "../ontology-profile.js";
-import { sortDiagnostics, type EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
-import type { NormalizedProjectConfig } from "../types.js";
+import { bindOntologyProfile } from "../authoring/index.js";
+import { sortDiagnostics, type EngramDiagnostic } from "../authoring/index.js";
+import type { NormalizedProjectConfig } from "../authoring/index.js";
 import { REFSTD_PROFILE_ID, loadRefstdProfile, makeRefstdDiagnostic } from "./codes.js";
 import {
   FILE_KEYS,

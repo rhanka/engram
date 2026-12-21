@@ -3,7 +3,7 @@
 // assembled by a caller is never traversed as if the bounded reader had produced
 // it. Every field is read once, both lists and the depth are bounded, and the
 // helper returns null instead of refusing: the entry turns that into a code.
-import type { XmlAttribute, XmlElement, XmlNode } from "../diagram-pivot/xml-read.js";
+import type { XmlAttribute, XmlElement, XmlNode } from "../authoring/xml.js";
 import { fieldsOf, listOf } from "./xsd-input.js";
 
 const MAX_NODES = 1_000_000;

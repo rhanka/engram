@@ -1,5 +1,5 @@
 import { parse as parseCsv } from "csv-parse/sync";
-import { sortDiagnostics, type EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import { sortDiagnostics, type EngramDiagnostic } from "../authoring/index.js";
 import {
   CLOSED_TABLE_COLUMNS,
   REQUIRED_COLUMNS,

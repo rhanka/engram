@@ -1,8 +1,8 @@
 import { makeRefstdDiagnostic, type RefstdDiagnosticCode } from "./codes.js";
 import { CLOSED_TABLE_COLUMNS, type LayerRow, type NodeRow, type RegistryTableKind, type RelationRow, type StandardRow } from "./row-types.js";
 import { REFSTD_RULES_DESCRIPTOR } from "./rules.js";
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
-import type { Pin } from "../ontology-guardian/types.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
+import type { Pin } from "../authoring/index.js";
 
 export interface RefstdCheckInput {
   readonly standards: readonly StandardRow[];
