@@ -1,0 +1,94 @@
+{
+  "format": "sentropic.ontology-catalogue/v1",
+  "catalogueVersion": "0.1.0",
+  "packageName": "@sentropic/engram-ontologies",
+  "licence": "MIT",
+  "corePeerRange": ">=0.37.0 <0.39.0",
+  "registryManifestPath": "registry/entries.v1.json",
+  "registryManifestSha256": "7b929ba5ef211197865cf5f0113ca1a01f45dc631b0b99a64f4067089c81526d",
+  "ontologies": [
+    {
+      "id": "sentropic.engram.manufactured",
+      "pinId": "manufactured",
+      "title": "Engram Manufactured Object Ontology Profile (0.1.0)",
+      "description": "Definition profile for manufactured objects across design, plan, cost, and representation partitions.",
+      "latestVersion": "0.1.0",
+      "editions": [
+        {
+          "id": "sentropic.engram.manufactured",
+          "legacyIds": ["manufactured"],
+          "canonicalRef": "engram:manufactured@0.1.0",
+          "title": "Engram Manufactured Object Ontology Profile (0.1.0)",
+          "description": "Definition profile for manufactured objects across design, plan, cost, and representation partitions.",
+          "ontologyVersion": "0.1.0",
+          "profileDir": "profiles/manufactured/0.1.0",
+          "lifecycle": "draft",
+          "licence": "MIT",
+          "contentDigest": "e9699d48cf7ff54cacd96ec2a5b885c334e08a730f48206a4d4650093a62241e",
+          "manifestSha256": "6a234c1276ce22c41e983c39b36cc3d4f51c51901c8edce9db43d78d6ee9c991",
+          "bundleDigest": "56b9d782c1445e2aafac17dd44c613cd88e8c3e5e871d8c04aaf24d7b837cc1f",
+          "files": [
+            {
+              "path": "profiles/manufactured/0.1.0/README.md",
+              "role": "readme",
+              "sha256": "50de35672c398766b7e74b5cd9074f42b492a71b149921886c2c5f99e79901d4"
+            },
+            {
+              "path": "profiles/manufactured/0.1.0/discovery.json",
+              "role": "discovery",
+              "sha256": "f5b0e741820be1f5d657a48f41a24cafebde7ce2ce19c63781ce2d62f54c9f85"
+            },
+            {
+              "path": "profiles/manufactured/0.1.0/manifest.json",
+              "role": "profile-manifest",
+              "sha256": "6a234c1276ce22c41e983c39b36cc3d4f51c51901c8edce9db43d78d6ee9c991"
+            },
+            {
+              "path": "profiles/manufactured/0.1.0/profile.yaml",
+              "role": "profile-data",
+              "sha256": "bc82efd5f0ff1bad820888be43008f15b0f5588ee2010584946a077ebc06ccdc"
+            },
+            {
+              "path": "profiles/manufactured/0.1.0/semantics.json",
+              "role": "semantics",
+              "sha256": "18dc6bf81d6bf0dfb51736eef4a091adad61a08a081a39fbf3fdbe7520898bd4"
+            }
+          ],
+          "dependencies": [],
+          "registryEntry": {
+            "kind": "ontology",
+            "id": "sentropic.engram.manufactured",
+            "entryVersion": "0.1.0"
+          },
+          "provenanceRef": {
+            "path": "registry/provenance/manufactured/0.1.0.provenance.v1.json",
+            "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+          },
+          "viewRef": {
+            "path": "registry/views/manufactured/0.1.0.view.v1.json",
+            "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "counts": {
+            "nodeTypes": 16,
+            "relationTypes": 47,
+            "expandedRelationPairs": 47,
+            "enums": 23,
+            "partitions": 4
+          }
+        }
+      ],
+      "retiredVersions": [
+        {
+          "ontologyVersion": "0.0.1",
+          "contentDigest": "3333333333333333333333333333333333333333333333333333333333333333",
+          "retiredInCatalogueVersion": "0.1.0",
+          "reason": "Superseded by the initial packaged 0.1.0 edition.",
+          "supersededBy": {
+            "id": "sentropic.engram.manufactured",
+            "ontologyVersion": "0.1.0"
+          }
+        }
+      ]
+    }
+  ]
+}

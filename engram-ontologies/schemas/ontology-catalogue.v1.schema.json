@@ -1,0 +1,396 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentropic.dev/schemas/engram/ontology-catalogue-v1.json",
+  "title": "EngramOntologyCatalogueV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "catalogueVersion",
+    "packageName",
+    "licence",
+    "corePeerRange",
+    "registryManifestPath",
+    "registryManifestSha256",
+    "ontologies"
+  ],
+  "properties": {
+    "format": { "const": "sentropic.ontology-catalogue/v1" },
+    "catalogueVersion": { "$ref": "#/$defs/semver" },
+    "packageName": { "const": "@sentropic/engram-ontologies" },
+    "licence": { "const": "MIT" },
+    "corePeerRange": { "type": "string", "minLength": 1 },
+    "registryManifestPath": { "const": "registry/entries.v1.json" },
+    "registryManifestSha256": { "$ref": "#/$defs/hex64" },
+    "ontologies": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/ontologyRecord" }
+    }
+  },
+  "$defs": {
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"
+    },
+    "rawVersion": {
+      "type": "string",
+      "pattern": "^([1-9]\\d*|(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*))$"
+    },
+    "hex64": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "catalogueId": {
+      "type": "string",
+      "pattern": "^sentropic\\.engram\\.[a-z][a-z0-9-]*$"
+    },
+    "pinId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "targetId": {
+      "type": "string",
+      "pattern": "^(sentropic\\.engram\\.[a-z][a-z0-9-]*|ext\\.[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*)$"
+    },
+    "relPath": {
+      "type": "string",
+      "pattern": "^(profiles|registry)/[a-zA-Z0-9_][a-zA-Z0-9._-]*(/[a-zA-Z0-9_][a-zA-Z0-9._-]*)*$"
+    },
+    "profileDir": {
+      "type": "string",
+      "pattern": "^profiles/[a-zA-Z0-9_][a-zA-Z0-9._-]*(/[a-zA-Z0-9_][a-zA-Z0-9._-]*)*$"
+    },
+    "provenancePath": {
+      "type": "string",
+      "pattern": "^registry/provenance/[a-zA-Z0-9_][a-zA-Z0-9._-]*(/[a-zA-Z0-9_][a-zA-Z0-9._-]*)*\\.provenance\\.v1\\.json$"
+    },
+    "viewPath": {
+      "type": "string",
+      "pattern": "^registry/views/[a-zA-Z0-9_][a-zA-Z0-9._-]*(/[a-zA-Z0-9_][a-zA-Z0-9._-]*)*\\.view\\.v1\\.json$"
+    },
+    "g0Lifecycle": {
+      "type": "string",
+      "enum": ["draft", "published", "deprecated", "superseded"]
+    },
+    "dependencyRelation": {
+      "type": "string",
+      "enum": ["derives-from", "composes", "bridges"]
+    },
+    "fileRole": {
+      "type": "string",
+      "enum": [
+        "profile-manifest",
+        "profile-data",
+        "semantics",
+        "discovery",
+        "readme",
+        "context-jsonld",
+        "archimate",
+        "provenance",
+        "view",
+        "supersedes",
+        "asset"
+      ]
+    },
+    "sourceBasis": {
+      "type": "string",
+      "enum": [
+        "free-regime/engram-authored",
+        "public-legislation-or-regulator-open-text/engram-structured",
+        "public-architecture-framework/engram-clean-room-modeling"
+      ]
+    },
+    "supersededRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "ontologyVersion"],
+      "properties": {
+        "id": { "$ref": "#/$defs/catalogueId" },
+        "ontologyVersion": { "$ref": "#/$defs/semver" }
+      }
+    },
+    "fileRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "role", "sha256"],
+      "properties": {
+        "path": { "$ref": "#/$defs/relPath" },
+        "role": { "$ref": "#/$defs/fileRole" },
+        "sha256": { "$ref": "#/$defs/hex64" }
+      }
+    },
+    "dependencyRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relation", "targetId", "targetVersion", "targetContentDigest"],
+      "properties": {
+        "relation": { "$ref": "#/$defs/dependencyRelation" },
+        "targetId": { "$ref": "#/$defs/targetId" },
+        "targetVersion": { "$ref": "#/$defs/semver" },
+        "targetContentDigest": { "$ref": "#/$defs/hex64" }
+      }
+    },
+    "registryEntryLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "entryVersion"],
+      "properties": {
+        "kind": { "const": "ontology" },
+        "id": { "$ref": "#/$defs/catalogueId" },
+        "entryVersion": { "$ref": "#/$defs/semver" }
+      }
+    },
+    "provenanceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "$ref": "#/$defs/provenancePath" },
+        "sha256": { "$ref": "#/$defs/hex64" }
+      }
+    },
+    "viewRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "$ref": "#/$defs/viewPath" },
+        "sha256": { "$ref": "#/$defs/hex64" }
+      }
+    },
+    "editionCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nodeTypes",
+        "relationTypes",
+        "expandedRelationPairs",
+        "enums",
+        "partitions"
+      ],
+      "properties": {
+        "nodeTypes": { "type": "integer", "minimum": 0 },
+        "relationTypes": { "type": "integer", "minimum": 0 },
+        "expandedRelationPairs": { "type": "integer", "minimum": 0 },
+        "enums": { "type": "integer", "minimum": 0 },
+        "partitions": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "edition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "legacyIds",
+        "canonicalRef",
+        "title",
+        "description",
+        "ontologyVersion",
+        "profileDir",
+        "lifecycle",
+        "licence",
+        "contentDigest",
+        "manifestSha256",
+        "files",
+        "dependencies",
+        "registryEntry",
+        "provenanceRef",
+        "viewRef",
+        "counts"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/catalogueId" },
+        "legacyIds": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "canonicalRef": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "ontologyVersion": { "$ref": "#/$defs/semver" },
+        "rawProfileVersion": { "$ref": "#/$defs/rawVersion" },
+        "profileDir": { "$ref": "#/$defs/profileDir" },
+        "lifecycle": { "$ref": "#/$defs/g0Lifecycle" },
+        "deprecatedReason": { "type": "string", "minLength": 1 },
+        "deprecatedAt": { "type": "string", "minLength": 1 },
+        "supersededBy": { "$ref": "#/$defs/supersededRef" },
+        "licence": { "const": "MIT" },
+        "contentDigest": { "$ref": "#/$defs/hex64" },
+        "manifestSha256": { "$ref": "#/$defs/hex64" },
+        "bundleDigest": { "$ref": "#/$defs/hex64" },
+        "files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/fileRef" },
+          "minItems": 1
+        },
+        "dependencies": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/dependencyRef" }
+        },
+        "registryEntry": { "$ref": "#/$defs/registryEntryLink" },
+        "provenanceRef": { "$ref": "#/$defs/provenanceRef" },
+        "viewRef": { "$ref": "#/$defs/viewRef" },
+        "counts": { "$ref": "#/$defs/editionCounts" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "lifecycle": { "enum": ["draft", "published"] } } },
+          "then": {
+            "allOf": [
+              { "not": { "required": ["deprecatedReason"] } },
+              { "not": { "required": ["deprecatedAt"] } },
+              { "not": { "required": ["supersededBy"] } }
+            ]
+          }
+        },
+        {
+          "if": { "properties": { "lifecycle": { "const": "deprecated" } } },
+          "then": { "required": ["deprecatedReason", "deprecatedAt"] }
+        },
+        {
+          "if": { "properties": { "lifecycle": { "const": "superseded" } } },
+          "then": {
+            "allOf": [
+              { "required": ["supersededBy"] },
+              { "not": { "required": ["deprecatedReason"] } },
+              { "not": { "required": ["deprecatedAt"] } }
+            ]
+          }
+        }
+      ]
+    },
+    "retiredEdition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ontologyVersion",
+        "contentDigest",
+        "retiredInCatalogueVersion",
+        "reason"
+      ],
+      "properties": {
+        "ontologyVersion": { "$ref": "#/$defs/semver" },
+        "rawProfileVersion": { "$ref": "#/$defs/rawVersion" },
+        "contentDigest": { "$ref": "#/$defs/hex64" },
+        "retiredInCatalogueVersion": { "$ref": "#/$defs/semver" },
+        "reason": { "type": "string", "minLength": 1 },
+        "supersededBy": { "$ref": "#/$defs/supersededRef" }
+      }
+    },
+    "ontologyRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "pinId",
+        "title",
+        "description",
+        "latestVersion",
+        "editions",
+        "retiredVersions"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/catalogueId" },
+        "pinId": { "$ref": "#/$defs/pinId" },
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "latestVersion": { "$ref": "#/$defs/semver" },
+        "editions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/edition" },
+          "minItems": 1
+        },
+        "retiredVersions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/retiredEdition" }
+        }
+      }
+    },
+    "cleanRoomAttestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "noVerbatimStandardDefinitions",
+        "noLicensedCodeLists",
+        "noLicensedMessageSchemas",
+        "emptyMetamodelOrCleanRoomDomain"
+      ],
+      "properties": {
+        "noVerbatimStandardDefinitions": { "type": "boolean" },
+        "noLicensedCodeLists": { "type": "boolean" },
+        "noLicensedMessageSchemas": { "type": "boolean" },
+        "emptyMetamodelOrCleanRoomDomain": { "type": "boolean" }
+      }
+    },
+    "codeAudit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["auditedPaths", "moduleCount", "auditor", "auditedAt", "finding"],
+      "properties": {
+        "auditedPaths": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1
+        },
+        "moduleCount": { "type": "integer", "minimum": 0 },
+        "auditor": { "type": "string", "minLength": 1 },
+        "auditedAt": { "type": "string", "minLength": 1 },
+        "finding": { "type": "string", "minLength": 1 }
+      }
+    },
+    "heuristicException": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["heuristic", "ontologyId", "reason", "approvedBy"],
+      "properties": {
+        "heuristic": { "type": "string", "minLength": 1 },
+        "ontologyId": { "$ref": "#/$defs/catalogueId" },
+        "reason": { "type": "string", "minLength": 1 },
+        "approvedBy": { "type": "string", "minLength": 1 }
+      }
+    },
+    "provenanceRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "ontologyId",
+        "ontologyVersion",
+        "author",
+        "attester",
+        "attestedAt",
+        "lineage",
+        "licence",
+        "sourceBasis",
+        "licensedStandardContent",
+        "cleanRoomAttestation",
+        "publicRegimeReferences",
+        "heuristicExceptions"
+      ],
+      "properties": {
+        "format": { "const": "sentropic.ontology-provenance/v1" },
+        "ontologyId": { "$ref": "#/$defs/catalogueId" },
+        "ontologyVersion": { "$ref": "#/$defs/semver" },
+        "rawProfileVersion": { "$ref": "#/$defs/rawVersion" },
+        "author": { "type": "string", "minLength": 1 },
+        "attester": { "type": "string", "minLength": 1 },
+        "attestedAt": { "type": "string", "minLength": 1 },
+        "lineage": { "type": "string", "minLength": 1 },
+        "licence": { "const": "MIT" },
+        "sourceBasis": { "$ref": "#/$defs/sourceBasis" },
+        "licensedStandardContent": { "const": "none" },
+        "cleanRoomAttestation": { "$ref": "#/$defs/cleanRoomAttestation" },
+        "codeAudit": { "$ref": "#/$defs/codeAudit" },
+        "publicRegimeReferences": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "heuristicExceptions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/heuristicException" }
+        }
+      }
+    }
+  }
+}
