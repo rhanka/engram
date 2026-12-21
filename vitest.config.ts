@@ -47,6 +47,9 @@ export default defineConfig({
         test: { ...common, name: "eval-judge-mesh-peer", include: [MESH_PEER_SUITES] },
         resolve: { alias: [...sharedAlias, ...stalePeerAlias] },
       },
+      {
+        test: { ...common, name: "engram-ontologies", include: ["engram-ontologies/tests/**/*.test.ts"], exclude: [...configDefaults.exclude] },
+      },
     ],
   },
 });
