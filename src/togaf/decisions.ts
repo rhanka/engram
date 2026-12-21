@@ -1,5 +1,10 @@
-import { assertionIdentityOf, edgeKey } from "../graph.js";
-import type { Extraction, GraphEdge, GraphNode } from "../types.js";
+import {
+  assertionIdentityOf,
+  edgeKey,
+  type Extraction,
+  type GraphEdge,
+  type GraphNode,
+} from "../authoring/index.js";
 import { readReview, type ReviewHeader, type ReviewReader, type Decision, type GapKey } from "./review.js";
 import type { ReviewedLink } from "./evidence.js";
 import type { Binding } from "./rows.js";

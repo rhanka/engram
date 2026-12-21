@@ -1,9 +1,11 @@
-import { deepFreeze } from "../ontology-profile.js";
 import {
-  buildProfileVersionIndex, type ProfileVersionIndex, type ProfileVersionRegistration,
-} from "../profile-version-index.js";
-import { LinkedRefusal } from "../retrieval/linked/refusal.js";
-import { parseFormatVersion } from "../sheet-ontology/format-version.js";
+  LinkedRefusal,
+  buildProfileVersionIndex,
+  deepFreeze,
+  parseFormatVersion,
+  type ProfileVersionIndex,
+  type ProfileVersionRegistration,
+} from "../authoring/index.js";
 import { TOGAF_REF } from "./assets.js";
 import { verifyTogafPack, type TogafTrust } from "./verify.js";
 

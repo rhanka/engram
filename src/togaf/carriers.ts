@@ -1,16 +1,16 @@
 import { isDeepStrictEqual } from "node:util";
 import sparx from "./sparx-relations.json" with { type: "json" };
-import notation from "../diagram-pivot/notation-table.json" with { type: "json" };
-import { ARCHIMATE_CATALOGUE, expandMatrixTuples, matrixAllows } from "../ontology-guardian/diagram-matrix-data.js";
-import { ARCHIMATE_V2 } from "../ontology-guardian/diagram-profiles.js";
-import { ARCHIMATE_V2_PIN } from "../ontology-guardian/diagram-registry.js";
-import type { Pin } from "../ontology-guardian/types.js";
-import { deepFreeze } from "../ontology-profile.js";
-import { NATIVE_EXACT_PINS } from "../sheet-ontology/metamodel-pins.js";
+import {
+  archimateMatrixAllows,
+  deepFreeze,
+  getArchimateAuthority,
+  type Pin,
+} from "../authoring/index.js";
 import { issue, TogafRefusal } from "./diagnostics.js";
 
 const profileId = "archimate@2";
-const rows = notation.rows.filter(r => r.profile === profileId);
+const { notation, catalogue: catalogueRows } = getArchimateAuthority();
+const rows = notation.rows;
 const types = new Map(rows.map(r => [r.label.en, r.type]));
 const names = new Map(rows.map(r => [r.type, r.label.en]));
 const allowed: Record<string, Record<string, string[]>> = sparx.allowed;
@@ -42,22 +42,20 @@ const context = Object.fromEntries(contexts.map(role => [role, types.get(role)!]
 const sources = Object.values(blocks).flatMap(b => b.SBB);
 const targets = Object.values(blocks).flatMap(b => b.ABB);
 const catalogue = Object.fromEntries([...new Set([...sources, ...targets, ...Object.values(context)])].map(type => {
-  const { layer, aspect } = ARCHIMATE_CATALOGUE.find(c => c.id === type)!;
+  const { layer, aspect } = catalogueRows.find(c => c.id === type)!;
   return [type, { layer, aspect }];
 }));
 
 /** Reconstruct the complete companion from the native pin and the local notation authorities. */
 export function archimatePolicy(profilePin: Pin) {
-  const tuples = expandMatrixTuples();
   const table = (allows: (from: string, to: string) => boolean): Record<string, string[]> =>
     Object.fromEntries(sources.map(from => [from, targets.filter(to => allows(from, to))]));
-  const native = { profileId, coordinate: "0.2.0", ref: "2.0.0",
-    contentDigest: ARCHIMATE_V2.contentDigest, artifactDigest: ARCHIMATE_V2.artifactDigest };
+  const { native } = getArchimateAuthority();
   return deepFreeze({
     schema: "engram.togaf-archimate/0.1.0", profilePin: { ...profilePin }, native,
     notation: notation.pin, edition: "3.2", blocks, context, catalogue,
     pairs: {
-      core: table((a, b) => matrixAllows(tuples, "realization", a, b)),
+      core: table((a, b) => archimateMatrixAllows("realization", a, b, false)),
       sparx: table((a, b) => sparxAllows("realization", a, b)),
     },
   });
@@ -67,12 +65,10 @@ export type ArchimatePolicy = ReturnType<typeof archimatePolicy>;
 export function verifyArchimate(input: unknown, pin: Pin): ArchimatePolicy {
   const policy = archimatePolicy(pin);
   const { ref, contentDigest } = policy.native;
-  const exact = NATIVE_EXACT_PINS.filter(p => p.profileId === profileId)
-    .map(({ metamodel, profileId, ref, coordinate, contentDigest, artifactDigest }) =>
-      ({ metamodel, profileId, ref, coordinate, contentDigest, artifactDigest }));
+  const { registryPin, exactPins } = getArchimateAuthority();
   const registry = { id: "archimate", version: ref, contentDigest };
-  if (!isDeepStrictEqual(ARCHIMATE_V2_PIN, registry)
-    || !isDeepStrictEqual(exact, [{ metamodel: "archimate", ...policy.native }])
+  if (!isDeepStrictEqual(registryPin, registry)
+    || !isDeepStrictEqual(exactPins, [{ metamodel: "archimate", ...policy.native }])
     || !isDeepStrictEqual(input, policy)) throw new TogafRefusal([issue("bindings", 0, "togaf-pack-invalid")]);
   return policy;
 }

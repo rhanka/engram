@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { deepFreeze } from "../ontology-profile.js";
-import { scanJsonDuplicateKeys } from "../status-confidence/vocabulary-parse.js";
+import { deepFreeze, scanJsonDuplicateKeys } from "../authoring/index.js";
 import { invalid } from "./annotations.js";
 import { inspectEvidence, type ReviewRows } from "./evidence.js";
 

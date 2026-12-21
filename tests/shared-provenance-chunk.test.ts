@@ -91,7 +91,16 @@ describe("shared provenance registry (L4)", () => {
     const manifest = JSON.parse(readFileSync(join(root, "candidate-manifest.json"), "utf8")) as {
       exports: Record<string, Record<string, string>>;
     };
-    expect(pkg.exports).toEqual(manifest.exports);
+    expect(Object.keys(pkg.exports).sort()).toEqual(
+      [...Object.keys(manifest.exports), "./authoring"].sort(),
+    );
+    for (const [key, value] of Object.entries(manifest.exports)) {
+      expect(pkg.exports[key], `exports[${key}]`).toEqual(value);
+    }
+    expect(pkg.exports["./authoring"]).toEqual({
+      types: "./dist/authoring.d.ts",
+      import: "./dist/authoring.js",
+    });
     expect(pkg.exports["./linked"]).toEqual({
       types: "./dist/linked.d.ts",
       import: "./dist/linked.js",

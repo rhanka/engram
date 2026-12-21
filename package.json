@@ -60,6 +60,10 @@
       "types": "./dist/registry/definitions.d.ts",
       "import": "./dist/registry/definitions.js"
     },
+    "./authoring": {
+      "types": "./dist/authoring.d.ts",
+      "import": "./dist/authoring.js"
+    },
     "./profile-bundle": {
       "types": "./dist/profile-bundle.d.ts",
       "import": "./dist/profile-bundle.js"

@@ -1,7 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import vendored from "./discovery-template.json" with { type: "json" };
-import { isDigest } from "../ontology-guardian/types.js";
-import { LinkedRefusal } from "../retrieval/linked/refusal.js";
+import { LinkedRefusal, isDigest } from "../authoring/index.js";
 import { invalid } from "./annotations.js";
 import { issue, TogafRefusal } from "./diagnostics.js";
 import type { ReviewHeader } from "./review.js";

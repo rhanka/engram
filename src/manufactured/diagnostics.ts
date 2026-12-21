@@ -1,4 +1,4 @@
-import { LinkedRefusal } from "../retrieval/linked/refusal.js";
+import { LinkedRefusal } from "../authoring/index.js";
 
 /** §8.3 companion diagnostic codes implemented by the L2 structure rules. */
 export const MFG_L2_CODES = [

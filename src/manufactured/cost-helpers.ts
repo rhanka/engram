@@ -1,4 +1,4 @@
-import { deepFreeze } from "../ontology-profile.js";
+import { deepFreeze } from "../authoring/index.js";
 import type { ConfigurationRow, SelectRow } from "./configuration.js";
 import { issue, sortDiagnostics, type MfgDiagnostic } from "./diagnostics.js";
 import type { CostBasisRow, OfferRow } from "./offers.js";
