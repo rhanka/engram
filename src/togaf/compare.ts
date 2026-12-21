@@ -1,4 +1,4 @@
-import type { GraphNode } from "../types.js";
+import type { GraphNode } from "../authoring/index.js";
 import { authoredGaps, reviewedSnapshot, type Gap, type Snapshot } from "./decisions.js";
 import { ReviewRefusal } from "./annotations.js";
 import { invalidContainer, diagnose } from "./diagnostics.js";

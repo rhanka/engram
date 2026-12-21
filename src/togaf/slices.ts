@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { LinkedRefusal } from "../retrieval/linked/refusal.js";
+import { LinkedRefusal } from "../authoring/index.js";
 import { limit, project, type Inventory } from "./coverage.js";
 import { bindDiscovery, canDiscover, opening, requireCurrent, type StudioAccess } from "./offers.js";
 import type { ReviewHeader } from "./review.js";

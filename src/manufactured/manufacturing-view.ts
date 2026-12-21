@@ -1,4 +1,4 @@
-import { deepFreeze } from "../ontology-profile.js";
+import { deepFreeze } from "../authoring/index.js";
 import { compare } from "./diagnostics.js";
 import { inAssemblyScope } from "./interfaces.js";
 import type {
