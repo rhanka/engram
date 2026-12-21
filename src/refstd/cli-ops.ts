@@ -1,7 +1,7 @@
 // Local CLI operations (bind, check, gap) for reference-standard@1 registrations (lot R8).
 import { readFileSync } from "node:fs";
-import { canonicalBytes } from "../ontology-guardian/canonical.js";
-import { sortDiagnostics, type EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import { canonicalBytes } from "../authoring/index.js";
+import { sortDiagnostics, type EngramDiagnostic } from "../authoring/index.js";
 import { issueReferenceReceipt, type ReferenceReceipt } from "./check.js";
 import { REFSTD_PROFILE_ID, makeRefstdDiagnostic } from "./codes.js";
 import { computeGap, type GapOrganisationInput } from "./gap.js";

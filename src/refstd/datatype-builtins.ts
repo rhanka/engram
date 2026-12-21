@@ -69,7 +69,7 @@ export function applyWhiteSpace(value: string, mode: WhiteSpaceMode): string {
   return replaced.replace(/ +/g, " ").replace(/^ | $/g, "");
 }
 
-export { canonDecimal, compareDecimal, decimalDigitStats, splitDecimal } from "../decimal.js";
+export { canonDecimal, compareDecimal, decimalDigitStats, splitDecimal } from "../authoring/index.js";
 
 export const isCleanStr = (v: unknown): v is string => typeof v === "string" && !hasUnpairedSurrogate(v);
 

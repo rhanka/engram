@@ -1,5 +1,5 @@
 // Closed types for reference-standard@1 mapping composition (lot N4).
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
 import type { RefstdDiagnosticCode } from "./codes.js";
 import type { DerivedMatch } from "./compose-table.js";
 import type { MappingBasis, MappingRow } from "./mapping-types.js";

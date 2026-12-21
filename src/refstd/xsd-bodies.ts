@@ -1,7 +1,7 @@
 // Type-body expansion of lot N5b: the content and attributes a type owns, the
 // derivation step over its base, and the dispatch every other module calls. It
 // reads particles and attributes; they never read it back.
-import type { XmlElement } from "../diagram-pivot/xml-read.js";
+import type { XmlElement } from "../authoring/xml.js";
 import { spend } from "./xsd-budget.js";
 import { xsdFail, type XsdResult } from "./xsd-load.js";
 import { CONTENT_ROOTS, attr, childLocal, ctxOf, onlyChildren, qnameOf, refKey, strayAttrs, vocabChildren, type Ctx } from "./xsd-index.js";

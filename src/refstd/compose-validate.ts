@@ -1,6 +1,6 @@
 // Validation, pinning, diagnostics, and Unicode code-point sorting for composeMappings (lot N4).
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
-import { isDigest } from "../ontology-guardian/types.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
+import { isDigest } from "../authoring/index.js";
 import type { ComposedMappingRow, ComposeSummary, RefstdComposeCode } from "./compose-types.js";
 import { validateMappingRowShape } from "./mapping-parse.js";
 import { MAPPING_COLUMNS, type MappingBasis, type MappingMatch, type MappingRow } from "./mapping-types.js";

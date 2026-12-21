@@ -1,8 +1,4 @@
-import { CANONICAL_DATA_MODEL_FORMAT } from "../model-schemas.js";
-import type { Digest } from "../ontology-guardian/types.js";
-import { parseOntologyProfile } from "../ontology-profile.js";
-import { bundleProfileCanonical, type CanonicalProfileBundle } from "../profile-bundle.js";
-import type { NormalizedOntologyProfile } from "../types.js";
+import { CANONICAL_DATA_MODEL_FORMAT, bundleProfileCanonical, parseOntologyProfile, type CanonicalProfileBundle, type Digest, type NormalizedOntologyProfile } from "../authoring/index.js";
 
 export interface FragranceProfileBundle {
   readonly profile: NormalizedOntologyProfile;

@@ -2,7 +2,7 @@
 // particles, with the global element declarations they cite. An inline type is
 // expanded through the builder the context carries, so this module never imports
 // the type-body module.
-import type { XmlElement } from "../diagram-pivot/xml-read.js";
+import type { XmlElement } from "../authoring/xml.js";
 import { spend } from "./xsd-budget.js";
 import { xsdFail, type XsdResult } from "./xsd-load.js";
 import { CONTENT_ROOTS, attr, childLocal, ctxOf, occurs, onlyChildren, qnameOf, refKey, strayAttrs, vocabChildren, type Ctx } from "./xsd-index.js";

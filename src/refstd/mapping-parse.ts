@@ -1,6 +1,6 @@
 // Reference-standard@1 mapping CSV parser and row-shape validator (lot R5).
 import { parse as parseCsv } from "csv-parse/sync";
-import { sortDiagnostics, type EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import { sortDiagnostics, type EngramDiagnostic } from "../authoring/index.js";
 import { makeRefstdDiagnostic, type RefstdDiagnosticCode } from "./codes.js";
 import type { ParseRowsResult } from "./rows.js";
 import {

@@ -1,5 +1,5 @@
 // Hostile-input snapshotters and reference indexing for reference-standard@1 mappings (lot R5).
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
 import { CLOSED_TABLE_COLUMNS } from "./rows.js";
 import { isMappingColumn, mappingDiag } from "./mapping-parse.js";
 import { MAPPING_COLUMNS, type MappingBasis, type MappingMatch, type MappingReferenceInput, type MappingRow } from "./mapping-types.js";
