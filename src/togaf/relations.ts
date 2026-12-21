@@ -1,4 +1,4 @@
-import type { Extraction, GraphNode } from "../types.js";
+import type { Extraction, GraphNode } from "../authoring/index.js";
 import { issue, type Diagnostic } from "./diagnostics.js";
 import type { GuidancePolicy } from "./policy.js";
 import type { Link, TogafBundle } from "./rows.js";

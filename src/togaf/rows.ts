@@ -1,6 +1,11 @@
-import { isRecord, validateProfileExtraction } from "../profile-validate.js";
-import { assertionIdentityOf } from "../relation-remap.js";
-import type { Extraction, GraphNode, NormalizedOntologyProfile } from "../types.js";
+import {
+  assertionIdentityOf,
+  isRecord,
+  validateProfileExtraction,
+  type Extraction,
+  type GraphNode,
+  type NormalizedOntologyProfile,
+} from "../authoring/index.js";
 import { diagnose, invalidContainer, issue, type Diagnostic } from "./diagnostics.js";
 import { effectiveGuidancePolicy, type Policy } from "./policy.js";
 import { checkRelations } from "./relations.js";

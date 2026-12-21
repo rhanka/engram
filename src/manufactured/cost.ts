@@ -1,4 +1,4 @@
-import { deepFreeze } from "../ontology-profile.js";
+import { deepFreeze } from "../authoring/index.js";
 import { checkConfigurationSelection, checkDefaultChoices } from "./configuration.js";
 import {
   addRange, computeOwnLabour, emptyCost, fmtRnd, hasFatal, mergeRange, scaleRange, SIXTY, ZERO_RANGE,

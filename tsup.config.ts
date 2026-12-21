@@ -137,6 +137,7 @@ const sharedEntries = {
   "registry/manifest": "src/registry/manifest.ts",
   "registry/definitions": "src/registry/definitions.ts",
   "registry/validator": "src/registry/validator.ts",
+  authoring: "src/authoring/index.ts",
   "profile-bundle": "src/profile-bundle.ts",
   archi: "src/archi.ts",
   "archi-mermaid": "src/archi-mermaid/index.ts",

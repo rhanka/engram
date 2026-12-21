@@ -1,5 +1,4 @@
-import { assertionIdentityOf } from "../relation-remap.js";
-import type { Extraction, GraphNode } from "../types.js";
+import { assertionIdentityOf, type Extraction, type GraphNode } from "../authoring/index.js";
 import { gapOf, type Gap, type Review } from "./decisions.js";
 import { issue, type Diagnostic } from "./diagnostics.js";
 import type { ReviewedLink } from "./evidence.js";

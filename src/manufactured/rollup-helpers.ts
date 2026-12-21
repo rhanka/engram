@@ -1,4 +1,4 @@
-import { deepFreeze } from "../ontology-profile.js";
+import { deepFreeze } from "../authoring/index.js";
 import type { CharacteristicDefRow, CharacteristicRow } from "./characteristics.js";
 import type { ConfigurationRow, SelectRow } from "./configuration.js";
 import { sortDiagnostics, type MfgDiagnostic } from "./diagnostics.js";
