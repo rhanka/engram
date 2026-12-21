@@ -2,12 +2,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkAdmission, checkProfilePayloadCoherence, projectProfileAdmissionEntry } from "../ontology-guardian/admission.js";
-import type { OntologyPayload, RegistryEnvelope } from "../ontology-guardian/catalog.js";
-import { pinsDigestOf } from "../ontology-guardian/digests.js";
-import { deepFreeze } from "../ontology-profile.js";
-import type { ProfileVersionPin } from "../profile-version-index.js";
-import { scanJsonDuplicateKeys } from "../status-confidence/vocabulary-parse.js";
+import {
+  checkAdmission,
+  checkProfilePayloadCoherence,
+  deepFreeze,
+  pinsDigestOf,
+  projectProfileAdmissionEntry,
+  scanJsonDuplicateKeys,
+  type OntologyPayload,
+  type ProfileVersionPin,
+  type RegistryEnvelope,
+} from "../authoring/index.js";
 import { TOGAF_REF } from "./assets.js";
 import { issue, TogafRefusal } from "./diagnostics.js";
 import { resolveTogafRelease as resolveVerified } from "./release.js";

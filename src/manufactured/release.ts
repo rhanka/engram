@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
-import { deepFreeze, normalizeOntologyProfile, parseOntologyProfile, validateOntologyProfile } from "../ontology-profile.js";
-import { bundleProfileCanonical, PROFILE_BUNDLE_SCHEMA_0_1_0, verifyProfileBundle } from "../profile-bundle.js";
-import { buildProfileVersionIndex, type ProfileVersionIndex, type ProfileVersionRegistration } from "../profile-version-index.js";
-import { LinkedRefusal } from "../retrieval/linked/refusal.js";
-import { parseFormatVersion } from "../sheet-ontology/format-version.js";
+import {
+  LinkedRefusal,
+  PROFILE_BUNDLE_SCHEMA_0_1_0,
+  buildProfileVersionIndex,
+  bundleProfileCanonical,
+  deepFreeze,
+  normalizeOntologyProfile,
+  parseFormatVersion,
+  parseOntologyProfile,
+  validateOntologyProfile,
+  verifyProfileBundle,
+  type ProfileVersionIndex,
+  type ProfileVersionRegistration,
+} from "../authoring/index.js";
 import { MANUFACTURED_REF, manufacturedBundleDigest, readManufacturedAssets, type ManufacturedAssets } from "./assets.js";
 
 export interface ManufacturedPins {

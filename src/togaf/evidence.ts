@@ -1,7 +1,12 @@
 import Graph from "graphology";
-import type { EvidenceObservation } from "../types.js";
+import {
+  GRAPH_FORMAT_VERSION,
+  assertionIdentityOf,
+  edgeKey,
+  upsertRelationEdge,
+  type EvidenceObservation,
+} from "../authoring/index.js";
 import { z } from "zod";
-import { assertionIdentityOf, edgeKey, GRAPH_FORMAT_VERSION, upsertRelationEdge } from "../graph.js";
 import { annotationFor, invalid } from "./annotations.js";
 
 const id = z.string().min(1);

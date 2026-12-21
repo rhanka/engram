@@ -1,4 +1,4 @@
-import { LinkedRefusal } from "../retrieval/linked/refusal.js";
+import { LinkedRefusal } from "../authoring/index.js";
 
 const order = [
   "togaf-pack-invalid", "togaf-shape-invalid", "togaf-identity-invalid", "togaf-evidence-invalid",

@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Pin } from "../ontology-guardian/types.js";
-import { PROFILE_BUNDLE_SCHEMA_0_1_0 } from "../profile-bundle.js";
-import { scanJsonDuplicateKeys } from "../status-confidence/vocabulary-parse.js";
+import {
+  PROFILE_BUNDLE_SCHEMA_0_1_0,
+  scanJsonDuplicateKeys,
+  type Pin,
+} from "../authoring/index.js";
 
 export const TOGAF_REF = "togaf@0.1.0";
 const members = ["profile.yaml", "semantics.json", "archimate.json", "discovery.json", "README.md"];

@@ -1,4 +1,4 @@
-import type { GraphNode } from "../types.js";
+import type { GraphNode } from "../authoring/index.js";
 import type { ReviewedLink } from "./evidence.js";
 import { continuum, type StudioAccess } from "./offers.js";
 import type { ReviewHeader } from "./review.js";

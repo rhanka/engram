@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { expandMatrixTuples, matrixAllows, type MatrixTuple } from "../ontology-guardian/diagram-matrix-data.js";
-import { ARCHIMATE_V2 } from "../ontology-guardian/diagram-profiles.js";
+import { archimateMatrixAllows } from "../authoring/index.js";
 import { sparxAllows, sparxElement, type ArchimatePolicy } from "./carriers.js";
 import { diagnose, issue } from "./diagnostics.js";
 
@@ -33,12 +32,6 @@ const mappings = {
   addresses: ["WorkPackage", "Gap", "association"],
 } as const;
 
-const core = expandMatrixTuples();
-type Constraint = { kind: string; matrixId: string; tuples: MatrixTuple[] };
-const constraints = ARCHIMATE_V2.declaration.constraints as unknown as Constraint[];
-const matrices = new Map(constraints.map(c => [c.kind + "/" + c.matrixId, c.tuples]));
-const governed = matrices.get("relationship-matrix/archimate-3.2")!;
-
 function permits(target: Target, fact: Fact, from: Carrier, to: Carrier) {
   const { predicate, claim, original } = fact;
   if (typeof predicate !== "string" || !Object.hasOwn(mappings, predicate)) return false;
@@ -50,7 +43,7 @@ function permits(target: Target, fact: Fact, from: Carrier, to: Carrier) {
   const directed = type === "association" ? claim.directed : true;
   if (!isDeepStrictEqual(claim, { type, ends, directed })) return false;
   if (type === "association" && !isDeepStrictEqual(original, { predicate, roles: [left, right], edge: claim })) return false;
-  return matrixAllows(core, type, a.type, b.type) && matrixAllows(governed, type, a.type, b.type)
+  return archimateMatrixAllows(type, a.type, b.type, true)
     && (target === "core" || sparxAllows(type, a.type, b.type));
 }
 
