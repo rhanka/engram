@@ -17,11 +17,13 @@
     "url": "https://github.com/rhanka/engram/issues"
   },
   "exports": {
-    "./registry/manifest-json": "./registry/entries.v1.json"
+    "./registry/manifest-json": "./registry/entries.v1.json",
+    "./registry/catalogue": "./registry/catalogue.v1.json"
   },
   "files": [
     "dist",
-    "registry/entries.v1.json"
+    "registry/entries.v1.json",
+    "registry/catalogue.v1.json"
   ],
   "engines": {
     "node": ">=20"

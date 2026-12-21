@@ -1,0 +1,28 @@
+{
+  "format": "sentropic.ontology-provenance/v1",
+  "ontologyId": "sentropic.engram.reference-standard",
+  "ontologyVersion": "1.0.0",
+  "rawProfileVersion": "1",
+  "author": "Sentropic / Engram Contributors",
+  "attester": "<attester>",
+  "attestedAt": "<yyyy-mm-dd>",
+  "lineage": "engram",
+  "licence": "MIT",
+  "sourceBasis": "free-regime/engram-authored",
+  "licensedStandardContent": "none",
+  "cleanRoomAttestation": {
+    "noVerbatimStandardDefinitions": true,
+    "noLicensedCodeLists": true,
+    "noLicensedMessageSchemas": true,
+    "emptyMetamodelOrCleanRoomDomain": true
+  },
+  "codeAudit": {
+    "auditedPaths": ["src/refstd"],
+    "moduleCount": 91,
+    "auditor": "<auditor>",
+    "auditedAt": "<yyyy-mm-dd>",
+    "finding": "clean-room-structural-evaluators-only"
+  },
+  "publicRegimeReferences": [],
+  "heuristicExceptions": []
+}

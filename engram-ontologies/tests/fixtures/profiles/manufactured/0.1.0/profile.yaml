@@ -1,0 +1,199 @@
+id: manufactured
+version: "0.1.0"
+default_language: en
+
+data_model:
+  format: engram.data-model/0.1.0
+  enums:
+    itemKind: {kind: enum, values: [part, assembly, material, consumable, tool]}
+    makeOrBuy: {kind: enum, values: [make, buy, make-or-buy, unknown]}
+    bomSelection: {kind: enum, values: [required, optional, one-of]}
+    lineScope: {kind: enum, values: [design, manufacturing-only]}
+    featureKind: {kind: enum, values: [form, function]}
+    joinMode: {kind: enum, values: [screw, stud-interlock, snap-fit, press-fit, magnet, adhesive, solder, plug, axle, other]}
+    mobility: {kind: enum, values: [fixed, revolute, prismatic, free]}
+    valueKind: {kind: enum, values: [quantity, text, enum, money]}
+    rollupRule: {kind: enum, values: [sum, max, min, custom, none]}
+    rollupBasis: {kind: enum, values: [installed, procured, per-item, none]}
+    charBasis: {kind: enum, values: [designed, supplier-declared]}
+    valueStatus: {kind: enum, values: [known, unverified, unknown, N-A]}
+    criticality: {kind: enum, values: [critical, major, minor, informative]}
+    verificationMethod: {kind: enum, values: [control-plan, calculation, incoming-inspection, none]}
+    workCentreKind: {kind: enum, values: [enterprise, site, area, work-center, production-line, process-cell, work-unit, work-cell, other]}
+    operationKind: {kind: enum, values: [install, remove, inspect, adjust, test, other]}
+    occurrenceRole: {kind: enum, values: [install, remove, inspect]}
+    interfaceEffect: {kind: enum, values: [make, break, check]}
+    annotationKind: {kind: enum, values: [note, warning, caution, callout]}
+    quantityBasis: {kind: enum, values: [installed, procured]}
+    offerPolicy: {kind: enum, values: [preferred, lowest-unit-price, envelope]}
+    repDim: {kind: enum, values: [2d, 3d]}
+    repRole: {kind: enum, values: [geometry, drawing, exploded, thumbnail]}
+
+citation_policy: {minimum_granularity: file, require_source_file: true}
+evidence_policy: {require_evidence_refs: true, min_refs: 1}
+hardening: {statuses: [candidate, validated, reference, rejected, superseded], default_status: candidate}
+
+node_types:
+  Item:
+    key: [id]
+    unique: [[partNumber, revision]]
+    attributes:
+      - &id {name: id, type: {kind: string, minLength: 1}, nullable: false}
+      - &label {name: label, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: partNumber, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: revision, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: itemKind, type: {enumRef: itemKind}, nullable: false}
+      - {name: makeOrBuy, type: {enumRef: makeOrBuy}, nullable: false}
+  BomLine:
+    key: [id]
+    unique: [[parentItemId, findNumber]]
+    attributes:
+      - *id
+      - {name: parentItemId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: componentItemId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: findNumber, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: quantity, type: {kind: decimal, precision: 38, scale: 10}, nullable: false}
+      - {name: unit, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: procuredQuantity, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: selection, type: {enumRef: bomSelection}, nullable: false}
+      - {name: alternativeGroup, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: isDefaultChoice, type: {kind: boolean}, nullable: false}
+      - {name: lineScope, type: {enumRef: lineScope}, nullable: false}
+      - {name: effectiveFrom, type: {kind: date}, nullable: true}
+      - {name: effectiveTo, type: {kind: date}, nullable: true}
+    references: [{fields: [parentItemId], relation: lineOf, targetFields: [id]}, {fields: [componentItemId], relation: component, targetFields: [id]}]
+  Occurrence:
+    key: [id]
+    unique: [[bomLineId, index]]
+    attributes: [*id, {name: bomLineId, type: {kind: string, minLength: 1}, nullable: false}, {name: index, type: {kind: int}, nullable: false}, *label, {name: placement, type: {kind: json}, nullable: true}]
+    references: [{fields: [bomLineId], relation: occurrenceOf, targetFields: [id]}]
+  Feature:
+    key: [id]
+    unique: [[itemId, code]]
+    attributes: [*id, {name: itemId, type: {kind: string, minLength: 1}, nullable: false}, {name: code, type: {kind: string, minLength: 1}, nullable: false}, {name: featureKind, type: {enumRef: featureKind}, nullable: false}, {name: featureClass, type: {kind: string, minLength: 1}, nullable: false}, *label]
+    references: [{fields: [itemId], relation: featureOf, targetFields: [id]}]
+  Configuration:
+    key: [id]
+    unique: [[rootItemId, label]]
+    attributes: [*id, {name: rootItemId, type: {kind: string, minLength: 1}, nullable: false}, *label, {name: description, type: {kind: text}, nullable: true}]
+    references: [{fields: [rootItemId], relation: configOf, targetFields: [id]}]
+  Interface:
+    key: [id]
+    attributes:
+      - *id
+      - &asmItem {name: assemblyItemId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: aOccurrenceId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: bOccurrenceId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: aFeatureId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: bFeatureId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: joinMode, type: {enumRef: joinMode}, nullable: false}
+      - {name: mobility, type: {enumRef: mobility}, nullable: false}
+      - {name: fastenerLineId, type: {kind: string, minLength: 1}, nullable: true}
+    references: [{fields: [assemblyItemId], relation: interfaceOf, targetFields: [id]}, {fields: [aOccurrenceId], relation: joinsA, targetFields: [id]}, {fields: [bOccurrenceId], relation: joinsB, targetFields: [id]}, {fields: [aFeatureId], relation: viaA, targetFields: [id]}, {fields: [bFeatureId], relation: viaB, targetFields: [id]}, {fields: [fastenerLineId], relation: fastenedBy, targetFields: [id]}]
+  CharacteristicDef:
+    key: [id]
+    attributes: [*id, *label, {name: valueKind, type: {enumRef: valueKind}, nullable: false}, {name: dimension, type: {kind: string, minLength: 1}, nullable: true}, {name: canonicalUnit, type: {kind: string, minLength: 1}, nullable: true}, {name: rollupRule, type: {enumRef: rollupRule}, nullable: false}, {name: rollupBasis, type: {enumRef: rollupBasis}, nullable: false}, {name: customRuleId, type: {kind: string, minLength: 1}, nullable: true}]
+  Requirement:
+    key: [id]
+    attributes:
+      - *id
+      - &defId {name: defId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: nominal, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: lowerLimit, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: upperLimit, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - &optUnit {name: unit, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: criticality, type: {enumRef: criticality}, nullable: false}
+      - {name: verificationMethod, type: {enumRef: verificationMethod}, nullable: false}
+      - {name: authority, type: {kind: string, minLength: 1}, nullable: false}
+      - &srcRef {name: sourceRef, type: {kind: string, minLength: 1}, nullable: false}
+      - &optItem {name: itemId, type: {kind: string, minLength: 1}, nullable: true}
+      - &optBom {name: bomLineId, type: {kind: string, minLength: 1}, nullable: true}
+      - &optOcc {name: occurrenceId, type: {kind: string, minLength: 1}, nullable: true}
+      - &optFeat {name: featureId, type: {kind: string, minLength: 1}, nullable: true}
+      - &optIface {name: interfaceId, type: {kind: string, minLength: 1}, nullable: true}
+      - &optOp {name: operationId, type: {kind: string, minLength: 1}, nullable: true}
+    references: [{fields: [defId], relation: quantifies, targetFields: [id]}, {fields: [itemId], relation: requirementAboutItem, targetFields: [id]}, {fields: [bomLineId], relation: requirementAboutBomLine, targetFields: [id]}, {fields: [occurrenceId], relation: requirementAboutOccurrence, targetFields: [id]}, {fields: [featureId], relation: requirementAboutFeature, targetFields: [id]}, {fields: [interfaceId], relation: requirementAboutInterface, targetFields: [id]}, {fields: [operationId], relation: requirementAboutOperation, targetFields: [id]}]
+  AssemblyPlan:
+    key: [id]
+    unique: [[assemblyItemId, label]]
+    attributes: [*id, *asmItem, &optCfg {name: configurationId, type: {kind: string, minLength: 1}, nullable: true}, *label]
+    references: [{fields: [assemblyItemId], relation: planOf, targetFields: [id]}, {fields: [configurationId], relation: planFor, targetFields: [id]}]
+  Operation:
+    key: [id]
+    unique: [[planId, sequence]]
+    attributes: [*id, {name: planId, type: {kind: string, minLength: 1}, nullable: false}, {name: sequence, type: {kind: int}, nullable: false}, {name: operationKind, type: {enumRef: operationKind}, nullable: false}, *label, {name: instruction, type: {kind: text}, nullable: false}, {name: durationMinutes, type: {kind: decimal, precision: 18, scale: 4}, nullable: true}, {name: operators, type: {kind: int}, nullable: false}, {name: skill, type: {kind: string, minLength: 1}, nullable: true}, {name: workCentreId, type: {kind: string, minLength: 1}, nullable: true}, {name: yieldsItemId, type: {kind: string, minLength: 1}, nullable: true}]
+    references: [{fields: [planId], relation: stepOf, targetFields: [id]}, {fields: [workCentreId], relation: atWorkCentre, targetFields: [id]}, {fields: [yieldsItemId], relation: yields, targetFields: [id]}]
+  WorkCentre:
+    key: [id]
+    attributes: [*id, *label, {name: kind, type: {enumRef: workCentreKind}, nullable: false}, {name: parentWorkCentreId, type: {kind: string, minLength: 1}, nullable: true}]
+    references: [{fields: [parentWorkCentreId], relation: parentWorkCentre, targetFields: [id]}]
+  Annotation:
+    key: [id]
+    attributes: [*id, {name: kind, type: {enumRef: annotationKind}, nullable: false}, {name: text, type: {kind: text}, nullable: false}, *optOp, *optOcc, *optItem, *optFeat]
+    references: [{fields: [operationId], relation: annotatesOperation, targetFields: [id]}, {fields: [occurrenceId], relation: annotatesOccurrence, targetFields: [id]}, {fields: [itemId], relation: annotatesItem, targetFields: [id]}, {fields: [featureId], relation: annotatesFeature, targetFields: [id]}]
+  Characteristic:
+    key: [id]
+    attributes: [*id, *defId, {name: basis, type: {enumRef: charBasis}, nullable: false}, *optItem, *optBom, *optOcc, *optFeat, *optIface, *optOp, {name: value, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}, {name: valueMax, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}, *optUnit, {name: valueText, type: {kind: text}, nullable: true}, {name: status, type: {enumRef: valueStatus}, nullable: false}, {name: asOfDate, type: {kind: date}, nullable: true}]
+    references: [{fields: [defId], relation: defines, targetFields: [id]}, {fields: [itemId], relation: aboutItem, targetFields: [id]}, {fields: [bomLineId], relation: aboutBomLine, targetFields: [id]}, {fields: [occurrenceId], relation: aboutOccurrence, targetFields: [id]}, {fields: [featureId], relation: aboutFeature, targetFields: [id]}, {fields: [interfaceId], relation: aboutInterface, targetFields: [id]}, {fields: [operationId], relation: aboutOperation, targetFields: [id]}]
+  Offer:
+    key: [id]
+    unique: [[itemId, supplier, packQuantity, asOfDate]]
+    attributes: [*id, {name: itemId, type: {kind: string, minLength: 1}, nullable: false}, {name: supplier, type: {kind: string, minLength: 1}, nullable: false}, {name: price, type: {kind: decimal, precision: 18, scale: 4}, nullable: true}, {name: priceMax, type: {kind: decimal, precision: 18, scale: 4}, nullable: true}, &currency {name: currency, type: {kind: string, minLength: 1}, nullable: false}, {name: packQuantity, type: {kind: decimal, precision: 38, scale: 10}, nullable: false}, &asOf {name: asOfDate, type: {kind: date}, nullable: false}, *srcRef, {name: status, type: {enumRef: valueStatus}, nullable: false}, {name: isPreferred, type: {kind: boolean}, nullable: false}]
+    references: [{fields: [itemId], relation: offerFor, targetFields: [id]}]
+  CostBasis:
+    key: [id]
+    attributes: [*id, *optCfg, *currency, *asOf, {name: laborRatePerHour, type: {kind: decimal, precision: 18, scale: 4}, nullable: true}, {name: quantityBasis, type: {enumRef: quantityBasis}, nullable: false}, {name: offerPolicy, type: {enumRef: offerPolicy}, nullable: false}, {name: fxSourceRef, type: {kind: string, minLength: 1}, nullable: true}, {name: fxRatesJson, type: {kind: json}, nullable: true}]
+    references: [{fields: [configurationId], relation: costFor, targetFields: [id]}]
+  Representation:
+    key: [id]
+    attributes: [*id, {name: dim, type: {enumRef: repDim}, nullable: false}, {name: role, type: {enumRef: repRole}, nullable: false}, {name: mediaType, type: {kind: string, minLength: 1}, nullable: false}, *srcRef, {name: sha256, type: {kind: string, minLength: 1}, nullable: false}, {name: lengthUnit, type: {kind: string, minLength: 1}, nullable: true}, {name: cadSourceRef, type: {kind: string, minLength: 1}, nullable: true}, *optItem, *optOcc, *optOp]
+    references: [{fields: [itemId], relation: representsItem, targetFields: [id]}, {fields: [occurrenceId], relation: representsOccurrence, targetFields: [id]}, {fields: [operationId], relation: representsOperation, targetFields: [id]}]
+
+relation_types:
+  lineOf: {source: BomLine, target: Item, cardinality: &req {out: {min: 1, max: 1}, in: {min: 0, max: many}}}
+  component: {source: BomLine, target: Item, cardinality: *req}
+  occurrenceOf: {source: Occurrence, target: BomLine, cardinality: *req}
+  featureOf: {source: Feature, target: Item, cardinality: *req}
+  configOf: {source: Configuration, target: Item, cardinality: *req}
+  interfaceOf: {source: Interface, target: Item, cardinality: *req}
+  joinsA: {source: Interface, target: Occurrence, cardinality: *req}
+  joinsB: {source: Interface, target: Occurrence, cardinality: *req}
+  viaA: {source: Interface, target: Feature, cardinality: &opt {out: {min: 0, max: 1}, in: {min: 0, max: many}}}
+  viaB: {source: Interface, target: Feature, cardinality: *opt}
+  fastenedBy: {source: Interface, target: BomLine, cardinality: *opt}
+  quantifies: {source: Requirement, target: CharacteristicDef, cardinality: *req}
+  requirementAboutItem: {source: Requirement, target: Item, cardinality: *opt}
+  requirementAboutBomLine: {source: Requirement, target: BomLine, cardinality: *opt}
+  requirementAboutOccurrence: {source: Requirement, target: Occurrence, cardinality: *opt}
+  requirementAboutFeature: {source: Requirement, target: Feature, cardinality: *opt}
+  requirementAboutInterface: {source: Requirement, target: Interface, cardinality: *opt}
+  requirementAboutOperation: {source: Requirement, target: Operation, cardinality: *opt}
+  planOf: {source: AssemblyPlan, target: Item, cardinality: *req}
+  planFor: {source: AssemblyPlan, target: Configuration, cardinality: *opt}
+  stepOf: {source: Operation, target: AssemblyPlan, cardinality: *req}
+  atWorkCentre: {source: Operation, target: WorkCentre, cardinality: *opt}
+  yields: {source: Operation, target: Item, cardinality: *opt}
+  parentWorkCentre: {source: WorkCentre, target: WorkCentre, cardinality: *opt}
+  annotatesOperation: {source: Annotation, target: Operation, cardinality: *opt}
+  annotatesOccurrence: {source: Annotation, target: Occurrence, cardinality: *opt}
+  annotatesItem: {source: Annotation, target: Item, cardinality: *opt}
+  annotatesFeature: {source: Annotation, target: Feature, cardinality: *opt}
+  defines: {source: Characteristic, target: CharacteristicDef, cardinality: *req}
+  aboutItem: {source: Characteristic, target: Item, cardinality: *opt}
+  aboutBomLine: {source: Characteristic, target: BomLine, cardinality: *opt}
+  aboutOccurrence: {source: Characteristic, target: Occurrence, cardinality: *opt}
+  aboutFeature: {source: Characteristic, target: Feature, cardinality: *opt}
+  aboutInterface: {source: Characteristic, target: Interface, cardinality: *opt}
+  aboutOperation: {source: Characteristic, target: Operation, cardinality: *opt}
+  offerFor: {source: Offer, target: Item, cardinality: *req}
+  costFor: {source: CostBasis, target: Configuration, cardinality: *opt}
+  representsItem: {source: Representation, target: Item, cardinality: *opt}
+  representsOccurrence: {source: Representation, target: Occurrence, cardinality: *opt}
+  representsOperation: {source: Representation, target: Operation, cardinality: *opt}
+  selects: {source: Configuration, target: BomLine, cardinality: &m2m {out: {min: 0, max: many}, in: {min: 0, max: many}}, key: &pair [src, dst], attributes: &epf [{name: src, type: {kind: string, minLength: 1}, nullable: false}, {name: dst, type: {kind: string, minLength: 1}, nullable: false}], endpoints: &ends {source: {fields: [src], targetFields: [id]}, target: {fields: [dst], targetFields: [id]}}}
+  precedes: {source: Operation, target: Operation, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  actsOn: {source: Operation, target: Occurrence, cardinality: *m2m, key: *pair, attributes: [{name: src, type: {kind: string, minLength: 1}, nullable: false}, {name: dst, type: {kind: string, minLength: 1}, nullable: false}, {name: role, type: {enumRef: occurrenceRole}, nullable: false}], endpoints: *ends}
+  consumes: {source: Operation, target: BomLine, cardinality: *m2m, key: *pair, attributes: [{name: src, type: {kind: string, minLength: 1}, nullable: false}, {name: dst, type: {kind: string, minLength: 1}, nullable: false}, {name: quantity, type: {kind: decimal, precision: 38, scale: 10}, nullable: false}], endpoints: *ends}
+  actsOnInterface: {source: Operation, target: Interface, cardinality: *m2m, key: *pair, attributes: [{name: src, type: {kind: string, minLength: 1}, nullable: false}, {name: dst, type: {kind: string, minLength: 1}, nullable: false}, {name: effect, type: {enumRef: interfaceEffect}, nullable: false}], endpoints: *ends}
+  usesTool: {source: Operation, target: Item, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  verifies: {source: Operation, target: Requirement, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
