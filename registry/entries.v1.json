@@ -11,7 +11,7 @@
       "entryVersion": "1.0.0",
       "publisher": {
         "packageName": "@sentropic/engram",
-        "packageVersion": "0.35.0"
+        "packageVersion": "0.36.0"
       },
       "compatibility": {
         "entryContract": "1.1.4",
@@ -310,7 +310,7 @@
       "entryVersion": "1.0.0",
       "publisher": {
         "packageName": "@sentropic/engram",
-        "packageVersion": "0.35.0"
+        "packageVersion": "0.36.0"
       },
       "compatibility": {
         "entryContract": "1.1.4",
@@ -479,7 +479,7 @@
       "entryVersion": "0.1.0",
       "publisher": {
         "packageName": "@sentropic/engram",
-        "packageVersion": "0.35.0"
+        "packageVersion": "0.36.0"
       },
       "compatibility": {
         "entryContract": "1.1.4",
@@ -599,7 +599,7 @@
       "entryVersion": "0.1.0",
       "publisher": {
         "packageName": "@sentropic/engram",
-        "packageVersion": "0.35.0"
+        "packageVersion": "0.36.0"
       },
       "compatibility": {
         "entryContract": "1.1.4",
