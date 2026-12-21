@@ -1,7 +1,7 @@
 # Third-Party Lineage Registration Specification (`SPEC_ENGRAM_THIRD_PARTY_LINEAGE_REGISTRATION`)
 
 - **Document ID:** `engram.spec.third-party-lineage-registration/v1`
-- **Status:** Draft specification — awaiting owner decisions (`OD-1`–`OD-4`, §11) before implementation.
+- **Status:** Owner decisions recorded 2026-12-21 (§11.0). Ready for implementation lots `TP-0` onward.
 - **Repository:** `@sentropic/engram` `0.35.0` (`package.json:2-3`), branch `design/third-party-lineage-registration`, commit `89ce5db51a606326377f12c81afa50f2ed0f8b75` (public).
 - **Companions:** `spec/SPEC_ENGRAM_METAMODEL_AND_LINEAGE_REGISTRY.md` (Spec 0); `spec/SPEC_ONTOLOGY_GUARDIAN_G0_CONTRACTS.md` (G0).
 - **Constraints:** Node.js / TypeScript / Vitest only; zero Python; every new production file `<= 150` counted lines, and modifications to already-oversized files limited to stated net-neutral/negative deltas (§12). No secrets, no local user home paths, no customer/insurer/aircraft names. Unverified claims are marked **`unverified`**.
@@ -540,6 +540,21 @@ Additional residuals: truncated 32-hex node IDs (`uiNodeId`, `src/node-id.ts:28-
 ---
 
 ## 11. Owner Decision Questions
+
+### 11.0 Owner decisions (2026-12-21)
+
+The owner answered through native questions after reading the decision dossier. Every answer chose the recommended option.
+
+| Question | Owner answer (verbatim) | Effect on this specification |
+| --- | --- | --- |
+| `OD-1` namespace | « Préfixe « ext. » + éditeur (Recommandé) » | Option A is normative: `ext.<publisher>.<domain>`. |
+| `OD-2` charter | « Fichier relu dans le dépôt engram (Recommandé) » | Option A for v1: Git-reviewed static charter, behind `PublisherCharterStorePort`. |
+| `OD-3` cardinality | « Format engram, partenaires convertissent (Recommandé) » | Option A: `{ in, out }` unchanged; partners map their notation. |
+| `OD-4` storage | « Copie exacte publics, référence privés (Recommandé) » | Option A: verbatim bytes for public profiles, reference-only allowed for `private:<tenant>`. |
+| Private partners (dossier question 5) | « Charte hors dépôt, config privée (Recommandé) » | A private charter is never committed to the public repository; it is read from the installation private configuration through the same port. |
+| Design-system diagram-representation ontology | « Ontologie partenaire du DS (Recommandé) » | It is a third-party lineage published by the design system (`ext.sentropic-ds.<domain>`), validated by engram and referenced by the ontology catalogue; it is not part of the engram catalogue package. |
+
+Item `U7` (§12) is resolved by this table.
 
 ### `OD-1` — Third-Party Lineage Namespace Format
 - **Options:** **(A)** Mandatory `ext.<publisher>.<domain>` prefix (e.g., `ext.sentropic-ds.ui`) — collision-proof forever, matches G0 `EXT`; `ui@1` updates `lineage` on its `engram.metamodel/v1` migration. **(B)** Unprefixed `<publisher>` with blocklist (e.g., `sentropic-ds`) — matches draft, ongoing collision/denylist burden. **(C)** Reverse-DNS (`ca.sent-tech.ui`) — longer keys, coupled to DNS ownership, diverges from `EXT`.
