@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
-import { deepFreeze, normalizeOntologyProfile, parseOntologyProfile, validateOntologyProfile } from "../ontology-profile.js";
-import { bundleProfileCanonical, PROFILE_BUNDLE_SCHEMA_0_1_0, verifyProfileBundle } from "../profile-bundle.js";
+import {
+  PROFILE_BUNDLE_SCHEMA_0_1_0,
+  bundleProfileCanonical,
+  deepFreeze,
+  normalizeOntologyProfile,
+  parseOntologyProfile,
+  validateOntologyProfile,
+  verifyProfileBundle,
+} from "../authoring/index.js";
 import { readTogafAssets, type TogafAssets } from "./assets.js";
 import { verifyArchimate } from "./carriers.js";
 import { issue, TogafRefusal } from "./diagnostics.js";

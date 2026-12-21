@@ -1,4 +1,4 @@
-import { canonDecimal, compareDecimal } from "../refstd/datatype-builtins.js";
+import { canonDecimal, compareDecimal } from "../authoring/index.js";
 import { splitUnsignedDecimal } from "./structure-checks.js";
 
 /** Normalized exact rational (den > 0n, gcd(|num|, den) = 1n, zero is 0n/1n). */
@@ -84,7 +84,7 @@ export function parseDecimal(value: string): Rational | null {
   return rational((neg ? -1n : 1n) * BigInt(intPart + fracPart), 10n ** BigInt(fracPart.length));
 }
 
-/** Compare two strict canonical decimal strings via refstd's canonDecimal + compareDecimal. */
+/** Compare two strict canonical decimal strings via core's canonDecimal + compareDecimal. */
 export function compareDecimalStrings(a: string, b: string): -1 | 0 | 1 | null {
   const valid = (s: string) => splitUnsignedDecimal(s.startsWith("-") ? s.slice(1) : s) !== null;
   if (!valid(a) || !valid(b)) return null;

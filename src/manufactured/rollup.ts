@@ -1,4 +1,4 @@
-import { deepFreeze } from "../ontology-profile.js";
+import { deepFreeze } from "../authoring/index.js";
 import {
   charTupleKey, checkCharacteristic, checkCharacteristicDefs, resolveSubject,
   type CharacteristicRow,

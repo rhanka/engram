@@ -1,0 +1,204 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, posix, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const SURFACE_PATH = "src/authoring/index.ts";
+const SURFACE_SUBPATH = "./authoring";
+const SURFACE_PACKAGE_SPECIFIER = "@sentropic/engram/authoring";
+const DOMAIN_DIRS = ["src/togaf", "src/manufactured"] as const;
+const ALLOWED_SURFACE_TARGETS = new Set([
+  "src/authoring/index",
+  "src/authoring/index.js",
+  "src/authoring/index.ts",
+]);
+
+// Frozen, sorted runtime export surface of `@sentropic/engram/authoring`.
+// Derived strictly from the imports actually used by `src/togaf/**` and `src/manufactured/**`.
+// Note: may be re-homed under `./schema` after the schema-library decision.
+const EXPECTED_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
+  "CANONICAL",
+  "GRAPH_FORMAT_VERSION",
+  "LinkedRefusal",
+  "PROFILE_BUNDLE_SCHEMA_0_1_0",
+  "VOCAB_FORMAT",
+  "archimateMatrixAllows",
+  "assertionIdentityOf",
+  "buildProfileVersionIndex",
+  "bundleProfileCanonical",
+  "canonDecimal",
+  "checkAdmission",
+  "checkProfilePayloadCoherence",
+  "compareDecimal",
+  "computeConfidence",
+  "deepFreeze",
+  "edgeKey",
+  "getArchimateAuthority",
+  "isDigest",
+  "isRecord",
+  "normalizeOntologyProfile",
+  "parseAnnotation",
+  "parseFormatVersion",
+  "parseOntologyProfile",
+  "pinsDigestOf",
+  "projectProfileAdmissionEntry",
+  "resolveAnnotations",
+  "scanJsonDuplicateKeys",
+  "subjectKeyOf",
+  "upsertRelationEdge",
+  "validateOntologyProfile",
+  "validateProfileExtraction",
+  "verifyProfileBundle",
+]);
+
+// Frozen, sorted type export surface of `@sentropic/engram/authoring`.
+const EXPECTED_TYPE_EXPORTS: readonly string[] = Object.freeze([
+  "EvidenceObservation",
+  "Extraction",
+  "FormulaDoc",
+  "FormulaPin",
+  "GraphEdge",
+  "GraphNode",
+  "NormalizedOntologyProfile",
+  "OntologyPayload",
+  "Pin",
+  "ProfileVersionIndex",
+  "ProfileVersionPin",
+  "ProfileVersionRegistration",
+  "RegistryEnvelope",
+  "Result",
+]);
+
+function extractSpecifiers(content: string, fileName = "scan.ts"): string[] {
+  const source = ts.createSourceFile(fileName, content, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TS);
+  const specifiers: string[] = [];
+  const push = (expr: ts.Expression | undefined): void => {
+    if (expr !== undefined && ts.isStringLiteralLike(expr)) specifiers.push(expr.text);
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteralLike(node.moduleSpecifier)) {
+      specifiers.push(node.moduleSpecifier.text);
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) {
+      specifiers.push(node.moduleSpecifier.text);
+    } else if (ts.isCallExpression(node)) {
+      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) push(node.arguments[0]);
+      else if (ts.isIdentifier(node.expression) && node.expression.text === "require") push(node.arguments[0]);
+    } else if (ts.isImportTypeNode(node)) {
+      const arg = node.argument;
+      if (ts.isLiteralTypeNode(arg) && ts.isStringLiteralLike(arg.literal)) specifiers.push(arg.literal.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return [...new Set(specifiers)];
+}
+
+function extractExportedTypeNames(content: string): string[] {
+  const source = ts.createSourceFile(SURFACE_PATH, content, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TS);
+  const names: string[] = [];
+  for (const stmt of source.statements) {
+    if (!ts.isExportDeclaration(stmt) || !stmt.exportClause || !ts.isNamedExports(stmt.exportClause)) continue;
+    for (const element of stmt.exportClause.elements) {
+      if (stmt.isTypeOnly || element.isTypeOnly) names.push(element.name.text);
+    }
+  }
+  return [...new Set(names)].sort();
+}
+
+function walkTsFiles(absDir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(absDir).sort()) {
+    const full = join(absDir, name);
+    if (statSync(full).isDirectory()) out.push(...walkTsFiles(full));
+    else if (name.endsWith(".ts")) out.push(full);
+  }
+  return out;
+}
+
+function findDisallowedCoreImport(relFile: string, domainDir: string, specifier: string): string | null {
+  if (specifier.startsWith(".")) {
+    const resolved = posix.normalize(posix.join(posix.dirname(relFile), specifier));
+    if (resolved.startsWith(`${domainDir}/`)) return null;
+    if (ALLOWED_SURFACE_TARGETS.has(resolved)) return null;
+    return `${relFile}: ${specifier} (-> ${resolved})`;
+  }
+  if (specifier === "@sentropic/engram" || specifier.startsWith("@sentropic/engram/")) {
+    return specifier === SURFACE_PACKAGE_SPECIFIER ? null : `${relFile}: ${specifier}`;
+  }
+  return null;
+}
+
+describe("core authoring surface (./authoring)", () => {
+  it("keeps the frozen export lists strictly sorted", () => {
+    expect([...EXPECTED_RUNTIME_EXPORTS].sort()).toEqual(EXPECTED_RUNTIME_EXPORTS);
+    expect([...EXPECTED_TYPE_EXPORTS].sort()).toEqual(EXPECTED_TYPE_EXPORTS);
+  });
+
+  it("declares the ./authoring subpath in package.json and registers it in both tsup entry maps", () => {
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+      exports?: Record<string, unknown>;
+      files?: string[];
+    };
+    expect(pkg.exports?.[SURFACE_SUBPATH]).toEqual({
+      types: "./dist/authoring.d.ts",
+      import: "./dist/authoring.js",
+    });
+    expect(pkg.files).toContain("dist");
+    const tsup = readFileSync(join(root, "tsup.config.ts"), "utf8");
+    const entry = 'authoring: "src/authoring/index.ts"';
+    expect(tsup.includes(entry)).toBe(true);
+  });
+
+  it("exposes exactly the frozen runtime and type export lists from src/authoring/index.ts", async () => {
+    const barrel = (await import("../src/authoring/index.js")) as Record<string, unknown>;
+    expect(Object.keys(barrel).sort()).toEqual([...EXPECTED_RUNTIME_EXPORTS]);
+    const source = readFileSync(join(root, SURFACE_PATH), "utf8");
+    expect(extractExportedTypeNames(source)).toEqual([...EXPECTED_TYPE_EXPORTS]);
+  });
+
+  it("detects every import form in the static scanner self-test", () => {
+    const sample = [
+      'import "../ontology-profile.js";',
+      'import type { Pin } from "../ontology-guardian/types.js";',
+      'export { x } from "../profile-bundle.js";',
+      'const a = require("../refstd/datatype-builtins.js");',
+      'const b = import("../authoring/archimate-authority.js");',
+      'type C = import("@sentropic/engram/profile-bundle").ProfileBundleV1;',
+      'import { ok } from "../authoring/index.js";',
+      'import { ok2 } from "@sentropic/engram/authoring";',
+      'import { local } from "./local.js";',
+      'import { z } from "zod";',
+      "void [a, b, ok, ok2, local, z];",
+    ].join("\n");
+    const violations = extractSpecifiers(sample)
+      .map((spec) => findDisallowedCoreImport("src/togaf/sample.ts", "src/togaf", spec))
+      .filter((v): v is string => v !== null);
+    expect(violations).toEqual([
+      "src/togaf/sample.ts: ../ontology-profile.js (-> src/ontology-profile.js)",
+      "src/togaf/sample.ts: ../ontology-guardian/types.js (-> src/ontology-guardian/types.js)",
+      "src/togaf/sample.ts: ../profile-bundle.js (-> src/profile-bundle.js)",
+      "src/togaf/sample.ts: ../refstd/datatype-builtins.js (-> src/refstd/datatype-builtins.js)",
+      "src/togaf/sample.ts: ../authoring/archimate-authority.js (-> src/authoring/archimate-authority.js)",
+      "src/togaf/sample.ts: @sentropic/engram/profile-bundle",
+    ]);
+  });
+
+  it("routes every import from src/togaf/** and src/manufactured/** into core only through src/authoring/index.ts", () => {
+    const violations: string[] = [];
+    for (const domainDir of DOMAIN_DIRS) {
+      const files = walkTsFiles(join(root, domainDir));
+      expect(files.length).toBeGreaterThan(0);
+      for (const fullPath of files) {
+        const relFile = fullPath.slice(root.length + 1).replaceAll("\\", "/");
+        const content = readFileSync(fullPath, "utf8");
+        for (const specifier of extractSpecifiers(content, relFile)) {
+          const violation = findDisallowedCoreImport(relFile, domainDir, specifier);
+          if (violation !== null) violations.push(violation);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+});
