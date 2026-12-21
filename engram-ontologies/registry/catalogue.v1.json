@@ -1,0 +1,10 @@
+{
+  "format": "sentropic.ontology-catalogue/v1",
+  "catalogueVersion": "0.0.0",
+  "packageName": "@sentropic/engram-ontologies",
+  "licence": "MIT",
+  "corePeerRange": ">=0.37.0 <0.39.0",
+  "registryManifestPath": "registry/entries.v1.json",
+  "registryManifestSha256": "7b929ba5ef211197865cf5f0113ca1a01f45dc631b0b99a64f4067089c81526d",
+  "ontologies": []
+}
