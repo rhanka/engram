@@ -1,6 +1,6 @@
 // Closed types and contracts for reference-standard@1 gap output (lot R6).
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
-import type { Pin } from "../ontology-guardian/types.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
+import type { Pin } from "../authoring/index.js";
 import type { ReferenceReceipt, RefstdCheckInput } from "./check.js";
 import type { Multiplicity } from "./row-types.js";
 

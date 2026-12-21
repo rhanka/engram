@@ -1,4 +1,4 @@
-import type { XmlElement } from "../diagram-pivot/xml-read.js";
+import type { XmlElement } from "../authoring/xml.js";
 import type { ContentModel } from "./grammar.js";
 import { expandedName, INSTANCE, NIL, SCHEMA, splitName, XMLNS } from "./codec-names.js";
 import { callbackValue, reject, type CodecOptions, type MessageAttribute, type MessageValue } from "./codec-types.js";

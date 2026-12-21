@@ -1,5 +1,5 @@
 // Closed types and column constants for reference-standard@1 mappings (lot R5).
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
 import type { NodeRow, StandardRow } from "./rows.js";
 
 export const MAPPING_MATCH_VALUES = Object.freeze(["same", "org-broader", "org-narrower", "partial", "no-counterpart"] as const);

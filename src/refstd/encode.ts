@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
-import { READ_BOUNDS } from "../diagram-pivot/bounds.js";
-import type { XmlAttribute, XmlElement, XmlNode } from "../diagram-pivot/xml-read.js";
-import { writeXml } from "../diagram-pivot/xml-write.js";
+import { READ_BOUNDS } from "../authoring/xml.js";
+import type { XmlAttribute, XmlElement, XmlNode } from "../authoring/xml.js";
+import { writeXml } from "../authoring/xml.js";
 import { decodeMessage } from "./decode.js";
 import { prefixOf, registryPrefixes, snapshotOptions, splitName, XML, XMLNS } from "./codec-names.js";
 import {

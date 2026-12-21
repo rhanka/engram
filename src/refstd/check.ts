@@ -1,5 +1,5 @@
-import { digestOfPreimage } from "../ontology-guardian/canonical.js";
-import { sortDiagnostics, type EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import { digestOfPreimage } from "../authoring/index.js";
+import { sortDiagnostics, type EngramDiagnostic } from "../authoring/index.js";
 import { makeRefstdDiagnostic, REFSTD_PROFILE_ID } from "./codes.js";
 import { checkUniqueIds, parseLayerRows, parseNodeRows, parseRelationRows, parseStandardRows } from "./rows.js";
 import type { LayerRow, NodeRow, RelationRow, StandardRow } from "./row-types.js";

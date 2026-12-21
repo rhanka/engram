@@ -13,7 +13,7 @@ import {
   nonEmpty,
   pushDiag,
 } from "./check-custody.js";
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
 
 export function checkStandardRow(row: StandardRow, idx: number, diags: EngramDiagnostic[]): void {
   const path = `/standards/${idx}`;

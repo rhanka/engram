@@ -2,8 +2,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
-import type { NormalizedOntologyProfile } from "../types.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
+import type { NormalizedOntologyProfile } from "../authoring/index.js";
 import { REFSTD_PROFILE_ID, makeRefstdDiagnostic } from "./codes.js";
 export const FILE_KEYS = ["standards", "layers", "nodes", "relations", "mappings"] as const;
 export type RegistrationFileKey = (typeof FILE_KEYS)[number];

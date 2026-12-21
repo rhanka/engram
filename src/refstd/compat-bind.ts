@@ -1,4 +1,4 @@
-import { canonicalizeJcs } from "../../engram-memory/dist/canonical-json.js";
+import { canonicalizeJcs } from "../authoring/index.js";
 import type { MappingRow } from "./mapping-types.js";
 import { digestOf } from "./oracle.js";
 import { recordDigest, type DeclarationRecord } from "./record.js";

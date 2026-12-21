@@ -1,5 +1,5 @@
-import { readXml, type XmlElement } from "../diagram-pivot/xml-read.js";
-import { XML_SPACE } from "../diagram-pivot/xml-limits.js";
+import { readXml, type XmlElement } from "../authoring/xml.js";
+import { XML_SPACE } from "../authoring/xml.js";
 import { contentModel, type ContentModel } from "./grammar.js";
 import { indexRecords } from "./record.js";
 import { expandedName, prefixOf, registryPrefixes, snapshotOptions, splitName, XML } from "./codec-names.js";

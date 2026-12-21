@@ -1,6 +1,6 @@
 // Input normalization and C1-C5 receipt verification for gap (lot R6).
-import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
-import { sortDiagnostics, type EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import { canonicalBytes, digestOfPreimage } from "../authoring/index.js";
+import { sortDiagnostics, type EngramDiagnostic } from "../authoring/index.js";
 import { issueReferenceReceipt } from "./check.js";
 import { pushDiag } from "./check-custody.js";
 import { REFSTD_PROFILE_ID, makeRefstdDiagnostic } from "./codes.js";

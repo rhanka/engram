@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { canonicalizeJcs } from "../../engram-memory/dist/canonical-json.js";
+import { canonicalizeJcs } from "../authoring/index.js";
 import { closureOf, type ArtefactNodeInput, type ClosureContext, type ClosureNodeInput } from "./closure.js";
 import { checkClaim, type CompatClaim, type CompatEvidence, type CompatSummary, type CompatTrust } from "./compat.js";
 import { eligible, type EligibilityRequest, type ExposureLedger } from "./exposure.js";

@@ -8,32 +8,45 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SURFACE_PATH = "src/authoring/index.ts";
 const SURFACE_SUBPATH = "./authoring";
 const SURFACE_PACKAGE_SPECIFIER = "@sentropic/engram/authoring";
-const DOMAIN_DIRS = ["src/togaf", "src/manufactured"] as const;
+const XML_SURFACE_PATH = "src/authoring/xml.ts";
+const XML_SURFACE_SUBPATH = "./authoring/xml";
+const XML_SURFACE_PACKAGE_SPECIFIER = "@sentropic/engram/authoring/xml";
+const DOMAIN_DIRS = ["src/togaf", "src/manufactured", "src/fragrance", "src/refstd"] as const;
 const ALLOWED_SURFACE_TARGETS = new Set([
   "src/authoring/index",
   "src/authoring/index.js",
   "src/authoring/index.ts",
+  "src/authoring/xml",
+  "src/authoring/xml.js",
+  "src/authoring/xml.ts",
 ]);
 
 // Frozen, sorted runtime export surface of `@sentropic/engram/authoring`.
-// Derived strictly from the imports actually used by `src/togaf/**` and `src/manufactured/**`.
+// Derived strictly from the imports actually used by `src/togaf/**`, `src/manufactured/**`,
+// `src/fragrance/**` and `src/refstd/**`.
 // Note: may be re-homed under `./schema` after the schema-library decision.
 const EXPECTED_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
   "CANONICAL",
+  "CANONICAL_DATA_MODEL_FORMAT",
   "GRAPH_FORMAT_VERSION",
   "LinkedRefusal",
   "PROFILE_BUNDLE_SCHEMA_0_1_0",
   "VOCAB_FORMAT",
   "archimateMatrixAllows",
   "assertionIdentityOf",
+  "bindOntologyProfile",
   "buildProfileVersionIndex",
   "bundleProfileCanonical",
   "canonDecimal",
+  "canonicalBytes",
+  "canonicalizeJcs",
   "checkAdmission",
   "checkProfilePayloadCoherence",
   "compareDecimal",
   "computeConfidence",
+  "decimalDigitStats",
   "deepFreeze",
+  "digestOfPreimage",
   "edgeKey",
   "getArchimateAuthority",
   "isDigest",
@@ -42,10 +55,13 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
   "parseAnnotation",
   "parseFormatVersion",
   "parseOntologyProfile",
+  "parseStrictIJson",
   "pinsDigestOf",
   "projectProfileAdmissionEntry",
   "resolveAnnotations",
   "scanJsonDuplicateKeys",
+  "sortDiagnostics",
+  "splitDecimal",
   "subjectKeyOf",
   "upsertRelationEdge",
   "validateOntologyProfile",
@@ -55,6 +71,9 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
 
 // Frozen, sorted type export surface of `@sentropic/engram/authoring`.
 const EXPECTED_TYPE_EXPORTS: readonly string[] = Object.freeze([
+  "CanonicalProfileBundle",
+  "Digest",
+  "EngramDiagnostic",
   "EvidenceObservation",
   "Extraction",
   "FormulaDoc",
@@ -62,6 +81,7 @@ const EXPECTED_TYPE_EXPORTS: readonly string[] = Object.freeze([
   "GraphEdge",
   "GraphNode",
   "NormalizedOntologyProfile",
+  "NormalizedProjectConfig",
   "OntologyPayload",
   "Pin",
   "ProfileVersionIndex",
@@ -69,6 +89,24 @@ const EXPECTED_TYPE_EXPORTS: readonly string[] = Object.freeze([
   "ProfileVersionRegistration",
   "RegistryEnvelope",
   "Result",
+]);
+
+// Frozen, sorted runtime export surface of `@sentropic/engram/authoring/xml`.
+// Derived strictly from the diagram-pivot XML imports actually used by `src/refstd/**`.
+const EXPECTED_XML_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
+  "NamespaceBindings",
+  "READ_BOUNDS",
+  "XML_QNAME",
+  "XML_SPACE",
+  "readXml",
+  "writeXml",
+]);
+
+// Frozen, sorted type export surface of `@sentropic/engram/authoring/xml`.
+const EXPECTED_XML_TYPE_EXPORTS: readonly string[] = Object.freeze([
+  "XmlAttribute",
+  "XmlElement",
+  "XmlNode",
 ]);
 
 function extractSpecifiers(content: string, fileName = "scan.ts"): string[] {
@@ -95,8 +133,8 @@ function extractSpecifiers(content: string, fileName = "scan.ts"): string[] {
   return [...new Set(specifiers)];
 }
 
-function extractExportedTypeNames(content: string): string[] {
-  const source = ts.createSourceFile(SURFACE_PATH, content, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TS);
+function extractExportedTypeNames(content: string, fileName = SURFACE_PATH): string[] {
+  const source = ts.createSourceFile(fileName, content, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TS);
   const names: string[] = [];
   for (const stmt of source.statements) {
     if (!ts.isExportDeclaration(stmt) || !stmt.exportClause || !ts.isNamedExports(stmt.exportClause)) continue;
@@ -125,7 +163,9 @@ function findDisallowedCoreImport(relFile: string, domainDir: string, specifier:
     return `${relFile}: ${specifier} (-> ${resolved})`;
   }
   if (specifier === "@sentropic/engram" || specifier.startsWith("@sentropic/engram/")) {
-    return specifier === SURFACE_PACKAGE_SPECIFIER ? null : `${relFile}: ${specifier}`;
+    return specifier === SURFACE_PACKAGE_SPECIFIER || specifier === XML_SURFACE_PACKAGE_SPECIFIER
+      ? null
+      : `${relFile}: ${specifier}`;
   }
   return null;
 }
@@ -134,9 +174,11 @@ describe("core authoring surface (./authoring)", () => {
   it("keeps the frozen export lists strictly sorted", () => {
     expect([...EXPECTED_RUNTIME_EXPORTS].sort()).toEqual(EXPECTED_RUNTIME_EXPORTS);
     expect([...EXPECTED_TYPE_EXPORTS].sort()).toEqual(EXPECTED_TYPE_EXPORTS);
+    expect([...EXPECTED_XML_RUNTIME_EXPORTS].sort()).toEqual(EXPECTED_XML_RUNTIME_EXPORTS);
+    expect([...EXPECTED_XML_TYPE_EXPORTS].sort()).toEqual(EXPECTED_XML_TYPE_EXPORTS);
   });
 
-  it("declares the ./authoring subpath in package.json and registers it in both tsup entry maps", () => {
+  it("declares the ./authoring and ./authoring/xml subpaths in package.json and registers them in both tsup entry maps", () => {
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
       exports?: Record<string, unknown>;
       files?: string[];
@@ -145,10 +187,14 @@ describe("core authoring surface (./authoring)", () => {
       types: "./dist/authoring.d.ts",
       import: "./dist/authoring.js",
     });
+    expect(pkg.exports?.[XML_SURFACE_SUBPATH]).toEqual({
+      types: "./dist/authoring/xml.d.ts",
+      import: "./dist/authoring/xml.js",
+    });
     expect(pkg.files).toContain("dist");
     const tsup = readFileSync(join(root, "tsup.config.ts"), "utf8");
-    const entry = 'authoring: "src/authoring/index.ts"';
-    expect(tsup.includes(entry)).toBe(true);
+    expect(tsup.includes('authoring: "src/authoring/index.ts"')).toBe(true);
+    expect(tsup.includes('"authoring/xml": "src/authoring/xml.ts"')).toBe(true);
   });
 
   it("exposes exactly the frozen runtime and type export lists from src/authoring/index.ts", async () => {
@@ -156,6 +202,13 @@ describe("core authoring surface (./authoring)", () => {
     expect(Object.keys(barrel).sort()).toEqual([...EXPECTED_RUNTIME_EXPORTS]);
     const source = readFileSync(join(root, SURFACE_PATH), "utf8");
     expect(extractExportedTypeNames(source)).toEqual([...EXPECTED_TYPE_EXPORTS]);
+  });
+
+  it("exposes exactly the frozen runtime and type export lists from src/authoring/xml.ts", async () => {
+    const barrel = (await import("../src/authoring/xml.js")) as Record<string, unknown>;
+    expect(Object.keys(barrel).sort()).toEqual([...EXPECTED_XML_RUNTIME_EXPORTS]);
+    const source = readFileSync(join(root, XML_SURFACE_PATH), "utf8");
+    expect(extractExportedTypeNames(source, XML_SURFACE_PATH)).toEqual([...EXPECTED_XML_TYPE_EXPORTS]);
   });
 
   it("detects every import form in the static scanner self-test", () => {
@@ -168,9 +221,11 @@ describe("core authoring surface (./authoring)", () => {
       'type C = import("@sentropic/engram/profile-bundle").ProfileBundleV1;',
       'import { ok } from "../authoring/index.js";',
       'import { ok2 } from "@sentropic/engram/authoring";',
+      'import { ok3 } from "../authoring/xml.js";',
+      'import { ok4 } from "@sentropic/engram/authoring/xml";',
       'import { local } from "./local.js";',
       'import { z } from "zod";',
-      "void [a, b, ok, ok2, local, z];",
+      "void [a, b, ok, ok2, ok3, ok4, local, z];",
     ].join("\n");
     const violations = extractSpecifiers(sample)
       .map((spec) => findDisallowedCoreImport("src/togaf/sample.ts", "src/togaf", spec))
@@ -185,7 +240,7 @@ describe("core authoring surface (./authoring)", () => {
     ]);
   });
 
-  it("routes every import from src/togaf/** and src/manufactured/** into core only through src/authoring/index.ts", () => {
+  it("routes every import from src/togaf/**, src/manufactured/**, src/fragrance/** and src/refstd/** into core only through src/authoring/index.ts", () => {
     const violations: string[] = [];
     for (const domainDir of DOMAIN_DIRS) {
       const files = walkTsFiles(join(root, domainDir));
