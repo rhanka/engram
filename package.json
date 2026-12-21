@@ -64,6 +64,10 @@
       "types": "./dist/authoring.d.ts",
       "import": "./dist/authoring.js"
     },
+    "./authoring/xml": {
+      "types": "./dist/authoring/xml.d.ts",
+      "import": "./dist/authoring/xml.js"
+    },
     "./profile-bundle": {
       "types": "./dist/profile-bundle.d.ts",
       "import": "./dist/profile-bundle.js"

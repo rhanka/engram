@@ -2,9 +2,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizeOntologyProfile, parseOntologyProfile, validateOntologyProfile } from "../ontology-profile.js";
-import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
-import type { NormalizedOntologyProfile } from "../types.js";
+import { normalizeOntologyProfile, parseOntologyProfile, validateOntologyProfile } from "../authoring/index.js";
+import type { EngramDiagnostic } from "../authoring/index.js";
+import type { NormalizedOntologyProfile } from "../authoring/index.js";
 import { REFSTD_RULES_DESCRIPTOR, checkRelationAllowed, type RelationAdmission } from "./rules.js";
 
 /** Closed eight-code diagnostic inventory for reference-standard@1. */

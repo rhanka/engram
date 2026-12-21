@@ -2,7 +2,7 @@
 // group references, and the merge a derivation step applies to its base. An
 // attribute never holds a particle, so this module never calls the particle
 // expansion: the dependency runs one way.
-import type { XmlElement } from "../diagram-pivot/xml-read.js";
+import type { XmlElement } from "../authoring/xml.js";
 import { spend } from "./xsd-budget.js";
 import { xsdFail, type XsdResult } from "./xsd-load.js";
 import { attr, childLocal, ctxOf, onlyChildren, qnameOf, refKey, strayAttrs, vocabChildren, type Ctx } from "./xsd-index.js";

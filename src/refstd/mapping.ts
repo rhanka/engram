@@ -1,5 +1,5 @@
 // Reference-standard@1 mapping C6 version-pinning and basis checks (lot R5).
-import { sortDiagnostics, type EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
+import { sortDiagnostics, type EngramDiagnostic } from "../authoring/index.js";
 import {
   checkIndexedUniqueIds,
   isMappingMatch,

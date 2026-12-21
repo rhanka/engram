@@ -1,6 +1,4 @@
-import { isRecord } from "../model-schemas.js";
-import { parseStrictIJson } from "../ontology-guardian/archi-shapes.js";
-import type { NormalizedOntologyProfile } from "../types.js";
+import { isRecord, parseStrictIJson, type NormalizedOntologyProfile } from "../authoring/index.js";
 
 // Frozen fragrance@0.1.0 partition membership (r3 §3).
 const PARTITIONS = {

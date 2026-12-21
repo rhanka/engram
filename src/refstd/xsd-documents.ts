@@ -2,7 +2,7 @@
 // reader of lot E4, and the import/include references it names. A redefinition
 // is refused here, so no document of the closure depends on one being merged.
 // Both helpers read a document the loader already snapshotted and validated.
-import { readXml, type XmlElement } from "../diagram-pivot/xml-read.js";
+import { readXml, type XmlElement } from "../authoring/xml.js";
 import { digestOf } from "./xsd-input.js";
 import { xsdFail, type XsdResult } from "./xsd-result.js";
 import { SCHEMA_VOCAB, attr, localName, vocabNode } from "./xsd-vocab.js";

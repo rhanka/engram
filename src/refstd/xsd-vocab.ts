@@ -1,7 +1,7 @@
 // The one vocabulary of lot N5b: how a raw name splits, how an unprefixed
 // attribute reads, and which child nodes carry a construct. Pure helpers, no
 // refusal and no recursion, shared by the loader and the declaration index.
-import type { XmlElement, XmlNode } from "../diagram-pivot/xml-read.js";
+import type { XmlElement, XmlNode } from "../authoring/xml.js";
 
 /** The one vocabulary this lot reads; no other namespace names a construct. */
 export const SCHEMA_VOCAB = "urn:example:schema-vocab";
