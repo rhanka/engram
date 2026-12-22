@@ -2,9 +2,10 @@
 // Catalogue K0 package gate (G-TAR-CAT + G-R2-CAT + < 150 line budget). Node only.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { runLicenceGateOnTarball } from "./check-ontology-licence-gate.mjs";
 
 export const EXPECTED_PACKAGE_NAME = "@sentropic/engram-ontologies";
 export const CORE_PACKAGE_NAME = "@sentropic/engram";
@@ -115,10 +116,16 @@ function main() {
   const pkgRoot = join(repoRoot, "engram-ontologies");
   const pkg = JSON.parse(readFileSync(join(pkgRoot, "package.json"), "utf8"));
   const registry = JSON.parse(readFileSync(join(pkgRoot, REGISTRY_PATH), "utf8"));
-  const rawPack = execFileSync("npm", ["pack", "--dry-run", "--offline", "--ignore-scripts", "--json"], { cwd: pkgRoot, encoding: "utf8" });
+  const baseTmp = join(repoRoot, ".tmp/tmpdir"); mkdirSync(baseTmp, { recursive: true });
+  const packDir = mkdtempSync(join(baseTmp, "cat-pack-"));
+  let rawPack, licRes;
+  try {
+    rawPack = execFileSync("npm", ["pack", "--offline", "--ignore-scripts", "--pack-destination", packDir, "--json"], { cwd: pkgRoot, encoding: "utf8" });
+    licRes = runLicenceGateOnTarball(join(packDir, JSON.parse(rawPack)[0].filename));
+  } finally { rmSync(packDir, { recursive: true, force: true }); }
   const packed = new Map(JSON.parse(rawPack)[0].files.map((f) => [f.path, f.size]));
   const readFile = (rel) => { const st = lstatSync(join(pkgRoot, rel), { throwIfNoEntry: false }); return st?.isFile() ? { size: st.size, bytes: readFileSync(join(pkgRoot, rel)) } : null; };
-  const failures = checkCatalogueTarballClosure({ pkg, registry, packed, readFile });
+  const failures = [...checkCatalogueTarballClosure({ pkg, registry, packed, readFile }), ...licRes.findings.map((f) => `${f.code} [${f.heuristic}] ${f.path}: ${f.message}`)];
   const tags = execFileSync("git", ["tag", "-l", "ontologies-v*"], { cwd: repoRoot, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
   const latestTag = findLatestOntologiesTag(tags);
   if (latestTag) {
@@ -126,7 +133,8 @@ function main() {
   } else if (isTagRequired(pkg.version, process.env.ENGRAM_REQUIRE_ONTOLOGIES_TAG)) {
     failures.push(`missing required ontologies-v* baseline tag for version ${pkg.version}`);
   }
-  for (const file of [...walkCode(join(pkgRoot, "src")), fileURLToPath(import.meta.url)]) {
+  const scripts = ["check-ontologies-package.mjs", "check-ontology-licence-gate.mjs", "licence-gate-rules.mjs"].map((f) => join(repoRoot, "scripts", f));
+  for (const file of [...walkCode(join(pkgRoot, "src")), ...scripts]) {
     const text = readFileSync(file, "utf8");
     const lines = (text.endsWith("\n") ? text.slice(0, -1) : text).split("\n").length;
     if (lines >= MAX_NEW_FILE_LINES) failures.push(`line budget exceeded (${lines} >= ${MAX_NEW_FILE_LINES}): ${file}`);
