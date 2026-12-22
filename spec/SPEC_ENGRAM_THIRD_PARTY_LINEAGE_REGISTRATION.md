@@ -104,6 +104,8 @@ export type ThirdPartyLineageId = `ext.${string}` & { readonly __brand: "ThirdPa
 export type AnyLineageId = BuiltinLineageId | ThirdPartyLineageId;
 ```
 
+The three aliases above are declared in `src/lineage-registry/third-party/contracts.ts` (lot TP-0), not in `src/metamodel-contracts.ts`, which `tests/metamodel-contracts.test.ts` freezes at exactly 6 declarations; `src/metamodel-contracts.ts` is therefore left untouched.
+
 Narrowed subsystems (`TrackTemplateRef` at `src/lineage-registry/verdict-ledger.ts:456`, `H2A_LINEAGE_ID` at `src/h2a-lineage/contracts.ts:32`, and `track-pr-slice` / `h2a-harness-overlay` at `src/metamodel/validate-projections.ts:411,482`) stay bound to `BuiltinLineageId`.
 
 ### 1.2 Syntax Grammar (Normative, `OD-1` Option A)
@@ -116,6 +118,7 @@ Rules:
 - **Prefix & shape:** Literal `"ext."` followed by `<publisher>.<domain>` (3 segments total), aligning with G0 `EXT` (`src/ontology-guardian/admission.ts:48`).
 - **Alphabet:** Lowercase ASCII `[a-z0-9-]` only; segments start with `[a-z]`; no `--`, no trailing `-`. Eliminates case-folding and Unicode homoglyphs/confusables.
 - **Bounds:** Total length `<= 96`; `<publisher>` `2..32` chars; `<domain>` `1..32` chars.
+- **Bounds enforcement:** the regex alone does not enforce the length bounds above; the identity stage (lot TP-1) enforces them via the constants `THIRD_PARTY_PUBLISHER_MAX_LENGTH = 32` and `THIRD_PARTY_LINEAGE_MAX_LENGTH = 96`.
 - **Delimiters forbidden:** No `:`, `/`, `\`, `_`, `@`, `#`, `\0`, whitespace, or control chars — prevents injection in `registryKey` (`src/metamodel/validate-common.ts:208`), `<importAlias>:<TypeId>` (`src/metamodel/validate-composition.ts:225`), and canonical refs.
 - **No coercion:** `raw === raw.normalize("NFC")` and exact regex match; never `.trim()` or lowercase silently.
 
@@ -580,8 +583,8 @@ Item `U7` (§12) is resolved by this table.
 
 | Lot | Scope | First-Written Tests (`tests/third-party-lineage/`) | Prod Files (Est. Counted Lines) | Deps | Exit Command |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| **`TP-0`** | Contracts & diagnostics | `contracts.test.ts`: `LineageId` unchanged; `THIRD_PARTY_DIAGNOSTIC_CODES` disjoint & unique | `contracts.ts` (`~110`), `diagnostics.ts` (`~75`), `metamodel-contracts.ts` (`+4`) | `OD-1` | `npx vitest run tests/third-party-lineage/contracts.test.ts && npm run lint` |
-| **`TP-1`** | Identity & reserved names | `identity.test.ts`: valid `ext.*`; built-in collisions, homoglyphs, non-NFC, reserved tokens, `importAlias` shadow | `identity.ts` (`~120`) | `TP-0` | `npx vitest run tests/third-party-lineage/identity.test.ts && npm run lint` |
+| **`TP-0`** | Contracts & diagnostics | `contracts.test.ts`: `LineageId` unchanged; `THIRD_PARTY_DIAGNOSTIC_CODES` disjoint & unique | `contracts.ts` (`~110`, includes the `BuiltinLineageId` / `ThirdPartyLineageId` / `AnyLineageId` aliases of §1.1), `diagnostics.ts` (`~75`) | `OD-1` | `npx vitest run tests/third-party-lineage/contracts.test.ts && npm run lint` |
+| **`TP-1`** | Identity & reserved names | `identity.test.ts`: valid `ext.*`; built-in collisions, homoglyphs, non-NFC, reserved tokens, `importAlias` shadow; length bounds via `THIRD_PARTY_PUBLISHER_MAX_LENGTH` / `THIRD_PARTY_LINEAGE_MAX_LENGTH` | `identity.ts` (`~120`) | `TP-0` | `npx vitest run tests/third-party-lineage/identity.test.ts && npm run lint` |
 | **`TP-2`** | Charter, provenance & auth | `charter-auth.test.ts`: active/suspended/revoked, wildcards, key/instance mismatch, repo mismatch, non-40-hex commit, wall-clock guard | `charter.ts` (`~125`), `auth.ts` (`~130`) | `TP-1`, `OD-2` | `npx vitest run tests/third-party-lineage/charter-auth.test.ts && npm run lint` |
 | **`TP-3`** | `v1`/`0.1.0` tag + bridges | `metamodel-bridge.test.ts`: `0.1.0` parity, cross-tag replay, bridge `node_types: {}` & `>=2` pins, co-review, `{source,target,status}` refused | `src/metamodel/metamodel-version-tag.ts` (`~15`, new), `src/ontology-profile.ts` (net `+1`: 8 call-site substitutions + 1 import), `bridge.ts` (`~120`) | `TP-0`, `OD-3` | `npx vitest run tests/third-party-lineage/metamodel-bridge.test.ts tests/metamodel-v1-validator.test.ts && npm run lint` |
 | **`TP-4`** | `no_cross_emission` & pins | `composition.test.ts`: `ext.* -> engram` OK; core `-> ext.*` refused; cycles; revoked target; colon key; foreign extraction node | `composition.ts` (`~135`), `cross-emission.ts` (`~100`) | `TP-1`, `TP-3` | `npx vitest run tests/third-party-lineage/composition.test.ts tests/metamodel-versioning-and-composition.test.ts && npm run lint` |
