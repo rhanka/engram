@@ -3,7 +3,7 @@ import type { MetamodelDiagnosticCode } from "../../metamodel/diagnostics.js";
 import { isMetamodelV1Tag, type MetamodelV1Tag } from "../../metamodel/metamodel-version-tag.js";
 import { verifyMetamodelDigest } from "../../ontology-guardian/digests.js";
 import { INVALID_RELATION_CARDINALITY, isRecord, validateRelationCardinality } from "../../profile-validate.js";
-import type { AnyLineageId, CoReviewSignoff, TemplateLifecycleState, ThirdPartyProfileRole } from "./contracts.js";
+import type { AnyLineageId, CoReviewSignoff, TemplateLifecycleState } from "./contracts.js";
 import { THIRD_PARTY_DIAGNOSTIC_SEVERITY, createThirdPartyDiagnostic, type ThirdPartyDiagnostic, type ThirdPartyDiagnosticCode } from "./diagnostics.js";
 import { checkImportAliasShadow, isBuiltinLineageId, isThirdPartyLineageId } from "./identity.js";
 
@@ -19,9 +19,11 @@ export type MetamodelTagDigestResult =
   | { readonly ok: true; readonly authoredVersion: MetamodelV1Tag; readonly digest: Sha256Digest }
   | { readonly ok: false; readonly diagnostic: ThirdPartyDiagnostic };
 
+/** `expectedOwnerByLineage` is the co-review owner evidence: a pinned lineage without an own, matching entry refuses (fail closed). */
 export interface BridgeCoReviewOptions { readonly expectedOwnerByLineage?: Readonly<Partial<Record<string, string>>>; readonly subject?: string; }
 
 export interface BridgeValidationOptions extends BridgeCoReviewOptions {
+  /** Only an explicit pre-publication `"draft"` skips the co-review gate; an omitted or any other lifecycle runs it (fail closed). */
   readonly lifecycle?: TemplateLifecycleState;
   readonly coReviewSignoffs?: readonly CoReviewSignoff[];
   readonly knownTypesByAlias?: Readonly<Record<string, readonly string[]>>;
@@ -50,13 +52,19 @@ function diag(code: ThirdPartyDiagnosticCode | MetamodelDiagnosticCode, path: st
 /** Returns true when `doc` declares `profile_role: "bridge"`. */
 export const isBridgeProfileRole = (doc: unknown): boolean => isRecord(doc) && doc.profile_role === "bridge";
 
-/** Dual-site empty-`node_types` carve-out site 1 (`src/ontology-profile.ts:384-386`, §4.7 item 1). */
-export const filterBridgeEmptyNodeTypesProfileErrors = (errors: readonly string[], profileRole: ThirdPartyProfileRole): readonly string[] =>
-  profileRole === "bridge" ? errors.filter((err) => err !== BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR) : [...errors];
+/**
+ * Dual-site empty-`node_types` carve-out site 1 (`src/ontology-profile.ts:384-386`, §4.7 item 1). The role is read from
+ * `doc` — the very document whose `errors` are filtered — never from a caller-supplied role string.
+ */
+export const filterBridgeEmptyNodeTypesProfileErrors = (errors: readonly string[], doc: object): readonly string[] =>
+  isBridgeProfileRole(doc) ? errors.filter((err) => err !== BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR) : [...errors];
 
-/** Dual-site empty-`node_types` carve-out site 2 (`validate-nodes.ts:390` & `semver-gate.ts:538`, §4.7 item 1). */
-export const filterBridgeEmptyNodeTypesDiagnostics = <T extends { readonly code: string }>(diagnostics: readonly T[], profileRole: ThirdPartyProfileRole): readonly T[] =>
-  profileRole === "bridge" ? diagnostics.filter((item) => item.code !== "MM_NODE_EMPTY_SET") : [...diagnostics];
+/**
+ * Dual-site empty-`node_types` carve-out site 2 (`validate-nodes.ts:390` & `semver-gate.ts:538`, §4.7 item 1). Exempts
+ * only when `doc` — the very document whose `diagnostics` are filtered — itself declares `profile_role: "bridge"`.
+ */
+export const filterBridgeEmptyNodeTypesDiagnostics = <T extends { readonly code: string }>(diagnostics: readonly T[], doc: object): readonly T[] =>
+  isBridgeProfileRole(doc) ? diagnostics.filter((item) => item.code !== "MM_NODE_EMPTY_SET") : [...diagnostics];
 
 /** Verifies a profile digest under its exact `v1`/`0.1.0` tag and maps cross-tag replay to `MM_TP_TAG_MISMATCH` (§4.3). */
 export function verifyMetamodelTagDigest(profile: unknown, expectedDigest: Sha256Digest, options: { readonly mode?: "semantic" | "portable" } = {}): MetamodelTagDigestResult {
@@ -77,18 +85,22 @@ export function verifyMetamodelTagDigest(profile: unknown, expectedDigest: Sha25
   return Object.freeze({ ok: false, diagnostic: diag(code, path, lineage, subject, msg) });
 }
 
-/** Requires a valid `CoReviewSignoff` from every distinct pinned lineage owner before publication (§4.7 item 2). */
+/**
+ * Requires a valid `CoReviewSignoff` from every distinct pinned lineage owner before publication (§4.7 item 2).
+ * Fail closed: a signoff counts only if its `reviewerProvider` equals the own-property owner evidence
+ * `expectedOwnerByLineage[lineage]`; a pinned lineage without such evidence refuses (`MM_TP_BRIDGE_COREVIEW_MISSING`).
+ */
 export function validateBridgeCoReview(pinnedLineages: readonly AnyLineageId[], signoffs: readonly CoReviewSignoff[] | undefined, options: BridgeCoReviewOptions = {}): readonly ThirdPartyDiagnostic[] {
   const subject = options.subject ?? "bridge";
+  const owners: unknown = options.expectedOwnerByLineage;
   const validByLineage = new Set<AnyLineageId>();
   for (const item of Array.isArray(signoffs) ? signoffs : []) {
     if (!isRecord(item) || !isAnyLineage(item.lineage)) continue;
     if (typeof item.reviewerProvider !== "string" || item.reviewerProvider.trim().length === 0) continue;
     if (typeof item.envelopeDigest !== "string" || !SHA256_RE.test(item.envelopeDigest) || !isStrictUtcIso(item.signedAtIso)) continue;
-    const expected = options.expectedOwnerByLineage?.[item.lineage];
-    if (expected === undefined || item.reviewerProvider === expected) validByLineage.add(item.lineage);
+    if (isRecord(owners) && Object.hasOwn(owners, item.lineage) && owners[item.lineage] === item.reviewerProvider) validByLineage.add(item.lineage);
   }
-  return Object.freeze([...new Set(pinnedLineages)].filter((l) => !validByLineage.has(l)).map((l) => diag("MM_TP_BRIDGE_COREVIEW_MISSING", "coReviewSignoffs", l, subject, `Missing valid co-review signoff for pinned lineage ${l}`)));
+  return Object.freeze([...new Set(pinnedLineages)].filter((l) => !validByLineage.has(l)).map((l) => diag("MM_TP_BRIDGE_COREVIEW_MISSING", "coReviewSignoffs", l, subject, `Missing owner-verified co-review signoff for pinned lineage ${l}`)));
 }
 
 /** Validates a relation-only bridge profile (§4.7, OD-3 Option A). */
@@ -155,7 +167,8 @@ export function validateBridgeProfile(doc: unknown, options: BridgeValidationOpt
       push("MM_REL_INVALID_CARDINALITY", at >= 0 ? msg.slice(0, at) : `${relPath}.cardinality`, msg);
     }
   }
-  if (options.lifecycle === "published") diagnostics.push(...validateBridgeCoReview([...pinnedLineages], options.coReviewSignoffs, { expectedOwnerByLineage: options.expectedOwnerByLineage, subject }));
+  // Fail closed (§4.7 item 2): only an explicit pre-publication "draft" skips co-review; omitted or any other lifecycle runs it.
+  if (options.lifecycle !== "draft") diagnostics.push(...validateBridgeCoReview([...pinnedLineages], options.coReviewSignoffs, { expectedOwnerByLineage: options.expectedOwnerByLineage, subject }));
   return diagnostics.length === 0
     ? Object.freeze({ ok: true, pinnedLineages: Object.freeze([...pinnedLineages]), relationIds: Object.freeze(relationIds) })
     : Object.freeze({ ok: false, diagnostics: Object.freeze(diagnostics) });
