@@ -23,7 +23,11 @@ import {
   verifyOntologyProfilePin,
 } from "../../src/ontology-profile.js";
 import type { NormalizedProjectConfig, OntologyProfile } from "../../src/types.js";
-import type { CoReviewSignoff, ThirdPartyLineageId } from "../../src/lineage-registry/third-party/contracts.js";
+import type {
+  CoReviewSignoff,
+  TemplateLifecycleState,
+  ThirdPartyLineageId,
+} from "../../src/lineage-registry/third-party/contracts.js";
 import {
   BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR,
   filterBridgeEmptyNodeTypesDiagnostics,
@@ -330,7 +334,7 @@ describe("third-party lineage TP-3 metamodel tag parity and bridges", () => {
       for (const tag of [METAMODEL_V1_TAG, METAMODEL_010_TAG]) {
         const doc = validBridgeDoc({ metamodel_version: tag });
         expect(isBridgeProfileRole(doc)).toBe(true);
-        const res = validateBridgeProfile(doc);
+        const res = validateBridgeProfile(doc, { lifecycle: "draft" });
         expect(res.ok, tag).toBe(true);
         if (res.ok) {
           expect(res.pinnedLineages).toEqual(["engram", EXT_UI]);
@@ -347,11 +351,14 @@ describe("third-party lineage TP-3 metamodel tag parity and bridges", () => {
       // Site 1: validateOntologyProfile emits plain string error on empty node_types.
       const profileErrors = validateOntologyProfile(bridgeDoc as unknown as OntologyProfile);
       expect(profileErrors).toContain(BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR);
-      expect(filterBridgeEmptyNodeTypesProfileErrors(profileErrors, "bridge")).not.toContain(
+      expect(filterBridgeEmptyNodeTypesProfileErrors(profileErrors, bridgeDoc)).not.toContain(
         BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR,
       );
-      // Domain profiles are NOT exempted from Site 1.
-      expect(filterBridgeEmptyNodeTypesProfileErrors(profileErrors, "domain")).toContain(
+      // Domain profiles are NOT exempted from Site 1 (the role is read from the document itself).
+      const emptyDomainDoc = domainProfile(METAMODEL_V1_TAG, { node_types: {} });
+      const domainErrors = validateOntologyProfile(emptyDomainDoc);
+      expect(domainErrors).toContain(BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR);
+      expect(filterBridgeEmptyNodeTypesProfileErrors(domainErrors, emptyDomainDoc)).toContain(
         BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR,
       );
       // Non-empty-node-types errors (e.g. cardinality) are NEVER filtered out for bridges.
@@ -359,29 +366,28 @@ describe("third-party lineage TP-3 metamodel tag parity and bridges", () => {
         BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR,
         "relation_types.r.cardinality MM_REL_INVALID_CARDINALITY: expected an object with optional in and out bounds",
       ];
-      expect(filterBridgeEmptyNodeTypesProfileErrors(mixedErrors, "bridge")).toEqual([mixedErrors[1]]);
+      expect(filterBridgeEmptyNodeTypesProfileErrors(mixedErrors, bridgeDoc)).toEqual([mixedErrors[1]]);
 
       // Site 2: validateTemplateAgainstMetamodel (validate-nodes.ts / semver-gate.ts) emits MM_NODE_EMPTY_SET.
-      const metaRes = validateTemplateAgainstMetamodel({
+      const domainTemplate = {
         metamodel_version: METAMODEL_V1_TAG,
         lineage: "engram",
         id: "ui-bridge",
         version: "1.0.0",
         node_types: {},
-      });
-      expect(metaRes.status).toBe("refused-metamodel-invalid");
-      expect(metaRes.diagnostics.some((d) => d.code === "MM_NODE_EMPTY_SET")).toBe(true);
-      expect(
-        filterBridgeEmptyNodeTypesDiagnostics(metaRes.diagnostics, "bridge").some(
-          (d) => d.code === "MM_NODE_EMPTY_SET",
-        ),
-      ).toBe(false);
-      // Domain profiles are NOT exempted from Site 2.
-      expect(
-        filterBridgeEmptyNodeTypesDiagnostics(metaRes.diagnostics, "domain").some(
-          (d) => d.code === "MM_NODE_EMPTY_SET",
-        ),
-      ).toBe(true);
+      };
+      const bridgeTemplate = { ...domainTemplate, profile_role: "bridge" };
+      for (const template of [domainTemplate, bridgeTemplate]) {
+        const metaRes = validateTemplateAgainstMetamodel(template);
+        expect(metaRes.status).toBe("refused-metamodel-invalid");
+        expect(metaRes.diagnostics.some((d) => d.code === "MM_NODE_EMPTY_SET")).toBe(true);
+        // Only the document that declares profile_role: "bridge" is exempted; domain profiles are NOT.
+        expect(
+          filterBridgeEmptyNodeTypesDiagnostics(metaRes.diagnostics, template).some(
+            (d) => d.code === "MM_NODE_EMPTY_SET",
+          ),
+        ).toBe(template !== bridgeTemplate);
+      }
     });
 
     it("refuses bridges that declare non-empty or missing node_types with MM_TP_BRIDGE_DECLARES_NODE_TYPES", () => {
@@ -634,6 +640,156 @@ describe("third-party lineage TP-3 metamodel tag parity and bridges", () => {
         { expectedOwnerByLineage: owners },
       );
       expect(badDigest.some((d) => d.code === "MM_TP_BRIDGE_COREVIEW_MISSING")).toBe(true);
+    });
+  });
+
+  describe("TP-3 review corrections C1-C3 (fail closed)", () => {
+    const OWNERS = { engram: "engram", [EXT_UI]: "partner.sentropic-ds" };
+    const selfSigned = (lineage: CoReviewSignoff["lineage"], reviewerProvider: string): CoReviewSignoff => ({
+      lineage,
+      reviewerProvider,
+      envelopeDigest: DIGEST_C,
+      signedAtIso: "2026-12-22T12:00:00.000Z",
+    });
+    const coReviewRefusals = (diagnostics: readonly { readonly code: string; readonly path: string; readonly lineage: unknown }[]) =>
+      diagnostics.map((d) => [d.code, d.path, d.lineage]);
+    const BOTH_LINEAGES_REFUSED = [
+      ["MM_TP_BRIDGE_COREVIEW_MISSING", "coReviewSignoffs", "engram"],
+      ["MM_TP_BRIDGE_COREVIEW_MISSING", "coReviewSignoffs", EXT_UI],
+    ];
+
+    it("C1: refuses co-review when expected-owner evidence is absent, partial, empty, or inherited", () => {
+      // Probe P1: published bridge, self-attested signoffs, NO expectedOwnerByLineage.
+      const p1 = validateBridgeProfile(validBridgeDoc(), {
+        lifecycle: "published",
+        coReviewSignoffs: [selfSigned("engram", "attacker.controlled"), selfSigned(EXT_UI, "attacker.controlled")],
+      });
+      expect(p1.ok).toBe(false);
+      if (!p1.ok) expect(coReviewRefusals(p1.diagnostics)).toEqual(BOTH_LINEAGES_REFUSED);
+
+      // Probe P2: direct co-review call without an owner map accepts no reviewerProvider at all.
+      const p2 = validateBridgeCoReview(["engram", EXT_UI], [selfSigned("engram", "anyone"), selfSigned(EXT_UI, "anyone")]);
+      expect(coReviewRefusals(p2)).toEqual(BOTH_LINEAGES_REFUSED);
+      expect(p2.every((d) => d.severity === "error")).toBe(true);
+
+      // Even well-formed signoffs from the real owners refuse when no owner evidence is supplied.
+      expect(coReviewRefusals(validateBridgeCoReview(["engram", EXT_UI], validSignoffs()))).toEqual(BOTH_LINEAGES_REFUSED);
+      expect(coReviewRefusals(validateBridgeCoReview(["engram", EXT_UI], validSignoffs(), { expectedOwnerByLineage: {} }))).toEqual(
+        BOTH_LINEAGES_REFUSED,
+      );
+
+      // Partial evidence: the pinned lineage without an owner entry refuses; the covered one passes.
+      const partial = validateBridgeCoReview(["engram", EXT_UI], validSignoffs(), {
+        expectedOwnerByLineage: { engram: "engram" },
+      });
+      expect(coReviewRefusals(partial)).toEqual([BOTH_LINEAGES_REFUSED[1]]);
+
+      // Explicitly undefined, empty, whitespace, or non-string owner entries are not evidence,
+      // whether the signoff carries the real owner's provider or the same bogus value.
+      for (const bogus of [undefined, "", " ", 0, null, true]) {
+        for (const reviewerProvider of ["partner.sentropic-ds", bogus]) {
+          const res = validateBridgeCoReview(
+            ["engram", EXT_UI],
+            [validSignoffs()[0]!, { ...validSignoffs()[1]!, reviewerProvider: reviewerProvider as string }],
+            { expectedOwnerByLineage: { engram: "engram", [EXT_UI]: bogus as string } },
+          );
+          expect(coReviewRefusals(res), `${String(bogus)} / ${String(reviewerProvider)}`).toEqual([BOTH_LINEAGES_REFUSED[1]]);
+        }
+      }
+
+      // Inherited owner entries are not evidence: non-plain owner maps and Object.prototype keys are ignored.
+      const inheritedMap = Object.create(OWNERS) as Record<string, string>;
+      expect(coReviewRefusals(validateBridgeCoReview(["engram", EXT_UI], validSignoffs(), { expectedOwnerByLineage: inheritedMap }))).toEqual(
+        BOTH_LINEAGES_REFUSED,
+      );
+      const withPollutedPrototype = () => {
+        Object.defineProperty(Object.prototype, EXT_UI, { value: "partner.sentropic-ds", configurable: true });
+        try {
+          return validateBridgeCoReview(["engram", EXT_UI], validSignoffs(), { expectedOwnerByLineage: { engram: "engram" } });
+        } finally {
+          delete (Object.prototype as Record<string, unknown>)[EXT_UI];
+        }
+      };
+      expect(coReviewRefusals(withPollutedPrototype())).toEqual([BOTH_LINEAGES_REFUSED[1]]);
+      expect(Object.prototype.hasOwnProperty.call(Object.prototype, EXT_UI)).toBe(false);
+
+      // Own, matching owner evidence for every pinned lineage still passes.
+      expect(validateBridgeCoReview(["engram", EXT_UI], validSignoffs(), { expectedOwnerByLineage: OWNERS })).toEqual([]);
+      expect(
+        validateBridgeProfile(validBridgeDoc(), {
+          lifecycle: "published",
+          coReviewSignoffs: validSignoffs(),
+          expectedOwnerByLineage: OWNERS,
+        }).ok,
+      ).toBe(true);
+    });
+
+    it("C2: runs the co-review gate unless lifecycle is explicitly draft (an omitted lifecycle no longer skips it)", () => {
+      // Probe P3: lifecycle omitted, empty signoffs.
+      const p3 = validateBridgeProfile(validBridgeDoc(), { coReviewSignoffs: [] });
+      expect(p3.ok).toBe(false);
+      if (!p3.ok) expect(coReviewRefusals(p3.diagnostics)).toEqual(BOTH_LINEAGES_REFUSED);
+
+      // No options at all: the gate still runs.
+      const noOptions = validateBridgeProfile(validBridgeDoc());
+      expect(noOptions.ok).toBe(false);
+      if (!noOptions.ok) expect(coReviewRefusals(noOptions.diagnostics)).toEqual(BOTH_LINEAGES_REFUSED);
+
+      // Every non-draft lifecycle state, and any non-canonical spelling, runs the gate.
+      for (const lifecycle of ["published", "deprecated", "superseded", "retired", "suspended", "revoked", "Draft", " draft", "pre-publication"]) {
+        const res = validateBridgeProfile(validBridgeDoc(), { lifecycle: lifecycle as TemplateLifecycleState });
+        expect(res.ok, lifecycle).toBe(false);
+        if (!res.ok) expect(coReviewRefusals(res.diagnostics), lifecycle).toEqual(BOTH_LINEAGES_REFUSED);
+      }
+
+      // Only an explicit pre-publication "draft" skips co-review.
+      expect(validateBridgeProfile(validBridgeDoc(), { lifecycle: "draft" }).ok).toBe(true);
+
+      // An omitted lifecycle passes only with owner-verified signoffs from every pinned lineage.
+      expect(
+        validateBridgeProfile(validBridgeDoc(), { coReviewSignoffs: validSignoffs(), expectedOwnerByLineage: OWNERS }).ok,
+      ).toBe(true);
+    });
+
+    it("C3: derives the empty-node_types carve-out from the document's own profile_role, never from a caller string", () => {
+      const domainDiags = [
+        { code: "MM_NODE_EMPTY_SET", path: "node_types", severity: "error" },
+        { code: "MM_REL_INVALID_CARDINALITY", path: "relation_types.r.cardinality", severity: "error" },
+      ];
+      const ALL_CODES = ["MM_NODE_EMPTY_SET", "MM_REL_INVALID_CARDINALITY"];
+
+      // Probe P4: a bare "bridge" role string no longer strips MM_NODE_EMPTY_SET (and is a compile-time error).
+      // @ts-expect-error -- the carve-out takes the validated document, not a caller-supplied role string.
+      expect(filterBridgeEmptyNodeTypesDiagnostics(domainDiags, "bridge").map((d) => d.code)).toEqual(ALL_CODES);
+      // @ts-expect-error -- same contract for the Site-1 filter.
+      expect(filterBridgeEmptyNodeTypesProfileErrors([BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR], "bridge")).toEqual([
+        BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR,
+      ]);
+
+      // Domain documents (implicit, explicit, or spoofed profile_role values) are never exempted.
+      const emptyDomainDoc = domainProfile(METAMODEL_V1_TAG, { node_types: {} });
+      const notBridgeDocs: object[] = [
+        emptyDomainDoc,
+        { ...emptyDomainDoc, profile_role: "domain" },
+        { profile_role: "Bridge" },
+        { profile_role: " bridge" },
+        { profile_role: ["bridge"] },
+        [{ profile_role: "bridge" }],
+        Object.create({ profile_role: "bridge" }) as object,
+      ];
+      for (const doc of notBridgeDocs) {
+        expect(filterBridgeEmptyNodeTypesDiagnostics(domainDiags, doc).map((d) => d.code)).toEqual(ALL_CODES);
+        expect(filterBridgeEmptyNodeTypesProfileErrors([BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR], doc)).toEqual([
+          BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR,
+        ]);
+      }
+
+      // Only a document that itself declares profile_role: "bridge" is exempted, and only from the empty-set error.
+      const bridgeDoc = validBridgeDoc();
+      expect(filterBridgeEmptyNodeTypesDiagnostics(domainDiags, bridgeDoc).map((d) => d.code)).toEqual([
+        "MM_REL_INVALID_CARDINALITY",
+      ]);
+      expect(filterBridgeEmptyNodeTypesProfileErrors([BRIDGE_EMPTY_NODE_TYPES_PROFILE_ERROR], bridgeDoc)).toEqual([]);
     });
   });
 
