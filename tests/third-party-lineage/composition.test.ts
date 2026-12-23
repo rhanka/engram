@@ -18,6 +18,7 @@ import {
   validateNoCrossEmissionExtraction,
   validateNoCrossEmissionProfile,
 } from "../../src/lineage-registry/third-party/cross-emission.js";
+import { validateThirdPartyLineageId } from "../../src/lineage-registry/third-party/identity.js";
 
 const compositionUrl = new URL("../../src/lineage-registry/third-party/composition.ts", import.meta.url);
 const crossEmissionUrl = new URL("../../src/lineage-registry/third-party/cross-emission.ts", import.meta.url);
@@ -329,6 +330,49 @@ describe("third-party lineage TP-4 widened composition pins (SS4.6)", () => {
     expect(publishedBridge.ok).toBe(false);
   });
 
+  it("should refuse an explicit null lifecycle on a pin target as an unknown lifecycle (fail closed)", () => {
+    const nullLifecycle = makeTarget("engram", "app-context", DIGEST_A, {
+      lifecycle: null as unknown as TemplateLifecycleState,
+    });
+    const res = validateThirdPartyComposition(candidateDoc(), { registry: [nullLifecycle] });
+    expect(res.ok).toBe(false);
+    expect(res.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "MM_COMPOSE_TARGET_NOT_REGISTERED",
+        path: "composed_lineage_pins[0]",
+        message: expect.stringContaining("unknown lifecycle null"),
+      }),
+    );
+    const absentLifecycle = makeTarget("engram", "app-context", DIGEST_A, { lifecycle: undefined });
+    expect(validateThirdPartyComposition(candidateDoc(), { registry: [absentLifecycle] }).ok).toBe(true);
+  });
+
+  it("should pin a chartered spoof-prefix lineage that the identity stage accepted (SS1.3 item 2, SS4.6 rule 1)", () => {
+    const spoof = "ext.engram-x.ui";
+    expect(validateThirdPartyLineageId(spoof, { charteredPublisherIds: ["engram-x"] }).ok).toBe(true);
+    expect(validateThirdPartyLineageId(spoof).ok).toBe(false);
+    const registry = [makeTarget(spoof as ThirdPartyLineageId, "ui", DIGEST_B)];
+    const res = validateThirdPartyComposition(
+      candidateDoc({ id: "ui-consumer", composed_lineage_pins: [extPin({ lineage: spoof, templateId: "ui", templateDigestSha256: DIGEST_B })] }),
+      { registry },
+    );
+    expect(res.ok).toBe(true);
+    if (res.ok) expect([...res.pinnedLineages]).toEqual([spoof]);
+    const unregistered = validateThirdPartyComposition(
+      candidateDoc({ id: "ui-consumer", composed_lineage_pins: [extPin({ lineage: spoof, templateId: "missing", templateDigestSha256: DIGEST_B })] }),
+      { registry },
+    );
+    expect(unregistered.ok).toBe(false);
+    expect(unregistered.diagnostics).toContainEqual(
+      expect.objectContaining({ code: "MM_COMPOSE_TARGET_NOT_REGISTERED", path: "composed_lineage_pins[0]" }),
+    );
+    const builtinDomain = validateThirdPartyComposition(
+      candidateDoc({ lineage: "engram", composed_lineage_pins: [extPin({ lineage: spoof, templateId: "ui", templateDigestSha256: DIGEST_B })] }),
+      { registry },
+    );
+    expect(builtinDomain.diagnostics.some((d) => d.code === "MM_TP_CORE_DEPENDENCY_INVERSION")).toBe(true);
+  });
+
   it("should detect self-pins and transitive cycles while accepting acyclic chains and diamonds", () => {
     const selfPin = validateThirdPartyComposition(candidateDoc({ composed_lineage_pins: [extPin()] }), {
       registry: [
@@ -547,6 +591,14 @@ describe("third-party lineage TP-4 no_cross_emission extraction (SS4.5 item 3)",
     // Unknown-but-local node types stay owned by validateProfileExtraction membership (SS4.5 item 3).
     expect(validateNoCrossEmissionExtraction(EXT_UI, { nodes: [{ id: "n1", node_type: "Screen" }] })).toEqual([]);
     expect(validateNoCrossEmissionExtraction(EXT_UI, { nodes: [] })).toEqual([]);
+  });
+
+  it("should refuse a non-third-party profile lineage at the extraction gate runtime guard", () => {
+    for (const bad of ["engram", "archi", "", "ext.bad", 42, null]) {
+      const diags = validateNoCrossEmissionExtraction(bad as never, { nodes: [{ id: "n1", lineage: bad, node_type: "Screen" }] });
+      expect(diags.length, String(bad)).toBe(1);
+      expect(diags[0]).toMatchObject({ code: "MM_TP_CROSS_EMISSION_FORBIDDEN", path: "lineage", lineage: null });
+    }
   });
 });
 

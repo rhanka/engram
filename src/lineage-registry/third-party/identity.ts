@@ -149,6 +149,15 @@ export function isThirdPartyLineageId(raw: unknown, options?: ThirdPartyIdentity
   return validateThirdPartyLineageId(raw, options).ok;
 }
 
+/** Syntax half of `validateThirdPartyLineageId` (§1.2 grammar, NFC, length bounds) without the reserved/spoof/charter checks: pin sites accept grammar-valid `ext.*` because registration already ran the full identity stage (§4.6 rule 1). */
+export function isThirdPartyLineageGrammarId(raw: unknown): raw is ThirdPartyLineageId {
+  if (typeof raw !== "string" || !raw.startsWith(PREFIX) || raw.length > THIRD_PARTY_LINEAGE_MAX_LENGTH) return false;
+  if (raw !== raw.normalize("NFC") || !THIRD_PARTY_LINEAGE_RE.test(raw)) return false;
+  const [publisherId, domain] = raw.slice(PREFIX.length).split(".") as [string, string];
+  if (publisherId.length < THIRD_PARTY_PUBLISHER_MIN_LENGTH || publisherId.length > THIRD_PARTY_PUBLISHER_MAX_LENGTH) return false;
+  return domain.length >= THIRD_PARTY_DOMAIN_MIN_LENGTH && domain.length <= THIRD_PARTY_DOMAIN_MAX_LENGTH;
+}
+
 /** `importAlias` anti-shadowing (§1.3 item 5): a built-in name may alias only that same built-in lineage. */
 export function checkImportAliasShadow(
   importAlias: string,
@@ -160,7 +169,7 @@ export function checkImportAliasShadow(
     code: "MM_TP_IMPORT_ALIAS_SHADOW",
     severity: THIRD_PARTY_DIAGNOSTIC_SEVERITY.MM_TP_IMPORT_ALIAS_SHADOW,
     path: `composed_lineage_pins[${index}].importAlias`,
-    lineage: isBuiltinLineageId(targetLineage) || isThirdPartyLineageId(targetLineage) ? targetLineage : null,
+    lineage: isBuiltinLineageId(targetLineage) || isThirdPartyLineageGrammarId(targetLineage) ? targetLineage : null,
     subject: importAlias,
     message: `importAlias "${importAlias}" shadows a built-in lineage while pinning ${targetLineage}`,
   });
