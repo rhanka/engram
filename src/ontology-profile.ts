@@ -4,6 +4,7 @@ import { extname, resolve } from "node:path";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import { toJsonValue, type JsonValue } from "./json-value.js";
 import type { Sha256Digest } from "./metamodel-contracts.js";
+import { isMetamodelV1Tag } from "./metamodel/metamodel-version-tag.js";
 import { DATA_MODEL_FORMAT_ERROR, isDataModelFormat, validateDataModelVersion, type FieldPair, type ModelAttribute, type ModelNode, type Names, validateModelAttributes, validateModelClosure, validateModelEnums, validateModelFkEdges, validateModelKeys, validateModelRegistries } from "./model-schemas.js";
 import { canonicalBytes, digestOfPreimage } from "./ontology-guardian/canonical.js";
 import { fromInternalDigest, semanticProfileDigest, stableForHash, verifyMetamodelDigest } from "./ontology-guardian/digests.js";
@@ -384,7 +385,7 @@ export function validateOntologyProfile(profile: OntologyProfile): string[] {
   if (knownNodeTypes.size === 0) {
     errors.push("node_types must contain at least one node type");
   }
-  if (profile.metamodel_version === "engram.metamodel/v1" && profile.presentation !== undefined &&
+  if (isMetamodelV1Tag(profile.metamodel_version) && profile.presentation !== undefined &&
     !isRecord(profile.presentation)) {
     errors.push("presentation must be an object");
   }
@@ -446,7 +447,7 @@ export function validateOntologyProfile(profile: OntologyProfile): string[] {
   }
 
   for (const [relationId, relation] of Object.entries(relationTypes)) {
-    if (profile.metamodel_version === "engram.metamodel/v1") {
+    if (isMetamodelV1Tag(profile.metamodel_version)) {
       errors.push(...validateRelationCardinality(relation.cardinality, `relation_types.${relationId}.cardinality`));
     }
     const sourceTypes = relationEndpoints(relation, "source");
@@ -575,7 +576,7 @@ export function validateOntologyProfile(profile: OntologyProfile): string[] {
 }
 
 function resolveAuthoredProfile(profile: Pick<OntologyProfile, "metamodel_version">): AuthoredProfile | undefined {
-  if (profile?.metamodel_version !== "engram.metamodel/v1") return undefined;
+  if (!isMetamodelV1Tag(profile?.metamodel_version)) return undefined;
   const cached = authoredProfiles.get(profile);
   if (cached !== undefined) return cached;
   if (!Object.hasOwn(profile, AUTHORED_DOCUMENT)) return undefined;
@@ -585,7 +586,7 @@ function resolveAuthoredProfile(profile: Pick<OntologyProfile, "metamodel_versio
     throw new Error("Invalid metamodel v1 runtime profile or authored document");
   }
   const { [AUTHORED_DOCUMENT]: document, ...runtime } = projected.value;
-  if (!isRecord(document) || document.metamodel_version !== "engram.metamodel/v1" ||
+  if (!isRecord(document) || !isMetamodelV1Tag(document.metamodel_version) ||
       Object.hasOwn(document, AUTHORED_DOCUMENT)) {
     throw new Error("Invalid metamodel v1 authored document");
   }
@@ -614,7 +615,7 @@ function freezeAuthoredProfile(profile: NormalizedOntologyProfile, authored: Aut
 export function hashOntologyProfile(
   profile: OntologyProfile | NormalizedOntologyProfile | Omit<NormalizedOntologyProfile, "profile_hash">,
 ): string {
-  if (profile.metamodel_version === "engram.metamodel/v1") {
+  if (isMetamodelV1Tag(profile.metamodel_version)) {
     return resolveAuthoredProfile(profile)?.digest ?? semanticProfileDigest(profile);
   }
   const h = createHash("sha256");
@@ -672,7 +673,7 @@ function buildRuntimeProfile(profile: OntologyProfile, sourcePath?: string, auth
   }
 
   const { data_model } = profile;
-  const v1 = profile.metamodel_version === "engram.metamodel/v1";
+  const v1 = isMetamodelV1Tag(profile.metamodel_version);
   const nodeTypes = normalizeStringMap<OntologyNodeType>(profile.node_types);
   const relationTypes = normalizeStringMap<OntologyRelationType>(profile.relation_types);
   const registries = normalizeStringMap<OntologyRegistrySpec>(profile.registries);
@@ -717,7 +718,7 @@ function buildRuntimeProfile(profile: OntologyProfile, sourcePath?: string, auth
 }
 
 export function normalizeOntologyProfile(profile: OntologyProfile, sourcePath?: string): NormalizedOntologyProfile {
-  const v1 = profile.data_model === undefined && profile.metamodel_version === "engram.metamodel/v1";
+  const v1 = profile.data_model === undefined && isMetamodelV1Tag(profile.metamodel_version);
   const authored = v1
     ? resolveAuthoredProfile(profile) ?? { digest: semanticProfileDigest(profile), document: structuredClone(profile) }
     : undefined;
@@ -732,7 +733,7 @@ export function bindOntologyProfile(
   profile: NormalizedOntologyProfile,
   projectConfig: NormalizedProjectConfig,
 ): NormalizedOntologyProfile {
-  const v1 = profile.metamodel_version === "engram.metamodel/v1";
+  const v1 = isMetamodelV1Tag(profile.metamodel_version);
   const authored = resolveAuthoredProfile(profile);
   if (v1 && authored === undefined) throw new Error("Metamodel v1 runtime profile requires its authored document");
   const registries: Record<string, NormalizedOntologyRegistrySpec> = {};
