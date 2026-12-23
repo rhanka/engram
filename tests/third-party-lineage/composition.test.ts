@@ -549,6 +549,33 @@ describe("third-party lineage TP-4 no_cross_emission declaration (SS4.5 item 1)"
     );
     expect(builtin.some((d) => d.code === "MM_FILE_SHAPE_LINEAGE_FORBIDDEN")).toBe(false);
   });
+
+  it("should refuse file_projections for a chartered spoof-prefix lineage via the grammar guard (SS4.5 item 1)", () => {
+    const spoof = "ext.engram-x.ui";
+    expect(validateThirdPartyLineageId(spoof, { charteredPublisherIds: ["engram-x"] }).ok).toBe(true);
+    expect(validateThirdPartyLineageId(spoof).ok).toBe(false);
+    const diags = validateNoCrossEmissionProfile(
+      candidateDoc({ lineage: spoof, file_projections: { slice: { kind: "track-pr-slice" } } }),
+    );
+    expect(diags).toContainEqual(
+      expect.objectContaining({
+        code: "MM_FILE_SHAPE_LINEAGE_FORBIDDEN",
+        severity: "error",
+        path: "file_projections.slice",
+        lineage: spoof,
+        subject: "slice",
+      }),
+    );
+    const nonRecord = validateNoCrossEmissionProfile(candidateDoc({ lineage: spoof, file_projections: ["track-pr-slice"] }));
+    expect(nonRecord).toContainEqual(
+      expect.objectContaining({ code: "MM_FILE_SHAPE_LINEAGE_FORBIDDEN", path: "file_projections", lineage: spoof }),
+    );
+    // SS8: built-ins stay untouched — the metamodel gate remains sole owner of their projections.
+    const builtin = validateNoCrossEmissionProfile(
+      candidateDoc({ lineage: "engram", file_projections: { slice: { kind: "track-pr-slice" } } }),
+    );
+    expect(builtin.some((d) => d.code === "MM_FILE_SHAPE_LINEAGE_FORBIDDEN")).toBe(false);
+  });
 });
 
 describe("third-party lineage TP-4 no_cross_emission extraction (SS4.5 item 3)", () => {

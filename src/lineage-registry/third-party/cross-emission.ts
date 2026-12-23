@@ -2,7 +2,7 @@ import type { MetamodelDiagnosticCode } from "../../metamodel/diagnostics.js";
 import { isRecord } from "../../profile-validate.js";
 import type { AnyLineageId, ThirdPartyLineageId } from "./contracts.js";
 import { THIRD_PARTY_DIAGNOSTIC_SEVERITY, createThirdPartyDiagnostic, type ThirdPartyDiagnostic, type ThirdPartyDiagnosticCode } from "./diagnostics.js";
-import { isBuiltinLineageId, isThirdPartyLineageId } from "./identity.js";
+import { isBuiltinLineageId, isThirdPartyLineageGrammarId, isThirdPartyLineageId } from "./identity.js";
 
 function diag(code: ThirdPartyDiagnosticCode | MetamodelDiagnosticCode, path: string, lineage: AnyLineageId | null, subject: string, message: string): ThirdPartyDiagnostic {
   const severity = code in THIRD_PARTY_DIAGNOSTIC_SEVERITY ? THIRD_PARTY_DIAGNOSTIC_SEVERITY[code as ThirdPartyDiagnosticCode] : "error";
@@ -19,7 +19,7 @@ const subjectOf = (doc: Record<string, unknown>): string => (typeof doc.id === "
  */
 export function validateNoCrossEmissionProfile(doc: unknown): readonly ThirdPartyDiagnostic[] {
   if (!isRecord(doc)) return Object.freeze([diag("MM_SYNTAX_NON_PLAIN_OBJECT", "template", null, "template", "Profile must be a plain object")]);
-  const lineage: AnyLineageId | null = isBuiltinLineageId(doc.lineage) || isThirdPartyLineageId(doc.lineage) ? doc.lineage : null;
+  const lineage: AnyLineageId | null = isBuiltinLineageId(doc.lineage) || isThirdPartyLineageGrammarId(doc.lineage) ? doc.lineage : null;
   const subject = subjectOf(doc);
   const diagnostics: ThirdPartyDiagnostic[] = [];
   if (isRecord(doc.node_types)) {
@@ -27,7 +27,7 @@ export function validateNoCrossEmissionProfile(doc: unknown): readonly ThirdPart
       if (key.includes(":")) diagnostics.push(diag("MM_TP_CROSS_EMISSION_FORBIDDEN", `node_types.${key}`, lineage, key, "Local node_types keys must not contain a colon foreign type emission"));
     }
   }
-  if (isThirdPartyLineageId(doc.lineage) && doc.file_projections !== undefined) {
+  if (isThirdPartyLineageGrammarId(doc.lineage) && doc.file_projections !== undefined) {
     if (!isRecord(doc.file_projections)) diagnostics.push(diag("MM_FILE_SHAPE_LINEAGE_FORBIDDEN", "file_projections", lineage, subject, "Third-party lineages accept no file_projections"));
     else for (const projId of Object.keys(doc.file_projections)) diagnostics.push(diag("MM_FILE_SHAPE_LINEAGE_FORBIDDEN", `file_projections.${projId}`, lineage, projId, "Third-party lineages accept no file_projections"));
   }
