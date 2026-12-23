@@ -32,7 +32,10 @@ export interface ThirdPartyAdmissionDigests {
 const MAX_DEPTH = 256;
 const MAX_SIZE = 2 ** 23;
 const MAX_TEXT = 2 ** 16;
-const VISIBILITY_RE = /^(?:public|private:[a-z0-9][a-z0-9-]*)$/;
+/** The members read as bytes, and the one text a stored row may hold beyond MAX_TEXT. */
+const RAW_BYTES: ReadonlySet<string> = new Set(["request.templateBytes", "storedEntry.row.pinnedRawBytes"]);
+const RAW_TEXT = "storedEntry.row.pinnedBundleJson";
+export const VISIBILITY_RE = /^(?:public|private:[a-z0-9][a-z0-9-]*)$/;
 // The two writerMandate members stay known here so that the auth stage answers them with its own code.
 const REQUEST_KEYS = ["lineage", "callerProvider", "wireEnvelope", "envelopeDigest", "provenance", "visibility", "templateBytes", "corpusDigest", "resultEvidence", "receipts", "expectedDigests", "writerMandate", "writerMandateId"];
 const PROVENANCE_KEYS = ["sourceRepo", "sourcePath", "sourceRevision", "sourceTag", "validatorPin", "licenceClosure", "coverage"];
@@ -42,6 +45,10 @@ export const SYNTAX = "MM_SYNTAX_NON_PLAIN_OBJECT";
 export type Code = ThirdPartyDiagnosticCode | MetamodelDiagnosticCode;
 export class Refused extends Error {
   constructor(readonly code: Code, readonly path: string, message: string) { super(message); }
+}
+/** A stored entry, or a port, that does not answer what it must (stage 12). */
+export class IntegrityRefused extends Refused {
+  constructor(path: string, message: string) { super("MM_DIGEST_MISMATCH", path, message); }
 }
 export const diag = (code: Code, path: string, message: string, lineage: ThirdPartyLineageId | null = null, subject = "request"): ThirdPartyDiagnostic =>
   createThirdPartyDiagnostic({ code, severity: code in THIRD_PARTY_DIAGNOSTIC_SEVERITY ? THIRD_PARTY_DIAGNOSTIC_SEVERITY[code as ThirdPartyDiagnosticCode] : "error", path, lineage, subject, message });
@@ -54,10 +61,10 @@ export function snapshot(raw: unknown, path: string, depth: number, state: { siz
   if (state.size > MAX_SIZE || depth > MAX_DEPTH) throw new Refused(SYNTAX, path, "value exceeds the size or depth bound");
   if (raw === undefined) return raw;
   if (typeof raw !== "object" || raw === null) {
-    if (!toJsonValue(raw).ok || (typeof raw === "string" && raw.length > MAX_TEXT)) throw new Refused(SYNTAX, path, "value must be bounded plain data");
+    if (!toJsonValue(raw).ok || (typeof raw === "string" && raw.length > (path === RAW_TEXT ? MAX_SIZE : MAX_TEXT))) throw new Refused(SYNTAX, path, "value must be bounded plain data");
     return raw;
   }
-  if (path === "request.templateBytes" && types.isUint8Array(raw)) return new Uint8Array(raw);
+  if (RAW_BYTES.has(path) && types.isUint8Array(raw)) return new Uint8Array(raw);
   const isArray = !types.isProxy(raw) && Array.isArray(raw);
   const prototype: unknown = types.isProxy(raw) ? undefined : Object.getPrototypeOf(raw);
   if (isArray ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) throw new Refused(SYNTAX, path, "value must be a plain object or array, never a proxy");
