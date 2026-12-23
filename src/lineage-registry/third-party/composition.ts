@@ -3,7 +3,7 @@ import type { MetamodelDiagnosticCode } from "../../metamodel/diagnostics.js";
 import { isRecord } from "../../profile-validate.js";
 import type { AnyLineageId, TemplateLifecycleState, ThirdPartyCompositionPin } from "./contracts.js";
 import { THIRD_PARTY_DIAGNOSTIC_SEVERITY, createThirdPartyDiagnostic, type ThirdPartyDiagnostic, type ThirdPartyDiagnosticCode } from "./diagnostics.js";
-import { checkImportAliasShadow, isBuiltinLineageId, isThirdPartyLineageId } from "./identity.js";
+import { checkImportAliasShadow, isBuiltinLineageId, isThirdPartyLineageGrammarId } from "./identity.js";
 
 /** Most registered targets the composition walk may reach through the candidate pins (SS4.6 rule 4). */
 export const THIRD_PARTY_MAX_COMPOSITION_TARGETS = 1024;
@@ -38,7 +38,7 @@ const TEMPLATE_ID_RE = /^[A-Za-z][A-Za-z0-9._-]{0,127}$/;
 const SHA256_RE = /^sha256:[0-9a-f]{64}$/;
 const EXACT_SEMVER_RE = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?(\+[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$/;
 
-const isAnyLineage = (value: unknown): value is AnyLineageId => isBuiltinLineageId(value) || isThirdPartyLineageId(value);
+const isAnyLineage = (value: unknown): value is AnyLineageId => isBuiltinLineageId(value) || isThirdPartyLineageGrammarId(value);
 const isExactSemVer = (value: unknown): value is string => typeof value === "string" && EXACT_SEMVER_RE.test(value);
 // Registry/stream keys mirror src/metamodel/validate-common.ts:208-214 so both gates address the same rows.
 const registryKeyOf = (l: string, t: string, v: string): string => `${l}\0${t}\0${v}`;
@@ -59,8 +59,8 @@ function checkOverrideKeys(doc: Record<string, unknown>, push: (code: MetamodelD
 }
 
 /**
- * Widened `composed_lineage_pins` gate (SS4.6): target lineages accept any built-in or chartered third-party
- * lineage, while every other closed lineage gate keeps its existing refusal codes. Pure and fail-closed:
+ * Widened `composed_lineage_pins` gate (SS4.6): target lineages accept any built-in or grammar-valid third-party
+ * lineage (registration owns the reserved/spoof/charter checks), while every other closed gate keeps its codes. Pure and fail-closed:
  * pin shape reuses the metamodel composition codes, target lifecycle reuses the TP pin codes, a built-in
  * domain candidate pinning a third-party lineage refuses as a core dependency inversion, and the acyclic
  * walk over the unified pin graph is bounded by `THIRD_PARTY_MAX_COMPOSITION_TARGETS`. The candidate role
@@ -103,7 +103,7 @@ export function validateThirdPartyComposition(doc: unknown, options: ThirdPartyC
       const shadow = checkImportAliasShadow(alias, pinLineage, i);
       if (shadow !== null) diagnostics.push(shadow);
     }
-    if (pinLineage !== null && isThirdPartyLineageId(pinLineage) && candidateLineage !== null && isBuiltinLineageId(candidateLineage) && !isBridge) {
+    if (pinLineage !== null && isThirdPartyLineageGrammarId(pinLineage) && candidateLineage !== null && isBuiltinLineageId(candidateLineage) && !isBridge) {
       push("MM_TP_CORE_DEPENDENCY_INVERSION", `${pinPath}.lineage`, `Built-in domain lineage ${candidateLineage} must not pin third-party lineage ${pinLineage}; use a bridge profile`, pinLineage);
     }
     if (pinLineage === null) { push("MM_COMPOSE_TARGET_NOT_REGISTERED", `${pinPath}.lineage`, "Invalid composition lineage"); valid = false; }
@@ -127,7 +127,7 @@ export function validateThirdPartyComposition(doc: unknown, options: ThirdPartyC
       const targetRef = `${pin.lineage}:${pin.templateId}@${pin.templateVersion}`;
       if (target === undefined) { push("MM_COMPOSE_TARGET_NOT_REGISTERED", pinPath, `Composed target ${targetRef} is not registered`, pin.lineage); continue; }
       if (target.templateDigestSha256 !== pin.templateDigestSha256) push("MM_COMPOSE_DIGEST_MISMATCH", `${pinPath}.templateDigestSha256`, `Composed target ${targetRef} digest mismatch`, pin.lineage);
-      const lifecycle = target.lifecycle ?? "published";
+      const lifecycle = target.lifecycle === undefined ? "published" : target.lifecycle;
       if (lifecycle === "retired" || lifecycle === "suspended" || lifecycle === "revoked") push("MM_TP_PIN_TARGET_REVOKED", pinPath, `Composed target ${targetRef} is ${lifecycle} and cannot be pinned`, pin.lineage);
       else if (lifecycle === "deprecated" || lifecycle === "superseded") push("MM_TP_PIN_TARGET_DEPRECATED", pinPath, `Composed target ${targetRef} is ${lifecycle}`, pin.lineage);
       else if (lifecycle === "draft" && !(isBridge && options.lifecycle === "draft")) push("MM_COMPOSE_TARGET_NOT_REGISTERED", pinPath, `Composed target ${targetRef} is draft and cannot be pinned by a published candidate`, pin.lineage);

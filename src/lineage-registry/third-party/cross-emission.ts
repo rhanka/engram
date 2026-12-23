@@ -42,7 +42,7 @@ export function validateNoCrossEmissionProfile(doc: unknown): readonly ThirdPart
  * extractions and non-record nodes; a node without a lineage field and without a colon type passes here.
  */
 export function validateNoCrossEmissionExtraction(profileLineage: ThirdPartyLineageId, extraction: unknown): readonly ThirdPartyDiagnostic[] {
-  if (typeof profileLineage !== "string" || profileLineage.length === 0) {
+  if (!isThirdPartyLineageId(profileLineage)) {
     return Object.freeze([diag("MM_TP_CROSS_EMISSION_FORBIDDEN", "lineage", null, String(profileLineage), "Profile lineage must be a non-empty third-party lineage")]);
   }
   if (!isRecord(extraction) || !Array.isArray(extraction.nodes)) {
