@@ -441,6 +441,54 @@ describe("TP-7 C1: pins to a version the viewer may not see", () => {
   });
 });
 
+describe("TP-7 C2: the record of a version whose parent or successor is hidden", () => {
+  const PUBLIC = { visibility: "public" };
+  const two = { Thing: { definition: "thing" }, Two: {} };
+  /** 1.0.0, then 1.1.0 (public), then 1.2.0 that supersedes it. Admission takes any visibility on either side. */
+  async function stream(parent: Loose, successor: Loose): Promise<{ readonly target: Bench; readonly docs: readonly [Loose, Loose, Loose] }> {
+    const target = bench();
+    const first = await registered(target, template(BASE, "base"), parent);
+    const second = await registered(target, template(BASE, "base", "1.1.0", { parent_pin: pinOf(first), node_types: two }));
+    const third = await registered(target, template(BASE, "base", "1.2.0", { parent_pin: pinOf(second), node_types: { ...two, Three: {} } }), successor);
+    await moved(target, second, { to: "superseded", supersededBy: pinOf(third), migrationRef: "doc:1" });
+    return { target, docs: [first, second, third] };
+  }
+
+  it("withholds it when both are hidden, and tells their key and digest to the tenant alone", async () => {
+    const { target, docs: [first, second, third] } = await stream(PRIVATE, PRIVATE);
+    // The same public row where its neighbours are no longer registered: the answers must not differ.
+    const gone = createCrossLineageCatalog({ ...target.ports, thirdParty: { listTemplates: async (filter) => {
+      const listed = await target.store.listTemplates(filter);
+      return listed.ok ? { ...listed, records: listed.records.filter(({ row }) => row.visibility === "public") } : listed;
+    } } });
+    for (const viewer of [undefined, {}, OTHER]) {
+      const told = await target.catalog.resolveTemplateVersion(keyOf(second), viewer);
+      expect(told).toEqual({ ok: true, status: "found", record: null });
+      expect(told).toEqual(await gone.resolveTemplateVersion(keyOf(second), viewer));
+      expect(await target.catalog.resolveTemplateVersion({ ...(keyOf(second) as object), templateDigestSha256: semanticProfileDigest(second) } as never, viewer)).toEqual(told);
+      expect(sites(await target.catalog.resolveTemplateVersion({ ...(keyOf(second) as object), templateDigestSha256: semanticProfileDigest(first) } as never, viewer))).toEqual(["MM_DIGEST_MISMATCH@lookup.templateDigestSha256"]);
+      for (const doc of [first, third]) expect(sites(await target.catalog.resolveTemplateVersion(keyOf(doc), viewer))).toEqual(["MM_COMPOSE_TARGET_NOT_REGISTERED@lookup"]);
+    }
+    expect(await target.catalog.resolveTemplateVersion(keyOf(second), TENANT)).toMatchObject({ record: { row: { parentPin: pinOf(first), supersededBy: pinOf(third) }, document: second } });
+  });
+
+  it("withholds it when only one is hidden", async () => {
+    for (const [parent, successor] of [[PRIVATE, PUBLIC], [PUBLIC, PRIVATE]] as const) {
+      const { target, docs: [, second] } = await stream(parent, successor);
+      expect(await target.catalog.resolveTemplateVersion(keyOf(second), OTHER)).toEqual({ ok: true, status: "found", record: null });
+      expect(await target.catalog.resolveTemplateVersion(keyOf(second), TENANT)).toMatchObject({ record: { document: second } });
+    }
+  });
+
+  it("gives it when both are visible, and when there is neither", async () => {
+    const { target, docs: [first, second, third] } = await stream(PUBLIC, PUBLIC);
+    expect(await target.catalog.resolveTemplateVersion(keyOf(second), OTHER)).toMatchObject({ record: { row: { parentPin: pinOf(first), supersededBy: pinOf(third) }, document: second } });
+    // Neither pin is stated here, so the summary holds the same nulls as a redacted one.
+    expect(await target.catalog.listTemplates({ templateId: "base", limit: 1 }, OTHER)).toMatchObject({ items: [{ templateVersion: "1.0.0", parentPin: null, supersededBy: null }] });
+    expect(await target.catalog.resolveTemplateVersion(keyOf(first), OTHER)).toMatchObject({ record: { row: { parentPin: null }, document: first } });
+  });
+});
+
 describe("TP-7 C1: admission", () => {
   const settings = { lifecycle: "published", originTxId: "tx:1" };
 

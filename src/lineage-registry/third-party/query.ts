@@ -13,7 +13,10 @@ export type * from "./query-input.js";
 
 /** As the registry holds it: every pin is stated. */
 type FullSummary = CatalogTemplateSummary & { readonly composedLineagePins: readonly ThirdPartyCompositionPin[] };
-type Item<S = CatalogTemplateSummary> = { readonly summary: S; readonly record: LineageRegistryRecord | ThirdPartyLineageRecord };
+type AnyRecord = LineageRegistryRecord | ThirdPartyLineageRecord;
+/** As the viewer may read it: `record` is `null` when it states a pin that `summary` withholds. */
+type Item = { readonly summary: CatalogTemplateSummary; readonly record: AnyRecord | null };
+type FullItem = { readonly summary: FullSummary; readonly record: AnyRecord };
 class Missing extends Refused {
   constructor(path: string) { super("MM_COMPOSE_TARGET_NOT_REGISTERED", path, "names no registered version"); }
 }
@@ -27,17 +30,22 @@ function describe(lineage: AnyLineageId): Pick<CatalogTemplateSummary, "kind" | 
   return { kind: "third-party", owner: publisherId, publisherId, family: "EXT" };
 }
 
-function itemOf(record: Item["record"]): Item<FullSummary> {
+function itemOf(record: AnyRecord): FullItem {
   const row = "row" in record ? record.row : { ...record, profileRole: (record.document as { profile_role?: unknown } | null)?.profile_role === "bridge" ? "bridge" as const : "domain" as const, visibility: "public" as const, lifecycle: "published" as const, supersededBy: null };
   const { profileRole, visibility, lifecycle, metamodelVersion, templateDigestSha256, parentPin, supersededBy = null, composedLineagePins } = row;
   return { record, summary: Object.freeze({ ...keyOf(row), ...describe(row.lineage), profileRole, visibility, lifecycle, metamodelVersion, templateDigestSha256, parentPin, supersededBy, composedLineagePins }) };
 }
 
-/** The summary without what it states of versions outside `known`. Unregistered or hidden, the answer is the same. */
-function redact(summary: FullSummary, known: ReadonlySet<string>): CatalogTemplateSummary {
+/**
+ * The item without what it states of versions outside `known`. Unregistered or hidden, the answer is the same. Whether the record
+ * is withheld is settled here, against the full summary: once redacted, a `null` parent or successor no longer tells none from hidden.
+ */
+function redact({ summary, record }: FullItem, known: ReadonlySet<string>): Item {
   const inStream = (pin: Pin | null): Pin | null => (pin !== null && known.has(refOf({ lineage: summary.lineage, templateId: pin.id, templateVersion: pin.version })) ? pin : null);
   const composedLineagePins = Object.freeze(summary.composedLineagePins.map((pin) => (known.has(refOf(pin)) ? pin : null)));
-  return Object.freeze({ ...summary, parentPin: inStream(summary.parentPin), supersededBy: inStream(summary.supersededBy), composedLineagePins });
+  const [parentPin, supersededBy] = [inStream(summary.parentPin), inStream(summary.supersededBy)];
+  const withheld = parentPin !== summary.parentPin || supersededBy !== summary.supersededBy || composedLineagePins.includes(null);
+  return { summary: Object.freeze({ ...summary, parentPin, supersededBy, composedLineagePins }), record: withheld ? null : record };
 }
 
 /** Reads the input when called. A refusal names what the caller sent, or `registry` alone when a registry fails. */
@@ -60,13 +68,13 @@ export function createCrossLineageCatalog(ports: CrossLineageCatalogPorts): Cros
   /** The visible versions in key order. A failing registry is answered neutrally: its diagnostics may name a private row. */
   const load = async ({ viewerTenant }: CatalogViewerContext): Promise<readonly Item[]> => {
     const listed = await Promise.all([ports.builtins.listTemplates(), ports.thirdParty.listTemplates()]).catch(() => []);
-    const all = listed.flatMap((result): Item<FullSummary>[] => { if (!result.ok) throw new IntegrityRefused("registry", "a registry refuses its own rows"); return result.records.map(itemOf); });
+    const all = listed.flatMap((result): FullItem[] => { if (!result.ok) throw new IntegrityRefused("registry", "a registry refuses its own rows"); return result.records.map(itemOf); });
     const digests = new Map(all.map(({ summary }) => [refOf(summary), summary.templateDigestSha256]));
     const diverges = (pin: ThirdPartyCompositionPin): boolean => (digests.get(refOf(pin)) ?? pin.templateDigestSha256) !== pin.templateDigestSha256;
     if (listed.length === 0 || all.some(({ summary }) => summary.composedLineagePins.some(diverges))) throw new IntegrityRefused("registry", "the registries do not answer, or disagree on a pinned version");
     const visible = all.filter(({ summary: { visibility } }) => visibility === "public" || (viewerTenant !== undefined && visibility === `private:${viewerTenant}`));
     const known = new Set(visible.map(({ summary }) => refOf(summary)));
-    return visible.map(({ record, summary }) => ({ record, summary: redact(summary, known) })).sort((a, b) => compareKeys(a.summary, b.summary));
+    return visible.map((item) => redact(item, known)).sort((a, b) => compareKeys(a.summary, b.summary));
   };
   const find = (items: readonly Item[], key: CatalogTemplateKey, root: string): Item => {
     const item = items.find(({ summary }) => refOf(summary) === refOf(key));
@@ -99,7 +107,7 @@ export function createCrossLineageCatalog(ports: CrossLineageCatalogPorts): Cros
       const [lookup, viewer] = [readInput(raw, "lookup", KEY, ["templateDigestSha256"]), readViewer(rawViewer)];
       const { record, summary } = find(await load(viewer), lookup, "lookup");
       if ((lookup.templateDigestSha256 ?? summary.templateDigestSha256) !== summary.templateDigestSha256) throw new IntegrityRefused("lookup.templateDigestSha256", "is not the digest of the registered version");
-      return Object.freeze({ ok: true as const, status: "found" as const, record: summary.composedLineagePins.includes(null) ? null : record });
+      return Object.freeze({ ok: true as const, status: "found" as const, record });
     }),
     listBridgesFor: (raw, rawViewer = {}) => answer(async () => {
       const [target, viewer] = [readInput(raw, "target", ["lineage"], ["templateId", "templateVersion", ...PAGING]), readViewer(rawViewer)];

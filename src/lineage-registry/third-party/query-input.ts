@@ -40,7 +40,7 @@ export interface CatalogTemplateSummary extends CatalogTemplateKey, Pick<Lineage
 }
 export interface CatalogRefusal { readonly ok: false; readonly status: "not-found" | "refused-metamodel-invalid" | "refused-integrity-mismatch"; readonly diagnostics: readonly ThirdPartyDiagnostic[] }
 export type CatalogListResult<T> = CatalogRefusal | { readonly ok: true; readonly status: "ok"; readonly items: readonly T[]; readonly nextCursor: string | null };
-/** `record` is `null` when the bytes and digests of the version state a composed pin its summary withholds: they cannot be redacted. */
+/** `record` is `null` when the bytes and digests of the version state a pin its summary withholds, be it composed, parent or successor: they cannot be redacted. */
 export type CatalogResolveResult = CatalogRefusal | { readonly ok: true; readonly status: "found"; readonly record: LineageRegistryRecord | ThirdPartyLineageRecord | null };
 /** One node, its `key` and `template` both `null`, stands for every pinned version that is not registered or that the viewer may not see. */
 export interface DependencyNode { readonly key: CatalogTemplateKey | null; readonly depth: number; readonly template: CatalogTemplateSummary | null }
