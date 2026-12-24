@@ -40,7 +40,7 @@ const stringList = (value: unknown): string[] | null =>
 const hasDuplicates = (entries: readonly string[]): boolean => new Set(entries).size !== entries.length;
 const isCanonicalRepo = (value: string): boolean => REPO_RE.test(value) && !value.endsWith(".git") && !value.includes("..");
 
-function isStrictInstant(value: unknown): value is string {
+export function isStrictInstant(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const match = INSTANT_RE.exec(value);
   if (match === null) return false;
