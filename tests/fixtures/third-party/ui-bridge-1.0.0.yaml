@@ -1,0 +1,36 @@
+# Synthetic fixture (TP-8): an engram-authored bridge between app-context@1.0.0 and ui@1.0.0.
+# It copies no partner profile and names no real system.
+metamodel_version: engram.metamodel/v1
+profile_role: bridge
+lineage: engram
+id: ui-bridge
+version: 1.0.0
+composed_lineage_pins:
+  - importAlias: app
+    lineage: engram
+    templateId: app-context
+    templateVersion: 1.0.0
+    templateDigestSha256: "sha256:d587f912562e8facd924991aa6b335a1db56bcae9b2d462e0891f7a4544b6a69"
+  - importAlias: ui
+    lineage: ext.sentropic-ds.ui
+    templateId: ui
+    templateVersion: 1.0.0
+    templateDigestSha256: "sha256:c488effbc284a0ea5a2d525f0c2b566aeccf3f1ef549803107cda9b63dedd4be"
+node_types: {}
+relation_types:
+  view_composes_component:
+    source_types: ["app:View"]
+    target_types: ["ui:Component"]
+    cardinality:
+      in: { min: 0, max: "many" }
+      out: { min: 0, max: "many" }
+    requires_evidence: true
+    assertion_basis: [full_locator_equality]
+  view_follows_pattern:
+    source_types: ["app:View"]
+    target_types: ["ui:Pattern", "ui:Template"]
+    cardinality:
+      in: { min: 0, max: "many" }
+      out: { min: 0, max: 1 }
+    requires_evidence: true
+    assertion_basis: [full_locator_equality]
