@@ -1,0 +1,20 @@
+# Synthetic fixture (TP-8): a built-in engram profile for the bridge to pin; not the shipped app-context.
+# It copies no partner profile and names no real system.
+metamodel_version: engram.metamodel/v1
+lineage: engram
+id: app-context
+version: 1.0.0
+node_types:
+  View:
+    definition: A screen of an application
+  Route:
+    definition: An address that leads to a view
+  Service:
+    definition: A capability a view calls
+relation_types:
+  routes_to:
+    source_types: [Route]
+    target_types: [View]
+    cardinality:
+      in: { min: 0, max: "many" }
+      out: { min: 1, max: 1 }
