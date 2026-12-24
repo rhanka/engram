@@ -1,0 +1,110 @@
+# Synthetic fixture (TP-8): ui@1.0.0 plus one node type and one relation (MINOR).
+# It copies no partner profile and names no real system.
+metamodel_version: engram.metamodel/v1
+lineage: ext.sentropic-ds.ui
+id: ui
+version: 1.1.0
+parent_pin:
+  id: ui
+  version: 1.0.0
+  contentDigest: "c488effbc284a0ea5a2d525f0c2b566aeccf3f1ef549803107cda9b63dedd4be"
+presentation:
+  layout: layered
+node_types:
+  Package:
+    definition: A published set of components
+  Component:
+    definition: A reusable interface part
+  Variant:
+    definition: A named form of a component
+  Slot:
+    definition: A place a component leaves to its caller
+  Property:
+    definition: An input a component accepts
+  Event:
+    definition: A signal a component emits
+  State:
+    definition: A condition a component can be in
+  Token:
+    definition: A named design value
+  Theme:
+    definition: A set of values for tokens
+  Icon:
+    definition: A pictogram
+  Layout:
+    definition: An arrangement of components
+  Pattern:
+    definition: A recurring solution
+  Template:
+    definition: A page skeleton
+  Page:
+    definition: A documented page
+  Guideline:
+    definition: A rule of use
+  Example:
+    definition: A worked usage
+  Story:
+    definition: An isolated rendering
+  AccessibilityRule:
+    definition: A rule for inclusive use
+  Platform:
+    definition: A runtime target
+  Release:
+    definition: A published version of a package
+  Motion:
+    definition: A named transition
+relation_types:
+  contains_component:
+    source_types: [Package]
+    target_types: [Component]
+    cardinality:
+      in: { min: 1, max: 1 }
+      out: { min: 1, max: "many" }
+  has_variant:
+    source_types: [Component]
+    target_types: [Variant]
+    cardinality:
+      in: { min: 1, max: 1 }
+      out: { min: 0, max: "many" }
+  has_slot:
+    source_types: [Component]
+    target_types: [Slot]
+    cardinality:
+      in: { min: 1, max: 1 }
+      out: { min: 0, max: "many" }
+  accepts_property:
+    source_types: [Component]
+    target_types: [Property]
+    cardinality:
+      in: { min: 1, max: 1 }
+      out: { min: 0, max: "many" }
+  uses_token:
+    source_types: [Component]
+    target_types: [Token]
+    cardinality:
+      in: { min: 0, max: "many" }
+      out: { min: 0, max: "many" }
+  shows_icon:
+    source_types: [Component]
+    target_types: [Icon]
+    cardinality:
+      in: { min: 0, max: "many" }
+      out: { min: 0, max: 1 }
+  sets_token:
+    source_types: [Theme]
+    target_types: [Token]
+    cardinality:
+      in: { min: 0, max: "many" }
+      out: { min: 1, max: "many" }
+  follows_guideline:
+    source_types: [Component]
+    target_types: [Guideline]
+    cardinality:
+      in: { min: 0, max: "many" }
+      out: { min: 0, max: "many" }
+  animates_with:
+    source_types: [Component]
+    target_types: [Motion]
+    cardinality:
+      in: { min: 0, max: "many" }
+      out: { min: 0, max: "many" }
