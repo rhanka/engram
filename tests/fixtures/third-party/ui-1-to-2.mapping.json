@@ -1,0 +1,12 @@
+{
+  "mappingId": "ui-1-to-2",
+  "version": "2.0.0",
+  "contentDigest": "2cb923620464f0c6c9e4f586a4705b6648bf9435c7544348fdf92cf81a30fdb7",
+  "entries": [
+    {
+      "kind": "rename",
+      "from": "node_types.Token",
+      "to": "node_types.DesignToken"
+    }
+  ]
+}
