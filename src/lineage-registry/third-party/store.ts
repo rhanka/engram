@@ -98,7 +98,7 @@ export function createThirdPartyLineageStore(options: ThirdPartyStoreOptions): T
   };
   /** What a target state requires of the rest of the registry: a published successor, or pins that may still be pinned. */
   const checkTarget = async (request: TransitionRequest, { row, document }: ThirdPartyLineageRecord): Promise<readonly ThirdPartyDiagnostic[]> => {
-    if (request.to === "published") return validateThirdPartyComposition(document, { registry: await targetsOf(await load()) }).diagnostics;
+    if (request.to === "published") return validateThirdPartyComposition(document, { registry: await targetsOf(await load()), visibility: row.visibility }).diagnostics;
     if (request.to !== "superseded") return [];
     const pin = request.supersededBy!;
     const successor = (await load()).find((item) => item.row.lineage === row.lineage && item.row.templateId === row.templateId && item.row.templateId === pin.id && item.row.templateVersion === pin.version)?.row;

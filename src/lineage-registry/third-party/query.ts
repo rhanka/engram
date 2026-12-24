@@ -1,5 +1,6 @@
 import type { AdmissionFamily } from "../../ontology-guardian/admission.js";
 import { LINEAGE_SOLE_AUTHOR_PROVIDER, type LineageRegistryRecord } from "../ports.js";
+import type { Pin } from "../../ontology-guardian/types.js";
 import { IntegrityRefused, Refused, diag } from "./admit-input.js";
 import { resolvePublisherCharter } from "./charter.js";
 import { THIRD_PARTY_MAX_COMPOSITION_TARGETS } from "./composition.js";
@@ -10,7 +11,9 @@ import type { ThirdPartyLineageRecord } from "./row.js";
 
 export type * from "./query-input.js";
 
-type Item = { readonly summary: CatalogTemplateSummary; readonly record: LineageRegistryRecord | ThirdPartyLineageRecord };
+/** As the registry holds it: every pin is stated. */
+type FullSummary = CatalogTemplateSummary & { readonly composedLineagePins: readonly ThirdPartyCompositionPin[] };
+type Item<S = CatalogTemplateSummary> = { readonly summary: S; readonly record: LineageRegistryRecord | ThirdPartyLineageRecord };
 class Missing extends Refused {
   constructor(path: string) { super("MM_COMPOSE_TARGET_NOT_REGISTERED", path, "names no registered version"); }
 }
@@ -24,10 +27,17 @@ function describe(lineage: AnyLineageId): Pick<CatalogTemplateSummary, "kind" | 
   return { kind: "third-party", owner: publisherId, publisherId, family: "EXT" };
 }
 
-function itemOf(record: Item["record"]): Item {
+function itemOf(record: Item["record"]): Item<FullSummary> {
   const row = "row" in record ? record.row : { ...record, profileRole: (record.document as { profile_role?: unknown } | null)?.profile_role === "bridge" ? "bridge" as const : "domain" as const, visibility: "public" as const, lifecycle: "published" as const, supersededBy: null };
   const { profileRole, visibility, lifecycle, metamodelVersion, templateDigestSha256, parentPin, supersededBy = null, composedLineagePins } = row;
   return { record, summary: Object.freeze({ ...keyOf(row), ...describe(row.lineage), profileRole, visibility, lifecycle, metamodelVersion, templateDigestSha256, parentPin, supersededBy, composedLineagePins }) };
+}
+
+/** The summary without what it states of versions outside `known`. Unregistered or hidden, the answer is the same. */
+function redact(summary: FullSummary, known: ReadonlySet<string>): CatalogTemplateSummary {
+  const inStream = (pin: Pin | null): Pin | null => (pin !== null && known.has(refOf({ lineage: summary.lineage, templateId: pin.id, templateVersion: pin.version })) ? pin : null);
+  const composedLineagePins = Object.freeze(summary.composedLineagePins.map((pin) => (known.has(refOf(pin)) ? pin : null)));
+  return Object.freeze({ ...summary, parentPin: inStream(summary.parentPin), supersededBy: inStream(summary.supersededBy), composedLineagePins });
 }
 
 /** Reads the input when called. A refusal names what the caller sent, or `registry` alone when a registry fails. */
@@ -44,18 +54,19 @@ const readViewer = (viewer: CatalogViewerContext): CatalogViewerContext => readI
 
 /**
  * The catalogue over both registries. What a viewer may not see is dropped before any query is evaluated, so counts, pages,
- * graphs and refusals are those of a registry without it. A pin is content of the row that states it, and stays shown there.
+ * graphs and refusals are those of a registry without it. What a visible row states of it is withheld as well (§4.8).
  */
 export function createCrossLineageCatalog(ports: CrossLineageCatalogPorts): CrossLineageCatalogQueryPort {
   /** The visible versions in key order. A failing registry is answered neutrally: its diagnostics may name a private row. */
   const load = async ({ viewerTenant }: CatalogViewerContext): Promise<readonly Item[]> => {
     const listed = await Promise.all([ports.builtins.listTemplates(), ports.thirdParty.listTemplates()]).catch(() => []);
-    const all = listed.flatMap((result): Item[] => { if (!result.ok) throw new IntegrityRefused("registry", "a registry refuses its own rows"); return result.records.map(itemOf); });
+    const all = listed.flatMap((result): Item<FullSummary>[] => { if (!result.ok) throw new IntegrityRefused("registry", "a registry refuses its own rows"); return result.records.map(itemOf); });
     const digests = new Map(all.map(({ summary }) => [refOf(summary), summary.templateDigestSha256]));
     const diverges = (pin: ThirdPartyCompositionPin): boolean => (digests.get(refOf(pin)) ?? pin.templateDigestSha256) !== pin.templateDigestSha256;
     if (listed.length === 0 || all.some(({ summary }) => summary.composedLineagePins.some(diverges))) throw new IntegrityRefused("registry", "the registries do not answer, or disagree on a pinned version");
     const visible = all.filter(({ summary: { visibility } }) => visibility === "public" || (viewerTenant !== undefined && visibility === `private:${viewerTenant}`));
-    return visible.sort((a, b) => compareKeys(a.summary, b.summary));
+    const known = new Set(visible.map(({ summary }) => refOf(summary)));
+    return visible.map(({ record, summary }) => ({ record, summary: redact(summary, known) })).sort((a, b) => compareKeys(a.summary, b.summary));
   };
   const find = (items: readonly Item[], key: CatalogTemplateKey, root: string): Item => {
     const item = items.find(({ summary }) => refOf(summary) === refOf(key));
@@ -88,11 +99,11 @@ export function createCrossLineageCatalog(ports: CrossLineageCatalogPorts): Cros
       const [lookup, viewer] = [readInput(raw, "lookup", KEY, ["templateDigestSha256"]), readViewer(rawViewer)];
       const { record, summary } = find(await load(viewer), lookup, "lookup");
       if ((lookup.templateDigestSha256 ?? summary.templateDigestSha256) !== summary.templateDigestSha256) throw new IntegrityRefused("lookup.templateDigestSha256", "is not the digest of the registered version");
-      return Object.freeze({ ok: true as const, status: "found" as const, record });
+      return Object.freeze({ ok: true as const, status: "found" as const, record: summary.composedLineagePins.includes(null) ? null : record });
     }),
     listBridgesFor: (raw, rawViewer = {}) => answer(async () => {
       const [target, viewer] = [readInput(raw, "target", ["lineage"], ["templateId", "templateVersion", ...PAGING]), readViewer(rawViewer)];
-      const pins = (pin: ThirdPartyCompositionPin): boolean => KEY.every((name) => target[name] === undefined || target[name] === pin[name]);
+      const pins = (pin: ThirdPartyCompositionPin | null): boolean => pin !== null && KEY.every((name) => target[name] === undefined || target[name] === pin[name]);
       const bridges = (await load(viewer)).map(({ summary }) => summary).filter((summary) => summary.profileRole === "bridge" && summary.composedLineagePins.some(pins));
       return pageOf("listBridgesFor", viewer, target, bridges, (summary) => summary);
     }),
@@ -103,7 +114,7 @@ export function createCrossLineageCatalog(ports: CrossLineageCatalogPorts): Cros
       const known = new Map(items.map(({ summary }) => [refOf(summary), summary]));
       const [imports, dependents] = [new Map<string, DependencyEdge[]>(), new Map<string, DependencyEdge[]>()];
       for (const { summary } of items) for (const pin of summary.composedLineagePins) {
-        const edge: DependencyEdge = Object.freeze({ from: keyOf(summary), to: keyOf(pin), importAlias: pin.importAlias, templateDigestSha256: pin.templateDigestSha256 });
+        const edge: DependencyEdge = Object.freeze({ from: keyOf(summary), to: pin && keyOf(pin), importAlias: pin?.importAlias ?? null, templateDigestSha256: pin?.templateDigestSha256 ?? null });
         for (const [index, end] of [[imports, edge.from], [dependents, edge.to]] as const) {
           const held = index.get(refOf(end));
           if (held === undefined) index.set(refOf(end), [edge]);
@@ -131,7 +142,7 @@ export function createCrossLineageCatalog(ports: CrossLineageCatalogPorts): Cros
       };
       if (query.direction !== "dependents") walk(imports, "to");
       if (query.direction !== "imports") walk(dependents, "from");
-      const byEnds = (a: DependencyEdge, b: DependencyEdge): number => compareKeys(a.from, b.from) || compareKeys(a.to, b.to) || order(a.importAlias, b.importAlias);
+      const byEnds = (a: DependencyEdge, b: DependencyEdge): number => compareKeys(a.from, b.from) || compareKeys(a.to, b.to) || order(a.importAlias ?? "", b.importAlias ?? "");
       return Object.freeze({ ok: true as const, status: "ok" as const, nodes: Object.freeze([...nodes.values()].sort((a, b) => compareKeys(a.key, b.key))), edges: Object.freeze([...edges].sort(byEnds)), truncated });
     }),
   });

@@ -99,6 +99,18 @@ const bridge = (id: string, targets: readonly Loose[], role: string | undefined 
 const ARCHI = { lineage: "archi", id: "archi", version: "1.0.0" };
 const archiPin = { importAlias: "archi", lineage: "archi", templateId: "archi", templateVersion: "1.0.0", templateDigestSha256: ARCHI_V1_BOOTSTRAP_RECORD.templateDigestSha256 };
 
+/** The same registries once the rows of HIDDEN are private to tenant-a, or gone: importers admission would refuse today, that a storage may still hold. */
+function narrowed(target: Bench, hidden: "private" | "gone"): Bench {
+  const thirdParty: CrossLineageCatalogPorts["thirdParty"] = { listTemplates: async (filter) => {
+    const listed = await target.store.listTemplates(filter);
+    if (!listed.ok) return listed;
+    const records = listed.records.filter(({ row }) => hidden === "private" || row.lineage !== HIDDEN);
+    return { ...listed, records: records.map((record) => (record.row.lineage === HIDDEN ? { ...record, row: { ...record.row, visibility: "private:tenant-a" as const } } : record)) };
+  } };
+  const ports = { ...target.ports, thirdParty };
+  return { store: target.store, ports, catalog: createCrossLineageCatalog(ports) };
+}
+
 async function registered(target: Bench, doc: Loose, patch: Loose = {}): Promise<Loose> {
   const result = await target.store.registerTemplateVersion(request(doc, patch), { lifecycle: "published", originTxId: "tx:1" });
   expect(result.ok, JSON.stringify(result)).toBe(true);
@@ -106,6 +118,12 @@ async function registered(target: Bench, doc: Loose, patch: Loose = {}): Promise
 }
 async function governed(target: Bench, doc: Loose, to: string): Promise<void> {
   const result = await target.store.transitionLifecycle({ ...(keyOf(doc) as Loose), to, originTxId: "tx:2", governanceRef: "gov:1", reason: "incident" });
+  expect(result.ok, JSON.stringify(result)).toBe(true);
+}
+/** A transition the publisher asks for: governance may not publish or supersede. */
+async function moved(target: Bench, doc: Loose, patch: Loose): Promise<void> {
+  const { lineage, callerProvider, wireEnvelope } = request(doc);
+  const result = await target.store.transitionLifecycle({ ...(keyOf(doc) as Loose), lineage, callerProvider, wireEnvelope, originTxId: "tx:2", ...patch });
   expect(result.ok, JSON.stringify(result)).toBe(true);
 }
 const sites = (result: { readonly ok: boolean }): string[] =>
@@ -298,13 +316,13 @@ describe("TP-7 getDependencyGraph", () => {
   const shape = async (target: Bench, doc: Loose, patch: Loose, viewer = {}): Promise<Shape> => {
     const result = await target.catalog.getDependencyGraph({ ...(keyOf(doc) as Loose), ...patch } as never, viewer);
     if (!result.ok) throw new Error(sites(result).join());
-    const id = (key: Parameters<typeof refOf>[0]): string => key.templateId;
+    const id = (key: Parameters<typeof refOf>[0] | null): string => key?.templateId ?? "?";
     return { nodes: result.nodes.map((node) => `${id(node.key)}#${node.depth}${node.template === null ? "?" : ""}`), edges: result.edges.map((edge) => `${id(edge.from)}>${id(edge.to)}`), truncated: result.truncated };
   };
   /** top -> mid -> low -> archi, and top -> low. */
-  async function chain(lowPatch: Loose = {}): Promise<Record<"target", Bench> & Record<"top" | "mid" | "low", Loose>> {
+  async function chain(): Promise<Record<"target", Bench> & Record<"top" | "mid" | "low", Loose>> {
     const target = bench();
-    const low = await registered(target, template(HIDDEN, "low", "1.0.0", { composed_lineage_pins: [archiPin] }), lowPatch);
+    const low = await registered(target, template(HIDDEN, "low", "1.0.0", { composed_lineage_pins: [archiPin] }));
     const mid = await registered(target, template(BASE, "mid", "1.0.0", composing(low)));
     const top = await registered(target, template(UI, "top", "1.0.0", composing(mid, low)));
     return { target, top, mid, low };
@@ -337,16 +355,122 @@ describe("TP-7 getDependencyGraph", () => {
     expect(await shape(target, { lineage: "engram", id: "a", version: "1.0.0" }, { direction: "both" })).toEqual({ nodes: ["a#0", "b#1"], edges: ["a>b", "b>a"], truncated: false });
   });
 
-  it("neither describes nor crosses a version the viewer may not see", async () => {
-    const { target, top, low } = await chain(PRIVATE);
+  it("neither names, describes nor crosses a version the viewer may not see", async () => {
+    const { target: open, top, low } = await chain();
+    const target = narrowed(open, "private");
     for (const viewer of [{}, OTHER]) {
-      // The pin is content of the public importer; its target answers as an unregistered one.
-      expect(await shape(target, top, { direction: "imports" }, viewer)).toEqual({ nodes: ["mid#1", "low#1?", "top#0"], edges: ["mid>low", "top>mid", "top>low"], truncated: false });
+      // Every pin the viewer may not follow leads to the one unnamed node, so that not even a shared target shows.
+      expect(await shape(target, top, { direction: "imports" }, viewer)).toEqual({ nodes: ["mid#1", "top#0", "?#1?"], edges: ["mid>?", "top>mid", "top>?"], truncated: false });
+      const graph = await target.catalog.getDependencyGraph({ ...(keyOf(top) as Loose), direction: "imports" } as never, viewer);
+      expect(graph).toMatchObject({ nodes: [{}, {}, { key: null, depth: 1, template: null }], edges: [{ to: null, importAlias: null, templateDigestSha256: null }, {}, { to: null, importAlias: null, templateDigestSha256: null }] });
       expect(await shape(target, { ...ARCHI }, { direction: "dependents" }, viewer)).toEqual({ nodes: ["archi#0"], edges: [], truncated: false });
       expect((await shape(target, { ...ARCHI }, { direction: "dependents", maxDepth: 1 }, viewer)).truncated).toBe(false);
       expect(sites(await target.catalog.getDependencyGraph({ ...(keyOf(low) as Loose), direction: "both" } as never, viewer))).toEqual(["MM_COMPOSE_TARGET_NOT_REGISTERED@query"]);
     }
     expect((await shape(target, { ...ARCHI }, { direction: "dependents" }, TENANT)).nodes).toEqual(["archi#0", "mid#2", "low#1", "top#2"]);
+    expect(await target.catalog.getDependencyGraph({ ...(keyOf(top) as Loose), direction: "both" } as never, TENANT)).toMatchObject({ edges: [{ to: keyOf(low), importAlias: "dep0", templateDigestSha256: semanticProfileDigest(low) }, {}, {}, {}] });
+  });
+});
+
+describe("TP-7 C1: pins to a version the viewer may not see", () => {
+  const FAR = "0".repeat(64);
+  /** A public domain profile and a public bridge, each pinning a visible version and a hidden one. */
+  async function exposed(): Promise<{ readonly open: Bench; readonly low: Loose; readonly importer: Loose; readonly base: Loose }> {
+    const low = template(HIDDEN, "low");
+    const base = template(BASE, "base");
+    const open = bench([bridge("a-bridge", [low, base])]);
+    await registered(open, low);
+    await registered(open, base);
+    const importer = await registered(open, template(UI, "importer", "1.0.0", composing(low, base)));
+    return { open, low, importer, base };
+  }
+  const answers = async ({ catalog }: Bench, { low, importer, base }: Record<"low" | "importer" | "base", Loose>, viewer: Loose): Promise<unknown[]> => {
+    const asked = low as never as { lineage: never; id: string; version: string };
+    const graph = (doc: Loose) => catalog.getDependencyGraph({ ...(keyOf(doc) as object), direction: "both" } as never, viewer);
+    return [
+      await catalog.listTemplates({}, viewer), await catalog.listTemplates({ limit: 1 }, viewer), await catalog.listLineages({}, viewer), await catalog.listBridgesFor({ lineage: BASE }, viewer),
+      await catalog.listBridgesFor({ lineage: asked.lineage }, viewer), await catalog.listBridgesFor({ lineage: asked.lineage, templateId: asked.id, templateVersion: asked.version }, viewer),
+      await graph(importer), await graph(base), await graph(low), await graph({ lineage: "engram", id: "a-bridge", version: "1.0.0" }),
+      await catalog.resolveTemplateVersion(keyOf(importer), viewer), await catalog.resolveTemplateVersion({ ...(keyOf(low) as object), templateDigestSha256: semanticProfileDigest(low) } as never, viewer),
+      await catalog.resolveTemplateVersion(keyOf({ lineage: "engram", id: "a-bridge", version: "1.0.0" }), viewer),
+    ];
+  };
+
+  it("tells an unauthorized viewer nothing of the hidden version, in any query", async () => {
+    const { open, ...docs } = await exposed();
+    const target = narrowed(open, "private");
+    for (const viewer of [{}, OTHER]) {
+      const told = await answers(target, docs, viewer);
+      // The very answers of registries where the version was never registered: neither its name nor its existence shows.
+      expect(told).toEqual(await answers(narrowed(open, "gone"), docs, viewer));
+      expect(JSON.stringify(told)).not.toMatch(new RegExp(`hidden|low|dep0|tenant-a|${hex(semanticProfileDigest(docs.low))}`));
+      expect(await target.catalog.listTemplates({ lineage: UI }, viewer)).toMatchObject({ items: [{ templateId: "importer", composedLineagePins: [null, pinTo(docs.base, "dep1")] }] });
+      expect(await target.catalog.listBridgesFor({ lineage: BASE }, viewer)).toMatchObject({ items: [{ templateId: "a-bridge", composedLineagePins: [null, pinTo(docs.base, "dep1")] }] });
+      expect(refs(await target.catalog.listBridgesFor({ lineage: HIDDEN }, viewer))).toEqual([]);
+    }
+  });
+
+  it("withholds the record of an importer whose bytes state the pin, and still checks the digest asked", async () => {
+    const { open, importer, base } = await exposed();
+    const { catalog } = narrowed(open, "private");
+    expect(await catalog.resolveTemplateVersion(keyOf(importer), OTHER)).toEqual({ ok: true, status: "found", record: null });
+    expect(sites(await catalog.resolveTemplateVersion({ ...(keyOf(importer) as object), templateDigestSha256: `sha256:${FAR}` } as never, OTHER))).toEqual(["MM_DIGEST_MISMATCH@lookup.templateDigestSha256"]);
+    expect(await catalog.resolveTemplateVersion(keyOf(base), OTHER)).toMatchObject({ record: { document: base } });
+    expect(await catalog.resolveTemplateVersion(keyOf(importer), TENANT)).toMatchObject({ record: { document: importer } });
+  });
+
+  it("shows the tenant every pin in full", async () => {
+    const { open, low, importer, base } = await exposed();
+    const { catalog } = narrowed(open, "private");
+    const pins = [pinTo(low, "dep0"), pinTo(base, "dep1")];
+    expect(await catalog.listTemplates({ lineage: UI }, TENANT)).toMatchObject({ items: [{ composedLineagePins: pins }] });
+    expect(await catalog.listBridgesFor({ lineage: HIDDEN }, TENANT)).toMatchObject({ items: [{ templateId: "a-bridge", composedLineagePins: pins }] });
+    expect(await catalog.getDependencyGraph({ ...(keyOf(importer) as object), direction: "imports" } as never, TENANT)).toEqual(await open.catalog.getDependencyGraph({ ...(keyOf(importer) as object), direction: "imports" } as never).then((graph) => (
+      graph.ok ? { ...graph, nodes: graph.nodes.map((node) => (node.key?.lineage === HIDDEN ? { ...node, template: { ...node.template, visibility: "private:tenant-a" } } : node)) } : graph)));
+  });
+
+  it("withholds a hidden parent or successor from the summaries of its public neighbour", async () => {
+    const target = bench();
+    const first = await registered(target, template(BASE, "base"), PRIVATE);
+    const second = await registered(target, template(BASE, "base", "1.1.0", { parent_pin: pinOf(first), node_types: { Thing: { definition: "thing" }, Two: {} } }));
+    const third = await registered(target, template(BASE, "base", "1.2.0", { parent_pin: pinOf(second), node_types: { Thing: { definition: "thing" }, Two: {}, Three: {} } }), PRIVATE);
+    await moved(target, second, { to: "superseded", supersededBy: pinOf(third), migrationRef: "doc:1" });
+    const own = { lineage: BASE, lifecycles: ["superseded" as const] };
+    expect(await target.catalog.listTemplates(own, TENANT)).toMatchObject({ items: [{ parentPin: pinOf(first), supersededBy: pinOf(third) }] });
+    expect(await target.catalog.listTemplates(own, OTHER)).toMatchObject({ items: [{ templateVersion: "1.1.0", parentPin: null, supersededBy: null }] });
+  });
+});
+
+describe("TP-7 C1: admission", () => {
+  const settings = { lifecycle: "published", originTxId: "tx:1" };
+
+  it("refuses a public version pinning a private one, exactly as if it were not registered", async () => {
+    const target = bench();
+    const low = await registered(target, template(HIDDEN, "low"), PRIVATE);
+    const importer = template(BASE, "mid", "1.0.0", composing(low));
+    const refused = await target.store.registerTemplateVersion(request(importer), settings);
+    expect([(refused as { status: string }).status, ...sites(refused)]).toEqual(["refused-metamodel-invalid", "MM_COMPOSE_TARGET_NOT_REGISTERED@composed_lineage_pins[0]"]);
+    expect(refused).toEqual(await bench().store.registerTemplateVersion(request(importer), settings));
+    // Nor does a wrong digest tell that the version exists.
+    const guess = { ...low, node_types: { Other: {} } };
+    expect(sites(await target.store.registerTemplateVersion(request(template(BASE, "mid", "1.0.0", composing(guess))), settings))).toEqual(["MM_COMPOSE_TARGET_NOT_REGISTERED@composed_lineage_pins[0]"]);
+    expect(refs(await target.catalog.listTemplates({ lineage: BASE }, TENANT))).toEqual([]);
+  });
+
+  it("admits a private pin within its tenant alone, and a public pin from anywhere", async () => {
+    const target = bench();
+    const low = await registered(target, template(HIDDEN, "low"), PRIVATE);
+    const base = await registered(target, template(BASE, "base"));
+    await registered(target, template(BASE, "same", "1.0.0", composing(low, base)), PRIVATE);
+    expect(sites(await target.store.registerTemplateVersion(request(template(BASE, "other", "1.0.0", composing(low)), { visibility: "private:tenant-b" }), settings))).toEqual(["MM_COMPOSE_TARGET_NOT_REGISTERED@composed_lineage_pins[0]"]);
+  });
+
+  it("publishes a private draft that pins its own tenant", async () => {
+    const target = bench();
+    const low = await registered(target, template(HIDDEN, "low"), PRIVATE);
+    const draft = template(BASE, "mid", "1.0.0", composing(low));
+    expect(sites(await target.store.registerTemplateVersion(request(draft, PRIVATE), { ...settings, lifecycle: "draft" }))).toEqual(["ok"]);
+    await moved(target, draft, { to: "published" });
   });
 });
 

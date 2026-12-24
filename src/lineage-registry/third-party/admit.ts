@@ -59,7 +59,7 @@ function admit(raw: unknown, context: ThirdPartyAdmissionContext): ThirdPartyAdm
   // Stages 4, 6, 7, 8.
   const { doc } = parsed;
   snapshot(doc, "template", 0, { size: 0 });
-  const { id, version, pins } = gateTemplate(doc, lineage, sink, found, push, context.registry ?? []);
+  const { id, version, pins } = gateTemplate(doc, lineage, sink, found, push, context.registry ?? [], visibility);
   // Stage 11, over the template and the provenance text a public row would expose.
   validatePrivacyDenylist(doc, { privacy: context.privacy }, sink);
   const { sourceRepo, sourcePath, sourceTag, coverage } = provenance as unknown as Record<string, JsonValue>;
