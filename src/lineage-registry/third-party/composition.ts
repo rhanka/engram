@@ -1,7 +1,7 @@
 import type { Sha256Digest } from "../../metamodel-contracts.js";
 import type { MetamodelDiagnosticCode } from "../../metamodel/diagnostics.js";
 import { isRecord } from "../../profile-validate.js";
-import type { AnyLineageId, TemplateLifecycleState, ThirdPartyCompositionPin } from "./contracts.js";
+import type { AnyLineageId, TemplateLifecycleState, ThirdPartyCompositionPin, ThirdPartyVisibility } from "./contracts.js";
 import { THIRD_PARTY_DIAGNOSTIC_SEVERITY, createThirdPartyDiagnostic, type ThirdPartyDiagnostic, type ThirdPartyDiagnosticCode } from "./diagnostics.js";
 import { checkImportAliasShadow, isBuiltinLineageId, isThirdPartyLineageGrammarId } from "./identity.js";
 
@@ -17,6 +17,8 @@ export interface CompositionTargetRecord {
   /** Absent lifecycle means published, matching locked built-in records (SS4.6 rule 2). */
   readonly lifecycle?: TemplateLifecycleState;
   readonly composedLineagePins?: readonly ThirdPartyCompositionPin[];
+  /** Absent visibility means public, matching built-in records. */
+  readonly visibility?: ThirdPartyVisibility;
 }
 
 export interface ThirdPartyCompositionOptions {
@@ -24,6 +26,8 @@ export interface ThirdPartyCompositionOptions {
   readonly registry?: readonly CompositionTargetRecord[];
   /** Candidate lifecycle; only an explicit draft lets a draft bridge pin draft targets (SS5.2). */
   readonly lifecycle?: TemplateLifecycleState;
+  /** Candidate visibility, public when absent: a target that not every viewer of the candidate may see is not registered for it (SS4.8). */
+  readonly visibility?: ThirdPartyVisibility;
 }
 
 export type ThirdPartyCompositionResult =
@@ -120,7 +124,7 @@ export function validateThirdPartyComposition(doc: unknown, options: ThirdPartyC
   }
   const registryIndex = new Map<string, CompositionTargetRecord>();
   if (options.registry !== undefined) {
-    for (const record of options.registry) registryIndex.set(registryKeyOf(record.lineage, record.templateId, record.templateVersion), record);
+    for (const record of options.registry) if ((record.visibility ?? "public") === "public" || record.visibility === options.visibility) registryIndex.set(registryKeyOf(record.lineage, record.templateId, record.templateVersion), record);
     for (const { index, pin } of parsedPins) {
       const pinPath = `composed_lineage_pins[${index}]`;
       const target = registryIndex.get(registryKeyOf(pin.lineage, pin.templateId, pin.templateVersion));
