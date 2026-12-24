@@ -32,17 +32,20 @@ export interface CatalogTemplateSummary extends CatalogTemplateKey, Pick<Lineage
   readonly lifecycle: TemplateLifecycleState;
   readonly metamodelVersion: MetamodelVersion | ThirdPartyMetamodelVersion;
   readonly templateDigestSha256: Sha256Digest;
+  /** Here and in `supersededBy`, `null` also stands for a version of the stream that the viewer may not see. */
   readonly parentPin: Pin | null;
   readonly supersededBy: Pin | null;
-  readonly composedLineagePins: readonly ThirdPartyCompositionPin[];
+  /** `null` for a pin to a version that is not registered, or that the viewer may not see: nothing tells which, nor its alias. */
+  readonly composedLineagePins: readonly (ThirdPartyCompositionPin | null)[];
 }
 export interface CatalogRefusal { readonly ok: false; readonly status: "not-found" | "refused-metamodel-invalid" | "refused-integrity-mismatch"; readonly diagnostics: readonly ThirdPartyDiagnostic[] }
 export type CatalogListResult<T> = CatalogRefusal | { readonly ok: true; readonly status: "ok"; readonly items: readonly T[]; readonly nextCursor: string | null };
-export type CatalogResolveResult = CatalogRefusal | { readonly ok: true; readonly status: "found"; readonly record: LineageRegistryRecord | ThirdPartyLineageRecord };
-/** `template` is `null` for a pinned version that is not registered, or that the viewer may not see: the answer is the same. */
-export interface DependencyNode { readonly key: CatalogTemplateKey; readonly depth: number; readonly template: CatalogTemplateSummary | null }
-/** Always from the importer to the version it pins, whatever the direction asked. */
-export interface DependencyEdge { readonly from: CatalogTemplateKey; readonly to: CatalogTemplateKey; readonly importAlias: string; readonly templateDigestSha256: Sha256Digest }
+/** `record` is `null` when the bytes and digests of the version state a composed pin its summary withholds: they cannot be redacted. */
+export type CatalogResolveResult = CatalogRefusal | { readonly ok: true; readonly status: "found"; readonly record: LineageRegistryRecord | ThirdPartyLineageRecord | null };
+/** One node, its `key` and `template` both `null`, stands for every pinned version that is not registered or that the viewer may not see. */
+export interface DependencyNode { readonly key: CatalogTemplateKey | null; readonly depth: number; readonly template: CatalogTemplateSummary | null }
+/** Always from the importer to the version it pins, whatever the direction asked. All but `from` is `null` for a pin the viewer may not follow. */
+export interface DependencyEdge { readonly from: CatalogTemplateKey; readonly to: CatalogTemplateKey | null; readonly importAlias: string | null; readonly templateDigestSha256: Sha256Digest | null }
 /** `truncated`: `maxDepth`, or the bound of 1024 reached versions, left edges out. */
 export type DependencyGraphResult = CatalogRefusal | { readonly ok: true; readonly status: "ok"; readonly nodes: readonly DependencyNode[]; readonly edges: readonly DependencyEdge[]; readonly truncated: boolean };
 
@@ -102,11 +105,11 @@ export function readInput<T>(raw: T, root: string, required: readonly string[], 
 }
 
 export const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-/** Lineage, then template, then version by SemVer precedence: the order of both registries (`byKey`). */
-export const compareKeys = (a: CatalogTemplateKey, b: CatalogTemplateKey): number =>
+/** Lineage, then template, then version by SemVer precedence: the order of both registries (`byKey`). A withheld key comes last. */
+export const compareKeys = (a: CatalogTemplateKey | null, b: CatalogTemplateKey | null): number => a === null || b === null ? Number(a === null) - Number(b === null) :
   order(a.lineage, b.lineage) || order(a.templateId, b.templateId) || compareSemVer(parseSemVer(a.templateVersion)!, parseSemVer(b.templateVersion)!) || order(a.templateVersion, b.templateVersion);
 export const keyOf = ({ lineage, templateId, templateVersion }: CatalogTemplateKey): CatalogTemplateKey => Object.freeze({ lineage, templateId, templateVersion });
-export const refOf = (key: CatalogTemplateKey): string => `${key.lineage}:${key.templateId}@${key.templateVersion}`;
+export const refOf = (key: CatalogTemplateKey | null): string => (key === null ? "" : `${key.lineage}:${key.templateId}@${key.templateVersion}`);
 
 /** The page after `cursor`: a position in the key order bound to the method, the filter and the viewer, so it survives a row leaving the listing. */
 export function pageOf<T>(method: string, viewer: CatalogViewerContext, { cursor, limit = THIRD_PARTY_CATALOG_DEFAULT_LIMIT, ...filter }: CatalogPaging & { readonly lifecycles?: readonly string[] }, items: readonly T[], position: (item: T) => CatalogTemplateKey): CatalogListResult<T> {

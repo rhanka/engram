@@ -480,6 +480,16 @@ describe("third-party lineage TP-4 widened composition pins (SS4.6)", () => {
     expect(codesOf(null)).toContain("MM_SYNTAX_NON_PLAIN_OBJECT");
   });
 
+  it("should answer a target the candidate's viewers may not all see exactly as an unregistered one", () => {
+    const doc = candidateDoc({ id: "ui-consumer", composed_lineage_pins: [extPin()] });
+    const hidden = [makeTarget(EXT_UI, "ui", DIGEST_B, { visibility: "private:tenant-a" })];
+    const missing = validateThirdPartyComposition(doc, { registry: [] });
+    expect(missing.diagnostics.map((d) => d.code)).toEqual(["MM_COMPOSE_TARGET_NOT_REGISTERED"]);
+    for (const visibility of [undefined, "public", "private:tenant-b"] as const) expect(validateThirdPartyComposition(doc, { registry: hidden, visibility })).toEqual(missing);
+    expect(validateThirdPartyComposition(doc, { registry: hidden, visibility: "private:tenant-a" }).ok).toBe(true);
+    for (const visibility of ["public", undefined] as const) expect(validateThirdPartyComposition(doc, { registry: [makeTarget(EXT_UI, "ui", DIGEST_B, { visibility })], visibility: "private:tenant-b" }).ok).toBe(true);
+  });
+
   it("should validate pin shape without a registry when no registry is supplied", () => {
     const res = validateThirdPartyComposition(candidateDoc({ id: "ui-consumer", composed_lineage_pins: [extPin()] }));
     expect(res.ok).toBe(true);
