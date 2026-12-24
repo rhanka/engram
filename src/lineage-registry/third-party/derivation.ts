@@ -16,7 +16,7 @@ import { PROFILE_BUNDLE_SCHEMA_V1, bundleProfile } from "../../profile-bundle.js
 import { isRecord } from "../../profile-validate.js";
 import { Refused, SYNTAX, type Code } from "./admit-input.js";
 import { validateThirdPartyComposition, type CompositionTargetRecord } from "./composition.js";
-import type { ThirdPartyCompositionPin, ThirdPartyLineageId, ThirdPartyLineageStoredRow, ThirdPartyProvenance } from "./contracts.js";
+import type { ThirdPartyCompositionPin, ThirdPartyLineageId, ThirdPartyLineageStoredRow, ThirdPartyProvenance, ThirdPartyVisibility } from "./contracts.js";
 import { validateNoCrossEmissionProfile } from "./cross-emission.js";
 import type { ThirdPartyDiagnostic } from "./diagnostics.js";
 
@@ -86,13 +86,13 @@ export function deriveTemplate(text: string, doc: TemplateDocument, pins: readon
  * to ext.* (§4.6 rule 1). Without a `registry` (a stored row read back) pins are checked for shape alone, so that a
  * row stays readable whatever later happens to its targets (§5.2).
  */
-export function gateTemplate(doc: TemplateDocument, lineage: ThirdPartyLineageId, sink: ValidationSink, found: ThirdPartyDiagnostic[], push: Push, registry?: readonly RegistryTarget[]): { readonly id: string | null; readonly version: string | null; readonly pins: readonly ThirdPartyCompositionPin[] } {
+export function gateTemplate(doc: TemplateDocument, lineage: ThirdPartyLineageId, sink: ValidationSink, found: ThirdPartyDiagnostic[], push: Push, registry?: readonly RegistryTarget[], visibility?: ThirdPartyVisibility): { readonly id: string | null; readonly version: string | null; readonly pins: readonly ThirdPartyCompositionPin[] } {
   const { id, version } = validateIdentity(doc, sink);
   const closedGate = sink.diagnostics.findIndex((item) => item.path === "lineage");
   if (closedGate >= 0) sink.diagnostics.splice(closedGate, 1);
   if (doc.lineage !== lineage) push("MM_TP_PUBLISHER_SCOPE_VIOLATION", "lineage", "template names another lineage than the authorized one");
   if (doc.profile_role !== undefined && doc.profile_role !== "domain") push("MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION", "profile_role", "only domain profiles are admitted in a third-party lineage; partner-authored bridges are an open point (§4.7 item 4)");
-  const composed = validateThirdPartyComposition(doc, { registry });
+  const composed = validateThirdPartyComposition(doc, { registry, visibility });
   found.push(...validateNoCrossEmissionProfile(doc), ...composed.diagnostics);
   const pins = composed.ok ? composed.pins : [];
   const targets = pins.map((pin) => [pin.importAlias, registry?.find((row) => row.lineage === pin.lineage && row.templateId === pin.templateId && row.templateVersion === pin.templateVersion)] as const);
