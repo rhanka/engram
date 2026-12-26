@@ -1,0 +1,497 @@
+id: change-management
+version: "0.1.0"
+default_language: en
+
+data_model:
+  format: engram.data-model/0.1.0
+  enums:
+    initiativeKind: {kind: enum, values: [digitalTechnology, processReengineering, organisationRestructuring, mergerAcquisition, cultureTransformation, regulatoryCompliance, strategicPivot, continuousImprovement]}
+    changeMagnitude: {kind: enum, values: [incremental, transitional, transformational]}
+    deliveryModality: {kind: enum, values: [episodic, iterative, hybrid, continuous]}
+    initiativeLifecycleState: {kind: enum, values: [triggered, diagnosing, strategizing, planningMobilising, executingTransitioning, reinforcingAnchoring, sustainedTransferred, paused, cancelled, failedOrRolledBack]}
+    cohortLifecycleState: {kind: enum, values: [stableBaseline, disrupted, inTransition, committed, practising, proficientAdopted, institutionalised, regressed, exited]}
+    architectureStateRole: {kind: enum, values: [baseline, interim, target]}
+    dimensionKind: {kind: enum, values: [externalEnvironment, strategyDirection, governanceLeadership, cultureAndNorms, organisationStructure, workProcesses, informationSystems, managementPractices, peopleAndRoles, skillsAndCapabilities, rewardsAndIncentives, workClimate, partnersAndSuppliers]}
+    changeScope: {kind: enum, values: [transformational, transactional, contextual]}
+    gapStatus: {kind: enum, values: [notAssessed, gapIdentified, alignedNoGap]}
+    alignmentRelationKind: {kind: enum, values: [causalInfluence, congruenceAlignment]}
+    behaviorPolarity: {kind: enum, values: [start, stop, modify, amplify]}
+    groupGranularity: {kind: enum, values: [individual, team, organisationUnit, jobRoleCohort, externalPartner]}
+    stance: {kind: enum, values: [unaware, opposed, hesitant, neutral, supportive, advocating]}
+    severityLevel: {kind: enum, values: [negligible, low, moderate, high, critical]}
+    actorKind: {kind: enum, values: [person, committee, network]}
+    roleKind: {kind: enum, values: [executiveSponsor, sponsorCoalitionMember, governingBodyMember, changeLead, changePractitioner, lineManager, changeAgent, volunteerContributor, projectManager, benefitsOwner, feedbackRepresentative, interventionDesigner, subjectMatterExpert, trainer]}
+    phaseKind: {kind: enum, values: [diagnose, formulateStrategy, mobiliseCoalition, planDesign, executeEnable, experiment, validateAdapt, anchorSustain, closeTransfer]}
+    executionSemantics: {kind: enum, values: [sequential, iterativeSprint, concurrentStream, eventGated]}
+    executionStatus: {kind: enum, values: [draft, planned, active, blocked, completed, cancelled]}
+    milestoneKind: {kind: enum, values: [kickoff, strategyApproval, readinessGate, pilotLaunch, goLive, postGoLiveSupportExit, sustainmentHandover, benefitsAudit, closure]}
+    milestoneStatus: {kind: enum, values: [scheduled, atRisk, achieved, missed, deferred]}
+    interventionKind: {kind: enum, values: [leadershipCommunication, directDialogue, coCreation, formalTraining, practiceActivity, coaching, peerModelling, choiceDesign, frictionRemoval, policyAlignment, incentiveAdjustment, resistanceMediation, supportProvision, engagementActivity]}
+    interventionFunction: {kind: enum, values: [education, persuasion, incentivisation, coercion, training, restriction, environmentalRestructuring, modelling, enablement]}
+    deliveryChannel: {kind: enum, values: [inPersonWorkshop, broadcastAnnouncement, directConversation, digitalCollaboration, inAppPrompt, eLearning, systemDefaultConfiguration, policyChange]}
+    artefactKind: {kind: enum, values: [changeStrategy, impactAssessment, readinessAssessment, stakeholderMap, changePlan, communicationPlan, learningPlan, sponsorPlan, resistancePlan, changeCanvas, experimentCard, diagnosticReport, benefitsPlan, transitionPlan, lessonsLearned]}
+    approvalStatus: {kind: enum, values: [draft, inReview, approved, superseded, archived]}
+    barrierKind: {kind: enum, values: [awarenessGap, motivationGap, habitConflict, identityLoss, safetyConcern, skillGap, accessFriction, normMisalignment, structuralConstraint, sponsorshipGap, overloadFatigue, resourceShortfall]}
+    resistanceManifestation: {kind: enum, values: [noneObserved, passiveAvoidance, workaroundReversion, vocalScepticism, activeOpposition, coalitionBlocking, attritionExit]}
+    barrierStatus: {kind: enum, values: [identified, diagnosed, mitigationActive, resolved, acceptedResidual, escalated]}
+    individualStateDimension: {kind: enum, values: [automaticHabit, awareness, conceptualKnowledge, motivation, proceduralCapability, reinforcementSustainment]}
+    effectDirection: {kind: enum, values: [strengthens, weakens, unspecified]}
+    initiativeLevel: {kind: enum, values: [portfolio, programme, project, workstream]}
+    metricKind: {kind: enum, values: [organisationalReadiness, sponsorshipEffectiveness, communicationReach, trainingCompletion, proficiency, adoption, timeToAdoption, behaviouralCompliance, workaroundRate, operationalThroughput, throughputVariance, sentimentNetScore, saturationLoad, volunteerParticipation]}
+    metricUnit: {kind: enum, values: [ratio01, likert15, percentage100, netScoreM100P100, durationDays, durationHours, countPersons, currencyIso4217, ratePerDay, varianceSquared]}
+    metricPolarity: {kind: enum, values: [higherIsBetter, lowerIsBetter, targetBand]}
+    riskCategory: {kind: enum, values: [sponsorship, saturation, culturalMisalignment, capabilityGap, cutover, legalIndustrialRelations, benefitErosion]}
+    riskStatus: {kind: enum, values: [identified, mitigating, realised, closed]}
+    benefitKind: {kind: enum, values: [revenueGrowth, costReduction, cycleTimeImprovement, riskAndComplianceAvoidance, qualityImprovement, retentionAndEngagement, customerSatisfaction]}
+    verificationStatus: {kind: enum, values: [projected, partiallyObserved, verified, shortfallConfirmed]}
+    evidenceKind: {kind: enum, values: [pulseSurvey, diagnosticInstrument, usageTelemetry, operationalExtract, controlledExperiment, qualitativeStudy, trainingRecord, governanceSignOff]}
+    confidenceLevel: {kind: enum, values: [anecdotal, surveyBased, telemetryBased, experimentalCausal]}
+
+citation_policy: {minimum_granularity: file, require_source_file: true}
+hardening: {statuses: [candidate, validated, reference, rejected, superseded], default_status: candidate}
+
+node_types:
+  ChangeInitiative:
+    key: [id]
+    attributes:
+      - &id {name: id, type: {kind: string, minLength: 1}, nullable: false}
+      - &label {name: label, type: {kind: string, minLength: 1}, nullable: false}
+      - &desc {name: description, type: {kind: text}, nullable: true}
+      - {name: initiativeKind, type: {enumRef: initiativeKind}, nullable: false}
+      - {name: changeMagnitude, type: {enumRef: changeMagnitude}, nullable: false}
+      - {name: deliveryModality, type: {enumRef: deliveryModality}, nullable: false}
+      - {name: initiativeLevel, type: {enumRef: initiativeLevel}, nullable: true}
+      - {name: lifecycleState, type: {enumRef: initiativeLifecycleState}, nullable: false}
+      - {name: pausedFromState, type: {enumRef: initiativeLifecycleState}, nullable: true}
+      - {name: urgencyDriverSummary, type: {kind: text}, nullable: true}
+      - {name: visionStatement, type: {kind: text}, nullable: true}
+      - {name: plannedStartDate, type: {kind: date}, nullable: false}
+      - {name: plannedGoLiveDate, type: {kind: date}, nullable: true}
+      - {name: plannedCloseDate, type: {kind: date}, nullable: true}
+      - {name: actualStartDate, type: {kind: date}, nullable: true}
+      - {name: actualGoLiveDate, type: {kind: date}, nullable: true}
+      - {name: budgetAmount, type: {kind: decimal, precision: 18, scale: 4}, nullable: true}
+      - &currencyCode {name: currencyCode, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: baselineStateId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: targetStateId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: parentInitiativeId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: methodProfileId, type: {kind: string, minLength: 1}, nullable: true}
+    references:
+      - {fields: [baselineStateId], relation: transitionsFromState, targetFields: [id]}
+      - {fields: [targetStateId], relation: transitionsToState, targetFields: [id]}
+      - {fields: [parentInitiativeId], relation: subInitiativeOf, targetFields: [id]}
+      - {fields: [methodProfileId], relation: usesMethodProfile, targetFields: [id]}
+  ArchitectureState:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - {name: stateRole, type: {enumRef: architectureStateRole}, nullable: false}
+      - {name: effectiveDate, type: {kind: date}, nullable: true}
+      - {name: throughputUnit, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: plateauOrder, type: {kind: int}, nullable: true}
+    references:
+      - {fields: [initiativeId], relation: stateOfInitiative, targetFields: [id]}
+  ArchitectureDimension:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: dimensionKind, type: {enumRef: dimensionKind}, nullable: false}
+      - {name: changeScope, type: {enumRef: changeScope}, nullable: true}
+      - {name: externalConceptUri, type: {kind: string, minLength: 1}, nullable: true}
+  ArchitectureStateDimension:
+    key: [id]
+    unique: [[stateId, dimensionId]]
+    attributes:
+      - *id
+      - {name: stateId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: dimensionId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: maturityScore, type: {kind: decimal, precision: 6, scale: 4}, nullable: true}
+      - {name: gapStatus, type: {enumRef: gapStatus}, nullable: false}
+      - {name: gapDescription, type: {kind: text}, nullable: true}
+    references:
+      - {fields: [stateId], relation: scoresState, targetFields: [id]}
+      - {fields: [dimensionId], relation: scoresDimension, targetFields: [id]}
+  DimensionAlignment:
+    key: [id]
+    attributes:
+      - *id
+      - {name: sourceDimensionId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: targetDimensionId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: relationKind, type: {enumRef: alignmentRelationKind}, nullable: false}
+      - {name: score, type: {kind: decimal, precision: 6, scale: 4}, nullable: true}
+      - {name: assessorActorId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: assessedAt, type: {kind: date}, nullable: true}
+      - {name: stateId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: effectDirection, type: {enumRef: effectDirection}, nullable: true}
+    references:
+      - {fields: [sourceDimensionId], relation: alignmentFrom, targetFields: [id]}
+      - {fields: [targetDimensionId], relation: alignmentTo, targetFields: [id]}
+      - {fields: [assessorActorId], relation: assessedBy, targetFields: [id]}
+      - {fields: [stateId], relation: alignmentInState, targetFields: [id]}
+      - {fields: [initiativeId], relation: alignmentForInitiative, targetFields: [id]}
+  TargetBehavior:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: behaviorPolarity, type: {enumRef: behaviorPolarity}, nullable: false}
+      - {name: actorSpec, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: actionSpec, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: contextSpec, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: timingSpec, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: criticalityWeight, type: {kind: decimal, precision: 6, scale: 4}, nullable: true}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: false}
+    references:
+      - {fields: [initiativeId], relation: definesBehaviorFor, targetFields: [id]}
+  StakeholderGroup:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: groupGranularity, type: {enumRef: groupGranularity}, nullable: false}
+      - {name: headcount, type: {kind: int}, nullable: false}
+      - {name: headcountAsOf, type: {kind: date}, nullable: true}
+      - {name: locationCode, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: influenceLevel, type: {enumRef: severityLevel}, nullable: false}
+  GroupInitiativeImpact:
+    key: [id]
+    unique: [[initiativeId, groupId]]
+    attributes:
+      - *id
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: groupId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: impactSeverity, type: {enumRef: severityLevel}, nullable: false}
+      - {name: desiredStance, type: {enumRef: stance}, nullable: true}
+      - {name: perceivedLossSummary, type: {kind: text}, nullable: true}
+    references:
+      - {fields: [initiativeId], relation: impactOfInitiative, targetFields: [id]}
+      - {fields: [groupId], relation: impactOnGroup, targetFields: [id]}
+  GroupStateInterval:
+    key: [id]
+    attributes:
+      - *id
+      - {name: groupImpactId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: lifecycleState, type: {enumRef: cohortLifecycleState}, nullable: false}
+      - {name: stance, type: {enumRef: stance}, nullable: false}
+      - {name: validFrom, type: {kind: date}, nullable: false}
+      - {name: validTo, type: {kind: date}, nullable: true}
+      - {name: recordedAt, type: {kind: timestamptz}, nullable: false}
+      - {name: recordedByActorId, type: {kind: string, minLength: 1}, nullable: true}
+    references:
+      - {fields: [groupImpactId], relation: intervalOf, targetFields: [id]}
+      - {fields: [recordedByActorId], relation: recordedBy, targetFields: [id]}
+  Actor:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - {name: actorKind, type: {enumRef: actorKind}, nullable: false}
+      - {name: externalIdentifier, type: {kind: string, minLength: 1}, nullable: true}
+  Role:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: roleKind, type: {enumRef: roleKind}, nullable: false}
+      - {name: authorityScope, type: {kind: text}, nullable: true}
+      - {name: expectedTimeCommitmentPct, type: {kind: decimal, precision: 7, scale: 4}, nullable: true}
+  RoleAssignment:
+    key: [id]
+    unique: [[initiativeId, actorId, roleId, activeFrom]]
+    attributes:
+      - *id
+      - {name: actorId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: roleId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: activeFrom, type: {kind: date}, nullable: false}
+      - {name: activeUntil, type: {kind: date}, nullable: true}
+      - {name: effectivenessScore, type: {kind: decimal, precision: 6, scale: 4}, nullable: true}
+      - {name: isOptInVolunteer, type: {kind: boolean}, nullable: false}
+    references:
+      - {fields: [actorId], relation: assignedToActor, targetFields: [id]}
+      - {fields: [roleId], relation: assignsRole, targetFields: [id]}
+      - {fields: [initiativeId], relation: assignmentForInitiative, targetFields: [id]}
+  Phase:
+    key: [id]
+    unique: [[initiativeId, sequenceOrder]]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: phaseKind, type: {enumRef: phaseKind}, nullable: false}
+      - {name: executionSemantics, type: {enumRef: executionSemantics}, nullable: false}
+      - {name: sequenceOrder, type: {kind: int}, nullable: true}
+      - {name: status, type: {enumRef: executionStatus}, nullable: false}
+      - {name: plannedStartDate, type: {kind: date}, nullable: true}
+      - {name: plannedEndDate, type: {kind: date}, nullable: true}
+      - {name: entryGateCriteria, type: {kind: text}, nullable: true}
+      - {name: exitGateCriteria, type: {kind: text}, nullable: true}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: false}
+    references:
+      - {fields: [initiativeId], relation: phaseOf, targetFields: [id]}
+  Milestone:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - {name: milestoneKind, type: {enumRef: milestoneKind}, nullable: false}
+      - {name: targetDate, type: {kind: date}, nullable: false}
+      - {name: actualDate, type: {kind: date}, nullable: true}
+      - {name: status, type: {enumRef: milestoneStatus}, nullable: false}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: false}
+    references:
+      - {fields: [initiativeId], relation: milestoneOf, targetFields: [id]}
+  Intervention:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: interventionKind, type: {enumRef: interventionKind}, nullable: false}
+      - {name: interventionFunction, type: {enumRef: interventionFunction}, nullable: true}
+      - {name: targetStateDimension, type: {enumRef: individualStateDimension}, nullable: true}
+      - {name: deliveryChannel, type: {enumRef: deliveryChannel}, nullable: false}
+      - {name: status, type: {enumRef: executionStatus}, nullable: false}
+      - {name: isHypothesisDriven, type: {kind: boolean}, nullable: false}
+      - {name: hypothesisStatement, type: {kind: text}, nullable: true}
+      - {name: plannedStartDate, type: {kind: date}, nullable: true}
+      - {name: plannedEndDate, type: {kind: date}, nullable: true}
+      - {name: actualStartDate, type: {kind: date}, nullable: true}
+      - {name: actualEndDate, type: {kind: date}, nullable: true}
+      - {name: effortHours, type: {kind: decimal, precision: 18, scale: 4}, nullable: true}
+      - {name: directCost, type: {kind: decimal, precision: 18, scale: 4}, nullable: true}
+      - *currencyCode
+      - {name: externalConceptUri, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: phaseId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: pivotedFromInterventionId, type: {kind: string, minLength: 1}, nullable: true}
+    references:
+      - {fields: [phaseId], relation: interventionInPhase, targetFields: [id]}
+      - {fields: [initiativeId], relation: interventionOfInitiative, targetFields: [id]}
+      - {fields: [pivotedFromInterventionId], relation: pivotedFrom, targetFields: [id]}
+  Artefact:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - {name: artefactKind, type: {enumRef: artefactKind}, nullable: false}
+      - {name: versionTag, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: approvalStatus, type: {enumRef: approvalStatus}, nullable: false}
+      - {name: documentUri, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: approvedAt, type: {kind: timestamptz}, nullable: true}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: true}
+    references:
+      - {fields: [initiativeId], relation: producedForInitiative, targetFields: [id]}
+  Barrier:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: barrierKind, type: {enumRef: barrierKind}, nullable: false}
+      - {name: resistanceManifestation, type: {enumRef: resistanceManifestation}, nullable: true}
+      - {name: severityScore, type: {kind: decimal, precision: 6, scale: 4}, nullable: false}
+      - {name: controllabilityScore, type: {kind: decimal, precision: 6, scale: 4}, nullable: true}
+      - {name: status, type: {enumRef: barrierStatus}, nullable: false}
+      - {name: observedAt, type: {kind: timestamptz}, nullable: true}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: true}
+    references:
+      - {fields: [initiativeId], relation: barrierForInitiative, targetFields: [id]}
+  DrivingForce:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: weightScore, type: {kind: decimal, precision: 6, scale: 4}, nullable: true}
+      - {name: observedAt, type: {kind: timestamptz}, nullable: true}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: groupId, type: {kind: string, minLength: 1}, nullable: true}
+    references:
+      - {fields: [initiativeId], relation: drivingForceForInitiative, targetFields: [id]}
+      - {fields: [groupId], relation: drivingForceForGroup, targetFields: [id]}
+  IndividualStateMeasure:
+    key: [id]
+    attributes:
+      - *id
+      - {name: groupId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: groupImpactId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: stateDimension, type: {enumRef: individualStateDimension}, nullable: false}
+      - {name: measuredAt, type: {kind: timestamptz}, nullable: false}
+      - {name: normalizedScore, type: {kind: decimal, precision: 6, scale: 4}, nullable: false}
+      - {name: rawScore, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: rawScaleMin, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: rawScaleMax, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: sampleSize, type: {kind: int}, nullable: true}
+      - {name: dispersionStdDev, type: {kind: decimal, precision: 6, scale: 4}, nullable: true}
+      - &sourceRef {name: sourceRef, type: {kind: string, minLength: 1}, nullable: true}
+    references:
+      - {fields: [groupId], relation: measureOfGroup, targetFields: [id]}
+      - {fields: [groupImpactId], relation: measureForGroupImpact, targetFields: [id]}
+  ReadinessMetric:
+    key: [id]
+    attributes:
+      - *id
+      - {name: metricKind, type: {enumRef: metricKind}, nullable: false}
+      - {name: measuredAt, type: {kind: timestamptz}, nullable: false}
+      - {name: observedValue, type: {kind: decimal, precision: 38, scale: 10}, nullable: false}
+      - {name: targetValue, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: thresholdMinValue, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: thresholdMaxValue, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: unitCode, type: {enumRef: metricUnit}, nullable: false}
+      - {name: polarity, type: {enumRef: metricPolarity}, nullable: false}
+      - {name: sampleCoveragePct, type: {kind: decimal, precision: 7, scale: 4}, nullable: true}
+      - {name: sampleSize, type: {kind: int}, nullable: true}
+      - {name: interventionId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: groupId, type: {kind: string, minLength: 1}, nullable: true}
+      - *sourceRef
+    references:
+      - {fields: [initiativeId], relation: metricOfInitiative, targetFields: [id]}
+      - {fields: [groupId], relation: metricScopedToGroup, targetFields: [id]}
+      - {fields: [interventionId], relation: metricOfIntervention, targetFields: [id]}
+  Risk:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: riskCategory, type: {enumRef: riskCategory}, nullable: false}
+      - {name: probability, type: {kind: decimal, precision: 6, scale: 4}, nullable: false}
+      - {name: impactScore, type: {kind: decimal, precision: 6, scale: 4}, nullable: false}
+      - {name: exposureScore, type: {kind: decimal, precision: 6, scale: 4}, nullable: true}
+      - {name: status, type: {enumRef: riskStatus}, nullable: false}
+      - {name: responseDueDate, type: {kind: date}, nullable: true}
+      - {name: ownerActorId, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: false}
+    references:
+      - {fields: [ownerActorId], relation: riskOwnedBy, targetFields: [id]}
+      - {fields: [initiativeId], relation: riskOfInitiative, targetFields: [id]}
+  Benefit:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: benefitKind, type: {enumRef: benefitKind}, nullable: false}
+      - {name: baselineValue, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: targetValue, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: realizedValue, type: {kind: decimal, precision: 38, scale: 10}, nullable: true}
+      - {name: unitCode, type: {enumRef: metricUnit}, nullable: false}
+      - *currencyCode
+      - {name: peopleDependencyPct, type: {kind: decimal, precision: 7, scale: 4}, nullable: true}
+      - {name: targetRealizationDate, type: {kind: date}, nullable: true}
+      - {name: verificationStatus, type: {enumRef: verificationStatus}, nullable: false}
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: beneficiaryGroupId, type: {kind: string, minLength: 1}, nullable: true}
+    references:
+      - {fields: [initiativeId], relation: benefitOfInitiative, targetFields: [id]}
+      - {fields: [beneficiaryGroupId], relation: benefitsGroup, targetFields: [id]}
+  Evidence:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - {name: evidenceKind, type: {enumRef: evidenceKind}, nullable: false}
+      - {name: collectedAt, type: {kind: timestamptz}, nullable: false}
+      - *sourceRef
+      - {name: sampleSize, type: {kind: int}, nullable: true}
+      - {name: confidenceLevel, type: {enumRef: confidenceLevel}, nullable: false}
+      - {name: effectSize, type: {kind: decimal, precision: 18, scale: 10}, nullable: true}
+      - {name: significanceLevel, type: {kind: decimal, precision: 18, scale: 10}, nullable: true}
+  MethodProfile:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: profileUri, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: profileVersion, type: {kind: string, minLength: 1}, nullable: true}
+  Objective:
+    key: [id]
+    attributes:
+      - *id
+      - *label
+      - *desc
+      - {name: initiativeId, type: {kind: string, minLength: 1}, nullable: false}
+    references:
+      - {fields: [initiativeId], relation: objectiveOfInitiative, targetFields: [id]}
+
+relation_types:
+  transitionsFromState: {source: ChangeInitiative, target: ArchitectureState, cardinality: &opt {out: {min: 0, max: 1}, in: {min: 0, max: many}}}
+  transitionsToState: {source: ChangeInitiative, target: ArchitectureState, cardinality: *opt}
+  subInitiativeOf: {source: ChangeInitiative, target: ChangeInitiative, cardinality: *opt}
+  usesMethodProfile: {source: ChangeInitiative, target: MethodProfile, cardinality: *opt}
+  stateOfInitiative: {source: ArchitectureState, target: ChangeInitiative, cardinality: *opt}
+  scoresState: {source: ArchitectureStateDimension, target: ArchitectureState, cardinality: &req {out: {min: 1, max: 1}, in: {min: 0, max: many}}}
+  scoresDimension: {source: ArchitectureStateDimension, target: ArchitectureDimension, cardinality: *req}
+  alignmentFrom: {source: DimensionAlignment, target: ArchitectureDimension, cardinality: *req}
+  alignmentTo: {source: DimensionAlignment, target: ArchitectureDimension, cardinality: *req}
+  assessedBy: {source: DimensionAlignment, target: Actor, cardinality: *opt}
+  alignmentInState: {source: DimensionAlignment, target: ArchitectureState, cardinality: *opt}
+  alignmentForInitiative: {source: DimensionAlignment, target: ChangeInitiative, cardinality: *opt}
+  definesBehaviorFor: {source: TargetBehavior, target: ChangeInitiative, cardinality: *req}
+  impactOfInitiative: {source: GroupInitiativeImpact, target: ChangeInitiative, cardinality: *req}
+  impactOnGroup: {source: GroupInitiativeImpact, target: StakeholderGroup, cardinality: *req}
+  intervalOf: {source: GroupStateInterval, target: GroupInitiativeImpact, cardinality: *req}
+  recordedBy: {source: GroupStateInterval, target: Actor, cardinality: *opt}
+  assignedToActor: {source: RoleAssignment, target: Actor, cardinality: *req}
+  assignsRole: {source: RoleAssignment, target: Role, cardinality: *req}
+  assignmentForInitiative: {source: RoleAssignment, target: ChangeInitiative, cardinality: *req}
+  phaseOf: {source: Phase, target: ChangeInitiative, cardinality: *req}
+  milestoneOf: {source: Milestone, target: ChangeInitiative, cardinality: *req}
+  interventionInPhase: {source: Intervention, target: Phase, cardinality: *opt}
+  interventionOfInitiative: {source: Intervention, target: ChangeInitiative, cardinality: *req}
+  pivotedFrom: {source: Intervention, target: Intervention, cardinality: *opt}
+  producedForInitiative: {source: Artefact, target: ChangeInitiative, cardinality: *opt}
+  barrierForInitiative: {source: Barrier, target: ChangeInitiative, cardinality: *opt}
+  drivingForceForInitiative: {source: DrivingForce, target: ChangeInitiative, cardinality: *req}
+  drivingForceForGroup: {source: DrivingForce, target: StakeholderGroup, cardinality: *opt}
+  measureOfGroup: {source: IndividualStateMeasure, target: StakeholderGroup, cardinality: *req}
+  measureForGroupImpact: {source: IndividualStateMeasure, target: GroupInitiativeImpact, cardinality: *opt}
+  metricOfInitiative: {source: ReadinessMetric, target: ChangeInitiative, cardinality: *opt}
+  metricScopedToGroup: {source: ReadinessMetric, target: StakeholderGroup, cardinality: *opt}
+  metricOfIntervention: {source: ReadinessMetric, target: Intervention, cardinality: *opt}
+  riskOwnedBy: {source: Risk, target: Actor, cardinality: *opt}
+  riskOfInitiative: {source: Risk, target: ChangeInitiative, cardinality: *req}
+  benefitOfInitiative: {source: Benefit, target: ChangeInitiative, cardinality: *req}
+  benefitsGroup: {source: Benefit, target: StakeholderGroup, cardinality: *opt}
+  objectiveOfInitiative: {source: Objective, target: ChangeInitiative, cardinality: *req}
+  hasSubGroup: {source: StakeholderGroup, target: StakeholderGroup, cardinality: &m2m {out: {min: 0, max: many}, in: {min: 0, max: many}}, key: &pair [src, dst], attributes: &epf [{name: src, type: {kind: string, minLength: 1}, nullable: false}, {name: dst, type: {kind: string, minLength: 1}, nullable: false}], endpoints: &ends {source: {fields: [src], targetFields: [id]}, target: {fields: [dst], targetFields: [id]}}}
+  transitionsViaState: {source: ChangeInitiative, target: ArchitectureState, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  requiresBehaviorFrom: {source: TargetBehavior, target: StakeholderGroup, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  scopedToGroup: {source: RoleAssignment, target: StakeholderGroup, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  precedesPhase: {source: Phase, target: Phase, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  gatesPhase: {source: Milestone, target: Phase, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  targetsGroup: {source: Intervention, target: StakeholderGroup, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  deliveredByAssignment: {source: Intervention, target: RoleAssignment, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  addressesBarrier: {source: Intervention, target: Barrier, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  enablesBehavior: {source: Intervention, target: TargetBehavior, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  targetsDimension: {source: Intervention, target: ArchitectureDimension, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  aimsAtMetric: {source: Intervention, target: ReadinessMetric, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  governsIntervention: {source: Artefact, target: Intervention, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  experiencesBarrier: {source: StakeholderGroup, target: Barrier, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  impedesBehavior: {source: Barrier, target: TargetBehavior, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  triggeredByBarrier: {source: Risk, target: Barrier, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  mitigatedByIntervention: {source: Risk, target: Intervention, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  dependsOnMetric: {source: Benefit, target: ReadinessMetric, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  dependsOnBehavior: {source: Benefit, target: TargetBehavior, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  gateAssessesMetric: {source: Milestone, target: ReadinessMetric, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  gateAssessesStateMeasure: {source: Milestone, target: IndividualStateMeasure, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  stateMeasureEvidencedBy: {source: IndividualStateMeasure, target: Evidence, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  metricEvidencedBy: {source: ReadinessMetric, target: Evidence, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  barrierEvidencedBy: {source: Barrier, target: Evidence, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  benefitEvidencedBy: {source: Benefit, target: Evidence, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  milestoneEvidencedBy: {source: Milestone, target: Evidence, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  alignmentEvidencedBy: {source: DimensionAlignment, target: Evidence, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  intervalEvidencedBy: {source: GroupStateInterval, target: Evidence, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  impactOnDimension: {source: GroupInitiativeImpact, target: ArchitectureDimension, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}
+  behaviorMeasuredBy: {source: TargetBehavior, target: ReadinessMetric, cardinality: *m2m, key: *pair, attributes: *epf, endpoints: *ends}

@@ -1,0 +1,92 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: Behavioural and nudge approaches
+methodSlug: behavioural
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-behavioural
+  id: change-management-ext-behavioural
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-behavioural@0.1.0"
+  contentIncluded: false
+  status: no-private-extension-open-method
+sequenceDataIncluded: false
+entries:
+  - concept: "Behaviour change technique codes"
+    description: "Fine-grained technique codes linked from an intervention to an external vocabulary."
+    coreTarget: "Intervention.externalConceptUri"
+    matchKind: approximate
+  - concept: "Capability"
+    description: "Having the knowledge and skill to perform the behaviour."
+    coreTarget: "IndividualStateMeasure.stateDimension = conceptualKnowledge"
+    matchKind: approximate
+  - concept: "Choice architecture"
+    description: "Shaping defaults and friction so the desired choice is easier to make."
+    coreTarget: "Intervention.interventionKind = choiceDesign"
+    matchKind: exact
+  - concept: "Coercion function"
+    description: "Creating pressure through expected punishment for non-compliance."
+    coreTarget: "Intervention.interventionFunction = coercion"
+    matchKind: exact
+  - concept: "Controlled experiment evaluation"
+    description: "Comparing outcomes against a control condition to attribute effect."
+    coreTarget: "Evidence.evidenceKind = controlledExperiment"
+    matchKind: exact
+  - concept: "EAST qualities"
+    description: "Design qualities that make a behavioural intervention easy, attractive, social and timely."
+    coreTarget: "none"
+    matchKind: none
+  - concept: "Education function"
+    description: "Raising understanding and awareness."
+    coreTarget: "Intervention.interventionFunction = education"
+    matchKind: exact
+  - concept: "Enablement function"
+    description: "Reducing barriers and increasing means so people can act."
+    coreTarget: "Intervention.interventionFunction = enablement"
+    matchKind: exact
+  - concept: "Environmental restructuring function"
+    description: "Changing the physical or social context in which behaviour happens."
+    coreTarget: "Intervention.interventionFunction = environmentalRestructuring"
+    matchKind: exact
+  - concept: "Incentivisation function"
+    description: "Offering reward or advantage for performing the behaviour."
+    coreTarget: "Intervention.interventionFunction = incentivisation"
+    matchKind: exact
+  - concept: "Modelling function"
+    description: "Showing the behaviour through a credible example to copy."
+    coreTarget: "Intervention.interventionFunction = modelling"
+    matchKind: exact
+  - concept: "Motivation"
+    description: "Reflective intention and automatic habit driving the behaviour."
+    coreTarget: "IndividualStateMeasure.stateDimension = motivation"
+    matchKind: approximate
+  - concept: "Opportunity"
+    description: "Environmental conditions that make the behaviour possible in the moment."
+    coreTarget: "Barrier.barrierKind = accessFriction"
+    matchKind: approximate
+  - concept: "Persuasion function"
+    description: "Using communication to prompt reflective motivation."
+    coreTarget: "Intervention.interventionFunction = persuasion"
+    matchKind: exact
+  - concept: "Restriction function"
+    description: "Setting rules that limit who can do what and when."
+    coreTarget: "Intervention.interventionFunction = restriction"
+    matchKind: exact
+  - concept: "Target behaviour specification"
+    description: "Naming the actor, action, context and timing of the behaviour to change."
+    coreTarget: "TargetBehavior"
+    matchKind: exact
+  - concept: "Training function"
+    description: "Building skill through instruction and practice."
+    coreTarget: "Intervention.interventionFunction = training"
+    matchKind: exact
+gaps:
+  methodToCore:
+    - "Physical capability is only partly carried by the core knowledge and skill dimensions, so the capability mapping stays approximate."
+    - "Opportunity is context and is modelled as barriers rather than as a state measure."
+    - "The Behaviour Change Wheel paper and the Behaviour Change Intervention Ontology are CC BY with attribution, while technique taxonomy terms are separate and must not be lumped under the same licence."
+  coreToMethod:
+    - "These approaches offer no sponsorship coalitions, architecture plateaus or cutover governance."

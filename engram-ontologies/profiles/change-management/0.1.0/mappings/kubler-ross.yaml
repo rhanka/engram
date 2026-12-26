@@ -1,0 +1,51 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: Kubler-Ross organisational change curve
+methodSlug: kubler-ross
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-kubler-ross
+  id: change-management-ext-kubler-ross
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-kubler-ross@0.1.0"
+  contentIncluded: false
+  status: no-private-extension-open-method
+sequenceDataIncluded: false
+entries:
+  - concept: "Acceptance or integration"
+    description: "Reconciling with the new reality and working productively within it."
+    coreTarget: "GroupStateInterval.lifecycleState = proficientAdopted"
+    matchKind: approximate
+  - concept: "Bargaining"
+    description: "Attempts to negotiate back toward the old arrangement."
+    coreTarget: "Barrier.barrierKind = identityLoss"
+    matchKind: approximate
+  - concept: "Denial"
+    description: "Defensive refusal to take the change on board at first."
+    coreTarget: "GroupStateInterval.lifecycleState = disrupted"
+    matchKind: narrower
+  - concept: "Depression or low morale trough"
+    description: "A low point of energy and morale before recovery begins."
+    coreTarget: "ReadinessMetric.metricKind = sentimentNetScore"
+    matchKind: approximate
+  - concept: "Experimentation"
+    description: "Tentative trying of new behaviours in a safe setting."
+    coreTarget: "GroupStateInterval.lifecycleState = practising"
+    matchKind: approximate
+  - concept: "Frustration or anger"
+    description: "Emotional pushback as the implications of loss sink in."
+    coreTarget: "Barrier.resistanceManifestation = vocalScepticism"
+    matchKind: approximate
+  - concept: "Shock"
+    description: "Initial stunned reaction to unwelcome news."
+    coreTarget: "GroupStateInterval.lifecycleState = disrupted"
+    matchKind: narrower
+gaps:
+  methodToCore:
+    - "Entries list only the seven-state corporate curve; the five grief stages are a different lineage and are not merged here."
+    - "Documented workplace adaptations include a four-stage model by Scott and Jaffe and a later account by Schneider and Goldwasser."
+  coreToMethod:
+    - "Fine-grained emotional distinctions collapse into core states and barriers, avoiding clinical labels for employees."

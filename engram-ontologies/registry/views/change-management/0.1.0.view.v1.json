@@ -1,0 +1,3951 @@
+{
+  "format": "sentropic.ontology-view/v1",
+  "id": "sentropic.engram.change-management",
+  "pinId": "change-management",
+  "canonicalRef": "engram:change-management@0.1.0",
+  "title": "Change management",
+  "description": "An ontology for organisational change, adoption and evidence, with public method mappings.",
+  "ontologyVersion": "0.1.0",
+  "rawProfileVersion": "0.1.0",
+  "defaultLanguage": "en",
+  "lifecycle": "draft",
+  "licence": "MIT",
+  "grammarFormat": "engram.data-model/0.1.0",
+  "digests": {
+    "contentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6",
+    "manifestSha256": "c7cdefe72c25743bbb93fbd95c1dcae67665fde71548cb936254f505e9617efc",
+    "bundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68"
+  },
+  "provenanceRef": {
+    "path": "registry/provenance/change-management/0.1.0.provenance.v1.json",
+    "sha256": "8bba9503a6eabdcb7bb4ad143f075d721956cd28dbf52d1db1d3db1b20e58014"
+  },
+  "dependencies": [],
+  "classHierarchies": [],
+  "partitions": [],
+  "nodeTypes": [
+    {
+      "id": "ChangeInitiative",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "initiativeKind",
+          "logicalType": "enumRef:initiativeKind",
+          "required": true,
+          "enumRef": "initiativeKind"
+        },
+        {
+          "name": "changeMagnitude",
+          "logicalType": "enumRef:changeMagnitude",
+          "required": true,
+          "enumRef": "changeMagnitude"
+        },
+        {
+          "name": "deliveryModality",
+          "logicalType": "enumRef:deliveryModality",
+          "required": true,
+          "enumRef": "deliveryModality"
+        },
+        {
+          "name": "initiativeLevel",
+          "logicalType": "enumRef:initiativeLevel",
+          "required": false,
+          "enumRef": "initiativeLevel"
+        },
+        {
+          "name": "lifecycleState",
+          "logicalType": "enumRef:initiativeLifecycleState",
+          "required": true,
+          "enumRef": "initiativeLifecycleState"
+        },
+        {
+          "name": "pausedFromState",
+          "logicalType": "enumRef:initiativeLifecycleState",
+          "required": false,
+          "enumRef": "initiativeLifecycleState"
+        },
+        {
+          "name": "urgencyDriverSummary",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "visionStatement",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "plannedStartDate",
+          "logicalType": "date",
+          "required": true
+        },
+        {
+          "name": "plannedGoLiveDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "plannedCloseDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "actualStartDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "actualGoLiveDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "budgetAmount",
+          "logicalType": "decimal(18,4)",
+          "required": false
+        },
+        {
+          "name": "currencyCode",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "baselineStateId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "targetStateId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "parentInitiativeId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "methodProfileId",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "ArchitectureState",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "stateRole",
+          "logicalType": "enumRef:architectureStateRole",
+          "required": true,
+          "enumRef": "architectureStateRole"
+        },
+        {
+          "name": "effectiveDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "throughputUnit",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "plateauOrder",
+          "logicalType": "int",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "ArchitectureDimension",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "dimensionKind",
+          "logicalType": "enumRef:dimensionKind",
+          "required": true,
+          "enumRef": "dimensionKind"
+        },
+        {
+          "name": "changeScope",
+          "logicalType": "enumRef:changeScope",
+          "required": false,
+          "enumRef": "changeScope"
+        },
+        {
+          "name": "externalConceptUri",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "ArchitectureStateDimension",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "stateId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "dimensionId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "maturityScore",
+          "logicalType": "decimal(6,4)",
+          "required": false
+        },
+        {
+          "name": "gapStatus",
+          "logicalType": "enumRef:gapStatus",
+          "required": true,
+          "enumRef": "gapStatus"
+        },
+        {
+          "name": "gapDescription",
+          "logicalType": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "DimensionAlignment",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "sourceDimensionId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "targetDimensionId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "relationKind",
+          "logicalType": "enumRef:alignmentRelationKind",
+          "required": true,
+          "enumRef": "alignmentRelationKind"
+        },
+        {
+          "name": "score",
+          "logicalType": "decimal(6,4)",
+          "required": false
+        },
+        {
+          "name": "assessorActorId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "assessedAt",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "stateId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "effectDirection",
+          "logicalType": "enumRef:effectDirection",
+          "required": false,
+          "enumRef": "effectDirection"
+        }
+      ]
+    },
+    {
+      "id": "TargetBehavior",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "behaviorPolarity",
+          "logicalType": "enumRef:behaviorPolarity",
+          "required": true,
+          "enumRef": "behaviorPolarity"
+        },
+        {
+          "name": "actorSpec",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "actionSpec",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "contextSpec",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "timingSpec",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "criticalityWeight",
+          "logicalType": "decimal(6,4)",
+          "required": false
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "StakeholderGroup",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "groupGranularity",
+          "logicalType": "enumRef:groupGranularity",
+          "required": true,
+          "enumRef": "groupGranularity"
+        },
+        {
+          "name": "headcount",
+          "logicalType": "int",
+          "required": true
+        },
+        {
+          "name": "headcountAsOf",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "locationCode",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "influenceLevel",
+          "logicalType": "enumRef:severityLevel",
+          "required": true,
+          "enumRef": "severityLevel"
+        }
+      ]
+    },
+    {
+      "id": "GroupInitiativeImpact",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "groupId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "impactSeverity",
+          "logicalType": "enumRef:severityLevel",
+          "required": true,
+          "enumRef": "severityLevel"
+        },
+        {
+          "name": "desiredStance",
+          "logicalType": "enumRef:stance",
+          "required": false,
+          "enumRef": "stance"
+        },
+        {
+          "name": "perceivedLossSummary",
+          "logicalType": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "GroupStateInterval",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "groupImpactId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "lifecycleState",
+          "logicalType": "enumRef:cohortLifecycleState",
+          "required": true,
+          "enumRef": "cohortLifecycleState"
+        },
+        {
+          "name": "stance",
+          "logicalType": "enumRef:stance",
+          "required": true,
+          "enumRef": "stance"
+        },
+        {
+          "name": "validFrom",
+          "logicalType": "date",
+          "required": true
+        },
+        {
+          "name": "validTo",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "recordedAt",
+          "logicalType": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "recordedByActorId",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "Actor",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "actorKind",
+          "logicalType": "enumRef:actorKind",
+          "required": true,
+          "enumRef": "actorKind"
+        },
+        {
+          "name": "externalIdentifier",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "Role",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "roleKind",
+          "logicalType": "enumRef:roleKind",
+          "required": true,
+          "enumRef": "roleKind"
+        },
+        {
+          "name": "authorityScope",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "expectedTimeCommitmentPct",
+          "logicalType": "decimal(7,4)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "RoleAssignment",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "actorId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "roleId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "activeFrom",
+          "logicalType": "date",
+          "required": true
+        },
+        {
+          "name": "activeUntil",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "effectivenessScore",
+          "logicalType": "decimal(6,4)",
+          "required": false
+        },
+        {
+          "name": "isOptInVolunteer",
+          "logicalType": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "Phase",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "phaseKind",
+          "logicalType": "enumRef:phaseKind",
+          "required": true,
+          "enumRef": "phaseKind"
+        },
+        {
+          "name": "executionSemantics",
+          "logicalType": "enumRef:executionSemantics",
+          "required": true,
+          "enumRef": "executionSemantics"
+        },
+        {
+          "name": "sequenceOrder",
+          "logicalType": "int",
+          "required": false
+        },
+        {
+          "name": "status",
+          "logicalType": "enumRef:executionStatus",
+          "required": true,
+          "enumRef": "executionStatus"
+        },
+        {
+          "name": "plannedStartDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "plannedEndDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "entryGateCriteria",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "exitGateCriteria",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "Milestone",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "milestoneKind",
+          "logicalType": "enumRef:milestoneKind",
+          "required": true,
+          "enumRef": "milestoneKind"
+        },
+        {
+          "name": "targetDate",
+          "logicalType": "date",
+          "required": true
+        },
+        {
+          "name": "actualDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "status",
+          "logicalType": "enumRef:milestoneStatus",
+          "required": true,
+          "enumRef": "milestoneStatus"
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "Intervention",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "interventionKind",
+          "logicalType": "enumRef:interventionKind",
+          "required": true,
+          "enumRef": "interventionKind"
+        },
+        {
+          "name": "interventionFunction",
+          "logicalType": "enumRef:interventionFunction",
+          "required": false,
+          "enumRef": "interventionFunction"
+        },
+        {
+          "name": "targetStateDimension",
+          "logicalType": "enumRef:individualStateDimension",
+          "required": false,
+          "enumRef": "individualStateDimension"
+        },
+        {
+          "name": "deliveryChannel",
+          "logicalType": "enumRef:deliveryChannel",
+          "required": true,
+          "enumRef": "deliveryChannel"
+        },
+        {
+          "name": "status",
+          "logicalType": "enumRef:executionStatus",
+          "required": true,
+          "enumRef": "executionStatus"
+        },
+        {
+          "name": "isHypothesisDriven",
+          "logicalType": "boolean",
+          "required": true
+        },
+        {
+          "name": "hypothesisStatement",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "plannedStartDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "plannedEndDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "actualStartDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "actualEndDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "effortHours",
+          "logicalType": "decimal(18,4)",
+          "required": false
+        },
+        {
+          "name": "directCost",
+          "logicalType": "decimal(18,4)",
+          "required": false
+        },
+        {
+          "name": "currencyCode",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "externalConceptUri",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "phaseId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "pivotedFromInterventionId",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "Artefact",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "artefactKind",
+          "logicalType": "enumRef:artefactKind",
+          "required": true,
+          "enumRef": "artefactKind"
+        },
+        {
+          "name": "versionTag",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "approvalStatus",
+          "logicalType": "enumRef:approvalStatus",
+          "required": true,
+          "enumRef": "approvalStatus"
+        },
+        {
+          "name": "documentUri",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "approvedAt",
+          "logicalType": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "Barrier",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "barrierKind",
+          "logicalType": "enumRef:barrierKind",
+          "required": true,
+          "enumRef": "barrierKind"
+        },
+        {
+          "name": "resistanceManifestation",
+          "logicalType": "enumRef:resistanceManifestation",
+          "required": false,
+          "enumRef": "resistanceManifestation"
+        },
+        {
+          "name": "severityScore",
+          "logicalType": "decimal(6,4)",
+          "required": true
+        },
+        {
+          "name": "controllabilityScore",
+          "logicalType": "decimal(6,4)",
+          "required": false
+        },
+        {
+          "name": "status",
+          "logicalType": "enumRef:barrierStatus",
+          "required": true,
+          "enumRef": "barrierStatus"
+        },
+        {
+          "name": "observedAt",
+          "logicalType": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "DrivingForce",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "weightScore",
+          "logicalType": "decimal(6,4)",
+          "required": false
+        },
+        {
+          "name": "observedAt",
+          "logicalType": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "groupId",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "IndividualStateMeasure",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "groupId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "groupImpactId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "stateDimension",
+          "logicalType": "enumRef:individualStateDimension",
+          "required": true,
+          "enumRef": "individualStateDimension"
+        },
+        {
+          "name": "measuredAt",
+          "logicalType": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "normalizedScore",
+          "logicalType": "decimal(6,4)",
+          "required": true
+        },
+        {
+          "name": "rawScore",
+          "logicalType": "decimal(38,10)",
+          "required": false
+        },
+        {
+          "name": "rawScaleMin",
+          "logicalType": "decimal(38,10)",
+          "required": false
+        },
+        {
+          "name": "rawScaleMax",
+          "logicalType": "decimal(38,10)",
+          "required": false
+        },
+        {
+          "name": "sampleSize",
+          "logicalType": "int",
+          "required": false
+        },
+        {
+          "name": "dispersionStdDev",
+          "logicalType": "decimal(6,4)",
+          "required": false
+        },
+        {
+          "name": "sourceRef",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "ReadinessMetric",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "metricKind",
+          "logicalType": "enumRef:metricKind",
+          "required": true,
+          "enumRef": "metricKind"
+        },
+        {
+          "name": "measuredAt",
+          "logicalType": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "observedValue",
+          "logicalType": "decimal(38,10)",
+          "required": true
+        },
+        {
+          "name": "targetValue",
+          "logicalType": "decimal(38,10)",
+          "required": false
+        },
+        {
+          "name": "thresholdMinValue",
+          "logicalType": "decimal(38,10)",
+          "required": false
+        },
+        {
+          "name": "thresholdMaxValue",
+          "logicalType": "decimal(38,10)",
+          "required": false
+        },
+        {
+          "name": "unitCode",
+          "logicalType": "enumRef:metricUnit",
+          "required": true,
+          "enumRef": "metricUnit"
+        },
+        {
+          "name": "polarity",
+          "logicalType": "enumRef:metricPolarity",
+          "required": true,
+          "enumRef": "metricPolarity"
+        },
+        {
+          "name": "sampleCoveragePct",
+          "logicalType": "decimal(7,4)",
+          "required": false
+        },
+        {
+          "name": "sampleSize",
+          "logicalType": "int",
+          "required": false
+        },
+        {
+          "name": "interventionId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "groupId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "sourceRef",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "Risk",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "riskCategory",
+          "logicalType": "enumRef:riskCategory",
+          "required": true,
+          "enumRef": "riskCategory"
+        },
+        {
+          "name": "probability",
+          "logicalType": "decimal(6,4)",
+          "required": true
+        },
+        {
+          "name": "impactScore",
+          "logicalType": "decimal(6,4)",
+          "required": true
+        },
+        {
+          "name": "exposureScore",
+          "logicalType": "decimal(6,4)",
+          "required": false
+        },
+        {
+          "name": "status",
+          "logicalType": "enumRef:riskStatus",
+          "required": true,
+          "enumRef": "riskStatus"
+        },
+        {
+          "name": "responseDueDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "ownerActorId",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "Benefit",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "benefitKind",
+          "logicalType": "enumRef:benefitKind",
+          "required": true,
+          "enumRef": "benefitKind"
+        },
+        {
+          "name": "baselineValue",
+          "logicalType": "decimal(38,10)",
+          "required": false
+        },
+        {
+          "name": "targetValue",
+          "logicalType": "decimal(38,10)",
+          "required": false
+        },
+        {
+          "name": "realizedValue",
+          "logicalType": "decimal(38,10)",
+          "required": false
+        },
+        {
+          "name": "unitCode",
+          "logicalType": "enumRef:metricUnit",
+          "required": true,
+          "enumRef": "metricUnit"
+        },
+        {
+          "name": "currencyCode",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "peopleDependencyPct",
+          "logicalType": "decimal(7,4)",
+          "required": false
+        },
+        {
+          "name": "targetRealizationDate",
+          "logicalType": "date",
+          "required": false
+        },
+        {
+          "name": "verificationStatus",
+          "logicalType": "enumRef:verificationStatus",
+          "required": true,
+          "enumRef": "verificationStatus"
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "beneficiaryGroupId",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "Evidence",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "evidenceKind",
+          "logicalType": "enumRef:evidenceKind",
+          "required": true,
+          "enumRef": "evidenceKind"
+        },
+        {
+          "name": "collectedAt",
+          "logicalType": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "sourceRef",
+          "logicalType": "string",
+          "required": false
+        },
+        {
+          "name": "sampleSize",
+          "logicalType": "int",
+          "required": false
+        },
+        {
+          "name": "confidenceLevel",
+          "logicalType": "enumRef:confidenceLevel",
+          "required": true,
+          "enumRef": "confidenceLevel"
+        },
+        {
+          "name": "effectSize",
+          "logicalType": "decimal(18,10)",
+          "required": false
+        },
+        {
+          "name": "significanceLevel",
+          "logicalType": "decimal(18,10)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "MethodProfile",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "profileUri",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "profileVersion",
+          "logicalType": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "Objective",
+      "primaryKey": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "logicalType": "string",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "label",
+          "logicalType": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "logicalType": "text",
+          "required": false
+        },
+        {
+          "name": "initiativeId",
+          "logicalType": "string",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "relationTypes": [
+    {
+      "id": "transitionsFromState",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "targetNodeTypeIds": [
+        "ArchitectureState"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "baselineStateId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "transitionsToState",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "targetNodeTypeIds": [
+        "ArchitectureState"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "targetStateId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "subInitiativeOf",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "parentInitiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "usesMethodProfile",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "targetNodeTypeIds": [
+        "MethodProfile"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "methodProfileId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "stateOfInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "ArchitectureState"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "scoresState",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "ArchitectureStateDimension"
+      ],
+      "targetNodeTypeIds": [
+        "ArchitectureState"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "stateId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "scoresDimension",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "ArchitectureStateDimension"
+      ],
+      "targetNodeTypeIds": [
+        "ArchitectureDimension"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "dimensionId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "alignmentFrom",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "DimensionAlignment"
+      ],
+      "targetNodeTypeIds": [
+        "ArchitectureDimension"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "sourceDimensionId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "alignmentTo",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "DimensionAlignment"
+      ],
+      "targetNodeTypeIds": [
+        "ArchitectureDimension"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "targetDimensionId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "assessedBy",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "DimensionAlignment"
+      ],
+      "targetNodeTypeIds": [
+        "Actor"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "assessorActorId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "alignmentInState",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "DimensionAlignment"
+      ],
+      "targetNodeTypeIds": [
+        "ArchitectureState"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "stateId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "alignmentForInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "DimensionAlignment"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "definesBehaviorFor",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "TargetBehavior"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "impactOfInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "GroupInitiativeImpact"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "impactOnGroup",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "GroupInitiativeImpact"
+      ],
+      "targetNodeTypeIds": [
+        "StakeholderGroup"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "groupId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "intervalOf",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "GroupStateInterval"
+      ],
+      "targetNodeTypeIds": [
+        "GroupInitiativeImpact"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "groupImpactId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "recordedBy",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "GroupStateInterval"
+      ],
+      "targetNodeTypeIds": [
+        "Actor"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "recordedByActorId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "assignedToActor",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "RoleAssignment"
+      ],
+      "targetNodeTypeIds": [
+        "Actor"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "actorId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "assignsRole",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "RoleAssignment"
+      ],
+      "targetNodeTypeIds": [
+        "Role"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "roleId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "assignmentForInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "RoleAssignment"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "phaseOf",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Phase"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "milestoneOf",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Milestone"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "interventionInPhase",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Intervention"
+      ],
+      "targetNodeTypeIds": [
+        "Phase"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "phaseId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "interventionOfInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Intervention"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "pivotedFrom",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Intervention"
+      ],
+      "targetNodeTypeIds": [
+        "Intervention"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "pivotedFromInterventionId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "producedForInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Artefact"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "barrierForInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Barrier"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "drivingForceForInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "DrivingForce"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "drivingForceForGroup",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "DrivingForce"
+      ],
+      "targetNodeTypeIds": [
+        "StakeholderGroup"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "groupId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "measureOfGroup",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "IndividualStateMeasure"
+      ],
+      "targetNodeTypeIds": [
+        "StakeholderGroup"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "groupId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "measureForGroupImpact",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "IndividualStateMeasure"
+      ],
+      "targetNodeTypeIds": [
+        "GroupInitiativeImpact"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "groupImpactId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "metricOfInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "ReadinessMetric"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "metricScopedToGroup",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "ReadinessMetric"
+      ],
+      "targetNodeTypeIds": [
+        "StakeholderGroup"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "groupId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "metricOfIntervention",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "ReadinessMetric"
+      ],
+      "targetNodeTypeIds": [
+        "Intervention"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "interventionId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "riskOwnedBy",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Risk"
+      ],
+      "targetNodeTypeIds": [
+        "Actor"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "ownerActorId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "riskOfInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Risk"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "benefitOfInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Benefit"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "benefitsGroup",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Benefit"
+      ],
+      "targetNodeTypeIds": [
+        "StakeholderGroup"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "beneficiaryGroupId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": false,
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "objectiveOfInitiative",
+      "kind": "foreign-key",
+      "sourceNodeTypeIds": [
+        "Objective"
+      ],
+      "targetNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "fkColumns": [
+        {
+          "sourceAttr": "initiativeId",
+          "targetAttr": "id"
+        }
+      ],
+      "required": true,
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "hasSubGroup",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "StakeholderGroup"
+      ],
+      "targetNodeTypeIds": [
+        "StakeholderGroup"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "transitionsViaState",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "ChangeInitiative"
+      ],
+      "targetNodeTypeIds": [
+        "ArchitectureState"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "requiresBehaviorFrom",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "TargetBehavior"
+      ],
+      "targetNodeTypeIds": [
+        "StakeholderGroup"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "scopedToGroup",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "RoleAssignment"
+      ],
+      "targetNodeTypeIds": [
+        "StakeholderGroup"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "precedesPhase",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Phase"
+      ],
+      "targetNodeTypeIds": [
+        "Phase"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "gatesPhase",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Milestone"
+      ],
+      "targetNodeTypeIds": [
+        "Phase"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "targetsGroup",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Intervention"
+      ],
+      "targetNodeTypeIds": [
+        "StakeholderGroup"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "deliveredByAssignment",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Intervention"
+      ],
+      "targetNodeTypeIds": [
+        "RoleAssignment"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "addressesBarrier",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Intervention"
+      ],
+      "targetNodeTypeIds": [
+        "Barrier"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "enablesBehavior",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Intervention"
+      ],
+      "targetNodeTypeIds": [
+        "TargetBehavior"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "targetsDimension",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Intervention"
+      ],
+      "targetNodeTypeIds": [
+        "ArchitectureDimension"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "aimsAtMetric",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Intervention"
+      ],
+      "targetNodeTypeIds": [
+        "ReadinessMetric"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "governsIntervention",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Artefact"
+      ],
+      "targetNodeTypeIds": [
+        "Intervention"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "experiencesBarrier",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "StakeholderGroup"
+      ],
+      "targetNodeTypeIds": [
+        "Barrier"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "impedesBehavior",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Barrier"
+      ],
+      "targetNodeTypeIds": [
+        "TargetBehavior"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "triggeredByBarrier",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Risk"
+      ],
+      "targetNodeTypeIds": [
+        "Barrier"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "mitigatedByIntervention",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Risk"
+      ],
+      "targetNodeTypeIds": [
+        "Intervention"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "dependsOnMetric",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Benefit"
+      ],
+      "targetNodeTypeIds": [
+        "ReadinessMetric"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "dependsOnBehavior",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Benefit"
+      ],
+      "targetNodeTypeIds": [
+        "TargetBehavior"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "gateAssessesMetric",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Milestone"
+      ],
+      "targetNodeTypeIds": [
+        "ReadinessMetric"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "gateAssessesStateMeasure",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Milestone"
+      ],
+      "targetNodeTypeIds": [
+        "IndividualStateMeasure"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "stateMeasureEvidencedBy",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "IndividualStateMeasure"
+      ],
+      "targetNodeTypeIds": [
+        "Evidence"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "metricEvidencedBy",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "ReadinessMetric"
+      ],
+      "targetNodeTypeIds": [
+        "Evidence"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "barrierEvidencedBy",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Barrier"
+      ],
+      "targetNodeTypeIds": [
+        "Evidence"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "benefitEvidencedBy",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Benefit"
+      ],
+      "targetNodeTypeIds": [
+        "Evidence"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "milestoneEvidencedBy",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "Milestone"
+      ],
+      "targetNodeTypeIds": [
+        "Evidence"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "alignmentEvidencedBy",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "DimensionAlignment"
+      ],
+      "targetNodeTypeIds": [
+        "Evidence"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "intervalEvidencedBy",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "GroupStateInterval"
+      ],
+      "targetNodeTypeIds": [
+        "Evidence"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "impactOnDimension",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "GroupInitiativeImpact"
+      ],
+      "targetNodeTypeIds": [
+        "ArchitectureDimension"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    {
+      "id": "behaviorMeasuredBy",
+      "kind": "join-table",
+      "sourceNodeTypeIds": [
+        "TargetBehavior"
+      ],
+      "targetNodeTypeIds": [
+        "ReadinessMetric"
+      ],
+      "manyToMany": true,
+      "fkColumns": [
+        {
+          "sourceAttr": "src",
+          "targetAttr": "id"
+        },
+        {
+          "sourceAttr": "dst",
+          "targetAttr": "id"
+        }
+      ],
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    }
+  ],
+  "enums": [
+    {
+      "id": "initiativeKind",
+      "values": [
+        "digitalTechnology",
+        "processReengineering",
+        "organisationRestructuring",
+        "mergerAcquisition",
+        "cultureTransformation",
+        "regulatoryCompliance",
+        "strategicPivot",
+        "continuousImprovement"
+      ]
+    },
+    {
+      "id": "changeMagnitude",
+      "values": [
+        "incremental",
+        "transitional",
+        "transformational"
+      ]
+    },
+    {
+      "id": "deliveryModality",
+      "values": [
+        "episodic",
+        "iterative",
+        "hybrid",
+        "continuous"
+      ]
+    },
+    {
+      "id": "initiativeLifecycleState",
+      "values": [
+        "triggered",
+        "diagnosing",
+        "strategizing",
+        "planningMobilising",
+        "executingTransitioning",
+        "reinforcingAnchoring",
+        "sustainedTransferred",
+        "paused",
+        "cancelled",
+        "failedOrRolledBack"
+      ]
+    },
+    {
+      "id": "cohortLifecycleState",
+      "values": [
+        "stableBaseline",
+        "disrupted",
+        "inTransition",
+        "committed",
+        "practising",
+        "proficientAdopted",
+        "institutionalised",
+        "regressed",
+        "exited"
+      ]
+    },
+    {
+      "id": "architectureStateRole",
+      "values": [
+        "baseline",
+        "interim",
+        "target"
+      ]
+    },
+    {
+      "id": "dimensionKind",
+      "values": [
+        "externalEnvironment",
+        "strategyDirection",
+        "governanceLeadership",
+        "cultureAndNorms",
+        "organisationStructure",
+        "workProcesses",
+        "informationSystems",
+        "managementPractices",
+        "peopleAndRoles",
+        "skillsAndCapabilities",
+        "rewardsAndIncentives",
+        "workClimate",
+        "partnersAndSuppliers"
+      ]
+    },
+    {
+      "id": "changeScope",
+      "values": [
+        "transformational",
+        "transactional",
+        "contextual"
+      ]
+    },
+    {
+      "id": "gapStatus",
+      "values": [
+        "notAssessed",
+        "gapIdentified",
+        "alignedNoGap"
+      ]
+    },
+    {
+      "id": "alignmentRelationKind",
+      "values": [
+        "causalInfluence",
+        "congruenceAlignment"
+      ]
+    },
+    {
+      "id": "behaviorPolarity",
+      "values": [
+        "start",
+        "stop",
+        "modify",
+        "amplify"
+      ]
+    },
+    {
+      "id": "groupGranularity",
+      "values": [
+        "individual",
+        "team",
+        "organisationUnit",
+        "jobRoleCohort",
+        "externalPartner"
+      ]
+    },
+    {
+      "id": "stance",
+      "values": [
+        "unaware",
+        "opposed",
+        "hesitant",
+        "neutral",
+        "supportive",
+        "advocating"
+      ]
+    },
+    {
+      "id": "severityLevel",
+      "values": [
+        "negligible",
+        "low",
+        "moderate",
+        "high",
+        "critical"
+      ]
+    },
+    {
+      "id": "actorKind",
+      "values": [
+        "person",
+        "committee",
+        "network"
+      ]
+    },
+    {
+      "id": "roleKind",
+      "values": [
+        "executiveSponsor",
+        "sponsorCoalitionMember",
+        "governingBodyMember",
+        "changeLead",
+        "changePractitioner",
+        "lineManager",
+        "changeAgent",
+        "volunteerContributor",
+        "projectManager",
+        "benefitsOwner",
+        "feedbackRepresentative",
+        "interventionDesigner",
+        "subjectMatterExpert",
+        "trainer"
+      ]
+    },
+    {
+      "id": "phaseKind",
+      "values": [
+        "diagnose",
+        "formulateStrategy",
+        "mobiliseCoalition",
+        "planDesign",
+        "executeEnable",
+        "experiment",
+        "validateAdapt",
+        "anchorSustain",
+        "closeTransfer"
+      ]
+    },
+    {
+      "id": "executionSemantics",
+      "values": [
+        "sequential",
+        "iterativeSprint",
+        "concurrentStream",
+        "eventGated"
+      ]
+    },
+    {
+      "id": "executionStatus",
+      "values": [
+        "draft",
+        "planned",
+        "active",
+        "blocked",
+        "completed",
+        "cancelled"
+      ]
+    },
+    {
+      "id": "milestoneKind",
+      "values": [
+        "kickoff",
+        "strategyApproval",
+        "readinessGate",
+        "pilotLaunch",
+        "goLive",
+        "postGoLiveSupportExit",
+        "sustainmentHandover",
+        "benefitsAudit",
+        "closure"
+      ]
+    },
+    {
+      "id": "milestoneStatus",
+      "values": [
+        "scheduled",
+        "atRisk",
+        "achieved",
+        "missed",
+        "deferred"
+      ]
+    },
+    {
+      "id": "interventionKind",
+      "values": [
+        "leadershipCommunication",
+        "directDialogue",
+        "coCreation",
+        "formalTraining",
+        "practiceActivity",
+        "coaching",
+        "peerModelling",
+        "choiceDesign",
+        "frictionRemoval",
+        "policyAlignment",
+        "incentiveAdjustment",
+        "resistanceMediation",
+        "supportProvision",
+        "engagementActivity"
+      ]
+    },
+    {
+      "id": "interventionFunction",
+      "values": [
+        "education",
+        "persuasion",
+        "incentivisation",
+        "coercion",
+        "training",
+        "restriction",
+        "environmentalRestructuring",
+        "modelling",
+        "enablement"
+      ]
+    },
+    {
+      "id": "deliveryChannel",
+      "values": [
+        "inPersonWorkshop",
+        "broadcastAnnouncement",
+        "directConversation",
+        "digitalCollaboration",
+        "inAppPrompt",
+        "eLearning",
+        "systemDefaultConfiguration",
+        "policyChange"
+      ]
+    },
+    {
+      "id": "artefactKind",
+      "values": [
+        "changeStrategy",
+        "impactAssessment",
+        "readinessAssessment",
+        "stakeholderMap",
+        "changePlan",
+        "communicationPlan",
+        "learningPlan",
+        "sponsorPlan",
+        "resistancePlan",
+        "changeCanvas",
+        "experimentCard",
+        "diagnosticReport",
+        "benefitsPlan",
+        "transitionPlan",
+        "lessonsLearned"
+      ]
+    },
+    {
+      "id": "approvalStatus",
+      "values": [
+        "draft",
+        "inReview",
+        "approved",
+        "superseded",
+        "archived"
+      ]
+    },
+    {
+      "id": "barrierKind",
+      "values": [
+        "awarenessGap",
+        "motivationGap",
+        "habitConflict",
+        "identityLoss",
+        "safetyConcern",
+        "skillGap",
+        "accessFriction",
+        "normMisalignment",
+        "structuralConstraint",
+        "sponsorshipGap",
+        "overloadFatigue",
+        "resourceShortfall"
+      ]
+    },
+    {
+      "id": "resistanceManifestation",
+      "values": [
+        "noneObserved",
+        "passiveAvoidance",
+        "workaroundReversion",
+        "vocalScepticism",
+        "activeOpposition",
+        "coalitionBlocking",
+        "attritionExit"
+      ]
+    },
+    {
+      "id": "barrierStatus",
+      "values": [
+        "identified",
+        "diagnosed",
+        "mitigationActive",
+        "resolved",
+        "acceptedResidual",
+        "escalated"
+      ]
+    },
+    {
+      "id": "individualStateDimension",
+      "values": [
+        "automaticHabit",
+        "awareness",
+        "conceptualKnowledge",
+        "motivation",
+        "proceduralCapability",
+        "reinforcementSustainment"
+      ]
+    },
+    {
+      "id": "effectDirection",
+      "values": [
+        "strengthens",
+        "weakens",
+        "unspecified"
+      ]
+    },
+    {
+      "id": "initiativeLevel",
+      "values": [
+        "portfolio",
+        "programme",
+        "project",
+        "workstream"
+      ]
+    },
+    {
+      "id": "metricKind",
+      "values": [
+        "organisationalReadiness",
+        "sponsorshipEffectiveness",
+        "communicationReach",
+        "trainingCompletion",
+        "proficiency",
+        "adoption",
+        "timeToAdoption",
+        "behaviouralCompliance",
+        "workaroundRate",
+        "operationalThroughput",
+        "throughputVariance",
+        "sentimentNetScore",
+        "saturationLoad",
+        "volunteerParticipation"
+      ]
+    },
+    {
+      "id": "metricUnit",
+      "values": [
+        "ratio01",
+        "likert15",
+        "percentage100",
+        "netScoreM100P100",
+        "durationDays",
+        "durationHours",
+        "countPersons",
+        "currencyIso4217",
+        "ratePerDay",
+        "varianceSquared"
+      ]
+    },
+    {
+      "id": "metricPolarity",
+      "values": [
+        "higherIsBetter",
+        "lowerIsBetter",
+        "targetBand"
+      ]
+    },
+    {
+      "id": "riskCategory",
+      "values": [
+        "sponsorship",
+        "saturation",
+        "culturalMisalignment",
+        "capabilityGap",
+        "cutover",
+        "legalIndustrialRelations",
+        "benefitErosion"
+      ]
+    },
+    {
+      "id": "riskStatus",
+      "values": [
+        "identified",
+        "mitigating",
+        "realised",
+        "closed"
+      ]
+    },
+    {
+      "id": "benefitKind",
+      "values": [
+        "revenueGrowth",
+        "costReduction",
+        "cycleTimeImprovement",
+        "riskAndComplianceAvoidance",
+        "qualityImprovement",
+        "retentionAndEngagement",
+        "customerSatisfaction"
+      ]
+    },
+    {
+      "id": "verificationStatus",
+      "values": [
+        "projected",
+        "partiallyObserved",
+        "verified",
+        "shortfallConfirmed"
+      ]
+    },
+    {
+      "id": "evidenceKind",
+      "values": [
+        "pulseSurvey",
+        "diagnosticInstrument",
+        "usageTelemetry",
+        "operationalExtract",
+        "controlledExperiment",
+        "qualitativeStudy",
+        "trainingRecord",
+        "governanceSignOff"
+      ]
+    },
+    {
+      "id": "confidenceLevel",
+      "values": [
+        "anecdotal",
+        "surveyBased",
+        "telemetryBased",
+        "experimentalCausal"
+      ]
+    }
+  ],
+  "discoveryProfile": null
+}
