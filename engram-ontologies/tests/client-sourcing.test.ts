@@ -104,7 +104,9 @@ describe("client sourcing catalogue editions", () => {
       expect(new URL(url).hostname).toMatch(/^(api\.gleif\.org|recherche-entreprises\.api\.gouv\.fr|www\.aperam\.com)$/);
     }
     expect(JSON.stringify(base)).not.toMatch(/euronext\.com|wikipedia\.org|boursier\.com|boursorama\.com|cac40|sbf120|confirmedThrough/i);
-    expect(readdirSync(join(root, "profiles")).sort()).toEqual(["client-sourcing", "client-sourcing-fr"]);
+    expect(readdirSync(join(root, "profiles")).filter((slug) => slug.startsWith("client-sourcing")).sort()).toEqual([
+      "client-sourcing", "client-sourcing-fr",
+    ]);
   });
 
   it("attaches a verified overlay and rejects modified bytes or a different base", () => {
@@ -132,6 +134,12 @@ describe("client sourcing catalogue editions", () => {
       expect(attachPack(doc, root, dir)).toEqual({
         ...base, nodes: { ...base.nodes, Organisation: [...base.nodes.Organisation, added] },
       });
+      const { optionalPack, ...editionWithoutSingle } = edition;
+      const listDoc = { ontologies: [{ editions: [{
+        ...editionWithoutSingle,
+        optionalPacks: [{ ...pack, id: "sentropic.engram.other-pack" }, optionalPack!],
+      }] }] };
+      expect(attachPack(listDoc, root, dir)).toEqual(attachPack(doc, root, dir));
       writeFileSync(file, payload + "\n");
       expect(() => attachPack(doc, root, dir)).toThrow(/File digest mismatch/);
       writeFileSync(file, payload);

@@ -1,0 +1,56 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: Bridges transition model
+methodSlug: bridges
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-bridges
+  id: change-management-ext-bridges
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-bridges@0.1.0"
+  contentIncluded: false
+  status: private-skeleton
+sequenceDataIncluded: false
+entries:
+  - concept: "Ending, losing, and letting go"
+    description: "Acknowledging what people lose in identity, competence and relationships."
+    coreTarget: "GroupStateInterval.lifecycleState + Barrier.barrierKind = identityLoss"
+    matchKind: approximate
+  - concept: "New beginning"
+    description: "Renewed energy directed at the new situation once it feels owned."
+    coreTarget: "GroupStateInterval.lifecycleState = proficientAdopted"
+    matchKind: approximate
+  - concept: "Neutral zone"
+    description: "An in-between period where old habits have gone but new ones feel unfamiliar."
+    coreTarget: "GroupStateInterval.lifecycleState = inTransition"
+    matchKind: approximate
+  - concept: "Psychological transition"
+    description: "The internal reorientation people go through alongside the external event."
+    coreTarget: "GroupStateInterval"
+    matchKind: exact
+  - concept: "Purpose, picture, plan and part"
+    description: "A communication wrapper covering why, what it looks like, how we get there and what each person does."
+    coreTarget: "ChangeInitiative.visionStatement"
+    matchKind: broader
+  - concept: "Situational change"
+    description: "The external event itself, such as a new system, site or leader."
+    coreTarget: "ChangeInitiative"
+    matchKind: exact
+  - concept: "Symbolic ending ritual"
+    description: "A marked closing activity that honours what is ending."
+    coreTarget: "Intervention.interventionKind = engagementActivity"
+    matchKind: approximate
+  - concept: "Transition monitoring team"
+    description: "A cross-section feedback group that listens for how the transition is landing."
+    coreTarget: "Role.roleKind = feedbackRepresentative"
+    matchKind: approximate
+gaps:
+  methodToCore:
+    - "Training materials and assessment tools stay in the private extension under the user licence and are not shipped here."
+    - "Catalogues date the first book inconsistently, so this mapping asserts no publication year."
+    - "Purpose, plan and part of the communication wrapper have no distinct core home beyond the vision statement and initiative records, so this mapping stays broader."
+  coreToMethod:
+    - "The method offers no architecture gap modelling, delivery governance or benefits registers."

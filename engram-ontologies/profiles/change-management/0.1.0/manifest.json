@@ -1,0 +1,83 @@
+{
+  "profile": "change-management@0.1.0",
+  "versionScheme": "semver-0.x",
+  "directory": "0.1.0",
+  "nativePin": {
+    "id": "change-management",
+    "version": "0.1.0",
+    "contentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+  },
+  "bundleFormat": "engram.profile-bundle/0.1.0",
+  "nativeBundleDigest": "8266c336dc2306568da569ee5fa473e3f372356cdc05ec76af16cefb3b8d1c28",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "fcf0feea7f37e2a5bb2f4e2389f5f1f01023d0af98df904b17817dd1285478aa"
+    },
+    {
+      "path": "engram.yaml",
+      "sha256": "3c892231f124da7cd61972e303ec5a4d963c779a74f912aee6b74d5fb41effd6"
+    },
+    {
+      "path": "mappings/acmp.yaml",
+      "sha256": "a36d05a87791c27bf07b7efcf4db4241eddfc6c26f7268668c07a3a007646aa2"
+    },
+    {
+      "path": "mappings/agile-lean.yaml",
+      "sha256": "e8c813eca86522530045b0079cb44032fc3c1ba454a36151649d5ef879116b3f"
+    },
+    {
+      "path": "mappings/behavioural.yaml",
+      "sha256": "377318602023450748af456a819dcb275287b3fc5b0a57b64d3d78aaa29ff38c"
+    },
+    {
+      "path": "mappings/bridges.yaml",
+      "sha256": "834b9dc410cc8df6be8918f12e013e25bfe57f1be5612c33e4f85482d1658b1a"
+    },
+    {
+      "path": "mappings/burke-litwin.yaml",
+      "sha256": "8a4253116db87111a8cbf037bfbcf3a4f88eb9228d27bf97eeb8199a413949cb"
+    },
+    {
+      "path": "mappings/cmi.yaml",
+      "sha256": "f999622ae680072f334b1c75e1ee7fc2c2bc03d9598d031509881d23fd7cbf30"
+    },
+    {
+      "path": "mappings/itil.yaml",
+      "sha256": "8f8d63cb1235829c5c087060fa9c4cf1e02decbcbdde959786d46e0ffae3e210"
+    },
+    {
+      "path": "mappings/kotter.yaml",
+      "sha256": "62ba15d1d7737d9de9da6424c8c57778c31d47101740f04baabe2ded07393d4c"
+    },
+    {
+      "path": "mappings/kubler-ross.yaml",
+      "sha256": "64d49b00431a478c0111f8c73eb04a58a4c037e0726aaf1b5c3d3c62cb418c61"
+    },
+    {
+      "path": "mappings/lewin.yaml",
+      "sha256": "8d3b00820d97f856ee345cdb4d2777b7f7d19d56a76394fb3a93a2ab6d98772b"
+    },
+    {
+      "path": "mappings/mckinsey-7s.yaml",
+      "sha256": "50f16c7451ed423b238345bd48b0232aba4364cd9d2ece983155ef55782dadba"
+    },
+    {
+      "path": "mappings/pmi.yaml",
+      "sha256": "1ba5d33addb544f857f384f5efdadc7d3ac8f063fb89adfcd4dccf81a5c8aa69"
+    },
+    {
+      "path": "mappings/prosci.yaml",
+      "sha256": "af9323fc45b1dd2549efdcf8186c79d8a24d359428364f95340c6c04331dfcb0"
+    },
+    {
+      "path": "mappings/satir.yaml",
+      "sha256": "e60955516485d1896073a251deafb5cba455cbc9321af0188f77e98e6c3b27be"
+    },
+    {
+      "path": "profile.yaml",
+      "sha256": "51d40b38fe8c776928a8fbdc316bc6b03fc5858abba394019ba5e9397da58193"
+    }
+  ],
+  "bundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68"
+}
