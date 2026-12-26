@@ -1,0 +1,63 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: McKinsey 7-S framework
+methodSlug: mckinsey-7s
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-mckinsey-7s
+  id: change-management-ext-mckinsey-7s
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-mckinsey-7s@0.1.0"
+  contentIncluded: false
+  status: private-skeleton
+sequenceDataIncluded: false
+entries:
+  - concept: "Hard and soft grouping"
+    description: "A grouping that separates tangible elements from cultural and people elements."
+    coreTarget: "none"
+    matchKind: none
+  - concept: "Inter-element congruence"
+    description: "The degree to which each element supports the others rather than working against them."
+    coreTarget: "DimensionAlignment.relationKind = congruenceAlignment"
+    matchKind: approximate
+  - concept: "Shared values"
+    description: "Superordinate norms and goals that give the organisation its centre."
+    coreTarget: "ArchitectureDimension.dimensionKind = cultureAndNorms"
+    matchKind: approximate
+  - concept: "Shared values centrality"
+    description: "The idea that shared values sit at the centre connecting all other elements."
+    coreTarget: "none"
+    matchKind: none
+  - concept: "Skills"
+    description: "Distinctive capabilities the organisation or its people demonstrably have."
+    coreTarget: "ArchitectureDimension.dimensionKind = skillsAndCapabilities"
+    matchKind: exact
+  - concept: "Staff"
+    description: "The workforce in demographic and human-resource terms."
+    coreTarget: "ArchitectureDimension.dimensionKind = peopleAndRoles"
+    matchKind: approximate
+  - concept: "Strategy"
+    description: "The intended direction and the choices made to get there."
+    coreTarget: "ArchitectureDimension.dimensionKind = strategyDirection"
+    matchKind: exact
+  - concept: "Structure"
+    description: "Reporting lines and the division of labour across units."
+    coreTarget: "ArchitectureDimension.dimensionKind = organisationStructure"
+    matchKind: exact
+  - concept: "Style"
+    description: "How leaders habitually behave and manage."
+    coreTarget: "ArchitectureDimension.dimensionKind = managementPractices"
+    matchKind: exact
+  - concept: "Systems"
+    description: "Formal procedures and supporting information systems together."
+    coreTarget: "ArchitectureDimension.dimensionKind = informationSystems"
+    matchKind: broader
+gaps:
+  methodToCore:
+    - "Proprietary diagnostic benchmarks stay in the private extension under the user licence and are not shipped here."
+    - "No prescribed diagnostic steps or pairwise matrix artefact exists in the source method, so none is asserted here."
+  coreToMethod:
+    - "The framework offers no temporal transition mechanics, delivery phases or resistance handling."

@@ -1,0 +1,51 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: Lewin three-stage model and force field analysis
+methodSlug: lewin
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-lewin
+  id: change-management-ext-lewin
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-lewin@0.1.0"
+  contentIncluded: false
+  status: no-private-extension-open-method
+sequenceDataIncluded: false
+entries:
+  - concept: "Change stage"
+    description: "Period of experimentation and collective learning toward a new level."
+    coreTarget: "Phase.phaseKind = executeEnable"
+    matchKind: broader
+  - concept: "Driving forces"
+    description: "Pressures pushing a group toward the new behaviour."
+    coreTarget: "DrivingForce"
+    matchKind: exact
+  - concept: "Force field analysis"
+    description: "A workshop artefact that lists supporting and opposing forces side by side."
+    coreTarget: "Artefact.artefactKind = diagnosticReport"
+    matchKind: approximate
+  - concept: "Quasi-stationary equilibrium"
+    description: "A held balance of opposing pressures that keeps current behaviour stable."
+    coreTarget: "ArchitectureState.stateRole = baseline"
+    matchKind: approximate
+  - concept: "Refreeze stage"
+    description: "Stabilising group norms at a new level, a label applied later to Lewin's passing remark about unfreezing, moving and freezing."
+    coreTarget: "Phase.phaseKind = anchorSustain"
+    matchKind: broader
+  - concept: "Restraining forces"
+    description: "Pressures holding a group at its current behaviour."
+    coreTarget: "Barrier"
+    matchKind: exact
+  - concept: "Unfreeze stage"
+    description: "Destabilising the current balance so new behaviour becomes thinkable."
+    coreTarget: "Phase.phaseKind = diagnose"
+    matchKind: broader
+gaps:
+  methodToCore:
+    - "The tidy three-stage label is a posthumous reconstruction, since Lewin never used the word refreezing."
+    - "Practitioner scoring conventions for force weights are later additions and are not stored in the core."
+  coreToMethod:
+    - "The method offers no governance roles, milestones, benefits tracking or granular delivery artefacts."

@@ -1,0 +1,51 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: Satir change model
+methodSlug: satir
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-satir
+  id: change-management-ext-satir
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-satir@0.1.0"
+  contentIncluded: false
+  status: private-skeleton
+sequenceDataIncluded: false
+entries:
+  - concept: "Chaos"
+    description: "A disordered dip where old routines fail before new ones work."
+    coreTarget: "GroupStateInterval.lifecycleState = inTransition"
+    matchKind: approximate
+  - concept: "Foreign element"
+    description: "An outside disruption that breaks the previous stable pattern."
+    coreTarget: "ChangeInitiative.lifecycleState = triggered"
+    matchKind: approximate
+  - concept: "Integration and practice"
+    description: "Deliberate rehearsal of new behaviour while performance steadies."
+    coreTarget: "GroupStateInterval.lifecycleState = practising"
+    matchKind: approximate
+  - concept: "Late status quo"
+    description: "The settled old pattern before disruption arrives."
+    coreTarget: "ArchitectureState.stateRole = baseline"
+    matchKind: approximate
+  - concept: "New status quo"
+    description: "A settled new pattern at a higher level of mastery."
+    coreTarget: "ArchitectureState.stateRole = target"
+    matchKind: approximate
+  - concept: "Resistance"
+    description: "Protective holding on to the old pattern under pressure."
+    coreTarget: "GroupStateInterval.lifecycleState = disrupted"
+    matchKind: approximate
+  - concept: "Transforming idea"
+    description: "A new understanding that unlocks movement out of disorder."
+    coreTarget: "Intervention.interventionKind = practiceActivity"
+    matchKind: approximate
+gaps:
+  methodToCore:
+    - "Licensed training material stays in the private extension under the user licence and is not shipped here."
+    - "An additional co-adaptor name in the research draft had no source and is not asserted here."
+  coreToMethod:
+    - "The model offers no multi-tier governance, artefact catalogue or stakeholder power mapping."

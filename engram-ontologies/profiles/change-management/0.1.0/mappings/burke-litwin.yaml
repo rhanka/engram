@@ -1,0 +1,75 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: Burke-Litwin causal model
+methodSlug: burke-litwin
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-burke-litwin
+  id: change-management-ext-burke-litwin
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-burke-litwin@0.1.0"
+  contentIncluded: false
+  status: private-skeleton
+sequenceDataIncluded: false
+entries:
+  - concept: "Bidirectional causal arrows"
+    description: "Directed links showing how one factor influences others and receives feedback."
+    coreTarget: "DimensionAlignment.relationKind = causalInfluence"
+    matchKind: exact
+  - concept: "External environment"
+    description: "Outside forces that drive pressure on the whole system."
+    coreTarget: "ArchitectureDimension.dimensionKind = externalEnvironment"
+    matchKind: exact
+  - concept: "Individual needs and values"
+    description: "Fit between what people need and value and what their job offers."
+    coreTarget: "IndividualStateMeasure.stateDimension = motivation"
+    matchKind: approximate
+  - concept: "Leadership factor"
+    description: "How leaders set direction and model the desired culture."
+    coreTarget: "ArchitectureDimension.dimensionKind = governanceLeadership"
+    matchKind: approximate
+  - concept: "Management practices factor"
+    description: "Day-to-day managing routines such as goal setting and feedback."
+    coreTarget: "ArchitectureDimension.dimensionKind = managementPractices"
+    matchKind: approximate
+  - concept: "Mission and strategy factor"
+    description: "Purpose and direction choices that anchor the whole system."
+    coreTarget: "ArchitectureDimension.dimensionKind = strategyDirection"
+    matchKind: approximate
+  - concept: "Motivation factor"
+    description: "The psychological pull that turns conditions into effort."
+    coreTarget: "IndividualStateMeasure.stateDimension = motivation"
+    matchKind: approximate
+  - concept: "Organisational culture factor"
+    description: "Shared norms and values that shape acceptable behaviour."
+    coreTarget: "ArchitectureDimension.dimensionKind = cultureAndNorms"
+    matchKind: approximate
+  - concept: "Performance outcome"
+    description: "Resulting individual and organisational performance after all factors act."
+    coreTarget: "Benefit"
+    matchKind: approximate
+  - concept: "Structure factor"
+    description: "How work is divided and authority is arranged."
+    coreTarget: "ArchitectureDimension.dimensionKind = organisationStructure"
+    matchKind: approximate
+  - concept: "Systems factor"
+    description: "Procedures and systems that support or hinder the work."
+    coreTarget: "ArchitectureDimension.dimensionKind = informationSystems"
+    matchKind: approximate
+  - concept: "Task and individual skills factor"
+    description: "Match between job demands and the skills people bring."
+    coreTarget: "ArchitectureDimension.dimensionKind = skillsAndCapabilities"
+    matchKind: approximate
+  - concept: "Work unit climate factor"
+    description: "How the immediate team environment feels to work in."
+    coreTarget: "ArchitectureDimension.dimensionKind = workClimate"
+    matchKind: approximate
+gaps:
+  methodToCore:
+    - "Commercial survey instruments stay in the private extension under the user licence and are not shipped here."
+    - "The source model is a causal diagram with no prescribed steps, so no diagnostic sequence is asserted here."
+  coreToMethod:
+    - "The model is diagnostic only and defines no delivery phases, milestones or artefacts."

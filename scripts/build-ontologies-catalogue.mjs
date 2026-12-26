@@ -25,6 +25,14 @@ const cmpSemver = (a, b) => {
 const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 const readOptionalJson = (p) => (existsSync(p) ? readJson(p) : null);
 const listDirs = (dir) => (existsSync(dir) ? readdirSync(dir).filter((n) => statSync(join(dir, n)).isDirectory()).sort() : []);
+const packList = (pack) => Array.isArray(pack) ? pack : pack === undefined ? [] : [pack];
+
+function listFiles(root, prefix = "") {
+  return readdirSync(join(root, prefix), { withFileTypes: true }).flatMap((entry) => {
+    const path = prefix + entry.name;
+    return entry.isDirectory() ? listFiles(root, `${path}/`) : entry.isFile() ? [path] : [];
+  });
+}
 
 function resolveLifecycle(lifecycle, meta, regEntry) {
   const ont = regEntry?.ontology;
@@ -51,11 +59,13 @@ function buildEdition({ slug, dirName, profilesRoot, provenanceRoot, outDir, ent
   const manifestSha256 = manifestBytes ? sha256(manifestBytes) : meta.manifestSha256 ?? sha256(profileBytes);
   const bundleDigest = manifest?.bundleDigest ?? meta.bundleDigest;
   const optionalPack = regEntry?.extensions?.["sentropic.engram.optional-pack"];
-  if (optionalPack?.base?.targetVersion === ontologyVersion &&
-      (optionalPack.id === id || optionalPack.base.relation !== "derives-from" ||
-       optionalPack.base.targetId !== id || optionalPack.base.targetContentDigest !== contentDigest ||
-       optionalPack.baseBundleDigest !== bundleDigest)) {
-    throw new Error(`Invalid optional pack base pin for ${id}@${ontologyVersion}`);
+  const editionPacks = packList(optionalPack).filter((pack) => pack?.base?.targetVersion === ontologyVersion);
+  const packFields = Array.isArray(optionalPack) ? { optionalPacks: editionPacks } : { optionalPack };
+  for (const pack of editionPacks) {
+    if (pack.id === id || pack.base.relation !== "derives-from" || pack.base.targetId !== id ||
+        pack.base.targetContentDigest !== contentDigest || pack.baseBundleDigest !== bundleDigest) {
+      throw new Error(`Invalid optional pack base pin for ${id}@${ontologyVersion}`);
+    }
   }
   const digests = { contentDigest, ...(manifestBytes ? { manifestSha256 } : {}), ...(bundleDigest ? { bundleDigest } : {}) };
   const provAbs = join(provenanceRoot, slug, `${ontologyVersion}.provenance.v1.json`);
@@ -81,7 +91,7 @@ function buildEdition({ slug, dirName, profilesRoot, provenanceRoot, outDir, ent
   const viewBytes = Buffer.from(`${JSON.stringify(view, null, 2)}\n`, "utf8");
   assertValidSchema(`view ${slug}@${ontologyVersion}`, viewSchema, JSON.parse(viewBytes.toString("utf8")));
 
-  const files = readdirSync(absDir).filter((n) => statSync(join(absDir, n)).isFile()).sort()
+  const files = listFiles(absDir).sort()
     .map((n) => ({ path: `profiles/${slug}/${dirName}/${n}`, role: ROLES[n] ?? "asset", sha256: sha256(readFileSync(join(absDir, n))) }));
   return {
     slug, id, title, description, viewAbs, viewBytes,
@@ -91,7 +101,7 @@ function buildEdition({ slug, dirName, profilesRoot, provenanceRoot, outDir, ent
       profileDir: `profiles/${slug}/${dirName}`, ...lifecycleFields, licence: "MIT",
       contentDigest, manifestSha256, ...(bundleDigest ? { bundleDigest } : {}),
       files, dependencies,
-      ...(optionalPack?.base?.targetVersion === ontologyVersion ? { optionalPack } : {}),
+      ...(editionPacks.length ? packFields : {}),
       registryEntry: { kind: "ontology", id, entryVersion },
       provenanceRef, viewRef: { path: viewRel, sha256: sha256(viewBytes) }, counts,
     },
@@ -129,12 +139,22 @@ export function buildOntologiesCatalogue(options = {}) {
     corePeerRange: options.corePeerRange ?? pkgJson.peerDependencies?.["@sentropic/engram"] ?? DEFAULT_CORE_PEER,
     registryManifestPath: "registry/entries.v1.json", registryManifestSha256: sha256(registryBytes), ontologies,
   };
+  const packCoordinates = new Set();
   for (const entry of entryById.values()) {
-    const pack = entry.extensions?.["sentropic.engram.optional-pack"];
-    if (!pack) continue;
+    const refs = entry.extensions?.["sentropic.engram.optional-pack"];
+    if (refs === undefined) continue;
     const owner = ontologies.find(({ id }) => id === entry.id);
-    if ((owner || !options.profilesRoot) && !owner?.editions.some((ed) => ed.optionalPack)) {
+    if (!owner && options.profilesRoot) continue;
+    const packs = packList(refs);
+    if (!packs.length || packs.some((pack) => !owner?.editions.some(
+      (ed) => ed.ontologyVersion === pack?.base?.targetVersion,
+    ))) {
       throw new Error(`Missing optional pack base edition for ${entry.id}`);
+    }
+    for (const { id, ontologyVersion } of packs) {
+      const coordinate = `${id}@${ontologyVersion}`;
+      if (packCoordinates.has(coordinate)) throw new Error(`Duplicate optional pack: ${coordinate}`);
+      packCoordinates.add(coordinate);
     }
   }
   const catBytes = Buffer.from(`${JSON.stringify(catalogue, null, 2)}\n`, "utf8");

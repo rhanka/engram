@@ -1,0 +1,108 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: Prosci ADKAR and 3-Phase Process
+methodSlug: prosci
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-prosci
+  id: change-management-ext-prosci
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-prosci@0.1.0"
+  contentIncluded: false
+  status: private-skeleton
+sequenceDataIncluded: false
+entries:
+  - concept: "Ability"
+    description: "Demonstrated ability to perform the new behaviour in the working context."
+    coreTarget: "IndividualStateMeasure.stateDimension = proceduralCapability"
+    matchKind: approximate
+  - concept: "Awareness"
+    description: "Understanding of why the change is needed and what staying unchanged would risk."
+    coreTarget: "IndividualStateMeasure.stateDimension = awareness"
+    matchKind: approximate
+  - concept: "Barrier point"
+    description: "The first stalling dimension in an ordered individual progression, used to pick the next intervention."
+    coreTarget: "IndividualStateMeasure + Barrier"
+    matchKind: approximate
+  - concept: "Change practitioner"
+    description: "The person who plans and runs the human side of the change effort."
+    coreTarget: "Role.roleKind = changePractitioner"
+    matchKind: exact
+  - concept: "Communications plan"
+    description: "Plan for who is told what, by whom and through which channel."
+    coreTarget: "Artefact.artefactKind = communicationPlan"
+    matchKind: exact
+  - concept: "Desire"
+    description: "Personal decision to support the change and take part in it."
+    coreTarget: "IndividualStateMeasure.stateDimension = motivation"
+    matchKind: approximate
+  - concept: "Knowledge"
+    description: "Understanding of what to do and how it works in principle."
+    coreTarget: "IndividualStateMeasure.stateDimension = conceptualKnowledge"
+    matchKind: approximate
+  - concept: "Manage change phase"
+    description: "Delivery phase where planned change activities are carried out and tracked."
+    coreTarget: "Phase.phaseKind = executeEnable"
+    matchKind: approximate
+  - concept: "Master change management plan"
+    description: "Overall plan that gathers the individual change workstreams into one delivery view."
+    coreTarget: "Artefact.artefactKind = changePlan"
+    matchKind: broader
+  - concept: "PCT model"
+    description: "A governance health view spanning success, sponsorship, project management and change management aspects."
+    coreTarget: "ReadinessMetric.metricKind = organisationalReadiness"
+    matchKind: approximate
+  - concept: "People manager"
+    description: "The line manager responsible for carrying the change with their own team day to day."
+    coreTarget: "Role.roleKind = lineManager"
+    matchKind: approximate
+  - concept: "People manager plan"
+    description: "Plan for what line managers say and do with their own teams during the change."
+    coreTarget: "Artefact.artefactKind = changePlan"
+    matchKind: approximate
+  - concept: "Prepare approach phase"
+    description: "Early phase that defines success and the approach before delivery starts."
+    coreTarget: "Phase.phaseKind = diagnose"
+    matchKind: approximate
+  - concept: "Primary sponsor"
+    description: "Accountable senior leader who sponsors the change outcome."
+    coreTarget: "Role.roleKind = executiveSponsor"
+    matchKind: exact
+  - concept: "Project manager"
+    description: "Leader accountable for delivering the project side of the effort."
+    coreTarget: "Role.roleKind = projectManager"
+    matchKind: exact
+  - concept: "Reinforcement"
+    description: "Sustainment of the new behaviour so the old way does not return."
+    coreTarget: "IndividualStateMeasure.stateDimension = reinforcementSustainment"
+    matchKind: approximate
+  - concept: "Resistance management plan"
+    description: "Plan for anticipating objections and responding to pushback."
+    coreTarget: "Artefact.artefactKind = resistancePlan"
+    matchKind: exact
+  - concept: "Sponsor coalition"
+    description: "Group of senior leaders who jointly sponsor the change."
+    coreTarget: "Role.roleKind = sponsorCoalitionMember"
+    matchKind: exact
+  - concept: "Sponsor plan"
+    description: "Plan for the visible actions expected from sponsors at each point."
+    coreTarget: "Artefact.artefactKind = sponsorPlan"
+    matchKind: exact
+  - concept: "Sustain outcomes phase"
+    description: "Closing phase that reviews results and transfers ownership to operations."
+    coreTarget: "Phase.phaseKind = anchorSustain"
+    matchKind: approximate
+  - concept: "Training plan"
+    description: "Plan for building the knowledge and skill people need for the new way."
+    coreTarget: "Artefact.artefactKind = learningPlan"
+    matchKind: exact
+gaps:
+  methodToCore:
+    - "Proprietary scoring instruments, weights and templates stay in the private extension under the user licence and are not shipped here."
+    - "No ordered progression rule or threshold value is stored in the core, so the barrier point is computed by the owning extension."
+    - "Ordinal source scores map to normalized core scores by arithmetic only; comparisons stay within one instrument and gain no interval meaning."
+  coreToMethod:
+    - "The method gives no direct home for environment-caused inability, which the core records as a Barrier instead."

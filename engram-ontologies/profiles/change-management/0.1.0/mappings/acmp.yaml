@@ -1,0 +1,43 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: ACMP Standard for Change Management
+methodSlug: acmp
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-acmp
+  id: change-management-ext-acmp
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-acmp@0.1.0"
+  contentIncluded: false
+  status: private-skeleton
+sequenceDataIncluded: false
+entries:
+  - concept: "Complete the change management effort"
+    description: "Evaluating outcomes and formally handing ownership to operations."
+    coreTarget: "Phase.phaseKind = closeTransfer"
+    matchKind: approximate
+  - concept: "Develop the change management plan"
+    description: "Turning the strategy into resourced tactical plans."
+    coreTarget: "Phase.phaseKind = planDesign"
+    matchKind: approximate
+  - concept: "Evaluate change impact and organizational readiness"
+    description: "Scoping what changes, who is affected and how ready they are."
+    coreTarget: "Phase.phaseKind = diagnose"
+    matchKind: approximate
+  - concept: "Execute the change management plan"
+    description: "Delivering the planned activities and adjusting them from feedback."
+    coreTarget: "Phase.phaseKind = executeEnable"
+    matchKind: approximate
+  - concept: "Formulate the change management strategy"
+    description: "Setting governance and the approach for sponsorship, communication and learning."
+    coreTarget: "Phase.phaseKind = formulateStrategy"
+    matchKind: approximate
+gaps:
+  methodToCore:
+    - "The first edition appeared in September 2014 and the second edition was published on 26 August 2025, so titles must be rechecked before any freeze."
+    - "Sub-process codes and full standard text stay in the private extension under licence and are not shipped here."
+  coreToMethod:
+    - "The standard deliberately offers no psychological micro-model or ready-made diagnostic instruments."

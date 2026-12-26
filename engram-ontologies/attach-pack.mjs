@@ -36,11 +36,14 @@ function mergeRows(base, overlay) {
 
 export function attachPack(catalogue, packageRoot, packDir) {
   const pack = readJson(join(packDir, "manifest.json"));
-  const edition = catalogue.ontologies.flatMap(({ editions }) => editions).find(({ optionalPack }) =>
-    optionalPack?.availability === "private" &&
-    pack.profile === coordinate(optionalPack.id, optionalPack.ontologyVersion));
-  if (!edition) throw new Error("Pack is absent from the catalogue");
-  const ref = edition.optionalPack;
+  const matches = catalogue.ontologies.flatMap(({ editions }) => editions).flatMap((edition) => {
+    const refs = edition.optionalPacks ?? (edition.optionalPack ? [edition.optionalPack] : []);
+    return refs.filter((ref) => ref.availability === "private" &&
+      pack.profile === coordinate(ref.id, ref.ontologyVersion)).map((ref) => ({ edition, ref }));
+  });
+  if (matches.length === 0) throw new Error("Pack is absent from the catalogue");
+  if (matches.length > 1) throw new Error("Pack is ambiguous in the catalogue");
+  const [{ edition, ref }] = matches;
   const baseProfile = coordinate(edition.id, edition.ontologyVersion);
   const baseDir = join(packageRoot, edition.profileDir);
   const manifestBytes = readFileSync(join(baseDir, "manifest.json"));
@@ -55,6 +58,9 @@ export function attachPack(catalogue, packageRoot, packDir) {
       pack.parentPin?.contentDigest !== edition.contentDigest ||
       pack.base?.profile !== baseProfile || pack.base?.bundleDigest !== ref.baseBundleDigest) {
     throw new Error("Pack base pin mismatch");
+  }
+  if (![manifest, pack].every(({ files }) => files.some(({ path }) => path === "reference.json"))) {
+    throw new Error("Pack attachment requires two reference inventories");
   }
   const base = JSON.parse(verifyBundle(baseDir, manifest, ref.baseBundleDigest).get("reference.json"));
   const overlay = JSON.parse(verifyBundle(packDir, pack, ref.bundleDigest).get("reference.json"));
