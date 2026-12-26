@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import { z } from "zod/v4";
 
 import { digestOfPreimage, parseStrictIJson, type NormalizedOntologyProfile } from "../authoring/index.js";
+import { admissionStateSchema } from "./proposal-admission-schema.js";
 import { id, text } from "./proposal-schema-common.js";
 import { FRAGRANCE_PROPOSAL_TARGET, proposalDigestSchema, proposalOperations } from "./proposal-schema.js";
 import { checkTermReferences, declaration, nativeVocabulary, publishedDefinitionDigest } from "./proposal-terms.js";
 import { resolveFragranceRelease } from "./release.js";
 
 // The bundle supplies native vocabulary. Synthetic snapshots predate the corpus and policy pins.
-const snapshotSchema = z.strictObject({
+export const proposalSnapshotSchema = z.strictObject({
   format: z.literal("engram.fragrance-proposal-snapshot/0.1.0"),
   name: text,
   profileBundleDigest: proposalDigestSchema,
@@ -22,6 +23,7 @@ const snapshotSchema = z.strictObject({
   ])),
   corpus: z.strictObject({ entities: z.tuple([]), assertions: z.tuple([]) }).optional(),
   policyDigest: proposalDigestSchema.optional(),
+  admission: admissionStateSchema.optional(),
 }).refine(({ corpus, policyDigest }) => (corpus === undefined) === (policyDigest === undefined), {
   message: "base snapshot must provide corpus and policyDigest together",
 });
@@ -34,9 +36,9 @@ export interface FragranceProposalCheckOptions {
   readonly baseSnapshot?: unknown;
 }
 
-export function readProposalSnapshot(path: string): unknown {
+export function readProposalSnapshot(path: string, description = "base snapshot"): unknown {
   const parsed = parseStrictIJson(readFileSync(path));
-  if (!parsed.ok) throw new Error(`Invalid base snapshot: ${parsed.reason}`);
+  if (!parsed.ok) throw new Error(`Invalid ${description} in ${path}: ${parsed.reason}`);
   return parsed.value;
 }
 
@@ -44,7 +46,7 @@ export function resolveFragranceProposalBase(options: FragranceProposalCheckOpti
   const base = resolveFragranceRelease(FRAGRANCE_PROPOSAL_TARGET, options);
   if (!base.ok) throw new Error(`Cannot verify ${FRAGRANCE_PROPOSAL_TARGET}: ${base.detail}`);
   const { profile } = base.release;
-  return { profile, ...resolveProposalSnapshot(base.release, options.baseRevision, options.baseSnapshot) };
+  return { profile, releaseDirectory: base.release.directory, ...resolveProposalSnapshot(base.release, options.baseRevision, options.baseSnapshot) };
 }
 
 export function getFragranceDefinitionDigest(termId: string, baseSnapshot: unknown, profilesRoot?: string): string {
@@ -64,7 +66,7 @@ export function resolveProposalSnapshot(
     if (!pin) throw new Error("an expected baseRevision or a base snapshot is required");
     return { terms, revision: proposalDigestSchema.parse(pin) };
   }
-  const parsed = snapshotSchema.parse(snapshot);
+  const parsed = proposalSnapshotSchema.parse(snapshot);
   const revision = digestOfPreimage(snapshot);
   if (parsed.profileBundleDigest !== base.bundleDigest) throw new Error("base snapshot pins a different profile bundle");
   if (pin !== undefined && pin !== revision) throw new Error("base snapshot does not match the expected snapshot digest");

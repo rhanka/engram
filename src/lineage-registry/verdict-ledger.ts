@@ -1,3 +1,4 @@
+import { findImmutableRecord } from "../storage/immutable-record.js";
 import type { LineageId, OntologyTemplateEnvelopeRef, Sha256Digest } from "../metamodel-contracts.js";
 import { isExactSemVer, isSha256Digest, TEMPLATE_ID_RE, VALID_LINEAGES } from "../metamodel/validate-common.js";
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
@@ -721,13 +722,10 @@ function storeReplayVerdict(
   now: Instant,
 ): Extract<RecordReplayVerdictResult, { readonly ok: true }> {
   const key = replayKey(replay.prBranchName, replay.linkFingerprint);
-  const existing = state.byReplayKey.get(key);
-  if (existing !== undefined) {
-    if (existing.replayDigest === replay.replayDigest) {
-      return Object.freeze({ ok: true, status: "idempotent", record: existing });
-    }
-    refuse(IMMUTABLE, "replay.linkFingerprint", "not overwrite or repair a recorded Track replay verdict");
-  }
+  const existing = findImmutableRecord(state.byReplayKey.get(key), replay.replayDigest,
+    (record) => record.replayDigest,
+    () => refuse(IMMUTABLE, "replay.linkFingerprint", "not overwrite or repair a recorded Track replay verdict"));
+  if (existing !== undefined) return Object.freeze({ ok: true, status: "idempotent", record: existing });
   const recorded: RecordedReplayVerdict = Object.freeze({ ...replay, recordedAtIso: now.iso });
   state.byReplayKey.set(key, recorded);
   return Object.freeze({ ok: true, status: "recorded", record: recorded });
