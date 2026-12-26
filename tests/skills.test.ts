@@ -142,8 +142,8 @@ describe("skill cache examples", () => {
   it("preserves community labels during cleanup guidance", () => {
     for (const relativePath of ALL_SKILL_DOCS) {
       const content = readFileSync(new URL(relativePath, import.meta.url), "utf-8");
-      expect(content).not.toMatch(/rm -f[^\n]*\.engram\/\.graphify_labels\.json/);
-      expect(content).not.toMatch(/Remove-Item[^\n]*\.engram\/\.graphify_labels\.json/);
+      expect(content).not.toMatch(/rm -f[^\n]*\.engram\/\.engram_labels\.json/);
+      expect(content).not.toMatch(/Remove-Item[^\n]*\.engram\/\.engram_labels\.json/);
     }
   });
 
@@ -231,7 +231,7 @@ describe("skill cache examples", () => {
     ]) {
       const content = readFileSync(new URL(relativePath, import.meta.url), "utf-8");
       expect(content).toContain("Configured Project Profiles");
-      expect(content).toContain("graphify.yaml");
+      expect(content).toContain("engram.yaml");
       expect(content).toContain(".engram/config.yaml");
       expect(content).toContain("--config");
       expect(content).toContain("--profile");
@@ -247,7 +247,7 @@ describe("skill cache examples", () => {
       expect(content).toContain("image-batch-import");
       expect(content).toContain("decision: accept_matrix");
       expect(content).toContain("fallback to the existing non-profile workflow");
-      expect(content).toContain(".engram/.graphify_runtime.json");
+      expect(content).toContain(".engram/.engram_runtime.json");
       expect(content).toContain('"runtime": "typescript"');
     }
   });
@@ -294,12 +294,10 @@ describe("skill cache examples", () => {
     // Claude Code requires the skill folder name to equal the frontmatter
     // `name`. Every install destination is a `skills/engram/` folder, so a
     // suffixed name (e.g. `engram-windows`) silently breaks discovery.
-    // `/graphify` stays as a documented deprecated alias trigger.
     for (const relativePath of DISTRIBUTED_SKILL_DOCS) {
       if (!relativePath.endsWith(".md")) continue;
       const content = readFileSync(new URL(relativePath, import.meta.url), "utf-8");
       expect(content, relativePath).toMatch(/^name: engram$/m);
-      expect(content, relativePath).toContain("deprecated alias");
     }
   });
 
@@ -314,10 +312,10 @@ describe("skill cache examples", () => {
   it("keeps Windows skill scratch artifacts under .engram with UTF-8 PowerShell writes", () => {
     const content = readFileSync(new URL("../src/skills/skill-windows.md", import.meta.url), "utf-8");
 
-    expect(content).toContain("Out-File -FilePath .engram/.graphify_detect.json -Encoding utf8");
-    expect(content).not.toContain("> .engram/.graphify_detect.json");
-    expect(content).not.toMatch(/(^|[\s"'`(,>])\.graphify_(detect|ast|extract|semantic|analysis|labels|incremental|old)\.json/);
-    expect(content).not.toContain(".graphify_step_");
+    expect(content).toContain("Out-File -FilePath .engram/.engram_detect.json -Encoding utf8");
+    expect(content).not.toContain("> .engram/.engram_detect.json");
+    expect(content).not.toMatch(/(^|[\s"'`(,>])\.engram_(detect|ast|extract|semantic|analysis|labels|incremental|old)\.json/);
+    expect(content).not.toContain(".engram_step_");
   });
 
   it("ships scrap annotation in assistant mode (kills mutant: assistant-section-missing)", () => {
@@ -363,6 +361,6 @@ describe("skill cache examples", () => {
 
     expect(content).toContain("npm install -g @sentropic/engram");
     expect(content).toContain("require('@sentropic/engram')");
-    expect(content).not.toMatch(/\bFind-GraphifyPython\b|\buv tool\b|\bpipx\b|\.graphify_python|python\.exe|pip install graphifyy/);
+    expect(content).not.toMatch(/\bFind-GraphifyPython\b|\buv tool\b|\bpipx\b|\.engram_python|python\.exe|pip install graphifyy/);
   });
 });

@@ -329,7 +329,7 @@ export function sourceHrefFor(ref, provenance = null) {
  * to the export bundle.
  *
  * Works when the bundle is SERVED (any static file server over the exporter's
- * multi-file output, e.g. `graphify studio export out --include-sources` +
+ * multi-file output, e.g. `engram studio export out --include-sources` +
  * `npx serve out`). Over bare `file://` (double-clicked studio.html or
  * index.html) sibling fetches are blocked by the browser (opaque origin), so
  * the viewer shows its explicit "Source unavailable" state — same constraint
@@ -349,7 +349,7 @@ export async function resolveBundleSource(ref) {
   if (!res.ok) {
     throw new Error(
       `${res.status} ${res.statusText} — ${url}. ` +
-        "Re-export with `graphify studio export <out> --include-sources` to bundle cited files.",
+        "Re-export with `engram studio export <out> --include-sources` to bundle cited files.",
     );
   }
   // A missing file must FAIL, never render as a document. Most static servers
@@ -363,7 +363,7 @@ export async function resolveBundleSource(ref) {
     throw new Error(
       `${url} returned HTML, not the cited source — the server fell back to the ` +
         "SPA shell, which means the file is not in the bundle. Re-export with " +
-        "`graphify studio export <out> --include-sources`.",
+        "`engram studio export <out> --include-sources`.",
     );
   }
   // Modality follows the RESOLVED file. After a provenance hop the citation's

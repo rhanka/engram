@@ -419,7 +419,7 @@ describe("MCP stdio server", () => {
 
     try {
       await client.connect(clientTransport);
-      expect(client.getServerVersion()).toEqual({ name: "graphify", version: packageVersion });
+      expect(client.getServerVersion()).toEqual({ name: "engram", version: packageVersion });
     } finally {
       await client.close().catch(() => undefined);
       await clientTransport.close().catch(() => undefined);
@@ -589,12 +589,12 @@ describe("MCP stdio server", () => {
 
       expect(resources).toEqual(
         expect.arrayContaining([
-          { uri: "graphify://report", name: "Graph Report", mimeType: "text/markdown" },
-          { uri: "graphify://stats", name: "Graph Stats", mimeType: "text/plain" },
-          { uri: "graphify://god-nodes", name: "God Nodes", mimeType: "text/plain" },
-          { uri: "graphify://surprises", name: "Surprising Connections", mimeType: "text/plain" },
-          { uri: "graphify://audit", name: "Confidence Audit", mimeType: "text/plain" },
-          { uri: "graphify://questions", name: "Suggested Questions", mimeType: "text/plain" },
+          { uri: "engram://report", name: "Graph Report", mimeType: "text/markdown" },
+          { uri: "engram://stats", name: "Graph Stats", mimeType: "text/plain" },
+          { uri: "engram://god-nodes", name: "God Nodes", mimeType: "text/plain" },
+          { uri: "engram://surprises", name: "Surprising Connections", mimeType: "text/plain" },
+          { uri: "engram://audit", name: "Confidence Audit", mimeType: "text/plain" },
+          { uri: "engram://questions", name: "Suggested Questions", mimeType: "text/plain" },
         ]),
       );
     } finally {
@@ -615,30 +615,31 @@ describe("MCP stdio server", () => {
     try {
       await client.connect(clientTransport);
 
-      expect(resourceText(await client.readResource({ uri: "graphify://report" }))).toContain(
+      expect(resourceText(await client.readResource({ uri: "engram://report" }))).toContain(
         "# Fixture Graph Report",
       );
 
-      const stats = resourceText(await client.readResource({ uri: "graphify://stats" }));
+      const stats = resourceText(await client.readResource({ uri: "engram://stats" }));
       expect(stats).toContain("Nodes: 4");
       expect(stats).toContain("Edges: 3");
       expect(stats).toContain("Communities: 2");
 
-      const godNodes = resourceText(await client.readResource({ uri: "graphify://god-nodes" }));
+      expect(resourceText(await client.readResource({ uri: "graphify://stats" }))).toBe(stats);
+      const godNodes = resourceText(await client.readResource({ uri: "engram://god-nodes" }));
       expect(godNodes).toContain("God nodes (most connected):");
       expect(godNodes).toContain("BetaRepository");
 
-      const surprises = resourceText(await client.readResource({ uri: "graphify://surprises" }));
+      const surprises = resourceText(await client.readResource({ uri: "engram://surprises" }));
       expect(surprises).toContain("Surprising cross-community connections:");
       expect(surprises).toContain("BetaRepository <-> GammaDocs [documents]");
 
-      const audit = resourceText(await client.readResource({ uri: "graphify://audit" }));
+      const audit = resourceText(await client.readResource({ uri: "engram://audit" }));
       expect(audit).toContain("Total edges: 3");
       expect(audit).toContain("EXTRACTED: 2 (67%)");
       expect(audit).toContain("INFERRED: 1 (33%)");
       expect(audit).toContain("AMBIGUOUS: 0 (0%)");
 
-      const questions = resourceText(await client.readResource({ uri: "graphify://questions" }));
+      const questions = resourceText(await client.readResource({ uri: "engram://questions" }));
       expect(questions).toContain("Suggested questions:");
       expect(questions).toContain("`BetaRepository`");
     } finally {
@@ -667,7 +668,7 @@ describe("MCP stdio server", () => {
       );
       expect(stats).toContain("Edges: 3");
 
-      const audit = resourceText(await client.readResource({ uri: "graphify://audit" }));
+      const audit = resourceText(await client.readResource({ uri: "engram://audit" }));
       expect(audit).toContain("Total edges: 3");
     } finally {
       await client.close().catch(() => undefined);
@@ -725,7 +726,7 @@ describe("MCP stdio server", () => {
       expect(query).toContain("OmegaService");
       expect(query).toContain("ThetaDocs");
 
-      const resourceStats = resourceText(await client.readResource({ uri: "graphify://stats" }));
+      const resourceStats = resourceText(await client.readResource({ uri: "engram://stats" }));
       expect(resourceStats).toContain("Nodes: 2");
       expect(resourceStats).toContain("Edges: 1");
     } finally {
@@ -1181,7 +1182,7 @@ describe("MCP stdio server", () => {
           arguments: {},
         }),
       );
-      expect(firstHop).toContain("Graphify First-Hop Summary");
+      expect(firstHop).toContain("Engram First-Hop Summary");
       expect(firstHop).toContain("Graph: 4 nodes, 3 edges, 2 communities, density 0.5");
       expect(firstHop).toContain("BetaRepository (degree 3, community 0 Core Services, src/beta.ts)");
       expect(firstHop).toContain("Next best action: Start with get_neighbors on \"BetaRepository\"");

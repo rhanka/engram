@@ -584,7 +584,7 @@ export interface PostgresGraphStoreConfig extends GraphStoreConfig {
   /**
    * Base directory for the S3-replayable artifact. The canonical
    * `graph/{citySlug}/latest.json` is written under this directory on every
-   * push. Defaults to `.graphify` relative to the current working directory.
+   * push. Defaults to `.engram` relative to the current working directory.
    */
   target?: string;
 }
@@ -701,7 +701,7 @@ async function createPostgresGraphStoreBody(config: PostgresGraphStoreConfig, de
 
   const citySlug = deriveCitySlug(config);
   // Artifact base for the S3-replayable latest.json mirror.
-  const artifactBase = config.target ?? join(process.cwd(), ".graphify");
+  const artifactBase = config.target ?? join(process.cwd(), ".engram");
   let closed = false;
   let schemaEnsured = false;
 

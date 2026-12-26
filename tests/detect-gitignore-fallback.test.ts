@@ -59,7 +59,7 @@ describe("detect .gitignore fallback", () => {
     const result = detect(tmpDir);
 
     expect(result.files.code).toHaveLength(2);
-    expect(result.graphifyignore_patterns).toBe(0);
+    expect(result.engramignore_patterns).toBe(0);
   });
 
   it("treats an explicit empty .graphifyignore as no patterns (no fallback)", () => {
@@ -72,7 +72,7 @@ describe("detect .gitignore fallback", () => {
     const result = detect(tmpDir);
 
     expect(result.files.code.some((f) => f.endsWith("main.py"))).toBe(true);
-    expect(result.graphifyignore_patterns).toBe(0);
+    expect(result.engramignore_patterns).toBe(0);
   });
 
   it("skips files under .worktrees/", () => {

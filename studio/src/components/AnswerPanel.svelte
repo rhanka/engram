@@ -102,7 +102,7 @@
       <p class="ans-empty-title">No search index in this bundle</p>
       <p>
         The Answer view needs <code>search-index.json</code>. Re-export the studio
-        (<code>graphify studio export</code>) so the offline retrieval substrate is
+        (<code>engram studio export</code>) so the offline retrieval substrate is
         bundled, or run inside the live studio server.
       </p>
     </div>

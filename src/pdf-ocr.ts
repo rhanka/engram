@@ -75,11 +75,11 @@ function listImageArtifacts(imageOutputDir: string): string[] {
 function textMarkdown(sourceFile: string, text: string, provider: "unpdf" | "pdftotext"): string {
   return [
     "---",
-    "graphify_source_file: " + JSON.stringify(sourceFile),
-    "graphify_conversion: " + provider,
+    "engram_source_file: " + JSON.stringify(sourceFile),
+    "engram_conversion: " + provider,
     "---",
     "",
-    "<!-- extracted from PDF text layer by graphify pdf preflight -->",
+    "<!-- extracted from PDF text layer by engram pdf preflight -->",
     "",
     text.trim(),
     "",
@@ -230,8 +230,8 @@ async function preparePdf(
         markdownPath,
         [
           "---",
-          "graphify_source_file: " + JSON.stringify(resolve(filePath)),
-          "graphify_conversion: mistral-ocr",
+          "engram_source_file: " + JSON.stringify(resolve(filePath)),
+          "engram_conversion: mistral-ocr",
           "---",
           "",
           originalMarkdown,

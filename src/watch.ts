@@ -10,6 +10,8 @@ import { resolve as pathResolve, extname, basename, dirname, join } from "node:p
 import {
   ALL_KNOWN_STATE_DIRS,
   resolveGraphifyPaths,
+  resolveWorkingFileInput,
+  legacyWorkingFilePath,
 } from "./paths.js";
 import {
   CODE_EXTENSIONS,
@@ -198,7 +200,7 @@ export async function rebuildCode(
      * Phase 4 legacy hook contract: ONLY the installed git-hook rebuild
      * (`hook-rebuild`) sets this true. The live path never does — it writes no
      * deferred-enrichment marker (LIVE §11). The hook keeps its explicit,
-     * pre-existing `.graphify_describe_pending` nudge for `check-update`.
+     * pre-existing `.engram_describe_pending` nudge for `check-update`.
      */
     markDescribePending?: boolean;
     /**
@@ -439,7 +441,7 @@ export async function rebuildCode(
 
     // L1a / LIVE §11: NO salient-label stage on the live code-only path (the
     // labels come from `resolveCommunityLabels` — deterministic: persisted
-    // `.graphify_labels.json` or generic "Community N"). The stage runs ONLY
+    // `.engram_labels.json` or generic "Community N"). The stage runs ONLY
     // under the explicit non-live `enrichment` request (`engram update`),
     // before the report so GRAPH_REPORT.md and graph.json both carry the
     // salient names. Degrades to generic "Community N" + a stderr note when
@@ -561,9 +563,10 @@ export async function rebuildCode(
     // carries citations. Only fires for the git hook (full builds skip this).
     if (options.citationsReproject) {
       const { reprojectCitationsLLMFree } = await import("./citations.js");
+      const extractionPath = resolveWorkingFileInput(paths.scratch.extract);
       reprojectCitationsLLMFree(G, dirname(paths.graph), {
         ...(options.citationsTopK !== undefined ? { topK: options.citationsTopK } : {}),
-        ...(existsSync(paths.scratch.extract) ? { extractionPath: paths.scratch.extract } : {}),
+        ...(existsSync(extractionPath) ? { extractionPath } : {}),
         priorSidecar: priorCitationsSidecar,
       });
     }
@@ -634,7 +637,9 @@ export async function rebuildCode(
 
       if (descriptionsComplete && !hasUnansweredAssistantWork) {
         // Descriptions are complete and no pending assistant instructions remain.
-        if (existsSync(paths.describePending)) unlinkSync(paths.describePending);
+        for (const marker of [paths.describePending, legacyWorkingFilePath(paths.describePending)]) {
+          if (existsSync(marker)) unlinkSync(marker);
+        }
       } else if (hasUnansweredAssistantWork) {
         // C1: assistant emitted instruction files but they have not been answered yet.
         const parts: string[] = [];
@@ -648,7 +653,7 @@ export async function rebuildCode(
         );
         console.log(
           `[engram watch] ${pendingMsg} awaiting assistant answers — ` +
-            `fill the batch-*.json / communities.json files in .graphify/ and re-run \`engram update\`.`,
+            `fill the batch-*.json / communities.json files in .engram/ and re-run \`engram update\`.`,
         );
       } else if (options.markDescribePending === true) {
         // A) Fast git-hook rebuild: no descriptions/labels were run.
@@ -699,12 +704,12 @@ export function checkUpdate(root: string): CheckUpdateResult {
   const reasons: string[] = [];
 
   if (existsSync(paths.needsUpdate)) {
-    reasons.push(".graphify/needs_update exists");
+    reasons.push(".engram/needs_update exists");
   }
-  const describePending = existsSync(paths.describePending);
+  const describePending = existsSync(resolveWorkingFileInput(paths.describePending));
   if (describePending) {
     reasons.push(
-      "graph was rebuilt by the fast git hook without descriptions/labels (.graphify_describe_pending)",
+      "graph was rebuilt by the fast git hook without descriptions/labels (.engram_describe_pending)",
     );
   }
 
@@ -929,6 +934,7 @@ export async function watch(
     ignored: [
       /node_modules/,
       /\.git/,
+      /\.engram/,
       /\.graphify/,
       /graphify-out/,
     ],

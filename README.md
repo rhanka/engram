@@ -208,7 +208,7 @@ to the new names, and nothing is renamed in place automatically.
 Moving legacy state: `engram migrate-state --dry-run` plans the
 `graphify-out` → `.engram` move.
 
-State working files keep their `.graphify_*.json` names inside `.engram/` and are never rewritten.
+New working files in `.engram/` use the `.engram_*` prefix. Engram reads files with the previous prefix when their current counterparts are absent.
 
 ## The ontology layer
 
@@ -340,7 +340,7 @@ Code was Engram's **original use case** and remains a first-class one: a codebas
 - **~20 languages** via tree-sitter AST: Python, JS, TS, Go, Rust, Java, C, C++, Ruby, PHP, Lua — plus C#, Kotlin, Scala, Swift, Zig, PowerShell, Elixir, Objective-C, and Julia whose grammars are optional dependencies that degrade gracefully when absent. Vue, Svelte, Blade, Dart, Verilog/SystemVerilog, and EJS use regex fallback extraction.
 - **Call graphs and flows**: build a directed graph and derive execution flows from `CALLS` edges (`engram flows build`).
 - **Review surfaces**: `engram review-delta`, `engram review-analysis`, and `engram recommend-commits` (advisory-only) give blast radius, bridge nodes, test-gap hints, and impacted communities for changed files. Review impact rules intentionally **favor recall over precision** — false positives are reported, not hidden. Review benchmarks (`engram review-eval`) are deterministic local fixtures, not a universal quality guarantee. Token metrics are estimates unless backed by actual model calls.
-- **Git lifecycle**: `engram hook install` wires post-commit/checkout/merge/rewrite hooks plus a `graphify-json` merge driver that **union-merges graph nodes** when branches build the graph concurrently, so `.engram/graph.json` survives merges instead of conflicting.
+- **Git lifecycle**: `engram hook install` wires post-commit/checkout/merge/rewrite hooks plus a JSON merge driver that **union-merges graph nodes** when branches build the graph concurrently, so `.engram/graph.json` survives merges instead of conflicting.
 
 ## Realization tracking: agent-stats
 
@@ -365,10 +365,6 @@ Engram combines a deterministic structural pass with a model-backed semantic pas
 3. **Clustering.** Results merge into a Graphology graph, clustered with **Louvain** community detection. Clustering is topology-based — no embeddings, no vector database. The model-extracted `semantically_similar_to` edges are already in the graph, so they influence communities directly.
 4. **Exports.** Interactive HTML, queryable JSON, a plain-language audit report, and optional SVG, GraphML (Gephi/yEd), Neo4j cypher, an agent-crawlable wiki (`--wiki`), and an Obsidian vault (`--obsidian`).
 
-## Acknowledgements
-
-Thanks to graphify by Safi Shamsi as a source of inspiration.
-
 ## Reference
 
 ### Supported assistants
@@ -387,11 +383,11 @@ Scope-aware commands default to `--scope auto` (committed files plus `.engram/me
 engram scope inspect . --scope auto
 ```
 
-Add a `.graphifyignore` file (same syntax as `.gitignore`) to exclude folders.
+Add an `.engramignore` file using `.gitignore` syntax to exclude folders. Engram also reads an existing `.graphifyignore` file when `.engramignore` is absent.
 
 ### MCP server
 
-Expose `graph.json` as a read-only MCP server for structured graph access (`query_graph`, `get_node`, `get_neighbors`, `shortest_path`, plus resources like `graphify://report`, `graphify://god-nodes`, `graphify://audit`):
+Expose `graph.json` as a read-only MCP server for structured graph access (`query_graph`, `get_node`, `get_neighbors`, `shortest_path`, plus resources like `engram://report`, `engram://god-nodes`, `engram://audit`):
 
 ```bash
 engram serve .engram/graph.json

@@ -657,7 +657,7 @@ it("textClientToCallLlm in src/llm-json-port.ts forwards options, reads UTF-8 ou
   // Kills a mutant that places the temp file outside tmpdir() or alters its prefix/suffix.
   expect(dirname(firstPath)).toBe(tmpdir());
   // Kills a mutant that corrupts the temp filename pattern.
-  expect(basename(firstPath)).toMatch(/^graphify-textjson-\d+-\d+-[a-z0-9]+\.json$/);
+  expect(basename(firstPath)).toMatch(/^engram-textjson-\d+-\d+-[a-z0-9]+\.json$/);
   // Kills a mutant that leaks the temp file after a successful call.
   expect(existsSync(firstPath)).toBe(false);
 

@@ -85,7 +85,7 @@ export function textClientToCallLlm(
   return async (prompt: string, maxTokens: number): Promise<string> => {
     const outputPath = join(
       tmpdir(),
-      `graphify-textjson-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.json`,
+      `engram-textjson-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.json`,
     );
     try {
       await client.generateJson({

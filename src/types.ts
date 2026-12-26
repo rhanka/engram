@@ -175,7 +175,9 @@ export interface DetectionResult {
   needs_graph: boolean;
   warning: string | null;
   skipped_sensitive: string[];
-  graphifyignore_patterns: number;
+  engramignore_patterns?: number;
+  /** Read compatibility for detection files produced before the rename. */
+  graphifyignore_patterns?: number;
   git?: GitDetectionWindow;
   /** Present in incremental mode. */
   incremental?: boolean;

@@ -94,13 +94,12 @@ describe("Gemini integration contract", () => {
 
     expect(skill).toContain("description = ");
     expect(skill).toContain("The user's raw `/engram ...` command arguments");
-    expect(skill).toContain("alias `/graphify`");
     expect(skill).toContain("runtime-info");
     expect(skill).toContain("finalize-build");
     expect(skill).toContain("engram query");
     expect(skill).toContain("skill-runtime");
     expect(skill).toContain("prepare-semantic-detect");
-    expect(skill).toContain(".graphify_pdf_ocr.json");
+    expect(skill).toContain(".engram_pdf_ocr.json");
     expect(skill).toContain("Gemini vision");
     expect(skill).toContain("delegated OCR/vision");
     expect(skill).toContain("files.video");

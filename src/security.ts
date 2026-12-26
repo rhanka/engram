@@ -280,7 +280,7 @@ export async function safeFetch(
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
       const resp = await fetch(currentUrl, {
         signal: controller.signal,
-        headers: { "User-Agent": "Mozilla/5.0 graphify/1.0" },
+        headers: { "User-Agent": "Mozilla/5.0 engram/1.0" },
         redirect: "manual",
       });
 

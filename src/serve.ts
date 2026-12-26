@@ -81,37 +81,37 @@ interface ReloadingGraphStore {
 
 const MCP_RESOURCES: McpResourceDefinition[] = [
   {
-    uri: "graphify://report",
+    uri: "engram://report",
     name: "Graph Report",
     description: "Full GRAPH_REPORT.md",
     mimeType: "text/markdown",
   },
   {
-    uri: "graphify://stats",
+    uri: "engram://stats",
     name: "Graph Stats",
     description: "Node/edge/community counts and confidence breakdown",
     mimeType: "text/plain",
   },
   {
-    uri: "graphify://god-nodes",
+    uri: "engram://god-nodes",
     name: "God Nodes",
     description: "Top 10 most-connected nodes",
     mimeType: "text/plain",
   },
   {
-    uri: "graphify://surprises",
+    uri: "engram://surprises",
     name: "Surprising Connections",
     description: "Cross-community surprising connections",
     mimeType: "text/plain",
   },
   {
-    uri: "graphify://audit",
+    uri: "engram://audit",
     name: "Confidence Audit",
     description: "EXTRACTED/INFERRED/AMBIGUOUS edge breakdown",
     mimeType: "text/plain",
   },
   {
-    uri: "graphify://questions",
+    uri: "engram://questions",
     name: "Suggested Questions",
     description: "Suggested questions for this codebase",
     mimeType: "text/plain",
@@ -683,26 +683,27 @@ function readMcpResource(
   G: Graph,
   communities: Map<number, string[]>,
 ): string {
-  if (uri === "graphify://report") {
+  uri = uri.replace(/^graphify:\/\//, "engram://");
+  if (uri === "engram://report") {
     const reportPath = join(dirname(resolve(graphPath)), "GRAPH_REPORT.md");
     if (!existsSync(reportPath)) {
       return "GRAPH_REPORT.md not found. Run engram extract first.";
     }
     return readFileSync(reportPath, "utf-8");
   }
-  if (uri === "graphify://stats") {
+  if (uri === "engram://stats") {
     return toolGraphStats(G, communities);
   }
-  if (uri === "graphify://god-nodes") {
+  if (uri === "engram://god-nodes") {
     return toolGodNodes(G, { top_n: 10 });
   }
-  if (uri === "graphify://surprises") {
+  if (uri === "engram://surprises") {
     return resourceSurprises(G, communities);
   }
-  if (uri === "graphify://audit") {
+  if (uri === "engram://audit") {
     return resourceConfidenceAudit(G);
   }
-  if (uri === "graphify://questions") {
+  if (uri === "engram://questions") {
     return resourceQuestions(G, communities);
   }
   throw new Error(`Unknown resource: ${uri}`);
@@ -960,7 +961,7 @@ export async function serve(
     : null;
 
   const server = new Server(
-    { name: "graphify", version: getVersion() },
+    { name: "engram", version: getVersion() },
     { capabilities: { tools: {}, resources: {} } },
   );
 

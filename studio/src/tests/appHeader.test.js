@@ -7,7 +7,7 @@ const appSource = readFileSync(resolve(process.cwd(), "src/App.svelte"), "utf8")
 describe("App header DS structure", () => {
   it("uses the DS AppChrome chrome for brand + segmented navigation", () => {
     expect(appSource).toMatch(/import \{[^}]*AppChrome[^}]*Button[^}]*ButtonGroup[^}]*\}/);
-    expect(appSource).toMatch(/<AppChrome[\s\S]*productName="Graphify"/);
+    expect(appSource).toMatch(/<AppChrome[\s\S]*productName="Engram"/);
     expect(appSource).toMatch(
       /{#snippet identity\(\)}[\s\S]*<ButtonGroup[\s\S]*attached[\s\S]*label="Studio view"/,
     );

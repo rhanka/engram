@@ -110,7 +110,7 @@ function emptyDetection(): DetectionResult {
     needs_graph: false,
     warning: `Corpus is ~0 words - fits in a single context window. You may not need a graph.`,
     skipped_sensitive: [],
-    graphifyignore_patterns: 0,
+    engramignore_patterns: 0,
   };
 }
 
@@ -192,7 +192,8 @@ function mergeDetections(detections: DetectionResult[], root: string): Detection
       }
     }
     merged.skipped_sensitive.push(...detection.skipped_sensitive);
-    merged.graphifyignore_patterns += detection.graphifyignore_patterns;
+    merged.engramignore_patterns = (merged.engramignore_patterns ?? 0) +
+      (detection.engramignore_patterns ?? detection.graphifyignore_patterns ?? 0);
   }
   return recomputeDetection({
     ...merged,

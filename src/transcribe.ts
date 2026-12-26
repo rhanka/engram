@@ -107,19 +107,15 @@ function runCommand(
   return result;
 }
 
-function defaultWhisperCacheDir(): string {
-  const override = engramEnv("ENGRAM_WHISPER_CACHE_DIR", "GRAPHIFY_WHISPER_CACHE_DIR");
-  if (override) {
-    return resolve(override);
-  }
+function defaultWhisperCacheDir(namespace: "engram" | "graphify"): string {
   if (platform() === "win32") {
     return join(
       process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"),
-      "graphify",
+      namespace,
       "faster-whisper",
     );
   }
-  return join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "graphify", "faster-whisper");
+  return join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), namespace, "faster-whisper");
 }
 
 function resolveRequestedModel(modelName?: string): { requested: string; resolved: string } {
@@ -195,17 +191,22 @@ async function ensureWhisperArtifacts(modelName?: string): Promise<WhisperArtifa
     };
   }
 
-  const cacheRoot = defaultWhisperCacheDir();
+  const cacheOverride = engramEnv("ENGRAM_WHISPER_CACHE_DIR", "GRAPHIFY_WHISPER_CACHE_DIR");
+  const cacheRoot = cacheOverride ? resolve(cacheOverride) : defaultWhisperCacheDir("engram");
   const repoId = whisperModelRepoId(resolved);
   const revision = whisperModelRevision();
-  const modelDir = join(cacheRoot, sanitizeCacheSegment(repoId) + "-" + sanitizeCacheSegment(revision));
+  const modelNameOnDisk = sanitizeCacheSegment(repoId) + "-" + sanitizeCacheSegment(revision);
+  const modelDir = join(cacheRoot, modelNameOnDisk);
+  const candidates = [modelDir];
+  if (!cacheOverride) candidates.push(join(defaultWhisperCacheDir("graphify"), modelNameOnDisk));
+  for (const candidate of candidates) {
+    if (missingModelFiles(candidate).length === 0) {
+      return { requestedModel: requested, resolvedModel: resolved, modelDir: candidate, repoId, revision };
+    }
+  }
   mkdirSync(cacheRoot, { recursive: true });
 
-  if (missingModelFiles(modelDir).length === 0) {
-    return { requestedModel: requested, resolvedModel: resolved, modelDir, repoId, revision };
-  }
-
-  const tempDir = mkdtempSync(join(tmpdir(), "graphify-whisper-model-"));
+  const tempDir = mkdtempSync(join(tmpdir(), "engram-whisper-model-"));
   try {
     console.log("  downloading faster-whisper model: " + resolved + " (" + repoId + "@" + revision + ")");
     mkdirSync(tempDir, { recursive: true });

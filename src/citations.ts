@@ -633,7 +633,7 @@ export interface ReprojectCitationsOptions {
   /** Include bbox in identity (figure/image corpora). Default false. */
   includeBbox?: boolean;
   /**
-   * Path to the persisted merged extraction JSON (`.graphify_extract.json`). When
+   * Path to the persisted merged extraction JSON (`.engram_extract.json`). When
    * present AND it carries richer per-node citations than graph.json, the FULL
    * Level-1 + Level-2 projection is rebuilt from it. Absent → the no-shrink
    * guard path (preserve an existing fuller sidecar).

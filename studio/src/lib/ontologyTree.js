@@ -18,12 +18,14 @@
  * artifact. Two forests bound to one class stay TWO root sets — never merged.
  */
 
+import { schemaIdAccepted } from "../../../src/schema-ids.ts";
+
 /** A taxonomy must cover this share of the scene's nodes to be trusted. */
 export const TAXONOMY_MIN_COVERAGE = 0.5;
 
 /** The contract each artifact declares in its own `schema` field. */
-export const CLASS_HIERARCHIES_SCHEMA = "graphify_ontology_class_hierarchies_v1";
-export const SCENE_HIERARCHIES_SCHEMA = "graphify_scene_hierarchies_v1";
+export const CLASS_HIERARCHIES_SCHEMA = "engram_ontology_class_hierarchies_v1";
+export const SCENE_HIERARCHIES_SCHEMA = "engram_scene_hierarchies_v1";
 
 /**
  * FIRST line of defence: what the artifact DECLARES ITSELF to be.
@@ -40,7 +42,7 @@ export const SCENE_HIERARCHIES_SCHEMA = "graphify_scene_hierarchies_v1";
  */
 function declaresSchema(doc, expected) {
   const declared = doc?.schema;
-  return declared == null || declared === expected;
+  return declared == null || schemaIdAccepted(declared, expected);
 }
 
 /** A forest entry must be a plain object that actually carries a forest. */

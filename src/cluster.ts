@@ -246,7 +246,7 @@ export function cluster(G: Graph, options: ClusterOptions = {}): Map<number, str
  * to unmatched communities in deterministic order (size desc, lexical tie-break).
  *
  * This is called in the cluster-only path to ensure that the existing
- * `.graphify_labels.json` keeps tracking the same conceptual communities after
+ * `.engram_labels.json` keeps tracking the same conceptual communities after
  * re-clustering (#1027). Without it, labels follow the raw cid index and silently
  * misalign with cluster contents whenever the graph changes between labeling and
  * re-clustering.

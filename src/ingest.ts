@@ -418,7 +418,7 @@ export function saveQueryResult(
     `type: "${payload.queryType}"`,
     `date: "${now.toISOString()}"`,
     `question: "${yamlStr(payload.question)}"`,
-    'contributor: "graphify"',
+    'contributor: "engram"',
   ];
   if (payload.sourceNodes && payload.sourceNodes.length > 0) {
     const nodesStr = payload.sourceNodes

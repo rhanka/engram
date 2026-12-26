@@ -8,7 +8,7 @@
  *   - `inlineTopK`   — the Level-1 inline `citations` size written to graph.json.
  *
  * One signal drives both: the corpus type, derived from the EXISTING detection
- * output `.graphify_detect.json` (no new detection pass). Resolution precedence
+ * output `.engram_detect.json` (no new detection pass). Resolution precedence
  * is, highest first:
  *
  *   CLI flag  >  config (`citations.*`)  >  corpus-type default  >  global default
@@ -21,7 +21,7 @@
  * then it is inert (SPEC_CITATIONS "CLI and config surface", F3/7a).
  *
  * Everything here is a PURE function: no fs, no LLM, no network. Callers read
- * `.graphify_detect.json` and pass the parsed object in.
+ * `.engram_detect.json` and pass the parsed object in.
  */
 
 /** The describe-prompt cap value. Mirrors `CitationCap` in node-descriptions. */
@@ -55,7 +55,7 @@ const CORPUS_TYPE_DEFAULTS: Record<
   "entity-corpus": { describeCap: "all", inlineTopK: 8 },
 };
 
-/** The slice of `.graphify_detect.json` the corpus classifier reads. */
+/** The slice of `.engram_detect.json` the corpus classifier reads. */
 export interface DetectionLike {
   files?: Partial<Record<string, unknown>>;
   total_words?: unknown;
@@ -76,7 +76,7 @@ function bucketLength(files: Partial<Record<string, unknown>> | undefined, bucke
 }
 
 /**
- * Classify a corpus from a `.graphify_detect.json`-shaped object (or null).
+ * Classify a corpus from a `.engram_detect.json`-shaped object (or null).
  *
  * Rules (spec "The corpus-type signal"):
  *   - profile/ontology mode active → `entity-corpus` (explicit override).

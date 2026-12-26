@@ -79,8 +79,8 @@ describe("buildProject", () => {
     expect(graphText).not.toContain(dir);
     expect(reportText).not.toContain(dir);
     expect(reportText).toContain("## Summary");
-    expect(readFileSync(join(dir, ".engram", ".graphify_detect.json"), "utf-8")).toContain("\"total_files\"");
-    const labelsPath = join(dir, ".engram", ".graphify_labels.json");
+    expect(readFileSync(join(dir, ".engram", ".engram_detect.json"), "utf-8")).toContain("\"total_files\"");
+    const labelsPath = join(dir, ".engram", ".engram_labels.json");
     expect(existsSync(labelsPath)).toBe(true);
     const labels = JSON.parse(readFileSync(labelsPath, "utf-8")) as Record<string, string>;
     expect(Object.keys(labels).length).toBeGreaterThan(0);

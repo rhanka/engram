@@ -41,7 +41,7 @@ describe("backupIfProtected", () => {
     expect(existsSync(backup!)).toBe(true);
     expect(existsSync(join(backup!, "graph.json"))).toBe(true);
     expect(existsSync(join(backup!, "GRAPH_REPORT.md"))).toBe(true);
-    expect(existsSync(join(backup!, ".graphify_semantic_marker"))).toBe(true);
+    expect(existsSync(join(backup!, ".engram_semantic_marker"))).toBe(true);
   });
 
   it("keeps a single dated backup folder per day for identical content (no _N accumulation)", () => {

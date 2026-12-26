@@ -56,7 +56,7 @@ import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
 import { normalizeLanguageSelection } from "./description-language.js";
-import { DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveGraphifyPaths } from "./paths.js";
+import { ALL_KNOWN_STATE_DIRS, DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveGraphifyPaths, legacyWorkingFilePath, resolveWorkingFileInput } from "./paths.js";
 import { normalizeSearchText, scoreSearchText } from "./search.js";
 import { makeGraphPortable, projectRootLabel, scanPortableGraphifyArtifacts } from "./portable-artifacts.js";
 import { loadOntologyPatchContext } from "./ontology-patch-context.js";
@@ -145,12 +145,15 @@ function communityLabelsFromCliGraph(
   return communityLabelsFromGraph(G, communities);
 }
 
-function resolvePortableCheckDir(inputPath: string = ".graphify"): string {
-  const resolved = resolve(inputPath);
+function resolvePortableCheckDir(inputPath?: string): string {
+  const resolved = resolve(inputPath ?? ".");
   if (existsSync(resolved) && statSync(resolved).isDirectory()) {
-    if (basename(resolved) === ".graphify") return resolved;
-    const nested = join(resolved, ".graphify");
-    if (existsSync(nested) && statSync(nested).isDirectory()) return nested;
+    if (ALL_KNOWN_STATE_DIRS.some((dir) => dir === basename(resolved))) return resolved;
+    for (const dir of ALL_KNOWN_STATE_DIRS) {
+      const nested = join(resolved, dir);
+      if (existsSync(nested) && statSync(nested).isDirectory()) return nested;
+    }
+    if (inputPath === undefined) return join(resolved, DEFAULT_ENGRAM_STATE_DIR);
     return resolved;
   }
   if (existsSync(resolved) && statSync(resolved).isFile()) return dirname(resolved);
@@ -158,7 +161,7 @@ function resolvePortableCheckDir(inputPath: string = ".graphify"): string {
 }
 
 function readJson<T>(path: string): T {
-  return JSON.parse(readFileSync(resolve(path), "utf-8")) as T;
+  return JSON.parse(readFileSync(resolveWorkingFileInput(resolve(path)), "utf-8")) as T;
 }
 
 /** Coerce an unknown `{ metric: number }` config block into numeric thresholds. */
@@ -239,7 +242,7 @@ function isJsonRecord(value: unknown): value is Record<string, unknown> {
 //
 // `--citation-cap <n|all>` (describe/label/update) and `--citations-top-k <n>`
 // (extract/update/watch) override the corpus-type default resolved from
-// `.graphify_detect.json`. Precedence: CLI flag > config > corpus-type > global.
+// `.engram_detect.json`. Precedence: CLI flag > config > corpus-type > global.
 // (Config is flag-only on the code-mode engine path — see report.)
 // ---------------------------------------------------------------------------
 
@@ -266,7 +269,7 @@ export function parseTopKFlag(raw: unknown): number | undefined {
 
 /**
  * Resolve the citation policy for a project root: read the corpus type from
- * `.graphify_detect.json` (when present), apply the corpus-type default, then
+ * `.engram_detect.json` (when present), apply the corpus-type default, then
  * layer any explicit CLI flags on top. Never throws and never calls an LLM —
  * a missing/garbage detect file degrades to the global default (cap 10, K 8).
  */
@@ -280,8 +283,10 @@ export function resolveCitationPolicyForRoot(
 ): ResolvedCitationPolicy {
   let detect: { files?: Record<string, unknown>; total_words?: unknown } | null = null;
   try {
-    const detectPath = resolveGraphifyPaths({ root }).scratch.detect;
-    if (existsSync(detectPath)) {
+    const detectPath = ALL_KNOWN_STATE_DIRS
+      .map((stateDir) => resolveWorkingFileInput(resolveGraphifyPaths({ root, stateDir }).scratch.detect))
+      .find((path) => existsSync(path));
+    if (detectPath !== undefined) {
       const parsed = readJson<unknown>(detectPath);
       if (isJsonRecord(parsed)) {
         detect = parsed as { files?: Record<string, unknown>; total_words?: unknown };
@@ -938,7 +943,7 @@ export function platformInstallPreview(projectDir: string = ".", platformName: s
   if (platformName === "kiro") {
     preview.writes.push(
       previewPath(projectDir, ".kiro/skills/engram/SKILL.md"),
-      previewPath(projectDir, ".kiro/skills/engram/.graphify_version"),
+      previewPath(projectDir, ".kiro/skills/engram/.engram_version"),
       previewPath(projectDir, ".kiro/steering/engram.md"),
     );
     preview.notes.push("Kiro steering is always-on; /engram invokes the project skill.");
@@ -970,7 +975,7 @@ export function globalSkillInstallPreview(platformName: string): InstallMutation
   const preview = emptyPreview(requestedPlatformName, "install");
   if (!cfg) return preview;
   const skillDst = resolveGlobalSkillDestination(runtimePlatformName);
-  preview.writes.push(skillDst, join(dirname(skillDst), ".graphify_version"));
+  preview.writes.push(skillDst, join(dirname(skillDst), ".engram_version"));
   if (cfg.claude_md) {
     preview.writes.push(join(homedir(), ".claude", "CLAUDE.md"));
   }
@@ -1111,24 +1116,24 @@ node -e "
 const fs = require('fs');
 const { checkSemanticCache } = require('@sentropic/engram');
 
-const detect = JSON.parse(fs.readFileSync('.engram/.graphify_detect.json', 'utf-8'));
+const detect = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
 const allFiles = Object.values(detect.files).flat();
 
 const [cachedNodes, cachedEdges, cachedHyperedges, uncached] = checkSemanticCache(allFiles);
 
 if (cachedNodes.length || cachedEdges.length || cachedHyperedges.length) {
-    fs.writeFileSync('.engram/.graphify_cached.json', JSON.stringify({nodes: cachedNodes, edges: cachedEdges, hyperedges: cachedHyperedges}));
+    fs.writeFileSync('.engram/.engram_cached.json', JSON.stringify({nodes: cachedNodes, edges: cachedEdges, hyperedges: cachedHyperedges}));
 }
-fs.writeFileSync('.engram/.graphify_uncached.txt', uncached.join('\\n'));
+fs.writeFileSync('.engram/.engram_uncached.txt', uncached.join('\\n'));
 console.log(\`Cache: \${allFiles.length - uncached.length} files hit, \${uncached.length} files need extraction\`);
 "
 \`\`\`
 
-Only extract files listed in \`.engram/.graphify_uncached.txt\`. If all files are cached, skip to Part C directly.
+Only extract files listed in \`.engram/.engram_uncached.txt\`. If all files are cached, skip to Part C directly.
 
 **Step B1 - Split into chunks**
 
-Load files from \`.engram/.graphify_uncached.txt\`. Split them into logical batches of 20-25 files, but process them sequentially on Aider. Keep files from the same directory together. Each image still deserves focused attention because vision context is expensive.
+Load files from \`.engram/.engram_uncached.txt\`. Split them into logical batches of 20-25 files, but process them sequentially on Aider. Keep files from the same directory together. Each image still deserves focused attention because vision context is expensive.
 
 **Step B2 - Sequential extraction (Aider)**
 
@@ -1148,7 +1153,7 @@ Process each uncached file one at a time. For each file:
    - \`confidence_score\` is REQUIRED on every edge: EXTRACTED=1.0, INFERRED=0.6-0.9, AMBIGUOUS=0.1-0.3
 3. Accumulate the results across all files.
 
-Write the accumulated result to \`.engram/.graphify_semantic_new.json\` using this exact schema:
+Write the accumulated result to \`.engram/.engram_semantic_new.json\` using this exact schema:
 
 \`\`\`json
 {"nodes":[{"id":"filestem_entityname","label":"Human Readable Name","file_type":"code|document|paper|image","source_file":"relative/path","source_location":null,"source_url":null,"captured_at":null,"author":null,"contributor":null}],"edges":[{"source":"node_id","target":"node_id","relation":"calls|implements|references|cites|conceptually_related_to|shares_data_with|semantically_similar_to|rationale_for","confidence":"EXTRACTED|INFERRED|AMBIGUOUS","confidence_score":1.0,"source_file":"relative/path","source_location":null,"weight":1.0}],"hyperedges":[{"id":"snake_case_id","label":"Human Readable Label","nodes":["node_id1","node_id2","node_id3"],"relation":"participate_in|implement|form","confidence":"EXTRACTED|INFERRED","confidence_score":0.75,"source_file":"relative/path"}],"input_tokens":0,"output_tokens":0}
@@ -1165,20 +1170,20 @@ node -e "
 const fs = require('fs');
 const { saveSemanticCache } = require('@sentropic/engram');
 
-const raw = fs.existsSync('.engram/.graphify_semantic_new.json') ? JSON.parse(fs.readFileSync('.engram/.graphify_semantic_new.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
+const raw = fs.existsSync('.engram/.engram_semantic_new.json') ? JSON.parse(fs.readFileSync('.engram/.engram_semantic_new.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
 const saved = saveSemanticCache(raw.nodes || [], raw.edges || [], raw.hyperedges || []);
 console.log(\`Cached \${saved} files\`);
 "
 \`\`\`
 
-Merge cached + new results into \`.engram/.graphify_semantic.json\`:
+Merge cached + new results into \`.engram/.engram_semantic.json\`:
 
 \`\`\`bash
 node -e "
 const fs = require('fs');
 
-const cached = fs.existsSync('.engram/.graphify_cached.json') ? JSON.parse(fs.readFileSync('.engram/.graphify_cached.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
-const fresh = fs.existsSync('.engram/.graphify_semantic_new.json') ? JSON.parse(fs.readFileSync('.engram/.graphify_semantic_new.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
+const cached = fs.existsSync('.engram/.engram_cached.json') ? JSON.parse(fs.readFileSync('.engram/.engram_cached.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
+const fresh = fs.existsSync('.engram/.engram_semantic_new.json') ? JSON.parse(fs.readFileSync('.engram/.engram_semantic_new.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
 
 const allNodes = [...cached.nodes, ...(fresh.nodes || [])];
 const allEdges = [...cached.edges, ...(fresh.edges || [])];
@@ -1192,7 +1197,7 @@ for (const node of allNodes) {
   dedupedNodes.push(node);
 }
 
-fs.writeFileSync('.engram/.graphify_semantic.json', JSON.stringify({
+fs.writeFileSync('.engram/.engram_semantic.json', JSON.stringify({
   nodes: dedupedNodes,
   edges: allEdges,
   hyperedges: allHyperedges,
@@ -1204,7 +1209,7 @@ console.log(\`Extraction complete - \${dedupedNodes.length} nodes, \${allEdges.l
 "
 \`\`\`
 
-Clean up temp files: \`rm -f .engram/.graphify_cached.json .engram/.graphify_uncached.txt .engram/.graphify_semantic_new.json\``;
+Clean up temp files: \`rm -f .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json\``;
 
 // ---------------------------------------------------------------------------
 // Skill resolution
@@ -1270,9 +1275,8 @@ function uninstallSkill(platformName: string): void {
       unlinkSync(target);
       removed.push(`skill removed: ${target}`);
     }
-    const versionFile = join(dirname(target), ".graphify_version");
-    if (existsSync(versionFile)) {
-      unlinkSync(versionFile);
+    for (const versionFile of [join(dirname(target), ".engram_version"), join(dirname(target), ".graphify_version")]) {
+      if (existsSync(versionFile)) unlinkSync(versionFile);
     }
   }
   for (let dir = dirname(skillDst); dir !== dirname(dir); dir = dirname(dir)) {
@@ -1346,7 +1350,7 @@ export function getAgentsMdSection(platformName: string): string {
       0,
       "- In Codex, the reliable explicit skill invocation is `$engram ...`; do not rely on `/engram ...`",
       "- `$engram ...` is a Codex skill trigger, not a Bash subcommand like `engram .`",
-      "- A successful TypeScript-backed Codex build should leave `.engram/.graphify_runtime.json` with `runtime: typescript`",
+      "- A successful TypeScript-backed Codex build should leave `.engram/.engram_runtime.json` with `runtime: typescript`",
     );
   }
   return lines.join("\n") + "\n";
@@ -1517,7 +1521,7 @@ export function kiroInstall(projectDir: string = "."): void {
   const skillPath = join(projectDir, ".kiro", "skills", "engram", "SKILL.md");
   mkdirSync(dirname(skillPath), { recursive: true });
   writeFileSync(skillPath, loadSkillContent("kiro"), "utf-8");
-  writeFileSync(join(dirname(skillPath), ".graphify_version"), VERSION, "utf-8");
+  writeFileSync(join(dirname(skillPath), ".engram_version"), VERSION, "utf-8");
   console.log(`  .kiro/skills/engram/SKILL.md  ->  /engram skill`);
 
   const steeringPath = join(projectDir, ".kiro", "steering", "engram.md");
@@ -1551,6 +1555,7 @@ export function kiroInstall(projectDir: string = "."): void {
 export function kiroUninstall(projectDir: string = "."): void {
   const targets = [
     join(projectDir, ".kiro", "skills", "engram", "SKILL.md"),
+    join(projectDir, ".kiro", "skills", "engram", ".engram_version"),
     join(projectDir, ".kiro", "skills", "engram", ".graphify_version"),
     join(projectDir, ".kiro", "skills", "graphify", "SKILL.md"),
     join(projectDir, ".kiro", "skills", "graphify", ".graphify_version"),
@@ -1717,12 +1722,12 @@ function writeGlobalSkill(platformName: string): string {
   const skillDst = resolveGlobalSkillDestination(platformName);
   mkdirSync(dirname(skillDst), { recursive: true });
   writeFileAtomic(skillDst, loadSkillContent(platformName));
-  writeFileSync(join(dirname(skillDst), ".graphify_version"), VERSION, "utf-8");
+  writeFileSync(join(dirname(skillDst), ".engram_version"), VERSION, "utf-8");
   // Replace a legacy skill file in place so upgrades do not leave both names.
   for (const legacyDst of legacySkillDestinations(skillDst)) {
     if (existsSync(legacyDst)) unlinkSync(legacyDst);
     const legacyVersion = join(dirname(legacyDst), ".graphify_version");
-    if (legacyVersion !== join(dirname(skillDst), ".graphify_version") && existsSync(legacyVersion)) {
+    if (existsSync(legacyVersion)) {
       unlinkSync(legacyVersion);
     }
   }
@@ -1761,7 +1766,7 @@ function installSkill(platformName: string): void {
     console.log();
     console.log("Codex explicit skill calls use `$engram`, not `/engram`.");
     console.log("`$engram ...` is a Codex skill trigger, not a Bash command like `engram .`.");
-    console.log("A successful TypeScript Codex run should leave .engram/.graphify_runtime.json");
+    console.log("A successful TypeScript Codex run should leave .engram/.engram_runtime.json");
     console.log("with runtime=typescript.");
   }
   console.log();
@@ -1844,7 +1849,7 @@ function writeProjectSkill(platformName: string, projectDir: string): string {
   const skillDst = resolveProjectSkillDestination(canonical, projectDir);
   mkdirSync(dirname(skillDst), { recursive: true });
   writeFileAtomic(skillDst, loadSkillContent(canonical));
-  writeFileSync(join(dirname(skillDst), ".graphify_version"), VERSION, "utf-8");
+  writeFileSync(join(dirname(skillDst), ".engram_version"), VERSION, "utf-8");
   console.log(`  skill installed  ->  ${skillDst}`);
   return skillDst;
 }
@@ -1860,10 +1865,12 @@ function removeProjectSkill(platformName: string, projectDir: string): boolean {
     console.log(`  skill removed    ->  ${skillDst}`);
     removed = true;
   }
-  const versionFile = join(dirname(skillDst), ".graphify_version");
-  if (existsSync(versionFile)) {
-    unlinkSync(versionFile);
-    removed = true;
+  const versionFile = join(dirname(skillDst), ".engram_version");
+  for (const path of [versionFile, legacyWorkingFilePath(versionFile)]) {
+    if (existsSync(path)) {
+      unlinkSync(path);
+      removed = true;
+    }
   }
   // Collapse empty parent dirs, bounded by projectDir.
   const stopAt = resolve(projectDir);
@@ -2360,7 +2367,7 @@ function legacySkillDestinations(skillDst: string): string[] {
 }
 
 function checkSkillVersion(skillDst: string): void {
-  const versionFile = join(dirname(skillDst), ".graphify_version");
+  const versionFile = resolveWorkingFileInput(join(dirname(skillDst), ".engram_version"));
   if (!existsSync(versionFile)) return;
   if (!existsSync(skillDst)) {
     console.log("  warning: skill dir exists but SKILL.md is missing. Run 'engram install' to repair.");
@@ -2850,9 +2857,9 @@ export async function main(): Promise<void> {
   const profile = program.command("profile").description("Configured ontology dataprep profile commands");
   profile
     .command("validate")
-    .description("Validate and normalize graphify.yaml plus its ontology profile")
+    .description("Validate and normalize the Engram configuration plus its ontology profile")
     .option("--root <path>", "Workspace root", ".")
-    .option("--config <path>", "Explicit graphify.yaml path")
+    .option("--config <path>", "Explicit Engram project configuration path")
     .option("--out <path>", "Optional normalized project config output")
     .option("--profile-out <path>", "Optional normalized ontology profile output")
     .action(async (opts) => {
@@ -2874,7 +2881,7 @@ export async function main(): Promise<void> {
   profile
     .command("dataprep [path]")
     .description("Run deterministic local dataprep for a configured ontology profile")
-    .option("--config <path>", "Explicit graphify.yaml path")
+    .option("--config <path>", "Explicit Engram project configuration path")
     .option("--out-dir <path>", "State output directory relative to root or absolute")
     .option("--scope <mode>", scopeOptionDescription())
     .option("--all", "Alias for --scope all")
@@ -2905,7 +2912,7 @@ export async function main(): Promise<void> {
   profile
     .command("validate-extraction")
     .description("Validate an extraction JSON against profile artifacts")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--input <path>", "Extraction JSON to validate")
     .option("--json", "Print JSON instead of markdown")
     .action(async (opts) => {
@@ -3024,7 +3031,7 @@ export async function main(): Promise<void> {
   profile
     .command("discover")
     .description("Sample profile inputs and write assistant discovery proposals instructions")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--out <path>", "Discovery sample JSON output path")
     .requiredOption("--prompt-out <path>", "Discovery prompt markdown output path")
     .option("--max-files <n>", "Maximum semantic files to sample")
@@ -3058,7 +3065,7 @@ export async function main(): Promise<void> {
   profile
     .command("discovery-diff")
     .description("Validate assistant discovery proposals and emit a reviewable profile diff")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--proposals <path>", "Discovery proposals JSON")
     .requiredOption("--out <path>", "Profile diff JSON output path")
     .requiredOption("--report <path>", "Profile diff markdown report path")
@@ -3090,7 +3097,7 @@ export async function main(): Promise<void> {
   profile
     .command("report")
     .description("Write an additive profile report")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--graph <path>", "Graph JSON path")
     .requiredOption("--out <path>", "Report markdown output path")
     .action(async (opts) => {
@@ -3110,7 +3117,7 @@ export async function main(): Promise<void> {
   profile
     .command("ontology-output")
     .description("Compile optional profile-declared ontology output artifacts")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--input <path>", "Extraction JSON to compile")
     .requiredOption("--out-dir <path>", "Ontology output directory")
     .option("--descriptions <path>", "Path to wiki description sidecar index JSON")
@@ -3120,6 +3127,7 @@ export async function main(): Promise<void> {
       const descriptions = loadWikiDescriptionSidecarIndex(opts.descriptions);
       const result = compileOntologyOutputs({
         outputDir: resolve(opts.outDir),
+        statePath: basename(dirname(dirname(resolve(opts.profileState)))),
         extraction: readJson(opts.input),
         profile: context.profile,
         config: context.profile.outputs.ontology,
@@ -3142,7 +3150,7 @@ export async function main(): Promise<void> {
       "Chain non-LLM profile steps: validate -> dataprep -> ontology-output (only if an extraction JSON already exists). " +
       "Never runs semantic extraction (LLM-backed); prints the exact next command to run for that step.",
     )
-    .option("--config <path>", "Explicit graphify.yaml path")
+    .option("--config <path>", "Explicit Engram project configuration path")
     .option("--out-dir <path>", "State output directory relative to root or absolute")
     .option("--extraction <path>", "Override extraction JSON path used by the ontology-output step")
     .option("--scope <mode>", scopeOptionDescription())
@@ -3198,6 +3206,7 @@ export async function main(): Promise<void> {
         const extraction = JSON.parse(readFileSync(extractionCandidate, "utf-8"));
         const result = compileOntologyOutputs({
           outputDir: ontologyOutputDir,
+          statePath: basename(dataprepResult.paths.stateDir),
           extraction,
           profile: ontologyProfile,
           config: ontologyConfig,
@@ -3243,7 +3252,7 @@ export async function main(): Promise<void> {
   ontology
     .command("candidates")
     .description("Generate a deterministic ontology reconciliation candidate queue")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--out <path>", "Candidate queue JSON output path")
     .option("--json", "Print JSON result")
     .option(
@@ -3271,7 +3280,7 @@ export async function main(): Promise<void> {
   ontology
     .command("decision-log")
     .description("Preview ontology reconciliation decision logs without mutating files")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .option("--source <source>", "Decision source: authoritative, audit, or both")
     .option("--status <status>", "Patch status filter: applied, rejected, or all")
     .option("--operation <operation>", "Patch operation filter")
@@ -3310,7 +3319,7 @@ export async function main(): Promise<void> {
   ontologyPatch
     .command("validate")
     .description("Validate an ontology patch without mutating files")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--patch <path>", "Ontology patch JSON")
     .option("--json", "Print JSON result")
     .action(async (opts) => {
@@ -3325,7 +3334,7 @@ export async function main(): Promise<void> {
   ontologyPatch
     .command("apply")
     .description("Dry-run or write-apply an ontology patch through configured authoritative paths")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--patch <path>", "Ontology patch JSON")
     .option("--dry-run", "Preview changed files without mutating them")
     .option("--write", "Append to configured authoritative decision logs and local audit logs")
@@ -3500,7 +3509,7 @@ export async function main(): Promise<void> {
         "group-by counts + windowed positions. Store = --store, else ENGRAM_STORE " +
         "(+ ENGRAM_POSTGRES_URL for postgres), else storage.mirrors[0].backend.",
     )
-    .option("--graph <path>", "Path to graph.json (default: --config's state dir, else .graphify/graph.json)")
+    .option("--graph <path>", "Path to graph.json (default: --config's state dir, else the workspace graph)")
     .option("--config <path>", "Engram project config path (resolves the graph dir + storage.mirrors)")
     .option("--store <id>", "Store backend id (default: ENGRAM_STORE or storage.mirrors[0].backend)")
     .option("--mode <mode>", "Push mode: replace (default; rebuilds the aggregate + positions) or merge", "replace")
@@ -3567,7 +3576,7 @@ export async function main(): Promise<void> {
   program
     .command("merge-graphs <graphs...>")
     .description("Merge two or more graph.json files into one cross-repo graph")
-    .option("--out <path>", "Merged graph output path", ".graphify/merged-graph.json")
+    .option("--out <path>", "Merged graph output path", ".engram/merged-graph.json")
     .action(async (graphs: string[], opts) => {
       try {
         const { mergeGraphsFromFiles } = await import("./merge-graphs.js");
@@ -3588,7 +3597,7 @@ export async function main(): Promise<void> {
     .option("--all", "Alias for --scope all")
     .option(
       "--exclude <pattern>",
-      "Extra .graphifyignore-style pattern to skip (repeatable)",
+      "Extra .engramignore-style pattern to skip (repeatable)",
       collectExclude,
       [] as string[],
     )
@@ -3620,7 +3629,7 @@ export async function main(): Promise<void> {
     .option("--all", "Alias for --scope all")
     .option(
       "--exclude <pattern>",
-      "Extra .graphifyignore-style pattern to skip (repeatable)",
+      "Extra .engramignore-style pattern to skip (repeatable)",
       collectExclude,
       [] as string[],
     )
@@ -3645,12 +3654,12 @@ export async function main(): Promise<void> {
 
   program
     .command("build")
-    .description("Build or update .graphify/graph.json from validated graph fragments")
+    .description("Build or update .engram/graph.json from validated graph fragments")
     .requiredOption("--fragment <path>", "Extraction fragment JSON to validate and merge")
-    .option("--graph <path>", "Graph JSON output path", ".graphify/graph.json")
+    .option("--graph <path>", "Graph JSON output path (default: .engram/graph.json)")
     .action(async (opts) => {
       const fragmentPath = resolve(opts.fragment);
-      const graphPath = resolve(opts.graph);
+      const graphPath = resolve(opts.graph ?? resolveGraphifyPaths().graph);
       const fragment = ensureCliExtractionShape(readJson<Partial<Extraction>>(fragmentPath));
       const { assertValid } = await import("./validate.js");
       const { buildMerge } = await import("./build.js");
@@ -3658,7 +3667,7 @@ export async function main(): Promise<void> {
 
       assertValid(fragment);
       mkdirSync(dirname(graphPath), { recursive: true });
-      const graph = buildMerge([fragment], { graphPath });
+      const graph = buildMerge([fragment], { graphPath: resolveGraphInputPath(opts.graph) });
       toJson(graph, new Map(), graphPath, { force: true });
       console.log(
         `[engram build] ingested fragment ${fragmentPath} into ${graphPath}: ` +
@@ -3689,7 +3698,7 @@ export async function main(): Promise<void> {
     .option("--all", "Alias for --scope all")
     .option(
       "--exclude <pattern>",
-      "Extra .graphifyignore-style pattern to skip (repeatable)",
+      "Extra .engramignore-style pattern to skip (repeatable)",
       collectExclude,
       [] as string[],
     )
@@ -4186,9 +4195,9 @@ export async function main(): Promise<void> {
 
   program
     .command("portable-check [path]")
-    .description("Fail if commit-safe .graphify artifacts contain absolute or escaped paths")
+    .description("Fail if commit-safe graph artifacts contain absolute or escaped paths")
     .option("--json", "Print machine-readable JSON")
-    .action((checkPath = ".graphify", opts) => {
+    .action((checkPath: string | undefined, opts) => {
       const graphifyDir = resolvePortableCheckDir(checkPath);
       if (!existsSync(graphifyDir)) {
         console.error(`error: path not found: ${graphifyDir}`);
@@ -4220,7 +4229,7 @@ export async function main(): Promise<void> {
 
   program
     .command("cluster-only [path]")
-    .description("Rerun clustering/report/HTML on an existing .graphify/graph.json")
+    .description("Rerun clustering/report/HTML on an existing workspace graph")
     .action(async (clusterPath = ".") => {
       const root = resolve(clusterPath);
       const paths = resolveGraphifyPaths({ root });
@@ -4247,7 +4256,7 @@ export async function main(): Promise<void> {
 
       let communities = cluster(G);
       // As in watch/update, map new cids to prior ones
-      // by node-overlap so the existing .graphify_labels.json keeps attaching to
+      // by node-overlap so the existing .engram_labels.json keeps attaching to
       // the same conceptual community after re-clustering. Without this, labels
       // follow raw cid index and become misaligned whenever the graph has changed
       // between labeling and re-clustering.
@@ -4277,7 +4286,7 @@ export async function main(): Promise<void> {
         needs_graph: true,
         warning: "cluster-only mode - file stats not available",
         skipped_sensitive: [],
-        graphifyignore_patterns: 0,
+        engramignore_patterns: 0,
       };
       const report = generate(
         G,
@@ -4404,7 +4413,7 @@ export async function main(): Promise<void> {
         needs_graph: true,
         warning: "label mode - file stats not available",
         skipped_sensitive: [],
-        graphifyignore_patterns: 0,
+        engramignore_patterns: 0,
       };
       const report = generate(
         G,
@@ -4641,17 +4650,20 @@ export async function main(): Promise<void> {
   program
     .command("link [path]")
     .description("Link verified entity mentions to configured registries (deterministic, no-key)")
-    .option("--profile-state <path>", "Path to configured .graphify/profile/profile-state.json")
+    .option("--profile-state <path>", "Path to configured .engram/profile/profile-state.json")
     .option("--node-types <list>", "Restrict to comma-separated linked node types")
     .option("--preset <name>", "Override the profile linking preset for this run")
-    .option("--out <path>", "Occurrence list output path", ".graphify/ontology/occurrences.json")
+    .option("--out <path>", "Occurrence list output path (default: ontology/occurrences.json in the selected state directory)")
     .option("--dry-run", "Calculate occurrences without writing artifacts")
     .action(async (linkPath = ".", opts) => {
       const requestedRoot = resolve(linkPath);
       let runtime: LinkRuntimeContext;
-      const defaultState = join(requestedRoot, ".graphify", "profile", "profile-state.json");
-      const statePath = opts.profileState ? resolve(requestedRoot, opts.profileState) : defaultState;
-      if (existsSync(statePath)) {
+      const statePath = opts.profileState
+        ? resolve(requestedRoot, opts.profileState)
+        : ALL_KNOWN_STATE_DIRS
+          .map((stateDir) => resolveGraphifyPaths({ root: requestedRoot, stateDir }).profile.state)
+          .find((path) => existsSync(path));
+      if (statePath && existsSync(statePath)) {
         runtime = loadLinkRuntimeContext(statePath);
       } else {
         // First run: delegate corpus discovery/preparation to the configured
@@ -4705,7 +4717,9 @@ export async function main(): Promise<void> {
         console.log("link: no node_type declares linking; no-op. Existing occurrences.json unchanged.");
         return;
       }
-      const outputPath = resolve(runtime.root, opts.out);
+      const outputPath = opts.out
+        ? resolve(runtime.root, opts.out)
+        : join(runtime.stateDir, "ontology", "occurrences.json");
       if (opts.dryRun) {
         console.log(
           `link (dry-run): ${result.occurrences.length} occurrence(s) across ${result.scannedDocuments} document(s); no files written.`,
@@ -4744,7 +4758,7 @@ export async function main(): Promise<void> {
     .option("--only-missing", "Only ground nodes with no existing citations (additive 2nd pass)")
     .option(
       "--source <root>",
-      "Extra source search root (repeatable); .graphify/converted is always searched",
+      "Extra source search root (repeatable); .engram/converted is always searched",
       (value: string, acc: string[]) => [...acc, value],
       [] as string[],
     )
@@ -4868,7 +4882,7 @@ export async function main(): Promise<void> {
       if (groundResult.unresolvedSources.length > 0) {
         console.log(
           `cite: NOTE — ${groundResult.unresolvedSources.length} source file(s) could not be resolved on disk ` +
-            "(no grounding for their nodes). Ensure the corpus / .graphify/converted is present.",
+            "(no grounding for their nodes). Ensure the corpus / .engram/converted is present.",
         );
       }
     });
@@ -5188,7 +5202,7 @@ export async function main(): Promise<void> {
     .option("--no-single-file", "Skip the self-contained studio.html; emit only the multi-file bundle")
     .option("--full-offline", "Inline graph.json + entities.json into studio.html too (not just the scene) so the offline studio needs zero network")
     .option("--include-sources", "Copy the CITED source documents into <out>/sources/ so the cited-source viewer can open them from the served bundle (opt-in; only files referenced by citations)")
-    .option("--include-original-sources", "Also copy the ORIGINAL documents the cited markdown was converted from (the PDFs behind .graphify/converted/pdf/*.md) into <out>/sources/ so the viewer can open the paper itself. Opt-in and potentially VERY large — a PDF corpus can weigh tens of GB; the provenance chain (sources/provenance.json) is always emitted without it")
+    .option("--include-original-sources", "Also copy the ORIGINAL documents the cited markdown was converted from (the PDFs behind .engram/converted/pdf/*.md) into <out>/sources/ so the viewer can open the paper itself. Opt-in and potentially VERY large — a PDF corpus can weigh tens of GB; the provenance chain (sources/provenance.json) is always emitted without it")
     .option("--sources-root <dir>", "Root the relative source_file locators resolve against (default: the parent of --state)")
     .action(async (out, opts) => {
       try {
@@ -5438,7 +5452,7 @@ export async function main(): Promise<void> {
 
   flows
     .command("build")
-    .description("Build .graphify/flows.json from graph.json")
+    .description("Build .engram/flows.json from graph.json")
     .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
     .option("--out <path>", "Path to write flows.json", resolveGraphifyPaths().flows)
     .option("--max-depth <n>", "Maximum CALLS depth", "15")
@@ -5470,7 +5484,7 @@ export async function main(): Promise<void> {
 
   flows
     .command("list")
-    .description("List execution flows from .graphify/flows.json")
+    .description("List execution flows from .engram/flows.json")
     .option("--flows <path>", "Path to flows.json", resolveGraphifyPaths().flows)
     .option("--sort <key>", "criticality|depth|node-count|file-count|name", "criticality")
     .option("--limit <n>", "Maximum flows to show", "50")
@@ -5872,7 +5886,7 @@ export async function main(): Promise<void> {
       "--store <id>",
       "GraphStore id (default: ENGRAM_STORE or storage.mirrors[0].backend)",
     )
-    .option("--json", "Emit only graphify.temporal-recall/v1 JSON")
+    .option("--json", "Emit only engram.temporal-recall/v1 JSON")
     .action(async (opts) => {
       try {
         const { runTemporalRecall } = await import("./temporal-recall.js");
@@ -5906,7 +5920,7 @@ export async function main(): Promise<void> {
     .option("--config <path>", "Engram config supplying the state-dir source")
     .option("--out <path>", "Destination graph.json (omitted: dry run, nothing is written)")
     .option("--force", "Overwrite an existing --out file (never the source graph)")
-    .option("--json", "Emit only the graphify.graph-time-slice/v1 report")
+    .option("--json", "Emit only the engram.graph-time-slice/v1 report")
     .action(async (opts) => {
       try {
         const { runGraphTimeSlice } = await import("./graph-time-slice.js");
@@ -6138,8 +6152,9 @@ export async function main(): Promise<void> {
       const gp = resolveGraphInputPath(graphPath);
       let corpusWords: number | undefined;
       const paths = resolveGraphifyPaths();
-      const detectPath = existsSync(paths.scratch.detect)
-        ? paths.scratch.detect
+      const currentDetectPath = resolveWorkingFileInput(resolveGraphifyPaths({ stateDir: dirname(gp) }).scratch.detect);
+      const detectPath = existsSync(currentDetectPath)
+        ? currentDetectPath
         : paths.legacyRootScratch.detect;
       if (existsSync(detectPath)) {
         try {
@@ -6179,7 +6194,7 @@ export async function main(): Promise<void> {
         // descriptions and salient labels are no longer reachable from the
         // live path at all (no LLM passes on the commit path, by construction).
         // `markDescribePending: true` keeps the explicit legacy git-hook
-        // `.graphify_describe_pending` nudge for `check-update`.
+        // `.engram_describe_pending` nudge for `check-update`.
         markDescribePending: true,
         // Re-derive citations.json LLM-free with the no-shrink guard so the
         // fast commit-time rebuild never clobbers a fuller existing sidecar

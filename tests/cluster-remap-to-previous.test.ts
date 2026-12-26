@@ -167,7 +167,7 @@ describeIntegration("cluster-only CLI — remapCommunitiesToPrevious integration
     const finalGraph = JSON.parse(readFileSync(join(stateDir, "graph.json"), "utf-8")) as {
       nodes: Array<{ id: string; community?: number }>;
     };
-    const finalLabels = JSON.parse(readFileSync(join(stateDir, ".graphify_labels.json"), "utf-8")) as Record<string, string>;
+    const finalLabels = JSON.parse(readFileSync(join(stateDir, ".engram_labels.json"), "utf-8")) as Record<string, string>;
 
     const actualCids = new Set(finalGraph.nodes.map((n) => n.community).filter((c) => c !== undefined));
     const labelCids = new Set(Object.keys(finalLabels).map(Number));

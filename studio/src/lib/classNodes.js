@@ -543,7 +543,7 @@ export function applyGroupCollapse(
  * ONLY through {@link readFoldAnchors} — a Symbol so it can never collide with a
  * real graph field.
  */
-export const FOLD_ANCHORS_KEY = Symbol.for("graphify.foldAnchors");
+export const FOLD_ANCHORS_KEY = Symbol.for("engram.foldAnchors");
 
 /**
  * Read the fold-anchor map surfaced by {@link applyGroupCollapse} (each hidden/

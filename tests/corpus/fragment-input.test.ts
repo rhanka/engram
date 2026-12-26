@@ -152,7 +152,7 @@ describe("P08 snapshots and producer pins", () => {
   it("the ordinary headless extract output is unchanged when the corpus route is off", () => {
     const { root } = fixtureFiles();
     execFileSync(process.execPath, [join(REPO, "dist/cli.js"), "extract", "--no-cluster", root], { cwd: root });
-    const output: Extraction = JSON.parse(readFileSync(join(root, ".engram/.graphify_extract.json"), "utf8"));
+    const output: Extraction = JSON.parse(readFileSync(join(root, ".engram/.engram_extract.json"), "utf8"));
     expect(output.nodes.map((n) => n.id).sort()).toEqual([
       "entry", "entry_entry", "route", "route_blue", "route_dispatch", "route_green",
     ]);

@@ -248,10 +248,10 @@ describe("F6 — artifacts are gated on their declared schema first", () => {
     expect(buildOntologyTree(typeList, misdeclared, forests)).toBeNull();
   });
 
-  it("still accepts the taxonomy when it declares the RIGHT schema", () => {
+  it.each(["engram", "graphify"])("accepts the taxonomy with the %s schema", (prefix) => {
     const declared = {
       ...amClassTree,
-      schema: "graphify_ontology_class_hierarchies_v1",
+      schema: `${prefix}_ontology_class_hierarchies_v1`,
     };
     expect(buildOntologyTree(typeList, declared, forests)).toBeTruthy();
   });
@@ -261,8 +261,8 @@ describe("F6 — artifacts are gated on their declared schema first", () => {
     expect(buildForestList(misdeclared)).toEqual([]);
   });
 
-  it("buildForestList keeps a correctly-declared sidecar", () => {
-    const declared = { ...sidecar, schema: "graphify_scene_hierarchies_v1" };
+  it.each(["engram", "graphify"])("buildForestList accepts the %s sidecar schema", (prefix) => {
+    const declared = { ...sidecar, schema: `${prefix}_scene_hierarchies_v1` };
     expect(buildForestList(declared).map((f) => f.key)).toEqual([
       "abp_process_tree",
       "process_std_process_tree",

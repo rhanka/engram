@@ -209,7 +209,7 @@ describe("C1: --no-description regression — opted-out update does NOT create f
     expect(result.current).toBe(false);
     // Both signals are present; at least one reason must mention the hook marker.
     const allReasons = result.reasons.join(" ");
-    expect(allReasons).toContain(".graphify_describe_pending");
+    expect(allReasons).toContain(".engram_describe_pending");
   });
 });
 

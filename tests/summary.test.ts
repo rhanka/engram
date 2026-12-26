@@ -76,7 +76,7 @@ describe("first-hop summary", () => {
     const textB = firstHopSummaryToText(buildFirstHopSummary(graph));
 
     expect(textA).toBe(textB);
-    expect(textA).toContain("Graphify First-Hop Summary");
+    expect(textA).toContain("Engram First-Hop Summary");
     expect(textA).toContain("Graph: 4 nodes, 3 edges, 2 communities, density 0.5, average degree 1.5, undirected");
     expect(textA).toContain("1. BetaRepository (degree 3, community 0 Core Services, src/beta.ts)");
     expect(textA).toContain("Community 0 - Core Services: 2 nodes, 1 internal edges, density 1; top nodes: BetaRepository, AlphaService");

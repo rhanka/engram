@@ -16,6 +16,7 @@ import {
   legacyGraphPath,
   resolveGraphInputPath,
   resolveGraphifyPaths,
+  resolveWorkingFileInput,
 } from "../src/paths.js";
 
 describe("engram path contract", () => {
@@ -39,10 +40,10 @@ describe("engram path contract", () => {
     const root = resolve("/tmp/engram-path-contract");
     const paths = resolveGraphifyPaths({ root });
 
-    expect(paths.scratch.detect).toBe(join(root, ".engram", ".graphify_detect.json"));
-    expect(paths.scratch.runtime).toBe(join(root, ".engram", ".graphify_runtime.json"));
-    expect(paths.scratch.semanticNew).toBe(join(root, ".engram", ".graphify_semantic_new.json"));
-    expect(paths.scratch.pdfOcr).toBe(join(root, ".engram", ".graphify_pdf_ocr.json"));
+    expect(paths.scratch.detect).toBe(join(root, ".engram", ".engram_detect.json"));
+    expect(paths.scratch.runtime).toBe(join(root, ".engram", ".engram_runtime.json"));
+    expect(paths.scratch.semanticNew).toBe(join(root, ".engram", ".engram_semantic_new.json"));
+    expect(paths.scratch.pdfOcr).toBe(join(root, ".engram", ".engram_pdf_ocr.json"));
   });
 
   it("groups ontology dataprep profile artifacts under the state root", () => {
@@ -73,7 +74,23 @@ describe("engram path contract", () => {
 
     expect(paths.stateDir).toBe(join(root, "custom-graph-state"));
     expect(paths.graph).toBe(join(root, "custom-graph-state", "graph.json"));
-    expect(paths.scratch.detect).toBe(join(root, "custom-graph-state", ".graphify_detect.json"));
+    expect(paths.scratch.detect).toBe(join(root, "custom-graph-state", ".engram_detect.json"));
+  });
+
+  it("prefers the current working filename and falls back within the selected state directory", () => {
+    const root = mkdtempSync(join(tmpdir(), "engram-working-file-"));
+    try {
+      const { stateDir, scratch } = resolveGraphifyPaths({ root, stateDir: ".graphify" });
+      mkdirSync(stateDir);
+      const legacy = join(stateDir, ".graphify_semantic.json");
+      expect(resolveWorkingFileInput(scratch.semantic)).toBe(scratch.semantic);
+      writeFileSync(legacy, "{}");
+      expect(resolveWorkingFileInput(scratch.semantic)).toBe(legacy);
+      writeFileSync(scratch.semantic, "{}");
+      expect(resolveWorkingFileInput(scratch.semantic)).toBe(scratch.semantic);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("provides default path helpers", () => {

@@ -295,7 +295,7 @@ function assertSafeExportTarget(stateDir: string, outDir: string): void {
   const resolvedOut = resolve(outDir);
   if (resolvedOut === resolvedState) {
     throw new Error(
-      `refusing to export into the state dir (${resolvedState}); choose a separate out dir like .graphify/studio`,
+      `refusing to export into the state dir (${resolvedState}); choose a separate out dir like .engram/studio`,
     );
   }
   // outDir is an ANCESTOR of stateDir when the relative path from out -> state
@@ -304,7 +304,7 @@ function assertSafeExportTarget(stateDir: string, outDir: string): void {
   const rel = relative(resolvedOut, resolvedState);
   if (rel && !rel.startsWith("..") && !isAbsolute(rel)) {
     throw new Error(
-      `refusing to export into ${resolvedOut}: it contains the state dir ${resolvedState}; choose a separate out dir like .graphify/studio`,
+      `refusing to export into ${resolvedOut}: it contains the state dir ${resolvedState}; choose a separate out dir like .engram/studio`,
     );
   }
 }

@@ -159,7 +159,7 @@
         <h3 class="entity-section-heading">
           Description
           {#if descriptionProvisional}
-            <span class="entity-description-provisional" title="From the extractor rationale — run `graphify describe` for a proper description.">provisional</span>
+            <span class="entity-description-provisional" title="From the extractor rationale — run `engram describe` for a proper description.">provisional</span>
           {/if}
         </h3>
         <!-- eslint-disable-next-line svelte/no-at-html-tags -->

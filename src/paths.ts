@@ -6,7 +6,7 @@
  * new writes always go to `.engram/`.
  */
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 export const DEFAULT_ENGRAM_STATE_DIR = ".engram";
 /** Legacy default state dir (pre-rename product name); read fallback. */
@@ -150,24 +150,24 @@ export function resolveGraphifyPaths(options: GraphifyPathOptions = {}): Graphif
   const ontologyOutputDir = join(stateDir, "ontology");
 
   const scratch: GraphifyScratchPaths = {
-    detect: join(stateDir, ".graphify_detect.json"),
-    detectSemantic: join(stateDir, ".graphify_detect_semantic.json"),
-    ast: join(stateDir, ".graphify_ast.json"),
-    cached: join(stateDir, ".graphify_cached.json"),
-    uncached: join(stateDir, ".graphify_uncached.txt"),
-    semanticNew: join(stateDir, ".graphify_semantic_new.json"),
-    semantic: join(stateDir, ".graphify_semantic.json"),
-    extract: join(stateDir, ".graphify_extract.json"),
-    analysis: join(stateDir, ".graphify_analysis.json"),
-    labels: join(stateDir, ".graphify_labels.json"),
-    transcripts: join(stateDir, ".graphify_transcripts.json"),
-    pdfOcr: join(stateDir, ".graphify_pdf_ocr.json"),
-    incremental: join(stateDir, ".graphify_incremental.json"),
-    incrementalSemantic: join(stateDir, ".graphify_incremental_semantic.json"),
-    oldGraph: join(stateDir, ".graphify_old.json"),
-    runtime: join(stateDir, ".graphify_runtime.json"),
-    node: join(stateDir, ".graphify_node"),
-    runtimeScript: join(stateDir, ".graphify_runtime_script"),
+    detect: join(stateDir, ".engram_detect.json"),
+    detectSemantic: join(stateDir, ".engram_detect_semantic.json"),
+    ast: join(stateDir, ".engram_ast.json"),
+    cached: join(stateDir, ".engram_cached.json"),
+    uncached: join(stateDir, ".engram_uncached.txt"),
+    semanticNew: join(stateDir, ".engram_semantic_new.json"),
+    semantic: join(stateDir, ".engram_semantic.json"),
+    extract: join(stateDir, ".engram_extract.json"),
+    analysis: join(stateDir, ".engram_analysis.json"),
+    labels: join(stateDir, ".engram_labels.json"),
+    transcripts: join(stateDir, ".engram_transcripts.json"),
+    pdfOcr: join(stateDir, ".engram_pdf_ocr.json"),
+    incremental: join(stateDir, ".engram_incremental.json"),
+    incrementalSemantic: join(stateDir, ".engram_incremental_semantic.json"),
+    oldGraph: join(stateDir, ".engram_old.json"),
+    runtime: join(stateDir, ".engram_runtime.json"),
+    node: join(stateDir, ".engram_node"),
+    runtimeScript: join(stateDir, ".engram_runtime_script"),
   };
 
   return {
@@ -187,7 +187,7 @@ export function resolveGraphifyPaths(options: GraphifyPathOptions = {}): Graphif
     memoryDir: join(stateDir, "memory"),
     wikiDir: join(stateDir, "wiki"),
     needsUpdate: join(stateDir, "needs_update"),
-    describePending: join(stateDir, ".graphify_describe_pending"),
+    describePending: join(stateDir, ".engram_describe_pending"),
     profile: {
       dir: profileDir,
       projectConfig: join(profileDir, "project-config.normalized.json"),
@@ -242,6 +242,18 @@ export function legacyGraphPath(root?: string): string {
 /** graph.json under the legacy `.graphify/` default (pre-rename). */
 export function graphifyCompatGraphPath(root?: string): string {
   return resolveGraphifyPaths({ root, stateDir: DEFAULT_GRAPHIFY_STATE_DIR }).graph;
+}
+
+/** The pre-rename spelling of an Engram working file, in the same directory. */
+export function legacyWorkingFilePath(path: string): string {
+  return join(dirname(path), basename(path).replace(/^\.engram_/, ".graphify_"));
+}
+
+/** Read the current working file first, falling back to its historical basename. */
+export function resolveWorkingFileInput(path: string): string {
+  if (existsSync(path) || !basename(path).startsWith(".engram_")) return path;
+  const legacy = legacyWorkingFilePath(path);
+  return existsSync(legacy) ? legacy : path;
 }
 
 /**

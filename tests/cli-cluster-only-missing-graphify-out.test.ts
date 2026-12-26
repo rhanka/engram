@@ -68,7 +68,7 @@ describe("cluster-only when output dir is missing", () => {
     const outDir = join(root, ".graphify");
     const graphOut = join(outDir, "graph.json");
     const reportOut = join(outDir, "GRAPH_REPORT.md");
-    const analysisOut = join(outDir, ".graphify_analysis.json");
+    const analysisOut = join(outDir, ".engram_analysis.json");
     expect(existsSync(outDir)).toBe(false);
 
     const result = await runSkillRuntime([

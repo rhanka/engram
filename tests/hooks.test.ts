@@ -101,11 +101,11 @@ describe("hooks", () => {
     expect(result).toContain("post-merge: installed");
     expect(result).toContain("post-rewrite: installed");
     expect(result).toContain(".gitattributes:");
-    expect(result).toContain("merge.graphify-json.driver:");
+    expect(result).toContain("merge.engram-json.driver:");
     for (const name of ["post-commit", "post-checkout", "post-merge", "post-rewrite"]) {
       const content = readFileSync(hookPath(tmpDir, name), "utf-8");
       expect(content.startsWith("#!/bin/sh\n")).toBe(true);
-      expect(content).toContain("graphify_mark_stale");
+      expect(content).toContain("engram_mark_stale");
       expect(content).toContain("rebase-merge");
       expect(content).toContain("rebase-apply");
       expect(content).toContain("MERGE_HEAD");
@@ -114,13 +114,13 @@ describe("hooks", () => {
     const postCommit = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
     expect(postCommit).toContain("LOCALAPPDATA");
     expect(postCommit).toContain("XDG_CACHE_HOME");
-    expect(postCommit).toContain("GRAPHIFY_LOG=\"$GRAPHIFY_CACHE_DIR/rebuild.log\"");
+    expect(postCommit).toContain("ENGRAM_LOG=\"$ENGRAM_CACHE_DIR/rebuild.log\"");
     expect(postCommit).toContain("nohup");
     expect(postCommit).toContain("command -v nohup");
     expect(postCommit).toContain("disown");
-    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toContain(".graphify/graph.json merge=graphify-json");
-    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toContain("graphify-out/graph.json merge=graphify-json");
-    expect(git(tmpDir, ["config", "--local", "--get", "merge.graphify-json.driver"])).toContain("graphify merge-driver %O %A %B");
+    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toContain(".graphify/graph.json merge=engram-json");
+    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toContain("graphify-out/graph.json merge=engram-json");
+    expect(git(tmpDir, ["config", "--local", "--get", "merge.engram-json.driver"])).toContain("engram merge-driver %O %A %B");
   });
 
   it("detects already installed hooks", () => {
@@ -142,7 +142,8 @@ describe("hooks", () => {
 
     expect(result).toContain("post-commit: updated");
     expect(content).not.toContain("echo stale");
-    expect(content).toContain("graphify_mark_stale");
+    expect(content).not.toContain("# graphify-hook-start");
+    expect(content).toContain("engram_mark_stale");
   });
 
   it("uninstalls hooks", () => {
@@ -151,7 +152,7 @@ describe("hooks", () => {
     expect(result).toContain("post-commit: removed");
     expect(result).toContain("post-rewrite: removed");
     expect(result).toContain(".gitattributes:");
-    expect(result).toContain("merge.graphify-json.driver:");
+    expect(result).toContain("merge.engram-json.driver:");
   });
 
   it("reports status correctly", () => {
@@ -159,14 +160,14 @@ describe("hooks", () => {
     expect(before).toContain("post-commit: not installed");
     expect(before).toContain("post-rewrite: not installed");
     expect(before).toContain(".gitattributes: not installed");
-    expect(before).toContain("merge.graphify-json.driver: not installed");
+    expect(before).toContain("merge.engram-json.driver: not installed");
 
     install(tmpDir);
     const after = status(tmpDir);
     expect(after).toContain("post-commit: installed");
     expect(after).toContain("post-rewrite: installed");
     expect(after).toContain(".gitattributes: installed");
-    expect(after).toContain("merge.graphify-json.driver: installed");
+    expect(after).toContain("merge.engram-json.driver: installed");
   });
 
   it("appends to existing hook without overwriting", () => {
@@ -177,7 +178,7 @@ describe("hooks", () => {
     const content = readFileSync(path, "utf-8");
 
     expect(content).toContain("existing hook");
-    expect(content).toContain("graphify-hook-start");
+    expect(content).toContain("engram-hook-start");
   });
 
   it("preserves other hook content on uninstall", () => {
@@ -189,7 +190,7 @@ describe("hooks", () => {
     const content = readFileSync(path, "utf-8");
 
     expect(content).toContain("keep me");
-    expect(content).not.toContain("graphify-hook-start");
+    expect(content).not.toContain("engram-hook-start");
   });
 
   it("installs into the common hooks directory from a linked worktree", () => {
@@ -210,7 +211,7 @@ describe("hooks", () => {
     try {
       git(tmpDir, ["config", "--local", "core.hooksPath", outsideHooksDir]);
 
-      expect(() => install(tmpDir)).toThrow("Refusing to install graphify hooks outside");
+      expect(() => install(tmpDir)).toThrow("Refusing to install Engram hooks outside");
     } finally {
       rmSync(outsideHooksDir, { recursive: true, force: true });
     }
@@ -251,13 +252,13 @@ describe("hooks", () => {
       expect(result).toContain("post-commit: appended to existing post-commit hook");
       const content = readFileSync(join(sharedHooks, "post-commit"), "utf-8");
       expect(content).toContain("keep me");
-      expect(content).toContain("graphify-hook-start");
+      expect(content).toContain("engram-hook-start");
       expect(status(tmpDir)).toContain("post-commit: installed");
 
       expect(() => uninstall(tmpDir)).not.toThrow();
       const after = readFileSync(join(sharedHooks, "post-commit"), "utf-8");
       expect(after).toContain("keep me");
-      expect(after).not.toContain("graphify-hook-start");
+      expect(after).not.toContain("engram-hook-start");
     } finally {
       rmSync(sharedHooks, { recursive: true, force: true });
     }
@@ -280,22 +281,23 @@ describe("hooks", () => {
         expect(content).not.toContain("__PINNED_GRAPHIFY__");
         // No absolute filesystem path derived from process.execPath is embedded.
         // The only interpreter reference is the hard-coded literal used by
-        // graphify_detect_cmd(), not a path taken from the environment.
-        expect(content).not.toMatch(/GRAPHIFY_CMD="\/[^"]+"/);
+        // engram_detect_cmd(), not a path taken from the environment.
+        expect(content).not.toMatch(/ENGRAM_CMD="\/[^"]+"/);
       }
     });
 
-    it("hook scripts set GRAPHIFY_CMD only to the known safe literal value and never an npm/npx fallback", () => {
+    it("hook scripts set ENGRAM_CMD only to the known safe literal value and never an npm/npx fallback", () => {
       install(tmpDir);
       const content = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
       // The detect function must assign only the safe, static value.
-      expect(content).toContain('GRAPHIFY_CMD="graphify"');
+      expect(content).toContain('ENGRAM_CMD="engram"');
+      expect(content).toContain('ENGRAM_CMD="graphify"');
       // The implicit package-manager fallback must never be distributed.
       expect(content).not.toContain("npx");
-      // Shell metacharacters must not appear in any GRAPHIFY_CMD assignment.
+      // Shell metacharacters must not appear in any ENGRAM_CMD assignment.
       const assignmentLines = content
         .split("\n")
-        .filter((l) => l.trimStart().startsWith("GRAPHIFY_CMD="));
+        .filter((l) => l.trimStart().startsWith("ENGRAM_CMD="));
       for (const line of assignmentLines) {
         expect(line).not.toMatch(/[;`$(){}|<>\\]/);
       }
@@ -305,7 +307,7 @@ describe("hooks", () => {
       install(tmpDir);
       const content = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
       // The redirect target must be double-quoted so paths with spaces work.
-      expect(content).toContain('> "$GRAPHIFY_LOG"');
+      expect(content).toContain('> "$ENGRAM_LOG"');
       // nohup must be present for background execution.
       expect(content).toContain("nohup sh -c");
     });
@@ -907,7 +909,7 @@ describe("hooks", () => {
       install(tmpDir);
       for (const name of ["post-commit", "post-checkout", "post-merge", "post-rewrite"]) {
         const content = readFileSync(hookPath(tmpDir, name), "utf-8");
-        expect(content).toContain('GRAPHIFY_CMD="graphify"');
+        expect(content).toContain('ENGRAM_CMD="graphify"');
         expect(content).not.toContain("npx");
       }
 
@@ -1006,23 +1008,23 @@ describe("hooks", () => {
         execFileSync("git", ["-C", legacyDir, "init", "-q"]);
         const legacyResult = install(legacyDir);
         expect(legacyResult).toContain(".gitattributes:");
-        expect(legacyResult).toContain("merge.graphify-json.driver:");
+        expect(legacyResult).toContain("merge.engram-json.driver:");
         const legacyHook = readFileSync(
           join(legacyDir, ".git", "hooks", "post-commit"),
           "utf-8",
         );
-        expect(legacyHook).toContain("graphify_mark_stale");
+        expect(legacyHook).toContain("engram_mark_stale");
         expect(legacyHook).not.toContain("engram-live-signal-start");
 
         // And the live installation carries none of the legacy machinery.
         const liveHook = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
         expect(liveHook).toContain("engram-live-signal-start");
-        expect(liveHook).not.toContain("graphify_mark_stale");
+        expect(liveHook).not.toContain("engram_mark_stale");
         expect(existsSync(join(tmpDir, ".gitattributes"))).toBe(false);
         const liveConfig = execFileSync("git", ["-C", tmpDir, "config", "--local", "--list"], {
           encoding: "utf-8",
         });
-        expect(liveConfig).not.toContain("merge.graphify-json");
+        expect(liveConfig).not.toContain("merge.engram-json");
       } finally {
         rmSync(legacyDir, { recursive: true, force: true });
       }

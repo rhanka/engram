@@ -25,7 +25,7 @@ describe("Codex integration contract", () => {
     expect(section).toContain("use the installed `engram` skill");
     expect(section).toContain("`$engram ...`");
     expect(section).toContain("not a Bash subcommand");
-    expect(section).toContain(".graphify_runtime.json");
+    expect(section).toContain(".engram_runtime.json");
     expect(section).toContain(".engram/cache/");
     expect(section).toContain(
       "git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update",
@@ -38,17 +38,16 @@ describe("Codex integration contract", () => {
     const readme = readFileSync(new URL("../README.md", import.meta.url), "utf-8");
 
     expect(skill).toContain("trigger: $engram");
-    expect(skill).toContain("`$graphify` still triggers this skill");
     expect(skill).toContain("### Step 2 - Detect files");
     expect(skill).toContain("$engram <path> --directed");
-    expect(skill).toContain("GRAPHIFY_DIRECTED_FLAG");
+    expect(skill).toContain("ENGRAM_DIRECTED_FLAG");
     expect(skill).toContain("finalize-build");
     expect(skill).toContain("finalize-update");
     expect(skill).toContain("regenerate the labeled artifacts");
     expect(skill).toContain("--directed");
     expect(skill).toContain("--graph-out .engram/graph.json");
     expect(skill).toContain("engram studio export .engram/studio");
-    expect(skill).toContain(".graphify_runtime.json");
+    expect(skill).toContain(".engram_runtime.json");
     expect(skill).toContain("skill-runtime.js");
     expect(skill).toContain("not a Bash command like `engram .`");
     expect(skill).toContain("files.code");
@@ -57,9 +56,9 @@ describe("Codex integration contract", () => {
     expect(skill).toContain("files.image");
     expect(skill).toContain("files.video");
     expect(skill).toContain("prepare-semantic-detect");
-    expect(skill).toContain(".graphify_detect_semantic.json");
-    expect(skill).toContain(".graphify_transcripts.json");
-    expect(skill).toContain(".graphify_pdf_ocr.json");
+    expect(skill).toContain(".engram_detect_semantic.json");
+    expect(skill).toContain(".engram_transcripts.json");
+    expect(skill).toContain(".engram_pdf_ocr.json");
     expect(skill).toContain("--pdf-ocr");
     expect(skill).toContain("Codex vision");
     expect(skill).toContain("delegated OCR/vision");
@@ -73,7 +72,7 @@ describe("Codex integration contract", () => {
     expect(skill).toContain("fallback to the existing non-profile workflow");
     expect(skill).toContain(".engram/branch.json");
     expect(skill).toContain("engram migrate-state --dry-run");
-    expect(skill).not.toContain(".graphify_python");
+    expect(skill).not.toContain(".engram_python");
     expect(skill).not.toContain("python3 -m graphify");
     expect(skill).not.toContain("graphify claude install");
 

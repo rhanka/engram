@@ -528,7 +528,7 @@ describe("graphify llm-mesh bridge", () => {
       providerId: "openai",
       modelId: "gpt-5.5",
       messages: [{ role: "user", content: "hello" }],
-    })).rejects.toThrow("Graphify mesh: no authResolver configured for provider 'openai'");
+    })).rejects.toThrow("Engram mesh: no authResolver configured for provider 'openai'");
   });
 
   it("forwards quota only when it is a plain object (rejecting arrays and non-plain objects)", async () => {

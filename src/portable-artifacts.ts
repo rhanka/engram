@@ -31,6 +31,7 @@ const LOCAL_LIFECYCLE_FILES = new Set([
 ]);
 
 const LOCAL_LIFECYCLE_PREFIXES = [
+  ".engram_",
   ".graphify_",
   "cache/",
   "converted/",
@@ -149,8 +150,10 @@ function normalizeFileMap(root: string, files?: Record<string, string[]>): Recor
 }
 
 export function makeDetectionPortable(detection: DetectionResult, root: string): DetectionResult {
+  const { graphifyignore_patterns: legacyCount, ...current } = detection;
   return {
-    ...detection,
+    ...current,
+    engramignore_patterns: current.engramignore_patterns ?? legacyCount ?? 0,
     files: normalizeFileMap(root, detection.files),
     skipped_sensitive: detection.skipped_sensitive.map((value) => toProjectRelativePath(root, value)),
     ...(detection.new_files ? { new_files: normalizeFileMap(root, detection.new_files) } : {}),

@@ -10,6 +10,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { resolveGraphInputPath } from "./paths.js";
 import Graph from "graphology";
 import type { Extraction, OntologyCitation } from "./types.js";
 import { unionCitations } from "./citations.js";
@@ -506,7 +507,7 @@ export interface BuildMergeOptions extends BuildOptions {
 }
 
 export function buildMerge(newChunks: Extraction[], options?: BuildMergeOptions): Graph {
-  const graphPath = resolve(options?.graphPath ?? ".graphify/graph.json");
+  const graphPath = resolveGraphInputPath(options?.graphPath);
   const base: Extraction[] = [];
   let existingCodeNodeCount = 0;
 

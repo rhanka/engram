@@ -735,8 +735,8 @@ describe("public CLI runtime commands", () => {
     expect(result.logs.join("\n")).toContain("[engram extract] wrote");
     expect(existsSync(join(outDir, ".engram", "graph.json"))).toBe(true);
     expect(existsSync(join(outDir, ".engram", "GRAPH_REPORT.md"))).toBe(true);
-    expect(existsSync(join(outDir, ".engram", ".graphify_analysis.json"))).toBe(true);
-    expect(existsSync(join(outDir, ".engram", ".graphify_labels.json"))).toBe(true);
+    expect(existsSync(join(outDir, ".engram", ".engram_analysis.json"))).toBe(true);
+    expect(existsSync(join(outDir, ".engram", ".engram_labels.json"))).toBe(true);
   });
 
   it("supports extract --no-cluster for raw merged extraction output", async () => {
@@ -748,7 +748,7 @@ describe("public CLI runtime commands", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.logs.join("\n")).toContain("no clustering");
-    expect(existsSync(join(dir, ".engram", ".graphify_extract.json"))).toBe(true);
+    expect(existsSync(join(dir, ".engram", ".engram_extract.json"))).toBe(true);
     expect(existsSync(join(dir, ".engram", "graph.json"))).toBe(false);
   });
 
@@ -780,7 +780,7 @@ describe("public CLI runtime commands", () => {
     expect(instructions).toContain("No provider API key was read or persisted");
 
     // No direct semantic file should have been produced.
-    expect(existsSync(join(dir, ".engram", ".graphify_semantic.json"))).toBe(false);
+    expect(existsSync(join(dir, ".engram", ".engram_semantic.json"))).toBe(false);
   });
 
   it("requires provided semantic extraction for non-code headless corpora", async () => {
@@ -1014,7 +1014,7 @@ describe("public CLI runtime commands", () => {
 
       // Fast LLM-free hook rebuild: graph written, but descriptions/labels pending.
       expect(existsSync(join(dir, ".engram", "graph.json"))).toBe(true);
-      const markerPath = join(dir, ".engram", ".graphify_describe_pending");
+      const markerPath = join(dir, ".engram", ".engram_describe_pending");
       expect(existsSync(markerPath)).toBe(true);
 
       // check-update surfaces the marker and recommends the gap-fill.
@@ -1042,7 +1042,7 @@ describe("public CLI runtime commands", () => {
 
       // The marker is reserved for the git-hook path (markDescribePending). An
       // explicit user opt-out must NOT leave it behind.
-      const markerPath = join(dir, ".engram", ".graphify_describe_pending");
+      const markerPath = join(dir, ".engram", ".engram_describe_pending");
       expect(existsSync(markerPath)).toBe(false);
 
       // check-update must NOT nag about descriptions/labels or --fill-missing.
@@ -1286,7 +1286,7 @@ describe("public CLI runtime commands", () => {
     expect(first.exitCode).toBe(0);
 
     // Rename a community label and assert it survives the next rebuild.
-    const labelsPath = join(dir, ".engram", ".graphify_labels.json");
+    const labelsPath = join(dir, ".engram", ".engram_labels.json");
     expect(existsSync(labelsPath)).toBe(true);
     const initial = JSON.parse(readFileSync(labelsPath, "utf-8")) as Record<string, string>;
     const firstCid = Object.keys(initial)[0]!;
@@ -1333,7 +1333,7 @@ describe("public CLI runtime commands", () => {
     const result = await runCli(["cluster-only", dir], dir);
     expect(result.exitCode).toBe(0);
 
-    const persistedLabels = JSON.parse(readFileSync(labelsPath, "utf-8")) as Record<string, string>;
+    const persistedLabels = JSON.parse(readFileSync(join(graphDir, ".engram_labels.json"), "utf-8")) as Record<string, string>;
     const rebuiltGraph = JSON.parse(
       readFileSync(graphPath, "utf-8"),
     ) as { graph?: { community_labels?: Record<string, string> } };
@@ -1345,7 +1345,7 @@ describe("public CLI runtime commands", () => {
     expect(graphValues).toContain("DocsLayer");
 
     const analysis = JSON.parse(
-      readFileSync(join(graphDir, ".graphify_analysis.json"), "utf-8"),
+      readFileSync(join(graphDir, ".engram_analysis.json"), "utf-8"),
     ) as { labels?: Record<string, string> };
     const analysisValues = Object.values(analysis.labels ?? {});
     expect(analysisValues).toContain("AuthCore");

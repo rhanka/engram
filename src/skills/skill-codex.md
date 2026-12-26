@@ -6,11 +6,9 @@ trigger: $engram
 
 # $engram
 
-> Alias: `$graphify` still triggers this skill (deprecated alias for `$engram`).
-
 Turn any folder of files into a navigable knowledge graph with community detection, a verifiable audit trail, and three outputs: a static Ontology Studio, GraphRAG-ready JSON, and a plain-language `GRAPH_REPORT.md`.
 
-This Codex skill is **TypeScript-backed**. Before calling the run successful, confirm [.engram/.graphify_runtime.json](.engram/.graphify_runtime.json) exists and contains `"runtime": "typescript"`.
+This Codex skill is **TypeScript-backed**. Before calling the run successful, confirm [.engram/.engram_runtime.json](.engram/.engram_runtime.json) exists and contains `"runtime": "typescript"`.
 
 ## Usage
 
@@ -83,10 +81,10 @@ Follow these steps in order. Do not skip the runtime proof step.
 ### Step 0 - Clone GitHub repos when the input is a GitHub URL
 
 ```bash
-GRAPHIFY_BRANCH_FLAG=""
-if the original invocation included --branch <name>, set GRAPHIFY_BRANCH_FLAG="--branch <name>"
+ENGRAM_BRANCH_FLAG=""
+if the original invocation included --branch <name>, set ENGRAM_BRANCH_FLAG="--branch <name>"
 
-LOCAL_PATH=$(engram clone "INPUT_GITHUB_URL" $GRAPHIFY_BRANCH_FLAG)
+LOCAL_PATH=$(engram clone "INPUT_GITHUB_URL" $ENGRAM_BRANCH_FLAG)
 ```
 
 Replace `INPUT_PATH` with `LOCAL_PATH` for all subsequent commands.
@@ -94,10 +92,10 @@ Replace `INPUT_PATH` with `LOCAL_PATH` for all subsequent commands.
 ### Step 1 - Resolve the installed TypeScript runtime
 
 ```bash
-GRAPHIFY_BIN=$(command -v engram 2>/dev/null || command -v graphify 2>/dev/null || true)
+ENGRAM_BIN=$(command -v engram 2>/dev/null || true)
 NODE_BIN=$(command -v node 2>/dev/null || true)
 
-if [ -z "$GRAPHIFY_BIN" ]; then
+if [ -z "$ENGRAM_BIN" ]; then
   echo "ERROR: engram is not installed. Install the TypeScript package first."
   echo "Run: npm install -g @sentropic/engram"
   exit 1
@@ -108,18 +106,18 @@ if [ -z "$NODE_BIN" ]; then
   exit 1
 fi
 
-GRAPHIFY_CLI=$("$NODE_BIN" -e "const fs=require('fs'); console.log(fs.realpathSync(process.argv[1]));" "$GRAPHIFY_BIN")
-GRAPHIFY_DIST_DIR=$("$NODE_BIN" -e "const path=require('path'); console.log(path.dirname(process.argv[1]));" "$GRAPHIFY_CLI")
-GRAPHIFY_RUNTIME="$GRAPHIFY_DIST_DIR/skill-runtime.js"
+ENGRAM_CLI=$("$NODE_BIN" -e "const fs=require('fs'); console.log(fs.realpathSync(process.argv[1]));" "$ENGRAM_BIN")
+ENGRAM_DIST_DIR=$("$NODE_BIN" -e "const path=require('path'); console.log(path.dirname(process.argv[1]));" "$ENGRAM_CLI")
+ENGRAM_RUNTIME="$ENGRAM_DIST_DIR/skill-runtime.js"
 
 mkdir -p .engram
-printf '%s' "$NODE_BIN" > .engram/.graphify_node
-printf '%s' "$GRAPHIFY_RUNTIME" > .engram/.graphify_runtime_script
-"$NODE_BIN" "$GRAPHIFY_RUNTIME" runtime-info > .engram/.graphify_runtime.json
+printf '%s' "$NODE_BIN" > .engram/.engram_node
+printf '%s' "$ENGRAM_RUNTIME" > .engram/.engram_runtime_script
+"$NODE_BIN" "$ENGRAM_RUNTIME" runtime-info > .engram/.engram_runtime.json
 
 "$NODE_BIN" -e "
   const fs = require('fs');
-  const runtime = JSON.parse(fs.readFileSync('.engram/.graphify_runtime.json', 'utf8'));
+  const runtime = JSON.parse(fs.readFileSync('.engram/.engram_runtime.json', 'utf8'));
   if (runtime.runtime !== 'typescript') {
     console.error('ERROR: expected TypeScript runtime, got', runtime.runtime);
     process.exit(1);
@@ -132,7 +130,7 @@ If this step fails, stop and tell the user exactly why. Do not continue with a P
 **In every subsequent bash block, use:**
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" ...
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" ...
 ```
 
 That keeps the run pinned to the resolved TypeScript runtime.
@@ -140,11 +138,11 @@ That keeps the run pinned to the resolved TypeScript runtime.
 ### Step 2 - Detect files
 
 ```bash
-GRAPHIFY_SCOPE_FLAG="--scope auto"
-if the original invocation included --all, set GRAPHIFY_SCOPE_FLAG="--all"
-if the original invocation included --scope <mode>, set GRAPHIFY_SCOPE_FLAG="--scope <mode>"
+ENGRAM_SCOPE_FLAG="--scope auto"
+if the original invocation included --all, set ENGRAM_SCOPE_FLAG="--all"
+if the original invocation included --scope <mode>, set ENGRAM_SCOPE_FLAG="--scope <mode>"
 
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" detect "INPUT_PATH" $GRAPHIFY_SCOPE_FLAG --out .engram/.graphify_detect.json
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" detect "INPUT_PATH" $ENGRAM_SCOPE_FLAG --out .engram/.engram_detect.json
 ```
 
 Replace `INPUT_PATH` with the actual path the user provided. Do not print the raw JSON. Read it silently and present a clean summary:
@@ -178,24 +176,24 @@ Then act on it:
 Always run this step. It transcribes audio/video when present, runs local PDF preflight for papers, and converts text-layer PDFs locally. For scanned/low-text PDFs, keep two OCR paths explicit: the assistant vision model may interpret the original PDF or extracted image chunks during semantic extraction, and `mistral-ocr` may be used when OCR is explicitly requested or when a configured `MISTRAL_API_KEY` is available and preflight detects a scanned/low-text PDF. Do not call Mistral blindly. In `auto` mode, if no key/provider is available, leave the source PDF in semantic inputs so the assistant path can still handle it. Generated transcripts, PDF Markdown sidecars, and relevant PDF-extracted images are treated as semantic inputs during semantic extraction.
 
 ```bash
-GRAPHIFY_WHISPER_FLAG=""
-if the original invocation included --whisper-model <name>, set GRAPHIFY_WHISPER_FLAG="--whisper-model <name>"
-GRAPHIFY_PDF_OCR_FLAG=""
-if the original invocation included --pdf-ocr <mode>, set GRAPHIFY_PDF_OCR_FLAG="--pdf-ocr <mode>"
+ENGRAM_WHISPER_FLAG=""
+if the original invocation included --whisper-model <name>, set ENGRAM_WHISPER_FLAG="--whisper-model <name>"
+ENGRAM_PDF_OCR_FLAG=""
+if the original invocation included --pdf-ocr <mode>, set ENGRAM_PDF_OCR_FLAG="--pdf-ocr <mode>"
 
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" prepare-semantic-detect \
-  $GRAPHIFY_WHISPER_FLAG \
-  $GRAPHIFY_PDF_OCR_FLAG \
-  --detect .engram/.graphify_detect.json \
-  --out .engram/.graphify_detect_semantic.json \
-  --transcripts-out .engram/.graphify_transcripts.json \
-  --pdf-out .engram/.graphify_pdf_ocr.json \
-  --analysis .engram/.graphify_analysis.json
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" prepare-semantic-detect \
+  $ENGRAM_WHISPER_FLAG \
+  $ENGRAM_PDF_OCR_FLAG \
+  --detect .engram/.engram_detect.json \
+  --out .engram/.engram_detect_semantic.json \
+  --transcripts-out .engram/.engram_transcripts.json \
+  --pdf-out .engram/.engram_pdf_ocr.json \
+  --analysis .engram/.engram_analysis.json
 ```
 
 After this step:
-- use [.engram/.graphify_detect_semantic.json](.engram/.graphify_detect_semantic.json) for semantic cache and semantic extraction
-- keep using [.engram/.graphify_detect.json](.engram/.graphify_detect.json) for manifest, cost, and final reporting
+- use [.engram/.engram_detect_semantic.json](.engram/.engram_detect_semantic.json) for semantic cache and semantic extraction
+- keep using [.engram/.engram_detect.json](.engram/.engram_detect.json) for manifest, cost, and final reporting
 - the runtime prints `Prepared semantic inputs: N transcript(s), M PDF sidecar(s)`
 
 ### Step 3 - Extract entities and relationships
@@ -205,8 +203,8 @@ Track whether `--mode deep` and `--directed` were given. Pass deep mode to every
 Before running the build/finalization commands below, set this once:
 
 ```bash
-GRAPHIFY_DIRECTED_FLAG=""
-if the original invocation included --directed, set GRAPHIFY_DIRECTED_FLAG="--directed"
+ENGRAM_DIRECTED_FLAG=""
+if the original invocation included --directed, set ENGRAM_DIRECTED_FLAG="--directed"
 ```
 
 This step has two parts:
@@ -218,9 +216,9 @@ Run Part A and Part B in parallel.
 #### Part A - Structural extraction for code files
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" extract-ast \
-  --detect .engram/.graphify_detect.json \
-  --out .engram/.graphify_ast.json
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" extract-ast \
+  --detect .engram/.engram_detect.json \
+  --out .engram/.engram_ast.json
 ```
 
 #### Part B - Semantic extraction with Codex
@@ -234,30 +232,30 @@ Use this rule:
 ##### Step B0 - Check semantic extraction cache first
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" check-semantic-cache \
-  --detect .engram/.graphify_detect_semantic.json \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" check-semantic-cache \
+  --detect .engram/.engram_detect_semantic.json \
   --root . \
-  --cached-out .engram/.graphify_cached.json \
-  --uncached-out .engram/.graphify_uncached.txt
+  --cached-out .engram/.engram_cached.json \
+  --uncached-out .engram/.engram_uncached.txt
 ```
 
-Only extract files listed in [.engram/.graphify_uncached.txt](.engram/.graphify_uncached.txt). If that file is empty, skip straight to Part C.
+Only extract files listed in [.engram/.engram_uncached.txt](.engram/.engram_uncached.txt). If that file is empty, skip straight to Part C.
 
 ##### Step B1 - Split uncached files into chunks
 
-Load the file list from [.engram/.graphify_uncached.txt](.engram/.graphify_uncached.txt). Split into chunks of 20-25 files each. Put each image in its own chunk. PDF sidecar Markdown can reference extracted image artifacts under `.engram/converted/pdf/*_images/`; when those images contain diagrams, tables, captions, or embedded text that carry meaning, include them as image chunks or describe the delegated OCR/vision output with provenance back to the source PDF. Keep files from the same directory together when possible.
+Load the file list from [.engram/.engram_uncached.txt](.engram/.engram_uncached.txt). Split into chunks of 20-25 files each. Put each image in its own chunk. PDF sidecar Markdown can reference extracted image artifacts under `.engram/converted/pdf/*_images/`; when those images contain diagrams, tables, captions, or embedded text that carry meaning, include them as image chunks or describe the delegated OCR/vision output with provenance back to the source PDF. Keep files from the same directory together when possible.
 
 ##### Step B2 - Choose local extraction vs subagents
 
 If there is exactly one chunk and it contains 20 files or fewer:
 - stay in the main Codex thread
 - read those files directly
-- produce [.engram/.graphify_semantic_new.json](.engram/.graphify_semantic_new.json) yourself, using the exact schema below
+- produce [.engram/.engram_semantic_new.json](.engram/.engram_semantic_new.json) yourself, using the exact schema below
 
 If there are multiple chunks:
 - use `spawn_agent` once per chunk
 - dispatch them all in the same response so they run in parallel
-- collect each result, validate JSON, and write the merged result to [.engram/.graphify_semantic_new.json](.engram/.graphify_semantic_new.json)
+- collect each result, validate JSON, and write the merged result to [.engram/.engram_semantic_new.json](.engram/.engram_semantic_new.json)
 
 Use this extraction prompt, whether you apply it locally or inside subagents:
 
@@ -292,9 +290,9 @@ Output exactly:
 
 ##### Step B3 - Finalize the build
 
-If you used subagents, wait for all of them, parse each result as JSON, skip failed chunks with a warning, and merge the successful chunks into [.engram/.graphify_semantic_new.json](.engram/.graphify_semantic_new.json). If more than half the chunks fail, stop.
+If you used subagents, wait for all of them, parse each result as JSON, skip failed chunks with a warning, and merge the successful chunks into [.engram/.engram_semantic_new.json](.engram/.engram_semantic_new.json). If more than half the chunks fail, stop.
 
-If you extracted locally, write your final JSON directly to [.engram/.graphify_semantic_new.json](.engram/.graphify_semantic_new.json).
+If you extracted locally, write your final JSON directly to [.engram/.engram_semantic_new.json](.engram/.engram_semantic_new.json).
 
 Then run one finalization command. It will:
 - save fresh semantic results into the cache
@@ -304,16 +302,16 @@ Then run one finalization command. It will:
 - generate `graph.json`, `GRAPH_REPORT.md`, `manifest.json`, `cost.json`
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" finalize-build \
-  $GRAPHIFY_DIRECTED_FLAG \
-  --detect .engram/.graphify_detect.json \
-  --ast .engram/.graphify_ast.json \
-  --cached .engram/.graphify_cached.json \
-  --semantic-new .engram/.graphify_semantic_new.json \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" finalize-build \
+  $ENGRAM_DIRECTED_FLAG \
+  --detect .engram/.engram_detect.json \
+  --ast .engram/.engram_ast.json \
+  --cached .engram/.engram_cached.json \
+  --semantic-new .engram/.engram_semantic_new.json \
   --root "INPUT_PATH" \
   --graph-out .engram/graph.json \
   --report-out .engram/GRAPH_REPORT.md \
-  --analysis-out .engram/.graphify_analysis.json \
+  --analysis-out .engram/.engram_analysis.json \
   --cost-out .engram/cost.json
 ```
 
@@ -329,17 +327,17 @@ engram cite . --only-missing  # additive pass: only nodes with no citations yet
 engram cite . --dry-run       # report coverage without writing
 ```
 
-Read [.engram/.graphify_analysis.json](.engram/.graphify_analysis.json). For each community key, choose a 2-5 word plain-language name.
+Read [.engram/.engram_analysis.json](.engram/.engram_analysis.json). For each community key, choose a 2-5 word plain-language name.
 
-Write those labels to [.engram/.graphify_labels.json](.engram/.graphify_labels.json), then regenerate the labeled artifacts:
+Write those labels to [.engram/.engram_labels.json](.engram/.engram_labels.json), then regenerate the labeled artifacts:
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" write-labeled-report \
-  $GRAPHIFY_DIRECTED_FLAG \
-  --extract .engram/.graphify_extract.json \
-  --detect .engram/.graphify_detect.json \
-  --analysis .engram/.graphify_analysis.json \
-  --labels .engram/.graphify_labels.json \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" write-labeled-report \
+  $ENGRAM_DIRECTED_FLAG \
+  --extract .engram/.engram_extract.json \
+  --detect .engram/.engram_detect.json \
+  --analysis .engram/.engram_analysis.json \
+  --labels .engram/.engram_labels.json \
   --root "INPUT_PATH" \
   --report-out .engram/GRAPH_REPORT.md \
   --graph-out .engram/graph.json
@@ -372,40 +370,40 @@ Sidecars live under `.engram/wiki/descriptions/` with an index at `.engram/wiki/
 If `--svg` was requested:
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" export-svg \
-  $GRAPHIFY_DIRECTED_FLAG \
-  --extract .engram/.graphify_extract.json \
-  --analysis .engram/.graphify_analysis.json \
-  --labels .engram/.graphify_labels.json \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" export-svg \
+  $ENGRAM_DIRECTED_FLAG \
+  --extract .engram/.engram_extract.json \
+  --analysis .engram/.engram_analysis.json \
+  --labels .engram/.engram_labels.json \
   --out .engram/graph.svg
 ```
 
 If `--graphml` was requested:
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" export-graphml \
-  $GRAPHIFY_DIRECTED_FLAG \
-  --extract .engram/.graphify_extract.json \
-  --analysis .engram/.graphify_analysis.json \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" export-graphml \
+  $ENGRAM_DIRECTED_FLAG \
+  --extract .engram/.engram_extract.json \
+  --analysis .engram/.engram_analysis.json \
   --out .engram/graph.graphml
 ```
 
 If `--neo4j` was requested:
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" export-cypher \
-  $GRAPHIFY_DIRECTED_FLAG \
-  --extract .engram/.graphify_extract.json \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" export-cypher \
+  $ENGRAM_DIRECTED_FLAG \
+  --extract .engram/.engram_extract.json \
   --out .engram/cypher.txt
 ```
 
 If `--neo4j-push <uri>` was requested, ask for credentials if needed, then run:
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" push-neo4j \
-  $GRAPHIFY_DIRECTED_FLAG \
-  --extract .engram/.graphify_extract.json \
-  --analysis .engram/.graphify_analysis.json \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" push-neo4j \
+  $ENGRAM_DIRECTED_FLAG \
+  --extract .engram/.engram_extract.json \
+  --analysis .engram/.engram_analysis.json \
   --uri "NEO4J_URI" \
   --user "NEO4J_USER" \
   --password "NEO4J_PASSWORD"
@@ -434,7 +432,7 @@ engram watch "INPUT_PATH" --debounce 3
 If `total_words > 5000`, run:
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" benchmark \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" benchmark \
   --graph .engram/graph.json \
   --corpus-words TOTAL_WORDS
 ```
@@ -442,7 +440,7 @@ $(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" benchmar
 Clean up temp files:
 
 ```bash
-rm -f .engram/.graphify_detect.json .engram/.graphify_detect_semantic.json .engram/.graphify_transcripts.json .engram/.graphify_pdf_ocr.json .engram/.graphify_ast.json .engram/.graphify_cached.json .engram/.graphify_uncached.txt .engram/.graphify_semantic_new.json .engram/.graphify_analysis.json
+rm -f .engram/.engram_detect.json .engram/.engram_detect_semantic.json .engram/.engram_transcripts.json .engram/.engram_pdf_ocr.json .engram/.engram_ast.json .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json .engram/.engram_analysis.json
 rm -f .engram/needs_update 2>/dev/null || true
 ```
 
@@ -454,7 +452,7 @@ Graph complete. Outputs in PATH_TO_DIR/.engram/
   studio/                    - static Ontology Studio (serve with any static file server, open index.html)
   GRAPH_REPORT.md            - audit report
   graph.json                 - raw graph data
-  .engram/.graphify_runtime.json     - runtime proof for this Codex run
+  .engram/.engram_runtime.json     - runtime proof for this Codex run
 ```
 
 Then paste only these sections from `GRAPH_REPORT.md`:
@@ -464,7 +462,7 @@ Then paste only these sections from `GRAPH_REPORT.md`:
 
 End with:
 
-> "The runtime proof is in `.engram/.graphify_runtime.json` and should say `typescript`. Want me to trace one of the suggested questions?"
+> "The runtime proof is in `.engram/.engram_runtime.json` and should say `typescript`. Want me to trace one of the suggested questions?"
 
 ## For --update
 
@@ -473,10 +471,10 @@ Use this when files changed since the last run.
 First detect only the changed files:
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" detect-incremental \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" detect-incremental \
   "INPUT_PATH" \
   --manifest .engram/manifest.json \
-  --out .engram/.graphify_incremental.json
+  --out .engram/.engram_incremental.json
 ```
 
 If `new_total == 0`, stop with `No files changed since last run. Nothing to update.`
@@ -486,7 +484,7 @@ Then determine whether all changed files are code files:
 ```bash
 node -e "
   const fs = require('fs');
-  const data = JSON.parse(fs.readFileSync('.engram/.graphify_incremental.json', 'utf8'));
+  const data = JSON.parse(fs.readFileSync('.engram/.engram_incremental.json', 'utf8'));
   const codeExts = new Set(['.py','.ts','.tsx','.js','.jsx','.go','.rs','.java','.cpp','.cc','.cxx','.c','.h','.hpp','.rb','.swift','.kt','.kts','.cs','.scala','.php','.lua','.zig','.ps1','.ex','.exs','.m','.mm','.jl']);
   const changed = Object.values(data.new_files || {}).flat();
   const codeOnly = changed.length > 0 && changed.every((file) => codeExts.has(require('path').extname(file).toLowerCase()));
@@ -500,63 +498,63 @@ If code-only:
 - write an empty semantic extraction JSON:
 
 ```bash
-cat > .engram/.graphify_semantic.json <<'EOF'
+cat > .engram/.engram_semantic.json <<'EOF'
 {"nodes":[],"edges":[],"hyperedges":[],"input_tokens":0,"output_tokens":0}
 EOF
 ```
 
 If not code-only:
-- run the full Step 3 flow again, but use [.engram/.graphify_incremental.json](.engram/.graphify_incremental.json) as the detection file
+- run the full Step 3 flow again, but use [.engram/.engram_incremental.json](.engram/.engram_incremental.json) as the detection file
 - always prepare the semantic detection file first. It is a safe no-op if `new_files.video` and `new_files.paper` are empty:
 
 ```bash
-GRAPHIFY_WHISPER_FLAG=""
-if the original invocation included --whisper-model <name>, set GRAPHIFY_WHISPER_FLAG="--whisper-model <name>"
-GRAPHIFY_PDF_OCR_FLAG=""
-if the original invocation included --pdf-ocr <mode>, set GRAPHIFY_PDF_OCR_FLAG="--pdf-ocr <mode>"
+ENGRAM_WHISPER_FLAG=""
+if the original invocation included --whisper-model <name>, set ENGRAM_WHISPER_FLAG="--whisper-model <name>"
+ENGRAM_PDF_OCR_FLAG=""
+if the original invocation included --pdf-ocr <mode>, set ENGRAM_PDF_OCR_FLAG="--pdf-ocr <mode>"
 
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" prepare-semantic-detect \
-  $GRAPHIFY_WHISPER_FLAG \
-  $GRAPHIFY_PDF_OCR_FLAG \
-  --detect .engram/.graphify_incremental.json \
-  --out .engram/.graphify_incremental_semantic.json \
-  --transcripts-out .engram/.graphify_transcripts.json \
-  --pdf-out .engram/.graphify_pdf_ocr.json \
-  --analysis .engram/.graphify_analysis.json \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" prepare-semantic-detect \
+  $ENGRAM_WHISPER_FLAG \
+  $ENGRAM_PDF_OCR_FLAG \
+  --detect .engram/.engram_incremental.json \
+  --out .engram/.engram_incremental_semantic.json \
+  --transcripts-out .engram/.engram_transcripts.json \
+  --pdf-out .engram/.engram_pdf_ocr.json \
+  --analysis .engram/.engram_analysis.json \
   --incremental
 ```
 
-- in update mode, wherever Step 3 normally references [.engram/.graphify_detect_semantic.json](.engram/.graphify_detect_semantic.json), use [.engram/.graphify_incremental_semantic.json](.engram/.graphify_incremental_semantic.json) instead
+- in update mode, wherever Step 3 normally references [.engram/.engram_detect_semantic.json](.engram/.engram_detect_semantic.json), use [.engram/.engram_incremental_semantic.json](.engram/.engram_incremental_semantic.json) instead
 - for AST, call `extract-ast --incremental`
-- for semantic cache, call `check-semantic-cache --incremental` against [.engram/.graphify_incremental_semantic.json](.engram/.graphify_incremental_semantic.json)
+- for semantic cache, call `check-semantic-cache --incremental` against [.engram/.engram_incremental_semantic.json](.engram/.engram_incremental_semantic.json)
 
 Before merging, keep a copy of the old graph:
 
 ```bash
-cp .engram/graph.json .engram/.graphify_old.json
+cp .engram/graph.json .engram/.engram_old.json
 ```
 
 Then finalize the update in one command:
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" finalize-update \
-  $GRAPHIFY_DIRECTED_FLAG \
-  --detect .engram/.graphify_incremental.json \
-  --ast .engram/.graphify_ast.json \
-  --cached .engram/.graphify_cached.json \
-  --semantic-new .engram/.graphify_semantic_new.json \
-  --existing-graph .engram/.graphify_old.json \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" finalize-update \
+  $ENGRAM_DIRECTED_FLAG \
+  --detect .engram/.engram_incremental.json \
+  --ast .engram/.engram_ast.json \
+  --cached .engram/.engram_cached.json \
+  --semantic-new .engram/.engram_semantic_new.json \
+  --existing-graph .engram/.engram_old.json \
   --root "INPUT_PATH" \
   --graph-out .engram/graph.json \
   --report-out .engram/GRAPH_REPORT.md \
-  --analysis-out .engram/.graphify_analysis.json \
+  --analysis-out .engram/.engram_analysis.json \
   --cost-out .engram/cost.json
 ```
 
 Then run Steps 5-7 again. Clean up:
 
 ```bash
-rm -f .engram/.graphify_old.json .engram/.graphify_incremental.json .engram/.graphify_incremental_semantic.json .engram/.graphify_transcripts.json .engram/.graphify_pdf_ocr.json
+rm -f .engram/.engram_old.json .engram/.engram_incremental.json .engram/.engram_incremental_semantic.json .engram/.engram_transcripts.json .engram/.engram_pdf_ocr.json
 ```
 
 ## For --cluster-only
@@ -564,12 +562,12 @@ rm -f .engram/.graphify_old.json .engram/.graphify_incremental.json .engram/.gra
 Skip detection and extraction. Re-run clustering/reporting from the existing graph:
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" cluster-only \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" cluster-only \
   --graph .engram/graph.json \
   --root "INPUT_PATH" \
   --graph-out .engram/graph.json \
   --report-out .engram/GRAPH_REPORT.md \
-  --analysis-out .engram/.graphify_analysis.json
+  --analysis-out .engram/.engram_analysis.json
 ```
 
 Then run Steps 5-7 again.
@@ -597,7 +595,7 @@ Answer using only what the graph traversal shows. If the graph lacks the answer,
 After answering, save the Q&A back into the graph memory:
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" save-query-result \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" save-query-result \
   --question "QUESTION" \
   --answer "ANSWER" \
   --memory-dir .engram/memory \
@@ -608,7 +606,7 @@ $(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" save-que
 ## For $engram path
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" path \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" path \
   --graph .engram/graph.json \
   "NODE_A" \
   "NODE_B"
@@ -619,7 +617,7 @@ Explain the path in plain language, then save it with `save-query-result`.
 ## For $engram explain
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" explain \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" explain \
   --graph .engram/graph.json \
   "NODE_NAME"
 ```
@@ -629,7 +627,7 @@ Write a 3-5 sentence explanation, then save it with `save-query-result`.
 ## For $engram add
 
 ```bash
-$(cat .engram/.graphify_node) "$(cat .engram/.graphify_runtime_script)" ingest \
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" ingest \
   "URL" \
   --target-dir ./raw \
   --author "AUTHOR" \
@@ -652,10 +650,10 @@ Behavior:
 
 ## Configured Project Profiles
 
-The profile activation rule is explicit: use this branch only when `graphify.yaml`, `graphify.yml`, `.engram/config.yaml`, or `.engram/config.yml` exists, or the invocation includes `--config` or `--profile`. If none is active, fallback to the existing non-profile workflow.
+The profile activation rule is explicit: use this branch when Engram discovers a project configuration (such as `engram.yaml` or `.engram/config.yaml`), or the invocation includes `--config` or `--profile`. If none is active, fallback to the existing non-profile workflow.
 
 Configured profile workflow:
-1. Keep the TypeScript runtime proof in `.engram/.graphify_runtime.json`; it must contain `"runtime": "typescript"`.
+1. Keep the TypeScript runtime proof in `.engram/.engram_runtime.json`; it must contain `"runtime": "typescript"`.
 2. Run `project-config` to normalize config/profile artifacts.
 3. Run the `configured-dataprep` runtime command to produce `.engram/profile/profile-state.json`, semantic detection, and registry extraction.
 4. Run the `profile-prompt` runtime command and use that prompt for assistant semantic extraction.
@@ -676,7 +674,7 @@ Use ontology lifecycle commands only when profile artifacts and `.engram/ontolog
 - Write with `ontology-patch-apply --profile-state .engram/profile/profile-state.json --patch patch.json --write` only after explicit user approval.
 - Always warn if the Git worktree is dirty before proposing a write apply.
 - Agents must not edit `.engram/graph.json` or derived `.engram/ontology/*.json` directly.
-- The default MCP server stays read-only; mutation tools require explicit `engram ontology serve --config graphify.yaml --write`.
+- The default MCP server stays read-only; mutation tools require explicit `engram ontology serve --config engram.yaml --write`.
 - Use the Public Domain Mystery Sagas repo as an external UAT and UI-mock corpus only; do not add its real corpus as Engram package fixtures.
 
 Do not add embeddings, databases, a resident LLM backend, or a forked OCR/PDF pipeline for this branch.
