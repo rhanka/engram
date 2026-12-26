@@ -12,3 +12,32 @@ engram fragrance-proposals proposals --base-snapshot profiles/fragrance/0.1.0/ba
 Use the first command's output as `previousDefinitionDigest` when amending that term. The preimage is the published definition as an RFC 8785 JSON string, including JSON quotes and escaping. The second command also accepts `--base-revision` to verify a separately trusted snapshot pin.
 
 The checker validates the [closed proposal schema](../schemas/proposal.schema.json) and performs structural checks. Policy entries marked `structuralCheck: false` require the admission workflow. Mixed categories or graph targets produce a checker note and require separate admission batches.
+
+## Sign and admit a batch
+
+1. Create the reviewer's Ed25519 key outside the checkout. Keep the PEM private. For a new single-reviewer trust list, write the reviewer's public key as base64 SPKI DER. For an existing list, use the operator-provided file.
+
+   ```sh
+   reviewer_id=reviewer
+   key="$HOME/.config/engram/fragrance-reviewer.pem"
+   trust=reviewers.json
+   (umask 077 && set -C && mkdir -p "$(dirname "$key")" && openssl genpkey -algorithm ed25519 > "$key")
+   public_key=$(openssl pkey -in "$key" -pubout -outform DER | openssl base64 -A)
+   (set -C && node -e 'console.log(JSON.stringify({[process.argv[1]]: process.argv[2]}, null, 2))' "$reviewer_id" "$public_key" > "$trust")
+   ```
+
+2. Set the current head and list the proposal files in dependency order. Run without attestations to preview the base, digest, operations, and any refusal. After reviewing the proposals and confirming each attestation in the summary, rerun with all three flags and a new output path. The signature grants no rights over sources.
+
+   ```sh
+   head=heads/fragrance/proposals/head.json
+   set -- proposals/FR-P-9000.proposal.yaml
+   engram fragrance-proposal-sign --head "$head" --reviewer-id "$reviewer_id" --key "$key" --out approvals.json --trusted-reviewers "$trust" "$@"
+   engram fragrance-proposal-sign --head "$head" --reviewer-id "$reviewer_id" --key "$key" --out approvals.json --trusted-reviewers "$trust" \
+     --attest-clean-room --attest-public-evidence --attest-privacy "$@"
+   ```
+
+3. Admit with the same trust list and proposal order. If signing without `--trusted-reviewers`, use the single-reviewer list from step 1 for admission.
+
+   ```sh
+   engram fragrance-proposal-admit --head "$head" --trusted-reviewers "$trust" --decisions approvals.json "$@"
+   ```

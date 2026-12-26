@@ -4,37 +4,52 @@ import { basename, dirname, join } from "node:path";
 import { digestOfPreimage, syncVisibleReceipt, withCorpusHeadFence, writeDurable } from "../authoring/index.js";
 import { buildFragranceCandidate, resolveAdmissionBase, type FragranceBatchOptions } from "./proposal-candidate.js";
 import { readAdmissionHead, replayAdmission } from "./proposal-admission-head.js";
-import { readApprovals, readReviewerTrust, verifyApprovals } from "./proposal-admission-decision.js";
+import { readApprovals, readReviewerTrust, verifyApprovals, type ReviewerTrust } from "./proposal-admission-decision.js";
 import { HEAD_FORMAT, type Approval, type BatchReceipt } from "./proposal-admission-schema.js";
 import { admissionTrustBinding, approvedSourceRows } from "./proposal-admission-state.js";
 import { loadFragranceProposal } from "./proposal.js";
 
-function readBatch(paths: readonly string[]) {
+export function readBatchProposal(path: string) {
+  if (!lstatSync(path).isFile()) throw new Error(`${basename(path)}: proposal must be a regular file`);
+  const parsed = loadFragranceProposal(path);
+  if (!parsed.ok) throw new Error(`${basename(path)}: ${parsed.reasons.join(", ")}`);
+  const { proposal, proposalDigest } = parsed;
+  return { proposal, proposalDigest };
+}
+
+type Batch = readonly ReturnType<typeof readBatchProposal>[];
+
+function proposalPins(batch: Batch) {
   const seen = new Set<string>();
-  if (!paths.length) throw new Error("a batch requires at least one proposal");
-  return paths.map((path) => {
-    if (!lstatSync(path).isFile()) throw new Error(`${basename(path)}: proposal must be a regular file`);
-    const parsed = loadFragranceProposal(path);
-    if (!parsed.ok) throw new Error(`${basename(path)}: ${parsed.reasons.join(", ")}`);
-    const { proposal, proposalDigest } = parsed;
-    if (seen.has(proposal.proposalId)) throw new Error(`duplicate proposal ID ${proposal.proposalId}`);
-    seen.add(proposal.proposalId);
-    return { proposal, proposalDigest };
+  if (!batch.length) throw new Error("a batch requires at least one proposal");
+  return batch.map(({ proposal: { proposalId }, proposalDigest }) => {
+    if (seen.has(proposalId)) throw new Error(`duplicate proposal ID ${proposalId}`);
+    seen.add(proposalId);
+    return { proposalId, proposalDigest };
   });
 }
 
-function prepare(options: FragranceBatchOptions) {
-  if (!lstatSync(options.headPath).isFile()) throw new Error("admission head must be a regular file");
-  const trust = readReviewerTrust(options.trustPath);
-  const head = readAdmissionHead(options.headPath, trust);
-  const batch = readBatch(options.proposalPaths);
-  const proposals = batch.map(({ proposal, proposalDigest }) => ({ proposalId: proposal.proposalId, proposalDigest }));
+export function readFragranceAdmissionHead(path: string, trust: ReviewerTrust) {
+  if (!lstatSync(path).isFile()) throw new Error("admission head must be a regular file");
+  return readAdmissionHead(path, trust);
+}
+
+export function prepareFragranceBatch(
+  head: ReturnType<typeof readFragranceAdmissionHead>, batch: Batch, trust: ReviewerTrust, profilesRoot?: string,
+) {
+  const proposals = proposalPins(batch);
   const recorded = replayAdmission(head.journal, proposals);
   if (recorded) {
-    resolveAdmissionBase(head.snapshot, digestOfPreimage(head.snapshot), options.profilesRoot);
+    resolveAdmissionBase(head.snapshot, digestOfPreimage(head.snapshot), profilesRoot);
     return { kind: "replay" as const, recorded };
   }
-  return { kind: "candidate" as const, head, ...buildFragranceCandidate(options, head.snapshot, batch, proposals, trust), trust };
+  return { kind: "candidate" as const, head, ...buildFragranceCandidate(profilesRoot, head.snapshot, batch, proposals, trust), trust };
+}
+
+function prepare(options: FragranceBatchOptions) {
+  const trust = readReviewerTrust(options.trustPath);
+  const head = readFragranceAdmissionHead(options.headPath, trust);
+  return prepareFragranceBatch(head, options.proposalPaths.map(readBatchProposal), trust, options.profilesRoot);
 }
 
 export function dryRunFragranceBatch(options: FragranceBatchOptions) {
