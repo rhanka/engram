@@ -1,0 +1,25 @@
+{
+  "format": "sentropic.ontology-provenance/v1",
+  "ontologyId": "sentropic.engram.client-sourcing-fr",
+  "ontologyVersion": "0.1.0",
+  "author": "Client sourcing profile contributors",
+  "attester": "<release attester>",
+  "attestedAt": "<yyyy-mm-dd>",
+  "lineage": "sentropic.engram.client-sourcing",
+  "licence": "MIT",
+  "sourceBasis": "free-regime/engram-authored",
+  "licensedStandardContent": "none",
+  "cleanRoomAttestation": {
+    "noVerbatimStandardDefinitions": true,
+    "noLicensedCodeLists": true,
+    "noLicensedMessageSchemas": true,
+    "emptyMetamodelOrCleanRoomDomain": true
+  },
+  "publicRegimeReferences": [
+    "https://www.gleif.org/en/meta/lei-data-terms-of-use",
+    "https://www.data.gouv.fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/",
+    "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+    "https://www.insee.fr/en/metadonnees/nafr2"
+  ],
+  "heuristicExceptions": []
+}

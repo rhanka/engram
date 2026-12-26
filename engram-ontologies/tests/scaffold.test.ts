@@ -91,7 +91,7 @@ describe("@sentropic/engram-ontologies scaffold (K2a)", () => {
     expect(pyFiles).toEqual([]);
   });
 
-  it("exposes raw-JSON ./registry/manifest-json pointing to an empty sentropic.registry-package/v1 file", () => {
+  it("exposes raw-JSON ./registry/manifest-json pointing to a sentropic.registry-package/v1 file", () => {
     const pkg = JSON.parse(readFileSync(join(pkgRoot, "package.json"), "utf8")) as PackageJson;
     expect(pkg.exports?.["./registry/manifest-json"]).toBe("./registry/entries.v1.json");
     expect(pkg.files).toContain("registry/entries.v1.json");
@@ -99,10 +99,8 @@ describe("@sentropic/engram-ontologies scaffold (K2a)", () => {
     const manifestPath = join(pkgRoot, "registry/entries.v1.json");
     expect(existsSync(manifestPath)).toBe(true);
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { format?: string; entries?: unknown };
-    expect(manifest).toEqual({
-      format: "sentropic.registry-package/v1",
-      entries: [],
-    });
+    expect(manifest.format).toBe("sentropic.registry-package/v1");
+    expect(Array.isArray(manifest.entries)).toBe(true);
   });
 
   it("ships tsconfig.json and src/index.ts and keeps every new production file strictly under 150 lines", () => {

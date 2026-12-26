@@ -1,0 +1,20 @@
+{
+  "format": "sentropic.ontology-provenance/v1",
+  "ontologyId": "sentropic.engram.client-sourcing",
+  "ontologyVersion": "0.1.0",
+  "author": "Client sourcing profile contributors",
+  "attester": "<release attester>",
+  "attestedAt": "<yyyy-mm-dd>",
+  "lineage": "sentropic.engram.client-sourcing",
+  "licence": "MIT",
+  "sourceBasis": "free-regime/engram-authored",
+  "licensedStandardContent": "none",
+  "cleanRoomAttestation": {
+    "noVerbatimStandardDefinitions": true,
+    "noLicensedCodeLists": true,
+    "noLicensedMessageSchemas": true,
+    "emptyMetamodelOrCleanRoomDomain": true
+  },
+  "publicRegimeReferences": [],
+  "heuristicExceptions": []
+}

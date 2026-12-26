@@ -176,6 +176,33 @@
         "partitions": { "type": "integer", "minimum": 0 }
       }
     },
+    "optionalPack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "ontologyVersion", "availability", "locator", "base", "baseBundleDigest", "bundleDigest"],
+      "properties": {
+        "id": { "$ref": "#/$defs/catalogueId" },
+        "ontologyVersion": { "$ref": "#/$defs/semver" },
+        "availability": { "const": "private" },
+        "locator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository", "path"],
+          "properties": {
+            "repository": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*/[a-zA-Z0-9_][a-zA-Z0-9_.-]*$" },
+            "path": { "type": "string", "pattern": "^([a-zA-Z0-9_][a-zA-Z0-9._-]*/)+$" }
+          }
+        },
+        "base": {
+          "allOf": [
+            { "$ref": "#/$defs/dependencyRef" },
+            { "properties": { "relation": { "const": "derives-from" } } }
+          ]
+        },
+        "baseBundleDigest": { "$ref": "#/$defs/hex64" },
+        "bundleDigest": { "$ref": "#/$defs/hex64" }
+      }
+    },
     "edition": {
       "type": "object",
       "additionalProperties": false,
@@ -228,6 +255,7 @@
           "type": "array",
           "items": { "$ref": "#/$defs/dependencyRef" }
         },
+        "optionalPack": { "$ref": "#/$defs/optionalPack" },
         "registryEntry": { "$ref": "#/$defs/registryEntryLink" },
         "provenanceRef": { "$ref": "#/$defs/provenanceRef" },
         "viewRef": { "$ref": "#/$defs/viewRef" },

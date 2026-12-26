@@ -22,8 +22,13 @@
   },
   "files": [
     "dist",
+    "attach-pack.mjs",
+    "CHANGELOG.md",
+    "profiles",
     "registry/entries.v1.json",
-    "registry/catalogue.v1.json"
+    "registry/catalogue.v1.json",
+    "registry/provenance",
+    "registry/views"
   ],
   "engines": {
     "node": ">=20"
