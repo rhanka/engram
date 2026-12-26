@@ -1,11 +1,10 @@
 Engram
 Copyright 2026 Fabien Antoine
 
-Temporary notice for passages ported from engram
+Third-party notice: passages ported from engram
 
 This MIT notice applies only to the passages ported from engram by
-Safi Shamsi. Retain it while those passages are distributed. The separate
-rewrite is intended to remove those passages.
+Safi Shamsi. It does not limit the Apache-2.0 licence of Engram.
 
 MIT License
 
@@ -60,3 +59,9 @@ HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
+
+Third-party notice: scripts/vendor/memory-mcp-l5
+
+Snapshot of the Sentropic artefact verifier, under the MIT licence.
+Copyright (c) 2025 Fabien Antoine
+The permission notice above applies.
