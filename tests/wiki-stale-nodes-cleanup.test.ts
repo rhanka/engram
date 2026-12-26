@@ -1,18 +1,4 @@
-/**
- * Regression tests for F-0816-P4 / S4.1.
- *
- * Port of upstream safishamsi/graphify commit `9e6192a` (PR #936):
- * `wiki.py` would crash with `TypeError` on `sorted(G.degree(stale_id))`
- * when the communities dict carried node IDs that no longer existed in `G`
- * (drift introduced by dedup / re-extract / update). The fix filters stale
- * IDs before iteration and emits a single stderr warning showing the drop
- * count. If *every* community node is stale the call raises `ValueError`
- * with a helpful message instead of silently writing an empty wiki.
- *
- * The TS port mirrors the same contract: stale node IDs are dropped from
- * communities before article rendering, a single stderr warning is emitted,
- * and an empty-after-filter situation raises an Error.
- */
+/** Wiki rendering drops stale community members and reports an empty result. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -36,7 +22,7 @@ const LABELS = new Map([
   [1, "Rendering Layer"],
 ]);
 
-describe("toWiki stale community node filter (F-0816-P4 / S4.1, upstream #936)", () => {
+describe("toWiki stale community node filter", () => {
   let tmpDir: string;
 
   beforeEach(() => {

@@ -3,12 +3,8 @@ import Graph from "graphology";
 
 import { buildReviewDelta } from "../src/review.js";
 
-// Port of upstream safishamsi 1494874 — when the extractor emits explicit
-// `re_exports` edges (Track F F-0816-M2 S-2), review-delta barrel propagation
-// must follow those edges *regardless* of the file's basename. The
-// pre-existing filename-convention heuristic (index.ts, __init__.py,
-// mod.rs, lib.rs, ...) remains a fallback for graphs built before this port
-// (Track F F-0816-Opt-Affected S-2).
+// Review propagates through explicit re-exports regardless of basename.
+// Older graphs can fall back to the filename convention.
 function nonBarrelNameGraph(): Graph {
   const G = new Graph({ type: "directed" });
   for (const f of [

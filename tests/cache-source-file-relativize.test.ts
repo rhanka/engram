@@ -1,10 +1,4 @@
-/**
- * Tests for cache source_file relativization (F-0831-P2d, port of upstream 25df580).
- *
- * Covers: saveCached/saveSemanticCache write relative source_file to disk;
- * loadCached/checkSemanticCache re-anchor to absolute; idempotency for already-relative
- * and out-of-root paths; skill-runtime-style round-trip.
- */
+/** Cache writes preserve relative sources and reads re-anchor them to the project root. */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
   mkdirSync,

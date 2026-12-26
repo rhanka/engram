@@ -198,7 +198,7 @@ All Lot 1 open questions are now closed. Implementation may proceed.
 - process-std-am shell: `/home/antoinefa/src/process-std-am/viewer/src/App.svelte`
 - process-std-am components: `/home/antoinefa/src/process-std-am/viewer/src/components/`
 - Track A sidecar schema: `spec/SPEC_WIKI_ENTITY_DESCRIPTIONS.md > engram_wiki_description_v1`
-- Track C visual encoding: `UPSTREAM_GAP.md > "CRG v2.3.3 Row-Level Audit"` and `spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md`
+- Track C visual encoding: `spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md`
 - Reconciliation queue schema: `spec/SPEC_ONTOLOGY_LIFECYCLE_RECONCILIATION.md > engram_ontology_reconciliation_candidates_v1`
 - Patch core: `src/ontology-patch.ts`, `src/ontology-reconciliation.ts`
 

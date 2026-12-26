@@ -2,21 +2,20 @@
 
 ## Status
 
-- Product: Engram TypeScript port
+- Product: Engram
 - Target npm package: engram@0.4.23
 - Maintained product branch: main
-- Upstream alignment branches: v3 mirrors the closed Python v3 baseline; v4 is the active Python parity target through v0.4.23
 - Runtime state root: .engram/
 - Legacy read fallback: .engram/graph.json is still accepted for compatibility, but new writes target .engram/
 - Legacy migration: engram migrate-state plans/copies .engram/ into .engram/ and advises git mv for tracked artifacts
 
-This document describes the implemented TypeScript product state after the evolution lots. It is not a proposal document and does not describe the upstream Python runtime except where branch alignment matters.
+This document describes the implemented TypeScript product.
 
 ## Product Identity
 
 Engram turns a workspace or corpus folder into a durable knowledge graph for assistants and humans. It remains a general multimodal knowledge-graph product, not a code-review-only product.
 
-The TypeScript port keeps the original Engram idea: a folder becomes a graph with explicit provenance, communities, reports, exports, and assistant-facing traversal. The TypeScript branch adds npm distribution, TypeScript-native runtime commands, local .engram state, branch/worktree lifecycle metadata, MCP tools, review projections, and broader assistant installers.
+Engram turns a folder into a graph with explicit provenance, communities, reports, exports, and assistant-facing traversal. The TypeScript branch adds npm distribution, TypeScript-native runtime commands, local .engram state, branch/worktree lifecycle metadata, MCP tools, review projections, and broader assistant installers.
 
 ## Non-Negotiable Contracts
 
@@ -33,7 +32,7 @@ The TypeScript port keeps the original Engram idea: a folder becomes a graph wit
 Engram supports one graph across code and non-code inputs:
 
 - code: Tree-sitter AST extraction for supported languages
-- code fallback surface: Vue, Svelte, Blade, Dart, Verilog/SystemVerilog, MJS, and EJS are classified and extracted through upstream-aligned fallback extractors when full grammar support is unavailable
+- code fallback surface: Vue, Svelte, Blade, Dart, Verilog/SystemVerilog, MJS, and EJS are classified and extracted through fallback extractors when full grammar support is unavailable
 - markdown/MDX/HTML/text/reStructuredText: semantic extraction through assistant skill flow
 - PDF: local preflight, text-layer Markdown sidecars through pdf-parse or pdftotext fallback, and optional Mistral OCR sidecars for scanned/low-text PDFs before assistant semantic extraction
 - Office docs: .docx and .xlsx conversion to markdown sidecars before semantic extraction
@@ -314,34 +313,6 @@ Hooks are git-native and worktree-aware. They resolve hook paths through git rev
 
 Hooks mark state stale first, then attempt a non-blocking code-only rebuild when safe. Semantic extraction is not run from hooks.
 
-## Upstream Alignment And Divergence
-
-Alignment:
-
-- v3 tracks the closed upstream Python Engram v3 baseline for parity analysis.
-- v4 is the active upstream Python parity target through v0.4.23.
-- UPSTREAM_GAP.md is the source of truth for version-by-version coverage and intentional deltas.
-- main is the maintained TypeScript product branch.
-- The TypeScript port keeps the original assistant-skill graph workflow and MIT license attribution.
-
-Intentional TypeScript divergence:
-
-- npm distribution and TypeScript runtime
-- .engram local state contract
-- local faster-whisper-ts transcription instead of Python faster-whisper
-- PDF preflight plus optional Mistral OCR sidecars through the TypeScript runtime
-- broader assistant installer matrix
-- MCP tools for summary/review/recommendation
-- review-mode projections inspired by code-review-graph
-- install mutation previews
-- GitHub Actions trusted npm publishing with a release guard that only publishes tags whose commit is already contained in the default branch and whose tag version matches package.json
-
-Code-review-graph-inspired additions:
-
-- summary, review-delta, review-analysis, review-eval, and recommend-commits are additive projections over graph.json
-- these features do not change the product into a review-only tool
-- SQLite, embeddings, persisted review databases, and provider-specific review-pr workflows remain deferred
-
 ## Deferred Items
 
 - review-pr workflow
@@ -361,6 +332,6 @@ The implemented product is considered aligned with this spec when:
 - npm build succeeds
 - full test suite succeeds
 - .engram hook rebuild succeeds, allowing known optional fixture grammar warnings
-- README and multilingual READMEs describe .engram, main, v3/v4 upstream alignment, review features, assistant platform installers, release guards, install previews, and configured ontology dataprep profiles consistently
+- README and multilingual READMEs describe .engram, review features, assistant platform installers, release guards, install previews, and configured ontology dataprep profiles consistently
 - assistant skills reference .engram and TypeScript runtime proof
 - review and commit recommendation outputs remain advisory

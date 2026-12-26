@@ -1,9 +1,6 @@
 // Tests for the semantic-fragment validator + sanitizer.
 //
-// Ports the upstream Python `semantic_cleanup.py` module's behavior contract
-// (PR #825 / commit b6127aa on safishamsi/graphify) into TypeScript. Used by
-// the OpenCode + Codex skill markdown templates when merging untrusted
-// JSON chunks emitted by the LLM agent.
+// The OpenCode and Codex skills validate untrusted agent output before merging it.
 
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

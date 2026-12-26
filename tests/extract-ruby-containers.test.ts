@@ -1,20 +1,4 @@
-/**
- * Ruby containers + mixins — ports of upstream safishamsi 13e2bdd (#1640
- * extraction slice) and 6631af7 (#1668 mixes_in slice).
- *
- * - `module Foo` becomes a container node (methods attach via `method`).
- * - `Foo = Struct.new(...) do … end`, `Foo = Class.new(Super)`,
- *   `Result = Data.define(...)` synthesize a class node named after the
- *   constant; `Class.new(Super)` also emits `inherits`.
- * - `include`/`extend`/`prepend <Const>` in a class/module body emits a
- *   `mixes_in` edge (constant args only; `extend self` is skipped).
- *
- * Upstream resolves mixin/receiver targets through its cross-file Ruby
- * resolver; the TS analog is the sourceless-stub + corpus-rewire pattern
- * already used by the inherits ports. The #1634 constant-receiver call
- * resolution and #1669 affected seeding require the (absent) TS member-call
- * resolver subsystem and are NOT ported here.
- */
+/** Ruby modules, constructed classes, and mixin declarations produce graph nodes and edges. */
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

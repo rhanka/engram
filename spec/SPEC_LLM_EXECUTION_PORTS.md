@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Engram TypeScript port
+- Product: Engram
 - Scope: provider-neutral LLM execution boundaries for optional advanced dataprep and explicit headless extraction
 - Activation: explicit config or assistant skill flow only
 - Default behavior: no direct LLM provider calls

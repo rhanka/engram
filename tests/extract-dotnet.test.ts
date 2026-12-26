@@ -1,22 +1,4 @@
-/**
- * F-0819-M: .NET project file extractor + paired XML billion-laughs guard.
- *
- * Port of upstream 8bcfffd (.NET extractor) + ad3f3b2 (XML DoS guard).
- * Surfaces: src/extract.ts (extractSln, extractCsproj) + src/detect.ts
- * (CODE_EXTENSIONS update).
- *
- * Test plan:
- *  1. Fixtures: sample.sln, sample.csproj (in tests/fixtures/).
- *  2. .sln extracts: file node, project nodes, contains edges, imports edge
- *     (ProjectDependencies section).
- *  3. .csproj extracts: file node, PackageReference nodes, ProjectReference
- *     nodes, TargetFramework node, SDK node, correct edge relations.
- *  4. XML guard: billion-laughs payload (<!DOCTYPE + <!ENTITY expansion),
- *     DOCTYPE-only, ENTITY-only → all rejected with error; valid XML accepted.
- *  5. Size guard: >2 MiB input → rejected.
- *  6. dispatch table: .sln/.csproj/.fsproj/.vbproj/.props/.targets routed.
- *  7. CODE_EXTENSIONS: all six extensions present.
- */
+/** The .NET extractor handles project files and rejects unsafe XML. */
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,7 +20,7 @@ function fixture(name: string): string {
 // ---------------------------------------------------------------------------
 // .sln extractor
 // ---------------------------------------------------------------------------
-describe("F-0819-M extractSln", () => {
+describe("extractSln", () => {
   it("returns no error for sample.sln", () => {
     const r = extractSln(fixture("sample.sln"));
     expect(r.error).toBeUndefined();
@@ -79,7 +61,7 @@ describe("F-0819-M extractSln", () => {
 // ---------------------------------------------------------------------------
 // .csproj extractor
 // ---------------------------------------------------------------------------
-describe("F-0819-M extractCsproj", () => {
+describe("extractCsproj", () => {
   it("returns no error for sample.csproj", () => {
     const r = extractCsproj(fixture("sample.csproj"));
     expect(r.error).toBeUndefined();
@@ -138,7 +120,7 @@ describe("F-0819-M extractCsproj", () => {
 // ---------------------------------------------------------------------------
 // XML billion-laughs / DoS guard (ad3f3b2)
 // ---------------------------------------------------------------------------
-describe("F-0819-M XML DoS guard (ad3f3b2)", () => {
+describe("XML DoS guard", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-dotnet-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
@@ -207,7 +189,7 @@ describe("F-0819-M XML DoS guard (ad3f3b2)", () => {
 // ---------------------------------------------------------------------------
 // Dispatch table
 // ---------------------------------------------------------------------------
-describe("F-0819-M dispatch table", () => {
+describe("dispatch table", () => {
   it.each([".sln", ".csproj", ".fsproj", ".vbproj", ".props", ".targets"])(
     "routes %s to a .NET extractor",
     (ext) => {
@@ -220,7 +202,7 @@ describe("F-0819-M dispatch table", () => {
 // ---------------------------------------------------------------------------
 // CODE_EXTENSIONS
 // ---------------------------------------------------------------------------
-describe("F-0819-M CODE_EXTENSIONS", () => {
+describe("CODE_EXTENSIONS", () => {
   it.each([".sln", ".csproj", ".fsproj", ".vbproj", ".props", ".targets"])(
     "contains %s",
     (ext) => {

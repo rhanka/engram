@@ -281,25 +281,19 @@ L3a runs the four backend qualification rows on **each** real backend, with the 
 
 **L9-H, in h2a**, owns the installed end-to-end SLO bench. It records hardware, OS/filesystem, Git/Node/SQLite/Postgres versions, exact repository SHAs, data size and commands. Use engram/engram, h2a and sentropic at the source audit SHAs plus the synthetic corpus. Report bootstrap separately from warm changes; measure subprocess count, p50/p95, RSS, CPU, database/object volume and retry/backfill behavior. E-only tests measure producer/sink work, not database publication latency. A target missed is an acceptance gap, not a silent change to the commitment.
 
-## 14. Functional Parity With Engram Upstream
+## 14. Live Git Behavior and Acceptance
 
-Upstream code reference: `Graphify-Labs/graphify`, `upstream/v8` / `upstream/HEAD`, **`b4e6307bf170f27e0cb888c03f4af9308d531a42`**, source version 0.9.85 (2026-10-10). `upstream/main` is the older `91f4d120b630ee35c79bf3c75ccd186870a808f9`, version 0.1.14. Do not use the older branch to infer current functionality.
-
-Published functional documentation read on 2026-10-11: [CLI overview](https://docs.graphify.com/reference/overview), [incremental updates](https://docs.graphify.com/guides/incremental-updates), [team workflows](https://docs.graphify.com/guides/team-workflows) and [PR workflow](https://docs.graphify.com/guides/pull-requests). The overview identifies its reference as **0.9.62**; this does not replace the pinned source version. The separately mentioned published decision page has no URL in the supplied local sources; its identity/equivalence is `unverified` until located. The local decision dossier remains the available decision source.
-
-| Upstream behavior | Live requirement / deliberate boundary | Owning lots and acceptance |
-|---|---|---|
-| `watch` refreshes code; source has a rebuild lock and pending-change queue | Continuous refresh preserves changes arriving during extraction, serializes writes and reconciles lost events; mixed batches still update code without inference | L1a, L6b: mixed-batch and concurrent-change cases |
-| Install/status/uninstall hooks; refresh after commit/checkout; published docs ask for manual update after pull/merge | Preserve hook operability and third-party hooks, add safe signal-only triggers; polling/reconciliation detects fetch, merge and missed hooks automatically | H0, L6b: no npm/npx, `.engram/`, hook-disabled catch-up |
-| PR queue, detail, available CI/review status, impact, worktree mapping and community overlap; explicit repo/base selection | Typed authorized PR list/detail/impact/overlap and worktree association with pinned source and freshness. Overlap is a review signal, not proof of textual conflict. Extend collection to all PR states and uncapped history | P1, L5, L7b, L9: data acquisition, comparison and reader contract cases |
-| `prs --triage` uses a model; MCP triage supplies data for an assistant | Expose deterministic PR data/impact only. No automatic model ranking or assistant work request in live | L1a/L1b guards; L9 reader checks |
-| `global add/list/remove/path`, merged graphs and global manifest | Equivalent authorized registration/list/status/remove/path resolution and multi-repository query/traversal through the host registry; preserve per-repository provenance and authorization. No parallel file registry or `global-graph.json` written by live | L6a, L7b, L9: registry and cross-repository reader cases |
-| `global add` also links unresolved member calls to types in another repository (`upstream/v8:engram/global_graph.py:153–155`, `cross_repo_calls.py:12–23`) | Required deterministic parity for advertised supported languages: resolve only a unique authorized, same-language declaration; retain both repositories' pinned versions and evidence. Ambiguous/missing targets stay unresolved, and removal/reindex invalidates derived edges. No whole-history merged graph is required | L5 emits unresolved/type facts; L7b-R resolves bounded authorized candidates; L9-S tests incremental add/remove/reindex equivalence and ambiguity |
-| One output per worktree; commit/share generated graphs or operate shared MCP | Worktree isolation and shared authorized reads via cluster-mesh. **No live-generated tracked artifact** and no independent engram MCP daemon | L4a, L7a/L7b, L9: isolation and no-artifact guards |
-| `query`, `path`, `explain`, affected-code traversal over saved graph | Required live readers expose version/generation and coverage; keep annotations/corpus views separate and preserve them during adoption | L5, L7b, L9: typed reader and compatibility cases |
-| Engram Cloud advertises always-on/cross-repo service | Host supervision and restart are required and tested here. Upstream Cloud internals, complete Git coverage and absence of inference remain `unverified`; marketing is not implementation evidence | L7a/L8/L9 |
-
-The dossier's pinned-source examination found no upstream durable branches/commits extractor equivalent to engram's. That source finding is not a claim about all Cloud internals. Parity is functional for watch/hooks/PR/registry/readers; it does not adopt the upstream runtime, generated-file storage, manual refresh gaps or model-dependent triage.
+| Live requirement | Owning lots and acceptance |
+|---|---|
+| Continuous refresh preserves changes arriving during extraction, serializes writes and reconciles lost events; mixed batches still update code without inference | L1a, L6b: mixed-batch and concurrent-change cases |
+| Preserve hook operability and third-party hooks, add safe signal-only triggers; polling/reconciliation detects fetch, merge and missed hooks automatically | H0, L6b: no npm/npx, `.engram/`, hook-disabled catch-up |
+| Typed authorized PR list/detail/impact/overlap and worktree association with pinned source and freshness. Overlap is a review signal, not proof of textual conflict. Extend collection to all PR states and uncapped history | P1, L5, L7b, L9: data acquisition, comparison and reader contract cases |
+| Expose deterministic PR data/impact only. No automatic model ranking or assistant work request in live | L1a/L1b guards; L9 reader checks |
+| Authorized registration/list/status/remove/path resolution and multi-repository query/traversal through the host registry; preserve per-repository provenance and authorization. No parallel file registry or `global-graph.json` written by live | L6a, L7b, L9: registry and cross-repository reader cases |
+| For supported languages, resolve only a unique authorized, same-language declaration; retain both repositories' pinned versions and evidence. Ambiguous/missing targets stay unresolved, and removal/reindex invalidates derived edges. No whole-history merged graph is required | L5 emits unresolved/type facts; L7b-R resolves bounded authorized candidates; L9-S tests incremental add/remove/reindex equivalence and ambiguity |
+| Worktree isolation and shared authorized reads via cluster-mesh. **No live-generated tracked artifact** and no independent engram MCP daemon | L4a, L7a/L7b, L9: isolation and no-artifact guards |
+| Required live readers expose version/generation and coverage; keep annotations/corpus views separate and preserve them during adoption | L5, L7b, L9: typed reader and compatibility cases |
+| Host supervision and restart are required. Complete Git coverage remains `unverified` | L7a/L8/L9 |
 
 ## 15. Behaviors To Carry From Nearby Tools
 
@@ -345,7 +339,7 @@ All execution evidence below is **`unverified` at S0**. Each row is an acceptanc
 | A14 | §13 fixed thresholds pass per backend, including bounded-page latency and crash recovery; installed h2a measures all three repos and synthetic corpus, reports bootstrap duration without a target and keeps warm results separate | L3a/L6b/L9-H |
 | A15 | Delivered install/build/jobs work without Python on each advertised runtime/platform; actual SQLite version guard and all promised grammar WASMs execute | L1b/L3a/L3b |
 | A16 | Sentropic admits only Q6 A data; tenant isolation, interrupted publication and restoration of non-reconstructible evidence are tested before product activation | L8 |
-| A17 | Upstream watch/hooks/PR/registry matrix includes unique authorized cross-repository call/type resolution, ambiguity and add/remove/reindex invalidation; deliberate exclusions remain explicit | H0/P1/L5/L6a/L6b/L7b-R/L9-S |
+| A17 | The watch, hooks, PR and registry requirements include unique authorized cross-repository call/type resolution, ambiguity and add/remove/reindex invalidation; deliberate exclusions remain explicit | H0/P1/L5/L6a/L6b/L7b-R/L9-S |
 
 ## 17. S0 Evidence And Delivery Boundaries
 
@@ -366,7 +360,7 @@ The revised plan has **25 lots**: SQLite/Postgres, contract/readers/distribution
 | m1, m10 | H audited tree contains 112 colocated runtime test files; S `packages/cluster-mesh/tests/persistence-ports.spec.ts` and `api/tests/api/cluster-mesh-memory.test.ts` establish conventions. `plan/08` F5 uses enumerated file scope; previous plan/09 lists were open-ended. |
 | m3, m5, m6, m7 | Owner future-backend requirement and source chronology are retained in §1; storage baseline line 43 continues to exclude an engram resident backend. Private Git acquisition in §4 is distinct from writing the user repository. `.gitignore:60` confirms the decision artifacts are ignored. |
 | m8, m11 | `E:spec/SPEC_MEMORY_FINALIZATION.md:441` and `src/storage/sqlite.ts:37–40,543–546` give the D-9 A threshold/deferred check. The study's CodeGraph fast-init claim was checked against its pinned `src/index.ts:534–546`; affected-call repair remains planned in L5. |
-| m9, m12 | Upstream `b4e6307b:engram/global_graph.py:153–155` invokes `cross_repo_calls.py`, whose unique-declaration/recompute behavior is now explicit in §14. Prior A03/bootstrap wording had no numerical process bound or duration disposition; §13 supplies both. |
+| m9, m12 | The unique-declaration and recompute behavior is specified in §14. |
 
 S0 documentary validation executed on 2026-10-11 with Node/Git: **PASS** for 25 unique ordered lots, no dependency cycles, 112 named planned cases, exact Allowed scopes (maximum 12 files per repository/lot), 21 dispositions, local links/anchors, unchanged storage baselines, whitespace/diff checks and the four-file boundary. These are document checks; runtime tests and numerical targets remain `unverified`. HEAD remains the S0 base; the inspected `origin/main` is two commits ahead (`d89c1f04` tip), with neither commit touching the four S0 documents. Rebase is left to later PR preparation.
 

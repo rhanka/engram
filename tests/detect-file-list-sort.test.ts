@@ -1,11 +1,4 @@
-/**
- * Track F-0820-0827 M17 — detect() must sort file lists lexicographically for
- * deterministic graph output (upstream 8db19d6, #1090).
- *
- * OS filesystem walk order is non-deterministic (b-tree / inode order varies
- * across mounts and cache states). Sorting the gathered file list stabilises
- * graph.json without changing any semantics.
- */
+/** File detection sorts paths for deterministic graph output. */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdirSync, writeFileSync, rmSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +6,7 @@ import { tmpdir } from "node:os";
 import { mkdtempSync } from "node:fs";
 import { detect } from "../src/detect.js";
 
-describe("F-0820-0827 M17 — detect() file list lexicographic sort (8db19d6)", () => {
+describe("detect() file list lexicographic sort", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "engram-detect-sort-"));

@@ -5,19 +5,7 @@ import { tmpdir } from "node:os";
 import { _mergeSwiftExtensions, extract, type ExtractionResult } from "../src/extract.js";
 import type { GraphNode, GraphEdge } from "../src/types.js";
 
-/**
- * Regression: cross-file `extension Foo` nodes must collapse onto the canonical
- * `Foo` class. tree-sitter-swift parses both `class Foo` and `extension Foo`
- * as `class_declaration`, and per-file node ids carry the file stem, so
- * without a corpus-level merge each file would emit its own Foo. Port of
- * upstream safishamsi 406bea4 / #969.
- *
- * The merge logic is exercised directly with synthetic per-file results so
- * the test is deterministic regardless of whether tree-sitter-swift is
- * installed in the test environment (the grammar is an optional peer dep).
- * A real-grammar integration test is included but auto-skips when the
- * grammar isn't available.
- */
+/** Swift extensions merge into their canonical class across files. */
 describe("_mergeSwiftExtensions (upstream #969)", () => {
   function mkNode(id: string, label: string, file: string): GraphNode {
     return { id, label, file_type: "code", source_file: file, source_location: "L1" };

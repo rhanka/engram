@@ -1,21 +1,4 @@
-/**
- * Tests for providerBaseUrlOk (security.ts) and loadCustomProviders
- * (provider-registry.ts) — Track F-0831-P2a, upstream e3993e4.
- *
- * Validation contract (mirrors engram/llm.py provider_base_url_ok):
- *  - non-http(s) schemes are rejected (file://, gopher://, etc.)
- *  - http to a non-loopback host is allowed but warns
- *  - https to any host is allowed without warning
- *  - project-local .engram/providers.json is silently skipped without
- *    ENGRAM_ALLOW_LOCAL_PROVIDERS=1 (corpus/key exfiltration gate)
- *  - with opt-in the project-local file is honoured
- *  - entries with bad base_url are skipped on load
- *
- * NOTE: the ingest SSRF guard (blocking 169.254.x / private IPs) is
- * deliberately NOT applied here; legitimate on-prem corporate LLM gateways
- * live on private-range IPs. The OLLAMA_BASE_URL guard (PR #93, b2e71c8)
- * already covers that specific path and is the model for this extension.
- */
+/** Provider URL validation enforces scheme checks and project-local opt-in. */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +17,7 @@ import {
 // providerBaseUrlOk
 // ---------------------------------------------------------------------------
 
-describe("providerBaseUrlOk (F-0831-P2a / e3993e4 scheme validation)", () => {
+describe("providerBaseUrlOk", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -113,7 +96,7 @@ describe("providerBaseUrlOk (F-0831-P2a / e3993e4 scheme validation)", () => {
 // loadCustomProviders — project-local gating (ENGRAM_ALLOW_LOCAL_PROVIDERS)
 // ---------------------------------------------------------------------------
 
-describe("loadCustomProviders (F-0831-P2a / e3993e4 project-local gate)", () => {
+describe("loadCustomProviders", () => {
   let tmpDir: string;
 
   beforeEach(() => {

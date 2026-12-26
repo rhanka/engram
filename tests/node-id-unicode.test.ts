@@ -1,23 +1,4 @@
-/**
- * Track F residual — Unicode-safe node identity (port of safishamsi `95e2c5e`, #811).
- *
- * The TypeScript `_makeId` was byte-equivalent to upstream's pre-`95e2c5e`
- * implementation: `combined.replace(/[^a-zA-Z0-9]+/g, "_")`. Every non-ASCII
- * name was therefore erased, which is a correctness failure for a generic
- * multimodal knowledge-graph product whose corpora are routinely French,
- * Japanese, Russian or Greek prose rather than ASCII source code.
- *
- * Measured on the pre-fix implementation:
- *
- *   _makeId("doc", "日本語")  -> "doc"        // collides with the file node
- *   _makeId("doc", "中文")    -> "doc"        // ...and with every other symbol
- *   _makeId("notes", "café")  -> "notes_caf"  // composed U+00E9 dropped
- *   _makeId("notes", "café")  -> "notes_cafe" // decomposed e+U+0301 kept
- *   _makeId("notes", "Évariste") -> "notes_variste"
- *
- * The two `café` spellings are the same word and must produce the same id;
- * `日本語` and `中文` are different words and must produce different ids.
- */
+/** Node IDs preserve meaningful Unicode and normalize equivalent spellings. */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

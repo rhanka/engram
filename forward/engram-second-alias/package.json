@@ -2,7 +2,7 @@
   "name": "engram",
   "version": "0.10.0",
   "description": "Deprecated — moved to @sentropic/engram. Forwarding shim that re-exports and re-runs @sentropic/engram.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rhanka/engram.git"
@@ -12,6 +12,8 @@
     "engram": "bin.js"
   },
   "files": [
+    "LICENSE",
+    "NOTICE",
     "index.js",
     "bin.js",
     "README.md"

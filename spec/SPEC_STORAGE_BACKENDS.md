@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Engram TypeScript port
+- Product: Engram
 - Scope: opt-in multi-backend graph mirrors over `.engram/graph.json`
 - Activation: explicit config, CLI flags, or environment variables only
 - Default behavior: file-only; no driver loaded, no secret read, no network call
@@ -38,7 +38,7 @@ Without an explicit port, backend logic will leak into export, watch, skill-runt
 
 This section is the architecture boundary. These exclusions are deliberate.
 
-- **No artifact-store abstraction.** The `.engram/` artifact store is NOT abstracted. There is no VFS or `ArtifactStore` interface; `resolveEngramPaths()` (`src/paths.ts`) stays intact. Reasons: the portable-artifacts contract assumes a real directory tree, roughly 150 call sites perform direct file I/O against `.engram/`, and abstracting them would create a large, permanent divergence from upstream Python Engram for no user-facing gain. Mirrors sit beside the file store; they do not replace it.
+- **No artifact-store abstraction.** The `.engram/` artifact store is NOT abstracted. There is no VFS or `ArtifactStore` interface; `resolveEngramPaths()` (`src/paths.ts`) stays intact. Reasons: the portable-artifacts contract assumes a real directory tree, roughly 150 call sites perform direct file I/O against `.engram/`. Mirrors sit beside the file store; they do not replace it.
 - **No pull or bidirectional sync in v1.** `engram store pull` is reserved as a possible v2 surface and is NOT promised. Mutations follow the existing product rule (`SPEC_ENGRAM.md:111`): review decisions are expressed as validated patches against project-owned sources, Engram rebuilds `graph.json`, and the mirror is re-pushed. A backend is never read back into the graph.
 - **No resident backend.** Engram does not gain a daemon, a server dependency, or a managed database.
 - **No automatic push without explicit config.** `autoPush` defaults to `false` and only an explicit config block can enable it.
@@ -312,7 +312,7 @@ Secrets must not be:
 
 Small PRs, one concern each:
 
-1. **PR1 — this spec.** Docs only: `SPEC_STORAGE_BACKENDS.md`, `SPEC_ENGRAM.md` amendments, `UPSTREAM_GAP.md` divergence entry.
+1. **PR1 — this spec.** Docs only: `SPEC_STORAGE_BACKENDS.md`, `SPEC_ENGRAM.md` amendments.
 2. **PR2 — core port and contract.** `GraphStore` types, registry, `FileGraphStore`, `InMemoryGraphStore`, `describeGraphStoreContract()`, import guard.
 3. **PR3 — Neo4j adapter.** `src/storage/neo4j.ts` extraction, batch UNWIND, sanitization, compat wrapper, driver-injected tests.
 4. **PR4 — config.** `storage:` YAML block, env resolution, secret-in-YAML validation error, `store-state.json` plus `LOCAL_LIFECYCLE_FILES` entry.

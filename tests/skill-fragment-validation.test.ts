@@ -1,7 +1,6 @@
 // Integration tests for semantic fragment validation in the skill merge pipeline.
 //
-// Ports the upstream PR #825 contract (`safishamsi/graphify` commit b6127aa)
-// into the TypeScript fork. The TS skill markdown templates invoke
+// The skill markdown templates invoke
 // `skill-runtime.ts` subcommands (`save-semantic-cache`, `merge-semantic`,
 // `merge-extraction`, `finalize-build`) which now validate + sanitize untrusted
 // semantic-fragment JSON before merging it into the graph.

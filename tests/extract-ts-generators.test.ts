@@ -1,12 +1,4 @@
-/**
- * TS/JS generator functions as nodes — port of upstream safishamsi 09aeb97.
- *
- * `function* g()` parses as `generator_function_declaration` (absent from
- * function_types → no node); `const h = function*(){}` parses as
- * `generator_function` (absent from the function-value types → never
- * captured at module level). Generator methods (`*gen()` in a class) were
- * already covered — they parse as `method_definition`.
- */
+/** TypeScript and JavaScript generator functions emit function nodes. */
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

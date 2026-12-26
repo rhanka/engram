@@ -123,13 +123,13 @@ describe("Track G G6-2 — workspace search index", () => {
     expect(searchWorkspaceIndex(index, "x").map((h) => h.id)).toContain("x");
   });
 
-  // Track F F-0816-P2 row 12 (port safishamsi 020cca2 / #964): verify that
+  // Verify that
   // non-English query terms are still searchable via the workspace rail
   // index. The G6-2 index already tokenises on Unicode `\p{L}\p{N}`, so
   // CJK / French / Arabic labels must round-trip cleanly. This belt-and-
   // -braces test pins the contract Track G consumes against the row 12
   // fix in src/serve.ts.
-  describe("Track F F-0816-P2 row 12 — non-English query terms remain searchable", () => {
+  describe("non-English query terms remain searchable", () => {
     const i18nRecords: WorkspaceSearchRecord[] = [
       { id: "frontend_cn", label: "前端开发", node_type: "Concept", source_file: "docs/cn/前端.md" },
       { id: "backend_cn", label: "后端开发", node_type: "Concept", source_file: "docs/cn/后端.md" },

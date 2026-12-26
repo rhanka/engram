@@ -111,3 +111,7 @@ What works where:
 | Served multi-file bundle (any static server / Pages) | **Full**: PDF render + text-layer highlight, markdown highlight |
 | Live `engram ontology studio` server | Panel affordance shows; sources 404 (no `/api` source route yet — follow-up) |
 | `file://` (double-clicked `studio.html` / `index.html`) | Viewer opens, shows its explicit "Source unavailable" state (browser blocks sibling `file://` fetches; pdf.js worker cannot load either) |
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -1,5 +1,5 @@
 /**
- * Regression tests for F-0820-0827 M6 (upstream 9f73400, #1050):
+ * Regression coverage:
  * Python @property / @staticmethod / @classmethod decorated methods must emit
  * a class-qualified node id (e.g. `file_bar_baz`) not a class-unqualified one
  * (`file_baz`).  The bug: tree-sitter-python wraps each decorated method in a
@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extractPython } from "../src/extract.js";
 
-describe("Python decorated method node IDs (F-0820-0827 M6, 9f73400 #1050)", () => {
+describe("Python decorated method node IDs", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "engram-m6-decor-"));

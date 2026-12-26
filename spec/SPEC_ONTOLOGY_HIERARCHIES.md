@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Engram TypeScript port
+- Product: Engram
 - Scope: profile-driven ontology hierarchy generation, sidecar artifacts, studio passthrough
 - Spec state: **Approved — D1=1b, D2=2a confirmed; declarative path implemented**
 - Decisions: Decision 1 = **1b** (declarative, rebuild-only) and Decision 2 = **2a**

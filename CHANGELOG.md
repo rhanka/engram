@@ -1,9 +1,5 @@
 # Changelog
 
-Full release notes with details on each version: [GitHub Releases](https://github.com/safishamsi/graphify/releases)
-
-This fork (`engram@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Engram line.
-
 ## 0.36.0 (2026-12-20)
 
 - **Describe manufactured objects with a draft profile.** `engram.manufactured/0.1.0` is registered as a draft. It covers parts and assemblies, bills of material with occurrences, configurations with one-of choices and effectivity dates, characteristics and requirements with UCUM units, and exact-decimal rollups that are never persisted. Direct values stay visible beside derived ones.
