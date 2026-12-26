@@ -61,6 +61,7 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
   "projectProfileAdmissionEntry",
   "resolveAnnotations",
   "scanJsonDuplicateKeys",
+  "signMessage",
   "sortDiagnostics",
   "splitDecimal",
   "subjectKeyOf",
