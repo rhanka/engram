@@ -1,0 +1,19 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9001
+targetProfileVersion: fragrance@0.1.0
+baseRevision: 93b1b1699d26fcd5066b8a871d6fdf244628c83850895409dea93eff5953c849
+changes:
+  - op: addRelationType
+    externalFacts: []
+    termId: housesSample
+    definition: Links a workshop sleeve to the material inside it.
+    fromTypes:
+      - Substance
+    toTypes:
+      - Material
+    outgoingCardinality:
+      min: 0
+      max: 1
+    incomingCardinality:
+      min: 0
+      max: unbounded

@@ -12,6 +12,7 @@
 export { canonicalizeJcs } from "../canonical-json.js";
 export { canonDecimal, compareDecimal, decimalDigitStats, splitDecimal } from "../decimal.js";
 export { CANONICAL_DATA_MODEL_FORMAT } from "../model-schemas.js";
+export type { ModelAttribute } from "../model-schemas.js";
 export {
   GRAPH_FORMAT_VERSION,
   assertionIdentityOf,

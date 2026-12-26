@@ -1,0 +1,16 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9010
+targetProfileVersion: fragrance@0.1.0
+baseRevision: 93b1b1699d26fcd5066b8a871d6fdf244628c83850895409dea93eff5953c849
+changes:
+  - op: addAttributeType
+    externalFacts: []
+    termId: sleeveSurface
+    partition: L1
+    definition: The recorded finish of a workshop sleeve.
+    ownerTypes:
+      - Material
+    scaleId: PublishedFinishScale
+    cardinality:
+      min: 0
+      max: 1
