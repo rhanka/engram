@@ -18,6 +18,11 @@ type Term =
 export type Vocabulary = ReadonlyMap<string, Term>;
 type Report = (field: string, reason: string) => void;
 
+export function publishedDefinitionDigest(terms: Vocabulary, termId: string): string | undefined {
+  const definition = terms.get(termId)?.definition;
+  return definition === undefined ? undefined : digestOfPreimage(definition);
+}
+
 export function declaration(change: FragranceProposalChange): Term | undefined {
   switch (change.op) {
     case "addConcept": return change.termKind === "class" ? { ...change, kind: "class" } : { ...change, kind: "value" };
@@ -128,9 +133,9 @@ export function checkTermReferences(
       reference("scaleId", change.scaleId, "scale", change.partition);
       break;
     case "amendDefinition": {
-      const definition = published.get(change.termId)?.definition;
-      if (definition === undefined) report("termId", `${change.termId} has no published definition`);
-      else if (digestOfPreimage(definition) !== change.previousDefinitionDigest) {
+      const digest = publishedDefinitionDigest(published, change.termId);
+      if (digest === undefined) report("termId", `${change.termId} has no published definition`);
+      else if (digest !== change.previousDefinitionDigest) {
         report("previousDefinitionDigest", "does not match the canonical digest of the current definition");
       }
       break;

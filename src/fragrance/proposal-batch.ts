@@ -4,24 +4,17 @@ import { join } from "node:path";
 import { loadFragranceProposal } from "./proposal.js";
 import { proposalBatchCategories, proposalCheckNotes } from "./proposal-check-notes.js";
 import { checkProposalConstraints } from "./proposal-constraints.js";
-import { FRAGRANCE_PROPOSAL_TARGET, type FragranceProposal } from "./proposal-schema.js";
-import { resolveProposalSnapshot } from "./proposal-snapshot.js";
+import type { FragranceProposal } from "./proposal-schema.js";
+import { resolveFragranceProposalBase, type FragranceProposalCheckOptions } from "./proposal-snapshot.js";
 import { checkTermReferences, declaration, type Vocabulary } from "./proposal-terms.js";
-import { resolveFragranceRelease } from "./release.js";
+
+export type { FragranceProposalCheckOptions } from "./proposal-snapshot.js";
 
 export interface FragranceProposalFileCheck {
   readonly file: string;
   readonly ok: boolean;
   readonly reasons: readonly string[];
   readonly notes?: readonly string[];
-}
-
-export interface FragranceProposalCheckOptions {
-  readonly profilesRoot?: string;
-  /** Expected combined profile/corpus/policy revision, from a trusted input. */
-  readonly baseRevision?: string;
-  /** Published vocabulary view supplied by the caller. Its canonical digest is the expected pin. */
-  readonly baseSnapshot?: unknown;
 }
 
 interface ProposalFile {
@@ -76,9 +69,7 @@ export function checkFragranceProposalDirectory(
   directory: string,
   options: FragranceProposalCheckOptions = {},
 ): FragranceProposalFileCheck[] {
-  const base = resolveFragranceRelease(FRAGRANCE_PROPOSAL_TARGET, options);
-  if (!base.ok) throw new Error(`Cannot verify ${FRAGRANCE_PROPOSAL_TARGET}: ${base.detail}`);
-  const { terms, revision } = resolveProposalSnapshot(base.release, options.baseRevision, options.baseSnapshot);
+  const { profile, terms, revision } = resolveFragranceProposalBase(options);
   const files: ProposalFile[] = readdirSync(directory, { withFileTypes: true })
     .filter((entry) => entry.name.endsWith(".proposal.yaml") && !entry.isDirectory())
     .sort((a, b) => a.name < b.name ? -1 : a.name === b.name ? 0 : 1)
@@ -103,7 +94,7 @@ export function checkFragranceProposalDirectory(
     const earlier = new Map<string, NonNullable<ReturnType<typeof declaration>>>();
     for (const [index, change] of proposal.changes.entries()) {
       const before = reasons.length;
-      checkTermReferences(change, terms, earlier, base.release.profile, (field, reason) => {
+      checkTermReferences(change, terms, earlier, profile, (field, reason) => {
         reasons.push(`changes[${index}].${field}: ${reason}`);
       });
       const term = declaration(change);
