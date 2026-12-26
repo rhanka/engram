@@ -66,6 +66,16 @@ export interface DependencyRefV1 {
   readonly targetContentDigest: string;
 }
 
+export interface OptionalPackRefV1 {
+  readonly id: string;
+  readonly ontologyVersion: string;
+  readonly availability: "private";
+  readonly locator: { readonly repository: string; readonly path: string };
+  readonly base: DependencyRefV1 & { readonly relation: "derives-from" };
+  readonly baseBundleDigest: string;
+  readonly bundleDigest: string;
+}
+
 export interface RegistryEntryLinkV1 {
   readonly kind: "ontology";
   readonly id: string;
@@ -95,6 +105,7 @@ export type OntologyEditionV1 = LifecycleFieldsV1 & {
   readonly bundleDigest?: string;
   readonly files: readonly FileRefV1[];
   readonly dependencies: readonly DependencyRefV1[];
+  readonly optionalPack?: OptionalPackRefV1;
   readonly registryEntry: RegistryEntryLinkV1;
   readonly provenanceRef: ArtifactRefV1;
   readonly viewRef: ArtifactRefV1;

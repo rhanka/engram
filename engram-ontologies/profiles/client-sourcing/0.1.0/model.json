@@ -1,0 +1,3737 @@
+{
+  "id": "client-sourcing",
+  "version": "0.1.0",
+  "default_language": "en",
+  "data_model": {
+    "format": "engram.data-model/0.1.0",
+    "enums": {
+      "state": {
+        "kind": "enum",
+        "values": [
+          "announced",
+          "signed",
+          "trial",
+          "inService",
+          "stopped",
+          "unspecified"
+        ]
+      },
+      "groupState": {
+        "kind": "enum",
+        "values": [
+          "announced",
+          "signed",
+          "done",
+          "ended"
+        ]
+      },
+      "claimStatus": {
+        "kind": "enum",
+        "values": [
+          "current",
+          "corrected",
+          "withdrawn"
+        ]
+      },
+      "proofKind": {
+        "kind": "enum",
+        "values": [
+          "company",
+          "authority",
+          "counterparty",
+          "press",
+          "job",
+          "conference",
+          "aggregator"
+        ]
+      },
+      "publication": {
+        "kind": "enum",
+        "values": [
+          "document",
+          "live",
+          "register"
+        ]
+      },
+      "reading": {
+        "kind": "enum",
+        "values": [
+          "page",
+          "search"
+        ]
+      },
+      "strength": {
+        "kind": "enum",
+        "values": [
+          "weak",
+          "medium",
+          "strong"
+        ]
+      },
+      "freshness": {
+        "kind": "enum",
+        "values": [
+          "fresh",
+          "stale",
+          "uncertain"
+        ]
+      },
+      "gap": {
+        "kind": "enum",
+        "values": [
+          "notFound",
+          "refused",
+          "unpublished"
+        ]
+      },
+      "linkKind": {
+        "kind": "enum",
+        "values": [
+          "supplies",
+          "hosts",
+          "resellsFor",
+          "partnersWith",
+          "namesCompetitor",
+          "competesWith",
+          "funds"
+        ]
+      },
+      "ruleKind": {
+        "kind": "enum",
+        "values": [
+          "law",
+          "qualification",
+          "standard",
+          "clause"
+        ]
+      },
+      "binding": {
+        "kind": "enum",
+        "values": [
+          "planned",
+          "required",
+          "reported",
+          "applied",
+          "granted",
+          "excluded",
+          "lost"
+        ]
+      },
+      "idScope": {
+        "kind": "enum",
+        "values": [
+          "legalEntity",
+          "instrument"
+        ]
+      },
+      "bound": {
+        "kind": "enum",
+        "values": [
+          "exact",
+          "approximate",
+          "minimum",
+          "maximum",
+          "over",
+          "under",
+          "target"
+        ]
+      },
+      "sourcingRole": {
+        "kind": "enum",
+        "values": [
+          "customer",
+          "supplier",
+          "reseller",
+          "partner",
+          "competitor",
+          "lender"
+        ]
+      }
+    }
+  },
+  "citation_policy": {
+    "minimum_granularity": "file",
+    "require_source_file": true
+  },
+  "evidence_policy": {
+    "require_evidence_refs": true,
+    "min_refs": 1,
+    "node_types": [
+      "Fact",
+      "FitHypothesis",
+      "Assessment",
+      "Stance"
+    ]
+  },
+  "hardening": {
+    "statuses": [
+      "candidate",
+      "validated",
+      "reference",
+      "rejected",
+      "superseded"
+    ],
+    "default_status": "candidate"
+  },
+  "node_types": {
+    "Organisation": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "activity",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "countries",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ]
+    },
+    "LegalEntity": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "orgId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "orgId"
+          ],
+          "relation": "legalIdentityOf",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "BusinessUnit": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "orgId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "orgId"
+          ],
+          "relation": "unitOf",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "DecisionFunction": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "factId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "factId"
+          ],
+          "relation": "functionFact",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Sector": {
+      "key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "scheme",
+          "code"
+        ]
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "scheme",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ]
+    },
+    "GroupLink": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": {
+            "enumRef": "groupState"
+          },
+          "nullable": false
+        },
+        {
+          "name": "ownerId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "ownedId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "sharePercent",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "startDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "endDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "ownerId"
+          ],
+          "relation": "owner",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "ownedId"
+          ],
+          "relation": "holding",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Source": {
+      "key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "url",
+          "publishedOn"
+        ]
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "publisher",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "proofKind",
+          "type": {
+            "enumRef": "proofKind"
+          },
+          "nullable": false
+        },
+        {
+          "name": "publication",
+          "type": {
+            "enumRef": "publication"
+          },
+          "nullable": false
+        },
+        {
+          "name": "publishedOn",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ]
+    },
+    "Extract": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "sourceId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "proofKind",
+          "type": {
+            "enumRef": "proofKind"
+          },
+          "nullable": true
+        },
+        {
+          "name": "reading",
+          "type": {
+            "enumRef": "reading"
+          },
+          "nullable": false
+        },
+        {
+          "name": "readOn",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "locator",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "quoteDigest",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "sourceId"
+          ],
+          "relation": "takenFrom",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Fact": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "orgId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "unitId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "field",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "factDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "asOf",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": {
+            "enumRef": "state"
+          },
+          "nullable": false
+        },
+        {
+          "name": "claimStatus",
+          "type": {
+            "enumRef": "claimStatus"
+          },
+          "nullable": false
+        },
+        {
+          "name": "loweredTo",
+          "type": {
+            "enumRef": "strength"
+          },
+          "nullable": true
+        },
+        {
+          "name": "loweredBecause",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "strength",
+          "type": {
+            "enumRef": "strength"
+          },
+          "nullable": false
+        },
+        {
+          "name": "freshness",
+          "type": {
+            "enumRef": "freshness"
+          },
+          "nullable": false
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "orgId"
+          ],
+          "relation": "subject",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "unitId"
+          ],
+          "relation": "scopedTo",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Unknown": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "orgId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "field",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "asOf",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "locator",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "sourceId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "reason",
+          "type": {
+            "enumRef": "gap"
+          },
+          "nullable": false
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "orgId"
+          ],
+          "relation": "searchedFor",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "sourceId"
+          ],
+          "relation": "refusedSource",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Measurement": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "factId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "field",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "unit",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "bound",
+          "type": {
+            "enumRef": "bound"
+          },
+          "nullable": false
+        },
+        {
+          "name": "period",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "factId"
+          ],
+          "relation": "measuredIn",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Product": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "providerId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "category",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "providerId"
+          ],
+          "relation": "providedBy",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "BusinessRelation": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": {
+            "enumRef": "linkKind"
+          },
+          "nullable": false
+        },
+        {
+          "name": "fromId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "toId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "startDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "endDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": {
+            "enumRef": "state"
+          },
+          "nullable": false
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "fromId"
+          ],
+          "relation": "fromParty",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "toId"
+          ],
+          "relation": "toParty",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Contract": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "factId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "buyerId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "signedOn",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "startDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "endDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "firmTerm",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "options",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "factId"
+          ],
+          "relation": "contractFact",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "buyerId"
+          ],
+          "relation": "buyer",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Tender": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "factId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "notice",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "deadline",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "factId"
+          ],
+          "relation": "tenderFact",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "NeedSignal": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "factId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "category",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "factId"
+          ],
+          "relation": "needFact",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "TriggerEvent": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "factId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "eventDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "derived",
+          "type": {
+            "kind": "boolean"
+          },
+          "nullable": false
+        },
+        {
+          "name": "rule",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "factId"
+          ],
+          "relation": "eventFact",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "PublicStatement": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "factId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "speaker",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "factId"
+          ],
+          "relation": "statementFact",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Rule": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": {
+            "enumRef": "ruleKind"
+          },
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ]
+    },
+    "Facility": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "locality",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "country",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ]
+    },
+    "Market": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ]
+    },
+    "Index": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ]
+    },
+    "IdentifierScheme": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "appliesTo",
+          "type": {
+            "enumRef": "idScope"
+          },
+          "nullable": false
+        },
+        {
+          "name": "pattern",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ]
+    },
+    "MarketListing": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "factId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "orgId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "marketId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "startDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "endDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "orgId"
+          ],
+          "relation": "issuer",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "marketId"
+          ],
+          "relation": "tradedOn",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "factId"
+          ],
+          "relation": "listingFact",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "IndexMembership": {
+      "key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "listingId",
+          "indexId",
+          "confirmedFrom"
+        ]
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "factId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "listingId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "indexId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "startDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "endDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "confirmedFrom",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "confirmedThrough",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "listingId"
+          ],
+          "relation": "memberListing",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "indexId"
+          ],
+          "relation": "inIndex",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "factId"
+          ],
+          "relation": "membershipFact",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Offer": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ]
+    },
+    "FitHypothesis": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "orgId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "unitId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "asOf",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "offerId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "functionId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "role",
+          "type": {
+            "enumRef": "sourcingRole"
+          },
+          "nullable": false
+        },
+        {
+          "name": "firstQuestion",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "obstacle",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "earliestDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "orgId"
+          ],
+          "relation": "prospect",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "unitId"
+          ],
+          "relation": "targetUnit",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "offerId"
+          ],
+          "relation": "proposes",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "functionId"
+          ],
+          "relation": "approach",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Assessment": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "asOf",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "hypothesisId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "orgId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "criterion",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "verdict",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "hypothesisId"
+          ],
+          "relation": "assesses",
+          "targetFields": [
+            "id"
+          ]
+        },
+        {
+          "fields": [
+            "orgId"
+          ],
+          "relation": "assessesOrganisation",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "Stance": {
+      "key": [
+        "id"
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "orgId",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "asOf",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "role",
+          "type": {
+            "enumRef": "sourcingRole"
+          },
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "references": [
+        {
+          "fields": [
+            "orgId"
+          ],
+          "relation": "stanceOn",
+          "targetFields": [
+            "id"
+          ]
+        }
+      ]
+    }
+  },
+  "relation_types": {
+    "legalIdentityOf": {
+      "source": "LegalEntity",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "unitOf": {
+      "source": "BusinessUnit",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "functionFact": {
+      "source": "DecisionFunction",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "owner": {
+      "source": "GroupLink",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "holding": {
+      "source": "GroupLink",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "takenFrom": {
+      "source": "Extract",
+      "target": "Source",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "subject": {
+      "source": "Fact",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "scopedTo": {
+      "source": "Fact",
+      "target": "BusinessUnit",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "searchedFor": {
+      "source": "Unknown",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "refusedSource": {
+      "source": "Unknown",
+      "target": "Source",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "measuredIn": {
+      "source": "Measurement",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "providedBy": {
+      "source": "Product",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "fromParty": {
+      "source": "BusinessRelation",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "toParty": {
+      "source": "BusinessRelation",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "contractFact": {
+      "source": "Contract",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "buyer": {
+      "source": "Contract",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "tenderFact": {
+      "source": "Tender",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "needFact": {
+      "source": "NeedSignal",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "eventFact": {
+      "source": "TriggerEvent",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "statementFact": {
+      "source": "PublicStatement",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "issuer": {
+      "source": "MarketListing",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "tradedOn": {
+      "source": "MarketListing",
+      "target": "Market",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "listingFact": {
+      "source": "MarketListing",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "memberListing": {
+      "source": "IndexMembership",
+      "target": "MarketListing",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "inIndex": {
+      "source": "IndexMembership",
+      "target": "Index",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "membershipFact": {
+      "source": "IndexMembership",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "prospect": {
+      "source": "FitHypothesis",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "targetUnit": {
+      "source": "FitHypothesis",
+      "target": "BusinessUnit",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "proposes": {
+      "source": "FitHypothesis",
+      "target": "Offer",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "approach": {
+      "source": "FitHypothesis",
+      "target": "DecisionFunction",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "assesses": {
+      "source": "Assessment",
+      "target": "FitHypothesis",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "assessesOrganisation": {
+      "source": "Assessment",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "stanceOn": {
+      "source": "Stance",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": 1
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      }
+    },
+    "supportedBy": {
+      "source": "Fact",
+      "target": "Extract",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "independentOrigin",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "supplier": {
+      "source": "Contract",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "sharePercent",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "ownershipFact": {
+      "source": "GroupLink",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "stanceBasis": {
+      "source": "Stance",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "relationEvidence": {
+      "source": "BusinessRelation",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "hypothesisBasis": {
+      "source": "FitHypothesis",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "assessmentBasis": {
+      "source": "Assessment",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 1,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "contradicts": {
+      "source": "Fact",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "conflict",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "replaces": {
+      "source": "Fact",
+      "target": "Fact",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "day",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "sameAs": {
+      "source": "Organisation",
+      "target": "Organisation",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "inSector": {
+      "source": "Organisation",
+      "target": "Sector",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "usesProduct": {
+      "source": "Fact",
+      "target": "Product",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "purpose",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "hosting",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "location",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "marketsProduct": {
+      "source": "Fact",
+      "target": "Product",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "since",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "note",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "perimeter",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "atSite": {
+      "source": "Fact",
+      "target": "Facility",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "involvement",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "boundBy": {
+      "source": "Fact",
+      "target": "Rule",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "perimeter",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "binding",
+          "type": {
+            "enumRef": "binding"
+          },
+          "nullable": false
+        },
+        {
+          "name": "decision",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "exclusions",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "startDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        },
+        {
+          "name": "endDate",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": true
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "includesIndex": {
+      "source": "Index",
+      "target": "Index",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "entityIdentifier": {
+      "source": "LegalEntity",
+      "target": "IdentifierScheme",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "asOf",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    },
+    "instrumentIdentifier": {
+      "source": "MarketListing",
+      "target": "IdentifierScheme",
+      "cardinality": {
+        "out": {
+          "min": 0,
+          "max": "many"
+        },
+        "in": {
+          "min": 0,
+          "max": "many"
+        }
+      },
+      "key": [
+        "src",
+        "dst"
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "dst",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        },
+        {
+          "name": "asOf",
+          "type": {
+            "kind": "string",
+            "minLength": 1
+          },
+          "nullable": false
+        }
+      ],
+      "endpoints": {
+        "source": {
+          "fields": [
+            "src"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        },
+        "target": {
+          "fields": [
+            "dst"
+          ],
+          "targetFields": [
+            "id"
+          ]
+        }
+      }
+    }
+  }
+}
