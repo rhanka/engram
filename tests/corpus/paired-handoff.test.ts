@@ -260,6 +260,11 @@ it("r3_refuses_already_withdrawn_survivor", () => {
 });
 
 describe("C08 real A/B pair", () => {
+  it("groundBackend is exported from src/corpus", async () => {
+    const corpus = await import("../../src/corpus/index.js");
+    expect(corpus).toHaveProperty("groundBackend", groundBackend);
+  });
+
   it("B edits only src/route.ts from blue() to green(): entry blob, ranges and entry identity unchanged", () => {
     const pair = buildPairRepo(workdir());
     expect(pair.a.commit).toBe(PAIR.a.commit);

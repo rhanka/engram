@@ -6,6 +6,8 @@
 import { runExtractTraining } from "./commands-extract.js";
 import { runVerifySplit } from "./commands-verify-split.js";
 import type { CommandResult } from "./commands-shared.js";
+export { groundBackend } from "./backend-ground.js";
+export type { BackendGrounding, BackendGroundingInput, BackendWithholdReason } from "./backend-ground.js";
 export type { CommandResult };
 export interface WriteTrainingProjectionInput { inputPath: string; sourcePlanPath?: string; outPath?: string; requireCoverage?: boolean; }
 export interface VerifyReleaseInput { manifestPath: string; sourcePlanPath?: string; }
