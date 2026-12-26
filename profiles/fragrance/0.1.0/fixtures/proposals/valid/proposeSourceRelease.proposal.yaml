@@ -1,0 +1,39 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9006
+targetProfileVersion: fragrance@0.1.0
+baseRevision: c77d0f04b38b9fa59c48f9074f765fa1ea4ba5e1427ce4025d3a5728f64d0489
+changes:
+  - op: proposeSourceRelease
+    externalFacts: []
+    graphId: G1
+    draft:
+      resourceId:
+        kind: new
+        localKey: SampleCatalogue
+      sourceReleaseId:
+        kind: new
+        localKey: SampleCatalogueOne
+      title: Ceramic Kettle Workshop Catalogue
+      standardIdentifier: null
+      publisher: Imaginary Kettle Works
+      edition: "1"
+      publicationDate: 2024-11-04
+      sourceUrl: https://catalogue.example.test/editions/one
+      access: public
+      licence:
+        state: unknown
+      licenceUrl: null
+      rightsHolder: null
+      attribution: null
+      requestedUses:
+        - bib-only
+      coverage: []
+      digest:
+        state: unresolved
+      upstreamSources:
+        state: unresolved
+      registrationMode: bibliographic
+      metadataEvidence:
+        - targetPath: /edition
+          url: https://catalogue.example.test/editions/one
+          locator: Cover

@@ -1,0 +1,15 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9009
+targetProfileVersion: fragrance@0.1.0
+baseRevision: c77d0f04b38b9fa59c48f9074f765fa1ea4ba5e1427ce4025d3a5728f64d0489
+changes:
+  - op: addScale
+    externalFacts: []
+    termId: SleeveFinishScale
+    partition: L1
+    definition: The workshop sleeve-finish scale.
+    scaleSpec:
+      kind: categorical
+      valueSetId: SleeveFinish
+      level: ratio
+    interpretation: The scale orders the sleeve finishes from bare clay to fully glazed.

@@ -1,0 +1,19 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9000
+targetProfileVersion: fragrance@0.1.0
+baseRevision: c77d0f04b38b9fa59c48f9074f765fa1ea4ba5e1427ce4025d3a5728f64d0489
+changes:
+  - op: addConcept
+    externalFacts: []
+    termId: KettleSleeve
+    partition: L1
+    definition: A ceramic test sleeve cut to fit an imaginary scent kettle.
+    termKind: class
+  - op: addConcept
+    externalFacts: []
+    termId: GlazedSleeveFinish
+    partition: L1
+    definition: A sleeve covered with a continuous fired coating.
+    termKind: value
+    valueSetId: SleeveFinish
+    rank: 1

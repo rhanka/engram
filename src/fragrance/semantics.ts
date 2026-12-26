@@ -1,7 +1,7 @@
 import { isRecord, parseStrictIJson, type NormalizedOntologyProfile } from "../authoring/index.js";
 
 // Frozen fragrance@0.1.0 partition membership (r3 §3).
-const PARTITIONS = {
+export const FRAGRANCE_PARTITIONS = {
   L1: [
     "Substance", "Material", "Formula", "PhysicochemicalObservation",
     "MixtureInteractionObservation", "MaterialMarketObservation",
@@ -31,7 +31,7 @@ export function checkFragranceSemantics(raw: Uint8Array, profile: NormalizedOnto
     return "expected partitions and associations";
   }
   const { partitions, associations } = parsed.value;
-  const layers = Object.entries(PARTITIONS);
+  const layers = Object.entries(FRAGRANCE_PARTITIONS);
   if (!isRecord(partitions) || Object.keys(partitions).length !== layers.length) {
     return "expected L1, L2, L3, L4 and shared partitions";
   }
@@ -39,7 +39,7 @@ export function checkFragranceSemantics(raw: Uint8Array, profile: NormalizedOnto
     if (!hasMembers(partitions[layer], members)) return `invalid ${layer} partition membership`;
   }
   const declared = Object.keys(profile.node_types);
-  if (!hasMembers(declared, Object.values(PARTITIONS).flat())) {
+  if (!hasMembers(declared, Object.values(FRAGRANCE_PARTITIONS).flat())) {
     return "partition membership does not match the native types";
   }
   if (!isRecord(associations) || Object.keys(associations).length !== 1 || !isRecord(associations.Fragrance)) {

@@ -1,0 +1,16 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9010
+targetProfileVersion: fragrance@0.1.0
+baseRevision: c77d0f04b38b9fa59c48f9074f765fa1ea4ba5e1427ce4025d3a5728f64d0489
+changes:
+  - op: addAttributeType
+    externalFacts: []
+    termId: sleeveSurface
+    partition: L1
+    definition: The recorded finish of a workshop sleeve.
+    ownerTypes:
+      - KettleSleeve
+    scaleId: SleeveFinishScale
+    cardinality:
+      min: 0
+      max: 1
