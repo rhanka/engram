@@ -256,6 +256,11 @@
           "items": { "$ref": "#/$defs/dependencyRef" }
         },
         "optionalPack": { "$ref": "#/$defs/optionalPack" },
+        "optionalPacks": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/optionalPack" }
+        },
         "registryEntry": { "$ref": "#/$defs/registryEntryLink" },
         "provenanceRef": { "$ref": "#/$defs/provenanceRef" },
         "viewRef": { "$ref": "#/$defs/viewRef" },

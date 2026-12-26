@@ -106,6 +106,7 @@ export type OntologyEditionV1 = LifecycleFieldsV1 & {
   readonly files: readonly FileRefV1[];
   readonly dependencies: readonly DependencyRefV1[];
   readonly optionalPack?: OptionalPackRefV1;
+  readonly optionalPacks?: readonly OptionalPackRefV1[];
   readonly registryEntry: RegistryEntryLinkV1;
   readonly provenanceRef: ArtifactRefV1;
   readonly viewRef: ArtifactRefV1;

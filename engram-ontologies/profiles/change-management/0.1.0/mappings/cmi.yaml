@@ -1,0 +1,59 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: CMI Change Management Body of Knowledge
+methodSlug: cmi
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-cmi
+  id: change-management-ext-cmi
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-cmi@0.1.0"
+  contentIncluded: false
+  status: private-skeleton
+sequenceDataIncluded: false
+entries:
+  - concept: "Change context and theories"
+    description: "Framing change with several academic lenses instead of one process."
+    coreTarget: "none"
+    matchKind: none
+  - concept: "Change manager competency model"
+    description: "Graded practitioner competencies for change roles."
+    coreTarget: "none"
+    matchKind: none
+  - concept: "Communication and engagement"
+    description: "Keeping people informed and involved throughout the change."
+    coreTarget: "Intervention.interventionKind = leadershipCommunication"
+    matchKind: approximate
+  - concept: "Defining change and impact"
+    description: "Spelling out what is changing and who it affects, and how badly."
+    coreTarget: "Artefact.artefactKind = impactAssessment"
+    matchKind: approximate
+  - concept: "Learning and support"
+    description: "Building capability and supporting people as they adopt new ways."
+    coreTarget: "Artefact.artefactKind = learningPlan"
+    matchKind: approximate
+  - concept: "Learning transfer measurement"
+    description: "Checking whether training shows up as changed workplace behaviour."
+    coreTarget: "ReadinessMetric.metricKind = proficiency"
+    matchKind: approximate
+  - concept: "Project environment and agile integration"
+    description: "Fitting change work around the surrounding project delivery style."
+    coreTarget: "ChangeInitiative.deliveryModality = hybrid"
+    matchKind: approximate
+  - concept: "Readiness, resistance and momentum"
+    description: "Watching readiness while preparing for pushback and sustaining drive."
+    coreTarget: "ReadinessMetric.metricKind = organisationalReadiness"
+    matchKind: approximate
+  - concept: "Stakeholder strategy"
+    description: "Segmenting stakeholders and planning how each group is engaged."
+    coreTarget: "Artefact.artefactKind = stakeholderMap"
+    matchKind: approximate
+gaps:
+  methodToCore:
+    - "Body text, exams and competency rubrics stay in the private extension under the user licence and are not shipped here."
+    - "Knowledge-area headings are paraphrased here and no first-edition year is asserted given catalogue disagreement."
+  coreToMethod:
+    - "As an umbrella body of knowledge it prescribes no single operational workflow of its own."

@@ -1,0 +1,59 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: PMI change management practices
+methodSlug: pmi
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-pmi
+  id: change-management-ext-pmi
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-pmi@0.1.0"
+  contentIncluded: false
+  status: private-skeleton
+sequenceDataIncluded: false
+entries:
+  - concept: "Benefits realisation management"
+    description: "Tracking whether intended business outcomes actually arrive after delivery."
+    coreTarget: "Benefit"
+    matchKind: exact
+  - concept: "Change saturation at portfolio level"
+    description: "Too much concurrent change landing on the same people."
+    coreTarget: "ReadinessMetric.metricKind = saturationLoad"
+    matchKind: approximate
+  - concept: "Formulate change"
+    description: "Clarifying the need for change and assessing organisational readiness."
+    coreTarget: "Phase.phaseKind = diagnose"
+    matchKind: approximate
+  - concept: "Implement change"
+    description: "Preparing the organisation and delivering the project outputs."
+    coreTarget: "Phase.phaseKind = executeEnable"
+    matchKind: approximate
+  - concept: "Manage transition"
+    description: "Moving outputs into operations and checking adoption and benefits."
+    coreTarget: "Phase.phaseKind = validateAdapt"
+    matchKind: approximate
+  - concept: "Plan change"
+    description: "Defining the approach and planning engagement and transition."
+    coreTarget: "Phase.phaseKind = planDesign"
+    matchKind: approximate
+  - concept: "Portfolio, programme and project hierarchy"
+    description: "Nesting delivery efforts from strategic portfolio down to single projects."
+    coreTarget: "subInitiativeOf"
+    matchKind: approximate
+  - concept: "Stakeholder engagement stance levels"
+    description: "Graded levels from unaware through resistant to actively leading engagement."
+    coreTarget: "GroupStateInterval.stance"
+    matchKind: approximate
+  - concept: "Sustain change"
+    description: "Ongoing follow-through that keeps benefits and new habits alive."
+    coreTarget: "Phase.phaseKind = anchorSustain"
+    matchKind: approximate
+gaps:
+  methodToCore:
+    - "Full standard text stays in the private extension under membership or purchase terms and is not shipped here."
+    - "The engagement matrix cited in the research belongs to an earlier edition, and the current guide has eight performance domains rather than the four named there."
+  coreToMethod:
+    - "Scheduling, earned-value and procurement detail belong to project-management tooling outside this core."
