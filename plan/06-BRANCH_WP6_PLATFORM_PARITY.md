@@ -2,14 +2,13 @@
 
 ## Objective
 
-- [x] Deliver one tested parity/safety increment from `main` at `d9d2b23`.
-- [x] Freeze Python Engram, CodeReviewGraph, and Repowise intake decisions.
+- [x] Deliver one tested MCP response safety increment from `main` at `d9d2b23`.
 - [x] Preserve the provider-neutral embedding seam and record the mesh contract gate.
 - [x] Leave WP6 and every leaf in an evidence-accurate Track state.
 
 ## Scope
 
-- [x] Allowed: `src/serve.ts`, focused MCP tests, vector import-guard test, WP6 spec/plan, `UPSTREAM_GAP.md`, release metadata, generated graph artifacts, Track CLI events.
+- [x] Allowed: `src/serve.ts`, focused MCP tests, vector import-guard test, WP6 spec/plan, release metadata, generated graph artifacts, Track CLI events.
 - [x] Forbidden: `studio/**`, `src/storage/postgres.ts`, `src/storage/types.ts`, provider-specific embedding adapters, gateway wire code, unrelated Track items, unrelated local WIP.
 - [x] Conditional: `package.json`, `package-lock.json`, `CHANGELOG.md` only for a coherent patch release after implementation gates.
 - [x] Conditional: `.engram/GRAPH_REPORT.md` and `.engram/graph.json` only from the required hook rebuild, preserving pre-existing graph changes.
@@ -21,7 +20,7 @@
 - [x] Mark WP6, intake, and embedding specifications accurately in Track.
 - [x] Record the published mesh/gateway embedding contract as an external dependency.
 
-## Lot 1 — Bounded MCP Parity
+## Lot 1 — Bounded MCP Responses
 
 - [x] Add a shared line-boundary response budget helper in `src/serve.ts`.
 - [x] Add `token_budget` to `get_neighbors` and `get_community` schemas and handlers.
@@ -39,8 +38,6 @@
 
 ## Lot 3 — Intake Ledger And Coordination
 
-- [x] Refresh `UPSTREAM_GAP.md` to the 2026-07-22 locks and `0.17.2` baseline.
-- [x] Record concrete adopt/defer/reject outputs for all three upstreams.
 - [x] Record shared-root h2a conductor, mesh-owner response, subagent reviews, and collision avoidance.
 - [x] Update Track through the CLI without rewriting or staging unrelated pre-existing events.
 

@@ -1,14 +1,4 @@
-/**
- * Tests for project-scoped skill installs (`engram install --project`).
- *
- * Ports upstream PR #931 (`safishamsi/graphify` commit `b347492`) — adds a
- * `--project` flag that writes platform skill files into the *current
- * project* (`./.claude/skills/...`, `./.agents/skills/...`, `./.codex/`, etc.)
- * instead of the user's home directory. Each project-scoped install is
- * idempotent and must not touch the user-scope skill copy.
- *
- * Upstream traceability: `safishamsi/graphify#931`, commit `b347492`.
- */
+/** Project-scoped skill installation is idempotent and leaves user-scope files untouched. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   existsSync,
@@ -54,7 +44,7 @@ afterEach(() => {
   }
 });
 
-describe("project-scoped skill installs (upstream b347492 / #931)", () => {
+describe("project-scoped skill installs", () => {
   it("writes the Claude skill into the project, not the user home", () => {
     const project = makeTempDir("engram-project-claude-");
     const restore = silenceConsole();
@@ -119,7 +109,7 @@ describe("project-scoped skill installs (upstream b347492 / #931)", () => {
   });
 
   it("writes OpenCode skill to .opencode/skills/ (not .config/opencode/) in project scope", () => {
-    // Port of upstream 80301a0 (#1040): `engram install --project --platform opencode`
+    // `engram install --project --platform opencode`
     // must write SKILL.md to `.opencode/skills/engram/SKILL.md` (discoverable by
     // OpenCode's project-local skill loader), NOT to `.config/opencode/skills/...`
     // which is the correct *global* (home-dir) path.
@@ -148,7 +138,7 @@ describe("project-scoped skill installs (upstream b347492 / #931)", () => {
   });
 
   it("supports every skill-based platform with a project-scoped install", () => {
-    // `pi` is not in the TS PLATFORM_CONFIG (upstream-only); we ship the rest.
+    // `pi` is not in the TS PLATFORM_CONFIG; we ship the rest.
     const platforms = [
       "claude",
       "windows",
@@ -286,7 +276,7 @@ describe("project-scoped skill installs (upstream b347492 / #931)", () => {
   });
 });
 
-describe("project-scoped install CLI flag parsing (upstream b347492)", () => {
+describe("project-scoped install CLI flag parsing", () => {
   it("install --project routes through projectInstall (smoke via main argv)", async () => {
     const project = makeTempDir("engram-project-cli-install-");
     const cwd = process.cwd();

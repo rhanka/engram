@@ -1,19 +1,4 @@
-/**
- * Tests for F-0820-0827 M11/M12/M23/M24 platform install fixes:
- *
- * M11 (upstream 9985940 #1079): antigravity global install path changed from
- *   ~/.agents/skills/engram/SKILL.md to ~/.gemini/config/skills/engram/SKILL.md
- *
- * M12 (upstream 9a298c5): antigravity project-scoped install must also write
- *   .agents/rules/engram.md and .agents/workflows/engram.md (was skill-only).
- *
- * M23 (upstream e35b0ac): `engram claude uninstall` must remove the global
- *   skill tree (~/.claude/skills/engram/), not just the CLAUDE.md section.
- *
- * M24 (upstream 5cc7ec8 #1114): installClaudeHook registers a second
- *   Read|Glob PreToolUse hook that nudges the agent to use the graph when
- *   it would otherwise read source files one by one.
- */
+/** Platform skill installation, uninstall, and hook behavior. */
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -50,7 +35,7 @@ describe("M11 — antigravity global skill path (9985940 #1079)", () => {
 // ---------------------------------------------------------------------------
 // M12: antigravity project-scoped install writes rules + workflows
 // ---------------------------------------------------------------------------
-describe("M12 — antigravity project install writes rules and workflows (9a298c5)", () => {
+describe("Antigravity project install writes rules and workflows", () => {
   it("projectInstall('antigravity') writes .agents/rules/engram.md", () => {
     const projectDir = mkdtempSync(join(tmpdir(), "engram-m12-antigrav-"));
     tempDirs.push(projectDir);
@@ -157,7 +142,7 @@ describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
 // ---------------------------------------------------------------------------
 // M24: Read|Glob PreToolUse hook
 // ---------------------------------------------------------------------------
-describe("M24 — Read/Glob PreToolUse hook registered (5cc7ec8 #1114)", () => {
+describe("Antigravity registers the Read/Glob PreToolUse hook", () => {
   it("installClaudeHook registers a Read|Glob matcher hook", () => {
     const projectDir = mkdtempSync(join(tmpdir(), "engram-m24-readhook-"));
     tempDirs.push(projectDir);

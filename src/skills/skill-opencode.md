@@ -311,7 +311,7 @@ console.log(\`Cached ${saved} files\`);
 "
 ```
 
-Merge cached + new results into `.engram/.engram_semantic.json`. Each chunk is independently validated; invalid chunks are skipped with a warning rather than crashing the merge (mirrors upstream PR #825):
+Merge cached + new results into `.engram/.engram_semantic.json`. Each chunk is independently validated; invalid chunks are skipped with a warning rather than crashing the merge:
 ```bash
 node -e "
 const fs = require('fs');

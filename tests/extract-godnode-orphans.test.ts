@@ -4,13 +4,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extract } from "../src/extract.js";
 
-/**
- * Track F-0819-P1 (upstream #1077): two phantom-node sources.
- *  - JS/TS: a `const`/`let` inside an arrow-function callback must NOT emit a
- *    bare-named node (it collides across files into a phantom god-node).
- *  - Markdown: fenced code blocks must NOT emit orphan nodes.
- */
-describe("F-0819-P1 #1077 — no phantom nodes from arrow-fn locals or md code blocks", () => {
+/** Arrow callback locals and Markdown fences must not create orphan graph nodes. */
+describe("no phantom nodes from arrow-fn locals or md code blocks", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-f0819-1077-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

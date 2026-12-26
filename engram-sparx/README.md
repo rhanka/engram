@@ -1201,3 +1201,7 @@ the EA mock equal to the artefact, entry for entry. A measurement on another EA 
 **Run the tests** in the package directory: `npm ci && npm test` (`node --test test/*.test.mjs`); `package-lock.json`
 pins `yaml` 2.8.3, `acorn` 8.19.2 and `saxes` 5.0.1 with their integrity hashes. The independent derivation of the
 ArchiMate table reads the two pinned Archi files from `SPARX_ARCHI_DIR`, and is skipped, its reason printed, without it.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

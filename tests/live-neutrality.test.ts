@@ -905,6 +905,8 @@ function expectedPackedPaths(manifestLanguages: Record<string, { file: string }>
       `dist/${name}.d.ts.map`,
     ]),
     "package.json",
+    "LICENSE",
+    "NOTICE",
     "grammar-manifest.json",
     "dist/index.js",
     "dist/index.d.ts",
@@ -1482,6 +1484,12 @@ describe("live neutrality", () => {
     singleMutationRejected((w) => ({ ...w, packedPaths: [...w.packedPaths, "dist/fetch-grammars.py"] }), /Python/);
     singleMutationRejected((w) => ({ ...w, packedPaths: [...w.packedPaths, "node_modules/web-tree-sitter/index.js"] }), /node_modules/);
     singleMutationRejected((w) => ({ ...w, packedPaths: w.packedPaths.filter((path) => path !== "dist/integration.js") }), /missing from the packed closure/);
+    for (const entry of ["LICENSE", "NOTICE"]) {
+      singleMutationRejected(
+        (w) => ({ ...w, packedPaths: w.packedPaths.filter((path) => path !== entry) }),
+        new RegExp(`required file is missing from the packed closure: ${entry}$`),
+      );
+    }
     const singleMissingModules = [
       "facts",
       "batch-codec",

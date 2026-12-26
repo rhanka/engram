@@ -6,7 +6,7 @@
   },
   "type": "module",
   "description": "Engram ontology catalogue package — dual-versioned domain ontologies, registry envelope, and metadata-only browsing exports.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rhanka/engram.git",
@@ -21,6 +21,8 @@
     "./registry/catalogue": "./registry/catalogue.v1.json"
   },
   "files": [
+    "LICENSE",
+    "NOTICE",
     "dist",
     "attach-pack.mjs",
     "CHANGELOG.md",

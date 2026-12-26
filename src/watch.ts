@@ -177,7 +177,6 @@ export async function rebuildCode(
     /**
      * Skip Louvain clustering and report regeneration. graph.json is still
      * written with the merged AST extraction but without community labels.
-     * Mirrors upstream Python Engram v0.7.18 `--no-cluster` (PR #824).
      */
     noCluster?: boolean;
     /**
@@ -375,7 +374,7 @@ export async function rebuildCode(
       root,
       aliveSourceFiles: new Set(relativeCodeFiles),
     });
-    // Topology short-circuit (upstream PR #824): if the new merged AST graph
+    // Topology short-circuit: if the new merged AST graph
     // has the exact same nodes + edges + relations as the previously
     // committed graph.json, reuse the existing community assignment instead
     // of re-running Louvain. This keeps community IDs deterministic across
@@ -494,7 +493,7 @@ export async function rebuildCode(
         freshness: { builtFromCommit: safeGitRevParse(root, ["HEAD"]) },
       },
     );
-    // Upstream 6939494 (#834): snapshot before overwrite when graph cost
+    // Snapshot before overwrite when graph cost
     // LLM tokens or has been human-curated.
     const { backupIfProtected } = await import("./export.js");
     backupIfProtected(paths.stateDir);
@@ -867,9 +866,8 @@ function rebuildLockPath(watchPath: string): string {
  * flight. The lock file is intentionally short (one line, current PID + LF)
  * so downstream tooling can `kill -0` the recorded PID for liveness checks.
  *
- * Ported from upstream Python Engram v0.7.18/0.7.19 watch fix (#858 / PR
- * #859): rewrite a single PID line on acquire and unlink on release so a
- * stale lock from a crashed run does not deadlock subsequent rebuilds.
+ * Write a single PID line on acquire and unlink on release so a stale lock
+ * from a crashed run does not deadlock subsequent rebuilds.
  */
 export function acquireRebuildLock(watchPath: string): boolean {
   const lockPath = rebuildLockPath(watchPath);

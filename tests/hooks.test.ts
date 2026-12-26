@@ -263,22 +263,13 @@ describe("hooks", () => {
     }
   });
 
-  // Non-regression for upstream 0fdfded (hook interpreter injection hardening).
-  //
-  // The Python port of engram embeds sys.executable at install time as a
-  // "_PINNED_PYTHON_" placeholder, which required allowlist sanitisation to
-  // prevent shell metacharacters in the interpreter path from being injected
-  // into the generated hook scripts (upstream fix 0fdfded).
-  //
-  // The TypeScript implementation uses a fundamentally different architecture:
-  // no interpreter path is ever embedded at install time.  The hook scripts
-  // discover the command at *runtime* via `command -v engram`, a hard-coded
+  // Generated hook scripts discover the command at runtime via `command -v engram`, a hard-coded
   // literal string in the template.  There is therefore no
   // filesystem-sourced path injection vector.
   //
   // These tests pin that invariant so future refactors cannot accidentally
   // introduce the pinned-interpreter pattern.
-  describe("hook injection safety (0fdfded non-regression)", () => {
+  describe("hook injection safety", () => {
     it("does not embed any interpreter path placeholder in generated hook scripts", () => {
       install(tmpDir);
       for (const name of ["post-commit", "post-checkout", "post-merge", "post-rewrite"]) {

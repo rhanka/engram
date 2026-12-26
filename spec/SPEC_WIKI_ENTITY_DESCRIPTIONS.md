@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Engram TypeScript port
+- Product: Engram
 - Scope: optional source-grounded descriptions in generated wiki articles
 - Spec state: baseline accepted; render-only sidecar consumption implemented; generation command/API contract specified; assistant-first generation core implemented; CLI wiring and direct provider creation remain open
 - Implemented activation: explicit `engram export wiki|obsidian --descriptions <path>` render path

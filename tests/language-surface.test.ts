@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { collectFiles, extract, extractWithDiagnostics } from "../src/extract.js";
 
-describe("upstream v4 language surface", () => {
+describe("supported language surface", () => {
   let dir: string;
 
   beforeEach(() => {
@@ -15,7 +15,7 @@ describe("upstream v4 language surface", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("collects upstream v4 code extensions", () => {
+  it("collects supported code extensions", () => {
     const files = [
       "component.vue",
       "component.svelte",
@@ -44,7 +44,7 @@ describe("upstream v4 language surface", () => {
     expect(collectFiles(dir).map((p) => p.split("/").pop()).sort()).toEqual(files.sort());
   });
 
-  it("collects selected no-Python upstream fallback language extensions", () => {
+  it("collects supported fallback language extensions", () => {
     const files = ["Spec.groovy", "build.gradle", "module.luau", "analysis.R", "solver.F90"];
 
     for (const file of files) {
@@ -54,7 +54,7 @@ describe("upstream v4 language surface", () => {
     expect(collectFiles(dir).map((p) => p.split("/").pop()).sort()).toEqual(files.sort());
   });
 
-  it("collects capitalized/mixed-case extensions case-insensitively (upstream aa1bbda #1671)", () => {
+  it("collects capitalized/mixed-case extensions case-insensitively", () => {
     const files = ["MAIN.PY", "Widget.TSX", "Notes.Md", "Template.BLADE.PHP"];
 
     for (const file of files) {
@@ -64,7 +64,7 @@ describe("upstream v4 language surface", () => {
     expect(collectFiles(dir).map((p) => p.split("/").pop()).sort()).toEqual(files.sort());
   });
 
-  it("extracts a capitalized-extension source file end-to-end (upstream aa1bbda #1671)", async () => {
+  it("extracts a capitalized-extension source file end-to-end", async () => {
     writeFileSync(join(dir, "SOLVER.PY"), "def solve():\n    return 1\n");
 
     const collected = collectFiles(dir);
@@ -97,7 +97,7 @@ describe("upstream v4 language surface", () => {
     expect(files).not.toContain(join(dir, ".worktrees", "feature-branch", "src", "branch.ts"));
   });
 
-  it("extracts stable nodes from regex-backed upstream v4 languages", async () => {
+  it("extracts stable nodes from regex-backed languages", async () => {
     writeFileSync(join(dir, "component.vue"), `
 <script>
 export function loadWidget() {
@@ -208,8 +208,8 @@ class PaymentService extends BaseService implements Billable {}
       .filter((node) => node.label.endsWith(".ts"))
       .map((node) => node.id)
       .sort();
-    // F-0820-0827 M18: file node IDs are now {parent_dir}_{stem} — no extension
-    // (c898dc6 #1033): "src_index_ts" → "src_index", "src_utils_ts" → "src_utils"
+    // file node IDs are now {parent_dir}_{stem} — no extension
+    // For example: "src_index_ts" → "src_index", "src_utils_ts" → "src_utils"
     const importEdge = result.edges.find(
       (edge) => edge.source === "src_index" && edge.relation === "imports_from",
     );
@@ -257,7 +257,7 @@ class PaymentService extends BaseService implements Billable {}
       join(dir, "src", "utils.ts"),
     ]);
 
-    // F-0820-0827 M18: IDs are now stem-only (no extension suffix)
+    // IDs are now stem-only (no extension suffix)
     const importEdge = result.edges.find(
       (edge) => edge.source === "entry" && edge.relation === "imports_from",
     );
@@ -307,7 +307,7 @@ class PaymentService extends BaseService implements Billable {}
       join(dir, "src", "utils.ts"),
     ]);
 
-    // F-0820-0827 M18: IDs are now stem-only (no extension suffix)
+    // IDs are now stem-only (no extension suffix)
     const importEdge = result.edges.find(
       (edge) => edge.source === "entry" && edge.relation === "imports_from",
     );
@@ -367,7 +367,7 @@ class PaymentService extends BaseService implements Billable {}
       join(dir, "src", "lib", "helper.ts"),
     ]);
 
-    // F-0820-0827 M18: IDs are now stem-only (no extension suffix)
+    // IDs are now stem-only (no extension suffix)
     const importEdge = result.edges.find(
       (edge) => edge.source === "entry" && edge.relation === "imports_from",
     );
@@ -375,7 +375,7 @@ class PaymentService extends BaseService implements Billable {}
     expect(importEdge?.target).toBe("lib_helper");
   });
 
-  it("resolves tsconfig path aliases through an array extends (TS 5.0, F-0819-P1 #1017)", async () => {
+  it("resolves tsconfig path aliases through an array extends (TS 5.0)", async () => {
     mkdirSync(join(dir, "src", "lib"), { recursive: true });
     // First base defines an unrelated alias; the second (later) base defines
     // @lib/* — array extends merges left-to-right, so the later base must win.
@@ -408,7 +408,7 @@ class PaymentService extends BaseService implements Billable {}
       join(dir, "src", "lib", "helper.ts"),
     ]);
 
-    // F-0820-0827 M18: IDs are now stem-only (no extension suffix)
+    // IDs are now stem-only (no extension suffix)
     const importEdge = result.edges.find(
       (edge) => edge.source === "entry" && edge.relation === "imports_from",
     );
@@ -441,7 +441,7 @@ class PaymentService extends BaseService implements Billable {}
       join(dir, "src", "utils.ts"),
     ]);
 
-    // F-0820-0827 M18: IDs are now stem-only (no extension suffix)
+    // IDs are now stem-only (no extension suffix)
     const importEdge = result.edges.find(
       (edge) => edge.source === "entry" && edge.relation === "imports_from",
     );
@@ -807,7 +807,7 @@ class PaymentService extends BaseService implements Billable {}
     const guideNode = result.nodes.find((node) => node.label === "Guide");
     const installNode = result.nodes.find((node) => node.label === "Install");
     const verifyNode = result.nodes.find((node) => node.label === "Verify");
-    // F-0819-P1 (#1077): fenced code blocks no longer emit orphan nodes.
+    // Fenced code blocks no longer emit orphan nodes.
     const codeNode = result.nodes.find((node) => node.label.startsWith("code:ts"));
 
     expect(fileNode?.id).toBeTruthy();

@@ -1,13 +1,4 @@
-/**
- * Per-term BFS seed diversity — port of upstream safishamsi d56ee83 (#1445).
- *
- * Taking only the global top-K scored candidates as BFS seeds has a failure
- * mode on multi-term queries: one term's matches can occupy every top slot,
- * so the traversal never explores the neighborhood of the other, actually
- * relevant terms and `query_graph` returns confidently-wrong results.
- * `pickSeeds` guarantees at least one seed per distinct term that has any
- * match at all; ties within a term break by node degree.
- */
+/** BFS seeds represent each matched query term. */
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,7 +24,7 @@ function scoreAll(G: Graph, terms: string[]): Array<[number, string]> {
   return scored;
 }
 
-/** #1445 reproduction shape: three "alpha" nodes (label + source_file match,
+/** Fixture: three "alpha" nodes (label + source_file match,
  * 1.5 each) occupy the whole top-3; the only "widget" node scores 1.0. */
 function starvationGraph(): Graph {
   const G = new Graph();
@@ -47,7 +38,7 @@ function starvationGraph(): Graph {
   return G;
 }
 
-describe("pickSeeds per-term diversity (upstream d56ee83 / #1445)", () => {
+describe("pickSeeds per-term diversity", () => {
   it("without terms behaves exactly like the legacy top-K slice", () => {
     const G = starvationGraph();
     const scored = scoreAll(G, ["alpha", "widget"]);

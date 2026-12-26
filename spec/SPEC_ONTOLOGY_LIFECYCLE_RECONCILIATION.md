@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Engram TypeScript port
+- Product: Engram
 - Scope: ontology lifecycle, reconciliation, patching, optional write surfaces
 - Spec state: baseline accepted; patch/MCP/candidate foundations implemented; read-only candidate API contract specified; candidate query helpers, decision-log preview parser, CLI/skill preview, MCP tools and HTTP/studio shell are implemented; public-pack-derived isolated UAT is executed; write-enabled studio remains open
 - State root: `.engram/`

@@ -76,7 +76,7 @@ export interface ReviewDeltaOptions {
    * BFS traversal depth on the import graph when computing impacted nodes.
    * Default 1 preserves prior behavior (direct neighbors only). Clamped to [1, 5].
    * Higher values let cross-language import chains contribute to the
-   * impacted set (port of safishamsi e44e6e9 `engram affected --depth`).
+   * impacted set.
    */
   depth?: number;
 }
@@ -157,7 +157,7 @@ const REEXPORT_RELATION = "re_exports";
  *
  * Two detection paths, in order of preference:
  *
- *   1. Explicit edges (Track F F-0816-M2 / port safishamsi 1494874): any
+ *   1. Explicit edges: any
  *      node that emits a `re_exports` edge pointing at the changed file is
  *      a barrel, regardless of its basename.
  *   2. Filename + edge heuristic (Track F F-0816-Opt-Affected S-2): a node
@@ -173,8 +173,7 @@ const REEXPORT_RELATION = "re_exports";
  *
  * Once barrel nodes are identified, the barrel itself and its inbound
  * consumers (anyone importing the barrel) are added to the changed set so
- * downstream review-delta surfaces them as affected at depth 1, matching
- * upstream safishamsi e44e6e9 `engram affected` semantics.
+ * review-delta surfaces them as affected at depth 1.
  */
 function expandChangedIdsViaBarrels(G: Graph, changedIds: string[]): string[] {
   if (changedIds.length === 0) return changedIds;
@@ -507,10 +506,8 @@ export interface ComputeAffectedFilesOptions {
 
 /**
  * Return the sorted list of files affected by a diff, computed by BFS over
- * the import graph (with barrel re-export expansion). Convenience surface
- * for `engram review-delta --affected` — equivalent to upstream's
- * `engram affected` but hosted on the existing review-delta extension
- * point (per user decision 2026-05-23: do not ship a new top-level verb).
+ * the import graph (with barrel re-export expansion). Used by
+ * `engram review-delta --affected`.
  */
 export function computeAffectedFiles(
   G: Graph,

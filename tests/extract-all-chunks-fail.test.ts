@@ -1,19 +1,4 @@
-/**
- * Track F F-0816-P2 (row 3) — port of safishamsi 3238b32 (#889).
- *
- * Upstream: when `engram extract --backend <name>` runs without the
- * backend SDK installed, every semantic chunk errors inside
- * `extract_corpus_parallel`. The per-chunk failures print to stderr but
- * the function returned the empty merged accumulator anyway, so extract
- * proceeded to write an AST-only graph.json and exit 0. CI that checks
- * exit status saw success even though the requested semantic pass
- * produced no nodes.
- *
- * Port: per-chunk errors are swallowed (printed to stderr, do not abort
- * the run), and after all chunks have been attempted the CLI fails
- * loudly with a non-zero exit if zero chunks succeeded out of the
- * requested set.
- */
+/** Semantic extraction fails with a typed error when no requested chunk succeeds. */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -35,7 +20,7 @@ function tempCorpus(): { root: string; cleanup: () => void; files: string[] } {
   return { root, files, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
 
-describe("Track F F-0816-P2 (row 3) — all chunks fail surfaces a typed error", () => {
+describe("all chunks fail surfaces a typed error", () => {
   it("throws AllChunksFailedError when every chunk's extractChunk rejects", async () => {
     const { root, files, cleanup } = tempCorpus();
     try {

@@ -1,10 +1,4 @@
-/**
- * Zero-node results are never cached — port of upstream safishamsi 1288a55
- * (#1666). Every extractable file yields at least a file node, so an empty
- * node list is anomalous (a transient hiccup); caching it makes the empty
- * byte-stable across runs and silently blinds downstream queries. The cache
- * write is skipped so a rerun self-heals.
- */
+/** An empty extraction result is transient and must stay out of the cache. */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +12,7 @@ vi.mock("../src/cache.js", () => ({
 import { extractWithDiagnostics, __testing } from "../src/extract.js";
 import { saveCached } from "../src/cache.js";
 
-describe("zero-node cache guard (upstream 1288a55 / #1666)", () => {
+describe("zero-node cache guard", () => {
   beforeEach(() => {
     vi.mocked(saveCached).mockClear();
   });

@@ -9,7 +9,6 @@ This spec defines the TypeScript Engram alignment plan for selected `code-review
 - CRG commit: `db2d2df789c25a101e33477b898c1840fb4c7bc7`
 - Local CRG inspection clone: `/tmp/code-review-graph-v2.3.2`
 - Engram baseline: `engram@0.4.25`
-- Source-lock spec: `spec/SPEC_UPSTREAM_TRACEABILITY.md`
 
 ## Product Boundary
 

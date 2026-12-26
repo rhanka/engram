@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildFromJson } from "../src/build.js";
 
 /** Parallel and reciprocal assertions retain their independent identity. */
-describe("buildFromJson — bidirectional calls pair (F-0819-P1 / #1061)", () => {
+describe("buildFromJson — bidirectional calls pair", () => {
   function extraction(edges: Array<{ source: string; target: string; relation: string }>) {
     return {
       nodes: [

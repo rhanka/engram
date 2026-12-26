@@ -227,7 +227,7 @@ describe("public API compatibility", () => {
     expect(graphJson.links).toContainEqual(expect.objectContaining({ source: "alpha", target: "beta" }));
   });
 
-  it("skips dangling community members in toCanvas instead of throwing (upstream 2ba07e8, #1236 follow-up)", () => {
+  it("skips dangling community members in toCanvas instead of throwing", () => {
     const dir = makeTempDir();
     const G = new Graph({ type: "undirected" });
     G.addNode("alpha", {
