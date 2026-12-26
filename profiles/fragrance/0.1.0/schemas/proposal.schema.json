@@ -238,11 +238,8 @@
                 "op": {
                   "$ref": "#/$defs/__schema15"
                 },
-                "graphId": {
-                  "$ref": "#/$defs/__schema16"
-                },
                 "assertionKind": {
-                  "$ref": "#/$defs/__schema17"
+                  "$ref": "#/$defs/__schema16"
                 },
                 "externalFacts": {
                   "$ref": "#/$defs/__schema2"
@@ -251,28 +248,28 @@
                   "$ref": "#/$defs/__schema11"
                 },
                 "subject": {
-                  "$ref": "#/$defs/__schema18"
+                  "$ref": "#/$defs/__schema17"
                 },
                 "derivedFrom": {
-                  "$ref": "#/$defs/__schema21"
+                  "$ref": "#/$defs/__schema20"
                 },
                 "modelRef": {
-                  "$ref": "#/$defs/__schema24"
+                  "$ref": "#/$defs/__schema23"
                 },
                 "methodId": {
-                  "$ref": "#/$defs/__schema26"
+                  "$ref": "#/$defs/__schema25"
                 },
                 "observedAt": {
-                  "$ref": "#/$defs/__schema27"
+                  "$ref": "#/$defs/__schema26"
                 },
                 "validPeriod": {
-                  "$ref": "#/$defs/__schema30"
+                  "$ref": "#/$defs/__schema29"
                 },
                 "sampleSize": {
-                  "$ref": "#/$defs/__schema31"
+                  "$ref": "#/$defs/__schema30"
                 },
                 "reportedUncertainty": {
-                  "$ref": "#/$defs/__schema32"
+                  "$ref": "#/$defs/__schema31"
                 },
                 "predicate": {
                   "type": "object",
@@ -292,7 +289,7 @@
                   "additionalProperties": false
                 },
                 "value": {
-                  "$ref": "#/$defs/__schema34"
+                  "$ref": "#/$defs/__schema33"
                 }
               },
               "required": [
@@ -313,11 +310,8 @@
                 "op": {
                   "$ref": "#/$defs/__schema15"
                 },
-                "graphId": {
-                  "$ref": "#/$defs/__schema16"
-                },
                 "assertionKind": {
-                  "$ref": "#/$defs/__schema17"
+                  "$ref": "#/$defs/__schema16"
                 },
                 "externalFacts": {
                   "$ref": "#/$defs/__schema2"
@@ -326,28 +320,28 @@
                   "$ref": "#/$defs/__schema11"
                 },
                 "subject": {
-                  "$ref": "#/$defs/__schema18"
+                  "$ref": "#/$defs/__schema17"
                 },
                 "derivedFrom": {
-                  "$ref": "#/$defs/__schema21"
+                  "$ref": "#/$defs/__schema20"
                 },
                 "modelRef": {
-                  "$ref": "#/$defs/__schema24"
+                  "$ref": "#/$defs/__schema23"
                 },
                 "methodId": {
-                  "$ref": "#/$defs/__schema26"
+                  "$ref": "#/$defs/__schema25"
                 },
                 "observedAt": {
-                  "$ref": "#/$defs/__schema27"
+                  "$ref": "#/$defs/__schema26"
                 },
                 "validPeriod": {
-                  "$ref": "#/$defs/__schema30"
+                  "$ref": "#/$defs/__schema29"
                 },
                 "sampleSize": {
-                  "$ref": "#/$defs/__schema31"
+                  "$ref": "#/$defs/__schema30"
                 },
                 "reportedUncertainty": {
-                  "$ref": "#/$defs/__schema32"
+                  "$ref": "#/$defs/__schema31"
                 },
                 "predicate": {
                   "type": "object",
@@ -369,10 +363,10 @@
                 "value": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/__schema19"
+                      "$ref": "#/$defs/__schema18"
                     },
                     {
-                      "$ref": "#/$defs/__schema35"
+                      "$ref": "#/$defs/__schema34"
                     }
                   ]
                 }
@@ -399,13 +393,13 @@
                   "type": "object",
                   "properties": {
                     "op": {
-                      "$ref": "#/$defs/__schema36"
+                      "$ref": "#/$defs/__schema35"
                     },
                     "graphId": {
-                      "$ref": "#/$defs/__schema37"
+                      "$ref": "#/$defs/__schema36"
                     },
                     "assertionKind": {
-                      "$ref": "#/$defs/__schema38"
+                      "$ref": "#/$defs/__schema37"
                     },
                     "externalFacts": {
                       "$ref": "#/$defs/__schema2"
@@ -414,28 +408,28 @@
                       "$ref": "#/$defs/__schema11"
                     },
                     "subject": {
-                      "$ref": "#/$defs/__schema39"
+                      "$ref": "#/$defs/__schema38"
                     },
                     "derivedFrom": {
-                      "$ref": "#/$defs/__schema40"
+                      "$ref": "#/$defs/__schema39"
                     },
                     "modelRef": {
-                      "$ref": "#/$defs/__schema41"
+                      "$ref": "#/$defs/__schema40"
                     },
                     "methodId": {
-                      "$ref": "#/$defs/__schema26"
+                      "$ref": "#/$defs/__schema25"
                     },
                     "observedAt": {
-                      "$ref": "#/$defs/__schema27"
+                      "$ref": "#/$defs/__schema26"
                     },
                     "validPeriod": {
-                      "$ref": "#/$defs/__schema30"
+                      "$ref": "#/$defs/__schema29"
                     },
                     "sampleSize": {
-                      "$ref": "#/$defs/__schema31"
+                      "$ref": "#/$defs/__schema30"
                     },
                     "reportedUncertainty": {
-                      "$ref": "#/$defs/__schema32"
+                      "$ref": "#/$defs/__schema31"
                     },
                     "predicate": {
                       "type": "object",
@@ -455,7 +449,7 @@
                       "additionalProperties": false
                     },
                     "value": {
-                      "$ref": "#/$defs/__schema42"
+                      "$ref": "#/$defs/__schema41"
                     }
                   },
                   "required": [
@@ -475,13 +469,13 @@
                   "type": "object",
                   "properties": {
                     "op": {
-                      "$ref": "#/$defs/__schema36"
+                      "$ref": "#/$defs/__schema35"
                     },
                     "graphId": {
-                      "$ref": "#/$defs/__schema37"
+                      "$ref": "#/$defs/__schema36"
                     },
                     "assertionKind": {
-                      "$ref": "#/$defs/__schema38"
+                      "$ref": "#/$defs/__schema37"
                     },
                     "externalFacts": {
                       "$ref": "#/$defs/__schema2"
@@ -490,28 +484,28 @@
                       "$ref": "#/$defs/__schema11"
                     },
                     "subject": {
-                      "$ref": "#/$defs/__schema39"
+                      "$ref": "#/$defs/__schema38"
                     },
                     "derivedFrom": {
-                      "$ref": "#/$defs/__schema40"
+                      "$ref": "#/$defs/__schema39"
                     },
                     "modelRef": {
-                      "$ref": "#/$defs/__schema41"
+                      "$ref": "#/$defs/__schema40"
                     },
                     "methodId": {
-                      "$ref": "#/$defs/__schema26"
+                      "$ref": "#/$defs/__schema25"
                     },
                     "observedAt": {
-                      "$ref": "#/$defs/__schema27"
+                      "$ref": "#/$defs/__schema26"
                     },
                     "validPeriod": {
-                      "$ref": "#/$defs/__schema30"
+                      "$ref": "#/$defs/__schema29"
                     },
                     "sampleSize": {
-                      "$ref": "#/$defs/__schema31"
+                      "$ref": "#/$defs/__schema30"
                     },
                     "reportedUncertainty": {
-                      "$ref": "#/$defs/__schema32"
+                      "$ref": "#/$defs/__schema31"
                     },
                     "predicate": {
                       "type": "object",
@@ -533,10 +527,10 @@
                     "value": {
                       "anyOf": [
                         {
-                          "$ref": "#/$defs/__schema19"
+                          "$ref": "#/$defs/__schema18"
                         },
                         {
-                          "$ref": "#/$defs/__schema35"
+                          "$ref": "#/$defs/__schema34"
                         }
                       ]
                     }
@@ -562,13 +556,13 @@
                   "type": "object",
                   "properties": {
                     "op": {
-                      "$ref": "#/$defs/__schema43"
+                      "$ref": "#/$defs/__schema42"
                     },
                     "graphId": {
-                      "$ref": "#/$defs/__schema44"
+                      "$ref": "#/$defs/__schema43"
                     },
                     "assertionKind": {
-                      "$ref": "#/$defs/__schema45"
+                      "$ref": "#/$defs/__schema44"
                     },
                     "externalFacts": {
                       "$ref": "#/$defs/__schema2"
@@ -577,28 +571,28 @@
                       "$ref": "#/$defs/__schema11"
                     },
                     "subject": {
-                      "$ref": "#/$defs/__schema46"
+                      "$ref": "#/$defs/__schema45"
                     },
                     "derivedFrom": {
-                      "$ref": "#/$defs/__schema47"
+                      "$ref": "#/$defs/__schema46"
                     },
                     "modelRef": {
-                      "$ref": "#/$defs/__schema48"
+                      "$ref": "#/$defs/__schema47"
                     },
                     "methodId": {
-                      "$ref": "#/$defs/__schema26"
+                      "$ref": "#/$defs/__schema25"
                     },
                     "observedAt": {
-                      "$ref": "#/$defs/__schema27"
+                      "$ref": "#/$defs/__schema26"
                     },
                     "validPeriod": {
-                      "$ref": "#/$defs/__schema30"
+                      "$ref": "#/$defs/__schema29"
                     },
                     "sampleSize": {
-                      "$ref": "#/$defs/__schema31"
+                      "$ref": "#/$defs/__schema30"
                     },
                     "reportedUncertainty": {
-                      "$ref": "#/$defs/__schema32"
+                      "$ref": "#/$defs/__schema31"
                     },
                     "predicate": {
                       "type": "object",
@@ -618,7 +612,7 @@
                       "additionalProperties": false
                     },
                     "value": {
-                      "$ref": "#/$defs/__schema49"
+                      "$ref": "#/$defs/__schema48"
                     }
                   },
                   "required": [
@@ -638,13 +632,13 @@
                   "type": "object",
                   "properties": {
                     "op": {
-                      "$ref": "#/$defs/__schema43"
+                      "$ref": "#/$defs/__schema42"
                     },
                     "graphId": {
-                      "$ref": "#/$defs/__schema44"
+                      "$ref": "#/$defs/__schema43"
                     },
                     "assertionKind": {
-                      "$ref": "#/$defs/__schema45"
+                      "$ref": "#/$defs/__schema44"
                     },
                     "externalFacts": {
                       "$ref": "#/$defs/__schema2"
@@ -653,28 +647,28 @@
                       "$ref": "#/$defs/__schema11"
                     },
                     "subject": {
-                      "$ref": "#/$defs/__schema46"
+                      "$ref": "#/$defs/__schema45"
                     },
                     "derivedFrom": {
-                      "$ref": "#/$defs/__schema47"
+                      "$ref": "#/$defs/__schema46"
                     },
                     "modelRef": {
-                      "$ref": "#/$defs/__schema48"
+                      "$ref": "#/$defs/__schema47"
                     },
                     "methodId": {
-                      "$ref": "#/$defs/__schema26"
+                      "$ref": "#/$defs/__schema25"
                     },
                     "observedAt": {
-                      "$ref": "#/$defs/__schema27"
+                      "$ref": "#/$defs/__schema26"
                     },
                     "validPeriod": {
-                      "$ref": "#/$defs/__schema30"
+                      "$ref": "#/$defs/__schema29"
                     },
                     "sampleSize": {
-                      "$ref": "#/$defs/__schema31"
+                      "$ref": "#/$defs/__schema30"
                     },
                     "reportedUncertainty": {
-                      "$ref": "#/$defs/__schema32"
+                      "$ref": "#/$defs/__schema31"
                     },
                     "predicate": {
                       "type": "object",
@@ -696,10 +690,10 @@
                     "value": {
                       "anyOf": [
                         {
-                          "$ref": "#/$defs/__schema19"
+                          "$ref": "#/$defs/__schema18"
                         },
                         {
-                          "$ref": "#/$defs/__schema35"
+                          "$ref": "#/$defs/__schema34"
                         }
                       ]
                     }
@@ -754,7 +748,7 @@
           "type": "object",
           "properties": {
             "externalFacts": {
-              "$ref": "#/$defs/__schema50"
+              "$ref": "#/$defs/__schema49"
             },
             "graphId": {
               "$ref": "#/$defs/__schema9"
@@ -767,16 +761,16 @@
               "type": "object",
               "properties": {
                 "resourceId": {
-                  "$ref": "#/$defs/__schema51"
+                  "$ref": "#/$defs/__schema50"
                 },
                 "sourceReleaseId": {
-                  "$ref": "#/$defs/__schema53"
+                  "$ref": "#/$defs/__schema52"
                 },
                 "title": {
                   "$ref": "#/$defs/__schema4"
                 },
                 "standardIdentifier": {
-                  "$ref": "#/$defs/__schema54"
+                  "$ref": "#/$defs/__schema53"
                 },
                 "publisher": {
                   "$ref": "#/$defs/__schema4"
@@ -785,46 +779,46 @@
                   "$ref": "#/$defs/__schema4"
                 },
                 "publicationDate": {
-                  "$ref": "#/$defs/__schema55"
+                  "$ref": "#/$defs/__schema54"
                 },
                 "sourceUrl": {
                   "$ref": "#/$defs/__schema6"
                 },
                 "access": {
-                  "$ref": "#/$defs/__schema56"
+                  "$ref": "#/$defs/__schema55"
                 },
                 "licence": {
-                  "$ref": "#/$defs/__schema57"
+                  "$ref": "#/$defs/__schema56"
                 },
                 "licenceUrl": {
-                  "$ref": "#/$defs/__schema58"
+                  "$ref": "#/$defs/__schema57"
                 },
                 "rightsHolder": {
-                  "$ref": "#/$defs/__schema59"
+                  "$ref": "#/$defs/__schema58"
                 },
                 "attribution": {
-                  "$ref": "#/$defs/__schema60"
+                  "$ref": "#/$defs/__schema59"
                 },
                 "requestedUses": {
-                  "$ref": "#/$defs/__schema61"
+                  "$ref": "#/$defs/__schema60"
                 },
                 "coverage": {
-                  "$ref": "#/$defs/__schema62"
+                  "$ref": "#/$defs/__schema61"
                 },
                 "digest": {
-                  "$ref": "#/$defs/__schema63"
+                  "$ref": "#/$defs/__schema62"
                 },
                 "upstreamSources": {
-                  "$ref": "#/$defs/__schema64"
+                  "$ref": "#/$defs/__schema63"
                 },
                 "registrationMode": {
-                  "$ref": "#/$defs/__schema65"
+                  "$ref": "#/$defs/__schema64"
                 },
                 "previousReleaseId": {
-                  "$ref": "#/$defs/__schema66"
+                  "$ref": "#/$defs/__schema65"
                 },
                 "metadataEvidence": {
-                  "$ref": "#/$defs/__schema67"
+                  "$ref": "#/$defs/__schema66"
                 }
               },
               "required": [
@@ -863,7 +857,7 @@
           "type": "object",
           "properties": {
             "externalFacts": {
-              "$ref": "#/$defs/__schema50"
+              "$ref": "#/$defs/__schema49"
             },
             "graphId": {
               "$ref": "#/$defs/__schema9"
@@ -876,16 +870,16 @@
               "type": "object",
               "properties": {
                 "resourceId": {
-                  "$ref": "#/$defs/__schema52"
+                  "$ref": "#/$defs/__schema51"
                 },
                 "sourceReleaseId": {
-                  "$ref": "#/$defs/__schema52"
+                  "$ref": "#/$defs/__schema51"
                 },
                 "title": {
                   "$ref": "#/$defs/__schema4"
                 },
                 "standardIdentifier": {
-                  "$ref": "#/$defs/__schema54"
+                  "$ref": "#/$defs/__schema53"
                 },
                 "publisher": {
                   "$ref": "#/$defs/__schema4"
@@ -894,46 +888,46 @@
                   "$ref": "#/$defs/__schema4"
                 },
                 "publicationDate": {
-                  "$ref": "#/$defs/__schema55"
+                  "$ref": "#/$defs/__schema54"
                 },
                 "sourceUrl": {
                   "$ref": "#/$defs/__schema6"
                 },
                 "access": {
-                  "$ref": "#/$defs/__schema56"
+                  "$ref": "#/$defs/__schema55"
                 },
                 "licence": {
-                  "$ref": "#/$defs/__schema57"
+                  "$ref": "#/$defs/__schema56"
                 },
                 "licenceUrl": {
-                  "$ref": "#/$defs/__schema58"
+                  "$ref": "#/$defs/__schema57"
                 },
                 "rightsHolder": {
-                  "$ref": "#/$defs/__schema59"
+                  "$ref": "#/$defs/__schema58"
                 },
                 "attribution": {
-                  "$ref": "#/$defs/__schema60"
+                  "$ref": "#/$defs/__schema59"
                 },
                 "requestedUses": {
-                  "$ref": "#/$defs/__schema61"
+                  "$ref": "#/$defs/__schema60"
                 },
                 "coverage": {
-                  "$ref": "#/$defs/__schema62"
+                  "$ref": "#/$defs/__schema61"
                 },
                 "digest": {
-                  "$ref": "#/$defs/__schema63"
+                  "$ref": "#/$defs/__schema62"
                 },
                 "upstreamSources": {
-                  "$ref": "#/$defs/__schema64"
+                  "$ref": "#/$defs/__schema63"
                 },
                 "registrationMode": {
-                  "$ref": "#/$defs/__schema65"
+                  "$ref": "#/$defs/__schema64"
                 },
                 "previousReleaseId": {
-                  "$ref": "#/$defs/__schema66"
+                  "$ref": "#/$defs/__schema65"
                 },
                 "metadataEvidence": {
-                  "$ref": "#/$defs/__schema67"
+                  "$ref": "#/$defs/__schema66"
                 }
               },
               "required": [
@@ -1070,10 +1064,10 @@
                       ]
                     },
                     "minimum": {
-                      "$ref": "#/$defs/__schema68"
+                      "$ref": "#/$defs/__schema67"
                     },
                     "maximum": {
-                      "$ref": "#/$defs/__schema68"
+                      "$ref": "#/$defs/__schema67"
                     },
                     "unit": {
                       "$ref": "#/$defs/__schema11"
@@ -1086,7 +1080,7 @@
                       ]
                     },
                     "step": {
-                      "$ref": "#/$defs/__schema69"
+                      "$ref": "#/$defs/__schema68"
                     }
                   },
                   "required": [
@@ -1133,7 +1127,6 @@
               "$ref": "#/$defs/__schema4"
             },
             "ownerTypes": {
-              "minItems": 1,
               "type": "array",
               "items": {
                 "$ref": "#/$defs/__schema11"
@@ -1187,34 +1180,34 @@
                       "$ref": "#/$defs/__schema4"
                     },
                     "evidence": {
-                      "$ref": "#/$defs/__schema70"
+                      "$ref": "#/$defs/__schema69"
                     },
                     "derivedFrom": {
-                      "$ref": "#/$defs/__schema72"
+                      "$ref": "#/$defs/__schema71"
                     },
                     "modelRef": {
-                      "$ref": "#/$defs/__schema25"
+                      "$ref": "#/$defs/__schema24"
                     },
                     "inputPins": {
-                      "$ref": "#/$defs/__schema73"
+                      "$ref": "#/$defs/__schema72"
                     },
                     "calibrationRef": {
                       "$ref": "#/$defs/__schema4"
                     },
                     "methodId": {
-                      "$ref": "#/$defs/__schema26"
+                      "$ref": "#/$defs/__schema25"
                     },
                     "observedAt": {
-                      "$ref": "#/$defs/__schema27"
+                      "$ref": "#/$defs/__schema26"
                     },
                     "validPeriod": {
-                      "$ref": "#/$defs/__schema30"
+                      "$ref": "#/$defs/__schema29"
                     },
                     "sampleSize": {
-                      "$ref": "#/$defs/__schema31"
+                      "$ref": "#/$defs/__schema30"
                     },
                     "reportedUncertainty": {
-                      "$ref": "#/$defs/__schema32"
+                      "$ref": "#/$defs/__schema31"
                     },
                     "assertionType": {
                       "type": "string",
@@ -1250,7 +1243,7 @@
                           ]
                         },
                         "threshold": {
-                          "$ref": "#/$defs/__schema69"
+                          "$ref": "#/$defs/__schema68"
                         }
                       },
                       "required": [
@@ -1310,34 +1303,34 @@
                       "$ref": "#/$defs/__schema4"
                     },
                     "evidence": {
-                      "$ref": "#/$defs/__schema70"
+                      "$ref": "#/$defs/__schema69"
                     },
                     "derivedFrom": {
-                      "$ref": "#/$defs/__schema72"
+                      "$ref": "#/$defs/__schema71"
                     },
                     "modelRef": {
-                      "$ref": "#/$defs/__schema25"
+                      "$ref": "#/$defs/__schema24"
                     },
                     "inputPins": {
-                      "$ref": "#/$defs/__schema73"
+                      "$ref": "#/$defs/__schema72"
                     },
                     "calibrationRef": {
                       "$ref": "#/$defs/__schema4"
                     },
                     "methodId": {
-                      "$ref": "#/$defs/__schema26"
+                      "$ref": "#/$defs/__schema25"
                     },
                     "observedAt": {
-                      "$ref": "#/$defs/__schema27"
+                      "$ref": "#/$defs/__schema26"
                     },
                     "validPeriod": {
-                      "$ref": "#/$defs/__schema30"
+                      "$ref": "#/$defs/__schema29"
                     },
                     "sampleSize": {
-                      "$ref": "#/$defs/__schema31"
+                      "$ref": "#/$defs/__schema30"
                     },
                     "reportedUncertainty": {
-                      "$ref": "#/$defs/__schema32"
+                      "$ref": "#/$defs/__schema31"
                     },
                     "assertionType": {
                       "type": "string",
@@ -1355,13 +1348,13 @@
                       "$ref": "#/$defs/__schema4"
                     },
                     "detectionState": {
-                      "$ref": "#/$defs/__schema74"
+                      "$ref": "#/$defs/__schema73"
                     },
                     "perceptId": {
-                      "$ref": "#/$defs/__schema75"
+                      "$ref": "#/$defs/__schema74"
                     },
                     "measuredAttributes": {
-                      "$ref": "#/$defs/__schema76"
+                      "$ref": "#/$defs/__schema75"
                     }
                   },
                   "required": [
@@ -1390,34 +1383,34 @@
                       "$ref": "#/$defs/__schema4"
                     },
                     "evidence": {
-                      "$ref": "#/$defs/__schema70"
+                      "$ref": "#/$defs/__schema69"
                     },
                     "derivedFrom": {
-                      "$ref": "#/$defs/__schema72"
+                      "$ref": "#/$defs/__schema71"
                     },
                     "modelRef": {
-                      "$ref": "#/$defs/__schema25"
+                      "$ref": "#/$defs/__schema24"
                     },
                     "inputPins": {
-                      "$ref": "#/$defs/__schema73"
+                      "$ref": "#/$defs/__schema72"
                     },
                     "calibrationRef": {
                       "$ref": "#/$defs/__schema4"
                     },
                     "methodId": {
-                      "$ref": "#/$defs/__schema26"
+                      "$ref": "#/$defs/__schema25"
                     },
                     "observedAt": {
-                      "$ref": "#/$defs/__schema27"
+                      "$ref": "#/$defs/__schema26"
                     },
                     "validPeriod": {
-                      "$ref": "#/$defs/__schema30"
+                      "$ref": "#/$defs/__schema29"
                     },
                     "sampleSize": {
-                      "$ref": "#/$defs/__schema31"
+                      "$ref": "#/$defs/__schema30"
                     },
                     "reportedUncertainty": {
-                      "$ref": "#/$defs/__schema32"
+                      "$ref": "#/$defs/__schema31"
                     },
                     "assertionType": {
                       "type": "string",
@@ -1441,13 +1434,13 @@
                       "$ref": "#/$defs/__schema4"
                     },
                     "detectionState": {
-                      "$ref": "#/$defs/__schema74"
+                      "$ref": "#/$defs/__schema73"
                     },
                     "perceptId": {
-                      "$ref": "#/$defs/__schema75"
+                      "$ref": "#/$defs/__schema74"
                     },
                     "measuredAttributes": {
-                      "$ref": "#/$defs/__schema76"
+                      "$ref": "#/$defs/__schema75"
                     }
                   },
                   "required": [
@@ -1683,10 +1676,6 @@
     },
     "__schema16": {
       "type": "string",
-      "const": "G1"
-    },
-    "__schema17": {
-      "type": "string",
       "enum": [
         "measured",
         "observed",
@@ -1694,16 +1683,16 @@
         "documented"
       ]
     },
-    "__schema18": {
+    "__schema17": {
       "anyOf": [
         {
-          "$ref": "#/$defs/__schema19"
+          "$ref": "#/$defs/__schema18"
         },
         {
           "type": "object",
           "properties": {
             "kind": {
-              "$ref": "#/$defs/__schema20"
+              "$ref": "#/$defs/__schema19"
             },
             "localKey": {
               "$ref": "#/$defs/__schema11"
@@ -1721,7 +1710,7 @@
         }
       ]
     },
-    "__schema19": {
+    "__schema18": {
       "type": "object",
       "properties": {
         "kind": {
@@ -1738,20 +1727,20 @@
       ],
       "additionalProperties": false
     },
-    "__schema20": {
+    "__schema19": {
       "type": "string",
       "const": "new"
     },
-    "__schema21": {
+    "__schema20": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema22"
+        "$ref": "#/$defs/__schema21"
       }
     },
-    "__schema22": {
+    "__schema21": {
       "anyOf": [
         {
-          "$ref": "#/$defs/__schema23"
+          "$ref": "#/$defs/__schema22"
         },
         {
           "type": "object",
@@ -1789,7 +1778,7 @@
         }
       ]
     },
-    "__schema23": {
+    "__schema22": {
       "type": "object",
       "properties": {
         "graphId": {
@@ -1809,10 +1798,10 @@
       ],
       "additionalProperties": false
     },
-    "__schema24": {
-      "$ref": "#/$defs/__schema25"
+    "__schema23": {
+      "$ref": "#/$defs/__schema24"
     },
-    "__schema25": {
+    "__schema24": {
       "type": "object",
       "properties": {
         "modelDigest": {
@@ -1836,16 +1825,16 @@
       ],
       "additionalProperties": false
     },
-    "__schema26": {
+    "__schema25": {
       "$ref": "#/$defs/__schema4"
     },
-    "__schema27": {
-      "$ref": "#/$defs/__schema28"
+    "__schema26": {
+      "$ref": "#/$defs/__schema27"
     },
-    "__schema28": {
+    "__schema27": {
       "anyOf": [
         {
-          "$ref": "#/$defs/__schema29"
+          "$ref": "#/$defs/__schema28"
         },
         {
           "type": "string",
@@ -1854,19 +1843,19 @@
         }
       ]
     },
-    "__schema29": {
+    "__schema28": {
       "type": "string",
       "format": "date",
       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
     },
-    "__schema30": {
+    "__schema29": {
       "type": "object",
       "properties": {
         "start": {
-          "$ref": "#/$defs/__schema28"
+          "$ref": "#/$defs/__schema27"
         },
         "end": {
-          "$ref": "#/$defs/__schema28"
+          "$ref": "#/$defs/__schema27"
         }
       },
       "required": [
@@ -1875,13 +1864,44 @@
       ],
       "additionalProperties": false
     },
-    "__schema31": {
+    "__schema30": {
       "type": "integer",
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991
     },
+    "__schema31": {
+      "$ref": "#/$defs/__schema32"
+    },
     "__schema32": {
-      "$ref": "#/$defs/__schema33"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema32"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/__schema32"
+          }
+        }
+      ]
     },
     "__schema33": {
       "anyOf": [
@@ -1915,37 +1935,6 @@
       ]
     },
     "__schema34": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "number"
-        },
-        {
-          "type": "boolean"
-        },
-        {
-          "type": "null"
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/__schema34"
-          }
-        },
-        {
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
-          },
-          "additionalProperties": {
-            "$ref": "#/$defs/__schema34"
-          }
-        }
-      ]
-    },
-    "__schema35": {
       "type": "object",
       "properties": {
         "kind": {
@@ -1962,31 +1951,31 @@
       ],
       "additionalProperties": false
     },
-    "__schema36": {
+    "__schema35": {
       "type": "string",
       "const": "proposeSupplementaryFact"
     },
-    "__schema37": {
+    "__schema36": {
       "type": "string",
       "const": "G3"
     },
-    "__schema38": {
+    "__schema37": {
       "type": "string",
       "enum": [
         "observed",
         "documented"
       ]
     },
-    "__schema39": {
+    "__schema38": {
       "anyOf": [
         {
-          "$ref": "#/$defs/__schema19"
+          "$ref": "#/$defs/__schema18"
         },
         {
           "type": "object",
           "properties": {
             "kind": {
-              "$ref": "#/$defs/__schema20"
+              "$ref": "#/$defs/__schema19"
             },
             "localKey": {
               "$ref": "#/$defs/__schema11"
@@ -2004,16 +1993,16 @@
         }
       ]
     },
-    "__schema40": {
+    "__schema39": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema22"
+        "$ref": "#/$defs/__schema21"
       }
     },
-    "__schema41": {
-      "$ref": "#/$defs/__schema25"
+    "__schema40": {
+      "$ref": "#/$defs/__schema24"
     },
-    "__schema42": {
+    "__schema41": {
       "anyOf": [
         {
           "type": "string"
@@ -2030,7 +2019,7 @@
         {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema42"
+            "$ref": "#/$defs/__schema41"
           }
         },
         {
@@ -2039,20 +2028,20 @@
             "type": "string"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/__schema42"
+            "$ref": "#/$defs/__schema41"
           }
         }
       ]
     },
-    "__schema43": {
+    "__schema42": {
       "type": "string",
       "const": "proposeSupplementaryFact"
     },
-    "__schema44": {
+    "__schema43": {
       "type": "string",
       "const": "GF"
     },
-    "__schema45": {
+    "__schema44": {
       "type": "string",
       "enum": [
         "observed",
@@ -2060,16 +2049,16 @@
         "documented"
       ]
     },
-    "__schema46": {
+    "__schema45": {
       "anyOf": [
         {
-          "$ref": "#/$defs/__schema19"
+          "$ref": "#/$defs/__schema18"
         },
         {
           "type": "object",
           "properties": {
             "kind": {
-              "$ref": "#/$defs/__schema20"
+              "$ref": "#/$defs/__schema19"
             },
             "localKey": {
               "$ref": "#/$defs/__schema11"
@@ -2087,16 +2076,16 @@
         }
       ]
     },
-    "__schema47": {
+    "__schema46": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema22"
+        "$ref": "#/$defs/__schema21"
       }
     },
-    "__schema48": {
-      "$ref": "#/$defs/__schema25"
+    "__schema47": {
+      "$ref": "#/$defs/__schema24"
     },
-    "__schema49": {
+    "__schema48": {
       "anyOf": [
         {
           "type": "string"
@@ -2113,7 +2102,7 @@
         {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema49"
+            "$ref": "#/$defs/__schema48"
           }
         },
         {
@@ -2122,29 +2111,29 @@
             "type": "string"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/__schema49"
+            "$ref": "#/$defs/__schema48"
           }
         }
       ]
     },
-    "__schema50": {
+    "__schema49": {
       "maxItems": 0,
       "type": "array",
       "items": {
         "$ref": "#/$defs/__schema3"
       }
     },
-    "__schema51": {
+    "__schema50": {
       "anyOf": [
         {
-          "$ref": "#/$defs/__schema52"
+          "$ref": "#/$defs/__schema51"
         },
         {
-          "$ref": "#/$defs/__schema53"
+          "$ref": "#/$defs/__schema52"
         }
       ]
     },
-    "__schema52": {
+    "__schema51": {
       "type": "object",
       "properties": {
         "kind": {
@@ -2161,11 +2150,11 @@
       ],
       "additionalProperties": false
     },
-    "__schema53": {
+    "__schema52": {
       "type": "object",
       "properties": {
         "kind": {
-          "$ref": "#/$defs/__schema20"
+          "$ref": "#/$defs/__schema19"
         },
         "localKey": {
           "$ref": "#/$defs/__schema11"
@@ -2177,7 +2166,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema54": {
+    "__schema53": {
       "anyOf": [
         {
           "$ref": "#/$defs/__schema4"
@@ -2187,18 +2176,18 @@
         }
       ]
     },
-    "__schema55": {
+    "__schema54": {
       "anyOf": [
         {
           "type": "string",
           "pattern": "^[0-9]{4}(?:-(?:0[1-9]|1[0-2]))?$"
         },
         {
-          "$ref": "#/$defs/__schema29"
+          "$ref": "#/$defs/__schema28"
         }
       ]
     },
-    "__schema56": {
+    "__schema55": {
       "type": "string",
       "enum": [
         "public",
@@ -2207,7 +2196,7 @@
         "private"
       ]
     },
-    "__schema57": {
+    "__schema56": {
       "oneOf": [
         {
           "type": "object",
@@ -2244,10 +2233,20 @@
         }
       ]
     },
-    "__schema58": {
+    "__schema57": {
       "anyOf": [
         {
           "$ref": "#/$defs/__schema6"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema58": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/__schema4"
         },
         {
           "type": "null"
@@ -2265,22 +2264,12 @@
       ]
     },
     "__schema60": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/__schema4"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "__schema61": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/__schema10"
       }
     },
-    "__schema62": {
+    "__schema61": {
       "type": "array",
       "items": {
         "type": "object",
@@ -2315,7 +2304,7 @@
         "additionalProperties": false
       }
     },
-    "__schema63": {
+    "__schema62": {
       "oneOf": [
         {
           "type": "object",
@@ -2349,7 +2338,7 @@
         }
       ]
     },
-    "__schema64": {
+    "__schema63": {
       "oneOf": [
         {
           "type": "object",
@@ -2366,7 +2355,7 @@
                     "$ref": "#/$defs/__schema8"
                   },
                   {
-                    "$ref": "#/$defs/__schema53"
+                    "$ref": "#/$defs/__schema52"
                   }
                 ]
               }
@@ -2393,7 +2382,7 @@
         }
       ]
     },
-    "__schema65": {
+    "__schema64": {
       "type": "string",
       "enum": [
         "bibliographic",
@@ -2401,7 +2390,7 @@
         "requested_import"
       ]
     },
-    "__schema66": {
+    "__schema65": {
       "anyOf": [
         {
           "$ref": "#/$defs/__schema4"
@@ -2410,11 +2399,11 @@
           "$ref": "#/$defs/__schema8"
         },
         {
-          "$ref": "#/$defs/__schema51"
+          "$ref": "#/$defs/__schema50"
         }
       ]
     },
-    "__schema67": {
+    "__schema66": {
       "type": "array",
       "items": {
         "type": "object",
@@ -2437,22 +2426,22 @@
         "additionalProperties": false
       }
     },
-    "__schema68": {
+    "__schema67": {
       "type": "string",
       "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
     },
-    "__schema69": {
+    "__schema68": {
       "type": "string",
       "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
     },
-    "__schema70": {
+    "__schema69": {
       "minItems": 1,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema71"
+        "$ref": "#/$defs/__schema70"
       }
     },
-    "__schema71": {
+    "__schema70": {
       "type": "object",
       "properties": {
         "graphId": {
@@ -2486,13 +2475,13 @@
       ],
       "additionalProperties": false
     },
-    "__schema72": {
+    "__schema71": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema23"
+        "$ref": "#/$defs/__schema22"
       }
     },
-    "__schema73": {
+    "__schema72": {
       "type": "array",
       "items": {
         "type": "object",
@@ -2511,7 +2500,7 @@
         "additionalProperties": false
       }
     },
-    "__schema74": {
+    "__schema73": {
       "type": "string",
       "enum": [
         "detected",
@@ -2521,19 +2510,19 @@
         "unknown"
       ]
     },
-    "__schema75": {
+    "__schema74": {
       "$ref": "#/$defs/__schema4"
     },
-    "__schema76": {
+    "__schema75": {
       "type": "object",
       "propertyNames": {
         "$ref": "#/$defs/__schema11"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema77"
+        "$ref": "#/$defs/__schema76"
       }
     },
-    "__schema77": {
+    "__schema76": {
       "anyOf": [
         {
           "type": "string"
@@ -2550,7 +2539,7 @@
         {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema77"
+            "$ref": "#/$defs/__schema76"
           }
         },
         {
@@ -2559,7 +2548,7 @@
             "type": "string"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/__schema77"
+            "$ref": "#/$defs/__schema76"
           }
         }
       ]
