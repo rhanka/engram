@@ -83,10 +83,9 @@ function checkSet(values: readonly string[], path: string, report: Report): void
   if (new Set(values).size !== values.length) report(path, "must contain unique entries");
 }
 
-export function checkProposalConstraints(proposal: FragranceProposal, report: Report): void {
+export function checkProposalConstraints(proposal: FragranceProposal, report: Report, earlierReleases = new Set<string>()): void {
   const factIds = new Set<string>();
   const assertionIds = new Set<string>();
-  const earlierReleases = new Set<string>();
   const localEntities = new Map<string, string>();
   const relationsToLocalEntities: { key: string; path: string }[] = [];
   for (const [index, change] of proposal.changes.entries()) {
