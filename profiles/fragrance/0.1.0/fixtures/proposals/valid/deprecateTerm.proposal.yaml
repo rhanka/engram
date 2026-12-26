@@ -1,0 +1,11 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9003
+targetProfileVersion: fragrance@0.1.0
+baseRevision: c77d0f04b38b9fa59c48f9074f765fa1ea4ba5e1427ce4025d3a5728f64d0489
+changes:
+  - op: deprecateTerm
+    externalFacts: []
+    termId: KettleSleeve
+    reason: The workshop has retired its sleeve classification.
+    replacementTermIds:
+      - Material

@@ -1,0 +1,42 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9012
+targetProfileVersion: fragrance@0.1.0
+baseRevision: c77d0f04b38b9fa59c48f9074f765fa1ea4ba5e1427ce4025d3a5728f64d0489
+changes:
+  - op: proposeInference
+    externalFacts: []
+    graphId: GI
+    assertionKey: KettleCandidate
+    assertion:
+      assertionType: InferredCompositionAssertion
+      assertionKind: inferred
+      sourceReleaseId: fixture-run-one
+      evidenceLocator: Record A
+      evidence:
+        - type: analytical_measurement
+          graphId: G1
+          releasePin: 43dca0bc746997a361511177c8988a23e5582ed7a649565fc10e663b1c6cdae1
+          assertionId: fixture-evidence-one
+      derivedFrom:
+        - graphId: G1
+          releasePin: 43dca0bc746997a361511177c8988a23e5582ed7a649565fc10e663b1c6cdae1
+          assertionId: fixture-evidence-one
+      modelRef:
+        modelDigest: 18fb9fa0b971b807a1312d3702d18747a3b1b39a129df8c5d1a8f68d512bd1fd
+        configurationDigest: 0e57ae90f420d845c9bc973dea8fcbab9baa3809be286830eaca40dc94266a2c
+        featureSchemaDigest: d19048bc03682d2d7cfd0ba2a1527ca1942160f7e94d927a075d1fa1b34446c5
+        trainingLineageDigest: 32df171b27ef9f252263c5bc5a11105f3cb6a28251fb76126e27258fe81f08cb
+      inputPins:
+        - graphId: G1
+          releasePin: 43dca0bc746997a361511177c8988a23e5582ed7a649565fc10e663b1c6cdae1
+      calibrationRef: uncalibrated
+      perfumeVersionId: fixture-perfume-one
+      candidateId: fixture-material-one
+      presenceEvent:
+        formulationScope: concentrate
+        basis: mass_fraction
+        threshold: "0.001"
+      estimate:
+        kind: score
+        value: 0.25
+      assertedComposition: true

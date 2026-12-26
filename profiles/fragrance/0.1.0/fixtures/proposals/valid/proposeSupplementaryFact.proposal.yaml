@@ -1,0 +1,33 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9011
+targetProfileVersion: fragrance@0.1.0
+baseRevision: c77d0f04b38b9fa59c48f9074f765fa1ea4ba5e1427ce4025d3a5728f64d0489
+changes:
+  - op: proposeSupplementaryFact
+    externalFacts:
+      - factId: WorkshopRecord
+        targetPath: /value
+        sourceReleaseId: fixture-catalogue-edition-one
+        sourceUrl: https://catalogue.example.test/editions/one
+        edition: "1"
+        locator: Card 11
+        licence: CC0-1.0
+        licenceUrl: https://catalogue.example.test/rights
+        coverage:
+          fields:
+            - workshopLabel
+          operations:
+            - ingest
+        upstreamSources: []
+        requestedUse: content
+    assertionKey: WorkshopSurveyEntry
+    subject:
+      kind: existing
+      entityId: fixture-survey-entry-one
+    predicate:
+      kind: property
+      field: workshopLabel
+    value: Workshop sample
+    assertionKind: documented
+    derivedFrom: []
+    graphId: G3
