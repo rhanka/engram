@@ -1,7 +1,7 @@
-import { KeyObject, createPrivateKey, createPublicKey, generateKeyPairSync, sign as cryptoSign, verify as cryptoVerify } from "node:crypto";
-import { canonicalizeJcs } from "../authoring/index.js";
+import { KeyObject, createPrivateKey, createPublicKey, generateKeyPairSync, sign as cryptoSign } from "node:crypto";
+import { canonicalizeJcs, verifyMessage } from "../authoring/index.js";
 /** Re-exported so reference-standard tests canonicalize through this module, never the memory package directly. */
-export { canonicalizeJcs };
+export { canonicalizeJcs, verifyMessage };
 
 export const RECEIPT_FORMAT = "engram.refstd-receipt/1";
 export const RATIFICATION_FORMAT = "engram.refstd-list-ratification/1";
@@ -88,12 +88,6 @@ export function signMessage(format: string, unsigned: unknown, raw: KeyObject | 
   let message: string;
   try { message = `${format}\n${canonicalizeJcs(unsigned)}`; } catch { return refuse("refstd-receipt-malformed", "record is not canonicalizable"); }
   try { return { ok: true, signature: cryptoSign(null, Buffer.from(message, "utf8"), key).toString("base64") }; } catch { return refuse("refstd-receipt-key-invalid", "signing key cannot sign"); }
-}
-export function verifyMessage(format: string, unsigned: unknown, key: KeyObject, signatureB64: string): boolean {
-  try {
-    const jcs = canonicalizeJcs(unsigned);
-    return cryptoVerify(null, Buffer.from(`${format}\n${jcs}`, "utf8"), key, Buffer.from(signatureB64, "base64"));
-  } catch { return false; }
 }
 function hasDuplicateKey(text: string): boolean {
   type Frame = { obj: boolean; keys: Set<string> | null; mode: string };

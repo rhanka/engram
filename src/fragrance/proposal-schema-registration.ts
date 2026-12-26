@@ -8,7 +8,7 @@ const publicationDate = z.union([
 ]);
 const sourceRef = z.union([existing, local]);
 
-const sourceReleaseDraft = z.strictObject({
+export const sourceReleaseDraft = z.strictObject({
   resourceId: sourceRef,
   sourceReleaseId: sourceRef,
   title: text,

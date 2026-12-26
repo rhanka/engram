@@ -48,6 +48,7 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
   "deepFreeze",
   "digestOfPreimage",
   "edgeKey",
+  "findImmutableRecord",
   "getArchimateAuthority",
   "isDigest",
   "isRecord",
@@ -63,10 +64,14 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
   "sortDiagnostics",
   "splitDecimal",
   "subjectKeyOf",
+  "syncVisibleReceipt",
   "upsertRelationEdge",
   "validateOntologyProfile",
   "validateProfileExtraction",
+  "verifyMessage",
   "verifyProfileBundle",
+  "withCorpusHeadFence",
+  "writeDurable",
 ]);
 
 // Frozen, sorted type export surface of `@sentropic/engram/authoring`.

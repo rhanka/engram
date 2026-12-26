@@ -45,6 +45,7 @@ import {
   type ResolvedCitationPolicy,
 } from "./citation-policy.js";
 import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromData } from "./graph.js";
+import { registerFragranceAdmissionCommands } from "./fragrance/proposal-admission-cli.js";
 import { registerPlanCommands } from "./plan-graph/cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
@@ -2491,6 +2492,7 @@ export async function main(): Promise<void> {
 
   const program = new Command();
   registerPlanCommands(program, loadCliGraph);
+  registerFragranceAdmissionCommands(program, fileURLToPath(new URL("../profiles/", import.meta.url)));
 
   program.command("fragrance-proposals")
     .description("Check a directory of fragrance@0.1.0 proposals")
