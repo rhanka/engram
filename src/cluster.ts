@@ -41,7 +41,7 @@ function canonicalizeForPartition(G: Graph): Graph {
 
 function partition(G: Graph, resolution: number = 1.0): Map<string, number> {
   // louvain assigns community attribute to each node, returns mapping.
-  // Upstream 2d783e5 exposes resolution: >1 → more, smaller communities; <1 → fewer, larger.
+  // Resolution >1 yields more, smaller communities. Resolution <1 yields fewer, larger ones.
   const result = louvain(canonicalizeForPartition(G), {
     randomWalk: false,
     rng: () => 0.5,
@@ -90,7 +90,7 @@ export interface ClusterOptions {
    * If set (0–100), nodes whose degree exceeds this percentile are excluded
    * from partitioning and reattached to their majority-vote neighbour community
    * afterwards. Useful for staging/utility super-hubs that otherwise pull
-   * unrelated subsystems into the same community (upstream #919).
+   * unrelated subsystems into the same community.
    */
   excludeHubsPercentile?: number | null;
 }
@@ -177,7 +177,7 @@ export function cluster(G: Graph, options: ClusterOptions = {}): Map<number, str
         }
       }
       if (votes.size > 0) {
-        // pick highest vote count, break ties on smallest cid (matches upstream key=(-votes,c))
+        // Pick the highest vote count, breaking ties on the smallest community ID.
         let bestCid = -1;
         let bestVotes = -1;
         for (const [cid, v] of [...votes.entries()].sort((a, b) => a[0] - b[0])) {
@@ -220,7 +220,7 @@ export function cluster(G: Graph, options: ClusterOptions = {}): Map<number, str
 
   // Re-index by size descending. The sorted-nodes tiebreak makes this a TOTAL
   // order so an identical grouping always gets identical community IDs across
-  // runs, regardless of the partitioner's enumeration order (#1090, f5f3a1c).
+  // runs, regardless of the partitioner's enumeration order.
   // Without sorting the node list before joining, equal-sized communities would
   // be ordered by the (non-seed-stable) order nodes appear in the partition map,
   // producing massive "community churn" in per-node cid diffs even when the
@@ -242,7 +242,6 @@ export function cluster(G: Graph, options: ClusterOptions = {}): Map<number, str
 /**
  * Remap community IDs to maximize overlap with a previous assignment.
  *
- * Port of upstream safishamsi 9abaa77 / #1028 `remap_communities_to_previous`.
  * Uses greedy one-to-one matching by intersection size, then assigns fresh IDs
  * to unmatched communities in deterministic order (size desc, lexical tie-break).
  *
@@ -344,9 +343,7 @@ export function cohesionScore(G: Graph, communityNodes: string[]): number {
     }
   });
   const possible = (n * (n - 1)) / 2;
-  // Upstream 2d783e5: do not round here — the 0.05 split threshold needs the
-  // raw ratio so a 0.0666 cohesion does not get clamped to 0.07 and miss the
-  // split, while a 0.0444 stays strictly below 0.05.
+  // Keep the raw ratio for threshold comparisons. The report handles rounding.
   return possible > 0 ? (pairs.size) / possible : 0.0;
 }
 

@@ -1,5 +1,5 @@
 /**
- * LLM-backed community naming for the standalone CLI (upstream c8b329d / #1097).
+ * LLM-backed community naming for the standalone CLI.
  *
  * When graphify runs inside an orchestrating agent (Claude Code / Gemini CLI), the
  * agent names communities itself per skill.md Step 5 — it reads the analysis file
@@ -11,13 +11,13 @@
  * configured backend to name them in ONE batched LLM call, then returns a complete
  * `Map<number, string>` (placeholders for anything the backend didn't name).
  *
- * Key design choices vs. upstream Python:
+ * Backend selection and execution:
  * - Reuses `DIRECT_LLM_PROVIDERS` / `directProviderCredentialEnv` /
  *   `isDirectLlmProvider` from `llm-execution.ts` — no new LLM wiring.
  * - The public `labelCommunities` function accepts an injectable `callLlm`
  *   function so tests can mock the network with zero real HTTP calls.
  * - Auto-detect walks `DIRECT_LLM_PROVIDERS` and returns the first whose
- *   credential env var is present; mirrors upstream `detect_backend()`.
+ *   credential env var is present.
  * - NO-KEY DEFAULT — assistant/skill mode: when no API backend is configured,
  *   `generateCommunityLabels` emits one instruction file to `instructionDir`
  *   for the host assistant to fill, and ingests the answer on the next run.
@@ -363,7 +363,7 @@ export function parseLabelResponse(text: string, labeledCids: number[]): Map<num
 
 /**
  * Return the first configured provider whose credential env var is present.
- * Mirrors upstream `detect_backend()`. Returns null when nothing is configured.
+ * Returns null when no backend is configured.
  */
 export function detectLabelingBackend(): DirectLlmProvider | null {
   for (const provider of DIRECT_LLM_PROVIDERS) {

@@ -17,9 +17,7 @@
 /**
  * Deterministic structural extraction from source code using tree-sitter.
  * Outputs nodes + edges dicts.
- *
- * TypeScript port of graphify/extract.py — uses web-tree-sitter (WASM) instead
- * of Python's native tree-sitter bindings.
+ * Uses the WASM build of web-tree-sitter.
  */
 
 import { readFileSync as fsRead, readdirSync as fsReadDir, lstatSync as fsLstat, realpathSync as fsRealpath, existsSync as fsExists } from "node:fs";
@@ -532,9 +530,7 @@ async function loadLanguage(langName: string): Promise<unknown> {
  * Build a stable node ID from one or more name parts.
  *
  * Delegates to the shared Unicode-safe implementation so that the extractor,
- * the git projection, and the registry seeds cannot drift apart (upstream keeps
- * `_make_id` and `_normalize_id` byte-for-byte equivalent — see
- * `src/node-id.ts`).
+ * the git projection, and the registry seeds cannot drift apart.
  */
 const _makeId = makeNodeId;
 
@@ -600,7 +596,7 @@ interface ResolvableLabelIndex {
 
 /** Languages whose call/identifier resolution is case-insensitive. Everything
  *  else resolves case-sensitively so e.g. a `render()` call does not phantom-link
- *  to a `Render` class/function that merely differs by case (upstream 4dce16f). */
+ *  to a `Render` class/function that merely differs by case. */
 const CASE_INSENSITIVE_CALL_MODULES = new Set<string>(["tree_sitter_php"]);
 
 function addLabelCandidate(map: Map<string, Set<string>>, key: string, id: string): void {
@@ -649,7 +645,7 @@ function resolveCalleeNid(
 }
 
 // ---------------------------------------------------------------------------
-// Builtin god-node filter (port of upstream 80301a0, #916)
+// Builtin god-node filter
 //
 // Language built-in globals that the AST may classify as call targets when
 // used as constructors or coercion functions (e.g. String(x), Number(x)).
@@ -1012,7 +1008,7 @@ function resolveJsImportTargetInfo(raw: string, importerPath: string): JsImportT
   // unrelated local file of that stem, producing a confident (EXTRACTED)
   // cross-language phantom imports_from edge. The ref-namespaced target has
   // no node, so build drops it as an external reference — the correct outcome
-  // for a third-party import. Port of upstream e2ef4ef (#1638).
+  // for a third-party import.
   return moduleName ? { targetId: _makeId("ref", raw) } : null;
 }
 
@@ -1021,7 +1017,7 @@ function resolveJsImportTarget(raw: string, importerPath: string): string | null
 }
 
 function remapFileNodeIds(nodes: GraphNode[], edges: GraphEdge[], paths: string[], root: string): void {
-  // Port of upstream safishamsi c898dc6 (#1033): file-level node IDs must match
+  // File-level node IDs must match
   // the skill.md spec — ``{parent_dir}_{stem}``, no extension suffix. Using the
   // full relative path (e.g. "auth/session_py") breaks cross-extractor
   // resolution because semantic subagents generate the stem-only form.
@@ -1097,12 +1093,9 @@ function _readText(node: SyntaxNode, source: string): string {
 // ---------------------------------------------------------------------------
 // Type-reference collectors (Lot 2 — type/field/generic-arg references)
 //
-// Upstream safishamsi emits `references` edges for the declared types of class
-// fields / properties / vars / generic arguments across many languages. The TS
-// extractor had NO type-reference subsystem (the only `references` edges were
-// SQL foreign keys); these per-language collectors mirror upstream's
-// `_<lang>_collect_type_refs` helpers. Each walks a type expression and appends
-// `[name, role]` tuples where role is `"type"` (the head type) or
+// These collectors emit `references` edges for declared types across languages.
+// Each walks a type expression and appends `[name, role]` tuples where role
+// is `"type"` (the head type) or
 // `"generic_arg"` (a nested generic/template argument). Primitive/builtin types
 // are skipped so they never become god-nodes.
 // ---------------------------------------------------------------------------
@@ -1121,8 +1114,8 @@ const _JAVA_TYPE_PARAMETER_SCOPE_DECLARATIONS = new Set<string>([
 
 /**
  * Return the Java type-parameter names in scope at `node` (walking enclosing
- * class/interface/record/method/constructor declarations). Port of upstream
- * safishamsi 8b9a998 (#1518): a bare type parameter (`T` in `Box<T>`) must not
+ * class/interface/record/method/constructor declarations). A bare type
+ * parameter (`T` in `Box<T>`) must not
  * emit a spurious `references`/`generic_arg` edge to a sourceless stub node.
  */
 function _javaTypeParametersInScope(node: SyntaxNode, source: string): Set<string> {
@@ -1151,8 +1144,7 @@ function _javaTypeParametersInScope(node: SyntaxNode, source: string): Set<strin
  * generic-argument annotations. They never resolve to a project node, so
  * emitting `references` edges to them is pure noise. Suppressed at the
  * type-ref walker so they are never created as nodes or emitted as edges;
- * primitives are already dropped by grammar node type. Port of upstream
- * safishamsi 92edf78 (#1603).
+ * primitives are already dropped by grammar node type.
  */
 const _JAVA_BUILTIN_TYPES = new Set<string>([
   // java.lang — core
@@ -1212,8 +1204,7 @@ const _JAVA_BUILTIN_TYPES = new Set<string>([
  * Walk a Java type expression; append `[name, role]` tuples. Skips primitives,
  * any in-scope type parameter, and java stdlib builtins
  * (`_JAVA_BUILTIN_TYPES`), and resolves the unqualified tail of a
- * `scoped_type_identifier` (`java.util.List` → `List`). Ports of upstream
- * safishamsi 31b3752 (#1485) + 8b9a998 (#1518) + 92edf78 (#1603).
+ * `scoped_type_identifier` (`java.util.List` → `List`).
  */
 function _javaCollectTypeRefs(
   node: SyntaxNode | null,
@@ -1285,7 +1276,7 @@ const _C_PRIMITIVE_TYPE_NODES = new Set<string>([
  * Walk a C++ type expression; append `[name, role]` tuples. Resolves
  * `qualified_identifier` tails (`std::string` → `string`) and `template_type`
  * base + arguments (`std::vector<HttpClient>` → `vector` + `HttpClient` as a
- * generic_arg). Port of upstream safishamsi `_cpp_collect_type_refs`.
+ * generic_arg).
  */
 function _cppCollectTypeRefs(
   node: SyntaxNode | null, source: string, generic: boolean, out: TypeRef[],
@@ -1331,7 +1322,7 @@ function _cppCollectTypeRefs(
  * Walk a Rust type expression; append `[name, role]` tuples. Skips primitives,
  * resolves the tail of a `scoped_type_identifier` (`crate::Logger` → `Logger`)
  * and the base + arguments of a `generic_type` (`Vec<Config>` → `Vec` +
- * `Config` as a generic_arg). Port of upstream safishamsi `_rust_collect_type_refs`.
+ * `Config` as a generic_arg).
  */
 function _rustCollectTypeRefs(
   node: SyntaxNode | null, source: string, generic: boolean, out: TypeRef[],
@@ -1408,8 +1399,7 @@ function _phpNameText(node: SyntaxNode | null, source: string): string | null {
 
 /**
  * Walk a PHP type expression; append `[name, role]` tuples. Skips primitives
- * and unwraps `named_type` / nullable / union / intersection wrappers. Port of
- * upstream safishamsi `_php_collect_type_refs`.
+ * and unwraps `named_type` / nullable / union / intersection wrappers.
  */
 function _phpCollectTypeRefs(
   node: SyntaxNode | null, source: string, generic: boolean, out: TypeRef[],
@@ -1482,9 +1472,8 @@ function _csharpTypeParametersInScope(node: SyntaxNode, source: string): Set<str
  * Walk a C# type expression; append `[name, role]` tuples. Skips predefined
  * types and in-scope type parameters, resolves the unqualified tail of a
  * `qualified_name` and the base + arguments of a `generic_name` (`List<Widget>`
- * → `List` + `Widget` as a generic_arg). Port of upstream safishamsi
- * `_csharp_collect_type_refs` (the qualified/qualifier metadata it also returns
- * is dropped here — TS reference edges carry no cross-file qualifier hint yet).
+ * → `List` + `Widget` as a generic_arg). Reference edges carry no
+ * cross-file qualifier hint.
  */
 function _csharpCollectTypeRefs(
   node: SyntaxNode | null,
@@ -1540,8 +1529,7 @@ function _csharpCollectTypeRefs(
 
 /**
  * Walk a Scala type expression; append `[name, role]` tuples. Handles
- * `type_identifier`, `generic_type` (`List[T]`) and common type wrappers. Port
- * of upstream safishamsi `_scala_collect_type_refs`.
+ * `type_identifier`, `generic_type` (`List[T]`) and common type wrappers.
  */
 function _scalaCollectTypeRefs(
   node: SyntaxNode | null, source: string, generic: boolean, out: TypeRef[],
@@ -1583,7 +1571,7 @@ function _scalaCollectTypeRefs(
 
 /**
  * Return the head identifier text from a Kotlin `user_type` node (without
- * generics). Port of upstream safishamsi `_kotlin_user_type_name`.
+ * generics).
  */
 function _kotlinUserTypeName(userTypeNode: SyntaxNode | null, source: string): string | null {
   if (userTypeNode === null) return null;
@@ -1607,8 +1595,7 @@ function _kotlinUserTypeName(userTypeNode: SyntaxNode | null, source: string): s
 /**
  * Walk a Swift type expression; append `[name, role]` tuples. Unwraps
  * `type_annotation` / optional / array / dictionary / tuple wrappers and reads
- * the `type_identifier` head + `type_arguments` of a `user_type`. Port of
- * upstream safishamsi `_swift_collect_type_refs`.
+ * the `type_identifier` head + `type_arguments` of a `user_type`.
  */
 function _swiftCollectTypeRefs(
   node: SyntaxNode | null, source: string, generic: boolean, out: TypeRef[],
@@ -1829,7 +1816,7 @@ function _importJs(
     }
   }
 
-  // Port of upstream safishamsi 1494874 — barrel re-exports as explicit
+  // Emit barrel re-exports as explicit
   // graph edges. tree-sitter parses `export { X } from './mod'` as an
   // `export_statement` carrying a `string` child (the source module). Pure
   // exports without a `from` clause (`export const x = 1`, `export { local }`)
@@ -1863,7 +1850,7 @@ function _importJs(
   // Symbol-level edges: each named specifier becomes a file→symbol edge.
   //   `import { Foo } from './bar'`         → file -imports->        bar.Foo
   //   `export { Foo } from './bar'`         → file -re_exports->     bar.Foo
-  //   `export { default as Alias } from .`  → skipped (matches upstream)
+  //   `export { default as Alias } from .`  → skipped
   //   `export * from './bar'`               → no symbol-level edge (no clause)
   // The target id reuses _makeId(targetStem, sym) so it resolves to the same
   // node _extract_generic emits when defining the symbol in `./bar`. The
@@ -2321,9 +2308,8 @@ function _requireImportsJs(
  * Node types whose value is a callable, for the JS/TS `const x = <fn>` form
  * below. Older tree-sitter-javascript grammars label a function expression
  * `function`; current ones use `function_expression`. `generator_function`
- * (`const h = function*(){}`) — port of upstream safishamsi 09aeb97; the
- * function/function_expression members close the same long-standing gap for
- * plain function expressions (upstream `_JS_FUNCTION_VALUE_TYPES`).
+ * (`const h = function*(){}`) covers generator expressions. Both grammar
+ * spellings for plain function expressions are accepted.
  */
 const _JS_FUNCTION_VALUE_TYPES = new Set<string>([
   "arrow_function", "function_expression", "function", "generator_function",
@@ -2415,7 +2401,6 @@ function _jsExtraWalk(
  *
  * The guard requires `isNamed` because the anonymous `module` keyword token
  * shares the `module` type string and would otherwise match here.
- * Port of upstream safishamsi 869aaf7.
  */
 function _tsExtraWalk(
   node: SyntaxNode, source: string, fileNid: string, stem: string,
@@ -2528,7 +2513,7 @@ function _swiftExtraWalk(
     // type_identifier` (a sibling of the case-name simple_identifier). The
     // case-name loop never descends into them, so `case started(Session)` used
     // to drop the `Event -> Session` reference. Emit a `references` edge from
-    // the ENUM node to each collected type (port of upstream safishamsi ad70152).
+    // the ENUM node to each collected type.
     if (ensureNamedNodeFn) {
       for (const child of node.children) {
         if (child.type !== "enum_type_parameters") continue;
@@ -2574,7 +2559,6 @@ const _PYTHON_CONFIG: LanguageConfig = defaultConfig({
  * identifier; `@Component({...})` / `@Input()` → the `function` of the
  * call_expression; `@ng.Component()` / `@core.Injectable` → the `property` of
  * the member_expression (the imported symbol, not the namespace alias).
- * Port of upstream safishamsi 3540416.
  */
 function _tsDecoratorName(decoNode: SyntaxNode, source: string): string | null {
   for (const child of decoNode.children) {
@@ -2636,7 +2620,6 @@ function _tsDescendantDecorators(node: SyntaxNode): SyntaxNode[] {
  * (fields, parameters) attribute to the enclosing class. Targets go through
  * `ensureNamedNode`, so a decorator imported from another module becomes a
  * sourceless stub the corpus rewire collapses onto the real definition.
- * Port of upstream safishamsi 3540416.
  */
 function _tsEmitDecoratorEdges(
   classNode: SyntaxNode,
@@ -2713,14 +2696,12 @@ const _JS_CONFIG: LanguageConfig = defaultConfig({
   tsGrammarName: "javascript",
   tsModule: "tree_sitter_javascript",
   classTypes: new Set(["class_declaration"]),
-  // generator_function_declaration: `function* g()` — absent from
-  // function_types upstream too until 09aeb97; generator *methods* already
-  // parse as method_definition. Port of upstream safishamsi 09aeb97.
+  // Generator declarations have their own node type. Generator methods
+  // parse as method_definition.
   functionTypes: new Set(["function_declaration", "generator_function_declaration", "method_definition"]),
   // export_statement is included so the walker hands re-exports
   // (`export { X } from './m'`) to _importJs. Pure exports (no `from`)
-  // fall through to walk children in _extract_generic. Port of upstream
-  // safishamsi 1494874.
+  // fall through to walk children in _extract_generic.
   importTypes: new Set(["import_statement", "export_statement"]),
   callTypes: new Set(["call_expression", "new_expression"]),
   callFunctionField: "function",
@@ -2734,12 +2715,10 @@ const _TS_CONFIG: LanguageConfig = defaultConfig({
   tsGrammarName: "typescript",
   tsModule: "tree_sitter_typescript",
   classTypes: new Set(["class_declaration", "interface_declaration", "enum_declaration", "type_alias_declaration"]),
-  // generator_function_declaration — port of upstream safishamsi 09aeb97.
   functionTypes: new Set(["function_declaration", "generator_function_declaration", "method_definition"]),
   // export_statement is included so the walker hands re-exports
   // (`export { X } from './m'`) to _importJs. Pure exports (no `from`)
-  // fall through to walk children in _extract_generic. Port of upstream
-  // safishamsi 1494874.
+  // fall through to walk children in _extract_generic.
   importTypes: new Set(["import_statement", "export_statement"]),
   callTypes: new Set(["call_expression", "new_expression"]),
   callFunctionField: "function",
@@ -2803,7 +2782,7 @@ const _RUBY_CONFIG: LanguageConfig = defaultConfig({
   tsModule: "tree_sitter_ruby",
   // "module": plain `module Foo` produced no container node — its methods
   // hung off the file with dot-less labels and no edge could target the
-  // module. Port of upstream safishamsi 13e2bdd (#1640).
+  // module.
   classTypes: new Set(["class", "module"]),
   functionTypes: new Set(["method", "singleton_method"]),
   importTypes: new Set(),
@@ -2923,7 +2902,7 @@ export interface ExtractionResult {
    * parses both `class Foo` and `extension Foo` as `class_declaration`; same-file
    * duplicates collapse via seen_ids (the per-file id carries the file stem) but
    * cross-file extensions don't — they're collected here for a corpus-level
-   * merge after every file has been parsed. Port of upstream safishamsi 406bea4 / #969.
+   * merge after every file has been parsed.
    */
   swift_extensions?: Array<{ nid: string; label: string }>;
 }
@@ -2960,7 +2939,6 @@ async function _extractGeneric(
   // `class_declaration`. Same-file pairs collapse via seenIds, but cross-file
   // extensions don't (the per-file id carries the file stem), so they're
   // collected here for a corpus-level merge after every file has been parsed.
-  // Port of upstream safishamsi 406bea4 / #969.
   const swiftExtensions: Array<{ nid: string; label: string }> = [];
 
   function addNode(nid: string, label: string, line: number): void {
@@ -2984,15 +2962,15 @@ async function _extractGeneric(
       source_location: `L${line}`, weight,
     };
     // `context` labels a type-reference edge ("field" / "generic_arg" / "type" /
-    // "attribute"), mirroring upstream's `add_edge(..., context=...)`. Additive:
+    // "attribute"). Additive:
     // only set when supplied so existing edges are byte-for-byte unchanged.
     if (context) edge.context = context;
     edges.push(edge);
   }
 
   /**
-   * Resolve a referenced type name to a node id, mirroring upstream's
-   * `ensure_named_node`. Prefer a same-file, stem-qualified definition; else
+   * Resolve a referenced type name to a node id. Prefer a same-file,
+   * stem-qualified definition or
    * emit a SOURCELESS stub (empty source_file) so the corpus-level cross-file
    * rewire can collapse it onto the real definition (same shape the inherits /
    * implements ports use). Deterministic and additive.
@@ -3040,7 +3018,7 @@ async function _extractGeneric(
       if (config.importHandler) {
         config.importHandler(node, source, fileNid, stem, edges, strPath, rootDir);
       }
-      // Port of upstream safishamsi 1494874: an `export_statement` without a
+      // An `export_statement` without a
       // `from` clause (`export const x = 1`, `export function foo() {}`,
       // `export { localVar }`) is NOT a re-export — fall through and walk
       // children so the local declaration / specifier still becomes a node.
@@ -3075,7 +3053,7 @@ async function _extractGeneric(
 
       // TS/JS decorators on the class and its members (@Component,
       // @Injectable, @Input, @Inject, @Entity, …). Decorators live only in
-      // class subtrees. Port of upstream safishamsi 3540416.
+      // class subtrees.
       if (config.tsModule === "tree_sitter_javascript" || config.tsModule === "tree_sitter_typescript") {
         _tsEmitDecoratorEdges(node, classNid, source, ensureNamedNode, addEdge);
       }
@@ -3083,8 +3061,7 @@ async function _extractGeneric(
       // Swift extension dedup: tree-sitter-swift parses both `class Foo` and
       // `extension Foo` as `class_declaration`, with `extension Foo` carrying
       // an "extension" child node. Collect these so a corpus-level merge can
-      // collapse cross-file extension nodes onto their canonical type. Port
-      // of upstream safishamsi 406bea4 / #969.
+      // collapse cross-file extension nodes onto their canonical type.
       if (config.tsModule === "tree_sitter_swift" &&
           node.children.some((c) => c.type === "extension")) {
         swiftExtensions.push({ nid: classNid, label: className });
@@ -3173,10 +3150,7 @@ async function _extractGeneric(
       // Kotlin-specific: delegation_specifiers → inherits
       // (constructor_invocation) / implements (user_type), including the
       // `class Foo : Bar by baz` form which wraps the delegated interface in
-      // an `explicit_delegation` node. Port of upstream safishamsi kotlin
-      // delegation handling + 9b04022 (by-delegation branch). Generic-arg
-      // reference recovery is deferred with the kotlin type-refs collector
-      // (Lot 2 kotlin slice not yet ported).
+      // an `explicit_delegation` node. This branch does not recover generic arguments.
       if (config.tsModule === "tree_sitter_kotlin") {
         for (const child of node.children) {
           if (child.type !== "delegation_specifiers") continue;
@@ -3234,7 +3208,7 @@ async function _extractGeneric(
       // Ruby-specific: `class Dog < Animal` puts the base class in the
       // `superclass` field (a `<` token followed by a `constant` or a
       // `scope_resolution`). There was no Ruby branch, so every Ruby inherits
-      // edge was silently dropped. Port of upstream safishamsi a19b9e9.
+      // edge was silently dropped.
       if (config.tsModule === "tree_sitter_ruby") {
         const sup = node.childForFieldName("superclass");
         if (sup) {
@@ -3267,11 +3241,10 @@ async function _extractGeneric(
         }
 
         // `include`/`extend`/`prepend <Const>` in the class/module body ->
-        // a `mixes_in` edge to the module (port of upstream 6631af7 #1668).
+        // a `mixes_in` edge to the module.
         // Only bare/namespaced constant arguments count; `extend self`,
-        // `include some_var`, etc. are skipped. Upstream resolves the target
-        // through its cross-file Ruby resolver; the TS analog is the
-        // sourceless-stub + corpus-rewire pattern already used for inherits.
+        // `include some_var`, etc. are skipped. Cross-file targets use the
+        // same sourceless-stub and rewire strategy as inheritance.
         // Class-body calls are never walked by the call pass (it only walks
         // function bodies), so these markers cannot be mislabeled as calls.
         const rubyBody = _findBody(node, config);
@@ -3370,9 +3343,7 @@ async function _extractGeneric(
       // C++: `class Car : public Base<Dep>` — the `base_class_clause` carries
       // the inherited type(s). Emit an `inherits` edge on each base name and, for
       // a templated base, `generic_arg` references for its template arguments
-      // (port of upstream safishamsi 21bcb43). This also closes the prior gap
-      // where C++ emitted no `inherits` edge at all — the class handler had no
-      // C++ branch, so `_cpp_collect_type_refs` handles nested/qualified args
+      // The type collector also handles nested and qualified arguments
       // (`Base<std::vector<Dep>>`) too.
       if (config.tsModule === "tree_sitter_cpp") {
         for (const child of node.children) {
@@ -3424,7 +3395,7 @@ async function _extractGeneric(
       }
 
       // TypeScript / JavaScript: emit inherits/implements edges from heritage
-      // clauses.  Two cases (port of upstream 88a8e3b #1095):
+      // clauses. Two cases:
       //
       //  1. class_heritage / extends_clause — `class Foo extends Bar` and
       //     `class Foo implements IBar`.  Iterated over the heritage node's
@@ -3433,7 +3404,7 @@ async function _extractGeneric(
       //  2. extends_type_clause — `interface IFoo extends IBar, IBaz`.
       //     This node is NOT inside class_heritage; it's a sibling of the
       //     interface body.  Without this branch interface inheritance is
-      //     silently dropped (#1095).
+      //     silently dropped.
       //
       // Resolution: same-file symbols resolve via `labelToNid` (which covers
       // both same-file and cross-file); cross-file resolution happens in the
@@ -3448,7 +3419,7 @@ async function _extractGeneric(
           // the same file).  If not found, emit a stub with an empty source_file
           // so the cross-file post-extract pass and buildFromJson can resolve it.
           // Note: labelToNid is built AFTER walk() so we resolve against seenIds
-          // directly here (port of upstream 88a8e3b #1095).
+          // directly here.
           let baseNid = _makeId(stem, baseName);
           if (!seenIds.has(baseNid)) {
             // Try bare global id (class declared with a different stem or in
@@ -3516,7 +3487,7 @@ async function _extractGeneric(
     // but syntax — synthesize a class node named after the constant, attach
     // block-defined methods to it, and emit `inherits` for
     // `Class.new(Super)`. Plain constant assignments (MAX = 100, X = Foo.new)
-    // are untouched. Port of upstream safishamsi 13e2bdd (#1640).
+    // are untouched.
     if (config.tsModule === "tree_sitter_ruby" && t === "assignment") {
       const left = node.childForFieldName("left");
       const right = node.childForFieldName("right");
@@ -3572,7 +3543,7 @@ async function _extractGeneric(
     // PHP 8 constructor property promotion: `__construct(private Repo $repo)`
     // parses the promoted param as `property_promotion_parameter`. A promoted
     // param is also a real class field, so emit a `field`-context reference on
-    // the class (port of upstream safishamsi 51f805e). Runs before the function
+    // the class. Runs before the function
     // handler and does NOT return, so the constructor is still processed
     // normally as a method.
     if (config.tsModule === "tree_sitter_php" && t === "method_declaration" && parentClassNid) {
@@ -3651,8 +3622,7 @@ async function _extractGeneric(
       }
     }
 
-    // TS namespace / module containers (internal_module, module) — port of
-    // upstream safishamsi 869aaf7.
+    // TS namespace / module containers (internal_module, module).
     if (config.tsModule === "tree_sitter_typescript") {
       if (_tsExtraWalk(node, source, fileNid, stem, parentClassNid, addNode, addEdge, walk)) {
         return;
@@ -3683,7 +3653,6 @@ async function _extractGeneric(
     // inner function_definition to be emitted with a class-unqualified node id
     // (e.g. `file_baz` instead of `file_bar_baz`).  Treat decorated_definition
     // as transparent so the parentClassNid propagates to the real function node
-    // (port of upstream 9f73400 #1050).
     if (config.tsModule === "tree_sitter_python" && t === "decorated_definition") {
       for (const child of node.children) {
         walk(child, parentClassNid);
@@ -3695,10 +3664,9 @@ async function _extractGeneric(
     // Class field / property / var declarations emit `references` edges to
     // their declared type(s), including generic arguments. These nodes are
     // direct children of a class body, so `parentClassNid` is set when they are
-    // reached. Each branch mirrors the corresponding upstream safishamsi fix.
+    // reached.
 
-    // Java: `private Repo<Config> repo;` — field type references (#1485), with
-    // in-scope type parameters skipped (#1518).
+    // Java: `private Repo<Config> repo;` — field type references, skipping in-scope type parameters.
     if (config.tsModule === "tree_sitter_java" && t === "field_declaration" && parentClassNid) {
       const typeNode = node.childForFieldName("type");
       if (typeNode) {
@@ -3744,9 +3712,8 @@ async function _extractGeneric(
       return;
     }
 
-    // C#: auto-property type references (`public Widget Main { get; set; }`) —
-    // the idiomatic way to declare state, previously dropped (port of upstream
-    // safishamsi bb5e519). A property exposes its type directly on the node.
+    // C# auto-properties (`public Widget Main { get; set; }`) expose their
+    // declared type directly on the property node.
     if (config.tsModule === "tree_sitter_c_sharp" && t === "property_declaration" && parentClassNid) {
       const typeNode = node.childForFieldName("type");
       if (typeNode) {
@@ -3759,8 +3726,7 @@ async function _extractGeneric(
     }
 
     // Scala: `val a: Repo` / `var b: Repo` — field type references. val and var
-    // are structurally identical (both expose a `type` field); `var_definition`
-    // was the specific upstream fix (67b4525). Falls through (no return) so any
+    // both expose a `type` field. Keep walking the subtree so any
     // call expressions in the initializer are still walked.
     if (config.tsModule === "tree_sitter_scala"
         && (t === "val_definition" || t === "var_definition")
@@ -3811,8 +3777,7 @@ async function _extractGeneric(
       }
     }
     if (!calleeName) return;
-    // Filter language built-ins so they never become god-nodes (port of upstream
-    // 80301a0 #916: `_LANGUAGE_BUILTIN_GLOBALS` filter on callee resolution).
+    // Filter language built-ins so they never become god-nodes.
     if (LANGUAGE_BUILTIN_GLOBALS.has(calleeName)) return;
     const tgtNid = resolveCalleeNid(labelToNid, calleeName, config.tsModule);
     if (tgtNid && tgtNid !== callerNid) {
@@ -3985,8 +3950,7 @@ async function _extractGeneric(
     const tgt = edge.target;
     // `re_exports` is allow-listed alongside `imports`/`imports_from` so a
     // barrel re-export edge can land on a symbol that lives in another file
-    // (i.e. the target id won't be in this file's seenIds). Port of upstream
-    // safishamsi 1494874.
+    // (i.e. the target id won't be in this file's seenIds).
     return validIds.has(src) && (
       validIds.has(tgt)
       || edge.relation === "imports"
@@ -4137,8 +4101,7 @@ export async function extractPython(filePath: string, rootDir?: string): Promise
 export async function extractJs(filePath: string, rootDir?: string): Promise<ExtractionResult> {
   const ext = extname(filePath).toLowerCase();
   // `.mts`/`.cts` are TypeScript module/CommonJS variants — parse with the TS
-  // grammar (the JS grammar drops `type`/`interface` declarations). Port of
-  // upstream 1226c34.
+  // grammar (the JS grammar drops `type`/`interface` declarations).
   const config = ext === ".tsx"
     ? _TSX_CONFIG
     : ext === ".ts" || ext === ".mts" || ext === ".cts"
@@ -4154,7 +4117,7 @@ export async function extractJs(filePath: string, rootDir?: string): Promise<Ext
 // ---------------------------------------------------------------------------
 // JS/TS rationale + doc-reference extraction
 //
-// Parity with _extractPythonRationale (port of upstream safishamsi 6d3a6f1):
+// JS/TS rationale comments:
 // Python files get rationale nodes from docstrings and `# NOTE:`-style
 // comments, but JS/TS comments were discarded entirely. That silently drops
 // two high-value signals in mixed corpora:
@@ -4182,7 +4145,7 @@ const _JS_COMMENT_LINE_RE = /^\s*(\/\/|\/\*|\*)/;
 /**
  * Post-pass: extract rationale comments and ADR/RFC doc references from JS/TS
  * source. Mutates `result` in place (appends nodes/edges). Text-based, no
- * parser needed. Port of upstream safishamsi 6d3a6f1.
+ * parser needed.
  */
 function _extractJsRationale(
   filePath: string,
@@ -5560,10 +5523,7 @@ export async function extractRust(filePath: string, rootDir?: string): Promise<E
         addNode(itemNid, itemName, line);
         addEdge(fileNid, itemNid, "contains", line);
 
-        // Field type `references` — previously every struct/enum field type was
-        // silently dropped (extractRust only created the item node). Ports of
-        // upstream safishamsi: named-struct fields (base), tuple-struct fields
-        // (7eb847b), and enum-variant field types (674184d).
+        // Emit type references for named and tuple struct fields and enum-variant fields.
         if (t === "struct_item") {
           // Named struct: `struct S { a: Logger, b: Vec<Config> }`.
           for (const c of node.children) {
@@ -5946,9 +5906,8 @@ export async function extractPowershell(filePath: string, rootDir?: string): Pro
 
   // Resolve a bare type name to a node id: prefer an in-file definition
   // (stem-qualified), otherwise emit a SOURCELESS stub so the corpus-level
-  // rewire can collapse it onto the real definition. Mirrors upstream's
-  // `ensure_named_node`; addNode is idempotent so this is safe to call
-  // before or after the referenced type is walked.
+  // rewire can collapse it onto the real definition. addNode is idempotent,
+  // so this is safe to call before or after the referenced type is walked.
   function ensureNamedNode(name: string, line: number): string {
     const qualified = _makeId(stem, name);
     if (seenIds.has(qualified)) return qualified;
@@ -6007,7 +5966,7 @@ export async function extractPowershell(filePath: string, rootDir?: string): Pro
         // name and dropped every `class Dog : Animal` inheritance edge.
         // PowerShell has no syntactic base-vs-interface split, so (matching the
         // C# convention) the first base is emitted as `inherits` and the rest
-        // as `implements`. Port of upstream safishamsi a129ff2.
+        // as `implements`.
         let colonSeen = false;
         let baseIndex = 0;
         for (const child of node.children) {
@@ -6174,8 +6133,7 @@ export async function extractObjc(filePath: string, rootDir?: string): Promise<E
 
   // Resolve a bare type/protocol name to a node id: prefer an in-file
   // definition (stem-qualified), otherwise emit a SOURCELESS stub so the
-  // corpus-level rewire can collapse it onto the real definition. Mirrors
-  // upstream's `ensure_named_node`.
+  // corpus-level rewire can collapse it onto the real definition.
   function ensureNamedNode(name: string): string {
     const qualified = _makeId(stem, name);
     if (seenIds.has(qualified)) return qualified;
@@ -6286,8 +6244,7 @@ export async function extractObjc(filePath: string, rootDir?: string): Promise<E
         addEdge(fileNid, protoNid, "contains", line);
         // Protocol-to-protocol adoption: `@protocol Foo <Bar>` exposes the
         // adopted protocols in a `protocol_reference_list`. Emit an `implements`
-        // edge for each so protocol hierarchies aren't dropped. Port of
-        // upstream safishamsi cd3a376.
+        // edge for each so protocol hierarchies aren't dropped.
         for (const child of node.children) {
           if (child.type === "protocol_reference_list") {
             for (const sub of child.children) {
@@ -6602,7 +6559,7 @@ async function _resolveCrossFileImports(
   const rootDir = inferCommonRoot(paths);
 
   // Pass 1: name -> node_id across all files.
-  // Upstream d84f07c: key stemToEntities by directory-qualified stem
+  // Key stemToEntities by directory-qualified stem
   // (e.g. "auth.models") to avoid collisions when multiple files share the
   // same filename in different directories. Add a bareToQualified secondary
   // index for absolute imports — first writer wins when bare names collide.
@@ -6662,7 +6619,7 @@ async function _resolveCrossFileImports(
 
     function walkImports(node: SyntaxNode): void {
       if (node.type === "import_from_statement") {
-        // Upstream d84f07c: resolve relative imports exactly via the importing
+        // Resolve relative imports exactly via the importing
         // file's directory; absolute imports fall back to the bare-stem index.
         let targetFq: string | null = null;
         for (const child of node.children) {
@@ -6732,14 +6689,12 @@ async function _resolveCrossFileImports(
 
 // ---------------------------------------------------------------------------
 // .NET project files (.sln, .csproj/.fsproj/.vbproj/.props/.targets)
-// Port of upstream safishamsi 8bcfffd (#515) + ad3f3b2 (XML DoS guard).
 // ---------------------------------------------------------------------------
 
 /**
  * Maximum byte size for XML project files (2 MiB).
  * Real MSBuild / Lazarus package files are well under this; anything larger
  * is either malformed or crafted to exhaust resources at parse time.
- * Port of upstream _PROJECT_XML_MAX_BYTES (ad3f3b2).
  */
 const _PROJECT_XML_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -6751,7 +6706,6 @@ const _PROJECT_XML_MAX_BYTES = 2 * 1024 * 1024;
  * legitimate MSBuild and Lazarus package files never contain either declaration,
  * so this is a zero-false-positive screen.
  *
- * Port of upstream _project_xml_is_safe (ad3f3b2).
  */
 function _projectXmlIsSafe(src: Buffer | string): boolean {
   const lowered = (typeof src === "string" ? src : src.toString("latin1")).toLowerCase();
@@ -6774,7 +6728,7 @@ const _CSPROJ_SDK_ATTR_RE = /<Project\s[^>]*Sdk="([^"]+)"/i;
  * Extract packages, project refs, and target framework from a
  * .csproj/.fsproj/.vbproj/.props/.targets file.
  *
- * XML guard (ad3f3b2): size cap + DOCTYPE/ENTITY rejection before any parse.
+ * XML guard: size cap + DOCTYPE/ENTITY rejection before any parse.
  * Extraction: regex over raw text (no XML parser), safe after the guard.
  */
 export function extractCsproj(filePath: string, _rootDir?: string): ExtractionResult {
@@ -6785,7 +6739,7 @@ export function extractCsproj(filePath: string, _rootDir?: string): ExtractionRe
     return { nodes: [], edges: [], error: String(e) };
   }
 
-  // --- XML DoS guard (ad3f3b2) ---
+  // --- XML DoS guard ---
   if (src.length > _PROJECT_XML_MAX_BYTES) {
     return { nodes: [], edges: [], error: "project file too large (>2 MiB)" };
   }
@@ -6867,7 +6821,6 @@ const _SLN_DEP_RE = /\{([0-9a-fA-F-]+)\}\s*=\s*\{([0-9a-fA-F-]+)\}/g;
 
 /**
  * Extract projects and inter-project dependencies from a .sln file.
- * Port of upstream extract_sln (8bcfffd).
  */
 export function extractSln(filePath: string, _rootDir?: string): ExtractionResult {
   let src: string;
@@ -6980,14 +6933,14 @@ async function _extractCsprojAsync(filePath: string, rootDir?: string): Promise<
 
 // ---------------------------------------------------------------------------
 // MCP (Model Context Protocol) server configuration files.
-// Port of upstream safishamsi 2c01a89 (#... mcp_ingest): extracts the
+// Extracts the
 // `mcpServers` map of `.mcp.json` / `claude_desktop_config.json` / `mcp.json` /
 // `mcp_servers.json` into server / command / package / env-var nodes.
 //
 // Symmetry: graphify exposes itself AS an MCP server (`--mcp`); this indexes
 // MCP servers AS a corpus type, completing the loop.
 //
-// Security parity with upstream:
+// Security constraints:
 //   - Env var VALUES are NEVER read — only env var NAMES become nodes
 //     (`env: {"API_KEY": "sk-..."}` → node "API_KEY" only).
 //   - File size capped at 1 MiB (matches the generic JSON extractor cap).
@@ -7190,7 +7143,7 @@ const _DISPATCH: Record<string, ExtractorFn> = {
   ".mjs": extractJs,
   ".ts": extractJs,
   ".tsx": extractJs,
-  // TypeScript module/CommonJS variants — port of upstream 1226c34.
+  // TypeScript module/CommonJS variants.
   ".mts": extractJs,
   ".cts": extractJs,
   ".vue": extractRegexBackedCode,
@@ -7239,7 +7192,7 @@ const _DISPATCH: Record<string, ExtractorFn> = {
   ".f95": extractRegexBackedCode,
   ".f03": extractRegexBackedCode,
   ".f08": extractRegexBackedCode,
-  // .NET project files — port of upstream 8bcfffd / ad3f3b2
+  // .NET project files.
   ".sln": _extractSlnAsync,
   ".csproj": _extractCsprojAsync,
   ".fsproj": _extractCsprojAsync,
@@ -7254,8 +7207,7 @@ const _DISPATCH: Record<string, ExtractorFn> = {
 // honor the same signal or these files are classified as code and then
 // silently dropped. Only interpreters with a real TS extractor are mapped —
 // detect's wider set (bash-family, perl, fish, tcsh, Rscript) stays unmapped
-// and skipped rather than being mis-parsed by a wrong grammar (the TS port has
-// no bash extractor, unlike upstream). Port of upstream 2ab0867.
+// and skipped to avoid parsing them with the wrong grammar.
 const _SHEBANG_DISPATCH: Record<string, ExtractorFn> = {
   "python": extractPython,
   "python2": extractPython,
@@ -7295,7 +7247,6 @@ function _getExtractor(filePath: string): ExtractorFn | undefined {
  * and ambiguous labels (more than one match) are left untouched — picking
  * arbitrarily would invent edges.
  *
- * Port of upstream safishamsi 406bea4 / #969 (`_merge_swift_extensions`).
  */
 export function _mergeSwiftExtensions(
   perFile: ExtractionResult[],
@@ -7376,7 +7327,7 @@ export interface ExtractWithDiagnosticsResult {
 /**
  * Whether a non-error extraction result is safe to cache: every extractable
  * file yields at least a file node, so a zero-node result is anomalous and
- * must not be persisted (upstream 1288a55 / #1666).
+ * must not be persisted.
  */
 function _shouldCacheExtraction(result: ExtractionResult): boolean {
   return !result.error && (result.nodes?.length ?? 0) > 0;
@@ -7919,8 +7870,7 @@ export async function extractWithDiagnostics(
     const filePath = normalizedPaths[i]!;
     // Filename-based dispatch takes precedence over the suffix lookup so an
     // MCP config (`.mcp.json`, `mcp.json`, …) is not swallowed by generic
-    // `.json` handling (port of upstream 2c01a89); extensionless files route
-    // by shebang (port of upstream 2ab0867).
+    // `.json` handling. Extensionless files are routed by shebang.
     const extractor = _getExtractor(filePath);
     if (!extractor) continue;
 
@@ -7944,8 +7894,7 @@ export async function extractWithDiagnostics(
       // supported source produces at least a file node, so an empty node list
       // is anomalous (e.g. a transient hiccup). Caching it makes the empty
       // byte-stable across runs and silently blinds downstream queries to and
-      // through the file; skipping the write lets a rerun self-heal. Port of
-      // upstream safishamsi 1288a55 (#1666).
+      // through the file; skipping the write lets a rerun self-heal.
       if (_shouldCacheExtraction(result)) {
         getExtractCoreHost().fileCacheSave(filePath, result as unknown as Record<string, unknown>, root);
       } else {
@@ -7962,7 +7911,7 @@ export async function extractWithDiagnostics(
   }
 
   // Surface previously-silent blindness: an accepted source file that landed
-  // in the graph with zero nodes (port of upstream 1288a55 / #1666).
+  // in the graph with zero nodes.
   if (zeroNodeFiles.length > 0) {
     process.stderr.write(
       `warning: ${zeroNodeFiles.length} source file(s) extracted with zero nodes (not cached, rerun self-heals):\n` +
@@ -7981,7 +7930,7 @@ export async function extractWithDiagnostics(
   remapFileNodeIds(allNodes, allEdges, normalizedPaths, root);
 
   // Collapse cross-file Swift `extension Foo` nodes onto the canonical `Foo`.
-  // Port of upstream safishamsi 406bea4 / #969. Runs after remapFileNodeIds
+  // Runs after remapFileNodeIds
   // and before Python cross-file import resolution so the canonical Swift
   // nodes are in place for any downstream edge resolution.
   const swiftMerged = _mergeSwiftExtensions(perFile, allNodes, allEdges);
@@ -8029,7 +7978,7 @@ const _EXTENSIONS = new Set([
   ".vue", ".svelte", ".astro", ".dart", ".groovy", ".gradle", ".v", ".sv", ".svh", ".ejs",
   ".md", ".mdx", ".qmd",
   ".luau", ".r", ".R", ".f", ".F", ".f90", ".F90", ".f95", ".F95", ".f03", ".F03", ".f08", ".F08",
-  // .NET project files (8bcfffd / ad3f3b2)
+  // .NET project files
   ".sln", ".csproj", ".fsproj", ".vbproj", ".props", ".targets",
 ]);
 
@@ -8107,7 +8056,7 @@ export function collectFiles(target: string, options?: { followSymlinks?: boolea
         // like `.R`/`.F90` are untouched): the extractor dispatch lowercases
         // its extension, but this filter compared the raw suffix — so
         // capitalized/mixed-case extensions (`.PY`, `.Ts`) were silently
-        // skipped at collection time. Port of upstream aa1bbda (#1671).
+        // skipped at collection time.
         if (_EXTENSIONS.has(ext) || _EXTENSIONS.has(ext.toLowerCase()) || _MCP_CONFIG_FILENAMES.has(entry)) {
           results.push(fullPath);
         }
@@ -8127,8 +8076,8 @@ export const __testing = {
   resolveLuaImportTarget: _resolveLuaImportTarget,
   /** Return the extractor for a given file path (real dispatch: filename, suffix, then shebang). */
   getExtractor: (filePath: string): ExtractorFn | undefined => _getExtractor(filePath),
-  /** Cache-write gate for extraction results (upstream 1288a55 / #1666). */
+  /** Cache-write gate for extraction results. */
   shouldCacheExtraction: _shouldCacheExtraction,
-  /** Kotlin user_type head-name reader (upstream _kotlin_user_type_name). */
+  /** Kotlin user_type head-name reader. */
   kotlinUserTypeName: _kotlinUserTypeName,
 };

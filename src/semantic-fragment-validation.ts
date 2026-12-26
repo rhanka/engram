@@ -1,10 +1,8 @@
 // Semantic-fragment validator + sanitizer for untrusted JSON chunks emitted
 // by LLM agents (OpenCode, Codex, and other skill-driven extractors).
 //
-// Ported from upstream Python `graphify.semantic_cleanup` (PR #825 /
-// commit `b6127aa` on `safishamsi/graphify`). The validator enforces hard
-// boundaries on payload shape so a malicious or runaway agent response
-// cannot:
+// The validator enforces hard boundaries on payload shape so a malicious
+// or runaway agent response cannot:
 //
 //   * exhaust memory with a multi-GB payload (25 MiB byte cap)
 //   * escape the chunk directory via crafted node/edge/hyperedge IDs
@@ -41,10 +39,8 @@ export const MAX_SEMANTIC_HYPEREDGE_NODES = 256;
 export const MAX_SEMANTIC_ID_LENGTH = 256;
 
 /**
- * Closed set of accepted `file_type` values. Matches upstream
- * `VALID_SEMANTIC_FILE_TYPES` (PR #825 + the "review #6" follow-up that
- * re-admitted `rationale` and `concept` so the sanitizer can clean them up
- * instead of the validator rejecting the whole chunk).
+ * Accepted `file_type` values. Allow `rationale` and `concept` through
+ * validation so the sanitizer can clean them up without discarding the chunk.
  */
 export const VALID_SEMANTIC_FILE_TYPES = Object.freeze(
   new Set<string>(["code", "document", "paper", "image", "rationale", "concept"]),
@@ -52,7 +48,7 @@ export const VALID_SEMANTIC_FILE_TYPES = Object.freeze(
 
 const SEMANTIC_ID_RE = /^[A-Za-z0-9._:\-]+$/;
 
-// Sentence-like rationale heuristic thresholds (must match upstream).
+// Sentence-like rationale heuristic thresholds.
 const RATIONALE_MIN_CHARS = 80;
 const RATIONALE_MIN_WORDS = 8;
 

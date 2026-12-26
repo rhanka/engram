@@ -1,9 +1,10 @@
 {
   "name": "graphify-ontology-studio-app",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "Client Svelte SPA for the Graphify ontology studio. Central graph renders through the published @sentropic/graph canvas renderer.",
+  "description": "Client Svelte SPA for the Engram ontology studio. Central graph renders through the published @sentropic/graph canvas renderer.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

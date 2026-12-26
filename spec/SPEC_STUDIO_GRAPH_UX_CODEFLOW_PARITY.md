@@ -2,8 +2,7 @@
 
 > Status: **REQUIREMENT (principal-set, 2026-07-09)** — captured verbatim from a
 > principal review of `braedonsaunders/codeflow` (added as an additive graph-UX
-> reference upstream, tag `v1` / `main` at `af3b0073f2b41c9f54938c6520509fd97d133803`;
-> see `UPSTREAM_GAP.md` "Codeflow intake" and `spec/SPEC_UPSTREAM_TRACEABILITY.md`).
+> reference upstream, tag `v1` / `main` at `af3b0073f2b41c9f54938c6520509fd97d133803`).
 > This is a **hard requirement to reach parity** with codeflow's graph experience,
 > not a "maybe". It is additive graph-UX — it does not drive npm/Python parity
 > versioning.

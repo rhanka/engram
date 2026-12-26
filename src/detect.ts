@@ -23,13 +23,13 @@ export const CODE_EXTENSIONS = new Set([
   ".lua", ".toc", ".zig", ".ps1", ".ex", ".exs", ".m", ".mm", ".jl", ".vue",
   ".svelte", ".astro", ".dart", ".v", ".sv", ".svh", ".mjs", ".ejs", ".sql", ".r", ".groovy",
   ".gradle", ".luau", ".f", ".f90", ".f95", ".f03", ".f08",
-  // TypeScript module/CommonJS variants — port of upstream 1226c34.
+  // TypeScript module/CommonJS variants.
   ".mts", ".cts",
   // ArkTS — TypeScript-superset used by HarmonyOS / OpenHarmony app development.
   // Tree-sitter TypeScript already handles .ets AST extraction; detect just
-  // needed to recognize the extension. Port of upstream safishamsi 52d75bd / #926.
+  // needed to recognize the extension.
   ".ets",
-  // .NET project files — port of upstream safishamsi 8bcfffd / #515.
+  // .NET project files.
   // Regex-backed extractors (extractSln, extractCsproj) handle these; no tree-sitter
   // grammar required. .props/.targets are MSBuild SDK extension files that share the
   // same XML schema as .csproj and are dispatched to extractCsproj.
@@ -39,7 +39,7 @@ export const CODE_EXTENSIONS = new Set([
 /**
  * MCP (Model Context Protocol) config files, classified by FILENAME (not
  * extension — a bare `.json` is otherwise unclassified). Dispatched to
- * `extractMcpConfig`. Port of upstream safishamsi 2c01a89 (#... mcp_ingest).
+ * `extractMcpConfig`.
  * `.mcp.json` is a hidden file: the detection walk skips dot-prefixed
  * basenames, so it is classified here for explicit single-file targets but not
  * picked up during a directory scan (consistent with the hidden-file policy).
@@ -99,8 +99,7 @@ function looksLikePaper(filePath: string): boolean {
 
 const ASSET_DIR_MARKERS = new Set([".imageset", ".xcassets", ".appiconset", ".colorset", ".launchimage"]);
 
-// Interpreter names that mark a shebang-only file as CODE. Mirrors upstream
-// `_SHEBANG_CODE_INTERPRETERS` (port of safishamsi b6127aa sub).
+// Interpreter names that mark a shebang-only file as CODE.
 const SHEBANG_CODE_INTERPRETERS = new Set([
   "python", "python3", "python2",
   "ruby", "perl", "node", "nodejs",
@@ -200,7 +199,6 @@ function splitEnvS(value: string, rest: string[]): string[] {
  * Unknown hyphen-prefixed args yield [] (we refuse to guess whether their
  * next token is an interpreter or an operand).
  *
- * Port of upstream safishamsi b6127aa sub (`_env_command_args`).
  */
 function envCommandArgs(args: string[], allowSplit: boolean = true): string[] {
   let i = 0;
@@ -306,7 +304,6 @@ function envCommandArgs(args: string[], allowSplit: boolean = true): string[] {
  *   - `#!/usr/bin/env DEBUG=1 python3`   (inline var assignment)
  *   - `#!"/usr/local/bin/python with spaces"`  (shellSplit handles quotes)
  *
- * Port of upstream safishamsi b6127aa sub (`_shebang_interpreter`).
  */
 export function shebangInterpreter(filePath: string): string | null {
   let first: Buffer;
@@ -506,7 +503,7 @@ const SKIP_DIRS = new Set([
   "dist", "build", "target", "out", "site-packages", "lib64",
   ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".eggs",
   ...ALL_KNOWN_STATE_DIRS,
-  // git worktree convention (port of upstream PR #947) -- sibling checkouts
+  // Git worktrees are often sibling checkouts
   // are always redundant relative to the primary worktree at the scan root.
   ".worktrees",
 ]);
@@ -579,7 +576,7 @@ function loadGraphifyignore(root: string): GraphifyIgnoreRule[] {
   for (const dir of dirs) {
     // Prefer .graphifyignore; fall back to .gitignore so projects that
     // already maintain a .gitignore get sensible defaults without
-    // duplicating it. Port of upstream PR #945 / commit 9e6192a.
+    // duplicating it.
     //
     // Note: an explicit empty .graphifyignore wins over any .gitignore in
     // the same directory (existsSync() is true), so users keep a way to
@@ -723,7 +720,6 @@ export interface DetectOptions {
    * gitignore syntax and is anchored at the scan root. Patterns are
    * applied *after* the loaded rules so they override negations.
    *
-   * Port of upstream `--exclude` flag (PR #947, commit 9e6192a).
    */
   extraExcludes?: string[] | null;
 }
@@ -772,9 +768,8 @@ export function detect(root: string, options?: DetectOptions): DetectionResult {
   const paths = resolveGraphifyPaths({ root: rootResolved });
   const ignorePatterns = loadGraphifyignore(rootResolved);
   // CLI --exclude patterns are anchored at the scan root and appended last
-  // so they win over any .graphifyignore / .gitignore rules (port of
-  // upstream PR #947 / commit 9e6192a). Empty/whitespace-only entries are
-  // dropped via parseGraphifyignoreLine().
+  // so they win over any .graphifyignore / .gitignore rules. Empty or whitespace-only
+  // entries are dropped via parseGraphifyignoreLine().
   if (options?.extraExcludes && options.extraExcludes.length > 0) {
     for (const raw of options.extraExcludes) {
       const parsed = parseGraphifyignoreLine(raw);
@@ -803,8 +798,7 @@ export function detect(root: string, options?: DetectOptions): DetectionResult {
     ];
 
   // Sort all_files lexicographically so downstream extraction order is
-  // deterministic regardless of filesystem b-tree / inode order (port of
-  // upstream safishamsi 8db19d6, #1090).
+  // deterministic regardless of filesystem iteration order.
   allFiles.sort();
 
   const seen = new Set<string>();
@@ -845,8 +839,7 @@ export function detect(root: string, options?: DetectOptions): DetectionResult {
     }
   }
 
-  // Sort per-FileType lists so each bucket is lexicographically stable
-  // (mirrors the Python per-ftype sort in 8db19d6).
+  // Sort each file-type list in lexicographic order.
   for (const list of Object.values(files)) {
     list.sort();
   }
@@ -959,7 +952,7 @@ export function saveManifest(
   manifestPath: string = defaultManifestPath(),
   options?: SaveManifestOptions,
 ): void {
-  // Upstream 2d783e5 (#917): seed from the existing manifest so incremental
+  // Seed from the existing manifest so incremental
   // callers passing only a subset of files don't silently erase entries for
   // untouched files. Prune entries whose file no longer exists on disk —
   // those are genuine deletions detectIncremental() should treat as gone.

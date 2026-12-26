@@ -4,7 +4,7 @@ import Graph from "graphology";
 import { buildFromJson } from "../src/build.js";
 
 /** A no-op rebuild preserves every assertion and reproduces identical bytes. */
-describe("buildFromJson — edge order determinism (F-0819-P2 / #1010)", () => {
+describe("buildFromJson — edge order determinism", () => {
   function extraction(edges: Array<{ source: string; target: string; relation: string }>) {
     return {
       nodes: [

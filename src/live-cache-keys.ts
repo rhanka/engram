@@ -166,8 +166,7 @@ export function assertValidLiveStore(store: unknown, field = "live.cacheStore"):
 }
 
 // ---------------------------------------------------------------------------
-// source_file relativization helpers (port of upstream 25df580, F-0831-P2d,
-// moved verbatim with the envelope protocol).
+// source_file relativization helpers
 //
 // Caches are content-addressed (SHA256 of file contents + relative path) so
 // the cache *key* is already portable. These helpers make the source_file

@@ -14,11 +14,6 @@
  *      (`zlib.inflateRawSync({ maxOutputLength })`), so a member that
  *      under-declares its size in the central directory cannot expand past the
  *      cap undetected.
- *
- * Port of upstream safishamsi/graphify commits c50ffc2 + 763b673 (Python
- * `_file_within_size_cap` / `_zip_within_caps` in graphify/detect.py). The
- * Python uses zipfile's chunked streaming read; Node's zlib gives the same
- * hard ceiling via `maxOutputLength`.
  */
 import { statSync, readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";

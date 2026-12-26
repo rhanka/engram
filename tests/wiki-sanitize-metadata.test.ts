@@ -1,21 +1,4 @@
-/**
- * Regression tests for F-0816-P4 / S4.5.
- *
- * Extends the `sanitizeMetadata` helper introduced by F-0816-P3
- * (`src/security.ts`, commit `2974b1c`) to the wiki export site.
- *
- * Scope (per P3 deviation note 2): only the free-form metadata fields
- * embedded in wiki output are sanitised — at the moment, the LLM-generated
- * `description` text and the `evidence_refs` list carried by wiki
- * description sidecars. Canonical fields (`label`, `source_file`,
- * `relation`, `confidence`) are NOT double-sanitised — they already went
- * through `sanitizeLabel` at extract/export boundaries.
- *
- * Concretely: control characters are stripped and HTML-special characters
- * are escaped in the rendered description text and evidence ref code
- * spans, so a malicious doc text propagated through an LLM-extracted
- * description cannot inject markup into the wiki article.
- */
+/** Wiki exports sanitize free-form descriptions and evidence references. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -67,7 +50,7 @@ function buildDescriptions(
   };
 }
 
-describe("toWiki sanitizes free-form description metadata (F-0816-P4 / S4.5)", () => {
+describe("toWiki sanitizes free-form description metadata", () => {
   let tmpDir: string;
 
   beforeEach(() => {

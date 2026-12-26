@@ -1,4 +1,4 @@
-// Upstream e2ef4ef (#1638) — an unresolved bare npm import must not alias onto
+// An unresolved bare npm import must not alias onto
 // an unrelated same-named local file, producing a confident cross-language
 // phantom edge.
 //
@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { extract } from "../src/extract.js";
 import { buildFromJson } from "../src/build.js";
 
-describe("phantom external import (upstream e2ef4ef #1638)", () => {
+describe("phantom external import", () => {
   let dir: string;
 
   beforeEach(() => {

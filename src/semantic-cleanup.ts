@@ -15,14 +15,6 @@
  * wiki render in the same call), the wiki filter still does its defensive
  * job downstream. The two layers are deliberately overlapping —
  * defence-in-depth.
- *
- * Upstream reference: safishamsi/graphify commit `b6127aa` introduces a
- * Python module named `semantic_cleanup.py`. Note: the upstream module is
- * actually an agent-JSON sanitiser (rationale-text filtering for skill
- * LLM responses) and does *not* implement file-deletion stale-node
- * pruning. The TS port adopts the *name* + *bilan row 11h* framing
- * ("delete-stale nodes after rebuild") and pairs naturally with P4 —
- * see SPEC_TRACK_F_0816_BILAN.md row 11h.
  */
 import { existsSync } from "node:fs";
 import { isAbsolute, resolve as pathResolve } from "node:path";

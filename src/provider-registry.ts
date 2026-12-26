@@ -17,8 +17,6 @@
  * provider is accepted. Non-http(s) schemes are rejected; plaintext http to a
  * non-loopback host warns but is allowed (legitimate on-prem LLM gateways).
  *
- * Port of `graphify.llm._load_custom_providers` (upstream a9d6be6) with the
- * base_url validation and project-local gating from upstream e3993e4.
  *
  * Track F-0831-P2a.
  */
@@ -166,9 +164,7 @@ export function loadCustomProviders(
 
   const providers: CustomProviderMap = {};
 
-  // Load local first (if opt-in), then global (global wins on name collision,
-  // matching upstream behaviour where the last writer of providers[name] wins,
-  // and global is processed after local).
+  // Load local entries first if enabled, so global entries win on name collisions.
   const paths = allowLocal ? [localPath, globalPath] : [globalPath];
 
   for (const filePath of paths) {
@@ -177,7 +173,7 @@ export function loadCustomProviders(
     try {
       data = JSON.parse(readFileSync(filePath, "utf-8"));
     } catch {
-      // Malformed JSON — skip silently (upstream parity).
+      // Skip malformed JSON silently.
       continue;
     }
     if (typeof data !== "object" || data === null || Array.isArray(data)) continue;

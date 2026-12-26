@@ -234,7 +234,7 @@ export async function buildProject(
     graph: G,
   });
 
-  // Upstream 6939494 (#834): snapshot existing artifacts before overwrite if
+  // Snapshot existing artifacts before overwrite if
   // the previous graph cost real LLM tokens or has been human-curated.
   backupIfProtected(paths.stateDir);
 

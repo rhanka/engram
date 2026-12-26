@@ -7,11 +7,7 @@
  * exports them to Markdown sidecars via the Drive v3 REST API so the rest of
  * the Graphify pipeline can extract their actual contents.
  *
- * Mirrors the user-facing contract of upstream Python Graphify (commit
- * f704972, PR #752: `.gdoc/.gsheet/.gslides` shortcut export). Diverges in
- * implementation: upstream shells out to the Go `gws` CLI; this port uses
- * the Drive REST API directly via `fetch` (inspired by entropiq's
- * `google-drive-client.ts`) so there is no external runtime dependency.
+ * Uses the Drive REST API directly via `fetch`, with no external runtime dependency.
  *
  * Auth: a Google OAuth access token is read from `GOOGLE_OAUTH_ACCESS_TOKEN`.
  * If a long-lived refresh token is configured instead (`GOOGLE_OAUTH_REFRESH_TOKEN`

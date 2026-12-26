@@ -33,7 +33,7 @@ import {
 } from "./graph-memory-projection.js";
 
 // ---------------------------------------------------------------------------
-// backupIfProtected — upstream 6939494 (#834)
+// Back up protected output before replacing it.
 // Snapshot artifacts to a dated subfolder before overwrite when graph cost
 // real LLM tokens or has been human-curated.
 // ---------------------------------------------------------------------------
@@ -94,7 +94,7 @@ export function backupIfProtected(outDir: string): string | null {
   const today = todayIso();
   const backupDir = join(out, today);
 
-  // One backup folder per day (port of upstream 3efae38). If today's backup
+  // One backup folder per day. If today's backup
   // already holds byte-identical graph.json content, skip the re-copy; if the
   // graph changed since that backup, overwrite it in place so the dated folder
   // always holds the latest pre-overwrite state instead of accumulating `_N`.
@@ -958,7 +958,7 @@ export function toCanvas(
   // Skip dangling community members with no backing node / filename, so box
   // sizing matches the cards actually laid out and the label/filename deref
   // below never touches a missing node (graphology getNodeAttribute throws on
-  // unknown ids). Port of upstream 2ba07e8 (#1236 follow-up).
+  // unknown ids).
   const presentMembers = (cid: number): string[] =>
     (communityMap.get(cid) ?? []).filter((m) => G.hasNode(m) && filenameMap.has(m));
 
@@ -1023,7 +1023,7 @@ export function toCanvas(
   // Generate group and node canvas entries
   for (let idx = 0; idx < sortedCids.length; idx++) {
     const cid = sortedCids[idx]!;
-    // Same dangling-member guard as the sizing loop (#1236 follow-up): a
+    // Same dangling-member guard as the sizing loop: a
     // community id absent from G / filenameMap would throw in the sort below.
     const members = presentMembers(cid);
     const communityName = communityLabels?.get(cid) ?? `Community ${cid}`;

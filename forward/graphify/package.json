@@ -1,8 +1,8 @@
 {
   "name": "@sentropic/graphify",
   "version": "0.19.2",
-  "description": "Deprecated — graphify has become Engram (@sentropic/engram). Forwarding shim that re-exports and re-runs @sentropic/engram.",
-  "license": "MIT",
+  "description": "Deprecated compatibility package that forwards API and CLI calls to @sentropic/engram.",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rhanka/engram.git"
@@ -23,6 +23,8 @@
     "graphify": "bin.js"
   },
   "files": [
+    "LICENSE",
+    "NOTICE",
     "index.js",
     "index.mjs",
     "index.d.ts",

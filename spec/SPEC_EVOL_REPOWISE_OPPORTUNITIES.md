@@ -1,7 +1,7 @@
 # SPEC EVOL — Repowise Opportunities (full opportunity study)
 
 **Status: DRAFT — decision-ready, analysis-only (no port in this lot).**
-Upstream-intake wave, 2026-07-06 follow-up. Companions: `UPSTREAM_GAP.md > Repowise Reference Intake (2026-07-06)` (the 31-row adoption table) and `spec/SPEC_EVOL_CURATED_RESPONSES.md` (the curated-responses deep-dive, which this study references and does **not** duplicate).
+Design study, 2026-07-06. See also SPEC_EVOL_CURATED_RESPONSES.md.
 
 Reference upstream: `repowise-dev/repowise` at `6680c2822a64ee2c0bc53c196fe7a321df9aaf8a` (v0.27.0+1), cloned at `.graphify/scratch/clones/repowise`. All repowise paths below are relative to the clone; all graphify paths are relative to this repo root. Every claim below was re-verified against the actual files on 2026-07-06 (this pass), not carried over from the intake table.
 
@@ -15,7 +15,7 @@ The 2026-07-06 intake produced a 31-row bucketed table (4 adopt / 8 must-audit /
 
 - **Adoption targets** are drawn from: `graphify core` (this repo), `sentropic mesh/gateway` (`@sentropic/llm-mesh`, consumed via `src/llm-mesh-bridge.ts`), `process-std-am` (ontology/hierarchy peer, WP4 G2 signed contract), `nc-fullstack` (offline retrieval client of published packs), `radar` (radar-immo, the consumer that drove the native DB backends #139).
 - **Cost scale**: S (≤ a few days, one seam), M (a lot, several seams or one new artifact class), L (its own program/spec).
-- **Phases**: Phase 1 = next implementation lot, S-sized, no product-surface controversy. Phase 2 = after the open decisions in §15. Phase 3 = gated on a foundation (git-intelligence axis, WP4 G2 stabilization, python-upstream audit). Phase 4 = product-decision defers (each needs its own spec before any work).
+- **Phases**: Phase 1 = next implementation lot, S-sized, no product-surface controversy. Phase 2 = after the open decisions in §15. Phase 3 = gated on a foundation (git-intelligence axis, WP4 G2 stabilization). Phase 4 = product-decision defers (each needs its own spec before any work).
 - **Honesty rule**: where our side is thinner than the intake table implied, this study says so (see §10 skeletons, §12 unwired provider registry).
 
 ## 1. Curated responses — pointer (not duplicated)
@@ -26,7 +26,7 @@ The full mechanism analysis (wiki-page corpus, `answer_cache`, confidence gating
 
 **What repowise does.** Every MCP tool answer logs the raw exploration it replaced, as a *conservative undersell* computed only from fields already on the result dict (`packages/server/src/repowise/server/mcp_server/_savings/counterfactual.py`): `get_context` sums the exact `skeleton.full_tokens` of each file the agent would have Read (`:31-52`); `search_codebase` prices each distinct cited path at a deliberately-low flat floor of 400 tokens (`:28`, `:55-66`); `get_answer` counts a search + per-cited-file floor **only when the answer was actually served** — gated/low-confidence responses claim nothing because the agent still goes reading (`:85-101`); orientation/analysis tools get small fixed floors (`:79-82`). Tools that hold an exact artifact *declare* their counterfactual instead (`_savings/wrapper.py: declare_replaced`, per `counterfactual.py:8-11`). Crucially, **dead-ends are debited**: an error response records `raw=0 / distilled=delivered`, a negative row, because a credit-only ledger overstates net savings — repowise names a real incident ("the E11 sign-flip: +138.7k claimed while the session net-spent", `_savings/recorder.py:54-69`). Rows land as `mcp:<tool>` / `mcp:<tool>:dead_end` in a repo-local SQLite sidecar (`recorder.py:79`), read by `repowise saved` which prices saved tokens at the **agent's** input rate (`packages/cli/src/repowise/cli/commands/saved_cmd.py:1-29`).
 
-**Value for us.** This is the honest ROI story for the whole product: "graphify replaced N tokens of raw exploration this week" is the number that justifies the graph to a principal. Two upstreams now ship savings accounting (CRG's Token Savings panel, see the CRG recheck in `UPSTREAM_GAP.md`) — it is becoming table stakes. The undersell + dead-end-debit discipline is exactly our "no fabricated verification" posture applied to accounting.
+**Value for us.** This measures the value of the graph: "graphify replaced N tokens of raw exploration this week" is the number that justifies the graph to a principal. CodeReviewGraph offers a Token Savings panel. The undersell + dead-end-debit discipline is exactly our "no fabricated verification" posture applied to accounting.
 
 **Adoption target(s).** `graphify core` (MCP serve path + agent-stats surfaces). `radar` and every skill-consuming repo benefit as consumers; nothing mesh-side (savings are *agent-side input* tokens, provider-neutral by nature).
 
@@ -58,7 +58,7 @@ The full mechanism analysis (wiki-page corpus, `answer_cache`, confidence gating
 
 **What repowise does.** Computes strongly-connected components over the file import graph with networkx (`packages/core/src/repowise/core/ingestion/graph/_metrics.py:139`, `:377-410`), keeps only real cycles (`scc_size >= 2`, `:404`), persists `scc_id`/`scc_size` per node (`_serialize.py:36-77`; SQL model `graph_node_membership`, `persistence/models.py:282-312` — explicitly "additive … non-load-bearing"). Cycles then feed dashboards, conformance, and the break-cycle refactoring detector.
 
-**Value for us.** Cycle detection is the cheapest high-signal structural analytic we lack: it flags architecture erosion, powers review warnings ("this change grows a 7-file import cycle"), and is a prerequisite for any future refactoring/health axis (§13). The python upstream census also has an import-cycle row we deferred *because* we had no cycle report (`94392de`, `UPSTREAM_GAP.md` drift re-scan) — this closes that gap class.
+**Value for us.** Cycle detection is the cheapest high-signal structural analytic we lack: it flags architecture erosion, powers review warnings ("this change grows a 7-file import cycle"), and is a prerequisite for any future refactoring/health axis (§13).
 
 **Adoption target(s).** `graphify core`.
 
@@ -78,7 +78,7 @@ The full mechanism analysis (wiki-page corpus, `answer_cache`, confidence gating
 
 **Adoption target(s).** `graphify core` (CLI `query` `src/cli.ts:5484`, MCP `query_graph` `src/serve.ts:874`, and the offline retrieval core). `nc-fullstack` inherits it for free if the classifier lives in the shared retrieval core (`src/retrieval/query.ts` is pure TS, browser-loadable by design, `:1-12`).
 
-**Data joins & gaps.** `src/retrieval/query.ts` (BM25 seeds + RRF + PPR) and `src/search-index.ts` have no query classifier; MCP `toolQueryGraph` takes global top-3 seeds (`src/serve.ts:347-348`) with no per-term diversity — the python upstream fixed the same defect (`d56ee83`, drift re-scan) and `queryTerms` still keeps "what"/"how" filler (`src/search.ts:26-49`, drift row `6e97088`). Joins: (a) a shape classifier (identifier regex / path heuristic / embedded-identifier extraction) in front of seed selection; (b) an exact-label lane (we already have label lookup in `get_node`, `src/serve.ts:935`) for identifier-shaped queries; (c) a `hint` field in MCP responses for grep-shaped queries. Note the overlap: two of the needed pieces are *already* queued as python-upstream parity rows (per-term BFS seeds, stopwords) — route them into one lot so the classifier lands on fixed foundations.
+**Data joins & gaps.** `src/retrieval/query.ts` (BM25 seeds + RRF + PPR) and `src/search-index.ts` have no query classifier; MCP `toolQueryGraph` takes global top-3 seeds (`src/serve.ts:347-348`) with no per-term diversity. Joins: (a) a shape classifier (identifier regex / path heuristic / embedded-identifier extraction) in front of seed selection; (b) an exact-label lane (we already have label lookup in `get_node`, `src/serve.ts:935`) for identifier-shaped queries; (c) a `hint` field in MCP responses for grep-shaped queries.
 
 **Cost: S/M.** S for classifier + hint; M if the exact-label lane needs index changes.
 
@@ -174,13 +174,13 @@ The full mechanism analysis (wiki-page corpus, `answer_cache`, confidence gating
 
 **Adoption target(s).** `graphify core` (extractor + review lane). `radar` benefits as a consumer (its stack review), not as an owner.
 
-**Data joins & gaps.** Verified: `src/extract.ts` has **no manifest parsing at all** (no package.json/pyproject/Cargo.toml handling), and unresolved bare npm imports currently *collide into phantom module nodes* (`_makeId(moduleName)` fallback, `src/extract.ts:459-461` — confirmed TS-exposed in the drift re-scan, row `e2ef4ef`). Meanwhile the python upstream has its own package-manifest rows sitting **unported** in the 0.8.49 window (`dbce453`, `UPSTREAM_GAP.md`). So there are two upstream designs for the same gap; the audit must pick one shape before any code. Joins: (a) manifest collectors per ecosystem; (b) an `ExternalDependency` node type in the ontology-profile sense (these ARE semantic entities, unlike §9's presentation overlays — they belong in the graph, not a sidecar); (c) an io-kind seed table of our own; (d) rewire the phantom-import fallback to resolve into these nodes (fixing the `e2ef4ef` collision at the root).
+**Data joins & gaps.** Verified: `src/extract.ts` has **no manifest parsing at all** (no package.json/pyproject/Cargo.toml handling), and unresolved bare npm imports currently *collide into phantom module nodes* (`_makeId(moduleName)` fallback, `src/extract.ts:459-461`). Joins: (a) manifest collectors per ecosystem; (b) an `ExternalDependency` node type in the ontology-profile sense (these ARE semantic entities, unlike §9's presentation overlays — they belong in the graph, not a sidecar); (c) an io-kind seed table of our own; (d) rewire the phantom-import fallback to resolve into these nodes.
 
 **Cost: M.**
 
 **AGPL boundary.** The entity shape and the io-kind taxonomy (`db/network/filesystem/subprocess/lock`) are adopted as design; the seed table must be **rebuilt by us** from ecosystem knowledge — do not copy their curated name lists (they are expression; also our language mix differs).
 
-**Phased reco.** Phase 3, audit-first (§15.D8): reconcile with the python-upstream manifest rows in one design, and fold the phantom-import fix in.
+**Phased reco.** Phase 3, audit-first (§15.D8): include the phantom-import fix in the dependency design.
 
 ## 12. Provider union — mesh-side
 
@@ -287,7 +287,7 @@ Phase-1 shape: three S-sized, decision-light lots (#1-#3) that are each independ
 *Reco:* (a) short-term — it is the no-key-friendly, already-reviewed path and instantly covers the deepseek/openrouter-style "just a base_url + key" demand without touching the frozen union; revisit toward (b) once the mesh bridge carries live traffic.
 
 **D8 — External-systems: single design across two upstream references.**
-*Subject:* §11 — the python upstream's unported package-manifest rows (0.8.49 window) and repowise's `ExternalSystem`+`io_kind` describe the same missing subsystem; building either verbatim forecloses the other.
-*Options:* (a) audit both, write one graphify-native design (dependency nodes + io-kind attr + phantom-import fix folded in); (b) port the python-upstream rows first, retrofit io_kind later; (c) defer entirely.
+*Subject:* §11 — package manifests, dependency nodes and phantom imports.
+*Options:* (a) design dependency nodes with an io-kind attribute and fix phantom imports together; (b) defer the dependency model.
 *Reversibility:* medium (node-type additions live in published graphs).
 *Reco:* (a) — one audit lot, one design; the phantom-import collision (`src/extract.ts:459-461`) gives it a bug-fix anchor that justifies the lot even if the full entity model waits.

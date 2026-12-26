@@ -21,7 +21,7 @@ describe("assertGraphJsonSize", () => {
     expect(() => assertGraphJsonSize(1024, "write")).not.toThrow();
   });
 
-  it("rejects sizes above the cap with the upstream-style message (read)", () => {
+  it("rejects sizes above the cap with the read-mode message", () => {
     const oversize = GRAPH_JSON_MAX_BYTES + 1;
     expect(() => assertGraphJsonSize(oversize, "read")).toThrow(/exceeds.*byte cap/);
     expect(() => assertGraphJsonSize(oversize, "read")).toThrow(String(GRAPH_JSON_MAX_BYTES));

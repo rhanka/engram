@@ -1,7 +1,7 @@
 # SPEC EVOL — Curated Responses (repowise-inspired)
 
 **Status: DRAFT — decision-ready, analysis-only (no port in this lot).**
-Upstream-intake wave WP6, 2026-07-06. Companion intake: `UPSTREAM_GAP.md > Repowise reference intake (2026-07-06)`.
+WP6 design study, 2026-07-06.
 
 Reference upstream: `repowise-dev/repowise` at `6680c2822a64ee2c0bc53c196fe7a321df9aaf8a` (v0.27.0-1, 2026-07-05), cloned at `.graphify/scratch/clones/repowise`.
 

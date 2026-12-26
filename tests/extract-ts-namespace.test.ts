@@ -1,18 +1,11 @@
-/**
- * TypeScript namespace/module container nodes — port of upstream safishamsi
- * 869aaf7. `namespace Foo {}` parses as `internal_module`, `module Bar {}`
- * and ambient `declare module "pkg" {}` as `module`. None was in
- * class_types/function_types nor handled by an extra-walk, so the container
- * produced no node — members were still reached by the default recurse but
- * the namespace itself was invisible.
- */
+/** TypeScript namespace and module declarations emit container nodes. */
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extractJs } from "../src/extract.js";
 
-describe("TS namespace/module containers (upstream 869aaf7)", () => {
+describe("TS namespace/module containers", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-ts-namespace-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

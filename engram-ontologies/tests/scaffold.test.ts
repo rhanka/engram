@@ -64,14 +64,14 @@ function countLines(filePath: string): number {
 }
 
 describe("@sentropic/engram-ontologies scaffold (K2a)", () => {
-  it("declares package identity, unpublished 0.0.0 version, MIT license, and bounded core peer range", () => {
+  it("declares package identity, unpublished 0.0.0 version, Apache-2.0 license, and bounded core peer range", () => {
     const pkgPath = join(pkgRoot, "package.json");
     expect(existsSync(pkgPath)).toBe(true);
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as PackageJson;
 
     expect(pkg.name).toBe("@sentropic/engram-ontologies");
     expect(pkg.version).toBe("0.0.0");
-    expect(pkg.license).toBe("MIT");
+    expect(pkg.license).toBe("Apache-2.0");
     expect(pkg.type).toBe("module");
     expect(pkg.publishConfig).toEqual({ access: "public" });
     expect(pkg.peerDependencies?.["@sentropic/engram"]).toBe(">=0.37.0 <0.39.0");

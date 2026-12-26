@@ -1,25 +1,11 @@
-/**
- * Track F-0820-0827 M20 already-covered proof — Symbol node IDs for root-level
- * files do not embed the absolute parent directory name (upstream ad0c8c0, #1096).
- *
- * The Python bug was: after the c898dc6 remap, file nodes for root-level files
- * got the correct bare-stem ID (e.g. "setup"), but symbol nodes still used the
- * ABSOLUTE parent dir as a prefix (e.g. "/project/setup_run" → "projectroot_setup_run").
- *
- * In the TS fork, all extractors use `qualifiedFileStem(filePath, rootDir)` which
- * for root-level files returns just the bare stem (since `resolve(parentDir) ===
- * resolve(rootDir)`). Symbol IDs are thus `_makeId(stem, symbolName)` = "setup_run"
- * — correct and machine-independent by construction (no absolute path involved).
- *
- * This test proves already-covered status and serves as a non-regression guard.
- */
+/** Root-level symbol IDs exclude absolute checkout paths. */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extractWithDiagnostics } from "../src/extract.js";
 
-describe("F-0820-0827 M20 already-covered — root-level file symbol IDs are bare-stem-prefixed (ad0c8c0, #1096)", () => {
+describe("root-level file symbol IDs are bare-stem-prefixed", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "graphify-rootsym-"));

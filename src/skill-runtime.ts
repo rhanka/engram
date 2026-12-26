@@ -281,11 +281,7 @@ function ensureExtractionShape(value?: Partial<Extraction> | null): Extraction {
 /**
  * Load + validate + sanitize an untrusted semantic-fragment file.
  *
- * Ported from upstream `safishamsi/graphify` PR #825 (commit `b6127aa`) —
- * the upstream skill markdown templates inline `load_validated_semantic_fragment`
- * + `sanitize_semantic_fragment` around every chunk + cached + merge JSON read.
- * In the TS fork the skill markdown templates call into `skill-runtime.ts`
- * subcommands, so the validation lives here at the merge boundary.
+ * Skill subcommands validate at the merge boundary before accepting agent output.
  *
  * Behaviour:
  *   - File missing -> `{ extraction: empty, skipped: false, errors: [...] }`
@@ -1191,8 +1187,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("--profile-state <path>", "Optional profile-state.json used to derive a profile cache namespace")
     .action((opts) => {
       // Validate before caching — a malformed agent response should not be
-      // persisted into the per-file semantic cache (ported from upstream
-      // PR #825 semantic-fragment validation).
+      // persisted into the per-file semantic cache.
       const raw = readJson<Partial<Extraction>>(opts.input);
       assertValidSemanticFragment(raw, `save-semantic-cache --input ${resolve(opts.input)}`);
       const sanitized = sanitizeSemanticFragment(raw as unknown as SemanticFragment);
@@ -1215,7 +1210,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .action((opts) => {
       // Validate + sanitize each fragment independently. A malformed cached
       // or fresh fragment is skipped with a warning so a single bad chunk
-      // cannot crash the whole pipeline (ported from upstream PR #825).
+      // cannot crash the whole pipeline.
       const cachedLoad = loadAndSanitizeFragment(opts.cached, "cached");
       const freshLoad = loadAndSanitizeFragment(opts.new, "new");
       const cached = cachedLoad.extraction;
@@ -1257,7 +1252,6 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const ast = ensureExtractionShape(readJson<Partial<Extraction>>(opts.ast));
       // The AST side is produced by Tree-sitter and trusted as-is. The
       // semantic side is LLM-generated and must be validated + sanitized
-      // (ported from upstream PR #825).
       const semantic = loadAndSanitizeFragment(opts.semantic, "semantic").extraction;
 
       const mergedNodes: Extraction["nodes"] = [...ast.nodes];
@@ -1303,8 +1297,8 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const root = resolve(opts.root);
       const detection = readJson<DetectionResult>(opts.detect);
       const ast = ensureExtractionShape(readJson<Partial<Extraction>>(opts.ast));
-      // Validate + sanitize untrusted semantic fragments (port of upstream
-      // PR #825). Invalid chunks are dropped with a warning rather than
+      // Validate and sanitize untrusted semantic fragments. Invalid chunks
+      // are dropped with a warning rather than
       // crashing the whole finalize-build pipeline.
       const cached = opts.cached
         ? (loadAndSanitizeFragment(opts.cached, "cached").extraction as Partial<Extraction>)
@@ -1382,8 +1376,8 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const root = resolve(opts.root);
       const detection = readJson<DetectionResult>(opts.detect);
       const ast = ensureExtractionShape(readJson<Partial<Extraction>>(opts.ast));
-      // Validate + sanitize untrusted semantic fragments (port of upstream
-      // PR #825). Invalid chunks are dropped with a warning rather than
+      // Validate and sanitize untrusted semantic fragments. Invalid chunks
+      // are dropped with a warning rather than
       // crashing the whole finalize-update pipeline.
       const cached = opts.cached
         ? (loadAndSanitizeFragment(opts.cached, "cached").extraction as Partial<Extraction>)
@@ -1767,13 +1761,10 @@ export async function main(argv: string[] = process.argv): Promise<void> {
         { input: 0, output: 0 },
         { labelsPath },
       );
-      // Track F F-0816-P2 row 15 (port safishamsi 076e6b7 / #934):
       // cluster-only crashed when the output directory had been archived
       // and only --graph pointed at a surviving backup. Recreate the
       // parent directories of every output artifact before any write so
       // the command stays idempotent across archive/restore workflows.
-      // (Upstream applies the same `mkdir(parents=True, exist_ok=True)`
-      // contract.)
       for (const target of [
         resolve(opts.graphOut),
         resolve(opts.reportOut),

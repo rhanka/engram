@@ -571,7 +571,7 @@ describe("MCP stdio server", () => {
     }
   });
 
-  it("lists upstream-compatible graph resources", async () => {
+  it("lists graph resources", async () => {
     const dir = makeTempDir();
     const graphPath = writeFixtureGraph(dir);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -604,7 +604,7 @@ describe("MCP stdio server", () => {
     }
   });
 
-  it("reads upstream-compatible graph resources", async () => {
+  it("reads graph resources", async () => {
     const dir = makeTempDir();
     const graphPath = writeFixtureGraph(dir);
     writeFileSync(join(dir, "GRAPH_REPORT.md"), "# Fixture Graph Report\n\n## Summary\n", "utf-8");

@@ -1,14 +1,6 @@
 /**
- * Already-covered proof for M15 (upstream cca13aa, #1087):
- * Anchored gitignore patterns (`/inbox/`) must NOT match the same directory
- * name deeper in the tree (`src/inbox/`).  Python's `_is_ignored` was checking
- * individual path components even for anchored patterns; TS already has an
- * `!anchored` guard on the component-level `matchGlob` call, so the bug never
- * existed in the TS port.  These tests lock in that invariant.
- *
- * Also covers: M6c already-covered proof — the memory-dir gitignore leak
- * (upstream 9f73400, detect.py line 935) was already absent in TS because
- * `isIgnored` is guarded by `!inMemory` at `src/detect.ts:750-751`.
+ * Anchored gitignore patterns (e.g. `/inbox/`) apply only at the root.
+ * Gitignore rules are bypassed when scanning the memory directory.
  */
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";

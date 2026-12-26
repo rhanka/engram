@@ -4,13 +4,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extract } from "../src/extract.js";
 
-// Port of upstream safishamsi 1494874 — track JS/TS barrel re-exports as
-// explicit graph edges. This file pins both S-1 (detection of the
-// `export_statement` with a `from` clause and tagging of the file-level
-// `imports_from` edge with `context: "re-export"`) and S-2 (symbol-level
-// `re_exports` edges). The combined file lets the suite remain green at
-// every checkpoint while the S-2 implementation lands.
-describe("JS/TS barrel re-exports (port upstream safishamsi 1494874)", () => {
+// The extractor records file-level import and symbol-level re-export edges.
+describe("JS/TS barrel re-exports", () => {
   let dir: string;
 
   beforeEach(() => {

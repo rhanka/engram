@@ -7,9 +7,7 @@
  * (edge 1), the Node module resolver (edge 2), the shebang interpreter
  * (edge 3), the label sanitizer (edge 5) and the file-cache filesystem branch
  * of the root product (edge 6). No importer of this module changes.
- *
- * TypeScript port of graphify/extract.py — uses web-tree-sitter (WASM) instead
- * of Python's native tree-sitter bindings.
+ * Uses the WASM build of web-tree-sitter.
  */
 import { createRequire } from "node:module";
 import * as TreeSitter from "web-tree-sitter";

@@ -53,7 +53,7 @@ async function withProcessPlatform<T>(value: string, callback: () => Promise<T>)
   }
 }
 
-describe("upstream v4 assistant platform installs", () => {
+describe("assistant platform installs", () => {
   it("installs Google Antigravity rules, workflow, and global skill", async () => {
     const { home, project } = await runCliInTemp(["antigravity", "install"]);
 

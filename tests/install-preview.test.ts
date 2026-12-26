@@ -76,7 +76,7 @@ describe("install mutation previews", () => {
     }
   });
 
-  it("lists upstream v4 platform project files", () => {
+  it("lists platform project files", () => {
     expect(platformInstallPreview("/repo", "antigravity").writes).toEqual([
       resolve("/repo/.agents/rules/engram.md"),
       resolve("/repo/.agents/workflows/engram.md"),
@@ -93,7 +93,7 @@ describe("install mutation previews", () => {
     ]);
   });
 
-  it("lists global skill files for upstream v4 assistant platforms", () => {
+  it("lists global skill files for assistant platforms", () => {
     for (const platformName of ["hermes", "antigravity", "vscode-copilot-chat", "kimi"]) {
       const preview = globalSkillInstallPreview(platformName);
       expect(preview.writes.some((path) => path.endsWith("skills/engram/SKILL.md"))).toBe(true);

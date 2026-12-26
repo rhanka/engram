@@ -1,12 +1,4 @@
-/**
- * Kotlin delegation_specifiers → inherits/implements edges, including
- * interface delegation (`class Foo : Bar by baz`) — port of upstream
- * safishamsi kotlin delegation handling + 9b04022 (explicit_delegation).
- *
- * tree-sitter-kotlin ships no prebuilt WASM in this repo, so the integration
- * tests soft-skip locally and assert in CI (same pattern as
- * tests/extract-swift-extensions.test.ts / the Lot-1a PowerShell/ObjC ports).
- */
+/** Kotlin delegation emits inheritance and implementation edges. */
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -46,7 +38,7 @@ function edgeLabels(result: ExtractionResult, relation: string): Array<[string, 
     .map((e) => [labelById.get(e.source) ?? e.source, labelById.get(e.target) ?? e.target]);
 }
 
-describe("Kotlin delegation specifiers (upstream 9b04022 + base handling)", () => {
+describe("Kotlin delegation specifiers", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-kotlin-delegation-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
@@ -68,7 +60,7 @@ describe("Kotlin delegation specifiers (upstream 9b04022 + base handling)", () =
     expect(edgeLabels(result, "implements")).toContainEqual(["DataProcessor", "Loggable"]);
   });
 
-  it("emits implements for interface delegation (`by`) — upstream 9b04022", async () => {
+  it("emits implements for interface delegation (`by`)", async () => {
     const file = join(dir, "logging.kt");
     writeFileSync(file, [
       "class LoggingList<T>(inner: MutableList<T>) : MutableList<T> by inner",
