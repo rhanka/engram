@@ -26,14 +26,20 @@ The checker validates the [closed proposal schema](../schemas/proposal.schema.js
    (set -C && node -e 'console.log(JSON.stringify({[process.argv[1]]: process.argv[2]}, null, 2))' "$reviewer_id" "$public_key" > "$trust")
    ```
 
-2. Set the current head and list the proposal files in dependency order. Run without attestations to preview the base, digest, operations, and any refusal. After reviewing the proposals and confirming each attestation in the summary, rerun with all three flags and a new output path. The signature grants no rights over sources.
+2. Set the current head and list the proposal files in dependency order. Run without attestations to preview the base, candidate digest, operations, and any refusal.
 
    ```sh
    head=heads/fragrance/proposals/head.json
    set -- proposals/FR-P-9000.proposal.yaml
    engram fragrance-proposal-sign --head "$head" --reviewer-id "$reviewer_id" --key "$key" --out approvals.json --trusted-reviewers "$trust" "$@"
+   ```
+
+   Review the proposals and confirm each attestation. Copy the `Candidate digest` from that dry run into `candidate` and sign with all three attestation flags. Signing requires the digest to match the candidate rebuilt from the current inputs. If it differs, run a new dry run and review the candidate again. The signature grants no rights over sources.
+
+   ```sh
+   candidate='REPLACE_WITH_REVIEWED_CANDIDATE_DIGEST'
    engram fragrance-proposal-sign --head "$head" --reviewer-id "$reviewer_id" --key "$key" --out approvals.json --trusted-reviewers "$trust" \
-     --attest-clean-room --attest-public-evidence --attest-privacy "$@"
+     --expect-candidate "$candidate" --attest-clean-room --attest-public-evidence --attest-privacy "$@"
    ```
 
 3. Admit with the same trust list and proposal order. If signing without `--trusted-reviewers`, use the single-reviewer list from step 1 for admission.

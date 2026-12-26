@@ -1,6 +1,6 @@
 import type { Command } from "commander";
 
-import { reviewerAttestations, type FragranceSignOptions } from "./proposal-sign.js";
+import { reviewerAttestations, type FragranceSignOptions } from "./proposal-sign-options.js";
 
 type CommandOptions = { head: string; trustedReviewers: string };
 
@@ -12,7 +12,8 @@ export function registerFragranceAdmissionCommands(program: Command, profilesRoo
     .requiredOption("--reviewer-id <id>", "reviewer ID bound to the signature")
     .requiredOption("--key <path>", "Ed25519 PKCS8 PEM private key outside the repository")
     .requiredOption("--out <path>", "new JSON file for signed approvals")
-    .option("--trusted-reviewers <path>", "reviewer trust list (defaults to the signing reviewer alone)");
+    .option("--trusted-reviewers <path>", "reviewer trust list (defaults to the signing reviewer alone)")
+    .option("--expect-candidate <digest>", "candidate digest from the reviewed dry run (required to sign)");
   for (const [, flag, meaning] of reviewerAttestations) sign.option(flag, meaning);
   sign.action(async (proposalPaths: string[], options: FragranceSignOptions) => {
     try {

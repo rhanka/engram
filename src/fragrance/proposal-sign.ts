@@ -7,20 +7,7 @@ import { parseReviewerTrust, readReviewerTrust } from "./proposal-admission-deci
 import { approvalSchema, DECISION_FORMAT, type Approval } from "./proposal-admission-schema.js";
 import { prepareFragranceBatch, readBatchProposal, readFragranceAdmissionHead } from "./proposal-admission.js";
 import { readFragranceReviewerKey } from "./proposal-reviewer-key.js";
-
-export const reviewerAttestations = [
-  ["attestCleanRoom", "--attest-clean-room", "The proposed material was independently authored without copying source expression."],
-  ["attestPublicEvidence", "--attest-public-evidence", "Any evidence relied on is publicly accessible and supports the proposal."],
-  ["attestPrivacy", "--attest-privacy", "The batch has been reviewed for privacy and discloses no private or personal information."],
-] as const;
-
-export type FragranceSignOptions = {
-  head: string;
-  key: string;
-  out: string;
-  reviewerId: string;
-  trustedReviewers?: string;
-} & Partial<Record<(typeof reviewerAttestations)[number][0], boolean>>;
+import { reviewerAttestations, type FragranceSignOptions } from "./proposal-sign-options.js";
 
 function inspectProposal(path: string) {
   try {
@@ -105,6 +92,12 @@ export function signFragranceBatch(
   if (missing.length) {
     print(`Dry run. No approvals written. Missing ${missing.map(([, flag]) => flag).join(", ")}.`);
     return true;
+  }
+  if (options.expectCandidate === undefined) {
+    throw new Error("signing requires --expect-candidate with the digest from the reviewed dry run");
+  }
+  if (options.expectCandidate !== prepared.candidateDigest) {
+    throw new Error("candidate digest does not match --expect-candidate. Run a new dry run and review the candidate again");
   }
   privateKey ??= readFragranceReviewerKey(options.key);
   const trustedKey = prepared.trust.keys.get(options.reviewerId);
