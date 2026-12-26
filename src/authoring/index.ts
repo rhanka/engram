@@ -71,7 +71,7 @@ export type {
   NormalizedProjectConfig,
 } from "../types.js";
 export { archimateMatrixAllows, getArchimateAuthority } from "./archimate-authority.js";
-export { verifyMessage } from "../signed-record.js";
+export { signMessage, verifyMessage } from "../signed-record.js";
 export { syncVisibleReceipt, writeDurable } from "../storage/corpus-head-write.js";
 export { findImmutableRecord } from "../storage/immutable-record.js";
 export { withCorpusHeadFence } from "../storage/publication-fence.js";

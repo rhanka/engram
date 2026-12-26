@@ -50,7 +50,7 @@ export function resolveAdmissionBase(snapshot: Snapshot, baseRevision: string, p
 }
 
 export function buildFragranceCandidate(
-  options: FragranceBatchOptions,
+  profilesRoot: string | undefined,
   snapshot: Snapshot,
   batch: readonly { proposal: FragranceProposal }[],
   proposals: ProposalPin[],
@@ -60,7 +60,7 @@ export function buildFragranceCandidate(
   if (batch.some(({ proposal }) => proposal.baseRevision !== baseRevision)) {
     throw new Error("stale base: proposal baseRevision differs from the current head");
   }
-  const { profile, terms, policyDigest } = resolveAdmissionBase(snapshot, baseRevision, options.profilesRoot);
+  const { profile, terms, policyDigest } = resolveAdmissionBase(snapshot, baseRevision, profilesRoot);
   const scope = batchScope(batch);
   const localReleases = new Set<string>();
   for (const { proposal } of batch) {
