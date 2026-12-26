@@ -2496,14 +2496,31 @@ export async function main(): Promise<void> {
     .description("Check a directory of fragrance@0.1.0 proposals")
     .argument("<directory>", "directory containing *.proposal.yaml files")
     .option("--base-revision <sha256>", "expected combined snapshot digest")
-    .option("--base-snapshot <path>", "published vocabulary snapshot JSON")
+    .option("--base-snapshot <path>", "published base snapshot JSON")
     .action(async (directory: string, options: { baseRevision?: string; baseSnapshot?: string }) => {
       try {
         const { printFragranceProposalDirectory } = await import("./fragrance/proposal-batch.js");
+        const { readProposalSnapshot } = await import("./fragrance/proposal-snapshot.js");
         const profilesRoot = fileURLToPath(new URL("../profiles/", import.meta.url));
-        const baseSnapshot = options.baseSnapshot === undefined ? undefined : readJson<unknown>(options.baseSnapshot);
+        const baseSnapshot = options.baseSnapshot === undefined ? undefined : readProposalSnapshot(options.baseSnapshot);
         const results = printFragranceProposalDirectory(directory, { baseRevision: options.baseRevision, baseSnapshot, profilesRoot });
         if (results.length === 0 || results.some(({ ok }) => !ok)) process.exitCode = 1;
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
+    });
+
+  program.command("fragrance-definition-digest")
+    .description("Print the digest of a published fragrance@0.1.0 definition")
+    .argument("<termId>", "published term ID")
+    .requiredOption("--base-snapshot <path>", "published base snapshot JSON")
+    .action(async (termId: string, options: { baseSnapshot: string }) => {
+      try {
+        const { getFragranceDefinitionDigest, readProposalSnapshot } = await import("./fragrance/proposal-snapshot.js");
+        const profilesRoot = fileURLToPath(new URL("../profiles/", import.meta.url));
+        const snapshot = readProposalSnapshot(options.baseSnapshot);
+        console.log(getFragranceDefinitionDigest(termId, snapshot, profilesRoot));
       } catch (error) {
         console.error(error instanceof Error ? error.message : String(error));
         process.exitCode = 1;
