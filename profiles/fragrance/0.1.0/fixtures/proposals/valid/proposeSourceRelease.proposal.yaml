@@ -1,7 +1,7 @@
 proposalVersion: 0.1.0
 proposalId: FR-P-9006
 targetProfileVersion: fragrance@0.1.0
-baseRevision: c77d0f04b38b9fa59c48f9074f765fa1ea4ba5e1427ce4025d3a5728f64d0489
+baseRevision: 93b1b1699d26fcd5066b8a871d6fdf244628c83850895409dea93eff5953c849
 changes:
   - op: proposeSourceRelease
     externalFacts: []
@@ -34,6 +34,6 @@ changes:
         state: unresolved
       registrationMode: bibliographic
       metadataEvidence:
-        - targetPath: /edition
+        - targetPath: /draft/title
           url: https://catalogue.example.test/editions/one
           locator: Cover

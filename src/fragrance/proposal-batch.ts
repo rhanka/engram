@@ -1,23 +1,27 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { digestOfPreimage } from "../authoring/index.js";
 import { loadFragranceProposal } from "./proposal.js";
+import { proposalBatchCategories, proposalCheckNotes } from "./proposal-check-notes.js";
 import { checkProposalConstraints } from "./proposal-constraints.js";
-import { FRAGRANCE_PROPOSAL_TARGET, proposalDigestSchema, type FragranceProposal, type FragranceProposalChange } from "./proposal-schema.js";
+import { FRAGRANCE_PROPOSAL_TARGET, type FragranceProposal } from "./proposal-schema.js";
+import { resolveProposalSnapshot } from "./proposal-snapshot.js";
+import { checkTermReferences, declaration, type Vocabulary } from "./proposal-terms.js";
 import { resolveFragranceRelease } from "./release.js";
-import { FRAGRANCE_PARTITIONS } from "./semantics.js";
 
 export interface FragranceProposalFileCheck {
   readonly file: string;
   readonly ok: boolean;
   readonly reasons: readonly string[];
+  readonly notes?: readonly string[];
 }
 
 export interface FragranceProposalCheckOptions {
   readonly profilesRoot?: string;
-  /** Exact combined profile/corpus/policy revision, when available. */
+  /** Expected combined profile/corpus/policy revision, from a trusted input. */
   readonly baseRevision?: string;
+  /** Published vocabulary view supplied by the caller. Its canonical digest is the expected pin. */
+  readonly baseSnapshot?: unknown;
 }
 
 interface ProposalFile {
@@ -26,24 +30,9 @@ interface ProposalFile {
   proposal?: FragranceProposal;
 }
 
-type Partition = keyof typeof FRAGRANCE_PARTITIONS;
-type TermKind = "class" | "value" | "relation" | "valueSet" | "scale" | "attribute";
-interface Term {
-  kind: TermKind;
-  partition?: Partition;
-  definition?: string;
-  ordering?: "nominal" | "ordinal";
-}
-
-function declaration(change: FragranceProposalChange): Term | undefined {
-  switch (change.op) {
-    case "addConcept": return { ...change, kind: change.termKind };
-    case "addRelationType": return { ...change, kind: "relation" };
-    case "addValueSet": return { ...change, kind: "valueSet" };
-    case "addScale": return { ...change, kind: "scale" };
-    case "addAttributeType": return { ...change, kind: "attribute" };
-    default: return undefined;
-  }
+interface ChangeLocation {
+  file: ProposalFile;
+  index: number;
 }
 
 function append<K, V>(groups: Map<K, V[]>, key: K, value: V): void {
@@ -52,136 +41,92 @@ function append<K, V>(groups: Map<K, V[]>, key: K, value: V): void {
   else groups.set(key, [value]);
 }
 
-/** Checks regular *.proposal.yaml files in one directory, in filename order. */
-export function checkFragranceProposalDirectory(
-  directory: string,
-  options: FragranceProposalCheckOptions = {},
-): FragranceProposalFileCheck[] {
-  const base = resolveFragranceRelease(FRAGRANCE_PROPOSAL_TARGET, options);
-  if (!base.ok) throw new Error(`Cannot verify ${FRAGRANCE_PROPOSAL_TARGET}: ${base.detail}`);
-  if (options.baseRevision !== undefined && !proposalDigestSchema.safeParse(options.baseRevision).success) {
-    throw new Error("expected baseRevision to be a lowercase SHA-256 digest");
-  }
-
-  const terms = new Map<string, Term>();
-  for (const [partition, members] of Object.entries(FRAGRANCE_PARTITIONS)) {
-    for (const id of members) terms.set(id, { kind: "class", partition: partition as Partition });
-  }
-  for (const id of Object.keys(base.release.profile.relation_types)) terms.set(id, { kind: "relation" });
-
-  const files: ProposalFile[] = readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".proposal.yaml"))
-    .map((entry) => entry.name).sort().map((file) => {
-      const load = loadFragranceProposal(join(directory, file));
-      return load.ok ? { file, proposal: load.proposal, reasons: [] } : { file, reasons: [...load.reasons] };
-    });
-
+function checkUniqueness(files: ProposalFile[], revision: string, terms: Vocabulary): Set<string> {
   const proposals = new Map<string, ProposalFile[]>();
-  const definitions = new Map<string, { file: ProposalFile; index: number; term: Term }[]>();
+  const definitions = new Map<string, ChangeLocation[]>();
   for (const file of files) {
-    const proposal = file.proposal;
-    if (!proposal) continue;
-    append(proposals, proposal.proposalId, file);
-    if (options.baseRevision !== undefined && proposal.baseRevision !== options.baseRevision) {
+    if (!file.proposal) continue;
+    append(proposals, file.proposal.proposalId, file);
+    if (file.proposal.baseRevision !== revision) {
       file.reasons.push("baseRevision: does not match the expected snapshot digest");
       continue;
     }
-    for (const [index, change] of proposal.changes.entries()) {
-      const term = declaration(change);
-      if (term && "termId" in change) append(definitions, change.termId, { file, index, term });
+    for (const [index, change] of file.proposal.changes.entries()) {
+      if ("termId" in change && declaration(change)) append(definitions, change.termId, { file, index });
     }
   }
   for (const [id, entries] of proposals) {
     if (entries.length < 2) continue;
     for (const file of entries) file.reasons.push(`proposalId: duplicate ${id}`);
   }
+  const duplicates = new Set<string>();
   for (const [id, entries] of definitions) {
-    const inBase = terms.has(id);
-    if (!inBase && entries.length === 1) {
-      terms.set(id, entries[0]!.term);
-      continue;
-    }
+    if (entries.length > 1) duplicates.add(id);
     for (const { file, index } of entries) {
       const field = `changes[${index}].termId`;
-      if (inBase) file.reasons.push(`${field}: ${id} redefines a base term`);
-      if (entries.length > 1) file.reasons.push(`${field}: duplicate term declaration ${id}`);
+      if (terms.has(id)) file.reasons.push(`${field}: ${id} redefines a base term`);
+      if (duplicates.has(id)) file.reasons.push(`${field}: duplicate term declaration ${id}`);
     }
   }
+  return duplicates;
+}
 
-  const ranks = new Map<string, { reasons: string[]; index: number }[]>();
-  for (const { proposal, reasons } of files) {
-    if (!proposal) continue;
+/** Checks a directory against a published base, with dependency order inside each proposal. */
+export function checkFragranceProposalDirectory(
+  directory: string,
+  options: FragranceProposalCheckOptions = {},
+): FragranceProposalFileCheck[] {
+  const base = resolveFragranceRelease(FRAGRANCE_PROPOSAL_TARGET, options);
+  if (!base.ok) throw new Error(`Cannot verify ${FRAGRANCE_PROPOSAL_TARGET}: ${base.detail}`);
+  const { terms, revision } = resolveProposalSnapshot(base.release, options.baseRevision, options.baseSnapshot);
+  const files: ProposalFile[] = readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.name.endsWith(".proposal.yaml") && !entry.isDirectory())
+    .sort((a, b) => a.name < b.name ? -1 : a.name === b.name ? 0 : 1)
+    .map((entry) => {
+      const file = entry.name;
+      if (!entry.isFile()) return { file, reasons: ["must be a regular file (symbolic links are refused)"] };
+      const load = loadFragranceProposal(join(directory, file));
+      return load.ok ? { file, proposal: load.proposal, reasons: [] } : { file, reasons: [...load.reasons] };
+    });
+
+  const duplicates = checkUniqueness(files, revision, terms);
+  const ranks = new Map<string, ChangeLocation[]>();
+  const rankKey = (set: string, rank: number) => `ordinal rank ${rank} in ${set}`;
+  for (const term of terms.values()) {
+    if (term.kind === "value" && term.rank !== undefined) ranks.set(rankKey(term.valueSetId, term.rank), []);
+  }
+  const publishedRanks = new Set(ranks.keys());
+  for (const file of files) {
+    const { proposal, reasons } = file;
+    if (!proposal || proposal.baseRevision !== revision) continue;
     checkProposalConstraints(proposal, (path, reason) => reasons.push(`${path}: ${reason}`));
+    const earlier = new Map<string, NonNullable<ReturnType<typeof declaration>>>();
     for (const [index, change] of proposal.changes.entries()) {
-      const report = (field: string, reason: string) => reasons.push(`changes[${index}].${field}: ${reason}`);
-      const reference = (field: string, id: string, kind?: TermKind, partition?: Partition): Term | undefined => {
-        const term = terms.get(id);
-        if (!term) {
-          report(field, `${id} does not resolve to ${kind ? `a ${kind}` : "a term"}`);
-          return undefined;
-        }
-        if (kind && term.kind !== kind) {
-          report(field, `${id} is ${term.kind}, expected ${kind}`);
-          return undefined;
-        }
-        if (partition && term.partition && partition !== term.partition && partition !== "shared" && term.partition !== "shared") {
-          report(field, `${id} belongs to ${term.partition}, incompatible with ${partition}`);
-        }
-        return term;
-      };
-      switch (change.op) {
-        case "addConcept":
-          if (change.termKind === "value") {
-            const set = reference("valueSetId", change.valueSetId, "valueSet", change.partition);
-            if (!set) break;
-            if (set.ordering === "ordinal" && change.rank === undefined) report("rank", "required for ordinal values");
-            if (set.ordering === "nominal" && change.rank !== undefined) report("rank", "forbidden for nominal values");
-            if (set.ordering === "ordinal" && change.rank !== undefined) {
-              append(ranks, `ordinal rank ${change.rank} in ${change.valueSetId}`, { reasons, index });
-            }
-          }
-          break;
-        case "addRelationType":
-          for (const field of ["fromTypes", "toTypes"] as const) {
-            change[field].forEach((id, position) => reference(`${field}[${position}]`, id, "class"));
-          }
-          break;
-        case "addScale":
-          if (change.scaleSpec.kind === "categorical") {
-            reference("scaleSpec.valueSetId", change.scaleSpec.valueSetId, "valueSet", change.partition);
-          }
-          break;
-        case "addAttributeType":
-          change.ownerTypes.forEach((id, position) => reference(`ownerTypes[${position}]`, id, "class", change.partition));
-          reference("scaleId", change.scaleId, "scale", change.partition);
-          break;
-        case "amendDefinition": {
-          const term = reference("termId", change.termId);
-          if (!term) break;
-          if (term.definition === undefined) report("previousDefinitionDigest", "target has no published definition");
-          else if (digestOfPreimage(term.definition) !== change.previousDefinitionDigest) {
-            report("previousDefinitionDigest", "does not match the canonical digest of the current definition");
-          }
-          break;
-        }
-        case "deprecateTerm":
-          reference("termId", change.termId);
-          change.replacementTermIds.forEach((id, position) => reference(`replacementTermIds[${position}]`, id));
-          break;
-        case "proposePublicFact":
-        case "proposeSupplementaryFact":
-          if (change.subject.kind === "new") reference("subject.typeId", change.subject.typeId, "class");
-          if (change.predicate.kind === "relation") reference("predicate.typeId", change.predicate.typeId, "relation");
-          break;
+      const before = reasons.length;
+      checkTermReferences(change, terms, earlier, base.release.profile, (field, reason) => {
+        reasons.push(`changes[${index}].${field}: ${reason}`);
+      });
+      const term = declaration(change);
+      if (reasons.length !== before || !term || !("termId" in change) || terms.has(change.termId) || duplicates.has(change.termId)) continue;
+      earlier.set(change.termId, term);
+      if (term.kind === "value" && term.rank !== undefined) {
+        append(ranks, rankKey(term.valueSetId, term.rank), { file, index });
       }
     }
   }
   for (const [rank, members] of ranks) {
-    if (members.length < 2) continue;
-    for (const { reasons, index } of members) reasons.push(`changes[${index}].rank: duplicate ${rank}`);
+    if (members.length < 2 && !publishedRanks.has(rank)) continue;
+    for (const { file, index } of members) file.reasons.push(`changes[${index}].rank: duplicate ${rank}`);
   }
 
-  return files.map(({ file, reasons }) => ({ file, ok: reasons.length === 0, reasons }));
+  const categories = new Set(files.flatMap(({ proposal }) =>
+    proposal?.baseRevision === revision ? proposalBatchCategories(proposal) : [],
+  ));
+  return files.map(({ file, proposal, reasons }) => {
+    const notes = proposal ? proposalCheckNotes(proposal) : [];
+    if (proposal?.baseRevision === revision && categories.size > 1) notes.push("mixed operation categories or graphs require separate admission batches");
+    return { file, ok: reasons.length === 0, reasons, ...(notes.length && { notes }) };
+  });
 }
 
 /** Prints deterministic per-file results and returns them to the caller. */
@@ -191,9 +136,10 @@ export function printFragranceProposalDirectory(
   write: (line: string) => void = console.log,
 ): FragranceProposalFileCheck[] {
   const results = checkFragranceProposalDirectory(directory, options);
-  for (const { file, ok, reasons } of results) {
+  for (const { file, ok, reasons, notes } of results) {
     const detail = reasons.length ? `\t${reasons.join("; ")}` : "";
-    write(`${ok ? "PASS" : "FAIL"}\t${file}${detail}`.replace(/[\r\n]/g, " "));
+    const scope = notes?.length ? `\tCheck scope: ${notes.join(", ")}` : "";
+    write(`${ok ? "PASS" : "FAIL"}\t${file}${detail}${scope}`.replace(/[\r\n]/g, " "));
   }
   write(`${results.filter(({ ok }) => ok).length}/${results.length} passed`);
   return results;

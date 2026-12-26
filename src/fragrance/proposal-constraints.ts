@@ -45,10 +45,19 @@ function checkInference(assertion: Extract<FragranceProposalChange, { op: "propo
 
 function checkRegistration(
   change: Extract<FragranceProposalChange, { op: "proposeSourceRelease" | "amendSourceRelease" }>,
+  earlierReleases: Set<string>,
   report: Report,
 ): void {
   const { draft } = change;
+  checkSet(draft.requestedUses, "draft.requestedUses", report);
+  const coverageKeys = draft.coverage.map((entry, index) => {
+    const path = `draft.coverage[${index}]`;
+    for (const field of ["records", "fields", "operations"] as const) checkSet(entry[field], `${path}.${field}`, report);
+    return JSON.stringify([entry.records, entry.fields, entry.operations].map((values) => [...values].sort()));
+  });
+  checkSet(coverageKeys, "draft.coverage", report);
   if (draft.registrationMode === "requested_import") {
+    if (draft.requestedUses.length === 0) report("draft.requestedUses", "requested import requires a requested use");
     if (draft.coverage.length === 0) report("draft.coverage", "requested import requires coverage");
   } else {
     if (draft.coverage.length !== 0) report("draft.coverage", "registration mode requires empty coverage");
@@ -56,17 +65,28 @@ function checkRegistration(
       report("draft.requestedUses", "registration mode requires exactly bib-only");
     }
   }
-  const { metadataEvidence, ...metadata } = draft;
-  for (const [index, evidence] of metadataEvidence.entries()) {
-    if (!resolvesPointer(metadata, evidence.targetPath)) {
-      report(`draft.metadataEvidence[${index}].targetPath`, "does not resolve within the draft metadata");
-    }
+  const upstream = draft.upstreamSources.state === "resolved" ? draft.upstreamSources.refs : [];
+  upstream.forEach((ref, index) => {
+    if (ref.kind === "new" && !earlierReleases.has(ref.localKey)) report(`draft.upstreamSources.refs[${index}]`, "must reference an earlier local source release");
+  });
+  const previous = draft.previousReleaseId;
+  if (typeof previous === "object" && previous.kind === "new" && !earlierReleases.has(previous.localKey)) {
+    report("draft.previousReleaseId", "must reference an earlier local source release");
   }
+  if (draft.sourceReleaseId.kind === "new") earlierReleases.add(draft.sourceReleaseId.localKey);
+  for (const [index, evidence] of draft.metadataEvidence.entries()) {
+    if (!resolvesPointer(change, evidence.targetPath)) report(`draft.metadataEvidence[${index}].targetPath`, "does not resolve within the operation");
+  }
+}
+
+function checkSet(values: readonly string[], path: string, report: Report): void {
+  if (new Set(values).size !== values.length) report(path, "must contain unique entries");
 }
 
 export function checkProposalConstraints(proposal: FragranceProposal, report: Report): void {
   const factIds = new Set<string>();
   const assertionIds = new Set<string>();
+  const earlierReleases = new Set<string>();
   const localEntities = new Map<string, string>();
   const relationsToLocalEntities: { key: string; path: string }[] = [];
   for (const [index, change] of proposal.changes.entries()) {
@@ -77,6 +97,8 @@ export function checkProposalConstraints(proposal: FragranceProposal, report: Re
       if (factIds.has(fact.factId)) at(`${prefix}.factId`, "duplicate fact ID within proposal");
       factIds.add(fact.factId);
       if (!resolvesPointer(payload, fact.targetPath)) at(`${prefix}.targetPath`, "does not resolve within the operation payload");
+      checkSet(fact.coverage.fields, `${prefix}.coverage.fields`, at);
+      checkSet(fact.coverage.operations, `${prefix}.coverage.operations`, at);
     }
     if ("assertionKey" in change && assertionIds.has(change.assertionKey)) {
       at("assertionKey", "duplicate assertion key within proposal");
@@ -98,7 +120,7 @@ export function checkProposalConstraints(proposal: FragranceProposal, report: Re
       }
       case "proposeSourceRelease":
       case "amendSourceRelease":
-        checkRegistration(change, at);
+        checkRegistration(change, earlierReleases, at);
         break;
       case "proposePublicFact":
       case "proposeSupplementaryFact": {

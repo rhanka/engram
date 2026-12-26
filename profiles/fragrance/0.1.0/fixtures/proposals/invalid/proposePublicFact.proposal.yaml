@@ -1,7 +1,7 @@
 proposalVersion: 0.1.0
 proposalId: FR-P-9004
 targetProfileVersion: fragrance@0.1.0
-baseRevision: c77d0f04b38b9fa59c48f9074f765fa1ea4ba5e1427ce4025d3a5728f64d0489
+baseRevision: 93b1b1699d26fcd5066b8a871d6fdf244628c83850895409dea93eff5953c849
 changes:
   - op: proposePublicFact
     externalFacts:
@@ -21,15 +21,14 @@ changes:
           allRecords: true
         upstreamSources: []
         requestedUse: content
-    graphId: G1
     assertionKey: WorkshopMark
     subject:
       kind: new
       localKey: SampleSleeve
-      typeId: KettleSleeve
+      typeId: Material
     predicate:
       kind: property
-      field: workshopLabel
-    value: Workshop sample
+      field: workshopFinish
+    value: BiscuitFinish
     assertionKind: documented
     derivedFrom: []
