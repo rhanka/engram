@@ -12,7 +12,7 @@ vi.mock("../src/cache.js", () => ({
 import { extractWithDiagnostics, __testing } from "../src/extract.js";
 import { saveCached } from "../src/cache.js";
 
-describe("zero-node cache guard (upstream 1288a55 / #1666)", () => {
+describe("zero-node cache guard", () => {
   beforeEach(() => {
     vi.mocked(saveCached).mockClear();
   });

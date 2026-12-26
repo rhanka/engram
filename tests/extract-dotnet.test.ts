@@ -118,7 +118,7 @@ describe("extractCsproj", () => {
 });
 
 // ---------------------------------------------------------------------------
-// XML billion-laughs / DoS guard (ad3f3b2)
+// XML billion-laughs / DoS guard
 // ---------------------------------------------------------------------------
 describe("XML DoS guard", () => {
   let dir: string;

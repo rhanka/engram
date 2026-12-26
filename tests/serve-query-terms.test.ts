@@ -28,29 +28,22 @@ describe("queryTerms", () => {
   });
 
   it("treats mixed ASCII+CJK tokens as non-English (kept)", () => {
-    // Single ASCII char prefixed before CJK ("a前") is not pure English -
-    // upstream keeps it. Same goes for words like "前end" or "café".
+    // Mixed-script terms such as "a前" and accented terms such as "café" survive.
     expect(queryTerms("a前 café résumé")).toEqual(["a前", "café", "résumé"]);
   });
 
-  it("strips punctuation from terms (upstream 80301a0 / #994)", () => {
-    // Python tokenises with re.findall(r"\w+", raw.lower()): "extract?"
-    // must match the "extract" node, and a trailing "?" must not smuggle
-    // short English stopwords past the length filter ("ok?" -> dropped).
+  it("strips punctuation from terms", () => {
+    // Punctuation splits terms before the short-English filter runs.
     expect(queryTerms("what calls extract?")).toEqual(["what", "calls", "extract"]);
     expect(queryTerms("ok? graph.json!")).toEqual(["graph", "json"]);
   });
 
-  it("filters short Latin-with-diacritic tokens like é but keeps semantic CJK pairs", () => {
-    // A single accented letter like "é" alone is still short noise; the
-    // upstream helper does not treat single accented chars as semantic.
-    // We follow the upstream rule: short non-English (length <= 2) tokens
-    // that contain ANY non-ASCII char are kept.
+  it("keeps short accented and CJK terms", () => {
     expect(queryTerms("é 前 ok hello")).toEqual(["é", "前", "hello"]);
   });
 });
 
-describe("query stopwords (upstream 6e97088)", () => {
+describe("query stopwords", () => {
   it("drops question/filler words so content terms drive seeding", () => {
     // "how does the frontier cache work" must reduce to the content terms,
     // or it seeds on "how"/"the"/"work" (which prefix-match prose labels

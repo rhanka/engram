@@ -97,7 +97,7 @@ describe("CLI platform-scoped version checks", () => {
     expect(getPlatformsToCheck(["gemini", "install"])).toEqual(["gemini"]);
   });
 
-  it("checks only the explicitly targeted upstream v4 assistant platforms", () => {
+  it("checks only the explicitly targeted assistant platforms", () => {
     expect(getPlatformsToCheck(["install", "--platform", "antigravity"])).toEqual(["antigravity"]);
     expect(getPlatformsToCheck(["antigravity", "install"])).toEqual(["antigravity"]);
     expect(getPlatformsToCheck(["install", "--platform", "hermes"])).toEqual(["hermes"]);
@@ -143,7 +143,7 @@ describe("CLI platform-scoped version checks", () => {
     }
   });
 
-  it("supports upstream positional install platform syntax", async () => {
+  it("supports positional install platform syntax", async () => {
     const dir = mkdtempSync(join(tmpdir(), "graphify-cli-install-positional-"));
     tempDirs.push(dir);
     const previousHome = process.env.HOME;

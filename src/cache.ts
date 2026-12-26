@@ -47,7 +47,7 @@ export {
 };
 
 // ---------------------------------------------------------------------------
-// Stat-based fastpath (upstream d84f07c)
+// Stat-based fastpath
 // Skips full SHA256 when (size, mtime_ns) is unchanged — same trade-off as
 // make(1). Index is flushed atomically at process exit.
 // ---------------------------------------------------------------------------
@@ -178,7 +178,7 @@ export function fileHash(filePath: string, root: string = "."): string {
     throw new Error(`fileHash requires a file, got: ${filePath}`);
   }
 
-  // Upstream d84f07c: stat fastpath — skip full SHA256 read when size and
+  // Skip the full SHA256 read when file size and
   // mtime are unchanged. `touch` triggers a harmless re-hash; same-size edits
   // within the same kernel timestamp tick are the only blind spot (matches
   // make(1)). bigint stats are required: plain statSync has no mtimeNs and
@@ -315,9 +315,7 @@ function removeJsonFiles(dir: string): void {
   }
 }
 
-/** source_file relativization (plan/09 L5-P2a): moved verbatim to
- * `./live-cache-keys.js` with the envelope protocol (port of upstream
- * 25df580, F-0831-P2d); reused below for the filesystem branches. */
+/** Filesystem caches reuse the source_file helpers from live-cache-keys.js. */
 
 /** Returns graphify cache path - creates it if needed. */
 export function cacheDir(root: string = ".", options: CacheOptions = {}): string {

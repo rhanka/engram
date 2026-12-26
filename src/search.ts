@@ -9,14 +9,11 @@ export function normalizeSearchText(value: string): string {
  * Split a query into searchable terms, filtering only short pure-English
  * tokens (length <= 2 ASCII chars). Centralised here so the MCP CLI,
  * `query_graph`, and any future benchmark/scoring code share the same
- * tokenisation rule. Mirrors upstream `graphify.serve._query_terms`
- * (safishamsi 020cca2 / #964): two-character CJK / Cyrillic / Greek
- * terms must remain searchable, English stopwords like "to"/"of" stay
- * filtered.
+ * tokenisation rule. Two-character CJK, Cyrillic, and Greek terms stay
+ * searchable, while short English words like "to" and "of" are filtered.
  *
  * Behaviour:
- * - tokenises on Unicode word runs (mirrors Python `re.findall(r"\w+")`,
- *   upstream 80301a0 / #994) so punctuation is stripped: "extract?" matches
+ * - tokenises on Unicode word runs so punctuation is stripped: "extract?" matches
  *   the "extract" node and "ok?" is filtered like "ok"
  * - lowercases each raw token
  * - drops the token if it is composed entirely of ASCII a-z and shorter
@@ -25,7 +22,7 @@ export function normalizeSearchText(value: string): string {
 export function queryTerms(question: string): string[] {
   if (typeof question !== "string") return [];
   const out: string[] = [];
-  // \p{L}\p{N}_ runs ≈ Python's unicode-aware \w+ (upstream 80301a0 / #994):
+  // Match Unicode letters, digits, and underscores:
   // CJK / Cyrillic / accented tokens survive, punctuation splits and drops.
   for (const raw of question.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []) {
     const term = raw;
@@ -51,15 +48,14 @@ export function queryTerms(question: string): string[] {
  * drive BFS seeding. Without this, "how does the frontier cache work" seeds
  * on "how"/"the"/"work" (which prefix-match prose labels like "Working
  * Principles") instead of "frontier"/"cache", and lands in the wrong part of
- * the graph. Port of upstream safishamsi 6e97088.
+ * the graph.
  *
  * IMPORTANT: applied to query terms only, never to node/index text — the
  * BM25 index side (`src/retrieval/bm25.ts` tokenizeField) keeps calling the
  * unfiltered `queryTerms`, so a symbol literally named `work` stays findable.
  * `work`/`works`/`working` are included because "how does X work" is the most
  * common question phrasing. Tokens of length <= 2 ("is", "be", …) are already
- * dropped by `queryTerms`' short-English filter but stay listed for parity
- * with the upstream set (harmless).
+ * dropped by `queryTerms`' short-English filter.
  */
 export const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
   "how", "what", "why", "when", "where", "which", "who", "whom", "whose",
@@ -74,7 +70,7 @@ export const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
 /**
  * Drop question/filler stopwords from already-tokenized QUERY terms, falling
  * back to the unfiltered terms when the query is all stopwords ("how does it
- * work" still seeds on something). Port of upstream 6e97088; see
+ * work" still seeds on something). See
  * `QUERY_STOPWORDS` for scope (query side only).
  */
 export function dropQueryStopwords(terms: string[]): string[] {

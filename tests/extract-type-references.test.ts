@@ -32,7 +32,7 @@ function grammarAvailable(result: ExtractionResult): boolean {
   return !result.error && result.nodes.length > 0;
 }
 
-describe("Lot 2: Java field type references (#1485, #1518)", () => {
+describe("Java field type references", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-java-typeref-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
@@ -54,13 +54,13 @@ describe("Lot 2: Java field type references (#1485, #1518)", () => {
     // Head field types -> context "field"
     expect(refs).toContainEqual({ context: "field", target: "Logger" });
     // Generic argument -> context "generic_arg" (the `List` head itself is a
-    // java stdlib builtin, suppressed since upstream 92edf78 / #1603).
+    // Java standard library type and is excluded).
     expect(refs).toContainEqual({ context: "generic_arg", target: "Config" });
     // Primitive `int` is never referenced
     expect(refs.some((r) => r.target === "int")).toBe(false);
   });
 
-  it("skips in-scope type parameters (#1518)", async () => {
+  it("skips in-scope type parameters", async () => {
     const file = join(dir, "Container.java");
     writeFileSync(file, [
       "class Container<T> {",
@@ -79,7 +79,7 @@ describe("Lot 2: Java field type references (#1485, #1518)", () => {
     expect(refs).toContainEqual({ context: "field", target: "CustomList" });
   });
 
-  it("suppresses java stdlib builtins from references (upstream 92edf78 / #1603)", async () => {
+  it("suppresses java stdlib builtins from references", async () => {
     const file = join(dir, "Svc.java");
     writeFileSync(file, [
       "package com.app;",
@@ -276,7 +276,7 @@ describe("Lot 2: Scala val/var field type references (#1587)", () => {
 
     const refs = typeReferences(result);
     expect(refs).toContainEqual({ context: "field", target: "Repo" });
-    // The specific upstream fix: a `var` field type is now referenced like `val`.
+    // Both `var` and `val` field types produce references.
     expect(refs).toContainEqual({ context: "field", target: "Logger" });
     // Generic argument on `List[Config]`.
     expect(refs).toContainEqual({ context: "generic_arg", target: "Config" });

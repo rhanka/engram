@@ -1,8 +1,7 @@
 /**
  * Community label persistence helpers.
  *
- * Mirrors upstream Python Graphify behavior (commits b3c99ec, e22a189): community
- * labels live in `.graphify_labels.json` next to graph.json, and survive
+ * Community labels live in `.graphify_labels.json` next to graph.json and survive
  * cluster-only / hook-rebuild / update flows even when the graph is rebuilt
  * from scratch.
  *
@@ -104,8 +103,7 @@ export function resolveCommunityLabels(
  * cluster-only / hook-rebuild / update runs can reuse user-renamed labels.
  *
  * Always writes (even when only defaults are present) so the file is a
- * stable record of the latest community ID set; this matches the upstream
- * Python persistence contract.
+ * stable record of the latest community ID set.
  */
 export function persistCommunityLabels(
   labels: Map<number, string>,

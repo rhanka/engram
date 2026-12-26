@@ -1,5 +1,4 @@
-// Lot: dispatch/collect parity — upstream 2ab0867 (shebang routing for
-// extensionless executables) and 1226c34 (.mts/.cts TypeScript variants).
+// Shebang dispatch for extensionless executables and TypeScript module variants.
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -8,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { extract, extractJs, extractPython, __testing } from "../src/extract.js";
 import { CODE_EXTENSIONS } from "../src/detect.js";
 
-describe("shebang routing for extensionless executables (upstream 2ab0867)", () => {
+describe("shebang routing for extensionless executables", () => {
   let dir: string;
 
   beforeEach(() => {
@@ -52,7 +51,7 @@ describe("shebang routing for extensionless executables (upstream 2ab0867)", () 
   });
 });
 
-describe(".mts/.cts TypeScript module extensions (upstream 1226c34)", () => {
+describe(".mts/.cts TypeScript module extensions", () => {
   let dir: string;
 
   beforeEach(() => {

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extractJs } from "../src/extract.js";
 
-describe("TS import-equals form (upstream 9811def — already covered, pinned)", () => {
+describe("TS import-equals form", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-import-equals-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

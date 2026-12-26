@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extractJs } from "../src/extract.js";
 
-describe("TS namespace/module containers (upstream 869aaf7)", () => {
+describe("TS namespace/module containers", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-ts-namespace-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

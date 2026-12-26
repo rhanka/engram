@@ -24,7 +24,7 @@ function scoreAll(G: Graph, terms: string[]): Array<[number, string]> {
   return scored;
 }
 
-/** #1445 reproduction shape: three "alpha" nodes (label + source_file match,
+/** Fixture: three "alpha" nodes (label + source_file match,
  * 1.5 each) occupy the whole top-3; the only "widget" node scores 1.0. */
 function starvationGraph(): Graph {
   const G = new Graph();
@@ -38,7 +38,7 @@ function starvationGraph(): Graph {
   return G;
 }
 
-describe("pickSeeds per-term diversity (upstream d56ee83 / #1445)", () => {
+describe("pickSeeds per-term diversity", () => {
   it("without terms behaves exactly like the legacy top-K slice", () => {
     const G = starvationGraph();
     const scored = scoreAll(G, ["alpha", "widget"]);

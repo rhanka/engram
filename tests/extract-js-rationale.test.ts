@@ -13,7 +13,7 @@ function docRefNodes(result: ExtractionResult) {
   return result.nodes.filter((n) => n.file_type === "doc_ref");
 }
 
-describe("JS/TS rationale + doc references (upstream 6d3a6f1)", () => {
+describe("JS/TS rationale + doc references", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-js-rationale-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

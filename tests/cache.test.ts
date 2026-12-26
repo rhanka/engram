@@ -187,7 +187,7 @@ describe("cache", () => {
     expect(() => fileHash(dirPath)).toThrow("fileHash requires a file");
   });
 
-  it("returns the cached hash when file size and mtime are unchanged (upstream d84f07c fastpath)", () => {
+  it("returns the cached hash when file size and mtime are unchanged", () => {
     const f = join(tmpDir, "fastpath.py");
     writeFileSync(f, "print('initial')\n");
     const first = fileHash(f, tmpDir);

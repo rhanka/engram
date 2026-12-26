@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { remapCommunitiesToPrevious } from "../src/cluster.js";
 
-describe("remapCommunitiesToPrevious — unit (9abaa77, #1028)", () => {
+describe("remapCommunitiesToPrevious — unit", () => {
   it("maps new cids to previous ones by node overlap (greedy max-overlap)", () => {
     // New clustering: cid 0={a,b,c}, cid 1={d,e}
     const communities = new Map<number, string[]>([
@@ -87,7 +87,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-describeIntegration("cluster-only CLI — remapCommunitiesToPrevious integration (9abaa77, #1028)", () => {
+describeIntegration("cluster-only CLI — remapCommunitiesToPrevious integration", () => {
   let tmpDir: string;
   beforeEach(() => { tmpDir = mkdtempSync(join(tmpdir(), "graphify-cluster-remap-")); });
   afterEach(() => { rmSync(tmpDir, { recursive: true, force: true }); });

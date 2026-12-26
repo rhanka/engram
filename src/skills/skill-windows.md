@@ -312,7 +312,7 @@ console.log(\`Cached ${saved} files\`);
 "
 ```
 
-Merge cached + new results into `.engram/.graphify_semantic.json`. Each chunk is independently validated; invalid chunks are skipped with a warning rather than crashing the merge (mirrors upstream PR #825):
+Merge cached + new results into `.engram/.graphify_semantic.json`. Each chunk is independently validated; invalid chunks are skipped with a warning rather than crashing the merge:
 ```powershell
 node -e "
 const fs = require('fs');

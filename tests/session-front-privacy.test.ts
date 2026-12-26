@@ -783,8 +783,7 @@ it("moved JSON-port declarations in src/llm-json-port.ts preserve their JSDoc co
   expect(parseEntry && ts.isFunctionDeclaration(parseEntry.node) && Boolean(parseEntry.node.body?.statements[0])).toBe(true);
   const firstGuardStmt = (parseEntry!.node as ts.FunctionDeclaration).body!.statements[0]!;
   const guardComment = getLeadingLineCommentText(portSf, firstGuardStmt);
-  // Kills a mutant that drops the upstream #924 reference comment in parseJsonFromLlmText.
-  expect(guardComment).toContain("Upstream f5fea13 (#924): guard against empty / filtered LLM responses.");
+  expect(guardComment).toContain("Guard against empty or filtered LLM responses.");
   // Kills a mutant that drops the HTTP 200 empty/filtered rationale comment in parseJsonFromLlmText.
   expect(guardComment).toContain(
     "OpenAI-compatible providers can return HTTP 200 with empty choices or message=null on content-filter / Ollama overload",

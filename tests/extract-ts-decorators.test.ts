@@ -17,7 +17,7 @@ function decoratorRefs(result: ExtractionResult): Array<{ source: string; target
     }));
 }
 
-describe("TS/JS decorator references (upstream 3540416)", () => {
+describe("TS/JS decorator references", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-ts-decorators-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

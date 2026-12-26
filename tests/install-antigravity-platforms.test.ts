@@ -35,7 +35,7 @@ describe("M11 — antigravity global skill path (9985940 #1079)", () => {
 // ---------------------------------------------------------------------------
 // M12: antigravity project-scoped install writes rules + workflows
 // ---------------------------------------------------------------------------
-describe("M12 — antigravity project install writes rules and workflows (9a298c5)", () => {
+describe("Antigravity project install writes rules and workflows", () => {
   it("projectInstall('antigravity') writes .agents/rules/engram.md", () => {
     const projectDir = mkdtempSync(join(tmpdir(), "graphify-m12-antigrav-"));
     tempDirs.push(projectDir);
@@ -142,7 +142,7 @@ describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
 // ---------------------------------------------------------------------------
 // M24: Read|Glob PreToolUse hook
 // ---------------------------------------------------------------------------
-describe("M24 — Read/Glob PreToolUse hook registered (5cc7ec8 #1114)", () => {
+describe("Antigravity registers the Read/Glob PreToolUse hook", () => {
   it("installClaudeHook registers a Read|Glob matcher hook", () => {
     const projectDir = mkdtempSync(join(tmpdir(), "graphify-m24-readhook-"));
     tempDirs.push(projectDir);

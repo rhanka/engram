@@ -1,11 +1,8 @@
 // Idempotent install-section helper.
 //
-// Ported from upstream PR #891 (`safishamsi/graphify`, v0.8.6). The pre-patch
-// installers wrote a Markdown section only when the marker (e.g. `## graphify`)
-// was absent, so existing users kept the old "read GRAPH_REPORT.md first"
-// wording on disk forever. This helper overwrites the section in place when the
-// marker is found and appends it otherwise, so `graphify <platform> install`
-// can refresh stale guidance without losing surrounding custom sections.
+// Replace the section in place when the marker is found, or append it
+// otherwise. This refreshes stale guidance while preserving surrounding
+// custom sections.
 
 /**
  * Replace the section starting at `marker` (an H2 line like `## graphify`)

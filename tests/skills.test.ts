@@ -270,7 +270,7 @@ describe("skill cache examples", () => {
     }
   });
 
-  it("guards inline semantic merges with validateSemanticFragment + sanitizeSemanticFragment (port of upstream PR #825)", () => {
+  it("guards inline semantic merges with validateSemanticFragment + sanitizeSemanticFragment", () => {
     // Skill templates that inline a `node -e "..."` saveSemanticCache / merge
     // block must validate the untrusted agent JSON before merging. Codex and
     // Gemini route through the central `skill-runtime` (which already
@@ -290,7 +290,7 @@ describe("skill cache examples", () => {
     }
   });
 
-  it("declares frontmatter name 'engram' in every distributed markdown skill (upstream 54825b6 #1635)", () => {
+  it("declares frontmatter name 'engram' in every distributed markdown skill", () => {
     // Claude Code requires the skill folder name to equal the frontmatter
     // `name`. Every install destination is a `skills/engram/` folder, so a
     // suffixed name (e.g. `engram-windows`) silently breaks discovery.
@@ -303,7 +303,7 @@ describe("skill cache examples", () => {
     }
   });
 
-  it("keeps the Windows skill usage lines aligned with upstream v0.3.28", () => {
+  it("documents shell-specific usage in the Windows skill", () => {
     const content = readFileSync(new URL("../src/skills/skill-windows.md", import.meta.url), "utf-8");
 
     expect(content).toContain("/engram <path> --directed");

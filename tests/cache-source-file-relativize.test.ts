@@ -33,7 +33,7 @@ function collectJsonFiles(dir: string): string[] {
   return results;
 }
 
-describe("cache source_file relativization (25df580 residual)", () => {
+describe("cache source_file relativization", () => {
   let tmpDir: string;
   let srcFile: string;
 

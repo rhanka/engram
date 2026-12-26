@@ -109,7 +109,7 @@ export function textClientToCallLlm(
 const MAX_DIRECT_LLM_JSON_BYTES = 10 * 1024 * 1024;
 
 export function parseJsonFromLlmText(text: string | null | undefined): unknown {
-  // Upstream f5fea13 (#924): guard against empty / filtered LLM responses.
+  // Guard against empty or filtered LLM responses.
   // OpenAI-compatible providers can return HTTP 200 with empty choices or
   // message=null on content-filter / Ollama overload — surface a clear error
   // instead of a cryptic JSON parse failure on the empty string.

@@ -26,7 +26,7 @@ describe("builtin god-node filter", () => {
   });
 
   it("LANGUAGE_BUILTIN_GLOBALS contains expected JS/TS built-ins", () => {
-    // Verify the set includes the most common offenders from the upstream fix.
+    // Verify the set includes the most common offenders that would otherwise dominate the graph.
     for (const name of [
       "String", "Number", "Boolean", "Array", "Object",
       "Promise", "Map", "Set", "Error", "JSON", "Math",

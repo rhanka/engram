@@ -21,7 +21,7 @@ function legacyMakeId(...parts: string[]): string {
   return cleaned.replace(/^_+|_+$/g, "").toLowerCase();
 }
 
-describe("Unicode-safe node ids (upstream 95e2c5e / #811)", () => {
+describe("Unicode-safe node ids", () => {
   it("keeps distinct non-ASCII symbols distinct instead of collapsing them", () => {
     const a = makeNodeId("doc", "日本語");
     const b = makeNodeId("doc", "中文");
@@ -223,7 +223,7 @@ describe("Unicode-safe node ids — entity registry seeds", () => {
   });
 });
 
-describe("CLI query tokenisation shares the central rule (upstream 020cca2 / #964)", () => {
+describe("CLI query tokenisation shares the central rule", () => {
   it("keeps two-character non-ASCII terms that the CLI path used to drop", () => {
     // The `graphify query` command used to run
     // `normalizeSearchText(q).split(/\s+/).filter((t) => t.length > 2)`,
