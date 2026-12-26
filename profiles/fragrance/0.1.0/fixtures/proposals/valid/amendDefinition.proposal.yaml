@@ -1,0 +1,10 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9002
+targetProfileVersion: fragrance@0.1.0
+baseRevision: 93b1b1699d26fcd5066b8a871d6fdf244628c83850895409dea93eff5953c849
+changes:
+  - op: amendDefinition
+    externalFacts: []
+    termId: Material
+    definition: An ingredient kept for trials in the imaginary scent workshop.
+    previousDefinitionDigest: 28a706bace18a18dec32ec0235d3381479a3788a76fdf16e6470d694a362867a

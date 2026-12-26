@@ -1,0 +1,41 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9007
+targetProfileVersion: fragrance@0.1.0
+baseRevision: 93b1b1699d26fcd5066b8a871d6fdf244628c83850895409dea93eff5953c849
+changes:
+  - op: amendSourceRelease
+    externalFacts: []
+    graphId: G1
+    draft:
+      resourceId:
+        kind: existing
+        id: fixture-resource
+      sourceReleaseId:
+        kind: existing
+        id: fixture-catalogue-edition-one
+      title: Ceramic Kettle Workshop Catalogue
+      standardIdentifier: null
+      publisher: Imaginary Kettle Works
+      edition: "1"
+      publicationDate: 2024-11-04
+      sourceUrl: https://catalogue.example.test/editions/one
+      access: public
+      licence:
+        state: unknown
+      licenceUrl: null
+      rightsHolder: null
+      attribution: null
+      requestedUses:
+        - bib-only
+      coverage: []
+      digest:
+        state: unresolved
+      upstreamSources:
+        state: unresolved
+      registrationMode: bibliographic
+      metadataEvidence:
+        - targetPath: /draft/edition
+          url: https://catalogue.example.test/editions/one
+          locator: Cover
+    previousMetadataDigest: 168c7e380acdee3bd238c3208322f57a9309da7852b46f9323365e0dd1ccd82d
+    reason: Record the full catalogue title.
