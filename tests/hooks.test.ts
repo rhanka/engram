@@ -142,6 +142,7 @@ describe("hooks", () => {
 
     expect(result).toContain("post-commit: updated");
     expect(content).not.toContain("echo stale");
+    expect(content).not.toContain("# engram-hook-start");
     expect(content).toContain("engram_mark_stale");
   });
 
@@ -210,7 +211,7 @@ describe("hooks", () => {
     try {
       git(tmpDir, ["config", "--local", "core.hooksPath", outsideHooksDir]);
 
-      expect(() => install(tmpDir)).toThrow("Refusing to install engram hooks outside");
+      expect(() => install(tmpDir)).toThrow("Refusing to install Engram hooks outside");
     } finally {
       rmSync(outsideHooksDir, { recursive: true, force: true });
     }
@@ -289,6 +290,7 @@ describe("hooks", () => {
       install(tmpDir);
       const content = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
       // The detect function must assign only the safe, static value.
+      expect(content).toContain('ENGRAM_CMD="engram"');
       expect(content).toContain('ENGRAM_CMD="engram"');
       // The implicit package-manager fallback must never be distributed.
       expect(content).not.toContain("npx");

@@ -8,7 +8,7 @@ import {
   realpathSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { engramEnv } from "./env.js";
@@ -45,7 +45,7 @@ import { assertSupportedGraphFormat, readerDegree, forEachTraversalNeighbor,
   type SerializedGraphData, } from "./graph.js";
 import { ingest, saveQueryResult } from "./ingest.js";
 import { generate } from "./report.js";
-import { defaultManifestPath, resolveEngramPaths } from "./paths.js";
+import { defaultManifestPath, resolveEngramPaths, resolveWorkingFileInput } from "./paths.js";
 import { buildFirstHopSummary, firstHopSummaryToText } from "./summary.js";
 import { buildReviewDelta, reviewDeltaToText } from "./review.js";
 import { buildReviewAnalysis, reviewAnalysisToText, evaluateReviewAnalysis, reviewEvaluationToText } from "./review-analysis.js";
@@ -141,7 +141,7 @@ interface AnalysisFile {
 }
 
 function readJson<T>(path: string): T {
-  return JSON.parse(readFileSync(resolve(path), "utf-8")) as T;
+  return JSON.parse(readFileSync(resolveWorkingFileInput(resolve(path)), "utf-8")) as T;
 }
 
 function writeJson(path: string, value: unknown): void {
@@ -294,7 +294,7 @@ function loadAndSanitizeFragment(
   path: string,
   label: string,
 ): { extraction: Extraction; skipped: boolean; errors: string[] } {
-  const resolved = resolve(path);
+  const resolved = resolveWorkingFileInput(resolve(path));
   if (!existsSync(resolved)) {
     return { extraction: ensureExtractionShape(null), skipped: false, errors: [] };
   }
@@ -687,7 +687,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .command("project-config")
     .description("Load and normalize a configured Engram project profile")
     .option("--root <path>", "Workspace root", ".")
-    .option("--config <path>", "Explicit engram.yaml path")
+    .option("--config <path>", "Explicit Engram project configuration path")
     .requiredOption("--out <path>", "Path to write normalized project config JSON")
     .option("--profile-out <path>", "Path to write bound ontology profile JSON")
     .action((opts) => {
@@ -709,7 +709,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .command("configured-dataprep")
     .description("Run deterministic local dataprep for a configured profile project")
     .option("--root <path>", "Workspace root", ".")
-    .option("--config <path>", "Explicit engram.yaml path")
+    .option("--config <path>", "Explicit Engram project configuration path")
     .option("--out-dir <path>", "State output directory relative to root or absolute")
     .option("--scope <mode>", scopeOptionDescription())
     .option("--all", "Alias for --scope all")
@@ -843,6 +843,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const extraction = ensureExtractionShape(readJson<Partial<Extraction>>(opts.input));
       const result = compileOntologyOutputs({
         outputDir: resolve(opts.outDir),
+        statePath: basename(dirname(dirname(resolve(opts.profileState)))),
         extraction,
         profile: context.profile,
         config: context.profile.outputs.ontology,
@@ -1096,7 +1097,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("--pdf-ocr-model <name>", "Mistral OCR model override")
     .action(async (opts) => {
       const detection = readJson<DetectionResult>(opts.detect);
-      const analysis = opts.analysis && existsSync(resolve(opts.analysis))
+      const analysis = opts.analysis && existsSync(resolveWorkingFileInput(resolve(opts.analysis)))
         ? readJson<AnalysisFile>(opts.analysis)
         : null;
       const stateDir = dirname(resolve(opts.out));

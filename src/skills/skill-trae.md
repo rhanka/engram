@@ -6,8 +6,6 @@ trigger: /engram
 
 # /engram
 
-> Alias: `/engram` still triggers this skill (deprecated alias for `/engram`).
-
 Turn any folder of files into a navigable knowledge graph with community detection, a verifiable audit trail, and three outputs: a static Ontology Studio, GraphRAG-ready JSON, and a plain-language GRAPH_REPORT.md.
 
 ## Usage
@@ -69,7 +67,7 @@ Follow these steps in order. Do not skip steps.
 ### Step 1 - Ensure engram is installed
 
 ```bash
-command -v engram >/dev/null 2>&1 || command -v engram >/dev/null 2>&1 || npm install -g @sentropic/engram 2>&1 | tail -3
+command -v engram >/dev/null 2>&1 || npm install -g @sentropic/engram 2>&1 | tail -3
 mkdir -p .engram
 ```
 
@@ -915,7 +913,7 @@ engram trae uninstall     # or: engram trae-cn uninstall   # remove the section
 
 ## Configured Project Profiles
 
-The profile activation rule is explicit: use this branch only when `engram.yaml`, `engram.yaml`, `.engram/config.yaml`, or `.engram/config.yml` exists, or the invocation includes `--config` or `--profile`. If none is active, fallback to the existing non-profile workflow.
+The profile activation rule is explicit: use this branch when Engram discovers a project configuration (such as `engram.yaml` or `.engram/config.yaml`), or the invocation includes `--config` or `--profile`. If none is active, fallback to the existing non-profile workflow.
 
 Configured profile workflow:
 1. Keep the TypeScript runtime proof in `.engram/.engram_runtime.json`; it must contain `"runtime": "typescript"`.

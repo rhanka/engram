@@ -264,6 +264,6 @@ describe("public API compatibility", () => {
     const canvas = JSON.parse(readFileSync(join(dir, "graph.canvas"), "utf-8")) as {
       nodes: Array<{ file?: string }>;
     };
-    expect(canvas.nodes.some((node) => node.file === "engram/obsidian/Alpha Service.md")).toBe(true);
+    expect(canvas.nodes.some((node) => node.file === "Alpha Service.md")).toBe(true);
   });
 });

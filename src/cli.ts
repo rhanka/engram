@@ -56,7 +56,7 @@ import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
 import { normalizeLanguageSelection } from "./description-language.js";
-import { DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveEngramPaths } from "./paths.js";
+import { ALL_KNOWN_STATE_DIRS, DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveEngramPaths, legacyWorkingFilePath, resolveWorkingFileInput } from "./paths.js";
 import { normalizeSearchText, scoreSearchText } from "./search.js";
 import { makeGraphPortable, projectRootLabel, scanPortableEngramArtifacts } from "./portable-artifacts.js";
 import { loadOntologyPatchContext } from "./ontology-patch-context.js";
@@ -145,12 +145,15 @@ function communityLabelsFromCliGraph(
   return communityLabelsFromGraph(G, communities);
 }
 
-function resolvePortableCheckDir(inputPath: string = ".engram"): string {
-  const resolved = resolve(inputPath);
+function resolvePortableCheckDir(inputPath?: string): string {
+  const resolved = resolve(inputPath ?? ".");
   if (existsSync(resolved) && statSync(resolved).isDirectory()) {
-    if (basename(resolved) === ".engram") return resolved;
-    const nested = join(resolved, ".engram");
-    if (existsSync(nested) && statSync(nested).isDirectory()) return nested;
+    if (ALL_KNOWN_STATE_DIRS.some((dir) => dir === basename(resolved))) return resolved;
+    for (const dir of ALL_KNOWN_STATE_DIRS) {
+      const nested = join(resolved, dir);
+      if (existsSync(nested) && statSync(nested).isDirectory()) return nested;
+    }
+    if (inputPath === undefined) return join(resolved, DEFAULT_ENGRAM_STATE_DIR);
     return resolved;
   }
   if (existsSync(resolved) && statSync(resolved).isFile()) return dirname(resolved);
@@ -158,7 +161,7 @@ function resolvePortableCheckDir(inputPath: string = ".engram"): string {
 }
 
 function readJson<T>(path: string): T {
-  return JSON.parse(readFileSync(resolve(path), "utf-8")) as T;
+  return JSON.parse(readFileSync(resolveWorkingFileInput(resolve(path)), "utf-8")) as T;
 }
 
 /** Coerce an unknown `{ metric: number }` config block into numeric thresholds. */
@@ -280,8 +283,10 @@ export function resolveCitationPolicyForRoot(
 ): ResolvedCitationPolicy {
   let detect: { files?: Record<string, unknown>; total_words?: unknown } | null = null;
   try {
-    const detectPath = resolveEngramPaths({ root }).scratch.detect;
-    if (existsSync(detectPath)) {
+    const detectPath = ALL_KNOWN_STATE_DIRS
+      .map((stateDir) => resolveWorkingFileInput(resolveEngramPaths({ root, stateDir }).scratch.detect))
+      .find((path) => existsSync(path));
+    if (detectPath !== undefined) {
       const parsed = readJson<unknown>(detectPath);
       if (isJsonRecord(parsed)) {
         detect = parsed as { files?: Record<string, unknown>; total_words?: unknown };
@@ -1270,9 +1275,8 @@ function uninstallSkill(platformName: string): void {
       unlinkSync(target);
       removed.push(`skill removed: ${target}`);
     }
-    const versionFile = join(dirname(target), ".engram_version");
-    if (existsSync(versionFile)) {
-      unlinkSync(versionFile);
+    for (const versionFile of [join(dirname(target), ".engram_version"), join(dirname(target), ".engram_version")]) {
+      if (existsSync(versionFile)) unlinkSync(versionFile);
     }
   }
   for (let dir = dirname(skillDst); dir !== dirname(dir); dir = dirname(dir)) {
@@ -1552,6 +1556,7 @@ export function kiroUninstall(projectDir: string = "."): void {
   const targets = [
     join(projectDir, ".kiro", "skills", "engram", "SKILL.md"),
     join(projectDir, ".kiro", "skills", "engram", ".engram_version"),
+    join(projectDir, ".kiro", "skills", "engram", ".engram_version"),
     join(projectDir, ".kiro", "skills", "engram", "SKILL.md"),
     join(projectDir, ".kiro", "skills", "engram", ".engram_version"),
     join(projectDir, ".kiro", "steering", "engram.md"),
@@ -1722,7 +1727,7 @@ function writeGlobalSkill(platformName: string): string {
   for (const legacyDst of legacySkillDestinations(skillDst)) {
     if (existsSync(legacyDst)) unlinkSync(legacyDst);
     const legacyVersion = join(dirname(legacyDst), ".engram_version");
-    if (legacyVersion !== join(dirname(skillDst), ".engram_version") && existsSync(legacyVersion)) {
+    if (existsSync(legacyVersion)) {
       unlinkSync(legacyVersion);
     }
   }
@@ -1861,9 +1866,11 @@ function removeProjectSkill(platformName: string, projectDir: string): boolean {
     removed = true;
   }
   const versionFile = join(dirname(skillDst), ".engram_version");
-  if (existsSync(versionFile)) {
-    unlinkSync(versionFile);
-    removed = true;
+  for (const path of [versionFile, legacyWorkingFilePath(versionFile)]) {
+    if (existsSync(path)) {
+      unlinkSync(path);
+      removed = true;
+    }
   }
   // Collapse empty parent dirs, bounded by projectDir.
   const stopAt = resolve(projectDir);
@@ -2360,7 +2367,7 @@ function legacySkillDestinations(skillDst: string): string[] {
 }
 
 function checkSkillVersion(skillDst: string): void {
-  const versionFile = join(dirname(skillDst), ".engram_version");
+  const versionFile = resolveWorkingFileInput(join(dirname(skillDst), ".engram_version"));
   if (!existsSync(versionFile)) return;
   if (!existsSync(skillDst)) {
     console.log("  warning: skill dir exists but SKILL.md is missing. Run 'engram install' to repair.");
@@ -2850,9 +2857,9 @@ export async function main(): Promise<void> {
   const profile = program.command("profile").description("Configured ontology dataprep profile commands");
   profile
     .command("validate")
-    .description("Validate and normalize engram.yaml plus its ontology profile")
+    .description("Validate and normalize the Engram configuration plus its ontology profile")
     .option("--root <path>", "Workspace root", ".")
-    .option("--config <path>", "Explicit engram.yaml path")
+    .option("--config <path>", "Explicit Engram project configuration path")
     .option("--out <path>", "Optional normalized project config output")
     .option("--profile-out <path>", "Optional normalized ontology profile output")
     .action(async (opts) => {
@@ -2874,7 +2881,7 @@ export async function main(): Promise<void> {
   profile
     .command("dataprep [path]")
     .description("Run deterministic local dataprep for a configured ontology profile")
-    .option("--config <path>", "Explicit engram.yaml path")
+    .option("--config <path>", "Explicit Engram project configuration path")
     .option("--out-dir <path>", "State output directory relative to root or absolute")
     .option("--scope <mode>", scopeOptionDescription())
     .option("--all", "Alias for --scope all")
@@ -3120,6 +3127,7 @@ export async function main(): Promise<void> {
       const descriptions = loadWikiDescriptionSidecarIndex(opts.descriptions);
       const result = compileOntologyOutputs({
         outputDir: resolve(opts.outDir),
+        statePath: basename(dirname(dirname(resolve(opts.profileState)))),
         extraction: readJson(opts.input),
         profile: context.profile,
         config: context.profile.outputs.ontology,
@@ -3142,7 +3150,7 @@ export async function main(): Promise<void> {
       "Chain non-LLM profile steps: validate -> dataprep -> ontology-output (only if an extraction JSON already exists). " +
       "Never runs semantic extraction (LLM-backed); prints the exact next command to run for that step.",
     )
-    .option("--config <path>", "Explicit engram.yaml path")
+    .option("--config <path>", "Explicit Engram project configuration path")
     .option("--out-dir <path>", "State output directory relative to root or absolute")
     .option("--extraction <path>", "Override extraction JSON path used by the ontology-output step")
     .option("--scope <mode>", scopeOptionDescription())
@@ -3198,6 +3206,7 @@ export async function main(): Promise<void> {
         const extraction = JSON.parse(readFileSync(extractionCandidate, "utf-8"));
         const result = compileOntologyOutputs({
           outputDir: ontologyOutputDir,
+          statePath: basename(dataprepResult.paths.stateDir),
           extraction,
           profile: ontologyProfile,
           config: ontologyConfig,
@@ -3500,7 +3509,7 @@ export async function main(): Promise<void> {
         "group-by counts + windowed positions. Store = --store, else ENGRAM_STORE " +
         "(+ ENGRAM_POSTGRES_URL for postgres), else storage.mirrors[0].backend.",
     )
-    .option("--graph <path>", "Path to graph.json (default: --config's state dir, else .engram/graph.json)")
+    .option("--graph <path>", "Path to graph.json (default: --config's state dir, else the workspace graph)")
     .option("--config <path>", "Engram project config path (resolves the graph dir + storage.mirrors)")
     .option("--store <id>", "Store backend id (default: ENGRAM_STORE or storage.mirrors[0].backend)")
     .option("--mode <mode>", "Push mode: replace (default; rebuilds the aggregate + positions) or merge", "replace")
@@ -3647,10 +3656,10 @@ export async function main(): Promise<void> {
     .command("build")
     .description("Build or update .engram/graph.json from validated graph fragments")
     .requiredOption("--fragment <path>", "Extraction fragment JSON to validate and merge")
-    .option("--graph <path>", "Graph JSON output path", ".engram/graph.json")
+    .option("--graph <path>", "Graph JSON output path (default: .engram/graph.json)")
     .action(async (opts) => {
       const fragmentPath = resolve(opts.fragment);
-      const graphPath = resolve(opts.graph);
+      const graphPath = resolve(opts.graph ?? resolveEngramPaths().graph);
       const fragment = ensureCliExtractionShape(readJson<Partial<Extraction>>(fragmentPath));
       const { assertValid } = await import("./validate.js");
       const { buildMerge } = await import("./build.js");
@@ -3658,7 +3667,7 @@ export async function main(): Promise<void> {
 
       assertValid(fragment);
       mkdirSync(dirname(graphPath), { recursive: true });
-      const graph = buildMerge([fragment], { graphPath });
+      const graph = buildMerge([fragment], { graphPath: resolveGraphInputPath(opts.graph) });
       toJson(graph, new Map(), graphPath, { force: true });
       console.log(
         `[engram build] ingested fragment ${fragmentPath} into ${graphPath}: ` +
@@ -4186,9 +4195,9 @@ export async function main(): Promise<void> {
 
   program
     .command("portable-check [path]")
-    .description("Fail if commit-safe .engram artifacts contain absolute or escaped paths")
+    .description("Fail if commit-safe graph artifacts contain absolute or escaped paths")
     .option("--json", "Print machine-readable JSON")
-    .action((checkPath = ".engram", opts) => {
+    .action((checkPath: string | undefined, opts) => {
       const engramDir = resolvePortableCheckDir(checkPath);
       if (!existsSync(engramDir)) {
         console.error(`error: path not found: ${engramDir}`);
@@ -4220,7 +4229,7 @@ export async function main(): Promise<void> {
 
   program
     .command("cluster-only [path]")
-    .description("Rerun clustering/report/HTML on an existing .engram/graph.json")
+    .description("Rerun clustering/report/HTML on an existing workspace graph")
     .action(async (clusterPath = ".") => {
       const root = resolve(clusterPath);
       const paths = resolveEngramPaths({ root });
@@ -4644,14 +4653,17 @@ export async function main(): Promise<void> {
     .option("--profile-state <path>", "Path to configured .engram/profile/profile-state.json")
     .option("--node-types <list>", "Restrict to comma-separated linked node types")
     .option("--preset <name>", "Override the profile linking preset for this run")
-    .option("--out <path>", "Occurrence list output path", ".engram/ontology/occurrences.json")
+    .option("--out <path>", "Occurrence list output path (default: ontology/occurrences.json in the selected state directory)")
     .option("--dry-run", "Calculate occurrences without writing artifacts")
     .action(async (linkPath = ".", opts) => {
       const requestedRoot = resolve(linkPath);
       let runtime: LinkRuntimeContext;
-      const defaultState = join(requestedRoot, ".engram", "profile", "profile-state.json");
-      const statePath = opts.profileState ? resolve(requestedRoot, opts.profileState) : defaultState;
-      if (existsSync(statePath)) {
+      const statePath = opts.profileState
+        ? resolve(requestedRoot, opts.profileState)
+        : ALL_KNOWN_STATE_DIRS
+          .map((stateDir) => resolveEngramPaths({ root: requestedRoot, stateDir }).profile.state)
+          .find((path) => existsSync(path));
+      if (statePath && existsSync(statePath)) {
         runtime = loadLinkRuntimeContext(statePath);
       } else {
         // First run: delegate corpus discovery/preparation to the configured
@@ -4705,7 +4717,9 @@ export async function main(): Promise<void> {
         console.log("link: no node_type declares linking; no-op. Existing occurrences.json unchanged.");
         return;
       }
-      const outputPath = resolve(runtime.root, opts.out);
+      const outputPath = opts.out
+        ? resolve(runtime.root, opts.out)
+        : join(runtime.stateDir, "ontology", "occurrences.json");
       if (opts.dryRun) {
         console.log(
           `link (dry-run): ${result.occurrences.length} occurrence(s) across ${result.scannedDocuments} document(s); no files written.`,
@@ -6138,8 +6152,9 @@ export async function main(): Promise<void> {
       const gp = resolveGraphInputPath(graphPath);
       let corpusWords: number | undefined;
       const paths = resolveEngramPaths();
-      const detectPath = existsSync(paths.scratch.detect)
-        ? paths.scratch.detect
+      const currentDetectPath = resolveWorkingFileInput(resolveEngramPaths({ stateDir: dirname(gp) }).scratch.detect);
+      const detectPath = existsSync(currentDetectPath)
+        ? currentDetectPath
         : paths.legacyRootScratch.detect;
       if (existsSync(detectPath)) {
         try {

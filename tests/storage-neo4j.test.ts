@@ -306,7 +306,7 @@ describe("Neo4j adapter: replace mode", () => {
 // ---------------------------------------------------------------------------
 
 describe("Neo4j adapter: EngramMeta", () => {
-  it("writes a EngramMeta node on push", async () => {
+  it("writes an EngramMeta node on push", async () => {
     const state: InMemoryNeo4jState = {
       statements: [],
       allStatements: [],
@@ -342,7 +342,7 @@ describe("Neo4j adapter: EngramMeta", () => {
     expect(meta).toBeUndefined();
   });
 
-  it("readSnapshotMeta issues a Cypher query for EngramMeta", async () => {
+  it("readSnapshotMeta prefers EngramMeta and accepts the legacy label", async () => {
     const state: InMemoryNeo4jState = {
       statements: [],
       allStatements: [],
@@ -357,7 +357,8 @@ describe("Neo4j adapter: EngramMeta", () => {
     const readStatement = state.allStatements.find(
       (s) => s.text.includes("EngramMeta") && s.text.includes("MATCH"),
     );
-    expect(readStatement).toBeDefined();
+    expect(readStatement?.text).toContain("WHERE m:EngramMeta OR m:EngramMeta");
+    expect(readStatement?.text).toContain("ORDER BY current_label DESC LIMIT 1");
   });
 });
 

@@ -239,7 +239,7 @@ describe("parseConvertedFrontmatter", () => {
 
   it("accepts bare (unquoted) values", () => {
     const parsed = parseConvertedFrontmatter(
-      "---\nengram_source_file: /corpus/bare.pdf\nengram_conversion: unpdf\n---\n\nbody\n",
+      "---\nengram_source_file: /corpus/bare.pdf\nengram_source_file: /corpus/legacy.pdf\nengram_conversion: unpdf\nengram_conversion: old\n---\n\nbody\n",
     );
     expect(parsed).toEqual({ source_file: "/corpus/bare.pdf", conversion: "unpdf" });
   });

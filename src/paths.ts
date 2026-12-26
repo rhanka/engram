@@ -6,7 +6,7 @@
  * new writes always go to `.engram/`.
  */
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 export const DEFAULT_ENGRAM_STATE_DIR = ".engram";
 /** Legacy default state dir (pre-rename product name); read fallback. */
@@ -242,6 +242,18 @@ export function legacyGraphPath(root?: string): string {
 /** graph.json under the legacy `.engram/` default (pre-rename). */
 export function engramCompatGraphPath(root?: string): string {
   return resolveEngramPaths({ root, stateDir: DEFAULT_ENGRAM_STATE_DIR }).graph;
+}
+
+/** The pre-rename spelling of an Engram working file, in the same directory. */
+export function legacyWorkingFilePath(path: string): string {
+  return join(dirname(path), basename(path).replace(/^\.engram_/, ".engram_"));
+}
+
+/** Read the current working file first, falling back to its historical basename. */
+export function resolveWorkingFileInput(path: string): string {
+  if (existsSync(path) || !basename(path).startsWith(".engram_")) return path;
+  const legacy = legacyWorkingFilePath(path);
+  return existsSync(legacy) ? legacy : path;
 }
 
 /**

@@ -6,8 +6,6 @@ trigger: /engram
 
 # /engram
 
-> Alias: `/engram` still triggers this skill (deprecated alias for `/engram`).
-
 Use Engram from VS Code Copilot Chat to build, update, and query the project knowledge graph stored in `.engram/`.
 
 ## Usage
@@ -47,7 +45,7 @@ engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/de
 
 ## Configured Project Profiles
 
-The profile activation rule is explicit: use this branch only when `engram.yaml`, `engram.yaml`, `.engram/config.yaml`, or `.engram/config.yml` exists, or the invocation includes `--config` or `--profile`. If none is active, fallback to the existing non-profile workflow.
+The profile activation rule is explicit: use this branch when Engram discovers a project configuration (such as `engram.yaml` or `.engram/config.yaml`), or the invocation includes `--config` or `--profile`. If none is active, fallback to the existing non-profile workflow.
 
 Configured profile workflow:
 1. Keep the TypeScript runtime proof in `.engram/.engram_runtime.json`; it must contain `"runtime": "typescript"`.
@@ -79,7 +77,7 @@ Do not add embeddings, databases, a resident LLM backend, or a forked OCR/PDF pi
 ## Minimal Execution
 
 ```bash
-command -v engram >/dev/null 2>&1 || command -v engram >/dev/null 2>&1 || npm install -g @sentropic/engram
+command -v engram >/dev/null 2>&1 || npm install -g @sentropic/engram
 engram . --wiki
 ```
 

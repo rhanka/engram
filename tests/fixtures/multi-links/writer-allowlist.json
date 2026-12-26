@@ -1804,7 +1804,7 @@
     "line": 1523,
     "owner": "kiroInstall",
     "kind": "raw-graph-writer",
-    "fingerprint": "1019ea47e003e6f199b7ae00bf2a409555569d7049008028c94c21cf9e855a62",
+    "fingerprint": "bb80cade9d81000b52c863c1efaac024f4a8e028266cc79b76ad2ce83695093b",
     "reason": "Write the installed Kiro skill version marker",
     "count": 1
   },
@@ -1876,7 +1876,7 @@
     "line": 1723,
     "owner": "writeGlobalSkill",
     "kind": "raw-graph-writer",
-    "fingerprint": "d6c1b10f3dfcc9753611d12a984e8217a383d890b36c342ea707b276c8473ee3",
+    "fingerprint": "3d418daf05dbcefdfee4b7827d9824866cfc1ec90fb88f621275ef208e37a59c",
     "reason": "Write the globally installed skill version marker",
     "count": 1
   },
@@ -1903,7 +1903,7 @@
     "line": 1854,
     "owner": "writeProjectSkill",
     "kind": "raw-graph-writer",
-    "fingerprint": "d6c1b10f3dfcc9753611d12a984e8217a383d890b36c342ea707b276c8473ee3",
+    "fingerprint": "3d418daf05dbcefdfee4b7827d9824866cfc1ec90fb88f621275ef208e37a59c",
     "reason": "Write the project-installed skill version marker",
     "count": 1
   },
@@ -2434,7 +2434,7 @@
     "line": 99,
     "owner": "emitDescriptionInstructions",
     "kind": "raw-graph-writer",
-    "fingerprint": "445934063db44cece10a145b594960c1ab738580d267d48129ff28a12d165073",
+    "fingerprint": "680777163eaa0e564615127729f5645d85ebff8a8b99f7a95067a6c498857adc",
     "reason": "Emit node-description assistant instructions as markdown",
     "count": 1
   },
@@ -2533,7 +2533,7 @@
     "line": 229,
     "owner": "preparePdf",
     "kind": "raw-graph-writer",
-    "fingerprint": "47518f5cbc9d71ee6496c3da355c3d7bfb27a4ca987131558d01959b1e280710",
+    "fingerprint": "0558345ebdb2725eaf6b0ace480825344ccecfba92e3b6998410a6d67c0aa96c",
     "reason": "Write OCR source markdown with conversion frontmatter before extraction",
     "count": 1
   },
@@ -3028,7 +3028,7 @@
     "line": 16,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "2f7030c87f7e8fbc5b5d60dc9e6379f3db90db797f3c4981c58877b5dd409d39",
+    "fingerprint": "f18ae6b85ceba82fc95c73c22caf9426e8bb75ccf5223a7ab5d212ad730265c2",
     "reason": "Write semantic input detection metadata before extraction",
     "count": 1
   },
@@ -3037,7 +3037,7 @@
     "line": 17,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "db7060f7a96756a4ebbd9be4ca8ace656af1c0465fb4bcba2156f501ce4795c8",
+    "fingerprint": "be7eafb3f3e250893c8957a479c22ad4aa06e9d2b2832bb3aeb6ecc83a4f7537",
     "reason": "Write source transcript path metadata before extraction",
     "count": 1
   },
@@ -3046,7 +3046,7 @@
     "line": 18,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "204420e5df81f4fa24f8c16de01c7da043dbaa150dc4d091be52a1f576bd860d",
+    "fingerprint": "41dfd0caec1c235fc5a663e855142239140a1b656e17b22c630165175b6ca7df",
     "reason": "Write PDF conversion artifact metadata before extraction",
     "count": 1
   },
@@ -3055,7 +3055,7 @@
     "line": 14,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "fc022a164a12fc0fb2f347d7c29a23788d02e57df6a70d3deebc532b7f5760b8",
+    "fingerprint": "51bbac4fefb99e88de7777cc03dd4761b7523a1d4e8dcbc166e2a06a1925bf01",
     "reason": "Write fresh cached extraction emissions before reducer/capture intake; not a stored graph document",
     "count": 1
   },
@@ -3064,7 +3064,7 @@
     "line": 16,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "809861780e1b2ad15177398a58c3b69ba63b2f7bd1cf7b5cf887bbfb5bbf1ed7",
+    "fingerprint": "86c46e870c13a86eb98d493d2e7151f3b9ad44161e787ce1f512ded0ee366004",
     "reason": "Write uncached input filenames as text",
     "count": 1
   },
@@ -3073,7 +3073,7 @@
     "line": 31,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "407ddc7fe560961e45bb8fc2fe454f3be27ccb364c3260a728f6b45f14e9d2d5",
+    "fingerprint": "bbcb59ca240c741050b49962eaa67fd7436283fb8dfc5ee67b93dacac001b8bd",
     "reason": "Write fresh semantic producer extraction upstream of graph assembly/capture",
     "count": 1
   },
@@ -3082,7 +3082,7 @@
     "line": 20,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "2ac659571d5b190667956c22a14be7a2899bb9b6c2dc6c32b67bf5653c1d2a86",
+    "fingerprint": "94c860ba2b41026aad7138d4281078f5b2f91893fa2b810c7a78868d4a8693af",
     "reason": "Write fresh combined producer extraction upstream of graph assembly/capture",
     "count": 1
   },
@@ -3100,7 +3100,7 @@
     "line": 31,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "01f2f11a7c5ad173e9d9f5a5867d703eef3087cd01882a3bc1d2c5bccbf07618",
+    "fingerprint": "3ca247bd315e9bc9ecf03bd35767fa29539eedc0ccd9c157f787dbd75af95f12",
     "reason": "Write an analysis scratch DTO, not graph records",
     "count": 1
   },
@@ -3118,7 +3118,7 @@
     "line": 23,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "4ef86ae41205646c336519600df32d003d2e3d0c8193b96ddb22c2cf177bf3ed",
+    "fingerprint": "0f404a9c7d58f198817cae501762db9d01e1642f02603ad6d74d3e39b291413d",
     "reason": "Write community label metadata, not graph records",
     "count": 1
   },
@@ -3136,7 +3136,7 @@
     "line": 7,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "48e671fa48dbec379ed7b249df00cfd947fbe51054f790da2875d2a748de2998",
+    "fingerprint": "6e14144a2ea8979de54f81839bebafe386433f78434c8410bed4a86d868de553",
     "reason": "Write incremental file-change detection metadata",
     "count": 1
   },
@@ -3145,7 +3145,7 @@
     "line": 17,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "ed7f61e9f61b75187e7546e730a0e4d53ead2e7112bf13e40d1a6c129bfdd004",
+    "fingerprint": "de68c15d1858efa0dbff622639bad4af869cfe210bc4988388643a03c2f9bcf8",
     "reason": "Write incremental semantic input detection metadata",
     "count": 1
   },
@@ -3154,7 +3154,7 @@
     "line": 18,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "db7060f7a96756a4ebbd9be4ca8ace656af1c0465fb4bcba2156f501ce4795c8",
+    "fingerprint": "be7eafb3f3e250893c8957a479c22ad4aa06e9d2b2832bb3aeb6ecc83a4f7537",
     "reason": "Write source transcript path metadata before extraction",
     "count": 1
   },
@@ -3163,7 +3163,7 @@
     "line": 19,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "204420e5df81f4fa24f8c16de01c7da043dbaa150dc4d091be52a1f576bd860d",
+    "fingerprint": "41dfd0caec1c235fc5a663e855142239140a1b656e17b22c630165175b6ca7df",
     "reason": "Write PDF conversion artifact metadata before extraction",
     "count": 1
   },
@@ -3181,7 +3181,7 @@
     "line": 33,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "01f2f11a7c5ad173e9d9f5a5867d703eef3087cd01882a3bc1d2c5bccbf07618",
+    "fingerprint": "3ca247bd315e9bc9ecf03bd35767fa29539eedc0ccd9c157f787dbd75af95f12",
     "reason": "Write an analysis scratch DTO, not graph records",
     "count": 1
   },
@@ -3208,7 +3208,7 @@
     "line": 23,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "4ef86ae41205646c336519600df32d003d2e3d0c8193b96ddb22c2cf177bf3ed",
+    "fingerprint": "0f404a9c7d58f198817cae501762db9d01e1642f02603ad6d74d3e39b291413d",
     "reason": "Write community label metadata, not graph records",
     "count": 1
   },
@@ -3226,7 +3226,7 @@
     "line": 7,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "48e671fa48dbec379ed7b249df00cfd947fbe51054f790da2875d2a748de2998",
+    "fingerprint": "6e14144a2ea8979de54f81839bebafe386433f78434c8410bed4a86d868de553",
     "reason": "Write incremental file-change detection metadata",
     "count": 1
   },
@@ -3244,7 +3244,7 @@
     "line": 33,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "01f2f11a7c5ad173e9d9f5a5867d703eef3087cd01882a3bc1d2c5bccbf07618",
+    "fingerprint": "3ca247bd315e9bc9ecf03bd35767fa29539eedc0ccd9c157f787dbd75af95f12",
     "reason": "Write an analysis scratch DTO, not graph records",
     "count": 1
   },
@@ -3262,7 +3262,7 @@
     "line": 45,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "2f7030c87f7e8fbc5b5d60dc9e6379f3db90db797f3c4981c58877b5dd409d39",
+    "fingerprint": "f18ae6b85ceba82fc95c73c22caf9426e8bb75ccf5223a7ab5d212ad730265c2",
     "reason": "Write semantic input detection metadata before extraction",
     "count": 1
   },
@@ -3271,7 +3271,7 @@
     "line": 46,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "db7060f7a96756a4ebbd9be4ca8ace656af1c0465fb4bcba2156f501ce4795c8",
+    "fingerprint": "be7eafb3f3e250893c8957a479c22ad4aa06e9d2b2832bb3aeb6ecc83a4f7537",
     "reason": "Write source transcript path metadata before extraction",
     "count": 1
   },
@@ -3280,7 +3280,7 @@
     "line": 47,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "204420e5df81f4fa24f8c16de01c7da043dbaa150dc4d091be52a1f576bd860d",
+    "fingerprint": "41dfd0caec1c235fc5a663e855142239140a1b656e17b22c630165175b6ca7df",
     "reason": "Write PDF conversion artifact metadata before extraction",
     "count": 1
   },
@@ -3289,7 +3289,7 @@
     "line": 14,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "fc022a164a12fc0fb2f347d7c29a23788d02e57df6a70d3deebc532b7f5760b8",
+    "fingerprint": "51bbac4fefb99e88de7777cc03dd4761b7523a1d4e8dcbc166e2a06a1925bf01",
     "reason": "Write fresh cached extraction emissions before reducer/capture intake; not a stored graph document",
     "count": 1
   },
@@ -3298,7 +3298,7 @@
     "line": 16,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "809861780e1b2ad15177398a58c3b69ba63b2f7bd1cf7b5cf887bbfb5bbf1ed7",
+    "fingerprint": "86c46e870c13a86eb98d493d2e7151f3b9ad44161e787ce1f512ded0ee366004",
     "reason": "Write uncached input filenames as text",
     "count": 1
   },
@@ -3307,7 +3307,7 @@
     "line": 31,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "407ddc7fe560961e45bb8fc2fe454f3be27ccb364c3260a728f6b45f14e9d2d5",
+    "fingerprint": "bbcb59ca240c741050b49962eaa67fd7436283fb8dfc5ee67b93dacac001b8bd",
     "reason": "Write fresh semantic producer extraction upstream of graph assembly/capture",
     "count": 1
   },
@@ -3316,7 +3316,7 @@
     "line": 20,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "2ac659571d5b190667956c22a14be7a2899bb9b6c2dc6c32b67bf5653c1d2a86",
+    "fingerprint": "94c860ba2b41026aad7138d4281078f5b2f91893fa2b810c7a78868d4a8693af",
     "reason": "Write fresh combined producer extraction upstream of graph assembly/capture",
     "count": 1
   },
@@ -3334,7 +3334,7 @@
     "line": 31,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "01f2f11a7c5ad173e9d9f5a5867d703eef3087cd01882a3bc1d2c5bccbf07618",
+    "fingerprint": "3ca247bd315e9bc9ecf03bd35767fa29539eedc0ccd9c157f787dbd75af95f12",
     "reason": "Write an analysis scratch DTO, not graph records",
     "count": 1
   },
@@ -3352,7 +3352,7 @@
     "line": 23,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "4ef86ae41205646c336519600df32d003d2e3d0c8193b96ddb22c2cf177bf3ed",
+    "fingerprint": "0f404a9c7d58f198817cae501762db9d01e1642f02603ad6d74d3e39b291413d",
     "reason": "Write community label metadata, not graph records",
     "count": 1
   },
@@ -3370,7 +3370,7 @@
     "line": 7,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "48e671fa48dbec379ed7b249df00cfd947fbe51054f790da2875d2a748de2998",
+    "fingerprint": "6e14144a2ea8979de54f81839bebafe386433f78434c8410bed4a86d868de553",
     "reason": "Write incremental file-change detection metadata",
     "count": 1
   },
@@ -3379,7 +3379,7 @@
     "line": 17,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "ed7f61e9f61b75187e7546e730a0e4d53ead2e7112bf13e40d1a6c129bfdd004",
+    "fingerprint": "de68c15d1858efa0dbff622639bad4af869cfe210bc4988388643a03c2f9bcf8",
     "reason": "Write incremental semantic input detection metadata",
     "count": 1
   },
@@ -3388,7 +3388,7 @@
     "line": 18,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "db7060f7a96756a4ebbd9be4ca8ace656af1c0465fb4bcba2156f501ce4795c8",
+    "fingerprint": "be7eafb3f3e250893c8957a479c22ad4aa06e9d2b2832bb3aeb6ecc83a4f7537",
     "reason": "Write source transcript path metadata before extraction",
     "count": 1
   },
@@ -3397,7 +3397,7 @@
     "line": 19,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "204420e5df81f4fa24f8c16de01c7da043dbaa150dc4d091be52a1f576bd860d",
+    "fingerprint": "41dfd0caec1c235fc5a663e855142239140a1b656e17b22c630165175b6ca7df",
     "reason": "Write PDF conversion artifact metadata before extraction",
     "count": 1
   },
@@ -3415,7 +3415,7 @@
     "line": 33,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "01f2f11a7c5ad173e9d9f5a5867d703eef3087cd01882a3bc1d2c5bccbf07618",
+    "fingerprint": "3ca247bd315e9bc9ecf03bd35767fa29539eedc0ccd9c157f787dbd75af95f12",
     "reason": "Write an analysis scratch DTO, not graph records",
     "count": 1
   },
@@ -3433,7 +3433,7 @@
     "line": 45,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "2f7030c87f7e8fbc5b5d60dc9e6379f3db90db797f3c4981c58877b5dd409d39",
+    "fingerprint": "f18ae6b85ceba82fc95c73c22caf9426e8bb75ccf5223a7ab5d212ad730265c2",
     "reason": "Write semantic input detection metadata before extraction",
     "count": 1
   },
@@ -3442,7 +3442,7 @@
     "line": 46,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "db7060f7a96756a4ebbd9be4ca8ace656af1c0465fb4bcba2156f501ce4795c8",
+    "fingerprint": "be7eafb3f3e250893c8957a479c22ad4aa06e9d2b2832bb3aeb6ecc83a4f7537",
     "reason": "Write source transcript path metadata before extraction",
     "count": 1
   },
@@ -3451,7 +3451,7 @@
     "line": 47,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "204420e5df81f4fa24f8c16de01c7da043dbaa150dc4d091be52a1f576bd860d",
+    "fingerprint": "41dfd0caec1c235fc5a663e855142239140a1b656e17b22c630165175b6ca7df",
     "reason": "Write PDF conversion artifact metadata before extraction",
     "count": 1
   },
@@ -3460,7 +3460,7 @@
     "line": 14,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "fc022a164a12fc0fb2f347d7c29a23788d02e57df6a70d3deebc532b7f5760b8",
+    "fingerprint": "51bbac4fefb99e88de7777cc03dd4761b7523a1d4e8dcbc166e2a06a1925bf01",
     "reason": "Write fresh cached extraction emissions before reducer/capture intake; not a stored graph document",
     "count": 1
   },
@@ -3469,7 +3469,7 @@
     "line": 16,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "809861780e1b2ad15177398a58c3b69ba63b2f7bd1cf7b5cf887bbfb5bbf1ed7",
+    "fingerprint": "86c46e870c13a86eb98d493d2e7151f3b9ad44161e787ce1f512ded0ee366004",
     "reason": "Write uncached input filenames as text",
     "count": 1
   },
@@ -3478,7 +3478,7 @@
     "line": 31,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "407ddc7fe560961e45bb8fc2fe454f3be27ccb364c3260a728f6b45f14e9d2d5",
+    "fingerprint": "bbcb59ca240c741050b49962eaa67fd7436283fb8dfc5ee67b93dacac001b8bd",
     "reason": "Write fresh semantic producer extraction upstream of graph assembly/capture",
     "count": 1
   },
@@ -3487,7 +3487,7 @@
     "line": 20,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "2ac659571d5b190667956c22a14be7a2899bb9b6c2dc6c32b67bf5653c1d2a86",
+    "fingerprint": "94c860ba2b41026aad7138d4281078f5b2f91893fa2b810c7a78868d4a8693af",
     "reason": "Write fresh combined producer extraction upstream of graph assembly/capture",
     "count": 1
   },
@@ -3505,7 +3505,7 @@
     "line": 31,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "01f2f11a7c5ad173e9d9f5a5867d703eef3087cd01882a3bc1d2c5bccbf07618",
+    "fingerprint": "3ca247bd315e9bc9ecf03bd35767fa29539eedc0ccd9c157f787dbd75af95f12",
     "reason": "Write an analysis scratch DTO, not graph records",
     "count": 1
   },
@@ -3523,7 +3523,7 @@
     "line": 23,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "4ef86ae41205646c336519600df32d003d2e3d0c8193b96ddb22c2cf177bf3ed",
+    "fingerprint": "0f404a9c7d58f198817cae501762db9d01e1642f02603ad6d74d3e39b291413d",
     "reason": "Write community label metadata, not graph records",
     "count": 1
   },
@@ -3541,7 +3541,7 @@
     "line": 7,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "48e671fa48dbec379ed7b249df00cfd947fbe51054f790da2875d2a748de2998",
+    "fingerprint": "6e14144a2ea8979de54f81839bebafe386433f78434c8410bed4a86d868de553",
     "reason": "Write incremental file-change detection metadata",
     "count": 1
   },
@@ -3550,7 +3550,7 @@
     "line": 17,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "ed7f61e9f61b75187e7546e730a0e4d53ead2e7112bf13e40d1a6c129bfdd004",
+    "fingerprint": "de68c15d1858efa0dbff622639bad4af869cfe210bc4988388643a03c2f9bcf8",
     "reason": "Write incremental semantic input detection metadata",
     "count": 1
   },
@@ -3559,7 +3559,7 @@
     "line": 18,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "db7060f7a96756a4ebbd9be4ca8ace656af1c0465fb4bcba2156f501ce4795c8",
+    "fingerprint": "be7eafb3f3e250893c8957a479c22ad4aa06e9d2b2832bb3aeb6ecc83a4f7537",
     "reason": "Write source transcript path metadata before extraction",
     "count": 1
   },
@@ -3568,7 +3568,7 @@
     "line": 19,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "204420e5df81f4fa24f8c16de01c7da043dbaa150dc4d091be52a1f576bd860d",
+    "fingerprint": "41dfd0caec1c235fc5a663e855142239140a1b656e17b22c630165175b6ca7df",
     "reason": "Write PDF conversion artifact metadata before extraction",
     "count": 1
   },
@@ -3586,7 +3586,7 @@
     "line": 33,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "01f2f11a7c5ad173e9d9f5a5867d703eef3087cd01882a3bc1d2c5bccbf07618",
+    "fingerprint": "3ca247bd315e9bc9ecf03bd35767fa29539eedc0ccd9c157f787dbd75af95f12",
     "reason": "Write an analysis scratch DTO, not graph records",
     "count": 1
   },
@@ -3613,7 +3613,7 @@
     "line": 23,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "4ef86ae41205646c336519600df32d003d2e3d0c8193b96ddb22c2cf177bf3ed",
+    "fingerprint": "0f404a9c7d58f198817cae501762db9d01e1642f02603ad6d74d3e39b291413d",
     "reason": "Write community label metadata, not graph records",
     "count": 1
   },
@@ -3631,7 +3631,7 @@
     "line": 7,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "48e671fa48dbec379ed7b249df00cfd947fbe51054f790da2875d2a748de2998",
+    "fingerprint": "6e14144a2ea8979de54f81839bebafe386433f78434c8410bed4a86d868de553",
     "reason": "Write incremental file-change detection metadata",
     "count": 1
   },
@@ -3649,7 +3649,7 @@
     "line": 33,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "01f2f11a7c5ad173e9d9f5a5867d703eef3087cd01882a3bc1d2c5bccbf07618",
+    "fingerprint": "3ca247bd315e9bc9ecf03bd35767fa29539eedc0ccd9c157f787dbd75af95f12",
     "reason": "Write an analysis scratch DTO, not graph records",
     "count": 1
   },
@@ -3667,7 +3667,7 @@
     "line": 45,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "2f7030c87f7e8fbc5b5d60dc9e6379f3db90db797f3c4981c58877b5dd409d39",
+    "fingerprint": "f18ae6b85ceba82fc95c73c22caf9426e8bb75ccf5223a7ab5d212ad730265c2",
     "reason": "Write semantic input detection metadata before extraction",
     "count": 1
   },
@@ -3676,7 +3676,7 @@
     "line": 46,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "db7060f7a96756a4ebbd9be4ca8ace656af1c0465fb4bcba2156f501ce4795c8",
+    "fingerprint": "be7eafb3f3e250893c8957a479c22ad4aa06e9d2b2832bb3aeb6ecc83a4f7537",
     "reason": "Write source transcript path metadata before extraction",
     "count": 1
   },
@@ -3685,7 +3685,7 @@
     "line": 47,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "204420e5df81f4fa24f8c16de01c7da043dbaa150dc4d091be52a1f576bd860d",
+    "fingerprint": "41dfd0caec1c235fc5a663e855142239140a1b656e17b22c630165175b6ca7df",
     "reason": "Write PDF conversion artifact metadata before extraction",
     "count": 1
   },
@@ -3694,7 +3694,7 @@
     "line": 14,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "fc022a164a12fc0fb2f347d7c29a23788d02e57df6a70d3deebc532b7f5760b8",
+    "fingerprint": "51bbac4fefb99e88de7777cc03dd4761b7523a1d4e8dcbc166e2a06a1925bf01",
     "reason": "Write fresh cached extraction emissions before reducer/capture intake; not a stored graph document",
     "count": 1
   },
@@ -3703,7 +3703,7 @@
     "line": 16,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "809861780e1b2ad15177398a58c3b69ba63b2f7bd1cf7b5cf887bbfb5bbf1ed7",
+    "fingerprint": "86c46e870c13a86eb98d493d2e7151f3b9ad44161e787ce1f512ded0ee366004",
     "reason": "Write uncached input filenames as text",
     "count": 1
   },
@@ -3712,7 +3712,7 @@
     "line": 31,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "407ddc7fe560961e45bb8fc2fe454f3be27ccb364c3260a728f6b45f14e9d2d5",
+    "fingerprint": "bbcb59ca240c741050b49962eaa67fd7436283fb8dfc5ee67b93dacac001b8bd",
     "reason": "Write fresh semantic producer extraction upstream of graph assembly/capture",
     "count": 1
   },
@@ -3721,7 +3721,7 @@
     "line": 20,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "2ac659571d5b190667956c22a14be7a2899bb9b6c2dc6c32b67bf5653c1d2a86",
+    "fingerprint": "94c860ba2b41026aad7138d4281078f5b2f91893fa2b810c7a78868d4a8693af",
     "reason": "Write fresh combined producer extraction upstream of graph assembly/capture",
     "count": 1
   },
@@ -3739,7 +3739,7 @@
     "line": 31,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "01f2f11a7c5ad173e9d9f5a5867d703eef3087cd01882a3bc1d2c5bccbf07618",
+    "fingerprint": "3ca247bd315e9bc9ecf03bd35767fa29539eedc0ccd9c157f787dbd75af95f12",
     "reason": "Write an analysis scratch DTO, not graph records",
     "count": 1
   },
@@ -3757,7 +3757,7 @@
     "line": 23,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "4ef86ae41205646c336519600df32d003d2e3d0c8193b96ddb22c2cf177bf3ed",
+    "fingerprint": "0f404a9c7d58f198817cae501762db9d01e1642f02603ad6d74d3e39b291413d",
     "reason": "Write community label metadata, not graph records",
     "count": 1
   },
@@ -3775,7 +3775,7 @@
     "line": 7,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "48e671fa48dbec379ed7b249df00cfd947fbe51054f790da2875d2a748de2998",
+    "fingerprint": "6e14144a2ea8979de54f81839bebafe386433f78434c8410bed4a86d868de553",
     "reason": "Write incremental file-change detection metadata",
     "count": 1
   },
@@ -3784,7 +3784,7 @@
     "line": 17,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "ed7f61e9f61b75187e7546e730a0e4d53ead2e7112bf13e40d1a6c129bfdd004",
+    "fingerprint": "de68c15d1858efa0dbff622639bad4af869cfe210bc4988388643a03c2f9bcf8",
     "reason": "Write incremental semantic input detection metadata",
     "count": 1
   },
@@ -3793,7 +3793,7 @@
     "line": 18,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "db7060f7a96756a4ebbd9be4ca8ace656af1c0465fb4bcba2156f501ce4795c8",
+    "fingerprint": "be7eafb3f3e250893c8957a479c22ad4aa06e9d2b2832bb3aeb6ecc83a4f7537",
     "reason": "Write source transcript path metadata before extraction",
     "count": 1
   },
@@ -3802,7 +3802,7 @@
     "line": 19,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "204420e5df81f4fa24f8c16de01c7da043dbaa150dc4d091be52a1f576bd860d",
+    "fingerprint": "41dfd0caec1c235fc5a663e855142239140a1b656e17b22c630165175b6ca7df",
     "reason": "Write PDF conversion artifact metadata before extraction",
     "count": 1
   },
@@ -3820,7 +3820,7 @@
     "line": 33,
     "owner": "<module>",
     "kind": "raw-graph-writer",
-    "fingerprint": "01f2f11a7c5ad173e9d9f5a5867d703eef3087cd01882a3bc1d2c5bccbf07618",
+    "fingerprint": "3ca247bd315e9bc9ecf03bd35767fa29539eedc0ccd9c157f787dbd75af95f12",
     "reason": "Write an analysis scratch DTO, not graph records",
     "count": 1
   },

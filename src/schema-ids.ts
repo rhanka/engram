@@ -12,15 +12,15 @@ export const ENGRAM_SCHEMA_PREFIX = "engram_";
 export const LEGACY_SCHEMA_PREFIX = "engram_";
 
 /**
- * Strict versioned-id shape: `<prefix>_<name>_v<digits>` with a non-empty
- * name. Anything else maps to itself.
+ * Versioned IDs use `<prefix>_<name>_v<digits>` or `<prefix>.<name>/v<digits>`.
+ * Anything else maps to itself.
  */
-const VERSIONED_SCHEMA_ID = /^(engram|engram)_(.+)_v(\d+)$/;
+const VERSIONED_SCHEMA_ID = /^(engram|engram)(_.+_v\d+|\.[\w-]+\/v\d+)$/;
 
 function swapSchemaPrefix(schemaId: string, from: string, to: string): string {
   const match = VERSIONED_SCHEMA_ID.exec(schemaId);
   if (match?.[1] !== from) return schemaId;
-  return `${to}_${match[2]}_v${match[3]}`;
+  return `${to}${match[2]}`;
 }
 
 /**

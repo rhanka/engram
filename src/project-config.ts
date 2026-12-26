@@ -365,6 +365,10 @@ export function normalizeProjectConfig(
 
   const resolvedSourcePath = resolve(sourcePath);
   const configDir = dirname(resolvedSourcePath);
+  const usesLegacyConfig = /^engram\.(ya?ml|json)$/.test(basename(resolvedSourcePath))
+    || basename(configDir) === ".engram";
+  const defaultStateDir = usesLegacyConfig ? ".engram" : ".engram";
+  const defaultStateRoot = basename(configDir) === ".engram" ? configDir : join(configDir, defaultStateDir);
   const profile = asRecord(config.profile) as EngramProjectConfigProfile;
   const inputs = asRecord(config.inputs) as EngramProjectInputs;
   const dataprep = asRecord(config.dataprep) as EngramDataprepPolicy;
@@ -424,7 +428,7 @@ export function normalizeProjectConfig(
         max_markdown_context_chars: asNumber(imageAnalysis.max_markdown_context_chars, 8000),
         batch: {
           completion_window: asString(imageBatch.completion_window) ?? "24h",
-          output_dir: resolvePath(configDir, asString(imageBatch.output_dir) ?? ".engram/image-dataprep/batch"),
+          output_dir: resolvePath(configDir, asString(imageBatch.output_dir) ?? join(defaultStateRoot, "image-dataprep", "batch")),
         },
       },
     },
@@ -444,7 +448,7 @@ export function normalizeProjectConfig(
       },
     },
     outputs: {
-      state_dir: resolvePath(configDir, outputs.state_dir ?? ".engram"),
+      state_dir: resolvePath(configDir, outputs.state_dir ?? defaultStateRoot),
       write_wiki: asBoolean(outputs.write_wiki, false),
       write_profile_report: asBoolean(outputs.write_profile_report, true),
       ontology: {

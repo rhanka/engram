@@ -329,7 +329,7 @@ export function buildWikiDescriptionPrompt(
   const promptVersion = options.promptVersion ?? WIKI_DESCRIPTION_PROMPT_VERSION;
   const maxNeighbors = options.maxNeighbors ?? DEFAULT_NODE_NEIGHBOR_LIMIT;
   const header = [
-    "You are engram. Generate a short source-grounded wiki description.",
+    "You are Engram. Generate a short source-grounded wiki description.",
     "",
     "Constraints:",
     "- 3 to 6 sentences.",

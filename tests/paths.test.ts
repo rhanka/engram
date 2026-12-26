@@ -16,6 +16,7 @@ import {
   legacyGraphPath,
   resolveGraphInputPath,
   resolveEngramPaths,
+  resolveWorkingFileInput,
 } from "../src/paths.js";
 
 describe("engram path contract", () => {
@@ -74,6 +75,22 @@ describe("engram path contract", () => {
     expect(paths.stateDir).toBe(join(root, "custom-graph-state"));
     expect(paths.graph).toBe(join(root, "custom-graph-state", "graph.json"));
     expect(paths.scratch.detect).toBe(join(root, "custom-graph-state", ".engram_detect.json"));
+  });
+
+  it("prefers the current working filename and falls back within the selected state directory", () => {
+    const root = mkdtempSync(join(tmpdir(), "engram-working-file-"));
+    try {
+      const { stateDir, scratch } = resolveEngramPaths({ root, stateDir: ".engram" });
+      mkdirSync(stateDir);
+      const legacy = join(stateDir, ".engram_semantic.json");
+      expect(resolveWorkingFileInput(scratch.semantic)).toBe(scratch.semantic);
+      writeFileSync(legacy, "{}");
+      expect(resolveWorkingFileInput(scratch.semantic)).toBe(legacy);
+      writeFileSync(scratch.semantic, "{}");
+      expect(resolveWorkingFileInput(scratch.semantic)).toBe(scratch.semantic);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("provides default path helpers", () => {

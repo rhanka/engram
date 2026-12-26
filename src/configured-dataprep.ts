@@ -192,7 +192,8 @@ function mergeDetections(detections: DetectionResult[], root: string): Detection
       }
     }
     merged.skipped_sensitive.push(...detection.skipped_sensitive);
-    merged.engramignore_patterns += detection.engramignore_patterns;
+    merged.engramignore_patterns = (merged.engramignore_patterns ?? 0) +
+      (detection.engramignore_patterns ?? detection.engramignore_patterns ?? 0);
   }
   return recomputeDetection({
     ...merged,
