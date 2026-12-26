@@ -5,6 +5,423 @@
       "format": "sentropic.registry-entry/v1",
       "contractVersion": "1.1.4",
       "kind": "ontology",
+      "id": "sentropic.engram.change-management",
+      "name": "Change management",
+      "description": "An ontology for organisational change, adoption and evidence, with public method mappings.",
+      "entryVersion": "0.1.0",
+      "publisher": {
+        "packageName": "@sentropic/engram-ontologies",
+        "packageVersion": "0.0.0"
+      },
+      "compatibility": {
+        "entryContract": "1.1.4",
+        "packages": [
+          {
+            "name": "@sentropic/engram",
+            "range": ">=0.37.0 <0.39.0"
+          }
+        ],
+        "schemaProfiles": [
+          "change-management/0.1.0"
+        ],
+        "requiredHostFeatures": [
+          "ontology-descriptors"
+        ],
+        "optionalHostFeatures": []
+      },
+      "parameters": {
+        "schemaVersion": "1",
+        "schema": {
+          "$ref": "engram:change-management@0.1.0"
+        },
+        "defaults": {}
+      },
+      "bindings": [
+        {
+          "key": "profile",
+          "contract": "engram:engram-profile/0.1.0#sha256=0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6",
+          "required": true
+        }
+      ],
+      "assets": [
+        {
+          "role": "readme",
+          "path": "profiles/change-management/0.1.0/README.md",
+          "sha256": "fcf0feea7f37e2a5bb2f4e2389f5f1f01023d0af98df904b17817dd1285478aa",
+          "mediaType": "text/markdown"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/engram.yaml",
+          "sha256": "3c892231f124da7cd61972e303ec5a4d963c779a74f912aee6b74d5fb41effd6",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/acmp.yaml",
+          "sha256": "a36d05a87791c27bf07b7efcf4db4241eddfc6c26f7268668c07a3a007646aa2",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/agile-lean.yaml",
+          "sha256": "e8c813eca86522530045b0079cb44032fc3c1ba454a36151649d5ef879116b3f",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/behavioural.yaml",
+          "sha256": "377318602023450748af456a819dcb275287b3fc5b0a57b64d3d78aaa29ff38c",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/bridges.yaml",
+          "sha256": "834b9dc410cc8df6be8918f12e013e25bfe57f1be5612c33e4f85482d1658b1a",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/burke-litwin.yaml",
+          "sha256": "8a4253116db87111a8cbf037bfbcf3a4f88eb9228d27bf97eeb8199a413949cb",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/cmi.yaml",
+          "sha256": "f999622ae680072f334b1c75e1ee7fc2c2bc03d9598d031509881d23fd7cbf30",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/itil.yaml",
+          "sha256": "8f8d63cb1235829c5c087060fa9c4cf1e02decbcbdde959786d46e0ffae3e210",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/kotter.yaml",
+          "sha256": "62ba15d1d7737d9de9da6424c8c57778c31d47101740f04baabe2ded07393d4c",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/kubler-ross.yaml",
+          "sha256": "64d49b00431a478c0111f8c73eb04a58a4c037e0726aaf1b5c3d3c62cb418c61",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/lewin.yaml",
+          "sha256": "8d3b00820d97f856ee345cdb4d2777b7f7d19d56a76394fb3a93a2ab6d98772b",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/mckinsey-7s.yaml",
+          "sha256": "50f16c7451ed423b238345bd48b0232aba4364cd9d2ece983155ef55782dadba",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/pmi.yaml",
+          "sha256": "1ba5d33addb544f857f384f5efdadc7d3ac8f063fb89adfcd4dccf81a5c8aa69",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/prosci.yaml",
+          "sha256": "af9323fc45b1dd2549efdcf8186c79d8a24d359428364f95340c6c04331dfcb0",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/change-management/0.1.0/mappings/satir.yaml",
+          "sha256": "e60955516485d1896073a251deafb5cba455cbc9321af0188f77e98e6c3b27be",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "profile-data",
+          "path": "profiles/change-management/0.1.0/profile.yaml",
+          "sha256": "51d40b38fe8c776928a8fbdc316bc6b03fc5858abba394019ba5e9397da58193",
+          "mediaType": "application/yaml"
+        },
+        {
+          "role": "profile-manifest",
+          "path": "profiles/change-management/0.1.0/manifest.json",
+          "sha256": "c7cdefe72c25743bbb93fbd95c1dcae67665fde71548cb936254f505e9617efc",
+          "mediaType": "application/json"
+        },
+        {
+          "role": "provenance",
+          "path": "registry/provenance/change-management/0.1.0.provenance.v1.json",
+          "mediaType": "application/json",
+          "sha256": "8bba9503a6eabdcb7bb4ad143f075d721956cd28dbf52d1db1d3db1b20e58014"
+        }
+      ],
+      "ontology": {
+        "canonicalRef": "engram:change-management@0.1.0",
+        "namespace": "engram",
+        "owner": "engram",
+        "profileShape": "engram-profile",
+        "artifactKind": "profile",
+        "profilePin": {
+          "id": "change-management",
+          "version": "0.1.0",
+          "contentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+        },
+        "stack": [
+          {
+            "id": "change-management",
+            "version": "0.1.0",
+            "contentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+          }
+        ],
+        "digests": {
+          "contentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6",
+          "pinsDigest": "cba6ae711d29a83fe01c2c90601f84d37dab4bf7226f280fcf3cdb3bf59abdae",
+          "resultEvidence": {
+            "evidenceState": "unresolved"
+          }
+        },
+        "ruleSheets": [],
+        "lifecycle": "draft",
+        "provenance": {
+          "sourceRef": "registry/provenance/change-management/0.1.0.provenance.v1.json",
+          "sourceRevision": "8bba9503a6eabdcb7bb4ad143f075d721956cd28dbf52d1db1d3db1b20e58014"
+        },
+        "lineage": {
+          "parents": [],
+          "mappings": [],
+          "migrations": []
+        },
+        "conflictPolicy": "engram:g0-conflicts@1",
+        "completeness": "complete",
+        "corpusRef": {
+          "ref": "engram:change-management@0.1.0",
+          "digest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68"
+        },
+        "receipts": [],
+        "migrations": [],
+        "consumers": [],
+        "compatibility": {
+          "renderer": "transitional:engram-ontology-catalogue",
+          "adapter": "transitional:engram-profile"
+        },
+        "visibility": "public",
+        "linkedTools": [],
+        "artifactBinding": {
+          "artifactKind": "profile",
+          "profilePin": {
+            "id": "change-management",
+            "version": "0.1.0",
+            "contentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+          },
+          "stack": [
+            {
+              "id": "change-management",
+              "version": "0.1.0",
+              "contentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            }
+          ]
+        }
+      },
+      "extensions": {
+        "sentropic.engram.optional-pack": [
+          {
+            "id": "sentropic.engram.change-management-ext-acmp",
+            "ontologyVersion": "0.1.0",
+            "availability": "private",
+            "locator": {
+              "repository": "rhanka/engram-ontologies-private",
+              "path": "change-management-ext-acmp/0.1.0/"
+            },
+            "base": {
+              "relation": "derives-from",
+              "targetId": "sentropic.engram.change-management",
+              "targetVersion": "0.1.0",
+              "targetContentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            },
+            "baseBundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68",
+            "bundleDigest": "9678408d01db8882c8e89a8faa6c3edcd9447c2dde69e12d35560077e92ca308"
+          },
+          {
+            "id": "sentropic.engram.change-management-ext-agile-lean",
+            "ontologyVersion": "0.1.0",
+            "availability": "private",
+            "locator": {
+              "repository": "rhanka/engram-ontologies-private",
+              "path": "change-management-ext-agile-lean/0.1.0/"
+            },
+            "base": {
+              "relation": "derives-from",
+              "targetId": "sentropic.engram.change-management",
+              "targetVersion": "0.1.0",
+              "targetContentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            },
+            "baseBundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68",
+            "bundleDigest": "f8638488908207ad40314a8997188e2afb7a54a2cdd895c893f2180881c9e538"
+          },
+          {
+            "id": "sentropic.engram.change-management-ext-bridges",
+            "ontologyVersion": "0.1.0",
+            "availability": "private",
+            "locator": {
+              "repository": "rhanka/engram-ontologies-private",
+              "path": "change-management-ext-bridges/0.1.0/"
+            },
+            "base": {
+              "relation": "derives-from",
+              "targetId": "sentropic.engram.change-management",
+              "targetVersion": "0.1.0",
+              "targetContentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            },
+            "baseBundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68",
+            "bundleDigest": "468492f3f667264cc3b03af258ac657568c59d70b32c1f3bd93f04716d83b2fd"
+          },
+          {
+            "id": "sentropic.engram.change-management-ext-burke-litwin",
+            "ontologyVersion": "0.1.0",
+            "availability": "private",
+            "locator": {
+              "repository": "rhanka/engram-ontologies-private",
+              "path": "change-management-ext-burke-litwin/0.1.0/"
+            },
+            "base": {
+              "relation": "derives-from",
+              "targetId": "sentropic.engram.change-management",
+              "targetVersion": "0.1.0",
+              "targetContentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            },
+            "baseBundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68",
+            "bundleDigest": "0073feb2b365d2f67569b678f1103445afafbcac4ab2a474d1dbfee9f9d6bb28"
+          },
+          {
+            "id": "sentropic.engram.change-management-ext-cmi",
+            "ontologyVersion": "0.1.0",
+            "availability": "private",
+            "locator": {
+              "repository": "rhanka/engram-ontologies-private",
+              "path": "change-management-ext-cmi/0.1.0/"
+            },
+            "base": {
+              "relation": "derives-from",
+              "targetId": "sentropic.engram.change-management",
+              "targetVersion": "0.1.0",
+              "targetContentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            },
+            "baseBundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68",
+            "bundleDigest": "47f08b74316c4db972c6c08aa9cce99366c8319e93f26c3ed03bfbc5d5e99cd1"
+          },
+          {
+            "id": "sentropic.engram.change-management-ext-itil",
+            "ontologyVersion": "0.1.0",
+            "availability": "private",
+            "locator": {
+              "repository": "rhanka/engram-ontologies-private",
+              "path": "change-management-ext-itil/0.1.0/"
+            },
+            "base": {
+              "relation": "derives-from",
+              "targetId": "sentropic.engram.change-management",
+              "targetVersion": "0.1.0",
+              "targetContentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            },
+            "baseBundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68",
+            "bundleDigest": "6eb162cf5af63ea2fcf6400b52a3c37fb42d09978208a9698eaaf76dca23022c"
+          },
+          {
+            "id": "sentropic.engram.change-management-ext-kotter",
+            "ontologyVersion": "0.1.0",
+            "availability": "private",
+            "locator": {
+              "repository": "rhanka/engram-ontologies-private",
+              "path": "change-management-ext-kotter/0.1.0/"
+            },
+            "base": {
+              "relation": "derives-from",
+              "targetId": "sentropic.engram.change-management",
+              "targetVersion": "0.1.0",
+              "targetContentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            },
+            "baseBundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68",
+            "bundleDigest": "f032b080911c7e74d53520465ca3c93ce360bff89e9ccc615ec55adda1bec436"
+          },
+          {
+            "id": "sentropic.engram.change-management-ext-mckinsey-7s",
+            "ontologyVersion": "0.1.0",
+            "availability": "private",
+            "locator": {
+              "repository": "rhanka/engram-ontologies-private",
+              "path": "change-management-ext-mckinsey-7s/0.1.0/"
+            },
+            "base": {
+              "relation": "derives-from",
+              "targetId": "sentropic.engram.change-management",
+              "targetVersion": "0.1.0",
+              "targetContentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            },
+            "baseBundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68",
+            "bundleDigest": "fa91fed00a19728b0b75c48205e9205d28ce2436ecad3977f10c3c1b8aa88b5b"
+          },
+          {
+            "id": "sentropic.engram.change-management-ext-pmi",
+            "ontologyVersion": "0.1.0",
+            "availability": "private",
+            "locator": {
+              "repository": "rhanka/engram-ontologies-private",
+              "path": "change-management-ext-pmi/0.1.0/"
+            },
+            "base": {
+              "relation": "derives-from",
+              "targetId": "sentropic.engram.change-management",
+              "targetVersion": "0.1.0",
+              "targetContentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            },
+            "baseBundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68",
+            "bundleDigest": "a26f6c8ccd73875ce945696f1a152657b8f4503a221afcab7f06fc3324cc0fa6"
+          },
+          {
+            "id": "sentropic.engram.change-management-ext-prosci",
+            "ontologyVersion": "0.1.0",
+            "availability": "private",
+            "locator": {
+              "repository": "rhanka/engram-ontologies-private",
+              "path": "change-management-ext-prosci/0.1.0/"
+            },
+            "base": {
+              "relation": "derives-from",
+              "targetId": "sentropic.engram.change-management",
+              "targetVersion": "0.1.0",
+              "targetContentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            },
+            "baseBundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68",
+            "bundleDigest": "9a12ac169ca58b2089a6437144f22298fc32504119482d2941635556923ccebf"
+          },
+          {
+            "id": "sentropic.engram.change-management-ext-satir",
+            "ontologyVersion": "0.1.0",
+            "availability": "private",
+            "locator": {
+              "repository": "rhanka/engram-ontologies-private",
+              "path": "change-management-ext-satir/0.1.0/"
+            },
+            "base": {
+              "relation": "derives-from",
+              "targetId": "sentropic.engram.change-management",
+              "targetVersion": "0.1.0",
+              "targetContentDigest": "0b6a26305d21c10f40c8b0afae2bb34bb2b14bed42cdb08a178d5294565383c6"
+            },
+            "baseBundleDigest": "51d1b027697b047cbb1dfcd9003010c738e52badec063a11c4fbb0ed6a689d68",
+            "bundleDigest": "cd7f4cdf60b30e7ce8c8c336220712e2b335735038e2aabdd4050276d4cc03e0"
+          }
+        ]
+      }
+    },
+    {
+      "format": "sentropic.registry-entry/v1",
+      "contractVersion": "1.1.4",
+      "kind": "ontology",
       "id": "sentropic.engram.client-sourcing",
       "name": "Client sourcing",
       "description": "Reusable ontology for client sourcing and claim evidence.",

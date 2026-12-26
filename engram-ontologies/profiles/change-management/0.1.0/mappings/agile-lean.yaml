@@ -1,0 +1,55 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: Agile and lean change approaches
+methodSlug: agile-lean
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-agile-lean
+  id: change-management-ext-agile-lean
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-agile-lean@0.1.0"
+  contentIncluded: false
+  status: private-skeleton
+sequenceDataIncluded: false
+entries:
+  - concept: "Agile change agent certification"
+    description: "An examined practitioner credential aligned with agile change practice."
+    coreTarget: "none"
+    matchKind: none
+  - concept: "Blast radius"
+    description: "The span of people actually touched by a small trial change."
+    coreTarget: "targetsGroup"
+    matchKind: approximate
+  - concept: "Co-creation"
+    description: "Designing the change with affected people rather than for them."
+    coreTarget: "Intervention.interventionKind = coCreation"
+    matchKind: exact
+  - concept: "Experiment hypothesis card"
+    description: "A short record stating the believed effect and the signal that would confirm it."
+    coreTarget: "Artefact.artefactKind = experimentCard"
+    matchKind: exact
+  - concept: "Iterative learning cycle"
+    description: "Short cycles that revisit diagnosis, options and trials without a fixed master plan."
+    coreTarget: "Phase.executionSemantics = iterativeSprint"
+    matchKind: approximate
+  - concept: "Lean change canvas"
+    description: "A lightweight one-page alignment view that is updated as learning arrives."
+    coreTarget: "Artefact.artefactKind = changeCanvas"
+    matchKind: narrower
+  - concept: "Minimum viable change"
+    description: "The smallest trial change that can test whether an idea works."
+    coreTarget: "Intervention.isHypothesisDriven"
+    matchKind: approximate
+  - concept: "Options prioritisation by effort and value"
+    description: "Ranking candidate changes by expected value against cost and effort."
+    coreTarget: "Intervention.effortHours"
+    matchKind: approximate
+gaps:
+  methodToCore:
+    - "Certification syllabi stay in the private extension under the user licence and are not shipped here."
+    - "The canvas artefact found in review carries CC BY-SA terms, so derived canvas templates must honour ShareAlike instead of being silently relicensed."
+  coreToMethod:
+    - "These approaches intentionally eschew heavy architecture modelling and formal phase-gate sign-off."

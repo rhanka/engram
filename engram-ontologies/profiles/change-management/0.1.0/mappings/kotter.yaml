@@ -1,0 +1,100 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: Kotter change process and accelerators
+methodSlug: kotter
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-kotter
+  id: change-management-ext-kotter
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-kotter@0.1.0"
+  contentIncluded: false
+  status: private-skeleton
+sequenceDataIncluded: false
+entries:
+  - concept: "Anchor new approaches in the culture"
+    description: "Making the new behaviours stick through norms, hiring and promotion habits."
+    coreTarget: "Phase.phaseKind = anchorSustain"
+    matchKind: approximate
+  - concept: "Big opportunity"
+    description: "A compelling opening that makes timely action feel worthwhile."
+    coreTarget: "ChangeInitiative.urgencyDriverSummary"
+    matchKind: approximate
+  - concept: "Build and evolve a guiding coalition"
+    description: "Growing a cross-level leadership group that keeps guiding the effort."
+    coreTarget: "Role.roleKind = governingBodyMember"
+    matchKind: approximate
+  - concept: "Communicate the change vision"
+    description: "Explaining the intended future repeatedly and through many channels."
+    coreTarget: "Intervention.interventionKind = leadershipCommunication"
+    matchKind: approximate
+  - concept: "Consolidate gains and produce more change"
+    description: "Using early credibility to extend the change into further areas."
+    coreTarget: "Phase.phaseKind = validateAdapt"
+    matchKind: approximate
+  - concept: "Create a sense of urgency around a big opportunity"
+    description: "Building shared belief that waiting is riskier than acting now."
+    coreTarget: "ChangeInitiative.urgencyDriverSummary"
+    matchKind: approximate
+  - concept: "Create the guiding coalition"
+    description: "Bringing together influential people across levels and silos to lead."
+    coreTarget: "Role.roleKind = governingBodyMember"
+    matchKind: approximate
+  - concept: "Develop a vision and strategy"
+    description: "Describing a reachable future state and the initiatives that lead there."
+    coreTarget: "ChangeInitiative.visionStatement"
+    matchKind: approximate
+  - concept: "Dual operating system"
+    description: "Running everyday hierarchy and an agile volunteer network side by side."
+    coreTarget: "ChangeInitiative.deliveryModality = continuous"
+    matchKind: approximate
+  - concept: "Empower broad-based action"
+    description: "Removing obstacles so many people can act without layers of approval."
+    coreTarget: "Barrier + addressesBarrier"
+    matchKind: approximate
+  - concept: "Enable action by removing barriers"
+    description: "Clearing structural and personal obstacles that block willing people."
+    coreTarget: "addressesBarrier"
+    matchKind: approximate
+  - concept: "Enlist a volunteer army"
+    description: "Recruiting opt-in volunteers across the organisation to drive the work."
+    coreTarget: "RoleAssignment.isOptInVolunteer"
+    matchKind: approximate
+  - concept: "Establish a sense of urgency"
+    description: "Creating shared belief that the status quo is no longer acceptable."
+    coreTarget: "ChangeInitiative.urgencyDriverSummary"
+    matchKind: approximate
+  - concept: "Form a change vision and strategic initiatives"
+    description: "Setting a future direction and the targeted initiatives that pursue it."
+    coreTarget: "ChangeInitiative.visionStatement"
+    matchKind: approximate
+  - concept: "Generate and celebrate short-term wins"
+    description: "Producing visible early results and recognising them publicly."
+    coreTarget: "Milestone"
+    matchKind: approximate
+  - concept: "Generate short-term wins"
+    description: "Delivering visible early results that build belief in the direction."
+    coreTarget: "Milestone"
+    matchKind: approximate
+  - concept: "Institute change"
+    description: "Embedding the new approach in culture, systems and everyday practice."
+    coreTarget: "Phase.phaseKind = anchorSustain"
+    matchKind: approximate
+  - concept: "Sustain acceleration"
+    description: "Keeping momentum and renewing energy after the first gains."
+    coreTarget: "Phase.phaseKind = validateAdapt"
+    matchKind: approximate
+  - concept: "Volunteer participants"
+    description: "People who opt in to help lead change beyond their day job."
+    coreTarget: "Role.roleKind = volunteerContributor"
+    matchKind: approximate
+gaps:
+  methodToCore:
+    - "Consulting diagnostics, training and playbooks stay in the private extension under the user licence and are not shipped here."
+    - "No step order is stored as data in this file, so sequential use is a private-extension concern."
+    - "Win tagging on milestones is held by the private extension and is not a core milestone kind."
+  coreToMethod:
+    - "The method offers no granular per-role impact analysis or individual readiness diagnostics."

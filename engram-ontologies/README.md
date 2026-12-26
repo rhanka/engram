@@ -5,6 +5,11 @@ each view and provenance record. Client sourcing 0.1.0 defines the reusable
 model. France identity 0.1.0 adds issuer identities from GLEIF and INSEE. See
 the edition README for attribution and field coverage.
 
+Change management 0.1.0 defines a draft core for organisational change,
+adoption and evidence. Its edition includes 14 public method mappings and
+lists 11 optional private extensions in the catalogue.
+[Change management edition](profiles/change-management/0.1.0/README.md)
+
 ## Attach the private France pack
 
 With authorized access, check out the private repository named by

@@ -1,0 +1,71 @@
+mappingFormat: sentropic.engram.open-mapping/0.1.0
+coreProfile:
+  lineageId: sentropic.engram.change-management
+  id: change-management
+  version: "0.1.0"
+  canonicalRef: "engram:change-management@0.1.0"
+method: ITIL 4 organisational change management practice
+methodSlug: itil
+privateExtension:
+  lineageId: sentropic.engram.change-management-ext-itil
+  id: change-management-ext-itil
+  version: "0.1.0"
+  canonicalRef: "engram:change-management-ext-itil@0.1.0"
+  contentIncluded: false
+  status: private-skeleton
+sequenceDataIncluded: false
+entries:
+  - concept: "Change enablement"
+    description: "Technical control of service changes, distinct from the human adoption practice."
+    coreTarget: "none"
+    matchKind: none
+  - concept: "Clear and relevant objectives enabler"
+    description: "Making the purpose of the change plain and tied to value."
+    coreTarget: "Objective"
+    matchKind: broader
+  - concept: "Continual improvement register"
+    description: "A service-management log where improvement items are tracked over time."
+    coreTarget: "none"
+    matchKind: none
+  - concept: "Guiding principles"
+    description: "General design qualities that shape how improvements are carried out."
+    coreTarget: "none"
+    matchKind: none
+  - concept: "Information and technology dimension"
+    description: "The tools and information flows involved in the service."
+    coreTarget: "ArchitectureDimension.dimensionKind = informationSystems"
+    matchKind: approximate
+  - concept: "Organisation and people dimension"
+    description: "The people, roles and structures behind the service."
+    coreTarget: "ArchitectureDimension.dimensionKind = peopleAndRoles"
+    matchKind: approximate
+  - concept: "Partners and suppliers dimension"
+    description: "External parties who provide or influence parts of the service."
+    coreTarget: "ArchitectureDimension.dimensionKind = partnersAndSuppliers"
+    matchKind: exact
+  - concept: "Practice success factors"
+    description: "Outcome measures such as awareness, resistance level and satisfaction with the practice."
+    coreTarget: "ReadinessMetric"
+    matchKind: approximate
+  - concept: "Strong and committed leadership enabler"
+    description: "Visible leadership that backs the change and removes blockers."
+    coreTarget: "Role.roleKind = executiveSponsor"
+    matchKind: approximate
+  - concept: "Sustained improvement enabler"
+    description: "Keeping gains alive through ongoing review and adjustment."
+    coreTarget: "Phase.phaseKind = anchorSustain"
+    matchKind: approximate
+  - concept: "Value streams and processes dimension"
+    description: "The end-to-end activities that create value for service consumers."
+    coreTarget: "ArchitectureDimension.dimensionKind = workProcesses"
+    matchKind: approximate
+  - concept: "Willing and prepared participants enabler"
+    description: "People who both want to take part and have the capability to do so."
+    coreTarget: "IndividualStateMeasure.stateDimension = motivation"
+    matchKind: approximate
+gaps:
+  methodToCore:
+    - "Full practice guide text and value-stream mappings stay in the private extension under subscription licence and are not shipped here."
+    - "Practice guides were published from 2020 onward, so earlier dating in the research draft is not asserted here."
+  coreToMethod:
+    - "The practice sits inside service management and offers no deep psychological transition model."
