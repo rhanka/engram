@@ -272,10 +272,7 @@ describe("generate report", () => {
       ".",
     );
 
-    // 2 re_exports + 1 imports_from = the new line must record the
-    // re_exports count so audit-trail consumers can compare to upstream's
-    // 162-edges signal on a Next.js codebase. Sorted by count desc, ties by
-    // relation name asc.
+    // Sort edge kinds by descending count, then by relation name.
     expect(report).toContain("Edge kinds:");
     expect(report).toMatch(/re_exports: 2/);
     expect(report).toMatch(/imports_from: 1/);

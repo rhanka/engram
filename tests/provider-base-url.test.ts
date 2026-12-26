@@ -70,7 +70,6 @@ describe("providerBaseUrlOk", () => {
   });
 
   it("allows http to 169.254.169.254 with a warning (no SSRF block — on-prem LLM gateway)", () => {
-    // The upstream e3993e4 deliberately omits the ingest SSRF guard.
     // providerBaseUrlOk is NOT the validateOllamaBaseUrl guard — it only
     // checks scheme and warns on plaintext. 169.254.x is just a non-loopback
     // http host → warns, doesn't throw or return false.
@@ -253,7 +252,7 @@ describe("loadCustomProviders", () => {
       env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "1" },
     });
 
-    // Upstream processes local first then global → global overwrites local.
+    // Global entries override local entries with the same name.
     expect(loaded["shared"]?.base_url).toBe("https://global.example/v1");
   });
 

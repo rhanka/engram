@@ -47,8 +47,7 @@ describe("Claude integration contract", () => {
     );
     const matchers = (settings.hooks?.PreToolUse ?? []).map((entry) => entry.matcher ?? "");
 
-    // Two engram hooks: Bash (search bypass) + Read|Glob (direct-read bypass,
-    // port of upstream 5cc7ec8 #1114).
+    // Two engram hooks cover Bash searches and direct Read|Glob calls.
     expect(commands.filter((command) => command.includes("engram")).length).toBeGreaterThanOrEqual(2);
     expect(commands.some((command) => command.includes("stale engram hook"))).toBe(false);
     expect(commands.some((command) => command.includes("unrelated hook"))).toBe(true);

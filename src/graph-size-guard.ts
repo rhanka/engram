@@ -1,9 +1,6 @@
 /**
  * graph.json memory-bomb cap.
  *
- * Port of `engram.security._MAX_GRAPH_FILE_BYTES` + `check_graph_file_size_cap`
- * from upstream `safishamsi/graphify` commit `b6127aa` (PR #956).
- *
  * Reject `.engram/graph.json` payloads larger than the cap before they are
  * JSON-parsed (read) or serialized (write). Without this, a multi-gigabyte
  * graph.json can exhaust process memory during `JSON.parse` + graphology
@@ -23,8 +20,7 @@ export type GraphSizeMode = "read" | "write";
 /**
  * Throw if `bytes` exceeds {@link GRAPH_JSON_MAX_BYTES}.
  *
- * The error message mirrors upstream's wording so cross-language operators
- * can pattern-match on it: `graph file <path?> is <bytes> bytes, exceeds
+ * The error message has the form `graph file <path?> is <bytes> bytes, exceeds
  * <cap> byte cap (<mode>)`. The trailing `(<mode>)` discriminator lets
  * callers tell read-time bombs from write-time bombs in logs.
  */

@@ -184,10 +184,7 @@ export function generate(
   const today = new Date().toISOString().slice(0, 10);
 
   const confidences: string[] = [];
-  // Track edge-kind counts (port of upstream safishamsi 1494874 — a new
-  // `re_exports` edge kind warrants surface counts so audit-trail consumers
-  // can read the barrel-aware delta). Generic: every relation seen on the
-  // graph gets a row, not just re_exports.
+  // Count every relation, including barrel re-exports, for the audit trail.
   const edgeKindCounts = new Map<string, number>();
   G.forEachEdge((_, data) => {
     confidences.push((data.confidence as string) ?? "EXTRACTED");
@@ -239,9 +236,6 @@ export function generate(
   );
 
   // Per-kind edge breakdown: sorted by count desc, ties by relation name asc.
-  // Surfaces the new `re_exports` edge kind (port of upstream safishamsi
-  // 1494874) without singling it out — every relation is listed so the
-  // report stays generic.
   if (edgeKindCounts.size > 0) {
     const breakdown = [...edgeKindCounts.entries()]
       .sort(([ra, ca], [rb, cb]) => (cb - ca) || compareCodeUnits(ra, rb))
@@ -305,9 +299,7 @@ export function generate(
     lines.push(
       "",
       `### Community ${cid} - "${label}"`,
-      // Format cohesion at display time with 2 decimals — upstream 2d783e5
-      // dropped the in-cluster rounding so the split threshold sees the raw
-      // ratio; the rendered report still shows a short value.
+      // Round only when rendering so the split threshold uses the raw ratio.
       `Cohesion: ${score.toFixed(2)}`,
       `Nodes (${realNodes.length}): ${display.join(", ")}${suffix}`.trimEnd(),
     );

@@ -16,7 +16,7 @@ function edgeLabels(result: ExtractionResult, relation: string): Array<[string, 
     .map((e) => [labelById.get(e.source) ?? e.source, labelById.get(e.target) ?? e.target]);
 }
 
-describe("Ruby module/factory containers (upstream 13e2bdd / #1640)", () => {
+describe("Ruby module/factory containers", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-ruby-containers-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
@@ -79,7 +79,7 @@ describe("Ruby module/factory containers (upstream 13e2bdd / #1640)", () => {
   });
 });
 
-describe("Ruby mixes_in edges (upstream 6631af7 / #1668)", () => {
+describe("Ruby mixes_in edges", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-ruby-mixins-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

@@ -44,7 +44,7 @@ afterEach(() => {
   }
 });
 
-describe("project-scoped skill installs (upstream b347492 / #931)", () => {
+describe("project-scoped skill installs", () => {
   it("writes the Claude skill into the project, not the user home", () => {
     const project = makeTempDir("engram-project-claude-");
     const restore = silenceConsole();
@@ -138,7 +138,7 @@ describe("project-scoped skill installs (upstream b347492 / #931)", () => {
   });
 
   it("supports every skill-based platform with a project-scoped install", () => {
-    // `pi` is not in the TS PLATFORM_CONFIG (upstream-only); we ship the rest.
+    // `pi` is not in the TS PLATFORM_CONFIG; we ship the rest.
     const platforms = [
       "claude",
       "windows",
@@ -276,7 +276,7 @@ describe("project-scoped skill installs (upstream b347492 / #931)", () => {
   });
 });
 
-describe("project-scoped install CLI flag parsing (upstream b347492)", () => {
+describe("project-scoped install CLI flag parsing", () => {
   it("install --project routes through projectInstall (smoke via main argv)", async () => {
     const project = makeTempDir("engram-project-cli-install-");
     const cwd = process.cwd();

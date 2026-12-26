@@ -54,7 +54,7 @@ function toolText(result: Awaited<ReturnType<Client["callTool"]>>): string {
     .join("\n");
 }
 
-describe("multi-project MCP serving (upstream 9e7fbcb)", () => {
+describe("multi-project MCP serving", () => {
   it("exposes an optional project_path on every tool", async () => {
     const dir = makeTempDir("engram-mp-tools-");
     const graphPath = join(dir, "graph.json");

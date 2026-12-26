@@ -92,7 +92,7 @@ describe("cluster-only when output dir is missing", () => {
   it("public CLI cluster-only re-creates .engram/ subdirs when only graph.json survived", async () => {
     const root = tempProject();
     // Seed .engram/graph.json then delete sibling artifacts to mimic the
-    // upstream scenario (user archived the rest of the output directory).
+    // case where the user archived the rest of the output directory.
     const stateDir = join(root, ".engram");
     mkdirSync(stateDir, { recursive: true });
     writeFileSync(join(stateDir, "graph.json"), JSON.stringify(fixtureGraph()), "utf-8");

@@ -112,7 +112,7 @@ describe("buildFromJson", () => {
     expect(hyperedges?.[0]?.source_file).toBe("src/middleware/auth.ts");
   });
 
-  it("relativizes absolute source_file paths to root option (upstream d84f07c #932)", () => {
+  it("relativizes absolute source_file paths to root option", () => {
     const root = "/home/user/project";
     const ext: Extraction = {
       nodes: [

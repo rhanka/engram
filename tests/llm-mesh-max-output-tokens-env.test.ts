@@ -27,7 +27,7 @@ describe("ENGRAM_MAX_OUTPUT_TOKENS env", () => {
     expect(resolveMaxOutputTokens(undefined)).toBe(32000);
   });
 
-  it("explicit caller value still wins over env override (matches upstream cfg precedence)", () => {
+  it("explicit caller value still wins over env override", () => {
     process.env.ENGRAM_MAX_OUTPUT_TOKENS = "32000";
     expect(resolveMaxOutputTokens(8192)).toBe(8192);
   });

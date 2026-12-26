@@ -163,7 +163,7 @@ describe("hyperedges data layer", () => {
       expect(merged!.confidence_score).toBe(1.0);
     });
 
-    it("drops entries without an id (matches upstream attach_hyperedges)", () => {
+    it("drops entries without an id", () => {
       const noId = { label: "No ID", nodes: ["X"], relation: "rel", confidence: "INFERRED", source_file: "x.py" } as Hyperedge;
       const result = mergeHyperedges([noId], [authFlow()]);
       expect(result).toHaveLength(1);

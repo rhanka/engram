@@ -67,7 +67,7 @@ describe("toWiki stale community node filter", () => {
     expect(existsSync(join(tmpDir, "Rendering_Layer.md"))).toBe(false);
   });
 
-  it("raises when every community node is stale (upstream raises ValueError)", () => {
+  it("raises when every community node is stale", () => {
     const G = makeGraph();
     const allStale = new Map([
       [0, ["ghost1", "ghost2"]],

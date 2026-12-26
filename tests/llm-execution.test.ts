@@ -425,7 +425,7 @@ describe("LLM execution ports", () => {
     });
   });
 
-  it("raises a clear error on empty / null LLM text (upstream f5fea13 #924)", () => {
+  it("raises a clear error on empty / null LLM text", () => {
     expect(() => parseJsonFromLlmText("")).toThrow("empty or filtered");
     expect(() => parseJsonFromLlmText("   ")).toThrow("empty or filtered");
     expect(() => parseJsonFromLlmText(null)).toThrow("empty or filtered");

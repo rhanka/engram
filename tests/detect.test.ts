@@ -71,7 +71,7 @@ describe("classifyFile", () => {
   });
 
   it("classifies .svh (SystemVerilog header) as CODE", () => {
-    // Port of upstream 80301a0 (#1042): .svh is a SystemVerilog header extension.
+    // .svh is a SystemVerilog header extension.
     // The Verilog/SystemVerilog extractor already handles .v and .sv; .svh files
     // (e.g. interface definitions, macros) must be picked up the same way.
     expect(classifyFile("rtl/axi_types.svh")).toBe(FileType.CODE);
@@ -358,11 +358,10 @@ describe("detect", () => {
   // -------------------------------------------------------------------------
   // env(1) shebang option-form parsing
   //
-  // Upstream `_shebang_file_type` historically only parsed `#!/usr/bin/env
-  // <interp>`. The full coreutils / BSD env synopsis is much richer:
+  // The coreutils / BSD env synopsis includes options and assignments:
   //     #!/usr/bin/env [-vi0] [-S string] [-u name] [-C dir] [-P path]
   //                    [name=value...] command [args]...
-  // The new parser strips env options + assignments before resolving the
+  // The parser strips env options + assignments before resolving the
   // interpreter, and refuses to guess on unknown options.
   // -------------------------------------------------------------------------
 
@@ -547,9 +546,7 @@ describe("detect", () => {
   });
 
   it("shebang: file with unknown interpreter is not classified as CODE", () => {
-    // Upstream's whitelist refuses to classify e.g. `awk` shebangs as CODE
-    // (we have no extractor for them). Mirrors the conservative upstream
-    // _shebang_file_type behavior.
+    // The whitelist excludes unsupported interpreters such as awk.
     const script = join(tmpDir, "report");
     writeFileSync(script, "#!/usr/bin/awk -f\n", "utf-8");
     expect(classifyFile(script)).toBeNull();
@@ -643,7 +640,7 @@ describe("detect", () => {
     expect(result.new_files?.code).toEqual([filePath]);
   });
 
-  it("preserves entries for untouched files when saveManifest is called with a subset (upstream 2d783e5 #917)", () => {
+  it("preserves entries for untouched files when saveManifest is called with a subset", () => {
     const aPath = join(tmpDir, "a.py");
     const bPath = join(tmpDir, "b.py");
     const manifestPath = join(tmpDir, ".engram", "manifest.json");

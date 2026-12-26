@@ -52,9 +52,8 @@ export interface BuildOptions {
   directed?: boolean;
   /**
    * If given, absolute source_file paths from semantic subagents are made
-   * repo-relative before graph storage. Closes upstream #932 where semantic
-   * chunks produced absolute paths that did not match the AST chunks' relative
-   * paths, splitting nodes across two identities.
+   * repo-relative before graph storage so AST and semantic chunks use the
+   * same path and their nodes share an identity.
    */
   root?: string;
   /**
@@ -101,11 +100,8 @@ export function applyAssemblyHygiene(
 const CHUNK_SUFFIX = /_c\d+$/;
 const SKU_LIKE_LABEL = /^[A-Z0-9][A-Z0-9._/-]{1,11}$/;
 
-// Unicode word characters (letters + digits across scripts) plus underscore.
-// Ports safishamsi 86109e9 (#937) to TypeScript: Python's
-// `re.sub(r"[\W_]+", " ", label.casefold(), flags=re.UNICODE)` becomes
-// `replace(/[^\p{L}\p{N}]+/gu, " ")` in JS (since `\W` is ASCII-only
-// without `u`, we spell the inverted Unicode class explicitly).
+// For label deduplication, collapse runs of characters other than Unicode
+// letters and digits to a single space.
 const UNICODE_NON_WORD = /[^\p{L}\p{N}]+/gu;
 // ASCII-only labels still go through the legacy 3-char noise gate
 // (intentional TS delta documented in tests/build-merge.test.ts).

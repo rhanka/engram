@@ -38,7 +38,7 @@ function edgeLabels(result: ExtractionResult, relation: string): Array<[string, 
     .map((e) => [labelById.get(e.source) ?? e.source, labelById.get(e.target) ?? e.target]);
 }
 
-describe("Kotlin delegation specifiers (upstream 9b04022 + base handling)", () => {
+describe("Kotlin delegation specifiers", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-kotlin-delegation-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
@@ -60,7 +60,7 @@ describe("Kotlin delegation specifiers (upstream 9b04022 + base handling)", () =
     expect(edgeLabels(result, "implements")).toContainEqual(["DataProcessor", "Loggable"]);
   });
 
-  it("emits implements for interface delegation (`by`) — upstream 9b04022", async () => {
+  it("emits implements for interface delegation (`by`)", async () => {
     const file = join(dir, "logging.kt");
     writeFileSync(file, [
       "class LoggingList<T>(inner: MutableList<T>) : MutableList<T> by inner",

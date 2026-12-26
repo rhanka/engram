@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extractJs } from "../src/extract.js";
 
-describe("TS/JS generator functions (upstream 09aeb97)", () => {
+describe("TS/JS generator functions", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-ts-generators-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

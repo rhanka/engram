@@ -6,7 +6,7 @@ import { _mergeSwiftExtensions, extract, type ExtractionResult } from "../src/ex
 import type { GraphNode, GraphEdge } from "../src/types.js";
 
 /** Swift extensions merge into their canonical class across files. */
-describe("_mergeSwiftExtensions (upstream #969)", () => {
+describe("_mergeSwiftExtensions", () => {
   function mkNode(id: string, label: string, file: string): GraphNode {
     return { id, label, file_type: "code", source_file: file, source_location: "L1" };
   }
@@ -97,9 +97,8 @@ describe("_mergeSwiftExtensions (upstream #969)", () => {
   });
 
   it("leaves ambiguous-label extensions untouched (multiple candidates)", () => {
-    // Two unrelated `class Foo` declarations + an `extension Foo`. Upstream
-    // refuses to pick: any choice would invent edges. Both classes stay,
-    // and the extension stays as its own node.
+    // Two unrelated classes share the extension's name. Keep both classes
+    // and the extension as separate nodes to avoid inventing edges.
     const fooAId = "A_Foo";
     const fooBId = "B_Foo";
     const fooExtId = "Ext_Foo";
