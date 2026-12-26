@@ -1,4 +1,4 @@
-import { generateKeyPairSync, sign } from "node:crypto";
+import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -51,27 +51,32 @@ export function setup() {
   };
   const proposalPaths = [proposalFile(first), proposalFile(second)];
   const options = { headPath, trustPath, proposalPaths };
+
+  function signApproval<T extends { format: string }>(decision: T, key: KeyObject = privateKey) {
+    const signature = sign(null, Buffer.from(`${decision.format}\n${canonicalizeJcs(decision)}`), key).toString("base64");
+    return { ...decision, signature };
+  }
+
   function candidate(batchOptions = options) {
     const result = dryRunFragranceBatch(batchOptions);
     if (result.kind !== "candidate") throw new Error("expected a fresh candidate");
     return result.candidate;
   }
-  function approvals(batch = candidate(), key = privateKey) {
+  function approvals(batch = candidate(), key = privateKey, reviewerId = "reviewer") {
     return batch.proposals.map(({ proposalDigest }) => {
       const decision = {
         format: "engram.fragrance-proposal-decision/0.1.0", proposalDigest,
         candidateDigest: digestOfPreimage(batch), baseRevision: batch.baseRevision, policyDigest: batch.policyDigest,
-        reviewerId: "reviewer", cleanRoomAttested: true, publicEvidenceAttested: true, privacyAttested: true,
+        reviewerId, cleanRoomAttested: true, publicEvidenceAttested: true, privacyAttested: true,
         decision: "accept", reviewedAt: "2026-12-25T00:00:00Z",
       };
-      const signature = sign(null, Buffer.from(`${decision.format}\n${canonicalizeJcs(decision)}`), key).toString("base64");
-      return { ...decision, signature };
+      return signApproval(decision, key);
     });
   }
   function apply(decisions: unknown, batchOptions = options) {
     writeFileSync(decisionsPath, JSON.stringify(decisions));
     return admitFragranceBatch({ ...batchOptions, decisionsPath });
   }
-  return { options, candidate, approvals, apply, first, second, proposalFile, decisionsPath };
+  return { options, candidate, approvals, apply, first, second, proposalFile, decisionsPath, signApproval };
 }
 

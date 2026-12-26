@@ -2,10 +2,11 @@ import { lstatSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { digestOfPreimage, syncVisibleReceipt, withCorpusHeadFence, writeDurable } from "../authoring/index.js";
-import { buildFragranceCandidate, type FragranceBatchOptions } from "./proposal-candidate.js";
+import { buildFragranceCandidate, resolveAdmissionBase, type FragranceBatchOptions } from "./proposal-candidate.js";
 import { readAdmissionHead, replayAdmission } from "./proposal-admission-head.js";
-import { readApprovals, verifyApprovals } from "./proposal-admission-decision.js";
+import { readApprovals, readReviewerTrust, verifyApprovals } from "./proposal-admission-decision.js";
 import { HEAD_FORMAT, type Approval, type BatchReceipt } from "./proposal-admission-schema.js";
+import { admissionTrustBinding, approvedSourceRows } from "./proposal-admission-state.js";
 import { loadFragranceProposal } from "./proposal.js";
 
 function readBatch(paths: readonly string[]) {
@@ -24,12 +25,16 @@ function readBatch(paths: readonly string[]) {
 
 function prepare(options: FragranceBatchOptions) {
   if (!lstatSync(options.headPath).isFile()) throw new Error("admission head must be a regular file");
-  const head = readAdmissionHead(options.headPath);
+  const trust = readReviewerTrust(options.trustPath);
+  const head = readAdmissionHead(options.headPath, trust);
   const batch = readBatch(options.proposalPaths);
   const proposals = batch.map(({ proposal, proposalDigest }) => ({ proposalId: proposal.proposalId, proposalDigest }));
   const recorded = replayAdmission(head.journal, proposals);
-  if (recorded) return { kind: "replay" as const, recorded };
-  return { kind: "candidate" as const, head, ...buildFragranceCandidate(options, head.snapshot, batch, proposals) };
+  if (recorded) {
+    resolveAdmissionBase(head.snapshot, digestOfPreimage(head.snapshot), options.profilesRoot);
+    return { kind: "replay" as const, recorded };
+  }
+  return { kind: "candidate" as const, head, ...buildFragranceCandidate(options, head.snapshot, batch, proposals, trust), trust };
 }
 
 export function dryRunFragranceBatch(options: FragranceBatchOptions) {
@@ -59,17 +64,13 @@ export async function admitFragranceBatch(
     }
     const { candidate, candidateDigest, head, nextVocabulary, trust } = result;
     const approvals = verifyApprovals(submitted, candidate, candidateDigest, trust);
-    const byProposal = new Map(candidate.proposals.map(({ proposalId }, index) => [proposalId, approvals[index]!]));
-    const sourceLedger = [...(head.snapshot.admission?.sourceLedger ?? [])];
-    for (const { proposalId, patch } of candidate.sourcePatches) {
-      const approval = byProposal.get(proposalId)!;
-      sourceLedger.push({ ...patch, decisionRef: digestOfPreimage(approval), reviewedAt: approval.reviewedAt });
-    }
+    const sourceLedger = [...(head.snapshot.admission?.sourceLedger ?? []), ...approvedSourceRows(candidate, approvals)];
     const { definitions, vocabulary, deprecations } = nextVocabulary;
     const snapshot = {
       ...head.snapshot, definitions, vocabulary,
       admission: {
         previousRevision: candidate.baseRevision,
+        reviewerTrust: admissionTrustBinding(trust, approvals),
         withdrawalEpoch: candidate.withdrawalEpoch,
         sourceLedger, deprecations,
       },
@@ -79,7 +80,8 @@ export async function admitFragranceBatch(
       baseRevision: candidate.baseRevision, nextRevision: digestOfPreimage(snapshot),
     };
     writeDurable(headPath, {
-      format: HEAD_FORMAT, snapshot, journal: [...head.journal, { receipt, approvals }],
+      format: HEAD_FORMAT, snapshot,
+      journal: [...head.journal, { receipt, candidate, reviewerTrust: trust.encodedKeys, approvals }],
     }, "head");
     return receipt;
   });

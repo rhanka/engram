@@ -6,9 +6,16 @@ import { approvalSchema, trustSchema, type Approval, type ProposalPin } from "./
 import { readProposalSnapshot } from "./proposal-snapshot.js";
 
 export function readReviewerTrust(path: string) {
-  const trust = trustSchema.parse(readProposalSnapshot(path));
-  if (!Object.keys(trust).length) throw new Error("reviewer trust list is empty");
-  const keys = new Map(Object.entries(trust).map(([id, base64]) => {
+  return parseReviewerTrust(readProposalSnapshot(path, "reviewer trust list"), path);
+}
+
+export function parseReviewerTrust(input: unknown, location: string) {
+  const result = trustSchema.safeParse(input);
+  if (!result.success || !Object.keys(result.data).length) {
+    throw new Error(`${location}: invalid or empty reviewer trust list`);
+  }
+  const encodedKeys = result.data;
+  const keys = new Map(Object.entries(encodedKeys).map(([id, base64]) => {
     const der = Buffer.from(base64, "base64");
     let key;
     try {
@@ -18,16 +25,18 @@ export function readReviewerTrust(path: string) {
         throw new Error();
       }
     } catch {
-      throw new Error("reviewer trust list contains an invalid Ed25519 public key");
+      throw new Error(`${location}: invalid Ed25519 public key for reviewer ${id}`);
     }
     return [id, key] as const;
   }));
-  return { keys, trustDigest: digestOfPreimage(trust) };
+  return { keys, encodedKeys, trustDigest: digestOfPreimage(encodedKeys) };
 }
 
+export type ReviewerTrust = ReturnType<typeof readReviewerTrust>;
+
 export function readApprovals(path: string): Approval[] {
-  const result = z.array(approvalSchema).safeParse(readProposalSnapshot(path));
-  if (!result.success) throw new Error("invalid signed approval record or missing acceptance attestations");
+  const result = z.array(approvalSchema).safeParse(readProposalSnapshot(path, "signed approvals"));
+  if (!result.success) throw new Error(`${path}: invalid signed approval record or missing acceptance attestations`);
   return result.data;
 }
 
@@ -35,7 +44,7 @@ export function verifyApprovals(
   approvals: Approval[],
   candidate: { baseRevision: string; policyDigest: string; proposals: ProposalPin[] },
   candidateDigest: string,
-  trust: ReturnType<typeof readReviewerTrust>,
+  trust: ReviewerTrust,
 ): Approval[] {
   const byDigest = new Map(approvals.map((approval) => [approval.proposalDigest, approval]));
   if (approvals.length !== candidate.proposals.length || byDigest.size !== approvals.length) {

@@ -36,9 +36,9 @@ export interface FragranceProposalCheckOptions {
   readonly baseSnapshot?: unknown;
 }
 
-export function readProposalSnapshot(path: string): unknown {
+export function readProposalSnapshot(path: string, description = "base snapshot"): unknown {
   const parsed = parseStrictIJson(readFileSync(path));
-  if (!parsed.ok) throw new Error(`Invalid base snapshot: ${parsed.reason}`);
+  if (!parsed.ok) throw new Error(`Invalid ${description} in ${path}: ${parsed.reason}`);
   return parsed.value;
 }
 

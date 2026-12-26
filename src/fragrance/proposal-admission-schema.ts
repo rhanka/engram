@@ -3,9 +3,10 @@ import { z } from "zod/v4";
 import { digest, graphId, natural, proposalId, text } from "./proposal-schema-common.js";
 import { sourceReleaseDraft } from "./proposal-schema-registration.js";
 
-export const CANDIDATE_FORMAT = "engram.fragrance-proposal-candidate/0.1.0";
+export const CANDIDATE_FORMAT = "engram.fragrance-proposal-candidate/0.2.0";
 export const DECISION_FORMAT = "engram.fragrance-proposal-decision/0.1.0";
-export const HEAD_FORMAT = "engram.fragrance-proposal-head/0.1.0";
+export const HEAD_FORMAT = "engram.fragrance-proposal-head/0.2.0";
+export const LEGACY_HEAD_FORMAT = "engram.fragrance-proposal-head/0.1.0";
 export type GraphId = z.infer<typeof graphId>;
 
 const reviewerId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/);
@@ -57,6 +58,7 @@ export type SourcePatch = z.infer<typeof sourcePatchSchema>;
 
 export const admissionStateSchema = z.strictObject({
   previousRevision: digest,
+  reviewerTrust: z.strictObject({ digest, keys: trustSchema }),
   withdrawalEpoch: natural,
   sourceLedger: z.array(sourcePatchSchema.extend({
     decisionRef: digest,
@@ -68,6 +70,27 @@ export type AdmissionState = z.infer<typeof admissionStateSchema>;
 
 export const proposalPinSchema = z.strictObject({ proposalId, proposalDigest: digest });
 export type ProposalPin = z.infer<typeof proposalPinSchema>;
+
+const candidateSourcePatchSchema = z.strictObject({
+  proposalId,
+  changeIndex: natural,
+  patch: sourcePatchSchema,
+});
+export type CandidateSourcePatch = z.infer<typeof candidateSourcePatchSchema>;
+
+// Replay validates the fields it uses and hashes the whole signed preimage, including the plan fields it does not interpret.
+export const recordedCandidateSchema = z.looseObject({
+  format: z.literal(CANDIDATE_FORMAT),
+  proposals: z.array(proposalPinSchema).min(1),
+  baseRevision: digest,
+  policyDigest: digest,
+  profileBundleDigest: digest,
+  snapshotContextDigest: digest,
+  reviewerTrustDigest: digest,
+  sourcePatches: z.array(candidateSourcePatchSchema),
+  vocabularyDigest: digest,
+  withdrawalEpoch: natural,
+});
 
 export const receiptSchema = z.strictObject({
   disposition: z.literal("admitted"),
