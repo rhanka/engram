@@ -1,0 +1,6 @@
+{
+  "snapshot": "base-revision.json",
+  "baseRevision": "063bdfcfe01bcb438dfef53cd18ece19f3eddb6b23323e778c619d61e8017b47",
+  "policy": "policy.json",
+  "digestAlgorithm": "sha256-rfc8785"
+}
