@@ -509,8 +509,8 @@ const CORE_PACKED_MODULES = [
   "derived-worktree-graph",
 ];
 
-// The EXACT delivered surface: package.json + the pinned grammar manifest +
-// the enumerated built dist files + one WASM per pinned language.
+// The exact delivered surface includes the package and grammar manifests,
+// LICENSE and NOTICE, the enumerated dist files, and one WASM per pinned language.
 export function expectedPackedPaths(manifestLanguages) {
   return [
     ...[...CORE_PACKED_MODULES, ...ENGINE_AND_SCHEDULER_MODULES].flatMap((name) => [
@@ -519,6 +519,8 @@ export function expectedPackedPaths(manifestLanguages) {
       `dist/${name}.d.ts.map`,
     ]),
     "package.json",
+    "LICENSE",
+    "NOTICE",
     "grammar-manifest.json",
     "dist/index.js",
     "dist/index.d.ts",
