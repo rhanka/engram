@@ -1,0 +1,11 @@
+proposalVersion: 0.1.0
+proposalId: FR-P-9008
+targetProfileVersion: fragrance@0.1.0
+baseRevision: 93b1b1699d26fcd5066b8a871d6fdf244628c83850895409dea93eff5953c849
+changes:
+  - op: addValueSet
+    externalFacts: []
+    termId: SleeveFinish
+    partition: L1
+    definition: Surface grades for workshop sleeves.
+    ordering: alphabetical

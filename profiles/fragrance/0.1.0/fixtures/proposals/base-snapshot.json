@@ -1,0 +1,55 @@
+{
+  "format": "engram.fragrance-proposal-snapshot/0.1.0",
+  "name": "Ceramic kettle workshop synthetic vocabulary",
+  "profileBundleDigest": "f6f9072b4d18432de8649f79aa39add4a8f918d900a22280cedee094acc01405",
+  "definitions": {
+    "Material": "In the fictional workshop, a material is an ingredient set aside for sample trials."
+  },
+  "vocabulary": [
+    {
+      "op": "addValueSet",
+      "externalFacts": [],
+      "termId": "PublishedFinish",
+      "partition": "L1",
+      "definition": "Recorded finishes from the fictional workshop.",
+      "ordering": "ordinal"
+    },
+    {
+      "op": "addConcept",
+      "externalFacts": [],
+      "termId": "BiscuitFinish",
+      "partition": "L1",
+      "definition": "A finish fired once without glaze.",
+      "termKind": "value",
+      "valueSetId": "PublishedFinish",
+      "rank": 0
+    },
+    {
+      "op": "addScale",
+      "externalFacts": [],
+      "termId": "PublishedFinishScale",
+      "partition": "L1",
+      "definition": "The fictional workshop catalogue scale.",
+      "interpretation": "Higher ranks are more extensively glazed.",
+      "scaleSpec": {
+        "kind": "categorical",
+        "valueSetId": "PublishedFinish"
+      }
+    },
+    {
+      "op": "addAttributeType",
+      "externalFacts": [],
+      "termId": "workshopFinish",
+      "partition": "L1",
+      "definition": "The workshop finish recorded for a material sample.",
+      "ownerTypes": [
+        "Material"
+      ],
+      "scaleId": "PublishedFinishScale",
+      "cardinality": {
+        "min": 0,
+        "max": 1
+      }
+    }
+  ]
+}

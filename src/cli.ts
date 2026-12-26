@@ -2491,6 +2491,25 @@ export async function main(): Promise<void> {
 
   const program = new Command();
   registerPlanCommands(program, loadCliGraph);
+
+  program.command("fragrance-proposals")
+    .description("Check a directory of fragrance@0.1.0 proposals")
+    .argument("<directory>", "directory containing *.proposal.yaml files")
+    .option("--base-revision <sha256>", "expected combined snapshot digest")
+    .option("--base-snapshot <path>", "published vocabulary snapshot JSON")
+    .action(async (directory: string, options: { baseRevision?: string; baseSnapshot?: string }) => {
+      try {
+        const { printFragranceProposalDirectory } = await import("./fragrance/proposal-batch.js");
+        const profilesRoot = fileURLToPath(new URL("../profiles/", import.meta.url));
+        const baseSnapshot = options.baseSnapshot === undefined ? undefined : readJson<unknown>(options.baseSnapshot);
+        const results = printFragranceProposalDirectory(directory, { baseRevision: options.baseRevision, baseSnapshot, profilesRoot });
+        if (results.length === 0 || results.some(({ ok }) => !ok)) process.exitCode = 1;
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
+    });
+
   program
     .name("engram")
     .description("Engram — agent memory substrate: turn any folder into a queryable knowledge graph")
