@@ -1,0 +1,40 @@
+{
+  "profile": "client-sourcing-fr@0.1.0",
+  "versionScheme": "semver-0.x",
+  "directory": "0.1.0",
+  "nativePin": {
+    "id": "client-sourcing-fr",
+    "version": "0.1.0",
+    "contentDigest": "59ae6c8068ffec6581b3d556a5ffba13a8bf142a6a0726c664221032c4d2dd5a"
+  },
+  "bundleFormat": "engram.profile-bundle/0.1.0",
+  "nativeBundleDigest": "cc4c8633e92d2c00aad8faa34a428a1ccc4841b8dac1ff113d8e1bbfdd7a30e1",
+  "parentPin": {
+    "id": "sentropic.engram.client-sourcing",
+    "version": "0.1.0",
+    "contentDigest": "e76bd4f87d43a154514db1e112770b3a9f003df2f08d1fc126dd8d40bda90f8c"
+  },
+  "base": {
+    "profile": "client-sourcing@0.1.0",
+    "bundleDigest": "5afb5fb640199e6087f68e8e011921cafa02ecd27b3bd8cbac25dbdf9eeba37e"
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "7b60487bfb8d997f05ead9d18938db7b5e56fac5dfe8c09060df566af6545f87"
+    },
+    {
+      "path": "engram.yaml",
+      "sha256": "3c892231f124da7cd61972e303ec5a4d963c779a74f912aee6b74d5fb41effd6"
+    },
+    {
+      "path": "profile.yaml",
+      "sha256": "eacd12130c81402c0fa385a62f7ec311f8fe2852c4703559a48b1269bf677f51"
+    },
+    {
+      "path": "reference.json",
+      "sha256": "9912b3a848909c9994fb19ea87ceae2f9139254fe6fedaafb707a424be04c166"
+    }
+  ],
+  "bundleDigest": "8f9c7108092d55a1efd28dd48c575caad5af4d900155fed82e7ce6057a2ca43b"
+}

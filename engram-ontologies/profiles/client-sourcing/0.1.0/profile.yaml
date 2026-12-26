@@ -1,0 +1,336 @@
+id: client-sourcing
+version: "0.1.0"
+default_language: en
+
+data_model:
+  format: engram.data-model/0.1.0
+  enums:
+    state: {kind: enum, values: [announced, signed, trial, inService, stopped, unspecified]}
+    groupState: {kind: enum, values: [announced, signed, done, ended]}
+    claimStatus: {kind: enum, values: [current, corrected, withdrawn]}
+    proofKind: {kind: enum, values: [company, authority, counterparty, press, job, conference, aggregator]}
+    publication: {kind: enum, values: [document, live, register]}
+    reading: {kind: enum, values: [page, search]}
+    strength: {kind: enum, values: [weak, medium, strong]}
+    freshness: {kind: enum, values: [fresh, stale, uncertain]}
+    gap: {kind: enum, values: [notFound, refused, unpublished]}
+    linkKind: {kind: enum, values: [supplies, hosts, resellsFor, partnersWith, namesCompetitor, competesWith, funds]}
+    ruleKind: {kind: enum, values: [law, qualification, standard, clause]}
+    binding: {kind: enum, values: [planned, required, reported, applied, granted, excluded, lost]}
+    idScope: {kind: enum, values: [legalEntity, instrument]}
+    bound: {kind: enum, values: [exact, approximate, minimum, maximum, over, under, target]}
+    sourcingRole: {kind: enum, values: [customer, supplier, reseller, partner, competitor, lender]}
+
+citation_policy: {minimum_granularity: file, require_source_file: true}
+evidence_policy: {require_evidence_refs: true, min_refs: 1, node_types: [Fact, FitHypothesis, Assessment, Stance]}
+hardening:
+  statuses: [candidate, validated, reference, rejected, superseded]
+  default_status: candidate
+
+node_types:
+  # Common identity for parties, including groups and public bodies.
+  Organisation:
+    key: [id]
+    attributes:
+      - &id {name: id, type: {kind: string, minLength: 1}, nullable: false}
+      - &label {name: label, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: activity, type: {kind: string, minLength: 1}, nullable: true}
+      - {name: countries, type: {kind: string, minLength: 1}, nullable: true}
+  LegalEntity:
+    key: [id]
+    attributes: [*id, *label, &org {name: orgId, type: {kind: string, minLength: 1}, nullable: false}]
+    references:
+      - {fields: [orgId], relation: legalIdentityOf, targetFields: [id]}
+  BusinessUnit:
+    key: [id]
+    attributes: [*id, *label, *org, {name: description, type: {kind: string, minLength: 1}, nullable: true}]
+    references:
+      - {fields: [orgId], relation: unitOf, targetFields: [id]}
+  DecisionFunction:
+    key: [id]
+    attributes: [*id, *label, &fact {name: factId, type: {kind: string, minLength: 1}, nullable: false}]
+    references:
+      - {fields: [factId], relation: functionFact, targetFields: [id]}
+  Sector:
+    key: [id]
+    unique: [[scheme, code]]
+    attributes: [*id, *label, {name: scheme, type: {kind: string, minLength: 1}, nullable: false},
+      {name: code, type: {kind: string, minLength: 1}, nullable: false}, &uri {name: url, type: {kind: string, minLength: 1}, nullable: false}]
+  GroupLink:
+    key: [id]
+    attributes: [*id, *label, {name: state, type: {enumRef: groupState}, nullable: false},
+      {name: ownerId, type: {kind: string, minLength: 1}, nullable: false},
+      {name: ownedId, type: {kind: string, minLength: 1}, nullable: false}, {name: sharePercent, type: {kind: string, minLength: 1}, nullable: true},
+      &start {name: startDate, type: {kind: string, minLength: 1}, nullable: true}, &end {name: endDate, type: {kind: string, minLength: 1}, nullable: true}]
+    references:
+      - {fields: [ownerId], relation: owner, targetFields: [id]}
+      - {fields: [ownedId], relation: holding, targetFields: [id]}
+
+  # Evidence and public claims. Review status is distinct from business state.
+  Source:
+    key: [id]
+    unique: [[url, publishedOn]]
+    attributes: [*id, *label, *uri, {name: publisher, type: {kind: string, minLength: 1}, nullable: false},
+      {name: proofKind, type: {enumRef: proofKind}, nullable: false},
+      {name: publication, type: {enumRef: publication}, nullable: false},
+      {name: publishedOn, type: {kind: string, minLength: 1}, nullable: true}]
+  Extract:
+    key: [id]
+    attributes: [*id, *label, {name: sourceId, type: {kind: string, minLength: 1}, nullable: false},
+      {name: proofKind, type: {enumRef: proofKind}, nullable: true}, {name: reading, type: {enumRef: reading}, nullable: false},
+      {name: readOn, type: {kind: string, minLength: 1}, nullable: false}, &locator {name: locator, type: {kind: string, minLength: 1}, nullable: false},
+      {name: quoteDigest, type: {kind: string, minLength: 1}, nullable: true}]
+    references:
+      - {fields: [sourceId], relation: takenFrom, targetFields: [id]}
+  Fact:
+    key: [id]
+    attributes: [*id, *label, *org, &unit {name: unitId, type: {kind: string, minLength: 1}, nullable: true},
+      &field {name: field, type: {kind: string, minLength: 1}, nullable: true}, {name: factDate, type: {kind: string, minLength: 1}, nullable: true},
+      &asOf {name: asOf, type: {kind: string, minLength: 1}, nullable: false}, &state {name: state, type: {enumRef: state}, nullable: false},
+      {name: claimStatus, type: {enumRef: claimStatus}, nullable: false},
+      {name: loweredTo, type: {enumRef: strength}, nullable: true}, {name: loweredBecause, type: {kind: string, minLength: 1}, nullable: true},
+      {name: strength, type: {enumRef: strength}, nullable: false},
+      {name: freshness, type: {enumRef: freshness}, nullable: false}]
+    references:
+      - {fields: [orgId], relation: subject, targetFields: [id]}
+      - {fields: [unitId], relation: scopedTo, targetFields: [id]}
+  Unknown:
+    key: [id]
+    attributes: [*id, *label, *org, *field, *asOf, *locator, {name: sourceId, type: {kind: string, minLength: 1}, nullable: true},
+      {name: reason, type: {enumRef: gap}, nullable: false}]
+    references:
+      - {fields: [orgId], relation: searchedFor, targetFields: [id]}
+      - {fields: [sourceId], relation: refusedSource, targetFields: [id]}
+  Measurement:
+    key: [id]
+    attributes: [*id, *label, *fact, *field, {name: value, type: {kind: string, minLength: 1}, nullable: false},
+      {name: unit, type: {kind: string, minLength: 1}, nullable: false}, {name: bound, type: {enumRef: bound}, nullable: false},
+      {name: period, type: {kind: string, minLength: 1}, nullable: true}]
+    references:
+      - {fields: [factId], relation: measuredIn, targetFields: [id]}
+
+  # A product identity is scoped to its provider when one is known.
+  Product:
+    key: [id]
+    attributes: [*id, *label, {name: providerId, type: {kind: string, minLength: 1}, nullable: true},
+      {name: category, type: {kind: string, minLength: 1}, nullable: true}]
+    references:
+      - {fields: [providerId], relation: providedBy, targetFields: [id]}
+  BusinessRelation:
+    key: [id]
+    attributes: [*id, *label, {name: kind, type: {enumRef: linkKind}, nullable: false},
+      {name: fromId, type: {kind: string, minLength: 1}, nullable: false}, {name: toId, type: {kind: string, minLength: 1}, nullable: false}, *start, *end, *state]
+    references:
+      - {fields: [fromId], relation: fromParty, targetFields: [id]}
+      - {fields: [toId], relation: toParty, targetFields: [id]}
+  Contract:
+    key: [id]
+    attributes: [*id, *label, *fact, {name: buyerId, type: {kind: string, minLength: 1}, nullable: false},
+      {name: signedOn, type: {kind: string, minLength: 1}, nullable: true},
+      *start, *end, {name: firmTerm, type: {kind: string, minLength: 1}, nullable: true}, {name: options, type: {kind: string, minLength: 1}, nullable: true}]
+    references:
+      - {fields: [factId], relation: contractFact, targetFields: [id]}
+      - {fields: [buyerId], relation: buyer, targetFields: [id]}
+  Tender:
+    key: [id]
+    attributes: [*id, *label, *fact, {name: notice, type: {kind: string, minLength: 1}, nullable: false},
+      {name: deadline, type: {kind: string, minLength: 1}, nullable: true}]
+    references:
+      - {fields: [factId], relation: tenderFact, targetFields: [id]}
+  NeedSignal:
+    key: [id]
+    attributes: [*id, *label, *fact, {name: category, type: {kind: string, minLength: 1}, nullable: false}]
+    references:
+      - {fields: [factId], relation: needFact, targetFields: [id]}
+  TriggerEvent:
+    key: [id]
+    attributes: [*id, *label, *fact, {name: eventDate, type: {kind: string, minLength: 1}, nullable: true},
+      {name: derived, type: {kind: boolean}, nullable: false}, {name: rule, type: {kind: string, minLength: 1}, nullable: true}]
+    references:
+      - {fields: [factId], relation: eventFact, targetFields: [id]}
+  PublicStatement:
+    key: [id]
+    attributes: [*id, *label, *fact, {name: speaker, type: {kind: string, minLength: 1}, nullable: false}]
+    references:
+      - {fields: [factId], relation: statementFact, targetFields: [id]}
+  Rule:
+    key: [id]
+    attributes: [*id, *label, {name: kind, type: {enumRef: ruleKind}, nullable: false},
+      {name: scope, type: {kind: string, minLength: 1}, nullable: false}, {name: url, type: {kind: string, minLength: 1}, nullable: true}]
+  Facility:
+    key: [id]
+    attributes: [*id, *label, {name: locality, type: {kind: string, minLength: 1}, nullable: true},
+      {name: country, type: {kind: string, minLength: 1}, nullable: true}]
+
+  # Market identity and dated observations.
+  Market: &named
+    key: [id]
+    attributes: [*id, *label, *uri]
+  Index: *named
+  IdentifierScheme:
+    key: [id]
+    attributes: [*id, *label, *uri, {name: appliesTo, type: {enumRef: idScope}, nullable: false},
+      {name: pattern, type: {kind: string, minLength: 1}, nullable: false}]
+  MarketListing:
+    key: [id]
+    attributes: [*id, *label, *fact, *org, {name: marketId, type: {kind: string, minLength: 1}, nullable: false}, *start, *end]
+    references:
+      - {fields: [orgId], relation: issuer, targetFields: [id]}
+      - {fields: [marketId], relation: tradedOn, targetFields: [id]}
+      - {fields: [factId], relation: listingFact, targetFields: [id]}
+  IndexMembership:
+    key: [id]
+    unique: [[listingId, indexId, confirmedFrom]]
+    attributes: [*id, *label, *fact, {name: listingId, type: {kind: string, minLength: 1}, nullable: false},
+      {name: indexId, type: {kind: string, minLength: 1}, nullable: false}, *start, *end,
+      {name: confirmedFrom, type: {kind: string, minLength: 1}, nullable: false}, {name: confirmedThrough, type: {kind: string, minLength: 1}, nullable: false}]
+    references:
+      - {fields: [listingId], relation: memberListing, targetFields: [id]}
+      - {fields: [indexId], relation: inIndex, targetFields: [id]}
+      - {fields: [factId], relation: membershipFact, targetFields: [id]}
+
+  # Only a downstream project instantiates these types.
+  Offer:
+    key: [id]
+    attributes: [*id, *label]
+  FitHypothesis:
+    key: [id]
+    attributes: [*id, *label, *org, *unit, *asOf, {name: offerId, type: {kind: string, minLength: 1}, nullable: false},
+      {name: functionId, type: {kind: string, minLength: 1}, nullable: true}, {name: role, type: {enumRef: sourcingRole}, nullable: false},
+      {name: firstQuestion, type: {kind: string, minLength: 1}, nullable: false}, {name: obstacle, type: {kind: string, minLength: 1}, nullable: true},
+      {name: earliestDate, type: {kind: string, minLength: 1}, nullable: true}]
+    references:
+      - {fields: [orgId], relation: prospect, targetFields: [id]}
+      - {fields: [unitId], relation: targetUnit, targetFields: [id]}
+      - {fields: [offerId], relation: proposes, targetFields: [id]}
+      - {fields: [functionId], relation: approach, targetFields: [id]}
+  Assessment:
+    key: [id]
+    attributes: [*id, *label, *asOf, {name: hypothesisId, type: {kind: string, minLength: 1}, nullable: true}, {name: orgId, type: {kind: string, minLength: 1}, nullable: true},
+      {name: criterion, type: {kind: string, minLength: 1}, nullable: false}, {name: verdict, type: {kind: string, minLength: 1}, nullable: false}]
+    references:
+      - {fields: [hypothesisId], relation: assesses, targetFields: [id]}
+      - {fields: [orgId], relation: assessesOrganisation, targetFields: [id]}
+  Stance:
+    key: [id]
+    attributes: [*id, *label, *org, *asOf, {name: role, type: {enumRef: sourcingRole}, nullable: false},
+      {name: state, type: {kind: string, minLength: 1}, nullable: false}, {name: reason, type: {kind: string, minLength: 1}, nullable: false}]
+    references:
+      - {fields: [orgId], relation: stanceOn, targetFields: [id]}
+
+relation_types:
+  legalIdentityOf:
+    source: LegalEntity
+    target: Organisation
+    cardinality: &one {out: {min: 1, max: 1}, in: &many {min: 0, max: many}}
+  unitOf: {source: BusinessUnit, target: Organisation, cardinality: *one}
+  functionFact: {source: DecisionFunction, target: Fact, cardinality: *one}
+  owner: {source: GroupLink, target: Organisation, cardinality: *one}
+  holding: {source: GroupLink, target: Organisation, cardinality: *one}
+  takenFrom: {source: Extract, target: Source, cardinality: *one}
+  subject: {source: Fact, target: Organisation, cardinality: *one}
+  scopedTo:
+    source: Fact
+    target: BusinessUnit
+    cardinality: &optional {out: {min: 0, max: 1}, in: *many}
+  searchedFor: {source: Unknown, target: Organisation, cardinality: *one}
+  refusedSource: {source: Unknown, target: Source, cardinality: *optional}
+  measuredIn: {source: Measurement, target: Fact, cardinality: *one}
+  providedBy: {source: Product, target: Organisation, cardinality: *optional}
+  fromParty: {source: BusinessRelation, target: Organisation, cardinality: *one}
+  toParty: {source: BusinessRelation, target: Organisation, cardinality: *one}
+  contractFact: {source: Contract, target: Fact, cardinality: *one}
+  buyer: {source: Contract, target: Organisation, cardinality: *one}
+  tenderFact: {source: Tender, target: Fact, cardinality: *one}
+  needFact: {source: NeedSignal, target: Fact, cardinality: *one}
+  eventFact: {source: TriggerEvent, target: Fact, cardinality: *one}
+  statementFact: {source: PublicStatement, target: Fact, cardinality: *one}
+  issuer: {source: MarketListing, target: Organisation, cardinality: *one}
+  tradedOn: {source: MarketListing, target: Market, cardinality: *one}
+  listingFact: {source: MarketListing, target: Fact, cardinality: *one}
+  memberListing: {source: IndexMembership, target: MarketListing, cardinality: *one}
+  inIndex: {source: IndexMembership, target: Index, cardinality: *one}
+  membershipFact: {source: IndexMembership, target: Fact, cardinality: *one}
+  prospect: {source: FitHypothesis, target: Organisation, cardinality: *one}
+  targetUnit: {source: FitHypothesis, target: BusinessUnit, cardinality: *optional}
+  proposes: {source: FitHypothesis, target: Offer, cardinality: *one}
+  approach: {source: FitHypothesis, target: DecisionFunction, cardinality: *optional}
+  assesses: {source: Assessment, target: FitHypothesis, cardinality: *optional}
+  assessesOrganisation: {source: Assessment, target: Organisation, cardinality: *optional}
+  stanceOn: {source: Stance, target: Organisation, cardinality: *one}
+
+  # Explicit pairs. Evidence and judgement bases are mandatory.
+  supportedBy:
+    source: Fact
+    target: Extract
+    cardinality: &some {out: {min: 1, max: many}, in: *many}
+    key: &pair [src, dst]
+    attributes: [&src {name: src, type: {kind: string, minLength: 1}, nullable: false},
+      &dst {name: dst, type: {kind: string, minLength: 1}, nullable: false},
+      {name: independentOrigin, type: {kind: string, minLength: 1}, nullable: true}]
+    endpoints: &ends
+      source: {fields: [src], targetFields: [id]}
+      target: {fields: [dst], targetFields: [id]}
+  supplier: {source: Contract, target: Organisation, cardinality: *some,
+    key: *pair, attributes: [*src, *dst, {name: sharePercent, type: {kind: string, minLength: 1}, nullable: true}], endpoints: *ends}
+  ownershipFact: {source: GroupLink, target: Fact, cardinality: *some,
+    key: *pair, attributes: &fields [*src, *dst], endpoints: *ends}
+  stanceBasis: {source: Stance, target: Fact, cardinality: *some,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  relationEvidence: {source: BusinessRelation, target: Fact, cardinality: *some,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  hypothesisBasis: {source: FitHypothesis, target: Fact, cardinality: *some,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  assessmentBasis: {source: Assessment, target: Fact, cardinality: *some,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  contradicts:
+    source: Fact
+    target: Fact
+    cardinality: &any {out: {min: 0, max: many}, in: {min: 0, max: many}}
+    key: *pair
+    attributes: [*src, *dst, {name: conflict, type: {kind: string, minLength: 1}, nullable: false}]
+    endpoints: *ends
+  replaces: {source: Fact, target: Fact, cardinality: *any,
+    key: *pair, attributes: [*src, *dst, {name: day, type: {kind: string, minLength: 1}, nullable: false}, {name: reason, type: {kind: string, minLength: 1}, nullable: false}], endpoints: *ends}
+  sameAs: {source: Organisation, target: Organisation, cardinality: *any,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  inSector: {source: Organisation, target: Sector, cardinality: *any,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  usesProduct:
+    source: Fact
+    target: Product
+    cardinality: *any
+    key: *pair
+    attributes: [*src, *dst, {name: purpose, type: {kind: string, minLength: 1}, nullable: false},
+      {name: hosting, type: {kind: string, minLength: 1}, nullable: true}, {name: location, type: {kind: string, minLength: 1}, nullable: true}]
+    endpoints: *ends
+  marketsProduct: {source: Fact, target: Product, cardinality: *any,
+    key: *pair, attributes: [*src, *dst, {name: since, type: {kind: string, minLength: 1}, nullable: true},
+      {name: note, type: {kind: string, minLength: 1}, nullable: true}, {name: perimeter, type: {kind: string, minLength: 1}, nullable: true}], endpoints: *ends}
+  atSite:
+    source: Fact
+    target: Facility
+    cardinality: *any
+    key: *pair
+    attributes: [*src, *dst, {name: involvement, type: {kind: string, minLength: 1}, nullable: false}]
+    endpoints: *ends
+  boundBy:
+    source: Fact
+    target: Rule
+    cardinality: *any
+    key: *pair
+    attributes: [*src, *dst, {name: perimeter, type: {kind: string, minLength: 1}, nullable: false},
+      {name: binding, type: {enumRef: binding}, nullable: false}, {name: decision, type: {kind: string, minLength: 1}, nullable: true},
+      {name: exclusions, type: {kind: string, minLength: 1}, nullable: true}, *start, *end]
+    endpoints: *ends
+  includesIndex: {source: Index, target: Index, cardinality: *any,
+    key: *pair, attributes: *fields, endpoints: *ends}
+  entityIdentifier:
+    source: LegalEntity
+    target: IdentifierScheme
+    cardinality: *any
+    key: *pair
+    attributes: &identifier [*src, *dst, {name: value, type: {kind: string, minLength: 1}, nullable: false}, *uri, *asOf]
+    endpoints: *ends
+  instrumentIdentifier: {source: MarketListing, target: IdentifierScheme, cardinality: *any,
+    key: *pair, attributes: *identifier, endpoints: *ends}

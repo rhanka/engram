@@ -1,4 +1,332 @@
 {
   "format": "sentropic.registry-package/v1",
-  "entries": []
+  "entries": [
+    {
+      "format": "sentropic.registry-entry/v1",
+      "contractVersion": "1.1.4",
+      "kind": "ontology",
+      "id": "sentropic.engram.client-sourcing",
+      "name": "Client sourcing",
+      "description": "Reusable ontology for client sourcing and claim evidence.",
+      "entryVersion": "0.1.0",
+      "publisher": {
+        "packageName": "@sentropic/engram-ontologies",
+        "packageVersion": "0.0.0"
+      },
+      "compatibility": {
+        "entryContract": "1.1.4",
+        "packages": [
+          {
+            "name": "@sentropic/engram",
+            "range": ">=0.37.0 <0.39.0"
+          }
+        ],
+        "schemaProfiles": [
+          "client-sourcing/0.1.0"
+        ],
+        "requiredHostFeatures": [
+          "ontology-descriptors"
+        ],
+        "optionalHostFeatures": []
+      },
+      "parameters": {
+        "schemaVersion": "1",
+        "schema": {
+          "$ref": "engram:client-sourcing@0.1.0"
+        },
+        "defaults": {}
+      },
+      "bindings": [
+        {
+          "key": "profile",
+          "contract": "engram:engram-profile/0.1.0#sha256=e76bd4f87d43a154514db1e112770b3a9f003df2f08d1fc126dd8d40bda90f8c",
+          "required": true
+        }
+      ],
+      "assets": [
+        {
+          "role": "readme",
+          "path": "profiles/client-sourcing/0.1.0/README.md",
+          "mediaType": "text/markdown",
+          "sha256": "33cdd3716ae66978d9e717ecb8f4d58c7bdbda78bbedc6695feae736884bb329"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/client-sourcing/0.1.0/engram.yaml",
+          "mediaType": "application/yaml",
+          "sha256": "3c892231f124da7cd61972e303ec5a4d963c779a74f912aee6b74d5fb41effd6"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/client-sourcing/0.1.0/model.json",
+          "mediaType": "application/json",
+          "sha256": "18e07d0cfbc24e8c73c47c3f7391c2b73813d9f99c247a99758fbe18762e59fa"
+        },
+        {
+          "role": "profile-data",
+          "path": "profiles/client-sourcing/0.1.0/profile.yaml",
+          "mediaType": "application/yaml",
+          "sha256": "dca42d94e0a9ce8c9f8aba2f662dce3c10b2639393e5873a64c0bd0c39a90d42"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/client-sourcing/0.1.0/proof.mjs",
+          "mediaType": "text/javascript",
+          "sha256": "4abe42629e16f7b0d3bf591c11048e4d65bbef49e353f36245475588abcc0121"
+        },
+        {
+          "role": "profile-manifest",
+          "path": "profiles/client-sourcing/0.1.0/manifest.json",
+          "mediaType": "application/json",
+          "sha256": "953916a1a254e50d764c1c80f7cf92db8545c5273aa36a73fae9fa1e563a2a2e"
+        },
+        {
+          "role": "provenance",
+          "path": "registry/provenance/client-sourcing/0.1.0.provenance.v1.json",
+          "mediaType": "application/json",
+          "sha256": "f16295353e3983140ec4f8c3f311428c64dbc181572af2672030c221971e14c7"
+        }
+      ],
+      "ontology": {
+        "canonicalRef": "engram:client-sourcing@0.1.0",
+        "namespace": "engram",
+        "owner": "engram",
+        "profileShape": "engram-profile",
+        "artifactKind": "profile",
+        "profilePin": {
+          "id": "client-sourcing",
+          "version": "0.1.0",
+          "contentDigest": "e76bd4f87d43a154514db1e112770b3a9f003df2f08d1fc126dd8d40bda90f8c"
+        },
+        "stack": [
+          {
+            "id": "client-sourcing",
+            "version": "0.1.0",
+            "contentDigest": "e76bd4f87d43a154514db1e112770b3a9f003df2f08d1fc126dd8d40bda90f8c"
+          }
+        ],
+        "digests": {
+          "contentDigest": "e76bd4f87d43a154514db1e112770b3a9f003df2f08d1fc126dd8d40bda90f8c",
+          "pinsDigest": "3876726ba6d757f8b7cc517e17b6561ae2347df3252f08cac26ddc6b66eb0ef8",
+          "resultEvidence": {
+            "evidenceState": "unresolved"
+          }
+        },
+        "ruleSheets": [],
+        "lifecycle": "draft",
+        "provenance": {
+          "sourceRef": "registry/provenance/client-sourcing/0.1.0.provenance.v1.json",
+          "sourceRevision": "f16295353e3983140ec4f8c3f311428c64dbc181572af2672030c221971e14c7"
+        },
+        "lineage": {
+          "parents": [],
+          "mappings": [],
+          "migrations": []
+        },
+        "conflictPolicy": "engram:g0-conflicts@1",
+        "completeness": "complete",
+        "corpusRef": {
+          "ref": "engram:client-sourcing@0.1.0",
+          "digest": "5afb5fb640199e6087f68e8e011921cafa02ecd27b3bd8cbac25dbdf9eeba37e"
+        },
+        "receipts": [],
+        "migrations": [],
+        "consumers": [],
+        "compatibility": {
+          "renderer": "transitional:engram-ontology-catalogue",
+          "adapter": "transitional:engram-profile"
+        },
+        "visibility": "public",
+        "linkedTools": [],
+        "artifactBinding": {
+          "artifactKind": "profile",
+          "profilePin": {
+            "id": "client-sourcing",
+            "version": "0.1.0",
+            "contentDigest": "e76bd4f87d43a154514db1e112770b3a9f003df2f08d1fc126dd8d40bda90f8c"
+          },
+          "stack": [
+            {
+              "id": "client-sourcing",
+              "version": "0.1.0",
+              "contentDigest": "e76bd4f87d43a154514db1e112770b3a9f003df2f08d1fc126dd8d40bda90f8c"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "format": "sentropic.registry-entry/v1",
+      "contractVersion": "1.1.4",
+      "kind": "ontology",
+      "id": "sentropic.engram.client-sourcing-fr",
+      "name": "France issuer identity",
+      "description": "Register-backed issuer identities using the client sourcing ontology.",
+      "entryVersion": "0.1.0",
+      "publisher": {
+        "packageName": "@sentropic/engram-ontologies",
+        "packageVersion": "0.0.0"
+      },
+      "compatibility": {
+        "entryContract": "1.1.4",
+        "packages": [
+          {
+            "name": "@sentropic/engram",
+            "range": ">=0.37.0 <0.39.0"
+          }
+        ],
+        "schemaProfiles": [
+          "client-sourcing-fr/0.1.0"
+        ],
+        "requiredHostFeatures": [
+          "ontology-descriptors"
+        ],
+        "optionalHostFeatures": []
+      },
+      "parameters": {
+        "schemaVersion": "1",
+        "schema": {
+          "$ref": "engram:client-sourcing-fr@0.1.0"
+        },
+        "defaults": {}
+      },
+      "bindings": [
+        {
+          "key": "profile",
+          "contract": "engram:engram-profile/0.1.0#sha256=59ae6c8068ffec6581b3d556a5ffba13a8bf142a6a0726c664221032c4d2dd5a",
+          "required": true
+        }
+      ],
+      "assets": [
+        {
+          "role": "readme",
+          "path": "profiles/client-sourcing-fr/0.1.0/README.md",
+          "mediaType": "text/markdown",
+          "sha256": "7b60487bfb8d997f05ead9d18938db7b5e56fac5dfe8c09060df566af6545f87"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/client-sourcing-fr/0.1.0/engram.yaml",
+          "mediaType": "application/yaml",
+          "sha256": "3c892231f124da7cd61972e303ec5a4d963c779a74f912aee6b74d5fb41effd6"
+        },
+        {
+          "role": "profile-data",
+          "path": "profiles/client-sourcing-fr/0.1.0/profile.yaml",
+          "mediaType": "application/yaml",
+          "sha256": "eacd12130c81402c0fa385a62f7ec311f8fe2852c4703559a48b1269bf677f51"
+        },
+        {
+          "role": "asset",
+          "path": "profiles/client-sourcing-fr/0.1.0/reference.json",
+          "mediaType": "application/json",
+          "sha256": "9912b3a848909c9994fb19ea87ceae2f9139254fe6fedaafb707a424be04c166"
+        },
+        {
+          "role": "profile-manifest",
+          "path": "profiles/client-sourcing-fr/0.1.0/manifest.json",
+          "mediaType": "application/json",
+          "sha256": "be6fd6370f97d2788419acab799df2f395f8dcee42a200041de2f2516b4a2109"
+        },
+        {
+          "role": "provenance",
+          "path": "registry/provenance/client-sourcing-fr/0.1.0.provenance.v1.json",
+          "mediaType": "application/json",
+          "sha256": "a8d64a67bd93230608633cf402c6e6c3f94e5170b6f5fe10fa62d06f1e959606"
+        }
+      ],
+      "ontology": {
+        "canonicalRef": "engram:client-sourcing-fr@0.1.0",
+        "namespace": "engram",
+        "owner": "engram",
+        "profileShape": "engram-profile",
+        "artifactKind": "profile",
+        "profilePin": {
+          "id": "client-sourcing-fr",
+          "version": "0.1.0",
+          "contentDigest": "59ae6c8068ffec6581b3d556a5ffba13a8bf142a6a0726c664221032c4d2dd5a"
+        },
+        "stack": [
+          {
+            "id": "client-sourcing-fr",
+            "version": "0.1.0",
+            "contentDigest": "59ae6c8068ffec6581b3d556a5ffba13a8bf142a6a0726c664221032c4d2dd5a"
+          }
+        ],
+        "digests": {
+          "contentDigest": "59ae6c8068ffec6581b3d556a5ffba13a8bf142a6a0726c664221032c4d2dd5a",
+          "pinsDigest": "e9398b09279a50ff1873ec6ecab0745e807407e5b93c9c4c83f2d04e961ce736",
+          "resultEvidence": {
+            "evidenceState": "unresolved"
+          }
+        },
+        "ruleSheets": [],
+        "lifecycle": "draft",
+        "provenance": {
+          "sourceRef": "registry/provenance/client-sourcing-fr/0.1.0.provenance.v1.json",
+          "sourceRevision": "a8d64a67bd93230608633cf402c6e6c3f94e5170b6f5fe10fa62d06f1e959606"
+        },
+        "lineage": {
+          "parents": [
+            {
+              "id": "client-sourcing",
+              "version": "0.1.0",
+              "contentDigest": "e76bd4f87d43a154514db1e112770b3a9f003df2f08d1fc126dd8d40bda90f8c"
+            }
+          ],
+          "mappings": [],
+          "migrations": []
+        },
+        "conflictPolicy": "engram:g0-conflicts@1",
+        "completeness": "complete",
+        "corpusRef": {
+          "ref": "engram:client-sourcing-fr@0.1.0",
+          "digest": "8f9c7108092d55a1efd28dd48c575caad5af4d900155fed82e7ce6057a2ca43b"
+        },
+        "receipts": [],
+        "migrations": [],
+        "consumers": [],
+        "compatibility": {
+          "renderer": "transitional:engram-ontology-catalogue",
+          "adapter": "transitional:engram-profile"
+        },
+        "visibility": "public",
+        "linkedTools": [],
+        "artifactBinding": {
+          "artifactKind": "profile",
+          "profilePin": {
+            "id": "client-sourcing-fr",
+            "version": "0.1.0",
+            "contentDigest": "59ae6c8068ffec6581b3d556a5ffba13a8bf142a6a0726c664221032c4d2dd5a"
+          },
+          "stack": [
+            {
+              "id": "client-sourcing-fr",
+              "version": "0.1.0",
+              "contentDigest": "59ae6c8068ffec6581b3d556a5ffba13a8bf142a6a0726c664221032c4d2dd5a"
+            }
+          ]
+        }
+      },
+      "extensions": {
+        "sentropic.engram.optional-pack": {
+          "id": "sentropic.engram.client-sourcing-fr-indices",
+          "ontologyVersion": "0.1.0",
+          "availability": "private",
+          "locator": {
+            "repository": "rhanka/engram-ontologies-private",
+            "path": "client-sourcing-fr-indices/0.1.0/"
+          },
+          "base": {
+            "relation": "derives-from",
+            "targetId": "sentropic.engram.client-sourcing-fr",
+            "targetVersion": "0.1.0",
+            "targetContentDigest": "59ae6c8068ffec6581b3d556a5ffba13a8bf142a6a0726c664221032c4d2dd5a"
+          },
+          "baseBundleDigest": "8f9c7108092d55a1efd28dd48c575caad5af4d900155fed82e7ce6057a2ca43b",
+          "bundleDigest": "0692b319d94a603ca51ac01781d622994321acf0c92b3ac2f0453ccc94e46af1"
+        }
+      }
+    }
+  ]
 }
