@@ -225,3 +225,14 @@ If a day is lost, cut in this order: W10, W09, L3, then EVOL-14 live read (W06).
 | Q8 | Must `committedRoot` follow your `graphlm/frame-root/v1` preimage (`session/frame.rs:1032`), or is it opaque to the handoff check? | W03 | Publish our own preimage rule |
 | Q9 | Are the dream `cycles` and `rawGraph` required from the producer, and with what minimum? | W10 | At least three cycles |
 | Q10 | Will a late delivery (31/12) still be consumed, and by what hour? | schedule | Send as each lot lands |
+
+## GraphLM answers (2026-12-26, relayed by the GraphLM session; they override earlier assumptions)
+
+- Two lineages, distinct families; A and B of a lineage stay in the same split.
+- Delivery layout: `c08/a` and `c08/b`, each with `handoff.json`, `schemas/`, `releases/{train,validation}/<family>/`; one `kit/inventory.json` with the four `release_id` and `logical_state_digest`; one `paired-handoff.json` for both lineages. `input_sha256` is the SHA-256 of the delivered `pair-set.json`; the L11 plan stays unchanged. No exit 0 of the GraphLM intake is promised.
+- No revocable binding, so no acknowledgement; a withdrawal recorded in B is not a revocation.
+- Predicates to align first: `calls`, `returns_literal`, `const_value` (instead of `has_value`).
+- Test releases are needed after the pair, for the literal lot. No new source plan without an owner decision; an authored fixture counts as conformance, not as pilot evidence.
+- Scorer and encoder: unknown, inject ours with a declared digest. Publish our `committedRoot` rule. Dream handoff needs `rawGraph` and at least three cycles.
+- Last reception 2026-12-31 12:00 Montreal time, digest measurement only.
+- Priority: the A/B pair on 2026-12-28, then literals with test releases.
