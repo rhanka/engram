@@ -2,7 +2,7 @@
 
 [![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=main)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
 
-> Engram is a new product: an **agent memory substrate**, rebuilt and repositioned from a knowledge-graph tool. It inherits concepts from the earlier `engram` project (`@sentropic/engram`) but is not a continuation of it — names, CLI, env vars, state dirs, schemas, and positioning have changed (see Migration below). Heritage: Engram descends from `engram`; for the prior line, see the archived `@sentropic/engram` README and its CHANGELOG. New work targets `engram` only.
+> Engram is an **agent memory substrate** for building, querying, and maintaining knowledge graphs.
 
 **Engram turns a corpus into a reconciled, ontology-typed knowledge graph.** Most knowledge isn't documentary — it doesn't live as one fact in one file. It's *entities and relations scattered across sources*: the same person under three names in twenty-five books, a component named one way in a CSV registry and another way in a manual, a case that only makes sense once its evidence, motive, and method are linked. Prose and docs flatten that structure; a knowledge graph keeps it. Engram extracts canonical entities and typed relations, deduplicates and reconciles them across sources under a configurable ontology, and gives you back a queryable graph your assistant — or you, from the terminal — can reason over.
 
@@ -365,9 +365,9 @@ Engram combines a deterministic structural pass with a model-backed semantic pas
 3. **Clustering.** Results merge into a Graphology graph, clustered with **Louvain** community detection. Clustering is topology-based — no embeddings, no vector database. The model-extracted `semantically_similar_to` edges are already in the graph, so they influence communities directly.
 4. **Exports.** Interactive HTML, queryable JSON, a plain-language audit report, and optional SVG, GraphML (Gephi/yEd), Neo4j cypher, an agent-crawlable wiki (`--wiki`), and an Obsidian vault (`--obsidian`).
 
-## Lineage & attribution
+## Acknowledgements
 
-Engram builds on the foundational work of Safi Shamsi's [engram](https://github.com/safishamsi/graphify), extending it from code-structure graphs to a full knowledge & entity-reconciliation lifecycle. Selected review-workflow ideas were adapted from the `code-review-graph` comparison work (see [spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md](spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md)). This repository is the maintained TypeScript product line, aligned against upstream Engram where parity matters; see [UPSTREAM_GAP.md](UPSTREAM_GAP.md) for the tracked parity contract.
+Thanks to engram by Safi Shamsi as a source of inspiration.
 
 ## Reference
 
@@ -423,7 +423,7 @@ The studio's dense-graph renderer and layout registry come from `@sentropic/grap
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 <details>
 <summary>Contributing</summary>

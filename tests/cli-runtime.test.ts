@@ -229,8 +229,8 @@ async function runMain(
   }
 }
 
-describe("public CLI runtime command parity", () => {
-  it("supports upstream path and explain commands", async () => {
+describe("public CLI runtime commands", () => {
+  it("supports path and explain commands", async () => {
     const dir = tempProject();
     const graphPath = writeGraph(dir);
 
@@ -341,7 +341,7 @@ describe("public CLI runtime command parity", () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it("treats bare path argument as `extract <path>` (upstream 2209a9c)", async () => {
+  it("treats bare path argument as `extract <path>`", async () => {
     // Create an empty directory the alias can point at — we expect either a
     // graceful "no supported files" outcome or a successful extract path,
     // but NOT a commander "unknown command '.'" error.

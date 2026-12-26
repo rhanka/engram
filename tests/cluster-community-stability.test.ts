@@ -1,18 +1,8 @@
-/**
- * Track F-0820-0827 M19 — Community IDs must be stable across runs when the
- * partitioner returns the same grouping in different enumeration orders.
- *
- * Upstream f5f3a1c (#1090): the from-scratch build writes each node's community
- * field from cluster()'s enumerate() after a size-sort. Equal-sized small
- * communities were ordered by the partitioner's (non-seed-stable) enumeration
- * order, so their integer IDs permuted run-to-run even when the actual grouping
- * was identical. Fix: add a ``tuple(sorted(nodes))`` tiebreak to make the sort
- * a total order. TS equivalent: sort the nodes before joining for the tiebreak.
- */
+/** Community IDs are stable when equivalent partitions arrive in different orders. */
 import { describe, it, expect, vi } from "vitest";
 import Graph from "graphology";
 
-describe("F-0820-0827 M19 — community ID stability with equal-sized communities (f5f3a1c, #1090)", () => {
+describe("community ID stability with equal-sized communities", () => {
   it("tiebreak on sorted nodes makes ordering stable when partitioner returns nodes in different order within communities", async () => {
     // The key scenario: two equal-sized communities. In run 1, the partitioner
     // returns the nodes of community X in order [z, a] (z first). In run 2, it

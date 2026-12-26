@@ -1,22 +1,8 @@
-/**
- * Track F-0820-0827 M2 — cluster-only must call remapCommunitiesToPrevious after
- * re-clustering so the existing .engram_labels.json keeps attaching to the
- * same conceptual community (upstream 9abaa77, #1028).
- *
- * Without the remap, cluster-only re-runs Leiden and then re-applies labels by
- * raw cid index. Because cid assignment is not stable across Leiden runs, labels
- * silently misalign with cluster contents whenever the graph has changed between
- * labeling and re-clustering (#1027).
- *
- * Two sub-tests:
- *   1. Unit: remapCommunitiesToPrevious() function correctness.
- *   2. Integration: the cluster-only CLI path calls remap when a prior node-community
- *      assignment exists in graph.json.
- */
+/** Reclustering remaps community identities before applying existing labels. */
 import { describe, it, expect } from "vitest";
 import { remapCommunitiesToPrevious } from "../src/cluster.js";
 
-describe("remapCommunitiesToPrevious — unit (9abaa77, #1028)", () => {
+describe("remapCommunitiesToPrevious — unit", () => {
   it("maps new cids to previous ones by node overlap (greedy max-overlap)", () => {
     // New clustering: cid 0={a,b,c}, cid 1={d,e}
     const communities = new Map<number, string[]>([
@@ -101,7 +87,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-describeIntegration("cluster-only CLI — remapCommunitiesToPrevious integration (9abaa77, #1028)", () => {
+describeIntegration("cluster-only CLI — remapCommunitiesToPrevious integration", () => {
   let tmpDir: string;
   beforeEach(() => { tmpDir = mkdtempSync(join(tmpdir(), "engram-cluster-remap-")); });
   afterEach(() => { rmSync(tmpDir, { recursive: true, force: true }); });

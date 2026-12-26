@@ -1,5 +1,5 @@
 /**
- * Regression tests for F-0820-0827 M5 (upstream 80301a0, #916):
+ * Regression coverage:
  * Language built-ins used as call targets must never accumulate "calls" edges
  * and therefore cannot become god-nodes in the ranking.
  *
@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extract, LANGUAGE_BUILTIN_GLOBALS } from "../src/extract.js";
 
-describe("builtin god-node filter (F-0820-0827 M5, 80301a0 #916)", () => {
+describe("builtin god-node filter", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "engram-m5-builtin-"));
@@ -26,7 +26,7 @@ describe("builtin god-node filter (F-0820-0827 M5, 80301a0 #916)", () => {
   });
 
   it("LANGUAGE_BUILTIN_GLOBALS contains expected JS/TS built-ins", () => {
-    // Verify the set includes the most common offenders from the upstream fix.
+    // Verify the set includes the most common offenders that would otherwise dominate the graph.
     for (const name of [
       "String", "Number", "Boolean", "Array", "Object",
       "Promise", "Map", "Set", "Error", "JSON", "Math",

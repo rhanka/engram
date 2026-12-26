@@ -1,22 +1,11 @@
-/**
- * Track F-0820-0827 M4 already-covered proof — Dart child node IDs are
- * stem-based (not absolute-path-based) in the TS fork (upstream baaab5f, #999).
- *
- * The TS fork routes `.dart` through `extractRegexBackedCode` which uses
- * `qualifiedFileStem(filePath, rootDir)` for both the file node and all symbol
- * nodes. This is machine-independent by construction — no `str(path)` or
- * absolute path is ever embedded in a child node ID.
- *
- * This test proves already-covered status by verifying the output and serves
- * as a non-regression guard.
- */
+/** Dart symbol IDs use file stems and are independent of absolute checkout paths. */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extractWithDiagnostics } from "../src/extract.js";
 
-describe("F-0820-0827 M4 already-covered — Dart child node IDs are stem-based (baaab5f, #999)", () => {
+describe("Dart child node IDs are stem-based", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "engram-dart-"));

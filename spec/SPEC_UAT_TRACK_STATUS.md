@@ -18,7 +18,7 @@ Final `track report --commit HEAD --decisions --require-accepted` returned:
 - `DONE`: none under the require-accepted gate.
 - `TO-DO`: WP0..WP7. WP0 is `done/stale`; WP2 and WP3 are `done/unknown`; all three are therefore excluded from strict DONE.
 
-Without `--require-accepted`, track places WP0, WP2 and WP3 in `DONE`; WP1, WP4, WP5, WP6 and WP7 in `TO-DO`; WP8 remains `AWAITED`.
+Without `--require-accepted`, track places WP0, WP2 and WP3 in `DONE`; WP1, WP4, WP6 and WP7 in `TO-DO`; WP8 remains `AWAITED`.
 
 | WP | Declared % | Track state | Strict done? | Done / evidence | To do / expected |
 | --- | ---: | --- | --- | --- | --- |
@@ -27,7 +27,6 @@ Without `--require-accepted`, track places WP0, WP2 and WP3 in `DONE`; WP1, WP4,
 | WP2 Design-system header compliance | 80 | `done` / `unknown` | No | Header patch restored on top of `1a11b68`; evidence links `studio/src/tests/appHeader.test.js`. Local targeted and full Studio tests pass after fast-forward. | Final desktop/mobile visual UAT and DS audit findings outside the header if they become acceptance criteria. |
 | WP3 Graph storage backends | 85 | `done` / `unknown` | No | `claude:engram_subagent` reported PR #112 merged: `engram export spanner` DDL/DML artifacts. Dirac added `SPEC_GRAPH_STORAGE_BACKENDS.md` as decision matrix/risk register, not replacement for `SPEC_STORAGE_BACKENDS.md`. | Open decisions remain: PR5 `engram store` CLI surface, Neo4j replace strategy, Spanner live-adapter scope, SQLite priority. |
 | WP4 process-std-AM ontology hierarchy lifecycle | 45 | `in-progress` / `unknown` | No | process-std-AM G1+G2 first iteration confirmed; G4 layout pins continue in parallel. | Finish product spec, output schemas, implementation, process-std-AM UAT and double review before merge. |
-| WP5 Track F upstream parity residuals | 80 | `in-progress` / `unknown` | No | `claude:engram_subagent` reported PR #114 merged: F-0819-M .NET project-file extractor plus paired XML billion-laughs guard. | Next delegated lot: F-0820-0827 outside #996; keep #996 blocked/tracked separately. |
 | WP6 Public UAT and mysterypack publication | 60 | `in-progress` / `unknown` | No | Public `/engram/studio/` returns HTTP 200 and uses relative `./assets/...`; public `/engram/graph.html` returns 404. | Confirm final domain/mysterypack state and run a real visual smoke on the final URL. |
 | WP7 Agent coordination h2a and subagents | 65 | `in-progress` / `unknown` | No | `claude:engram_subagent` replied on `claude:engram:17bddf135979`; conductor acknowledged: engram_subagent owns ontology logic/artefacts/reconciliation, process-std-AM is reviewer/interface partner, Codex conductor owns shell/UI and gates. | Keep owners, blockers, expected deliverables and liveness current in track; avoid duplicate process-std-AM workers. |
 | WP8 Harness migration out of superpowers rituals | 10 | `done` / `unknown`, `AWAITED` | No | Realization transitioned to done during this audit. Evidence now links `spec/SPEC_CONDUCTOR_HARNESS.md`, with a local pass run recorded as `manual runbook review + track --help validation`. | Resolve the still-awaited/deferred harness direction and set conductor acceptance only after confirming the runbook fully maps track/h2a/verification gates and resume without status loss. |

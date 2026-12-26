@@ -1,10 +1,4 @@
-/**
- * Tests for the hyperedges data layer (Lot F-Hyper-1).
- *
- * Mirrors upstream Python `engram/tests/test_hypergraph.py` for the
- * dedup / roundtrip semantics, plus our additional contract: union of
- * `nodes` arrays when two hyperedges share the same id.
- */
+/** Hyperedge deduplication unions the members of equal IDs and survives round trips. */
 import { describe, expect, it } from "vitest";
 
 import { createGraph, loadGraphFromData, serializeGraph } from "../src/graph.js";
@@ -169,7 +163,7 @@ describe("hyperedges data layer", () => {
       expect(merged!.confidence_score).toBe(1.0);
     });
 
-    it("drops entries without an id (matches upstream attach_hyperedges)", () => {
+    it("drops entries without an id", () => {
       const noId = { label: "No ID", nodes: ["X"], relation: "rel", confidence: "INFERRED", source_file: "x.py" } as Hyperedge;
       const result = mergeHyperedges([noId], [authFlow()]);
       expect(result).toHaveLength(1);

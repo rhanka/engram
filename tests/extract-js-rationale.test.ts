@@ -1,9 +1,4 @@
-/**
- * JS/TS rationale comments + ADR/RFC doc references — port of upstream
- * safishamsi 6d3a6f1. Parity with the Python rationale pass: JS/TS comments
- * were previously discarded entirely, so `// NOTE:`-style rationale and
- * ADR/RFC citations never joined the graph.
- */
+/** JavaScript and TypeScript rationale comments and ADR/RFC references enter the graph. */
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +13,7 @@ function docRefNodes(result: ExtractionResult) {
   return result.nodes.filter((n) => n.file_type === "doc_ref");
 }
 
-describe("JS/TS rationale + doc references (upstream 6d3a6f1)", () => {
+describe("JS/TS rationale + doc references", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-js-rationale-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

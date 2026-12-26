@@ -67,7 +67,7 @@ export function validateUrlSync(url: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Custom-provider base_url validation (Track F-0831-P2a, upstream e3993e4)
+// Custom-provider base_url validation
 // ---------------------------------------------------------------------------
 
 /**
@@ -81,7 +81,6 @@ export function validateUrlSync(url: string): string {
  * http to a non-loopback host. The primary control against trusting injected
  * config is the ENGRAM_ALLOW_LOCAL_PROVIDERS gate in loadCustomProviders().
  *
- * Port of `engram.llm.provider_base_url_ok` (upstream e3993e4).
  */
 export function providerBaseUrlOk(
   baseUrl: string,
@@ -165,11 +164,8 @@ function expandIPv6(addr: string): number[] | null {
  *   - RFC 4291 IPv4-mapped IPv6 (`::ffff:0:0/96`)
  *   - RFC 6052 NAT64 Well-Known Prefix (`64:ff9b::/96`)
  *
- * Python's `ipaddress.is_reserved` returns True for the NAT64 prefix so the
- * upstream Python guard (`safishamsi/graphify` commit `9e6192a`) had a
- * false-positive on legitimate public IPv4 traffic routed via NAT64. The TS
- * port mirrors that fix by unwrapping the embedded IPv4 first and running
- * the private-IP test against the embedded address instead of the wrapper.
+ * Check the embedded IPv4 address before classifying the wrapper so a public
+ * IPv4 address reached via the reserved NAT64 prefix can still pass.
  */
 function embeddedIPv4(addr: string): string | null {
   const groups = expandIPv6(addr);
@@ -210,7 +206,6 @@ function isPrivateIp(addr: string): boolean {
   if (net.isIPv6(addr)) {
     // RFC 4291 / RFC 6052: defer the verdict to the embedded IPv4 when the
     // wrapper is an IPv4-mapped IPv6 or a NAT64 Well-Known Prefix address.
-    // Port of upstream safishamsi/graphify commit `9e6192a`.
     const embedded = embeddedIPv4(addr);
     if (embedded !== null) {
       return isPrivateIp(embedded);
@@ -230,8 +225,7 @@ async function validateHostname(hostname: string, url: string): Promise<void> {
   }
 
   // Node's URL parser keeps the `[...]` brackets around IPv6 hostnames; strip
-  // them so `net.isIP` and `isPrivateIp` see the literal address (port of
-  // upstream NAT64 fix; precondition for the embedded IPv4 unwrap).
+  // them so IP classification can read the literal and unwrap any embedded IPv4.
   const literal = hostname.startsWith("[") && hostname.endsWith("]")
     ? hostname.slice(1, -1)
     : hostname;
@@ -406,8 +400,6 @@ export function escapeHtml(text: string): string {
 
 // ---------------------------------------------------------------------------
 // Metadata sanitisation (recursive, bounded, HTML-safe)
-// Port of `engram.security.sanitize_metadata` from upstream
-// safishamsi/graphify commit `b6127aa` (PR #956).
 // ---------------------------------------------------------------------------
 
 const METADATA_MAX_VALUE_LEN = 512;

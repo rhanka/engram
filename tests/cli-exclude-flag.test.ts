@@ -1,24 +1,11 @@
-/**
- * Regression tests for F-0816-P4 / S4.3.
- *
- * Port of upstream safishamsi/graphify commit `9e6192a` (PR #947):
- * `--exclude <pattern>` is a repeatable CLI flag that injects extra ignore
- * patterns at the scan root. The patterns win over `.engramignore` /
- * `.gitignore` because they're appended last and gitignore semantics keep
- * the last-matching rule.
- *
- * The TS port exposes this as `extraExcludes` on `DetectOptions` so all
- * `detect()` call sites (CLI, watch, pipeline, skill-runtime,
- * configured-dataprep) can forward `--exclude` patterns without each one
- * re-implementing glob handling.
- */
+/** Repeatable CLI exclusions are applied after project ignore rules. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { detect } from "../src/detect.js";
 
-describe("detect --exclude / extraExcludes (F-0816-P4 / S4.3, upstream #947)", () => {
+describe("detect --exclude / extraExcludes", () => {
   let tmpDir: string;
 
   beforeEach(() => {

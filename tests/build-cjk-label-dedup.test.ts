@@ -1,18 +1,4 @@
-/**
- * Track F F-0816-P2 (row 6) — port of safishamsi 86109e9 (#937).
- *
- * `deduplicateByLabel` used ASCII-only character class `[^a-z0-9 ]+` in the
- * canonical dedup key, so any node whose label was entirely composed of
- * CJK / Cyrillic / Greek / accented characters collapsed to the empty
- * string and was silently skipped from the dedup pass. Upstream switched
- * to a Unicode-aware normalization: NFKC + casefold + collapse runs of
- * non-word characters. Match that behavior so CJK labels are deduplicated
- * the same way ASCII labels already were.
- *
- * The existing TS guard against short noise (`compactLabel.length <= 3`)
- * is kept as an intentional delta but must NOT silently exclude CJK
- * tokens that already carry meaningful semantic weight at 2 characters.
- */
+/** Label deduplication handles Unicode without discarding short, meaningful CJK labels. */
 import { describe, expect, it } from "vitest";
 
 import { deduplicateByLabel } from "../src/build.js";
@@ -28,7 +14,7 @@ function ext(nodes: Extraction["nodes"], edges: Extraction["edges"] = []): Extra
   };
 }
 
-describe("Track F F-0816-P2 (row 6) — CJK/Unicode label dedup", () => {
+describe("CJK/Unicode label dedup", () => {
   it("deduplicates duplicate CJK labels across chunks", () => {
     // 前端 (Frontend) appears twice from two semantic chunks. Pre-fix:
     // both labels normalized to "" via [^a-z0-9 ] and were left intact.

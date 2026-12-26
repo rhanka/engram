@@ -151,15 +151,6 @@ the harness `Edit` tool additionally round-trips a raw NUL as a space, so editin
 these lines through it silently reverts them. This is why the fix was applied by
 an explicit byte-level codemod with a diff review, not by hand.
 
-**Residual, and the reason this stays open.** `UPSTREAM_GAP.md:105` states that
-language-gap rows "were verified by **reading** `src/extract.ts`, not by running
-extraction" — that is, verified against a file that was silently lying to `grep`
-at the time. `UPSTREAM_GAP.md:70` already records one census fact about
-`src/extract.ts` being superseded. I am **not** claiming specific rows are wrong;
-I am reporting that their verification method was unsound, so every `must-audit`
-row grounded that way is **unproven** and needs one re-read now that `grep` tells
-the truth. Owner: whoever owns the upstream-parity census, not CONTROL.
-
 **Rule to enforce, repo-wide:** any "not found in `<file>`" conclusion is
 UNPROVEN unless produced with `grep -a`.
 

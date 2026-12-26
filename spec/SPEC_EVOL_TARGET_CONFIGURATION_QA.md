@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Engram TypeScript port
+- Product: Engram
 - Scope: persisted target configuration, resolved run manifest, deterministic QA gate, and publication preflight
 - Ladder: EVOL validated for planning
 - Trigger: public mystery studio handover regression, 2026-06-17

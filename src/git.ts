@@ -49,7 +49,7 @@ export function safeGitRevParse(cwd: string, args: string[]): string | null {
 }
 
 function isSafeGitPath(value: string): boolean {
-  // Upstream 2d783e5 (#907): a valid hooks/repo path can never contain newlines
+  // A valid hooks/repo path can never contain newlines
   // or NUL — their presence indicates git echoed an unrecognised flag back
   // (old git behaviour for unknown options like --path-format=absolute on
   // git < 2.31). Mirror that defence-in-depth check here even though our
@@ -62,7 +62,6 @@ function isSafeGitPath(value: string): boolean {
  * `.husky/_` (auto-generated wrapper scripts), while user-editable hooks live
  * in the parent `.husky/`. Targeting `.husky/_` would put our hooks in the
  * directory Husky regenerates, so step up to the parent in that case
- * (port of upstream `_user_hooks_dir`, #987).
  */
 export function userEditableHooksDir(hooksDir: string): string {
   return basename(hooksDir) === "_" ? dirname(hooksDir) : hooksDir;

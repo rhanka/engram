@@ -1,20 +1,11 @@
-/**
- * Test-confirmation for upstream safishamsi 9811def (must-audit row of the
- * 2026-07-06 drift re-scan): the TS import-equals form
- * `import x = require("./m")` must emit an imports_from edge.
- *
- * Upstream's `_import_js` scanned only DIRECT children for the module string
- * and missed the one nested in `import_require_clause`. The TS port's
- * `readStringSpecifier` recurses through descendants, so the form was
- * already covered — this test pins that coverage.
- */
+/** TypeScript import-equals declarations emit import edges. */
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extractJs } from "../src/extract.js";
 
-describe("TS import-equals form (upstream 9811def — already covered, pinned)", () => {
+describe("TS import-equals form", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-import-equals-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

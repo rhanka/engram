@@ -42,8 +42,7 @@ export interface BatchVisionImportInput {
  * Text-JSON equivalent of BatchVisionExportInput. Used by the wiki
  * description generator and any other text-JSON consumer that wants to
  * submit many prompts as a single batch (OpenAI Batch, Anthropic Batch,
- * etc.) instead of paying per-call latency. Mirrors the upstream
- * `batch` mode in WikiDescriptionGenerator.
+ * etc.) instead of paying per-call latency.
  */
 export interface BatchTextJsonExportInput {
   schema: string;
@@ -356,15 +355,9 @@ export function createAssistantVisionJsonClient(options: AssistantLlmClientOptio
 }
 
 /**
- * Track F F-0816-P2 row 14 (port safishamsi 06a9b72 / #973): honor the
- * `ENGRAM_MAX_OUTPUT_TOKENS` environment override when the caller did
- * not pass an explicit value. Upstream Python `_resolve_max_tokens` does
- * the same for all OpenAI-compatible backends (gemini, openai, kimi,
- * deepseek, ollama) plus Claude / Bedrock; in this TS fork the equivalent
- * routing point is `createDirectTextJsonClient`.
- *
- * Precedence — explicit > env > undefined — matches the upstream cfg
- * precedence (caller cfg dict wins over env, env wins over default).
+ * Use `ENGRAM_MAX_OUTPUT_TOKENS` for direct text-JSON requests when
+ * the caller leaves the token limit unspecified. An explicit limit wins,
+ * and an unset environment override leaves the default to the provider.
  * Invalid / non-positive env values are silently ignored so a typo in
  * the shell does not surprise a long-running CI job.
  */

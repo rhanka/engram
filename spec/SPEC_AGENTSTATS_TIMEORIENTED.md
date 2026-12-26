@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Engram TypeScript port
+- Product: Engram
 - Scope: a **time attribute contract** + temporal scene + time-window query for the
   agent-stats project/conversation graph (`engram.agent-stats.project-graph/v1`),
   integrated with the planned agent-memory / `h2a knowledge` substrate.

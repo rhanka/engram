@@ -61,7 +61,7 @@ function buildZip(entries: { name: string; data: Buffer; store?: boolean }[]): B
   return Buffer.concat([...locals, cdBuf, eocd]);
 }
 
-describe("office-guard (F-0831-P1 / F2 zip-bomb)", () => {
+describe("office-guard", () => {
   let dir: string;
   beforeEach(() => {
     dir = join(tmpdir(), `office-guard-${Date.now()}-${Math.random().toString(36).slice(2)}`);

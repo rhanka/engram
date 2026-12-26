@@ -169,7 +169,7 @@ function loadGraphSnapshot(safePath: string): GraphSnapshot {
  * Build a hot-reloading store for an already-validated graph path. Throws on
  * a missing/corrupt graph instead of exiting — required for per-call
  * project_path routing where a bad project graph must surface as a tool
- * error, not a process exit (upstream 9e7fbcb `_load_ctx`).
+ * error so the server can keep running.
  */
 function createGraphStoreAt(safePath: string): ReloadingGraphStore {
   let snapshot = loadGraphSnapshot(safePath);
@@ -257,7 +257,7 @@ function scoreNodes(G: Graph, terms: string[]): Array<[number, string]> {
  * out. Guaranteeing one seed per matched term prevents that; ties within a
  * term are broken by node degree (structural centrality), so an isolated
  * incidental match doesn't out-rank a real, well-connected hub for that
- * term. Port of upstream safishamsi d56ee83 (#1445).
+ * term.
  *
  * Exported for the CLI `query` command and tests.
  */
@@ -454,16 +454,15 @@ function toolQueryGraph(G: Graph, args: Record<string, unknown>): string {
   const mode = (args.mode as string) ?? "bfs";
   const depth = Math.min(Number(args.depth ?? 3), 6);
   const budget = responseTokenBudget(args.token_budget);
-  // Track F F-0816-P2 row 12 (port safishamsi 020cca2 / #964):
   // queryTerms() centralises the "filter short English noise only" rule
   // so two-character non-English query tokens (e.g. 前端) remain searchable.
   // Question/filler stopwords are then dropped (query side only) so content
-  // words drive seeding — port of upstream 6e97088.
+  // words drive seeding.
   const terms = dropQueryStopwords(queryTerms(question).map(normalizeSearchText));
 
   const scored = scoreNodes(G, terms);
   // Per-term seed diversity: one term's incidental top match cannot starve
-  // the other terms' seeds — port of upstream d56ee83 (#1445).
+  // the other terms' seeds.
   const startNodes = pickSeeds(G, scored, terms);
   if (startNodes.length === 0) return "No matching nodes found.";
 
@@ -926,7 +925,7 @@ export async function serve(
 
   const graphStore = createReloadingGraphStore(graphPath);
 
-  // Multi-project routing (upstream 9e7fbcb): per-graph store cache keyed by
+  // Multi-project routing uses a per-graph store cache keyed by
   // resolved graph path, unified across the default graph and every
   // project_path graph. Graphs load lazily; each store keeps its own
   // mtime+size hot-reload. A missing/corrupt project graph is a tool error
@@ -1318,9 +1317,8 @@ export async function serve(
     );
   }
 
-  // Inject the optional multi-project routing field on every tool (upstream
-  // 9e7fbcb): omitted -> the server's default graph (fully backward
-  // compatible); an absolute project_path -> that project's graph.json.
+  // An absolute project_path selects that project's graph.json. Omit the
+  // field to use the server's default graph.
   // Ontology tools accept the field for schema uniformity but their handlers
   // are bound to the server's profile state and ignore it.
   for (const tool of tools) {
@@ -1356,7 +1354,7 @@ export async function serve(
   });
 
   // Graph-backed handlers take the per-call store (selected from the optional
-  // project_path, upstream 9e7fbcb); ontology handlers are bound to the
+  // project_path). Ontology handlers are bound to the
   // server's profile state and ignore routing.
   const handlers: Record<
     string,

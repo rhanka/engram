@@ -1,12 +1,4 @@
-/**
- * Multi-project MCP serving — port of upstream safishamsi 9e7fbcb (#1594).
- *
- * Every graph-backed MCP tool accepts an optional absolute `project_path`;
- * omitted, the server answers against its default graph (fully backward
- * compatible); supplied, the call is routed to that project's
- * `.engram/graph.json` with its own mtime+size hot-reload. A missing or
- * corrupt project graph is a tool error, never a process exit.
- */
+/** MCP graph tools resolve per-project graphs and handle missing or invalid input. */
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -62,7 +54,7 @@ function toolText(result: Awaited<ReturnType<Client["callTool"]>>): string {
     .join("\n");
 }
 
-describe("multi-project MCP serving (upstream 9e7fbcb)", () => {
+describe("multi-project MCP serving", () => {
   it("exposes an optional project_path on every tool", async () => {
     const dir = makeTempDir("engram-mp-tools-");
     const graphPath = join(dir, "graph.json");

@@ -1,5 +1,5 @@
 /**
- * Tests for src/community-labeling.ts (upstream c8b329d port).
+ * Tests for standalone community labeling.
  *
  * All tests use an injectable `callLlm` mock — no network calls.
  */

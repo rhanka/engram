@@ -2,10 +2,9 @@
  * Hyperedges data layer (Lot F-Hyper-1).
  *
  * Canonical schema, graphology storage wrappers, and merge semantics for
- * N-ary "hyperedges" — group relationships spanning >2 nodes. This module
- * mirrors upstream Python `safishamsi/graphify@v8` (`build.py`, `export.py`)
- * where the same structure is persisted as `G.graph["hyperedges"]` and as the
- * top-level `hyperedges` field in `graph.json`.
+ * N-ary "hyperedges" — group relationships spanning more than two nodes.
+ * Hyperedges are stored in the graph attribute and in the top-level
+ * `hyperedges` field in `graph.json`.
  *
  * Lot F-Hyper-1 is a scaffold / data layer only — no source extraction, no
  * rendering. Populated via downstream lots once we wire LLM extractors.

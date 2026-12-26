@@ -53,7 +53,7 @@ export interface GraphNode {
   id: string;
   label: string;
   // "doc_ref": architecture-decision references (ADR-NNNN / RFC NNNN) cited
-  // from code comments — port of upstream safishamsi 6d3a6f1.
+  // from code comments.
   file_type: "code" | "document" | "paper" | "image" | "concept" | "rationale" | "doc_ref" | "memory";
   source_file: string;
   source_location?: string;

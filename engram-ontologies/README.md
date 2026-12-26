@@ -25,3 +25,7 @@ The command verifies the catalogue's France content and bundle pins, the base
 manifest, the private pack bundle digest, and the SHA-256 of every listed file.
 It writes the combined inventory using the France profile coordinate for local
 use. Observe the access and reuse terms supplied with the private pack.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

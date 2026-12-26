@@ -1,5 +1,5 @@
 /**
- * backupIfProtected — upstream 6939494 (#834) port.
+ * Backups for protected output.
  *
  * Snapshot graph artifacts to a dated subfolder before overwrite when the
  * graph cost real LLM tokens or has been human-curated.
@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { backupIfProtected } from "../src/export.js";
 
-describe("backupIfProtected (upstream 6939494 #834)", () => {
+describe("backupIfProtected", () => {
   let tmpDir: string;
 
   beforeEach(() => {

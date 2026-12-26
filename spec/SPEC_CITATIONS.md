@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Engram TypeScript port
+- Product: Engram
 - Scope: exhaustive citation capture per entity + tiered (inline / lazy) citation storage + corpus-type-aware citation policy
 - Activation: detection is always exhaustive; tiering and the lazy store are the default emit path; corpus-type tuning is automatic with an explicit override
 - Default behavior: `.engram/graph.json` carries, per node, a true `citation_count` + a small deterministic K-bounded inline `citations` set; the FULL citation list moves to a co-derived, lazily-loaded per-entity store served through the existing `/api/ontology/entity/<id>` sidecar route

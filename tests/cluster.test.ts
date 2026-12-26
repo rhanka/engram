@@ -189,7 +189,7 @@ describe("cohesionScore", () => {
     expect(score).toBeLessThan(1.0);
   });
 
-  it("returns un-rounded ratio so split-threshold 0.05 fires correctly (upstream 2d783e5)", () => {
+  it("returns un-rounded ratio so split-threshold 0.05 fires correctly", () => {
     // 6 nodes, 1 edge -> actual=1, possible=15 -> ratio≈0.0666...
     // Rounding to 2 decimals (legacy) gave 0.07 — strictly above the 0.05 split threshold.
     // With rounding dropped we still get >0.05, but more importantly the raw 0.0666 is preserved.
@@ -207,7 +207,7 @@ describe("cohesionScore", () => {
   });
 });
 
-describe("cluster options (upstream 2d783e5 #919)", () => {
+describe("cluster options", () => {
   it("accepts resolution param", () => {
     const G = makeGraph([
       ["a1", "a2"], ["a2", "a3"], ["a1", "a3"],

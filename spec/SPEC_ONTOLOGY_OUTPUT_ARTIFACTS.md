@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Engram TypeScript port
+- Product: Engram
 - Scope: optional profile-driven ontology and LLM Wiki output compilation
 - State root: `.engram/`
 - Activation: explicit ontology profile output config only

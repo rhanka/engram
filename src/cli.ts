@@ -107,8 +107,7 @@ function splitFiles(value?: string): string[] {
 /**
  * Commander.js accumulator callback for repeatable `--exclude <glob>` flags.
  * Used by `detect`, `detect-incremental`, and `extract` to forward CLI-supplied
- * ignore patterns into `DetectOptions.extraExcludes` (port of upstream PR #947,
- * commit 9e6192a).
+ * ignore patterns into `DetectOptions.extraExcludes`.
  */
 function collectExclude(value: string, previous: string[] = []): string[] {
   if (!value) return previous;
@@ -591,7 +590,7 @@ interface PlatformConfig {
    * Override relative path for the *project-scoped* skill destination.
    * When absent, `skill_dst` is used for both scopes.
    * Example: OpenCode uses `.config/opencode/...` globally but
-   * `.opencode/...` at project scope (upstream fix #1040).
+   * `.opencode/...` at project scope.
    */
   project_skill_dst?: string;
   claude_md: boolean;
@@ -618,8 +617,6 @@ export const PLATFORM_CONFIG: Record<string, PlatformConfig> = {
     // Global scope: ~/.config/opencode/skills/engram/SKILL.md (XDG standard path)
     skill_dst: join(".config", "opencode", "skills", "engram", "SKILL.md"),
     // Project scope: .opencode/skills/engram/SKILL.md (discoverable by OpenCode)
-    // Fix for upstream #1040: the project path was incorrectly using .config/opencode/
-    // instead of .opencode/ when --project was passed.
     project_skill_dst: join(".opencode", "skills", "engram", "SKILL.md"),
     claude_md: false,
   },
@@ -670,8 +667,7 @@ export const PLATFORM_CONFIG: Record<string, PlatformConfig> = {
   },
   antigravity: {
     skill_file: "skill.md",
-    // Global Antigravity skill dir: ~/.gemini/config/skills/ (port of upstream
-    // 9985940 #1079 — was incorrectly ~/.agents/skills/ before this fix).
+    // Global Antigravity skill dir: ~/.gemini/config/skills/.
     skill_dst: join(".gemini", "config", "skills", "engram", "SKILL.md"),
     // Project-scoped skill stays in .agents/skills/ (the per-project Antigravity dir).
     project_skill_dst: join(".agents", "skills", "engram", "SKILL.md"),
@@ -754,11 +750,9 @@ const SETTINGS_HOOK = {
 };
 
 // Read/Glob PreToolUse hook: nudges the agent to use the graph instead of
-// reading source files one by one to answer codebase questions (port of
-// upstream 5cc7ec8 #1114).  Fires only when .engram/graph.json (or legacy
-// .engram/graph.json) exists and the target path looks like a source/doc
-// file outside the state dirs.  Every branch fails open so legitimate reads
-// always go through.
+// reading source files one by one to answer codebase questions. It fires when
+// a graph exists in .engram/ or .engram/ and the target looks like a source
+// or document file outside those directories. The hook fails open.
 const READ_SETTINGS_HOOK = {
   matcher: "Read|Glob",
   hooks: [
@@ -860,7 +854,7 @@ export const EngramPlugin = async ({ directory }) => {
         // Separate with ';' not '&&' — Windows PowerShell 5.1 rejects '&&' as a
         // statement separator, which broke the first bash command of every
         // OpenCode session on Windows. ';' works in PowerShell 5.1, Bash, and
-        // POSIX shells alike. Port of upstream 54825b6 (#1646).
+        // POSIX shells alike.
         output.args.command =
           'echo "[engram] Knowledge graph at .engram/. For focused questions, run engram query \\"<question>\\" (scoped subgraph, usually much smaller than GRAPH_REPORT.md) instead of grepping raw files. Read GRAPH_REPORT.md only for broad architecture context." ; ' +
           output.args.command;
@@ -1461,7 +1455,7 @@ export function cursorUninstall(projectDir: string = "."): void {
 /**
  * Write Antigravity rules and workflow files into `projectDir/.agents/`.
  * Extracted from antigravityInstall so the project-scoped install path can
- * call it too (port of upstream 9a298c5 — `_antigravity_finalize`).
+ * call it too.
  */
 function _antigravityWriteRulesWorkflows(projectDir: string): void {
   const rulePath = join(projectDir, ANTIGRAVITY_RULE_PATH);
@@ -1776,14 +1770,10 @@ function installSkill(platformName: string): void {
 // ---------------------------------------------------------------------------
 // Project-scoped install (`engram install --project`).
 //
-// Ported from upstream PR #931 (safishamsi/graphify commit b347492):
-// instead of installing the skill into the user's home directory, write it
-// into the *current project* (e.g. `<repo>/.claude/skills/engram/SKILL.md`
+// Write the skill into the current project (e.g. `<repo>/.claude/skills/engram/SKILL.md`
 // or `<repo>/.agents/skills/engram/SKILL.md`) so the install travels with
 // the repo for all collaborators.
 //
-// Notes on the TS port:
-// - `--project` is the upstream flag name; do not rename.
 // - The `windows` platform shares its config with `claude` (per CLAUDE_CONFIG
 //   already in PLATFORM_CONFIG); both use `.claude/skills/...` project-scoped.
 // - Path collapsing on uninstall is bounded by `projectDir` so we never rmdir
@@ -1903,7 +1893,6 @@ function removeProjectClaudeMdRegistration(projectDir: string): void {
 }
 
 function writeProjectClaudeSkillRegistration(projectDir: string): void {
-  // Mirrors upstream `_skill_registration(".claude/skills/engram/SKILL.md")`.
   const projectRegistration =
     "\n# engram\n" +
     "- **engram** (`.claude/skills/engram/SKILL.md`) " +
@@ -1981,7 +1970,7 @@ export function projectInstall(platformName: string, projectDir: string = "."): 
   }
   if (canonical === "antigravity") {
     // Project-scoped Antigravity install: write project SKILL.md + rules +
-    // workflows (port of upstream 9a298c5 — project path was skill-only before).
+    // workflows.
     const skillDst = writeProjectSkill(canonical, projectDir);
     _antigravityWriteRulesWorkflows(projectDir);
     printProjectGitAddHint([
@@ -2103,7 +2092,7 @@ export function installClaudeHook(projectDir: string): void {
   const filtered = preTool.filter((h) => !isEngramClaudeHook(h));
 
   // Register both hooks idempotently: Bash (grep/find/rg bypass) and
-  // Read|Glob (direct file-read bypass, port of upstream 5cc7ec8 #1114).
+  // Read|Glob so the graph is suggested before direct source reads.
   filtered.push(SETTINGS_HOOK);
   filtered.push(READ_SETTINGS_HOOK);
   hooks.PreToolUse = filtered;
@@ -2175,8 +2164,7 @@ function claudeUninstall(projectDir: string = ".", { skipSkillTree = false }: { 
   }
   uninstallClaudeHook(projectDir);
   // Remove the global skill tree (~/.claude/skills/engram/) so the whole
-  // installed skill is cleaned up, not just the CLAUDE.md section (port of
-  // upstream e35b0ac — claude_uninstall was orphaning the skill tree before).
+  // installed skill is cleaned up along with its CLAUDE.md section.
   // skipSkillTree=true is used by uninstallAll which removes all skills via
   // its own loop to avoid double-removal.
   if (!skipSkillTree) {
@@ -3600,7 +3588,7 @@ export async function main(): Promise<void> {
     .option("--all", "Alias for --scope all")
     .option(
       "--exclude <pattern>",
-      "Extra .engramignore-style pattern to skip (repeatable; port of upstream PR #947)",
+      "Extra .engramignore-style pattern to skip (repeatable)",
       collectExclude,
       [] as string[],
     )
@@ -3632,7 +3620,7 @@ export async function main(): Promise<void> {
     .option("--all", "Alias for --scope all")
     .option(
       "--exclude <pattern>",
-      "Extra .engramignore-style pattern to skip (repeatable; port of upstream PR #947)",
+      "Extra .engramignore-style pattern to skip (repeatable)",
       collectExclude,
       [] as string[],
     )
@@ -3701,7 +3689,7 @@ export async function main(): Promise<void> {
     .option("--all", "Alias for --scope all")
     .option(
       "--exclude <pattern>",
-      "Extra .engramignore-style pattern to skip (repeatable; port of upstream PR #947)",
+      "Extra .engramignore-style pattern to skip (repeatable)",
       collectExclude,
       [] as string[],
     )
@@ -3804,10 +3792,10 @@ export async function main(): Promise<void> {
             import("./direct-llm-extract.js"),
           ]);
 
-          // claude-cli backend (upstream Python Engram v0.7.17, #855):
+          // Local Claude CLI backend:
           // routes semantic extraction through Claude Code itself rather than
-          // a direct provider API key. In the TypeScript fork this is exactly
-          // what the assistant skill already does, so the --backend alias
+          // a direct provider API key. The assistant skill uses the same flow,
+          // so the --backend alias
           // writes a standard instructions file under .engram/scratch/ and
           // exits cleanly so the calling Claude Code session (or any other
           // assistant harness) can complete the semantic step without
@@ -4241,7 +4229,6 @@ export async function main(): Promise<void> {
         process.exit(1);
       }
 
-      // Track F F-0816-P2 row 15 (port safishamsi 076e6b7 / #934):
       // Re-clustering must survive the case where the output directory
       // around graph.json was partially archived. Recreating the state
       // dir (idempotent on the happy path) keeps writeFileSync(...)
@@ -4259,11 +4246,11 @@ export async function main(): Promise<void> {
       const { toJson } = await import("./export.js");
 
       let communities = cluster(G);
-      // Mirror the watch/update path (upstream #822): map new cids to prior ones
+      // As in watch/update, map new cids to prior ones
       // by node-overlap so the existing .engram_labels.json keeps attaching to
       // the same conceptual community after re-clustering. Without this, labels
       // follow raw cid index and become misaligned whenever the graph has changed
-      // between labeling and cluster-only (#1027, port of 9abaa77).
+      // between labeling and re-clustering.
       const previousNodeCommunity: Record<string, number> = {};
       for (const n of (rawGraphParsed.nodes ?? [])) {
         const nodeId = typeof n["id"] === "string" ? n["id"] : undefined;
@@ -4327,7 +4314,7 @@ export async function main(): Promise<void> {
   // ---------------------------------------------------------------------------
   // engram label <path>
   // Force-regenerate community names with the configured LLM backend and
-  // refresh the report/HTML. Mirrors upstream c8b329d `engram label`.
+  // refresh the report and HTML.
   // ---------------------------------------------------------------------------
   program
     .command("label [path]")
@@ -5706,7 +5693,7 @@ export async function main(): Promise<void> {
     .option("--max-nodes <n>", "Maximum impacted nodes", "80")
     .option("--max-chains <n>", "Maximum high-risk chains", "8")
     .option("--depth <n>", "BFS depth on the import graph (1..5, default 1)", "1")
-    .option("--affected", "Emit only the affected-files list (one path per line); equivalent to upstream `engram affected` on the review-delta surface")
+    .option("--affected", "Emit only the affected-files list (one path per line)")
     .action(async (files, opts) => {
       const changedFiles = [
         ...files,
@@ -5963,14 +5950,8 @@ export async function main(): Promise<void> {
         const G = loadGraphFromData(raw);
 
         // Question/filler stopwords are dropped from the QUERY terms only
-        // (node text is never filtered) so content words drive seeding —
-        // port of upstream 6e97088.
-        //
-        // Tokenisation goes through the shared `queryTerms` helper (upstream
-        // 020cca2 / #964 directive: CLI, MCP query, and benchmark must share
-        // one rule). The previous `split(/\s+/).filter(len > 2)` here applied
-        // the short-token gate to every script, so two-character non-ASCII
-        // terms (前端, 東京, Ελ) were silently dropped on this path only.
+        // (node text is never filtered) so content words drive seeding.
+        // The shared tokenizer keeps short non-ASCII terms (前端, 東京, Ελ).
         // `normalizeSearchText` runs first because `scoreSearchText` compares
         // against deaccented labels.
         const terms = dropQueryStopwords(queryTerms(normalizeSearchText(question)));
@@ -5990,7 +5971,7 @@ export async function main(): Promise<void> {
           process.exit(0);
         }
 
-        // Per-term seed diversity (upstream d56ee83 / #1445): keep the
+        // Per-term seed diversity keeps the
         // historical top-5 slice, then guarantee at least one seed per
         // distinct matched query term so one term's incidental top match
         // cannot starve the others.
@@ -6321,7 +6302,7 @@ export async function main(): Promise<void> {
 
   registerJudgeCommands(program);
 
-  // Upstream 2209a9c: treat `engram <path>` (bare path with no subcommand)
+  // Treat `engram <path>` (bare path with no subcommand)
   // as `engram extract <path>`. Common when following the PowerShell note
   // in README (`engram .`) or copy-pasting skill invocations.
   // Only rewrite when the first positional arg looks like a filesystem path

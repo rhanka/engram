@@ -235,7 +235,7 @@ export function createDirectSemanticExtractionClient(
 }
 
 /**
- * Track F F-0816-P2 row 3 (port safishamsi 3238b32 / #889): typed error
+ * A typed error
  * raised when every semantic chunk in a fresh extraction errored. The
  * CLI catches this and exits non-zero with the backend name in the
  * stderr message so CI checking exit status no longer silently passes.
@@ -304,7 +304,7 @@ export async function extractSemanticFilesDirectParallel(
   const workerCount = Math.min(maxConcurrency, chunks.length);
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
-  // Mirror upstream `__main__.py` guard: if a fresh extraction was
+  // If a fresh extraction was
   // requested (chunks.length > 0) and zero chunks completed, abort
   // before the merge / cluster / write phase.
   if (chunks.length > 0 && succeeded === 0) {

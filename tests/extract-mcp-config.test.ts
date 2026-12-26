@@ -1,15 +1,4 @@
-/**
- * F-0820-0827 M3: MCP (Model Context Protocol) config extractor.
- *
- * Port of upstream safishamsi 2c01a89 (mcp_ingest). Surfaces:
- *   - src/extract.ts: extractMcpConfig, isMcpConfigPath, filename dispatch,
- *     collectFiles inclusion of non-hidden MCP config filenames.
- *   - src/detect.ts: classifyFile returns CODE for MCP config filenames;
- *     MCP_CONFIG_FILENAMES export.
- *
- * Security parity checks: env VALUES never read (only NAMES), 1 MiB cap,
- * args not persisted (only a detected package id).
- */
+/** MCP config extraction retains identifiers and environment variable names only. */
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

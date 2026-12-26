@@ -20,3 +20,7 @@ cd forward/engram-second-alias
 npm publish            # publishes engram@<version>
 npm deprecate engram "moved to @sentropic/engram"
 ```
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

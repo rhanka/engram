@@ -1,6 +1,6 @@
 # @sentropic/engram → Engram (`@sentropic/engram`)
 
-> Deprecated: `engram` has become **Engram** (`@sentropic/engram`) — a different product (agent memory substrate), not a rename-in-place. This package is a forwarding shim: it installs and re-exports Engram so existing `engram` installs keep working. Migrate: `npm i @sentropic/engram`, use bin `engram`, `ENGRAM_*`, `.engram/`. Heritage note: Engram descends from `engram`; no further releases occur under this name.
+> Deprecated compatibility package. It installs and re-exports Engram for existing integrations. Install @sentropic/engram and use the engram CLI for new integrations.
 
 ```bash
 npm install -g @sentropic/engram
@@ -18,10 +18,14 @@ This shim is published separately from the main package and only needs a fresh p
 ```bash
 cd forward/engram
 npm publish --access public   # publishes @sentropic/engram@<version> as a shim
-npm deprecate @sentropic/engram@"<=0.19.2" "engram has become Engram (@sentropic/engram) — a different product (agent memory substrate), not a rename-in-place. This package is a forwarding shim: install @sentropic/engram and use bin engram, ENGRAM_*, .engram/ instead."
+npm deprecate @sentropic/engram@"<=0.19.2" "Deprecated compatibility package. Install @sentropic/engram and use the engram CLI."
 ```
 
 Deprecation is applied with `npm deprecate` after publishing — never via a
 `"deprecated"` key in `package.json` (npm ignores that key).
 
 The old npm name is deprecated, never unpublished: existing installs keep resolving.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
