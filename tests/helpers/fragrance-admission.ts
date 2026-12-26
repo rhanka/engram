@@ -77,6 +77,6 @@ export function setup() {
     writeFileSync(decisionsPath, JSON.stringify(decisions));
     return admitFragranceBatch({ ...batchOptions, decisionsPath });
   }
-  return { options, candidate, approvals, apply, first, second, proposalFile, decisionsPath, signApproval };
+  return { options, candidate, approvals, apply, first, second, proposalFile, decisionsPath, signApproval, privateKey };
 }
 
