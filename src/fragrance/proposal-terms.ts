@@ -1,5 +1,4 @@
-import { canonDecimal, compareDecimal, digestOfPreimage, type NormalizedOntologyProfile } from "../authoring/index.js";
-import type { ModelAttribute } from "../model-schemas.js";
+import { canonDecimal, compareDecimal, digestOfPreimage, type ModelAttribute, type NormalizedOntologyProfile } from "../authoring/index.js";
 import type { FragranceProposalChange } from "./proposal-schema.js";
 import { FRAGRANCE_PARTITIONS } from "./semantics.js";
 

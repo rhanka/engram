@@ -80,6 +80,7 @@ const EXPECTED_TYPE_EXPORTS: readonly string[] = Object.freeze([
   "FormulaPin",
   "GraphEdge",
   "GraphNode",
+  "ModelAttribute",
   "NormalizedOntologyProfile",
   "NormalizedProjectConfig",
   "OntologyPayload",
