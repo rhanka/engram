@@ -1,0 +1,53 @@
+{
+  "format": "engram.fragrance-proposal-policy/0.1.0",
+  "targetProfileVersion": "fragrance@0.1.0",
+  "operationUnion": {
+    "closed": true,
+    "schema": "../schemas/proposal.schema.json",
+    "operations": [
+      "addConcept",
+      "addRelationType",
+      "amendDefinition",
+      "deprecateTerm",
+      "proposePublicFact",
+      "withdrawFact",
+      "proposeSourceRelease",
+      "amendSourceRelease",
+      "addValueSet",
+      "addScale",
+      "addAttributeType",
+      "proposeSupplementaryFact",
+      "proposeInference"
+    ]
+  },
+  "admissionOrder": [
+    { "gate": "parseRestrictedYaml12", "structuralCheck": true },
+    { "gate": "validateClosedSchemaAndExactPins", "structuralCheck": true },
+    { "gate": "computeProposalDigest", "structuralCheck": true },
+    { "gate": "checkProposalReplay", "structuralCheck": false },
+    { "gate": "validateLocalConstraintsAndReferences", "structuralCheck": true },
+    { "gate": "resolveProvenanceCoverageAndLedger", "structuralCheck": false },
+    { "gate": "validateCompleteCandidateAndWithdrawalClosure", "structuralCheck": false },
+    { "gate": "verifySignedAcceptance", "structuralCheck": false },
+    { "gate": "recheckAuthorityAndApplyAtomically", "structuralCheck": false }
+  ],
+  "dependencies": {
+    "vocabularyReferences": ["published", "earlierInSameProposal"],
+    "amendDefinition": { "target": "published", "previousDefinitionDigest": "sha256-rfc8785-definition-string" },
+    "ordinalRanks": "uniquePerValueSetAcrossBaseAndBatch",
+    "localSourceReleaseReferences": "earlierInSameProposal",
+    "localAssertionDependencies": "earlierInSameProposal",
+    "localRelationTargets": "anyDeclarationInSameProposal",
+    "inferenceEvidence": "subsetOfDerivedFrom",
+    "inferenceInputPins": "exactDistinctGraphReleasesOfDerivedFrom",
+    "authoritativeResolution": "requiresPinnedCorpusAndLedger"
+  },
+  "batches": {
+    "registration": { "operations": ["proposeSourceRelease", "amendSourceRelease"], "graph": "graphId" },
+    "vocabulary": { "operations": ["addConcept", "addRelationType", "amendDefinition", "deprecateTerm", "addValueSet", "addScale", "addAttributeType"] },
+    "factual": { "operations": ["proposePublicFact", "proposeSupplementaryFact"], "graphs": { "proposePublicFact": "G1", "proposeSupplementaryFact": "graphId" } },
+    "inference": { "operations": ["proposeInference"], "graph": "GI" },
+    "withdrawal": { "operations": ["withdrawFact"], "graph": "graphId" }
+  },
+  "mixedCategoryOrGraphBatch": { "structuralCheck": "note", "admission": "separateBatchesRequired" }
+}
