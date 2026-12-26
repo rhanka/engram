@@ -14,16 +14,7 @@ import {
 } from "../src/extract.js";
 import type { GraphEdge } from "../src/types.js";
 
-/**
- * Lot 2 — type/field/generic-arg `references` subsystem.
- *
- * Upstream safishamsi emits `references` edges for the declared types of class
- * fields / properties / vars / generic arguments; the TS extractor had no such
- * subsystem (only SQL foreign keys emitted `references`). These tests assert the
- * ported per-language collectors. Languages whose tree-sitter grammar ships no
- * prebuilt WASM in this repo (C#, Scala, Swift) soft-skip locally and assert in
- * CI, mirroring tests/extract-swift-extensions.test.ts.
- */
+/** Declared class, field, and generic argument types emit reference edges. */
 
 /** Collect `references` edges as `{ context, targetLabel }`, resolving ids → labels. */
 function typeReferences(result: ExtractionResult): Array<{ context: string | undefined; target: string }> {

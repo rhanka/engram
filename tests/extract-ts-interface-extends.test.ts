@@ -1,5 +1,5 @@
 /**
- * Tests for F-0820-0827 M21 (upstream 88a8e3b, #1095):
+ * Regression coverage:
  * Two gaps in TypeScript inheritance extraction:
  *
  * 1. interface heritage uses an `extends_type_clause` node (NOT `class_heritage`),
@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extract } from "../src/extract.js";
 
-describe("TypeScript interface-extends and same-file class heritage (F-0820-0827 M21, 88a8e3b #1095)", () => {
+describe("TypeScript interface-extends and same-file class heritage", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "graphify-m21-heritage-"));

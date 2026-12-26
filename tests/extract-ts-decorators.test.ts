@@ -1,10 +1,4 @@
-/**
- * TypeScript/JavaScript decorator references — port of upstream safishamsi
- * 3540416. `@Component`, `@Injectable`, `@Input`, `@Inject`, `@Entity`, …
- * previously produced no edge: the `decorator` node kind was never walked.
- * Decorators are framework-critical (Angular, NestJS, TypeORM): they are the
- * primary signal of what a class is and does.
- */
+/** TypeScript and JavaScript decorators emit reference edges. */
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

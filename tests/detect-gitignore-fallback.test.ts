@@ -1,24 +1,11 @@
-/**
- * Regression tests for F-0816-P4 / S4.2.
- *
- * Port of upstream safishamsi/graphify commit `9e6192a` (PR #945 / #947):
- * when no `.graphifyignore` exists in a directory, fall back to `.gitignore`
- * in the same directory so projects that already maintain a gitignore get
- * sensible defaults without having to duplicate it. `.graphifyignore` keeps
- * absolute priority — if it exists, `.gitignore` is ignored entirely (no
- * merging).
- *
- * Also asserts that `.worktrees/` is part of the always-skipped directory
- * set (the upstream patch adds it to `_SKIP_DIRS` so sibling git worktree
- * checkouts are never indexed redundantly).
- */
+/** Detection falls back to .gitignore and skips sibling worktrees. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { detect } from "../src/detect.js";
 
-describe("detect .gitignore fallback (F-0816-P4 / S4.2, upstream #945)", () => {
+describe("detect .gitignore fallback", () => {
   let tmpDir: string;
 
   beforeEach(() => {
@@ -88,7 +75,7 @@ describe("detect .gitignore fallback (F-0816-P4 / S4.2, upstream #945)", () => {
     expect(result.graphifyignore_patterns).toBe(0);
   });
 
-  it("skips files under .worktrees/ (F-0816-P4 / S4.2, upstream #947)", () => {
+  it("skips files under .worktrees/", () => {
     mkdirSync(join(tmpDir, ".worktrees", "feature-branch"), { recursive: true });
     writeFileSync(join(tmpDir, ".worktrees", "feature-branch", "main.py"), "x = 1");
     writeFileSync(join(tmpDir, "app.py"), "y = 2");

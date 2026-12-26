@@ -6,12 +6,8 @@ import { __testing } from "../src/extract.js";
 
 const { resolveLuaImportTarget } = __testing;
 
-/**
- * Track F-0819-P1 (upstream #1075): a Lua require() target must resolve to the
- * real file node id (so the import edge lands on a node), not the bare last
- * dotted segment (which never matched any node and silently dropped the edge).
- */
-describe("F-0819-P1 #1075 — Lua require() target resolution", () => {
+/** Lua require targets resolve to real file node IDs. */
+describe("Lua require() target resolution", () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-lua-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

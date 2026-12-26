@@ -1,14 +1,4 @@
-/**
- * Tests for project-scoped skill installs (`graphify install --project`).
- *
- * Ports upstream PR #931 (`safishamsi/graphify` commit `b347492`) — adds a
- * `--project` flag that writes platform skill files into the *current
- * project* (`./.claude/skills/...`, `./.agents/skills/...`, `./.codex/`, etc.)
- * instead of the user's home directory. Each project-scoped install is
- * idempotent and must not touch the user-scope skill copy.
- *
- * Upstream traceability: `safishamsi/graphify#931`, commit `b347492`.
- */
+/** Project-scoped skill installation is idempotent and leaves user-scope files untouched. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   existsSync,
@@ -119,7 +109,7 @@ describe("project-scoped skill installs (upstream b347492 / #931)", () => {
   });
 
   it("writes OpenCode skill to .opencode/skills/ (not .config/opencode/) in project scope", () => {
-    // Port of upstream 80301a0 (#1040): `graphify install --project --platform opencode`
+    // `graphify install --project --platform opencode`
     // must write SKILL.md to `.opencode/skills/graphify/SKILL.md` (discoverable by
     // OpenCode's project-local skill loader), NOT to `.config/opencode/skills/...`
     // which is the correct *global* (home-dir) path.

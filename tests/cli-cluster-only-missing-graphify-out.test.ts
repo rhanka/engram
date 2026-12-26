@@ -1,15 +1,4 @@
-/**
- * Track F F-0816-P2 (row 15) — port of safishamsi 076e6b7 (#934).
- *
- * `cluster-only` crashed with FileNotFoundError when the output directory
- * (`graphify-out/` in Python, `.graphify/` in TS) did not exist - typical
- * workflow: archive / move the output dir, point `--graph` at a backup
- * `graph.json`, run `cluster-only` again. Upstream fix is one line:
- * `out.mkdir(parents=True, exist_ok=True)` before any write. Port the
- * same behaviour to the TS skill-runtime `cluster-only` command and to
- * the public `graphify cluster-only` path that reuses `.graphify/` as
- * its implicit output dir.
- */
+/** Cluster-only creates the output directory when starting from a backed-up graph. */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -66,7 +55,7 @@ async function runSkillRuntime(args: string[]): Promise<{ exitCode: number; erro
   }
 }
 
-describe("Track F F-0816-P2 (row 15) — cluster-only when output dir is missing", () => {
+describe("cluster-only when output dir is missing", () => {
   it("skill-runtime cluster-only creates missing output dirs before writing", async () => {
     const root = tempProject();
     // Graph backup lives outside the (deleted) output directory.

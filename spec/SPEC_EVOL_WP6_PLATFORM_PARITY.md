@@ -10,14 +10,13 @@ Track parent: `01KW89F1ZD6TSXAWRXYQQPSD9Y`
 
 ## 1. Objective
 
-WP6 is one coordinated intake and release-readiness lane. It owns four existing
+WP6 is one coordinated intake and release-readiness lane. It owns three existing
 Track leaves together:
 
-1. Python Graphify parity residuals (`01KTKVBBWWWTQ0ZQXYR7G7EH8B`).
-2. h2a/subagent delivery coordination (`01KTKVBWHK4CW5HP1DV4BBB9EE`).
-3. Python Graphify, CodeReviewGraph, and Repowise intake decisions
+1. h2a/subagent delivery coordination (`01KTKVBWHK4CW5HP1DV4BBB9EE`).
+2. CodeReviewGraph, and Repowise intake decisions
    (`01KWVE3YSW38NYJCK22GW634G7`).
-4. Embedding-provider neutrality through a published sentropic mesh/gateway
+3. Embedding-provider neutrality through a published sentropic mesh/gateway
    contract (`01KWVM63BTBZHKQSHGKCP945DJ`).
 
 Release readiness means that the code increment is coherent and fully gated,
@@ -31,36 +30,23 @@ Observed by authoritative remote refs on 2026-07-22:
 
 | Source | Head | Stable tag | Role |
 | --- | --- | --- | --- |
-| `safishamsi/graphify` | `v8` `82c46e5358d5b3185b7d66573b52f01e59bd2d06` | `v0.9.23` `c83085cf` | Sole port-parity authority |
 | `tirth8205/code-review-graph` | `main` `6ce25b4e53f9df397f5136e86a59e17c02a610fe` | `v2.3.7` `6a1ee1c` | Additive product reference |
 | `repowise-dev/repowise` | `main` `210b8fa350359d867e0e1da24d6e79dd0b1f51d9` | `v0.34.0` `741e129` | AGPL design reference only |
 | `@sentropic/llm-mesh` | npm `0.10.0` | published tarball | Generation/stream contract; no embedding operation |
 | `@sentropic/llm-gateway` | npm `0.9.0` | published tarball | Gateway routing contract; no embedding route |
-
-The Python window `31211a0..82c46e5` contains 230 commits. A source lock is not
-a mandate to port every commit. Each actionable cluster must be independently
-classified and tested under the Track F rules.
 
 **Mesh re-observation (2026-07-30).** `@sentropic/llm-mesh` has drifted from the
 `0.10.0` lock above to npm `0.12.0`; `@sentropic/llm-gateway` is unchanged at
 `0.9.0`. The published `0.12.0` tarball was unpacked and read: it satisfies
 **zero of the six** symbols §D3 requires. The two rows above remain the
 2026-07-22 historical lock; this line is the current observation. The gate
-stays closed and the blocker stays open — see the re-verification section in
-`UPSTREAM_GAP.md` for the measured symbol list and method.
+stays closed.
 
 ## 3. Decisions
 
-### D1 — Parity authority
-
-Python Graphify remains the only upstream parity driver. CodeReviewGraph and
-Repowise can inform independently specified product work but cannot create a
-parity obligation or drive this package version.
-
 ### D2 — Current code increment
 
-Adopt the bounded MCP response cluster from Python commits `fef9dbb` and
-`deb2620`, plus the verified call-site provenance slice from `1fbc623`:
+Bound MCP responses and expose call-site provenance:
 
 - `get_neighbors` and `get_community` accept a defaulted `token_budget`;
 - output is cut only at line boundaries;
@@ -72,9 +58,7 @@ Adopt the bounded MCP response cluster from Python commits `fef9dbb` and
 - under-budget output remains unchanged except for the additive relation-site
   suffix when edge provenance exists.
 
-This is the only source port in the coordinated WP6 slice. It fixes a live,
-reproducible MCP context-flood and evidence-location defect without importing a
-new subsystem.
+These changes address oversized MCP responses and ambiguous evidence locations.
 
 ### D3 — Provider-neutral embedding boundary
 
@@ -121,22 +105,13 @@ does not substitute for repository tests or Track acceptance.
 
 A patch release is coherent only for the bounded-response/provenance safety
 increment and the refreshed intake ledger. WP6 itself remains in progress while
-the external embedding gate or any accepted Track F residual remains open.
+the external embedding gate remains open.
 Publishing is forbidden unless all repository gates, a clean intended tarball,
 npm identity, and package provenance are verified. A dirty concurrent checkout
 is not an acceptable local publish source even when its unrelated files are
 excluded from commits.
 
 ## 4. Adopt / defer / reject intake
-
-### Python Graphify (MIT)
-
-| Decision | Concrete output |
-| --- | --- |
-| Adopt now | Bounded line-list/traversal MCP output and relation-site provenance (`fef9dbb`, `deb2620`, verified slice of `1fbc623`). |
-| Already covered | Exact `## graphify` section matching (`97a1371`) is already enforced by `replaceOrAppendSection`; current graph-size and shrink guards also cover their established local contracts. |
-| Defer | Atomic graph/manifest write consolidation; cache/watch/partial-build integrity; nested ignore and update semantics; language-specific collectors/resolution; the remainder of `31211a0..82c46e5`. Each needs its own reproducer and bounded lot. |
-| Reject | Python packaging/release mechanics, Python-only subprocess/runtime refactors, and provider-specific embedding/runtime wiring. |
 
 ### CodeReviewGraph (MIT)
 
@@ -150,7 +125,7 @@ excluded from commits.
 
 | Decision | Concrete output |
 | --- | --- |
-| Adopt as design only | Refusal-over-fabrication and bounded agent-response principles; the bounded MCP implementation in this slice is independently derived from the MIT Python parity source. No Repowise code, templates, constants, or translated structures are used. |
+| Adopt as design only | Refusal-over-fabrication and bounded agent-response principles; No Repowise code, templates, constants, or translated structures are used. |
 | Defer | SCC/import cycles, per-test test-to-code maps, curated responses, deterministic no-LLM wiki expansion, code health/dead code, git-risk/provenance, tours, savings, and generated context blocks to separate specs. |
 | Reject | Copying/translating AGPL implementation; resident server/database/provider-key architecture; in-product provider routing; uncalibrated health scores; a dollar/pricing ledger in Graphify core. |
 

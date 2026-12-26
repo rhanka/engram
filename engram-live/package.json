@@ -6,7 +6,7 @@
   },
   "type": "module",
   "description": "Engram neutral live collector package — logical code/Git facts with injected capabilities (no host, driver, CLI or model dependency). Qualified runtimes: Node 20, 22 and 24 on Linux only (engines/os are bounded and enforced by scripts/check-live-package.mjs).",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rhanka/engram.git",
@@ -31,6 +31,8 @@
     }
   },
   "files": [
+    "LICENSE",
+    "NOTICE",
     "dist",
     "grammar-manifest.json"
   ],

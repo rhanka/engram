@@ -4,7 +4,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "description": "Engram — agent memory substrate (descends from graphify): AI coding assistant skill (Claude Code, Codex, Gemini CLI, Kimi Code, GitHub Copilot CLI, Aider, OpenCode, OpenClaw) - turn any folder of code, docs, papers, images, or audio/video transcripts into a queryable knowledge graph",
+  "description": "Engram — agent memory substrate: AI coding assistant skill (Claude Code, Codex, Gemini CLI, Kimi Code, GitHub Copilot CLI, Aider, OpenCode, OpenClaw) - turn any folder of code, docs, papers, images, or audio/video transcripts into a queryable knowledge graph",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -121,6 +121,9 @@
     "graphify": "./dist/cli-compat.js"
   },
   "files": [
+    "LICENSE",
+    "NOTICE",
+    "src/bpmn-profile/vendor/bpmn-moddle-10.3.1/LICENSE",
     "dist",
     "src/skills",
     "skills/engram-memory",
@@ -189,7 +192,6 @@
   "keywords": [
     "engram",
     "agent-memory",
-    "graphify",
     "claude",
     "claude-code",
     "codex",
@@ -216,7 +218,7 @@
     "mistral-ocr",
     "pdf"
   ],
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rhanka/engram.git"

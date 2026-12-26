@@ -1,5 +1,6 @@
 {
   "name": "engram-memory",
+  "license": "Apache-2.0",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -25,6 +26,8 @@
     }
   },
   "files": [
+    "LICENSE",
+    "NOTICE",
     "dist",
     "contracts/dist"
   ],

@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Graphify TypeScript port
+- Product: Engram
 - Scope: optional image crop captioning and deterministic routing after OCR/PDF preparation
 - State root: `.graphify/`
 - Activation: explicit project config only

@@ -64,7 +64,7 @@ describe("classifyFile", () => {
   });
 
   it("classifies .ets (ArkTS / HarmonyOS) as CODE", () => {
-    // Port of upstream safishamsi 52d75bd / #926: .ets is the primary language
+    // .ets is the primary language
     // for HarmonyOS/OpenHarmony app development. Without this, detect()
     // silently skips all .ets source files.
     expect(classifyFile("Sources/index.ets")).toBe(FileType.CODE);
@@ -356,7 +356,7 @@ describe("detect", () => {
   });
 
   // -------------------------------------------------------------------------
-  // env(1) shebang option-form parsing (port of upstream safishamsi b6127aa sub)
+  // env(1) shebang option-form parsing
   //
   // Upstream `_shebang_file_type` historically only parsed `#!/usr/bin/env
   // <interp>`. The full coreutils / BSD env synopsis is much richer:

@@ -1,12 +1,4 @@
-/**
- * Kotlin delegation_specifiers → inherits/implements edges, including
- * interface delegation (`class Foo : Bar by baz`) — port of upstream
- * safishamsi kotlin delegation handling + 9b04022 (explicit_delegation).
- *
- * tree-sitter-kotlin ships no prebuilt WASM in this repo, so the integration
- * tests soft-skip locally and assert in CI (same pattern as
- * tests/extract-swift-extensions.test.ts / the Lot-1a PowerShell/ObjC ports).
- */
+/** Kotlin delegation emits inheritance and implementation edges. */
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

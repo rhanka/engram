@@ -9,7 +9,6 @@ This spec defines the TypeScript Graphify alignment plan for selected `code-revi
 - CRG commit: `db2d2df789c25a101e33477b898c1840fb4c7bc7`
 - Local CRG inspection clone: `/tmp/code-review-graph-v2.3.2`
 - Graphify baseline: `graphifyy@0.4.25`
-- Source-lock spec: `spec/SPEC_UPSTREAM_TRACEABILITY.md`
 
 ## Product Boundary
 

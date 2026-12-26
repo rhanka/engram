@@ -1,24 +1,11 @@
-/**
- * Track F-0820-0827 M18 — File-level node IDs must match the skill.md spec:
- * ``{parent_dir}_{stem}`` — one parent directory level, no extension.
- *
- * Upstream c898dc6 (#1033): AST file nodes were ID'd from the full
- * relative path including extension (e.g. ``script_pipeline_step_py``) while
- * semantic subagents follow the spec (``script_pipeline_step``), so every file
- * split into two disconnected ghost nodes. The fix remaps at the chokepoint in
- * extractWithDiagnostics() → remapFileNodeIds().
- *
- * skill.md spec (canonicalized in c898dc6):
- *   - auth/session.py  → auth_session  (one parent level, no ext)
- *   - setup.py (root-level) → setup    (bare stem for root-level)
- */
+/** AST file IDs match the IDs used by semantic extraction. */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { extractWithDiagnostics } from "../src/extract.js";
 
-describe("F-0820-0827 M18 — file-level node ID spec compliance (c898dc6, #1033)", () => {
+describe("file-level node ID spec compliance", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "graphify-filenode-"));

@@ -34,7 +34,6 @@
      - `5` `§4` declarative specifications (`JSON generic@1` for Schémas 1, 2, 5; `flowchart` for Schémas 3, 4 + Focus relation list) + `1` `§4` Focus renderer contract note (`4` lines);
      - `1` `§1.1` owner verbatim blockquote block (`4` citations, `8` lines);
      - `1` `§2.2` detailed lot-by-lot table (`26` rows);
-     - `1` `§3.1` Graphify upstream comparison tables (`14` rows), keeping `Écarts voulus face à upstream` open;
      - `1` `§3.2` shelf-solutions catalog table (`25` rows);
      - `1` `§3.3` detailed per-tool review (`CodeGraph, GitNexus, CodeGraphContext et Scion (Anthropic)`, `4` tools, `12` lines).
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Graphify TypeScript port
+- Product: Engram
 - Scope: project-configured ontology dataprep profiles
 - Target: additive feature; no behavior change without a project config, profile flag, or config flag
 - State root: `.graphify/`

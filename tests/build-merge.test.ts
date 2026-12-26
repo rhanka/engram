@@ -164,7 +164,7 @@ describe("buildMerge", () => {
     expect(graph.size).toBe(0);
   });
 
-  it("prunes deleted sources when pruneSources holds absolute manifest paths (F-0819-P2 / #1007)", () => {
+  it("prunes deleted sources when pruneSources holds absolute manifest paths", () => {
     // The manifest stores absolute paths (e.g. /home/user/corpus/module_b/utils.ts)
     // while graph nodes store repo-relative paths (module_b/utils.ts). With a
     // `root` in scope, an absolute prune entry must still match the relative

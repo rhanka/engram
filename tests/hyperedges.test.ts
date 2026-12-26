@@ -1,10 +1,4 @@
-/**
- * Tests for the hyperedges data layer (Lot F-Hyper-1).
- *
- * Mirrors upstream Python `graphify/tests/test_hypergraph.py` for the
- * dedup / roundtrip semantics, plus our additional contract: union of
- * `nodes` arrays when two hyperedges share the same id.
- */
+/** Hyperedge deduplication unions the members of equal IDs and survives round trips. */
 import { describe, expect, it } from "vitest";
 
 import { createGraph, loadGraphFromData, serializeGraph } from "../src/graph.js";

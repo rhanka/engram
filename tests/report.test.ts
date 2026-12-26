@@ -225,7 +225,7 @@ describe("generate report", () => {
     expect(report).not.toContain("Thin community `Empty`");
   });
 
-  it("reports a re_exports edge-kind count line when re_exports edges exist (port safishamsi 1494874)", () => {
+  it("reports a re_exports edge-kind count line when re_exports edges exist", () => {
     const G = new Graph({ type: "directed" });
     G.mergeNode("barrel", { label: "barrel", source_file: "src/index.ts", file_type: "code" });
     G.mergeNode("foo", { label: "foo", source_file: "src/foo.ts", file_type: "code" });

@@ -1,20 +1,4 @@
-/**
- * Regression tests for F-0816-M5.
- *
- * Stale-node pruning at the build/finalize step — the graph-level equivalent
- * of P4's wiki-level stale-page cleanup. When a source file has been deleted
- * between two builds (or its identity changes), the nodes/edges it produced
- * must be pruned from the rebuilt graph.json before serialization.
- *
- * Upstream reference: safishamsi/graphify commit `b6127aa` introduces
- * `semantic_cleanup.py`. Note: the *upstream* module is actually an
- * agent-JSON sanitiser (rationale-text filtering for skill-merge LLM
- * responses) and does not implement file-deletion stale-node pruning. The
- * TS port adopts the *name* `semantic-cleanup` and the *spirit* of the row
- * 11h bilan entry (`delete-stale nodes after rebuild`), but the actual
- * semantics implemented here are deliberately scoped to file-deletion
- * stale-node pruning — the graph-level pair of P4's wiki cleanup.
- */
+/** Rebuilds prune nodes and edges from deleted or renamed source files. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,7 +22,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("cleanupStaleNodes (F-0816-M5, build-time pair of wiki P4 stale-node filter)", () => {
+describe("cleanupStaleNodes", () => {
   it("drops nodes whose source_file no longer exists on disk", () => {
     const root = tempDir("graphify-cleanup-root-");
     // a.ts still exists; b.ts has been deleted.
@@ -160,7 +144,7 @@ describe("cleanupStaleNodes (F-0816-M5, build-time pair of wiki P4 stale-node fi
 
     expect(warn).toHaveBeenCalled();
     const formatted = warn.mock.calls.map((args) => args.join(" ")).join("\n");
-    // F-0816-M5 marker so it shows up in CI logs.
+    // Cleanup marker so it shows up in CI logs.
     expect(formatted).toMatch(/stale/i);
     expect(formatted).toContain("2");
   });
@@ -183,7 +167,7 @@ describe("cleanupStaleNodes (F-0816-M5, build-time pair of wiki P4 stale-node fi
   });
 });
 
-describe("buildMerge auto-prunes missing-source nodes (F-0816-M5)", () => {
+describe("buildMerge auto-prunes missing-source nodes", () => {
   it("prunes nodes whose source_file no longer exists when pruneMissingSources: { root }", () => {
     const dir = tempDir();
     const graphPath = join(dir, "graph.json");

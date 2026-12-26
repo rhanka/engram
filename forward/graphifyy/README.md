@@ -20,3 +20,7 @@ cd forward/graphifyy
 npm publish            # publishes graphifyy@<version>
 npm deprecate graphifyy "moved to @sentropic/graphify"
 ```
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

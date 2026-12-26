@@ -1,13 +1,4 @@
-/**
- * Test-confirmation for upstream safishamsi 9811def (must-audit row of the
- * 2026-07-06 drift re-scan): the TS import-equals form
- * `import x = require("./m")` must emit an imports_from edge.
- *
- * Upstream's `_import_js` scanned only DIRECT children for the module string
- * and missed the one nested in `import_require_clause`. The TS port's
- * `readStringSpecifier` recurses through descendants, so the form was
- * already covered — this test pins that coverage.
- */
+/** TypeScript import-equals declarations emit import edges. */
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

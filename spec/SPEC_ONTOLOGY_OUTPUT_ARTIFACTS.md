@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Graphify TypeScript port
+- Product: Engram
 - Scope: optional profile-driven ontology and LLM Wiki output compilation
 - State root: `.graphify/`
 - Activation: explicit ontology profile output config only

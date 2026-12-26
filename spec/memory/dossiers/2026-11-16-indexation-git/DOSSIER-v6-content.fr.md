@@ -17,7 +17,6 @@ reading_budget:
 default_folds:
   - "1.1 owner verbatims"
   - "2.2 lot-by-lot table"
-  - "3.1 upstream comparison tables"
   - "3.2 shelf solutions catalog"
   - "3.3 detailed benchmark table"
   - "4.1-4.5 diagram tables and specs"
@@ -131,41 +130,8 @@ Chaque ligne résume la finalité du lot dans `engram:plan/09-BRANCH_LIVE_GIT_IN
 
 ## 3. État de l'art, benchmark des outils et complément Scion (Anthropic)
 
-Restauration du benchmark du 11/10 (Graphify upstream, solutions sur étagère, trois outils proches actualisés sur `origin/main`) complété par **Scion (Anthropic)** (*Redesigning source control*, oct. 2026) et l'audit de `feder-cr/git-ai` (17/10) `[FAIT]`.
+Restauration du benchmark du 11/10 (solutions sur étagère, trois outils proches actualisés sur `origin/main`) complété par **Scion (Anthropic)** (*Redesigning source control*, oct. 2026) et l'audit de `feder-cr/git-ai` (17/10) `[FAIT]`.
 *Note d'homonymie : le projet open source homonyme `scion` (Apache-2.0) est un orchestrateur d'agents conteneurisés, sans rapport avec Scion (Anthropic).*
-
-### 3.1 Graphify upstream, daté sur le code, et lecture fonctionnelle : rester aligné avec upstream
-
-`safishamsi/graphify` renvoie vers **Graphify-Labs/graphify** (`v8`). Références locales vérifiées au SHA ; offre cloud externe établie **à la date du 11/10** (`unverified`) :
-
-| Ref | Commit | Date | Version |
-|---|---|---|---|
-| `upstream/main` | `91f4d120` | 14 mai 2026 | `0.1.14` |
-| `upstream/v8` (cible de `upstream/HEAD`) | `b4e6307b` | 10 octobre 2026 | `0.9.85` |
-
-| Sujet | `main` · `91f4d120` | `v8` · `b4e6307b` |
-|---|---|---|
-| **Git** | Diff pour sélectionner des fichiers après commit. | Impact, PR, fusion du graphe ; **pas d'extracteur durable branches/commits** équivalent à celui d'engram (vérifié au SHA `b4e6307b`). |
-| **Watch** | Watcher de fichiers, reconstruction du code. | File de changements en attente, verrou de reconstruction, modifications concurrentes (`graphify/watch.py:23`, `:167`). |
-| **Hooks** | `post-commit`. | `post-commit` et `post-checkout` ; merge driver (`graphify/cli.py:2670`). |
-| **Stockage** | Graphe JSON, intégrations optionnelles. | JSON central ; SQLite comme intégration MCP compagnon, pas comme autorité. |
-| **Registre global** | Pas de surface comparable. | `global add/list/remove/path`, `global-graph.json` ; agrégation sans surveillance durable démontrée (à la date du 11/10). |
-| **Live hébergé** | Watch et hooks locaux. | README annonce Graphify Cloud « always-on », multi-repo (à la date du 11/10 ; architecture, couverture Git et absence d'inférence : `unverified`). |
-| **Distribution** | Python `>= 3.10`, MIT. | Python `>= 3.10`, Apache-2.0 avec portions MIT conservées. |
-
-#### Lecture fonctionnelle : rester aligné avec upstream
-
-Engram se réaligne régulièrement sur les fonctionnalités d'upstream : reprendre ses comportements quand ils existent et documenter chaque écart voulu.
-
-| Fonction upstream (`v8` · `b4e6307b`) | Cadrage du 11/10 | État vérifié au 16/11 sur `origin/main` |
-|---|---|---|
-| **Watch : file de changements en attente, verrou de reconstruction, modifications concurrentes** | `à porter` — même sémantique de file et de verrou dans l'ordonnanceur live (`L6b`). | **Livré côté producteur** : file bornée, permis exclusif et jetons d'époque dans `engram:engram-live/scheduler.ts:44-86`, veille dans `engram:engram-live/watch.ts:120-366` et réconciliateur dans `engram:engram-live/reconcile.ts:95` (activation publique en `L5-P`/`L7a`). |
-| **Hooks `post-commit` et `post-checkout`, merge driver** | `aligné` — hooks réduits à un signal bref ; disparition du repli `npx graphify` (`H0`). | **Aligné et livré** : signaux `< 2 s` étendus à `post-merge`, `post-rewrite` et `reference-transaction`, sans `npx` et avec puits hors du clone (`engram:src/hooks.ts:406-456`, `:697-973`). |
-| **Impact et PR** | `à étendre` — sync PR automatique et complète (`P1`), impact sur faits live. | **Livré côté producteur et transport, projection `cluster-mesh` restante** : synchro paginée complète et attribution `merge`/`squash`/`rebase` (`engram:engram-live/pr-sync.ts:332`, `pr-attribution.ts:43-149`, `h2a:.../live-github.ts:208`) + comparaisons multi-bases (`engram:engram-live/comparisons.ts:347`). |
-| **Registre global `global add/list/remove/path`** | `à porter` — déclarations durables portées par l'hôte et `cluster-mesh` (`L6a`). | **Livré sur les 3 dépôts** : `engram:engram-live/registration.ts:155-442`, `h2a:.../live-declarations.ts:366` et `live-registration.ts:426`, `sentropic:packages/cluster-mesh/src/live-storage/registration.ts:10-85` et `api/src/services/cluster-mesh/live-declarations.ts:74`. |
-| **Graphify Cloud « always-on », multi-repo** | `à suivre` — signal fonctionnel proche du live ; couverture Git `unverified`. | **À suivre** (à la date du 11/10 ; couverture Git et architecture `unverified`). |
-
-**Écarts voulus face à upstream :** extracteur durable des branches et commits (`engram:engram-live/history.ts:268`, absent upstream), historique sans plafond (`engram:engram-live/git-stream.ts:501`), stockage transactionnel via `cluster-mesh` (`sentropic:packages/cluster-mesh/src/storage/kernel.ts:80`) alors qu'upstream garde `graph.json` comme autorité, chemin live sans LLM (`engram:src/watch.ts:167`, `src/pipeline.ts:138`) et distribution Node/TS/WASM sans Python (`engram:engram-live/package.json:1-34`).
 
 ### 3.2 Solutions sur étagère
 

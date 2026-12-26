@@ -1,21 +1,10 @@
-/**
- * Track F F-0816-P2 (row 12) — port of safishamsi 020cca2 (#964).
- *
- * Upstream `serve.py` and `benchmark.py` filtered every query token with
- * `len > 2`, which dropped two-character Chinese / Japanese / Korean
- * terms (e.g. 前端, 依赖, 安装) while trying to suppress short English
- * noise. Upstream introduced a centralised `_query_terms()` helper that
- * applies the length gate only to pure-English tokens so mixed and
- * non-English terms remain searchable. Port the same contract via
- * `queryTerms()` in src/search.ts and route the MCP `query_graph`
- * tokenization through it.
- */
+/** Query tokenization retains short non-English terms. */
 import { describe, expect, it } from "vitest";
 
 import { dropQueryStopwords, queryTerms } from "../src/search.js";
 import { tokenizeField } from "../src/retrieval/bm25.js";
 
-describe("Track F F-0816-P2 (row 12) — queryTerms", () => {
+describe("queryTerms", () => {
   it("keeps two-character non-English terms (CJK)", () => {
     expect(queryTerms("前端 dependency 依赖 install 安装 to of 包管理器 项目约定 a前"))
       .toEqual(["前端", "dependency", "依赖", "install", "安装", "包管理器", "项目约定", "a前"]);

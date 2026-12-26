@@ -2,7 +2,7 @@
   "format": "sentropic.ontology-catalogue/v1",
   "catalogueVersion": "0.0.0",
   "packageName": "@sentropic/engram-ontologies",
-  "licence": "MIT",
+  "licence": "Apache-2.0",
   "corePeerRange": ">=0.37.0 <0.39.0",
   "registryManifestPath": "registry/entries.v1.json",
   "registryManifestSha256": "6f4d90d358efc62b12e035e2cb6403663b0bedc343f1a4ab13da46ececf80dd0",

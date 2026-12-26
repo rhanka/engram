@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Graphify TypeScript port
+- Product: Engram
 - Scope: PDF readability preflight and optional Mistral OCR normalization before semantic extraction
 - Runtime state root: `.graphify/`
 - Provider: `mistral-ocr` optional dependency

@@ -1,18 +1,4 @@
-/**
- * Track F F-0816-P2 (row 14) — port of safishamsi 06a9b72 (#973).
- *
- * Upstream OpenAI-compatible LLM backends silently ignored the documented
- * `GRAPHIFY_MAX_OUTPUT_TOKENS` env override when the backend cfg dict
- * already carried a hardcoded value. Symptom for gemini-2.5-pro: 16k cap
- * truncated multi-document chunks mid-JSON, producing cascading
- * `Unterminated string at column ...` parse errors and bisect-retry
- * storms that billed input tokens without producing graph nodes.
- *
- * In the TS fork the equivalent surface is `createDirectTextJsonClient`
- * in src/llm-execution.ts. The default `maxOutputTokens` resolution now
- * reads `process.env.GRAPHIFY_MAX_OUTPUT_TOKENS` when the caller does
- * NOT pass an explicit override; an explicit caller value still wins.
- */
+/** The documented token limit environment variable supplies the default when the caller omits a limit. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -20,7 +6,7 @@ import {
   createDirectTextJsonClient,
 } from "../src/llm-execution.js";
 
-describe("Track F F-0816-P2 (row 14) — GRAPHIFY_MAX_OUTPUT_TOKENS env", () => {
+describe("GRAPHIFY_MAX_OUTPUT_TOKENS env", () => {
   const savedEnv = process.env.GRAPHIFY_MAX_OUTPUT_TOKENS;
 
   beforeEach(() => {
