@@ -1,13 +1,14 @@
 /**
  * Unit tests for the CLI citation-flag plumbing:
  *   - `parseCitationCapFlag` / `parseTopKFlag` (flag string → typed value)
- *   - `resolveCitationPolicyForRoot` (reads `.graphify_detect.json`, applies
+ *   - `resolveCitationPolicyForRoot` (reads `.engram_detect.json`, applies
  *     the corpus-type default, then the CLI flag override).
  *
  * These exercise the resolution layer the describe/label/extract/update/watch
  * actions call; the precedence itself is covered in citation-policy.test.ts.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { migrateLegacyState } from "../src/migrate-state.js";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
@@ -25,7 +26,7 @@ function projectWithDetect(
   cleanupDirs.push(root);
   mkdirSync(join(root, ".engram"), { recursive: true });
   if (detect) {
-    writeFileSync(join(root, ".engram", ".graphify_detect.json"), JSON.stringify(detect), "utf-8");
+    writeFileSync(join(root, ".engram", ".engram_detect.json"), JSON.stringify(detect), "utf-8");
   }
   return root;
 }
@@ -68,8 +69,11 @@ describe("parseTopKFlag", () => {
 });
 
 describe("resolveCitationPolicyForRoot", () => {
-  it("uses the corpus-type default from .graphify_detect.json (code → cap 3, K 3)", () => {
+  it("uses the corpus-type default after converting the detect file (code → cap 3, K 3)", () => {
     const root = projectWithDetect(buckets({ code: 30 }, 9_000));
+    renameSync(join(root, ".engram", ".engram_detect.json"), join(root, ".engram", ".graphify_detect.json"));
+    expect(() => resolveCitationPolicyForRoot(root, {})).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root, apply: true });
     const p = resolveCitationPolicyForRoot(root, {});
     expect(p.describeCap).toBe(3);
     expect(p.inlineTopK).toBe(3);
@@ -108,6 +112,8 @@ describe("7b: `label --citation-cap` help is honest (no effect on label)", () =>
     const { main } = await import("../src/cli.js");
     const out: string[] = [];
     const originalArgv = process.argv;
+    const originalCwd = process.cwd();
+    process.chdir(projectWithDetect(null));
     const originalLog = console.log;
     const originalWrite = process.stdout.write.bind(process.stdout);
     const originalExit = process.exit;
@@ -121,6 +127,7 @@ describe("7b: `label --citation-cap` help is honest (no effect on label)", () =>
       if ((err as Error).message !== "__exit__") throw err;
     } finally {
       process.argv = originalArgv;
+      process.chdir(originalCwd);
       console.log = originalLog;
       process.stdout.write = originalWrite;
       process.exit = originalExit;
