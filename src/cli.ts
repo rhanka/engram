@@ -47,6 +47,7 @@ import {
 import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromData } from "./graph.js";
 import { registerFragranceAdmissionCommands } from "./fragrance/proposal-admission-cli.js";
 import { registerPlanCommands } from "./plan-graph/cli.js";
+import { registerLegacyStateCommand } from "./legacy-state-cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
 import { safeGitRevParse } from "./git.js";
@@ -2743,28 +2744,7 @@ export async function main(): Promise<void> {
       });
   }
 
-  program
-    .command("migrate-state")
-    .description("Plan or apply an Engram state and integration migration")
-    .option("--root <path>", "Workspace root", ".")
-    .option("--dry-run", "Print the migration plan without writing files")
-    .option("--apply", "Apply the verified migration and retain a dated backup")
-    .option("--user", "Include Engram state and integrations in the user home directory")
-    .option("--json", "Print JSON output")
-    .action(async (opts) => {
-      const { migrateLegacyState, legacyMigrationToText } = await import("./migrate-state.js");
-      if (opts.apply && opts.dryRun) throw new Error("Choose either --apply or --dry-run.");
-      const result = migrateLegacyState({
-        root: opts.root,
-        apply: opts.apply,
-        userDirectory: opts.user ? homedir() : undefined,
-      });
-      if (opts.json) {
-        console.log(JSON.stringify(result, null, 2));
-      } else {
-        console.log(legacyMigrationToText(result));
-      }
-    });
+  registerLegacyStateCommand(program);
 
   // engram.archi-mermaid/1 gate: strict by default.
   const archiExit = (err: { exitCode: number }) => { process.exit(err.exitCode === 0 ? 0 : 2); };

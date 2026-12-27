@@ -1,10 +1,14 @@
-import { isMap, isScalar, parseDocument, visit } from "yaml";
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import { isMap, isScalar, isSeq, parseDocument, visit } from "yaml";
 
 import {
-  currentGitAttribute, currentGitDriverHeader, currentMarkdownSection, gitAttribute,
-  gitDriverCommand, gitDriverHeader, gitDriverLabel, hookBlock, hookMarker, installedText,
-  jsonKeyNames, legacyHookCommand, markdownSection, newName, oldGitAttribute, oldName,
-  persistedValue, stateReference,
+  codexHookCommand, currentGitAttribute, currentGitDriverHeader, currentMarkdownSection,
+  earlyGeminiMcpEntry, geminiMcpEntry, generatedAssistantFiles, generatedClaudeCommands, generatedGitHooks, generatedMarkdown,
+  generatedReplacement, generatedSkills, gitAttribute, gitDriverCommand, gitDriverHeader, gitDriverLabel,
+  hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyMarkdownHeading, legacyOutputName, markdownSection,
+  newName, oldGitAttribute, oldName,
+  openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, statePathKeys, stateReference,
 } from "./legacy-state-names.js";
 
 export type ContentKind = "state" | "yaml" | "ignore" | "assistant" | "markdown" |
@@ -14,7 +18,17 @@ export function collision(location: string): never {
   throw new Error(`Migration collision at ${location}. Resolve the old and new entries before applying.`);
 }
 
-export function migrateJson(text: string, kind: "state" | "client-json", location: string, report: (message: string) => void): string {
+const templateDigest = (text: string) => createHash("sha256").update(text).digest("hex");
+const matchesTemplate = (text: string, digests: readonly string[]) => digests.includes(templateDigest(text));
+export const generatedSkill = (text: string) => matchesTemplate(text, generatedSkills);
+
+const schemaKeys = new Set(["schema", "$schema", "schema_id", "schemaId", "contract"]);
+const privateKeys = /^(?:auth|credentials|env|environment|headers|providers|secrets|tokens?)$/i;
+
+export function migrateJson(
+  text: string, kind: "state" | "client-json", location: string, report: (message: string) => void,
+  integrationPath?: string, movePlugin = false,
+): string {
   if (!text.toLowerCase().includes(oldName)) return text;
   try {
     JSON.parse(text);
@@ -24,13 +38,11 @@ export function migrateJson(text: string, kind: "state" | "client-json", locatio
   }
   const document = parseDocument(text, { schema: "json" });
   if (document.errors.length) {
-    if (document.errors.some((error) => error.code === "DUPLICATE_KEY")) collision(location);
     report(`${location}: JSON structure could not be safely edited; review manually`);
     return text;
   }
 
-  // Patch just the selected string tokens. JSON serialization can change
-  // application-owned formatting, duplicate entries and large integers.
+  // Edit selected tokens instead of serializing user-owned formatting and values.
   const edits = new Map<number, { end: number; replacement: string }>();
   function edit(node: unknown, value: string) {
     if (isScalar(node) && node.range && value !== node.value) {
@@ -38,62 +50,88 @@ export function migrateJson(text: string, kind: "state" | "client-json", locatio
     }
   }
 
-  visit(document, {
-    Pair(_, pair, ancestors) {
-      if (!isScalar(pair.key) || typeof pair.key.value !== "string") return;
-      const key = pair.key.value;
-      const map = ancestors.at(-1);
-      const owner = ancestors.at(-2);
-
-      if (kind === "state") {
+  if (kind === "state") {
+    visit(document, {
+      Pair(_, pair, ancestors) {
+        if (!isScalar(pair.key) || typeof pair.key.value !== "string") return;
+        const key = pair.key.value;
+        if (ancestors.some((node) => "key" in node && isScalar(node.key) && privateKeys.test(String(node.key.value)))) return;
         const replacement = jsonKeyNames.get(key);
         if (replacement) {
+          const map = ancestors.at(-1);
           if (isMap(map) && map.has(replacement)) collision(`${location}:${replacement}`);
           edit(pair.key, replacement);
         }
-        if (isScalar(pair.value) && typeof pair.value.value === "string") {
-          const value = pair.value.value;
-          const renamed = persistedValue(value);
-          edit(pair.value, /(?:path|file|dir|root|source|output)$/i.test(key) ? stateReference(renamed) : renamed);
+        if (schemaKeys.has(key) && isScalar(pair.value) && typeof pair.value.value === "string") {
+          edit(pair.value, persistedValue(pair.value.value));
         }
-        return;
+        if (statePathKeys.has(key)) {
+          const values = isSeq(pair.value) ? pair.value.items : [pair.value];
+          for (const node of values) {
+            if (isScalar(node) && typeof node.value === "string") edit(node, stateReference(node.value));
+          }
+        }
+      },
+    });
+  } else {
+    for (const key of ["mcpServers", "mcp"]) {
+      const map = document.get(key, true);
+      if (!isMap(map) || !map.has(oldName)) continue;
+      const entry = map.items.find((pair) => isScalar(pair.key) && pair.key.value === oldName)!;
+      const value = entry.value;
+      const output = isMap(value) ? value.toJSON() : undefined;
+      // Both variants were written by installGeminiMcp (44b251536 and 0ec9b8714).
+      const generated = integrationPath === ".gemini/settings.json" && key === "mcpServers" && (
+        isDeepStrictEqual(output, geminiMcpEntry) ||
+        isDeepStrictEqual(output, earlyGeminiMcpEntry)
+      );
+      if (!generated || !isMap(value)) {
+        report(`${location}: review custom MCP entry ${key}.${oldName}`);
+        continue;
       }
+      if (map.has(newName)) collision(`${location}:${key}.${newName}`);
+      edit(entry.key, newName);
+      edit(value.get("command", true), newName);
+      edit(value.getIn(["args", 1], true), ".engram/graph.json");
+      edit(value.get("description", true), "engram knowledge graph MCP server");
+    }
 
-      if (key === oldName && owner && "key" in owner && isScalar(owner.key) &&
-          ["mcpServers", "mcp"].includes(String(owner.key.value)) && isMap(map) && isMap(pair.value)) {
-        const command = pair.value.get("command");
-        const args = pair.value.get("args");
-        const tokens = Array.isArray(command) ? command : [command, ...(Array.isArray(args) ? args : [])];
-        if (tokens.some((token) => typeof token === "string" && installedText(token) !== token)) {
-          if (map.has(newName)) collision(`${location}:${String(owner.key.value)}.${newName}`);
-          edit(pair.key, newName);
-          visit(pair.value, {
-            Scalar(_, scalar) {
-              if (typeof scalar.value === "string") edit(scalar, installedText(scalar.value));
-            },
-          });
+    const hooks = document.getIn(["hooks", "PreToolUse"], true);
+    if (isSeq(hooks) && [".claude/settings.json", ".codex/hooks.json"].includes(integrationPath ?? "")) {
+      for (const [index, entry] of hooks.items.entries()) {
+        if (!isMap(entry)) continue;
+        const value = entry.toJSON();
+        const command = entry.getIn(["hooks", 0, "command"], true);
+        if (!isScalar(command) || typeof command.value !== "string" || !command.value.includes(oldName)) continue;
+        const expected = { matcher: value.matcher, hooks: [{ type: "command", command: command.value }] };
+        const knownCommand = integrationPath === ".codex/hooks.json"
+          ? value.matcher === "Bash" && command.value === codexHookCommand
+          : generatedClaudeCommands.some(([matcher, hash]) =>
+            value.matcher === matcher && templateDigest(command.value as string) === hash);
+        if (knownCommand && isDeepStrictEqual(value, expected)) edit(command, generatedReplacement(command.value));
+        else report(`${location}: review custom assistant hook hooks.PreToolUse[${index}]`);
+      }
+    }
+    const plugins = document.get("plugin", true);
+    if (isSeq(plugins)) {
+      const entries = plugins.items.filter((node) => isScalar(node) && node.value === openCodePlugin);
+      if (entries.length) {
+        if (integrationPath === openCodeConfig && movePlugin && entries.length === 1) {
+          if (plugins.items.some((node) => isScalar(node) && node.value === openCodePluginTarget)) collision(location);
+          edit(entries[0], openCodePluginTarget);
         } else {
-          report(`${location}: review custom MCP entry ${oldName}`);
+          report(`${location}: review OpenCode plugin registration`);
         }
       }
-      if (key === "command" && isScalar(pair.value) && typeof pair.value.value === "string" &&
-          legacyHookCommand.test(pair.value.value) &&
-          ancestors.some((node) => "key" in node && isScalar(node.key) && node.key.value === "hooks")) {
-        edit(pair.value, installedText(pair.value.value));
-      }
-    },
-    Scalar(_, node, ancestors) {
-      if (kind === "state" && typeof node.value === "string" && !edits.has(node.range?.[0] ?? -1) &&
-          !ancestors.some((ancestor) => "key" in ancestor && ancestor.key === node)) {
-        edit(node, persistedValue(node.value));
-      }
-    },
-  });
+    }
+
+  }
 
   let output = text;
   for (const [start, { end, replacement }] of [...edits].sort(([a], [b]) => b - a)) {
     output = output.slice(0, start) + replacement + output.slice(end);
   }
+  if (kind === "client-json" && output.toLowerCase().includes(oldName)) report(`${location}: review remaining legacy assistant references`);
   return output;
 }
 
@@ -108,6 +146,10 @@ function migrateYaml(text: string, location: string, report: (message: string) =
     Scalar(_, node, ancestors) {
       if (!node.range || typeof node.value !== "string" ||
           ancestors.some((ancestor) => "key" in ancestor && ancestor.key === node)) return;
+      const pairs = ancestors.filter((ancestor) => "key" in ancestor);
+      if (pairs.some((node) => "key" in node && isScalar(node.key) && privateKeys.test(String(node.key.value)))) return;
+      const owner = pairs.at(-1);
+      if (!owner || !("key" in owner) || !isScalar(owner.key) || !statePathKeys.has(String(owner.key.value))) return;
       const renamed = stateReference(node.value);
       if (renamed === node.value) return;
       const [start, end] = node.range;
@@ -128,47 +170,67 @@ function migrateYaml(text: string, location: string, report: (message: string) =
   }
   if (typeof document.getIn(["profile", "path"]) !== "string") return output;
 
-  let changed = false;
-  const defaults: Array<[string[], string]> = [
-    [["outputs", "state_dir"], stateDir],
-    [["dataprep", "image_analysis", "batch", "output_dir"], stateDir + "/image-dataprep/batch"],
+  if (!isMap(document.contents)) return output;
+  const newline = text.includes("\r\n") ? "\r\n" : "\n";
+  const defaults = [
+    { key: "outputs", path: ["outputs", "state_dir"], lines: ["outputs:", `  state_dir: ${stateDir}`] },
+    { key: "dataprep", path: ["dataprep", "image_analysis", "batch", "output_dir"],
+      lines: ["dataprep:", "  image_analysis:", "    batch:", `      output_dir: ${stateDir}/image-dataprep/batch`] },
   ];
-  for (const [key, value] of defaults) {
-    if (document.hasIn(key)) continue;
-    try {
-      document.setIn(key, value);
-      changed = true;
-    } catch {
-      report(`${location}: verify the implicit ${key.join(".")} path manually`);
+  // Append new top-level maps without reserializing existing YAML values.
+  const additions: string[] = [];
+  for (const entry of defaults) {
+    if (document.hasIn(entry.path)) continue;
+    if (document.has(entry.key) || /^\s*(?:---|\.\.\.)[ \t]*$/m.test(output) || document.contents.flow) {
+      report(`${location}: verify the implicit ${entry.path.join(".")} path manually`);
+    } else {
+      additions.push(...entry.lines);
     }
   }
-  return changed ? document.toString().replace(/\n/g, text.includes("\r\n") ? "\r\n" : "\n") : output;
+  return additions.length ? output + (output.endsWith("\n") ? "" : newline) + additions.join(newline) + newline : output;
 }
 
-export function migrateText(text: string, kind: ContentKind, location: string, report: (message: string) => void, stateDir?: string): string {
+export function migrateText(text: string, kind: ContentKind, location: string, report: (message: string) => void, stateDir?: string, integrationPath?: string, movePlugin?: boolean): string {
   switch (kind) {
     case "copy": return text;
     case "state":
-    case "client-json": return migrateJson(text, kind, location, report);
+    case "client-json": return migrateJson(text, kind, location, report, integrationPath, movePlugin);
     case "yaml": return migrateYaml(text, location, report, stateDir);
     case "ignore":
       return text.replace(/^(?![ \t]*#)(!?\/?)([^\r\n]+)/gm, (_, prefix, pattern) => prefix + stateReference(pattern));
-    case "assistant": return installedText(text);
+    case "assistant": {
+      const expected = integrationPath && Object.entries(generatedAssistantFiles).find(([path]) => path === integrationPath)?.[1];
+      if ((expected && templateDigest(text) === expected) || (integrationPath?.endsWith("/SKILL.md") && generatedSkill(text))) {
+        return generatedReplacement(text);
+      }
+      report(`${location}: review custom or unverified assistant file`);
+      return text;
+    }
     case "markdown": {
+      if (!text.toLowerCase().includes(oldName)) return text;
       const sections = [...text.matchAll(markdownSection)];
-      if (sections.length > 1 || (sections.length && currentMarkdownSection.test(text))) collision(location);
-      return text.replace(markdownSection, installedText);
+      const headings = text.match(legacyMarkdownHeading);
+      if (headings?.length !== 1 || /^[ \t]*(?:```|~~~)|<!--|^ {4}\S|^\t\S/m.test(text) || sections.length !== 1 ||
+          !matchesTemplate(sections[0]![0].trimEnd(), generatedMarkdown)) {
+        report(`${location}: review custom or ambiguous Markdown instructions`);
+        return text;
+      }
+      if (currentMarkdownSection.test(text)) collision(location);
+      return text.replace(markdownSection, (section) => generatedReplacement(section)
+        .replace("but .engram/graph.json exists", `but ${legacyOutputName}/graph.json exists`)
+        .replace("git mv -f .engram .engram", `git mv -f ${legacyOutputName} .engram`));
     }
     case "attributes": {
       const lines = text.split(/(?<=\n)/);
       const legacyLines = lines.filter((line) => gitAttribute.test(line) && oldGitAttribute.test(line));
       if (!legacyLines.length) return text;
+      if (legacyLines.some((line) => line.trimEnd().replace(gitAttribute, "") !== "")) {
+        report(`${location}: review custom legacy Git attributes`);
+        return text;
+      }
       const canonical = lines.find((line) => gitAttribute.test(line) && !oldGitAttribute.test(line));
       if (canonical && legacyLines.some((line) => line.replace(gitAttribute, currentGitAttribute) !==
           canonical.replace(gitAttribute, currentGitAttribute) || !line.includes("merge=engram-json"))) collision(location);
-      if (legacyLines.length > 1 && legacyLines.some((line) => line.replace(gitAttribute, "") !== legacyLines[0]!.replace(gitAttribute, ""))) {
-        collision(location);
-      }
       let emitted = Boolean(canonical);
       return lines.map((line) => {
         if (!gitAttribute.test(line) || !oldGitAttribute.test(line)) return line;
@@ -179,46 +241,42 @@ export function migrateText(text: string, kind: ContentKind, location: string, r
     }
     case "git-config": {
       const sections = [...text.matchAll(gitDriverHeader)];
-      if (!sections.length) return text;
+      if (!sections.length) {
+        if (text.includes(oldName + "-json")) report(`${location}: review unverified legacy merge driver`);
+        return text;
+      }
       if (sections.length > 1 || currentGitDriverHeader.test(text)) collision(location);
       const start = sections[0]!.index;
-      const nextHeader = text.slice(start + sections[0]![0].length).search(/^\s*\[/m);
-      const end = nextHeader === -1 ? text.length : start + sections[0]![0].length + nextHeader;
-      const section = text.slice(start, end);
-      if (!gitDriverCommand.test(section)) {
+      const headerEnd = start + sections[0]![0].length;
+      const nextHeader = text.slice(headerEnd).search(/^[ \t]*\[/m);
+      const end = nextHeader === -1 ? text.length : headerEnd + nextHeader;
+      const lines = text.slice(headerEnd, end).split("\n").filter((line) => !/^[ \t]*(?:[#;].*)?\r?$/.test(line));
+      if (lines.filter((line) => gitDriverCommand.test(line)).length !== 1 ||
+          lines.filter((line) => gitDriverLabel.test(line)).length !== lines.length - 1 || lines.length > 2) {
         report(`${location}: review custom legacy merge driver`);
         return text;
       }
+      const section = text.slice(start, end);
       const replacement = section.replace(gitDriverHeader, '$1"engram-json"$2')
-        .replace(gitDriverCommand, installedText).replace(gitDriverLabel, installedText);
+        .replace(gitDriverCommand, generatedReplacement).replace(gitDriverLabel, generatedReplacement);
       return text.slice(0, start) + replacement + text.slice(end);
     }
     case "hook": {
+      if (!text.toLowerCase().includes(oldName)) return text;
       const blocks = [...text.matchAll(hookBlock)];
-      if (!blocks.length) {
-        if (legacyHookCommand.test(text) || hookMarker.exec(text)?.[1] === oldName) report(`${location}: review custom or incomplete hook`);
+      const expected = hookFiles.findIndex((name) => location.endsWith("/" + name) || location.endsWith("\\" + name));
+      if (blocks.length !== 1 || expected < 0 || templateDigest(blocks[0]![0]) !== generatedGitHooks[expected] ||
+          hookMarker.test(text.replace(hookBlock, ""))) {
+        report(`${location}: review custom or incomplete hook`);
         return text;
       }
-      const remainder = text.replace(hookBlock, "");
-      if (blocks.length > 1 || hookMarker.test(remainder)) collision(location);
-      return text.replace(hookBlock, installedText);
+      return text.replace(hookBlock, generatedReplacement);
     }
     case "client-toml": {
-      const header = new RegExp(`^([ \\t]*\\[mcp_servers\\.)${oldName}(\\][ \\t]*(?:#.*)?\\r?$)`, "m");
-      const section = header.exec(text);
-      if (!section) return text;
-      if (new RegExp(`^[ \\t]*\\[mcp_servers\\.${newName}\\]`, "m").test(text)) collision(location);
-      const start = section.index;
-      const endOfHeader = start + section[0].length;
-      const next = text.slice(endOfHeader).search(/^[ \t]*\[/m);
-      const end = next === -1 ? text.length : endOfHeader + next;
-      const body = text.slice(endOfHeader, end);
-      if (!legacyHookCommand.test(body) && !new RegExp(`\\b${oldName}\\b`).test(body)) {
-        report(`${location}: review custom MCP entry ${oldName}`);
-        return text;
-      }
-      return text.slice(0, start) + section[1] + newName + section[2] +
-        body.replace(/^[ \t]*(command|args)[ \t]*=.*$/gm, installedText) + text.slice(end);
+      // The historical CLI did not write a Codex MCP table. Even plausible
+      // hand-written forms can have dotted/quoted keys or multiline values.
+      if (text.toLowerCase().includes(oldName)) report(`${location}: review unverified TOML configuration`);
+      return text;
     }
   }
 }
