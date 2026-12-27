@@ -119,6 +119,7 @@ export interface GraphifyPaths {
   imageDataprep: GraphifyImageDataprepPaths;
   ontologyOutput: GraphifyOntologyOutputPaths;
   scratch: GraphifyScratchPaths;
+  /** @deprecated Historical filenames retained for TypeScript API compatibility. */
   legacyRootScratch: GraphifyLegacyRootScratchPaths;
 }
 

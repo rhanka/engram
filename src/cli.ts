@@ -307,7 +307,7 @@ export function resolveCitationPolicyForRoot(
 
 /**
  * Best-effort corpus-level default language (field report ia-aero) read from
- * the project's ontology profile `default_language` when a graphify.yaml is
+ * the project's ontology profile `default_language` when an engram.yaml is
  * present. Used as the LAST fallback for per-source language resolution when a
  * node has no detectable signal and no `--description-lang` was forced. Never
  * throws and never calls an LLM — any missing/garbage config degrades to null.
@@ -3817,7 +3817,7 @@ export async function main(): Promise<void> {
           // routes semantic extraction through Claude Code itself rather than
           // a direct provider API key. The assistant skill uses the same flow,
           // so the --backend alias
-          // writes a standard instructions file under .graphify/scratch/ and
+          // writes a standard instructions file under .engram/scratch/ and
           // exits cleanly so the calling Claude Code session (or any other
           // assistant harness) can complete the semantic step without
           // mixing API key paths.
