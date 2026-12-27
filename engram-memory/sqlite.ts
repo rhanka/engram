@@ -8,13 +8,15 @@ import {
   statSync,
   statfsSync,
 } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import { normalizeCanonicalJson } from "./canonical-json.js";
 import { receiptDigest } from "./digests.js";
 import { classifyFenceFilesystemV1, SQLITE_LOCAL_FILESYSTEM_TYPES, SQLITE_REJECTED_FILESYSTEM_TYPES } from "./filesystem-fence.js";
 import { backupPublicJournalToStorageV1, deriveAcceptedLexicalDocumentsV1, deriveRebuildOutboxBatchV1 } from "./logical-backup.js";
 import { procLocksHoldsExclusiveFlockV1 } from "./proc-locks.js";
+import type { SessionFrontStoreV1 } from "./session-front-engine.js";
+import { createSessionFrontJournalV1 } from "./session-front-journal.js";
 import { markFencedStoreV1 } from "./store-factory.js";
 import {
   captureIdempotencyDigestV1,
@@ -49,6 +51,16 @@ import type {
 } from "./contracts/index.js";
 
 type NativeDatabase = import("better-sqlite3").Database;
+
+/** Open the host's SQLite session journal. The driver is loaded on first use. */
+export function createSqliteSessionFrontJournalV1(databasePath: string): SessionFrontStoreV1 {
+  const filename = resolve(databasePath);
+  return createSessionFrontJournalV1(async () => {
+    const { default: Sqlite } = await import("better-sqlite3");
+    closeSync(openSync(filename, "a", 0o600));
+    return new Sqlite(filename, { fileMustExist: true });
+  });
+}
 
 const MAX_READER_LEASE_MS = 300_000;
 

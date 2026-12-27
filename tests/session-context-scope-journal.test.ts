@@ -1,11 +1,18 @@
 import { expect, it, vi } from "vitest";
+import { commitSessionFrontFrameV1, createSqliteSessionFrontJournalV1 } from "../engram-memory/dist/index.js";
 import type { SessionFrontCommitV1, SessionFrontStoreV1 } from "../engram-memory/session-front-engine.js";
 import { createLineageRegistryStore } from "../src/lineage-registry/store.js";
 import { LinkedRefusal } from "../src/retrieval/linked/refusal.js";
 import { createSessionContextEngineV1, withSessionContextNoteV1 } from "../src/session-context/engine.js";
 import { createEngramSessionIngestFront, deriveSessionFrontIdempotencyKey, type SessionContextRequestV1, type Sha256Digest } from "../src/session-front-contracts.js";
-import { createEngramSessionJournalPort } from "../src/session-front/journal.js";
+import { commitSessionJournalFrameV1, createEngramSessionJournalPort, createSqliteSessionFrontJournalV1 as createHostSqliteJournal } from "../src/session-front/journal.js";
 import { actorRef, cloneId, deadlineAt, derivedWorktreeId, digestA, digestB, key, loop, now, otherWorkspaceId, restart, roleQueryId, sessionA, sessionB, setup, tenantId, trackScope, workspaceId } from "./session-context-scope.fixture.js";
+
+it("exposes the frame commit and SQLite journal through the host entry point", () => {
+  expect(commitSessionJournalFrameV1).toBe(commitSessionFrontFrameV1);
+  expect(createHostSqliteJournal).toBe(createSqliteSessionFrontJournalV1);
+});
+
 it("refuses a registry integrity failure before preparing a journal query", async () => {
   const { engine } = setup(createLineageRegistryStore({ storage: { putRow() {}, getRow: () => null, listRows: () => [] } }));
   for (const otherKey of [{ ...key, sessionId: sessionB }, { ...key, derivedWorktreeId: `wt:${"b".repeat(64)}` }]) {
