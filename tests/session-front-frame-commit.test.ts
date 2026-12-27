@@ -3,6 +3,7 @@ import type {
   SessionFrontFrameCommitV1,
   SessionFrontStoreV1,
 } from "../engram-memory/session-front-engine.js";
+import { receiptDigest } from "../engram-memory/dist/index.js";
 import { commitSessionJournalFrameV1 } from "../src/session-front/journal.js";
 
 const digest = (hex: string) => `sha256:${hex.repeat(64)}` as const;
@@ -70,7 +71,7 @@ describe("session-front frame commitment", () => {
         throw new Error("changed retry must not prepare a receipt");
       },
     );
-    expect(changed).toEqual({ ok: true, value: { status: "conflict" } });
+    expect(changed).toMatchObject({ ok: false, error: { code: "DIGEST_CONFLICT", retryable: false } });
     expect(reads).toEqual(["replay"]);
     expect(commits).toHaveLength(1);
   });
@@ -89,7 +90,10 @@ describe("session-front frame commitment", () => {
       { ok: true, value: { status: "conflict" } },
     ]);
     expect(commits).toHaveLength(2);
-    expect(commits[1]).toMatchObject({ ...next, root: digest("b"), cursor: "2" });
+    expect(commits[1]).toMatchObject({
+      ...next, inputDigest: receiptDigest("session-frame-input", { scope: frame, ...next }),
+      root: digest("b"), cursor: "2",
+    });
   });
 
   it("returns the original bytes after a head advance using the persisted journal alone", async () => {
