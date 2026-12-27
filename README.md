@@ -205,8 +205,19 @@ to the new names, and nothing is renamed in place automatically.
 | DB tables (Spanner) | `engram_*` | `graphify_*` (read fallback) |
 | Skill trigger | `/engram` (`$engram` in Codex) | `/graphify` (`$graphify` in Codex) |
 
-Moving legacy state: `engram migrate-state --dry-run` plans the
-`graphify-out` → `.engram` move.
+`engram migrate-state` previews the legacy project conversion. Use `--apply`
+to run it and `--user` to include your user configuration. Apply keeps a dated
+backup with the original files. If interrupted, rerun with `--apply` to resume
+from the verified journal. The command uses hard links for exclusive file
+publication and requires filesystem support for them.
+
+Pause other tools that write to the project during apply. Engram migrations
+hold a claim while switching paths and check each destination immediately
+before publication. On POSIX, a directory rename can replace an empty
+directory created by another tool between that check and the rename. File
+contents and nonempty directories are protected from that overwrite, and
+Engram retains the verified originals. Engram flushes staged files and the
+journal on every platform and flushes directory metadata where supported.
 
 New working files in `.engram/` use the `.engram_*` prefix. Engram reads files with the previous prefix when their current counterparts are absent.
 
