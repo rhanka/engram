@@ -30,6 +30,12 @@ export const assistantSkillDirs = [
   ".opencode/skills", ".copilot/skills", ".claw/skills", ".factory/skills",
   ".trae/skills", ".kiro/skills", ".hermes/skills", ".gemini/config/skills", "skills",
 ];
+export const legacySpannerNames = {
+  node: "engram_nodes",
+  edge: "engram_edges",
+  meta: "engram_meta",
+  propertyGraph: "engram",
+} as const;
 export const legacyNeo4jMetaLabel = "EngramMeta";
 export const legacyStudioBundleKey = "__ENGRAM_BUNDLE__";
 export const oldName = "engram";
