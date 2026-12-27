@@ -342,8 +342,9 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
         if (!recursive) return;
         for (const item of readdirSync(location(path)).sort()) scan(join(path, item), true);
       } else if (info?.isFile()) {
-        const checkExecutable = (info.mode & 0o111) && !extname(name) && info.size <= 1024 * 1024;
-        if (!shell && !environment && !manifest && !checkExecutable) return;
+        // Git for Windows and its shell can run scripts without POSIX execute bits.
+        const checkShebang = (process.platform === "win32" || (info.mode & 0o111)) && !extname(name) && info.size <= 1024 * 1024;
+        if (!shell && !environment && !manifest && !checkShebang) return;
         const bytes = readRegular(root, path);
         if (!isUtf8(bytes)) {
           if (manifest) uncertain(path);
