@@ -4,20 +4,17 @@
 
 ## 1. Source choice
 
-Wikipedia supplies articles, page histories, and editorial context. Wikidata is the Wikimedia structured knowledge graph: items and properties have stable identifiers, and statements carry rank, qualifiers, and references. Wikidata sitelinks associate an item with a page in a particular Wikipedia edition. The article and the item have independent revision histories. Take structured claims from Wikidata and cite Wikipedia by revision when readers need context. [Wikidata data access](https://www.wikidata.org/wiki/Wikidata:Data_access) · [Wikibase JSON data model](https://www.mediawiki.org/wiki/Wikibase/DataModel/JSON)
+Take structured claims and source identity from Wikidata. Cite Wikipedia articles by their independent page revisions. A Wikidata sitelink locates the page. [Wikidata data access](https://www.wikidata.org/wiki/Wikidata:Data_access) · [Wikibase JSON data model](https://www.mediawiki.org/wiki/Wikibase/DataModel/JSON)
 
 | Source | Licence, scale and shape, checked 2026-12-27 | Decision |
 | --- | --- | --- |
-| Wikidata | Structured data in the main, Property, Lexeme and EntitySchema namespaces is CC0. Project data-access documentation reports over 120 million items and over 1.3 million lexemes. Site statistics returned 124,948,028 content articles and 130,817,654 total pages, which are MediaWiki counters. The official dump index showed 158,067,258,517 bytes (147.2 GiB) for the 2026-12-23 full JSON gzip, observed from metadata only. Items use instance/subclass relations in a community-maintained graph, property constraints are advisory, and the native JSON includes statement metadata. [Licensing](https://www.wikidata.org/wiki/Wikidata:Licensing) · [Data access](https://www.wikidata.org/wiki/Wikidata:Data_access) · [Site statistics](https://www.wikidata.org/w/api.php?action=query&meta=siteinfo&siprop=statistics&format=json) · [Dump index](https://dumps.wikimedia.org/wikidatawiki/entities/) | Use it for source identity, statements, and sitelinks. |
-| DBpedia | The project describes extracted Wikipedia data under CC BY-SA 3.0 and GFDL. Its mapping-based ontology uses classes and RDF properties over infoboxes and extraction datasets. The project reports 21 billion triples per month across 140 editions for Marvin and describes the FlexiFusion beta as 220 million entities and 1.45 billion triples across multiple sources. Neither measures Latest Core. The project quotes approximately 900 million type triples for January 2021. A current bounded total for Latest Core and per-file licence closure remain unverified. [About](https://www.dbpedia.org/about/) · [Knowledge graphs](https://www.dbpedia.org/resources/knowledge-graphs/) · [Latest Core](https://www.dbpedia.org/resources/latest-core/) · [Ontology](https://www.dbpedia.org/resources/ontology/) | Infobox mappings, edition differences and dataset-specific terms add work. The projection does not supply the native Wikidata statement history required here. |
-| YAGO 4.5 | Publisher reports 49 million entities and 109 million facts. The release page links its data licence to CC BY-SA 3.0. Upper classes and properties come from schema.org, lower classes from Wikidata, with SHACL constraints and a curated taxonomy. [4.5 release](https://yago-knowledge.org/downloads/yago-4-5) | Useful for comparing taxonomies. The cleaned projection drops or transforms source material needed for source-level audit. |
-| YAGO 4.6 | Publisher reports 39 million entities and 167 million facts. Released July 2026. The release page links its data licence to CC BY 4.0. The release uses a schema.org-based graph with a Wikidata-derived taxonomy and SHACL. [4.6 release](https://yago-knowledge.org/downloads/yago-4-6) · [Project news](https://yago-knowledge.org/) | The cleaned graph would still require native Wikidata retrieval for ranks, qualifiers, redirects and revisions. Avoid introducing a second authority. |
+| Wikidata | CC0 for structured data. Over 120M items and 1.3M lexemes in project docs. Site statistics showed 124.9M content pages and 130.8M total pages. The 2026-12-23 JSON gzip listing was 147.2 GiB. Native statements carry ranks, qualifiers and references. [Licence](https://www.wikidata.org/wiki/Wikidata:Licensing) · [API counts](https://www.wikidata.org/w/api.php?action=query&meta=siteinfo&siprop=statistics&format=json) · [Dump index](https://dumps.wikimedia.org/wikidatawiki/entities/) | Use native revisions and statements. |
+| DBpedia | Project advertises CC BY-SA 3.0 and GFDL. Mapping-based RDF ontology over infoboxes. Publisher figures cover Marvin (21B triples/month across 140 editions), FlexiFusion beta (220M entities and 1.45B triples) and January 2021 types (~900M triples). Current Latest Core total and per-file licence closure unverified. [About](https://www.dbpedia.org/about/) · [Graphs](https://www.dbpedia.org/resources/knowledge-graphs/) · [Latest Core](https://www.dbpedia.org/resources/latest-core/) · [Ontology](https://www.dbpedia.org/resources/ontology/) | Infobox and edition differences add mapping work. Native statement history is missing. |
+| YAGO 4.5 / 4.6 | Publisher reports 49M entities and 109M facts under CC BY-SA 3.0 for 4.5, and 39M entities and 167M facts under CC BY 4.0 for 4.6 (July 2026). Uses schema.org, Wikidata taxonomy and SHACL. [4.5](https://yago-knowledge.org/downloads/yago-4-5) · [4.6](https://yago-knowledge.org/downloads/yago-4-6) | Compare taxonomies. Native ranks, qualifiers and revision history still require Wikidata. |
 
-### Data access and existing tools
+Use asynchronously updated WDQS for bounded discovery. Its documented limits include 60 s per query, 60 s processing/minute/client, 30 failed queries/minute/client and five concurrent queries/IP. The Action API returns authoritative revisions, up to 50 IDs/titles per ordinary entity request (500 with higher limits), and up to 500 ordinary RecentChanges records per response (5,000 with higher limits). Use sequential requests, maxlag on unattended Action API reads and Retry-After backoff. Checked 2026-12-27. [WDQS manual](https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual) · [API etiquette](https://www.mediawiki.org/wiki/API:Etiquette) · [Entity API](https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities)
 
-Use WDQS only to discover bounded seed sets and estimate availability. Fetch authoritative revisions from the Wikibase Action API and retain the revision returned with each record. WDQS is an asynchronously updated index. Public WDQS documents a 60-second deadline per query, 60 seconds of processing per 60 seconds per client (IP plus user agent), 30 failed queries per minute and five concurrent queries per IP. These limits can change. In the trial use one request at a time, grouped entity reads, a capped retry budget, and backoff honoring Retry-After. Use maxlag for unattended Action API reads. Wikidata Action API metadata reports 50 IDs or titles per ordinary wbgetentities request (500 with higher limits) and up to 500 RecentChanges records per normal response (5,000 with higher limits). Those are response limits. Respect service load and throttling on each route. Sources checked 2026-12-27. [WDQS manual](https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual) · [API etiquette](https://www.mediawiki.org/wiki/API:Etiquette) · [API help for wbgetentities](https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities)
-
-For vocabulary, Music Ontology separates MusicalWork, Performance, Signal, Track and Release in RDF/OWL. Schema.org supplies a smaller public interchange vocabulary, including MusicComposition, MusicRecording, MusicAlbum, MusicRelease and MusicGroup. Use schema.org for export mappings and keep the native statement shape internally. MusicBrainz identifiers have distinct namespaces for artist, work, recording, release group and release. An identifier link does not import a MusicBrainz record. Sources checked 2026-12-27. [Music Ontology project](https://github.com/motools/musicontology) · [Schema.org MusicRecording](https://schema.org/MusicRecording) · [MusicBrainz identifiers](https://musicbrainz.org/doc/MusicBrainz_Identifier) · [MusicBrainz schema](https://musicbrainz.org/doc/MusicBrainz_Database/Schema)
+Music Ontology separates work, performance, signal, track and release. Use the schema.org types in §§2 and 5 for export, and the distinct MusicBrainz namespaces in §3 for links. Checked 2026-12-27. [Music Ontology](https://github.com/motools/musicontology) · [Schema.org](https://schema.org/MusicRecording) · [MusicBrainz identifiers](https://musicbrainz.org/doc/MusicBrainz_Identifier) · [MusicBrainz schema](https://musicbrainz.org/doc/MusicBrainz_Database/Schema)
 
 ## 2. Core and reuse of Engram contracts
 
@@ -25,56 +22,54 @@ For vocabulary, Music Ontology separates MusicalWork, Performance, Signal, Track
 | --- | --- | --- | --- |
 | Person | Credits and participation recur across domains. | Q5 human | Person |
 | Organisation | Teams and institutions recur as credited or responsible parties. | Q43229 organization, plus module-approved narrower classes | Organization |
-| Place | Location references must resolve consistently across corpora. | Q17334923 physical location, plus reviewed concrete classes | Place |
+| Place | Location references must resolve consistently across corpora. | Q17334923 physical location, Q2221906 geographic location, Q486972 human settlement, Q515 city, Q6256 country | Place |
 | Work | Authored material needs an identity independent of its creator or edition. | Q17537576 creative work, plus approved work classes | CreativeWork |
 | Event | An occurrence needs a separate identity to attach place and time. | Q1190554 occurrence and Q1656682 planned event, scoped to evidenced occurrences | Event |
 | Concept | Controlled categories used by multiple entities need shared labels and identity. | Q151885 concept, plus reviewed categories | DefinedTerm for local vocabulary entries, otherwise Thing |
 
-These signals are an allowlist, applied to **direct** instance-of values, plus explicitly enumerated class paths or a reviewed item override. A root alone sets no discovery policy. The module below may refine a core class without creating a new item node. Each full item has exactly one canonical identifier and one selected core type, with source type assertions retained separately. Quarantine incompatible candidates. Every enabled language has at most one preferred label per item and zero or more aliases. A missing label falls back within the approved languages, then to the QID. The item URI maps to schema.org identifier via PropertyValue, labels to name, aliases to alternateName. Keep upstream statements independent of export language.
+Admit direct types, listed class paths or reviewed item overrides. Each local item has one canonical ID and one chosen core type, with source types in evidence. Export item URIs as schema.org identifier (PropertyValue), one preferred label per enabled language as name and aliases as alternateName. Fall back to another enabled language, then to the QID.
 
 | Core property | Endpoints or value | Local cardinality per subject after projection | Source and schema.org export |
 | --- | --- | --- | --- |
 | Source types | Wikidata class IDs | 0..* retained, one accepted local type for a full item | P31 instance of. Export the chosen schema.org type. |
 | Broader class | Approved category to category | 0..* | P279 subclass of. Keep for classifier or reviewed hierarchy, with no general schema.org subclass mapping. |
 | Location | Event → Place | 0..* | P276 location → location |
-| Membership | Person or Organisation → Organisation | 0..* | P463 member of → memberOf |
-| Part | Work → Work | 0..* | P527 has part(s), or inverse of P361 part of after type checks → hasPart |
+| Membership | Person or Organisation → Organisation | 0..* | P463 member of or inverse P527 has part(s) on Organisation → Person → memberOf. Deduplicate the edge and keep both sources. |
+| Part | Work → Work | 0..* | P527 or inverse P361 part of → hasPart, scoped by §5. |
 | Public external identifier | Scheme plus value | 0..*, distinct by scheme and value | Allowlisted properties only → identifier as PropertyValue, with public URI exposed as a link after validation. |
 
-All inverse degrees here are 0..*. Collection limits are separate from semantic multiplicity. Do not impose required music fields on source items, including works with no credited composer. A duplicate graph pair can have several underlying statement records. For the typed reference tables, split any relation with several eligible endpoint types into one table per allowed endpoint pair. The graph API may present them under one semantic verb. Schema.org interchange omits information it cannot represent directly. The statement data retains the semantics.
+All inverse degrees are 0..*. Use one typed relation table per endpoint pair. Keep supporting statements when graph pairs are deduplicated. Reuse the YAML profile/config, typed reference rows, evidence links, validation reports and manifest pins. Follow reference-standard for source-backed classifications and declarative hierarchies. Build curated DAGs from accepted edges, allow multiple parents and withhold cycles from projection.
 
-Reuse the YAML profile and project config, typed `data_model` node keys and endpoint declarations, reference rows keyed by node and relation type, evidence and validation reports, and immutable manifest/content pins. Use the reference-standard convention for source-backed classifications and, where a reviewed registry has parent-child arcs, its declarative hierarchy output. Rebuild hierarchies from accepted edges and preserve the source IDs. Multiple parents are permitted for a curated DAG. Reject cycles from the derived hierarchy and preserve the source assertions for review. Avoid importing Wikidata's entire class hierarchy.
-
-Use the installed Engram profile validator for the resulting composed profile and local table projection. Validate external references and closure separately. Required additions are the bounded source selector, pinned mapping tables and scoped composition, QID resolver, statement and citation ingestion with revision-aware losses and removals, snapshot membership and atomic refresh, and local QA for boundary references, rights and suppression. Profile validation alone cannot verify source truth or licence, and ordinary local graph endpoints require local nodes. Compose a self-contained profile with core types and the module relation definitions before validating. Preserve separately the exact core pin used to generate it. A future registry submission would need publisher authority, separate source/code and content pins, and licence closure under that policy. Keep article text outside the CC0 fact package and outside the third-party proposal's MIT/Apache-2.0/CC0 closure.
+Engram validates the composed profile and local tables. Build bounded discovery, revision-aware ingestion, QID resolution, evidence serialization and validation, rights checks, membership and atomic refresh. A future registry submission requires publisher authority, separate code and content pins and MIT/Apache-2.0/CC0 licence closure. Article text stays outside that package.
 
 Repository baseline: [Dataprep profiles](SPEC_ONTOLOGY_DATAPREP_PROFILES.md) · [Shared metamodel and lineage registry](SPEC_ENGRAM_METAMODEL_AND_LINEAGE_REGISTRY.md) · [Third-party lineage registration](SPEC_ENGRAM_THIRD_PARTY_LINEAGE_REGISTRATION.md) · [Hierarchy artifacts](SPEC_ONTOLOGY_HIERARCHIES.md) · [Reference standard](../profiles/reference-standard/v1/profile.yaml) · [Packaged edition](../engram-ontologies/profiles/client-sourcing-fr/0.1.0/profile.yaml) · [Validation record](../engram-ontologies/VALIDATION.md)
 
 ## 3. Identity and lifecycle
 
-- Address each item as `wd:Q…`, with one canonical row per terminal QID across modules. Preserve the originally seen subject or value QID on statements. Resolve only explicit Wikidata redirects, save alias, target and observation revision/time, and rekey projected joins without rewriting historical statements. Detect redirect loops and cap chains at eight hops. Hold unresolved cases for review.
-- On a confirmed merge, route both old and new lookups to the surviving item. Re-fetch the survivor's statements and apply each module's admission rules. Keep any duplicate projected pair once, with all supporting statement IDs. A confirmed deletion or suppression removes current visible claims and marks joins unavailable. A tombstone retains only the permitted identifier and status when safe. Failed requests, stale search results, timeouts, missing access, and incomplete scans cannot trigger deletion.
-- Module membership and evidence contributions are distinct from canonical identity. If music and a future history module both reference the same city, they share its QID. On music removal, drop its memberships and evidence contributions, then keep anything rooted by history. A reclaim pass can drop unowned rows only after checking incoming live memberships or references and the retention rules. No module depends on another module's storage for its own boundary identifiers.
-- Link MusicBrainz artists (P434), works (P435), recordings (P4404), release groups (P436) and releases (P5813) as typed identifiers. ISNI (P213) is an optional party identifier. Preserve value and provenance, validate the published syntax and allowed source type, and flag collisions or contradictory links. External IDs and identical labels do not establish QID equivalence. A release-group identifier alone never proves a particular pressing or digital edition.
+- Address items as `wd:Q…`. Resolve explicit Wikidata redirects against the generation's shared resolver. Keep the observed QID on admissible evidence and pin the redirect observations. An eight-hop limit, loops, unresolved targets and ambiguous canonical types block affected projections. A confirmed merge rechecks the survivor in each module before rekeying. A confirmed deletion withdraws current claims and joins. Incomplete retrieval cannot trigger deletion.
+- A split leaves the old QID in place for its revised scope and admits the new QID separately. Compare before/after revisions and recheck incoming claims against their new scope. Rekey a claim only when Wikidata updates its target or a pinned, reviewed mapping explicitly establishes which successor it describes. Suspend ambiguous joins. Never create a blanket redirect for a split.
+- Multiple modules can admit the same city under one QID. Compose only modules with the same exact core version and digest. A mismatch rejects composition until one side is migrated and revalidated. Use one shared redirect map and one reviewed core-type override table per generation. A type or facet conflict unresolved by that table quarantines the affected node and joins in the new view. For compatible observations select the highest admissible Wikidata revision on the canonical item for the shared node display. If the shared redirect map changes since a module’s observation, revalidate that module against the new canonical target or withhold its joins pending revalidation. Equal revision must agree on common fields or block publication. Preserve each module's own fact revisions and evidence, and show revision differences. Never splice claims from several revisions into a single source observation.
+- Link MusicBrainz artist (P434), work (P435), recording (P4404), release group (P436) and release (P5813) identifiers and optionally ISNI (P213). Check namespace, facet, syntax and provenance. Treat Wikidata constraints as diagnostics, including the current UUID-v4 artist constraint. Validate UUID shape without excluding legacy versions solely on that constraint, and normalize ISNI spacing before checking canonical syntax and check digit. Quarantine collisions without merging QIDs.
 
 ## 4. Module contract
 
-Each immutable module definition pins the core's exact version and content digest and declares an exact module version, a statement encoding version, seed rules, direct-class and reviewed-path allowlists, relation and qualifier allowlists, languages, quotas, overrides with evidence, and licence policy. Pin the module definition and actual data snapshot separately. Schema changes use the repository compatibility checks and explicit migration for breaking changes. Refreshing facts with the same rules produces a new data snapshot. A stricter policy or identity/class change requires a new contract version and revalidation.
+Pin the core, module definition, statement encoding and actual data generation separately. The definition declares seed rules, allowed types and reviewed paths, predicates, qualifiers, references, languages, limits and overrides. Compose a self-contained profile for Engram validation. Use explicit migration for breaking changes. Music uses the closed lists in §§2–6, English and French labels, aliases and citation links, and the trial caps in §9. Admit Place only as publication context under the core allowlist. Event stays outside the music trial.
 
-Music admits core types only as specified in §5. Allow P31 and scoped P279 for typing, core P276, P463, P527 and P361 where endpoints apply, and the predicates and external identifiers in §§3 and 5. Keep labels, aliases and citation links for English and French. If the accepted subject points outside the module, preserve the QID and source statement as a boundary reference with a reason (outside selector, quota, type uncertain, unavailable or suppressed as policy permits). Do not create an invented local type or a graph edge with a missing endpoint. The relation can materialize when both endpoints are admitted and compatible. A missing target and a source assertion of no value have distinct states.
+Every projected edge has both endpoints admitted by that module in that generation. Otherwise record admissible source claims as boundary references with a reason such as outside scope, quota, uncertain type or unavailable. A node admitted by another module cannot satisfy this check. Apply the privacy gate before writing any boundary, statement, evidence or log. For people of living or uncertain status keep only an aggregate count of omitted credits, with no node, identifier, alias, GUID, link, per-person hash or identifying payload. Withhold any enclosing record whose surviving fields would disclose the person.
 
-For the proposed trial, cap full entities at 3,600 and distinct boundary references at 7,200 per active snapshot. Cap retained statements at 60,000, including up to 100 per entity, and cap staged plus active on-disk data below 50 MB. Reject an overflowing candidate as a unit, record why, and mark coverage as incomplete. Never retain a partial set of conflicting statements for one accepted subject and property. Keep one active and one staging snapshot only, with a rollback pointer during the switch and a tested recovery path. If staging cannot fit alongside active storage, reduce selection and rerun the bounded plan before publishing.
+For status checks inspect P569 (birth) and P570 (death) in memory. Require a reviewed, non-deprecated, historically plausible death date with a credible source, compatible with birth evidence when present. Compare precision intervals and investigate incompatible dates or other credible contrary evidence. Birth alone can check plausibility. Missing, disputed or inconclusive death evidence means living for admission. Persist admissible evidence for deceased people under the same rules as other accepted claims. Discard unapproved personal data before pinning, including HTTP payloads and diagnostic output.
 
-Mount an added, updated or removed module by validating the complete prospective view, updating membership and provenance ownership, then swapping one generation pointer atomically. Writers detect a changed generation and retry against the new base. Replaying a published snapshot is idempotent. Any failed check leaves the currently readable view intact. The current view selects one accepted canonical observation per QID from active compatible observations, with revision recorded and disagreements visible. Module-pinned views can still answer as of their own accepted build. A removed module cannot take ownership of the common core or invalidate another module's pins.
+Mount, refresh and remove modules via a validated atomic generation switch with compare-and-swap for concurrent writers. Replay is idempotent. Remove only the module's memberships and evidence ownership and reclaim rows when no live membership or retained generation owns them. Pinned views read their own revisions for their retention interval. Declare the interval and storage allocation per module before mounting it. The trial's 50 MB envelope covers one active and one staging or rollback generation, with no permanent historical archive. If a shared storage budget cannot satisfy declared retention and staging, block the update before swapping. Expired pins return an explicit unavailable status and never resolve to newer content. Erasure overrides retention under §8.
 
 ## 5. First module: music
 
 | Music category | Core class and accepted Wikidata signals | Schema.org export |
 | --- | --- | --- |
-| Composer, performer | Person via Q5 when retained from a curated historic cohort. P86 or P175 assigns the contextual credit. Occupation P106 (for example Q36834 composer or Q177220 singer) can annotate the role without inventing a credit. | Person, with composer or byArtist as appropriate |
+| Composer, performer | Person via Q5 when the deceased-person gate in §4 passes. P86 or P175 assigns the contextual credit. Occupation P106 (for example Q36834 composer or Q177220 singer) can annotate the role without inventing a credit. | Person, with composer or byArtist as appropriate |
 | Group | Organisation via Q215380 musical group. Review direct narrower classes before inclusion. | MusicGroup |
 | Musical work | Work with direct Q2188189 musical work, Q105543609 musical work/composition, Q207628 composed musical work, or Q9734 symphony when asserted as an instance type. | MusicComposition |
-| Recording | Work with recording facet. Direct Q7302866 audio track or Q55850593 music track with vocals requires recording evidence such as P2550 and a distinct recording identity, with no incompatible type. | MusicRecording |
-| Album | Work with album or release-group facet via Q482994 album. Add Q169930 extended play and Q134556 single only when release-group evidence and type agree. | MusicAlbum for albums and aggregate releases |
+| Recording | Work with recording facet. Direct Q7302866 audio track or Q55850593 music track with vocals requires recording evidence below. | MusicRecording |
+| Album | Work with release-group facet (`album` in the projection) via Q482994 album, Q169930 extended play or Q134556 single, with a P436 link consistent with that grouping or a reviewed catalogue citation. | MusicAlbum for albums and aggregate releases |
 | Specific release | Work with release facet. Accept direct Q108352648 album release, Q108352496 single release and Q108346556 extended play release once enabled, with a separately identified edition. Allow reviewed overrides with P5813 and edition evidence. Keep these classes at the trial boundary by default. | MusicRelease |
 | Genre | Concept via Q188451 music genre or approved direct subclasses used as category items. | genre via localized text or a term URI where supported |
 | Role | Concept using a reviewed list of role items, initially Q36834 composer, Q177220 singer and Q486748 pianist when used as role values. Project from P106 or P3831, with the statement scope retained. | Role wrapper where supported |
@@ -82,36 +77,38 @@ Mount an added, updated or removed module by validating the complete prospective
 
 | Accepted music relation or attribute | Source and endpoint rule | Outgoing multiplicity |
 | --- | --- | --- |
-| composedBy | P86 composer, work → Person. | 0..* |
-| performedBy | P175 performer, work/recording/album → Person or Organisation. An album credit stays on the album. | 0..* |
-| recordingOf | P2550 recording or performance of, accepted recording → musical work only. Keep a performance claim in source data unless an explicit performance mapping is enabled. | 0..* |
-| includesTrack | P658 tracklist, album/release → accepted recording. Keep ambiguous tracks in boundary facts. Use an explicit ordinal qualifier if allowed, without treating retrieval order as sequencing. | 0..* |
+| composedBy | P86 composer, composition → Person. | 0..* |
+| performedBy | P175 performer, recording, release group or release → Person or Organisation. Keep the credit on its evidenced facet. A composition-level assertion is evidence only, subject to the privacy gate. | 0..* |
+| recordingOf | P2550 recording or performance of, accepted recording → musical work only. P2550 alone cannot qualify its subject as a recording. | 0..* |
+| includesTrack | P658 tracklist, album/release → accepted recording. One occurrence per P658 GUID with raw P1545 ordinal and optional duration. Keep unresolved occurrences as boundary facts. | 0..* |
 | hasGenre | P136 genre, Work or Organisation → Concept with genre facet. | 0..* |
 | usesInstrument | P1303 instrument, Person or Organisation → Concept with instrument-kind facet. | 0..* |
 | occupation | P106 occupation, Person → reviewed role Concept only. | 0..* |
-| publishedOn | P577 publication date on albums and specific releases, preserving date precision and qualifiers. | 0..* |
+| publishedOn | P577 publication date on release groups and specific releases, preserving date precision and qualifiers. | 0..* |
 
 All inverse degrees are 0..*. Source constraints may allow wider or different uses. The module applies these narrower endpoints and records withheld projections.
 
-A composition persists across recordings, arrangements and reissues. A recording denotes an identifiable captured rendition or mix. A release is a particular publication with edition-specific metadata. An album may represent a family of releases. Position on a tracklist is scoped to that album or edition. Neither a shared title nor a tracklist entry licenses an inferred work-to-recording identity. Do not automatically follow P279 transitively. Wikidata places Q7302866 under musical work as well as other classes, and Q134556 under audio track as well as its publication grouping. P31/QID allowlists with purpose-specific evidence outrank those generic superclass paths. Preserve the source types, reject proposed edges that rely on ambiguous typing, and label unresolved records in trial metrics.
+A composition, captured rendition, release group and specific release are mutually exclusive facets of one item (every off-diagonal pair is incompatible). Apply direct P31 and independent facet evidence together. If exactly one facet is supported and the other signal is only a generic superclass or broad class, select the supported facet. If two facets are supported, or a competing direct type remains ambiguous, quarantine until a reviewed, revision-pinned override resolves the interpretation or Wikidata splits the item. Q134556 (single) has an audio-track parent, which alone supplies no recording identity. An external identifier on an incompatible item remains unprojected evidence and cannot select a second facet by itself. Version 1 excludes performances (including direct Q35140) as events in the music module. A live capture can qualify as a recording with separate identity evidence. Queries about the event, its venue or the premiere return out of scope.
+
+Use the same admitted recording for appearances linked to the same canonical recording QID. For distinct QIDs, compare a matching P4404 or reviewed catalogue evidence of the same captured take and mix. Conflicting version evidence or a shared identifier across QIDs goes to collision review, with no automatic merge. A different take, live capture or mix is a different recording. Title, work link, duration and reissue alone cannot establish identity. Require a compatible P4404 or a reviewed catalogue citation identifying the capture to admit a recording. Key each track occurrence by release/group and normalized P658 GUID. Retain the raw position for repeated recordings. Leave missing positions unknown. Limit Work-to-Work hasPart to composition-to-composition structural parts. Album and release track inclusion projects only through P658.
 
 ## 6. Statements and evidence
 
-Keep one revision-scoped observation per Wikibase statement GUID and source entity revision. Store the original subject, predicate, mainsnak type, datatype and value, Wikibase rank, allowed qualifier snaks, reference entries and reference hashes, approved canonicalization decisions, upstream entity revision and timestamp, actual fetch time in UTC, and the mapping contract pin. Preserve precision for times, calendar and before/after fields where present, language on monolingual strings, and amount/unit/bounds on quantities. Retain the ordering metadata supplied for qualifiers and references if available. An evidence row identifies the exact Wikidata entity revision and GUID, even for unreferenced statements. Upstream references add their own evidence (for example P248 stated in, P854 reference URL, and P813 retrieved). The reference's supplied retrieval date differs from the date Engram fetched the statement.
+Store one observation per source revision and normalized statement GUID (uppercase QID, lowercase UUID). Keep subject, predicate, mainsnak kind/datatype/value, rank, permitted qualifier and reference snaks in source order, reference hashes, source revision and its UTC timestamp, actual fetch time in UTC, and contract pin. Preserve Wikibase value details such as time precision, calendar and uncertainty, and quantity unit and bounds. Do not fabricate a source claim for a missing value. Use the existing evidence links and a pinned structured payload with a separate validator for snaks, keys, source revision, rights, omissions and ownership. Engram's native validator covers the typed local rows and endpoint closure.
 
-Allow P580 and P582 for dates, P3831 for roles, and P1545 for track order, subject to Wikidata constraint and module checks. Preserve all permitted ranks, including deprecated, with their references and qualifiers. Retain permitted reference values and record policy exclusions and their counts. If filtering would remove material needed to interpret a statement, retain a permissible summary or withhold the statement from projections. An unreferenced upstream claim stays visibly unreferenced. Use the existing evidence link model for the Wikidata revision observation and for upstream locator records. Keep structured snaks losslessly for admitted fields in a pinned payload attached to the evidence/statement layer. The tabular projection may use typed scalar fields and a serialized JSON string with separate payload validation. The native profile validates rows and endpoint closure. It does not validate Wikibase snaks, revision ordering or ownership.
+Closed qualifier list: P580/P582/P585/P4241 (time and date refinement), P518 (part), P291/P17 (publication scope), P3831/P2868 (credit roles), P1545/P2047 (position and duration), P2241/P7452/P1310 (rank rationale and dispute), P1480 (sourcing circumstances). Closed reference list: P248 (stated in), P854 (source URL), P813 (retrieved), P143 (Wikimedia import). A permissible P248 or P854 locator identifies a source. Treat Wikimedia-only locators or P143 imports without a separate external locator as Wikimedia provenance. P813 alone is source-less, even with a reference hash. Review locator credibility separately. Record excluded fields by count and withhold a projection if filtering would remove material scope.
 
-Default display uses eligible preferred claims when available, otherwise eligible normal claims. Deprecated claims remain auditable under retention policy. Keep overlapping and contradictory claims as separate GUIDs, including two same-rank alternatives. Flag disagreements when values and qualifiers describe the same scope, and allow the reader to see the reason and sources. Rank expresses a source preference. A suppression or correction must be visible in refresh metadata with only permitted content.
+For the same scope, P569 and P570 are single-valued dates, comparing precision intervals, and P577 is single-valued only for a particular edition, market/place and publication event. P1545 is single-valued per track occurrence, preserving the raw string and flagging ambiguous positions. The remaining main predicates, including credits, genres, identifier sets and tracklists, are multi-valued. Compare scopes before reporting disagreements. Different values on a multi-valued predicate can coexist. Flag a positive versus a no-value assertion in the same scope or an explicit dispute. Track identifier collisions separately under §3. Default to eligible preferred claims, else normal. Keep deprecated and competing observations available for audit under retention policy.
 
-| Source observation | Meaning in Engram |
+| Observation | Interpretation |
 | --- | --- |
-| `value` | Structured value. A QID with an unavailable target remains a value with unresolved resolution. |
-| `somevalue` | A value is asserted to exist but is unknown. |
-| `novalue` | The source explicitly asserts no value within the statement's scope. |
-| No claim after complete retrieval | No assertion in that observation. |
-| Omitted by policy, failed retrieval or unavailable source | Coverage exception with an explicit reason. |
+| `value` | Structured value, possibly an unresolved QID. |
+| `somevalue` | A value exists but is unknown. |
+| `novalue` | The source asserts no value in scope. |
+| Absent after complete retrieval | No assertion in that observation. |
+| Exception | Policy omission or incomplete retrieval. Apply §4 before recording detail. |
 
-Source checked 2026-12-27. [Wikibase JSON data model](https://www.mediawiki.org/wiki/Wikibase/DataModel/JSON)
+[Wikibase JSON data model, checked 2026-12-27](https://www.mediawiki.org/wiki/Wikibase/DataModel/JSON)
 
 ## 7. Wikipedia evidence and rights
 
@@ -121,73 +118,65 @@ The trial should publish links and attribution metadata only. Wikidata structure
 
 ## 8. Refresh and removal
 
-1. Record each admitted QID's fetched revision and last complete module snapshot with retrieval window and discovery inputs. Poll RecentChanges with an overlap and a persisted continuation cursor when using that feed. Deduplicate events and include relevant log events as hints. On each explicit refresh, sweep the known IDs and resolve redirects and availability in batches. A single global revision number cannot prove that all updates for a subset were seen.
-2. Fetch changes for known QIDs by comparing the current entity revision and observing a full revision when changed. Diff admitted statement GUIDs and values including qualifiers, references and rank. Also refresh observed redirects, approved class rules and their dependent projections, plus sitelinks and any cited page's availability. Re-evaluate selection periodically for new and newly eligible items. Resume after RecentChanges retention gaps by sweeping the pinned cohort and rerunning bounded discovery.
-3. Stage tombstones for confirmed source removals and membership changes for confirmed departures. A discovery timeout, a truncated selector or a changed ordering of capped results cannot prove a departure. A newly ineligible item loses that module's contribution after a complete check against the pinned selector. Purge suppressed material from visible data, caches and rollback generations according to retention policy. Otherwise retain minimal permitted audit evidence.
-4. Validate and publish a complete generation with its cursor and coverage together. Run a replay, merge, removal and rollback drill. A module uninstall follows the same generation switch and ownership accounting.
+1. Track item revisions, the retrieval window and discovery inputs. Poll RecentChanges with overlap and a persisted cursor. Treat events as hints. On refresh, sweep known IDs and inspect redirects, new revisions and citation availability. Recheck selectors and mappings. If feed history expires, sweep again and rerun bounded discovery.
+2. Diff permitted statements by GUID, value, scope, reference and rank. Confirm removal or departure before withdrawing membership. Timeouts and capped discovery are insufficient. Validate and atomically publish data, cursor and coverage.
+3. For erasure, revoke affected generations and publish a new validated digest with the data removed across modules. Destroy old generations and recoverable copies under Engram’s control, including caches, exports, indexes, rollback and backups. Verify destruction and block restores. The tombstone holds a non-identifying generation reference and erasure status. If even that reference would identify someone, revoke it without storing the reference. The owner must handle previously distributed copies separately.
 
-Sources checked 2026-12-27. [RecentChanges API](https://www.mediawiki.org/wiki/API:RecentChanges) · [Revisions API](https://www.mediawiki.org/wiki/API:Revisions)
+[RecentChanges API](https://www.mediawiki.org/wiki/API:RecentChanges) · [Revisions API](https://www.mediawiki.org/wiki/API:Revisions)
 
 ## 9. Proposed trial
 
-Use four seed strata: albums (direct Q482994), compositions (direct Q105543609), tracks with vocals (direct Q55850593 and a P2550 target), and musical groups (direct Q215380). Query WDQS one stratum at a time. Save the first distinct bounded candidate set, timestamp and queries as immutable selection inputs. From each saved set, deduplicate and traverse in ascending numeric QID order with a 750-seed quota. WDQS's unordered bounded result is not a cross-run ordering guarantee or a representative random sample. Add up to 600 typed context entities from one approved link hop, using the same stored cohort and a stable priority order (recording-to-work, album track, credited group, permitted historical person, genre and instrument). No further crawl. Only explicitly approved historical people can enter the trial. Membership of living or uncertain persons is out of scope. Restrict the trial to structured facts and cited English and French articles. Show language gaps.
+Draw up to 350 seeds per stratum: direct Q482994 albums, Q105543609 compositions, Q55850593 vocal tracks with P2550, and Q215380 groups. Query WDQS one stratum at a time. In the first review the distinct count capped at 1,201 reached the cap in each stratum (direct P31, with the P2550 existence condition for tracks). That measures indexed candidates, before any admission check. For the trial save a distinct frame capped at 1,201 per stratum, with the query and retrieval time. Record a random seed before selection and rank each stratum's candidates by SHA-256 of a canonical encoding of seed, stratum and QID. In fixed stratum order take up to 350 unique candidates each, skipping duplicates from earlier strata. Keep the seed and ordered frame for replay. The draw represents these bounded frames only. Withheld personal identifiers never enter a pinned frame. Failed admission counts against coverage and receives no replacement.
 
-For sizing, on 2026-12-27 the public WDQS returned **1,201** for each of the four strata using the capped distinct counts below. Direct Q7302866 audio track also hit that cap. These are lower bounds for discovery on that index. Overlap and the number meeting revision-level, rights and typing rules are unmeasured. The target is **2,500–3,600 full entities** after filtering. Report actual counts by stratum and record shortfalls. Add the worked example as a separately pinned QA fixture. [WDQS endpoint](https://query.wikidata.org/)
+From admitted seed claims, allow up to 1,400 unique new candidate reads one hop away: 450 work targets (cover every recording seed's first eligible work before extra targets), 300 track targets, 350 credited agents (including composers and groups) and 300 vocabulary/place targets. Within each pool allocate one per relevant seed in sampled order before second targets, deduplicate globally, and keep overflow unresolved. No further crawl. Explicit redirects can be followed for the same identity from a separate allowance. Boundary targets beyond that allowance remain unverified. Verify up to 400 article citations per language in batches of 50, allocating candidates in sampled order and reporting missing sitelinks.
 
-```sparql
-# Rerun separately with Q105543609 or Q215380 for the other direct strata.
-SELECT (COUNT(*) AS ?n) WHERE {
-  { SELECT DISTINCT ?item WHERE { ?item wdt:P31 wd:Q482994 . } LIMIT 1201 }
-}
+| Budget | Arithmetic and stop rule |
+| --- | --- |
+| Requests | 8 WDQS reads + 28 seed batches + 28 context batches (50 IDs each) + 12 redirect batches + 16 Wikipedia batches (8 per language) + 8 audit reads + 20 retries = **120** sequential requests. Deduct every HTTP request, including continuation and retries, from its category. Suspend when its quota or the total is exhausted. |
+| Snapshot | At most 2,800 full entities, 4,000 boundary IDs and 28,000 statement records, at most 100 per entity. Budget 2,800 × 400 B + 4,000 × 120 B + 28,000 × 480 B + 3.5 MB for indexes, citation and ownership overhead = **18.54 MB**. A statement estimate includes retained snaks and references. Cap each generation at 20 MB. Check actual serializations after 100 candidate reads and as data is staged. Reject overflowing subjects whole and report the shortfall. |
+| Peak and time | 2 × 20 MB + 8 MB for streaming buffers, selection and reports = **48 MB** (decimal). Stream and discard raw responses. Allow roughly 10–30 minutes including up to 8 minutes for 120 ordinary calls at 1–4 seconds each, plus validation and slower queries/backoff. Stop after 30 minutes and report incomplete coverage. Allow one to two person-days for review, separate from implementation. |
 
-# Track-with-vocals stratum, with a source relation to the underlying work.
-SELECT (COUNT(*) AS ?n) WHERE {
-  { SELECT DISTINCT ?item WHERE {
-      ?item wdt:P31 wd:Q55850593 ; wdt:P2550 ?work .
-    } LIMIT 1201
-  }
-}
-```
+### Acceptance
 
-Budget about 15–20 MB per generation assuming 3,000 entities, 42,000 retained statements averaging 320 bytes after projection, plus entity rows, boundary IDs, provenance and indexes. Budget under 50 MB peak for active and staging generations, with a 20 MB cap per generation and 8 MB for buffers and reports. Measure actual serialized size from the first 100 candidates and lower the quota before writing an over-budget generation. Stream source responses through bounded buffers and discard unneeded payloads. A 3,600-item accepted cohort takes at least 72 entity calls at 50 per batch. Refusals, discovery, and boundary checks add calls. Budget up to 180 requests for one trial run, including verification and retries, with a 5–20 minute machine-time estimate based on 1–4 seconds per sequential call and allowance for validation and backoff. Suspend and report partial coverage if service throttling persists. Budget one to two person-days to review sampled types, evidence, and the lifecycle drill, separate from implementation. These are planning estimates.
+- Admit at least 2,200 full entities including at least 250 seeds in each stratum, within the limits above. At least 95% of all admitted nodes must have a nonempty English or French source label other than a QID. At least 80% of admitted recording seeds must have an admitted local composition via a projected P2550. Unresolved links count only in the denominator. Report label, evidence and admission counts by stratum and boundary reason.
+- At least 70% of in-scope person credit assertions in the sampled seed data must project to local deceased people, across at least 100 such assertions. Count retained, omitted and unresolved credits by stratum. A small advance check on 2026-12-27 found earlier death dates for one of two human composer credits on *Come Together* and one of one on Beethoven's Ninth using WDQS. Date presence is a preliminary signal. It does not measure the full deceased-person gate. If contemporary credit coverage fails, propose resampling pre-1900 classical compositions with verified deceased composers, linked recordings and their releases. Measure performer coverage separately, since many recordings of historic works credit contemporary artists.
+- Independently audit 100 admitted and 40 refused or boundary cases sampled across eligible strata and context. Allow at most two wrong core types, zero facet conflations in the audit and zero suppressed-person identifiers, dangling projections, duplicate canonical QIDs or missing revision evidence in the generation. Allow zero identifier collisions in projected MusicBrainz links and at most 1% of observed namespace/value pairs quarantined for collisions (require at least one observed pair).
+- At least eight of the ten questions below must return a correct positive example from the sampled graph, checked against a hand-reviewed revision and the actual permitted evidence. Choose the first eligible case in recorded sample order for each question. If the sample contains none, score that question as failed. Record upstream source quality independently of the existence of revision evidence. The ten questions do not use the worked example as a fallback.
 
-### Acceptance and example questions
+1. Who composed a sampled composition?
+2. Which group is credited on a sampled release group?
+3. Which local work does a sampled recording capture?
+4. Which recording appears at an explicitly stated position in a sampled tracklist?
+5. Which local genres describe a sampled group?
+6. Which composition appears in more than one admitted recording?
+7. Which MusicBrainz recording and work links belong to the two endpoints of a sampled recording-of relation?
+8. Which sampled release group has a publication date, and what precision and scope does it have?
+9. Which French or English Wikipedia revision can be cited for a sampled item?
+10. Which source locator and rank support a sampled composer credit with an upstream source?
 
-- A complete run admits at least 2,500 full entities within the requested limits. For each stratum report candidate, accepted, conflicted, refused and boundary counts, English/French label coverage, source reference coverage, and usable relation coverage. Target at least 95% of admitted entities with a usable label in one trial language and at least 80% of admitted recording seeds with a validated local work or explicitly unresolved work link.
-- Review 100 admitted entities drawn across the four strata and context types, and 40 rejected or boundary cases. Allow at most two wrong core types per 100 reviewed and zero work/recording/release conflations in the review. Require zero duplicate canonical QIDs, dangling projected endpoints or missing provenance on projected facts. Track unresolved MusicBrainz collisions without merging.
-- Check all ten questions below against hand-labeled cases. Require correct answers for every applicable fixture case and an explicit missing, conflicted or out-of-scope result for each negative control. On the broader trial, require at least eight of the ten question types to return a sourced positive example. Test add, refresh, redirect, deletion, suppression, rollback, and removal with a second module sharing a QID. The second module must still resolve the entity and its own evidence after music is removed.
-
-1. Who is credited as composer of Beethoven's Symphony No. 9?
-2. Which group is credited as performer on Abbey Road?
-3. Which item is the composition behind the Abbey Road recording of Come Together?
-4. Which local recording is in position one on Abbey Road, and where is that position stated?
-5. Which genres are attached to The Beatles, and which genre targets are outside this module?
-6. Can a band's record survive when a second module still references it after the music module is removed?
-7. What MusicBrainz links distinguish the recording, its composition, and the album's release group?
-8. Is a specific edition of Abbey Road established by the release-group identifier?
-9. Which English Wikipedia revision can be cited for Abbey Road, and how would readers reach its attribution?
-10. What ranks, qualifiers and references support a disputed credit, and how does a removed claim differ from an assertion of no value?
+Separate pass/fail exercises: inject cases for unknown, explicit no value, absent, withheld and unavailable results and check each returns its distinct status. Add a second module with its own membership in a shared item. Refresh through a merge and a split, remove the music module, and verify the other module can still resolve its node and evidence. Replay a legitimate rollback, then erase an affected generation and verify its old pin cannot be read or restored.
 
 ## 10. Risks and owner decisions
 
-- **Vandalism and recency.** Ranks and citations can be changed by source editors. Compare revisions, review unexpected type or identifier changes, and quarantine large contraction or suspicious edits. Keep a working previous generation subject to suppression rules.
-- **Coverage and bias.** English and French labels, Wikidata's music editor coverage, and available identifier links skew the trial. Publish the observed denominators and audit cases across the strata. Avoid making absence or country/language coverage claims from the trial.
-- **Living people and takedowns.** Use a reviewed historical-person allowlist. Exclude identifying or sensitive details and biography text from the trial, and filter reference URLs and descriptions for personal data. Omit unapproved person targets from public payloads when even an ID would disclose excluded information. Keep a route to delete cached and retired data as needed. [Wikipedia biographies of living persons policy, checked 2026-12-27](https://en.wikipedia.org/wiki/Wikipedia:Biographies_of_living_persons)
-- **Owner approval.** Confirm the trial cohort and disk ceiling, English/French priority, links-only article policy, historical-person rule, and who owns type and takedown reviews. Decide whether to include specific release editions in the first trial or keep their links at the boundary. Recommended first pass is links only, a historical allowlist, and release-group coverage with specific releases held at the boundary until separately sampled. Set expected refresh cadence after measuring the run and before approving publication. Build only after validation of this design.
+Wikidata is collaboratively edited. Coverage, languages and sources vary. Review suspicious changes and make missing credits and source-less claims visible as counts or qualified evidence as applicable. Use revision comparison and publish sampled denominators.
+
+Before any collection beyond this design, have the owner check applicable French and EU requirements, including controller responsibilities, purpose and lawful basis for processing during screening, minimization, retention and backup destruction, notice and handling of rights requests, and rules for deceased persons, third-party disclosures and previously distributed copies. Confirm who handles correction and erasure requests and whether wider publication is appropriate. These are points for legal review. [GDPR, recital 27 and articles 5, 6, 14 and 17](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng)
+
+Approve the cohort, French and English links-only scope, retention interval and review responsibility before implementation. Keep specific releases at the trial boundary and measure credit coverage before deciding whether to expand.
 
 ## Worked example
 
-This excerpt uses the packaged reference edition's `profile.yaml` and `reference.json` conventions. It has ten real QIDs. Jazz, piano, and the composer role are vocabulary entries, independent of any music claim in this excerpt. The YAML is the subset needed to illustrate the fixture. The statements and citation following the rows are evidence excerpts. Other statements from those revisions are outside the fixture and omission implies no assertion about them. The YAML and graph projection of the rows were checked with Engram’s native validators. Production ingestion and evidence serialization remain design work.
+This ten-item excerpt shows the packaged profile and reference-row format, with a design-only evidence companion. Jazz, piano and composer are explicitly admitted vocabulary. Unlisted claims are outside the excerpt. The separate composer probe in §9 illustrates the omitted-credit count without exposing the omitted person. The links-only citation policy uses the reference-standard profile’s `require_source_file: false` and verified web revision records.
 
 ```yaml
 id: encyclopedic-music-example
 version: "0.1.0"
 default_language: en
-citation_policy: {minimum_granularity: file, require_source_file: true}
+citation_policy: {minimum_granularity: file, require_source_file: false}
 data_model:
   format: engram.data-model/0.1.0
   enums:
-    workFacet: {kind: enum, values: [composition, recording, album]}
+    workFacet: {kind: enum, values: [composition, recording, album, release]}
     conceptFacet: {kind: enum, values: [genre, instrument, role]}
 node_types:
   Person:
@@ -195,18 +184,21 @@ node_types:
     attributes: &entityFields
       - {name: id, type: {kind: string, minLength: 1}, nullable: false}
       - {name: label, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: labelFr, type: {kind: string, minLength: 1}, nullable: true}
   Organisation: {key: *idKey, attributes: *entityFields}
   Work:
     key: *idKey
     attributes:
       - {name: id, type: {kind: string, minLength: 1}, nullable: false}
       - {name: label, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: labelFr, type: {kind: string, minLength: 1}, nullable: true}
       - {name: facet, type: {enumRef: workFacet}, nullable: false}
   Concept:
     key: *idKey
     attributes:
       - {name: id, type: {kind: string, minLength: 1}, nullable: false}
       - {name: label, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: labelFr, type: {kind: string, minLength: 1}, nullable: true}
       - {name: facet, type: {enumRef: conceptFacet}, nullable: false}
 relation_types:
   composedBy:
@@ -228,7 +220,17 @@ relation_types:
     attributes: *pairFields
     endpoints: *ends
   recordingOf: {source: Work, target: Work, cardinality: *any, key: *pair, attributes: *pairFields, endpoints: *ends}
-  includesTrack: {source: Work, target: Work, cardinality: *any, key: *pair, attributes: *pairFields, endpoints: *ends}
+  includesTrack:
+    source: Work
+    target: Work
+    cardinality: *any
+    key: [src, statementGuid]
+    attributes:
+      - {name: src, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: dst, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: statementGuid, type: {kind: string, minLength: 1}, nullable: false}
+      - {name: position, type: {kind: string, minLength: 1}, nullable: true}
+    endpoints: *ends
   groupGenre: {source: Organisation, target: Concept, cardinality: *any, key: *pair, attributes: *pairFields, endpoints: *ends}
 ```
 
@@ -237,22 +239,22 @@ relation_types:
   "profile": "encyclopedic-music-example@0.1.0",
   "nodes": {
     "Person": [
-      {"id": "wd:Q255", "label": "Ludwig van Beethoven"}
+      {"id": "wd:Q255", "label": "Ludwig van Beethoven", "labelFr": "Ludwig van Beethoven"}
     ],
     "Organisation": [
-      {"id": "wd:Q1299", "label": "The Beatles"}
+      {"id": "wd:Q1299", "label": "The Beatles", "labelFr": "The Beatles"}
     ],
     "Work": [
-      {"id": "wd:Q11989", "label": "Symphony No. 9", "facet": "composition"},
-      {"id": "wd:Q210482", "label": "Come Together", "facet": "composition"},
-      {"id": "wd:Q60711674", "label": "Come Together", "facet": "recording"},
-      {"id": "wd:Q173643", "label": "Abbey Road", "facet": "album"}
+      {"id": "wd:Q11989", "label": "Symphony No. 9", "labelFr": "Symphonie nº 9 de Beethoven", "facet": "composition"},
+      {"id": "wd:Q210482", "label": "Come Together", "labelFr": "Come Together", "facet": "composition"},
+      {"id": "wd:Q60711674", "label": "Come Together", "labelFr": "Come Together", "facet": "recording"},
+      {"id": "wd:Q173643", "label": "Abbey Road", "labelFr": "Abbey Road", "facet": "album"}
     ],
     "Concept": [
-      {"id": "wd:Q11399", "label": "rock music", "facet": "genre"},
-      {"id": "wd:Q8341", "label": "jazz", "facet": "genre"},
-      {"id": "wd:Q5994", "label": "piano", "facet": "instrument"},
-      {"id": "wd:Q36834", "label": "composer", "facet": "role"}
+      {"id": "wd:Q11399", "label": "rock music", "labelFr": "rock", "facet": "genre"},
+      {"id": "wd:Q8341", "label": "jazz", "labelFr": "jazz", "facet": "genre"},
+      {"id": "wd:Q5994", "label": "piano", "labelFr": "piano", "facet": "instrument"},
+      {"id": "wd:Q36834", "label": "composer", "labelFr": "compositeur ou compositrice", "facet": "role"}
     ]
   },
   "relations": {
@@ -262,32 +264,83 @@ relation_types:
       {"src": "wd:Q60711674", "dst": "wd:Q1299"}
     ],
     "recordingOf": [{"src": "wd:Q60711674", "dst": "wd:Q210482"}],
-    "includesTrack": [{"src": "wd:Q173643", "dst": "wd:Q60711674"}],
+    "includesTrack": [{"src": "wd:Q173643", "dst": "wd:Q60711674", "statementGuid": "Q173643$3272666d-4d9e-2471-d5b3-87f13c5f63e1", "position": "01"}],
     "groupGenre": [{"src": "wd:Q1299", "dst": "wd:Q11399"}]
   }
 }
 ```
 
-The following claims were read on 2026-12-27. All have value snaks. The evidence excerpts display selected fields and reference hashes. In production the permitted structured fields and exact retrieval timestamps travel with the snapshot.
+The evidence companion below uses normalized GUIDs (the QID in the first column plus `$` plus the UUID). All displayed statements have normal rank and value snaks. Revision rows use the observed UTC retrieval time 2026-12-27T21:24:01Z. Pin the module definition with this companion. The table abbreviates repeated source snaks, and `—` indicates an empty reference or qualifier field where shown.
 
-| Subject revision | Predicate, value and rank | Source GUID and reference/qualifier excerpt |
+| Subject / revision / revision timestamp UTC | Predicate and value | GUID suffix | Qualifiers and references |
+| --- | --- | --- | --- |
+| Q255 / 2588326335 / 2026-12-26T09:28:47Z | P31 Q5 | 7fe9251f-dd43-4914-bda0-bc9723d9c2a1 | A |
+| same | P570 1827-03-26 (day, proleptic Gregorian) | b7d2893f-4b6e-09b9-4349-ee4cc896f4e6 | P4241 Q55811932; B (documented death in BLKÖ) |
+| Q1299 / 2588364806 / 2026-12-26T10:24:22Z | P31 Q215380 | 73e7e9b6-4b2e-2c6f-dba1-87fc7dc92775 | — |
+| same | P136 Q11399 | 01125537-7cad-4f88-b0ac-09a85291c9ca | — |
+| Q11989 / 2583023300 / 2026-12-15T13:49:51Z | P31 Q105543609 | b12ca321-4f9c-acb2-0bac-e9bc92c926bf | — |
+| same | P86 Q255 | a1ecf797-66a9-4d6d-bf7c-b2b301b259b0 | C |
+| Q210482 / 2567844682 / 2026-11-11T06:00:23Z | P31 Q105543609 | 37584634-f98e-4a7b-805f-be1df6d513e4 | — |
+| same | P435 bcd490e5-dac7-3b8a-b423-ae17e1209f3d | 5da401d5-1af2-4567-bf5d-3fd3a89d333d | D |
+| same | P436 35b30301-472c-4bc5-8d7a-4a707e33337d (withheld: composition facet) | a700d75b-c8c9-456d-bd6b-1e3e27c27de0 | E |
+| Q60711674 / 2296335285 / 2025-01-09T00:24:24Z | P31 Q55850593 | 3f726c55-48ab-b1cf-bb87-748b7284e7c2 | D |
+| same | P2550 Q210482 | 2648b6ab-43f9-6134-bb9e-8a9a41c6de5b | D |
+| same | P175 Q1299 | d2492211-4e12-d748-45cb-c15844ee775e | D |
+| same | P4404 485bbe7f-d0f7-4ffe-8adb-0f1093dd2dbf | 6e619050-4a10-ca97-7a5d-09f51abb86ec | D |
+| Q173643 / 2588780447 / 2026-12-26T20:52:33Z | P31 Q482994 | 0fa18783-0f4d-4457-806b-6fc5aa47c2d5 | — |
+| same | P175 Q1299 | e63bd54e-8b02-4472-8565-3ab99bd448c4 | — |
+| same | P658 Q60711674 | 3272666d-4d9e-2471-d5b3-87f13c5f63e1 | P1545 string `01`, P2047 +259 seconds (Q11574); D |
+| same | P436 9162580e-5df4-32de-80cc-f45a8d8a9b1d | 8b9cffbf-46f8-ac7a-656e-3caf9425ac48 | F |
+| Q11399 / 2570019139 / 2026-11-15T22:13:38Z | P31 Q188451 | 0f4ba9e7-7cb9-40bb-9a2b-526a0c6b8b6e | G |
+| Q8341 / 2581721010 / 2026-12-12T20:13:08Z | P31 Q188451 | 58186141-4d6e-61d0-92e7-6562cff3cc83 | H, I, J |
+| same | P31 Q627436 | adfb309b-46c6-09d4-9ce0-99f5d992d451 | — |
+| Q5994 / 2589139587 / 2026-12-27T07:04:03Z | P31 Q110295396 | 2c9c004b-468a-49e9-00a1-c12de8dc1e69 | — |
+| Q36834 / 2589483791 / 2026-12-27T16:10:02Z | P31 Q66715801 | 447c5c8c-4bab-53e6-aadb-96de6dccf0c6 | — (explicit role allowlist) |
+| same | P31 Q12737077 | ea9c8ded-45c5-2726-e511-6d2be3f4a355 | — |
+
+| Reference | Upstream hash | Retained fields |
 | --- | --- | --- |
-| Q11989, [2583023300](https://www.wikidata.org/wiki/Special:PermanentLink/2583023300) | P86 → Q255, normal | `q11989$A1ECF797-66A9-4D6D-BF7C-B2B301B259B0`. Reference `b1b93d4c954a56b923dedf78203cfcdb58870671` names Archivio Storico Ricordi with retrieval date 2021-10-20. |
-| Q173643, [2588780447](https://www.wikidata.org/wiki/Special:PermanentLink/2588780447) | P175 → Q1299, normal | `q173643$E63BD54E-8B02-4472-8565-3AB99BD448C4`. No upstream reference on this statement. |
-| Same album revision | P658 → Q60711674, normal | `Q173643$3272666d-4d9e-2471-d5b3-87f13c5f63e1`. P1545 string `01`. Reference `9406c2d20a4c7469ffc5242d1a3d96f88e0a6a5c` contains P813 2019-01-20. A duration qualifier is present upstream and is outside the trial allowlist. |
-| Q60711674, [2296335285](https://www.wikidata.org/wiki/Special:PermanentLink/2296335285) | P2550 → Q210482, normal | `Q60711674$2648b6ab-43f9-6134-bb9e-8a9a41c6de5b`. Same retrieval-date reference. |
-| Same recording revision | P175 → Q1299, normal | `Q60711674$d2492211-4e12-d748-45cb-c15844ee775e`. Same retrieval-date reference. |
-| Q1299, [2588364806](https://www.wikidata.org/wiki/Special:PermanentLink/2588364806) | P136 → Q11399, normal | `q1299$01125537-7CAD-4F88-B0AC-09A85291C9CA`. No upstream reference on this statement. Other genre statements remain outside the fixture. |
+| A | 1a46dcebc198f8a150971bb76339cb082b4b40d0 | P248 Q30538077, P813 2019-02-17 |
+| B | ad46ab2b312f621ded1b88c80a5e8153fea40ffc | P248 Q88592110 |
+| C | b1b93d4c954a56b923dedf78203cfcdb58870671 | P248 Q3621644, P813 2021-10-20 |
+| D | 9406c2d20a4c7469ffc5242d1a3d96f88e0a6a5c | P813 2019-01-20 only (source-less) |
+| E | 8594fc3f25c28330f3d7c097adafdb076f1efef6 | P248 Q14005, P813 2023-07-05 |
+| F | 76b6e2d9a046a58f83cf07e5cf0d4c0707434506 | P248 Q14005, P813 2023-11-17 |
+| G | c4c7443db8da55d8422dd9104e38a06472141d24 | P248 Q1145963, P854 https://rateyourmusic.com/genre/Rock/ |
+| H | 2cbc2cdf5915a6cf45b64cdd1fbd97495ae2496c | P248 Q1145963 |
+| I | d00ad3854827b4d170c7a66f286fdc19748e4e53 | P854 https://musicbrainz.org/genres#content |
+| J | ea4cdd91512968f029177c7f99650ecb54723871 | P248 Q7635093 |
 
-Typed external identifier examples read from the source revisions: [Abbey Road release group](https://musicbrainz.org/release-group/9162580e-5df4-32de-80cc-f45a8d8a9b1d) (P436), [Come Together composition](https://musicbrainz.org/work/bcd490e5-dac7-3b8a-b423-ae17e1209f3d) (P435, Wikidata [revision 2567844682](https://www.wikidata.org/wiki/Special:PermanentLink/2567844682)), and [Come Together recording](https://musicbrainz.org/recording/485bbe7f-d0f7-4ffe-8adb-0f1093dd2dbf) (P4404). These links reflect observed Wikidata statements. The target pages' cataloguing has not been independently audited.
+The recording and release-group identifier links are observations from Wikidata. Their catalogue entries have not been independently audited. Article citations for Q173643 use this companion format:
 
-The article citation for the album is English Wikipedia, page 926304, title *Abbey Road*, revision 1393156407 dated 2026-12-24T17:28:22Z, checked 2026-12-27. Cite Wikipedia contributors under CC BY-SA 4.0 for eligible text, with the revision link and its history. This fixture contains no article text. [Permanent link](https://en.wikipedia.org/wiki/Special:PermanentLink/1393156407) · [Contributors and history](https://en.wikipedia.org/w/index.php?title=Abbey_Road&action=history) · [Revision metadata](https://en.wikipedia.org/w/api.php?action=query&titles=Abbey%20Road&prop=revisions&rvprop=ids%7Ctimestamp&rvlimit=1&format=json)
+```yaml
+- wiki: enwiki
+  language: en
+  pageId: 926304
+  revisionId: 1393156407
+  titleAtRevision: Abbey Road
+  permalink: https://en.wikipedia.org/wiki/Special:PermanentLink/1393156407
+  revisionTimestamp: "2026-12-24T17:28:22Z"
+  retrievedAt: "2026-12-27T21:24:13Z"
+  licence: CC BY-SA 4.0
+  attributionUrl: https://en.wikipedia.org/w/index.php?title=Abbey_Road&action=history
+- wiki: frwiki
+  language: fr
+  pageId: 466773
+  revisionId: 242741065
+  titleAtRevision: Abbey Road (album)
+  permalink: https://fr.wikipedia.org/wiki/Special:PermanentLink/242741065
+  revisionTimestamp: "2026-12-27T17:06:23Z"
+  retrievedAt: "2026-12-27T21:24:13Z"
+  licence: CC BY-SA 4.0
+  attributionUrl: https://fr.wikipedia.org/w/index.php?title=Abbey_Road_(album)&action=history
+```
 
 ## Verification notes
 
 ### Wikidata identifiers and constraints
 
-Checked English labels, entity kinds, available instance/subclass claims and property constraint statements on 2026-12-27 using Wikidata's Action API. Class entities are items. Their P31/P279 statements describe classification and do not impose application cardinality. The allowlists above are Engram decisions. For properties the checks below list the constraints most relevant to the design, omitting incidental exceptions and display guidance. Property constraints may include restriction scopes, severities and exceptions. Their latest values must be captured again with source revisions when a real profile is pinned. [Wikidata property constraints](https://www.wikidata.org/wiki/Help:Property_constraints_portal) · [Class and property lookup API](https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities)
+Checked English labels, entity kinds, available instance/subclass claims and property constraint statements on 2026-12-27 using Wikidata's Action API. Class entities are items. Their P31/P279 statements describe classification and do not impose application cardinality. The allowlists above are Engram decisions. For properties the checks below list the constraints most relevant to the design, omitting incidental exceptions and display guidance. Property constraints may include restriction scopes, severities and exceptions. Property constraints describe source usage. Recheck them when pinning the build. The second review confirmed the concrete place classes, planned event Q1656682, performance Q35140, instrument kind Q110295396 and the three specific release classes in §§2 and 5. [Wikidata property constraints](https://www.wikidata.org/wiki/Help:Property_constraints_portal) · [Class and property lookup API](https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities)
 
 | Wikidata property | Datatype and constraints observed relevant to the design |
 | --- | --- |
@@ -303,6 +356,9 @@ Checked English labels, entity kinds, available instance/subclass claims and pro
 | [P1303 instrument](https://www.wikidata.org/wiki/Property:P1303) | Item value. Value types include musical instrument and type of musical instrument. Subject types include human and several performing-entity classes. |
 | [P106 occupation](https://www.wikidata.org/wiki/Property:P106) | Item value. Subject and value type constraints and allowed qualifiers. A role on a credit remains scoped separately. |
 | [P577 publication date](https://www.wikidata.org/wiki/Property:P577) | Time. Subject type, allowed qualifiers, range and scope constraints. |
+| P569 date of birth, P570 date of death | Time. Subject type, item-requires-statement, time range and scope constraints. Use only for deceased-status checks and admissible evidence. |
+| P585, P4241, P2047 | Point in time, refine date and duration. Time, item and quantity respectively. P585 has single-value and scope constraints, P4241 is a date refinement, and P2047 constrains units. |
+| P518, P291, P17, P2868, P2241, P7452, P1310, P1480, P143 | Item values. Scope constraints apply, with value-type constraints on publication place/country, rank rationale and Wikimedia project where declared. |
 | [P580 start time](https://www.wikidata.org/wiki/Property:P580), [P582 end time](https://www.wikidata.org/wiki/Property:P582) | Time. Scope and single-best-value constraints, with range and related time constraints on end time. Preserve alternate scoped dates. |
 | [P3831 object of statement has role](https://www.wikidata.org/wiki/Property:P3831), [P1545 series ordinal](https://www.wikidata.org/wiki/Property:P1545) | Item and string respectively. Role is scoped to qualifiers and references. Ordinal is scoped to qualifiers, with a regular single-value constraint. |
 | [P248 stated in](https://www.wikidata.org/wiki/Property:P248), [P854 reference URL](https://www.wikidata.org/wiki/Property:P854), [P813 retrieved](https://www.wikidata.org/wiki/Property:P813) | Item, URL and time. P248 has value-type and reference scope constraints. P854 has URL format and reference scope constraints. P813 has range and reference/qualifier scope constraints. |
@@ -320,4 +376,4 @@ Sources and repository metadata checked 2026-12-27. A repository push is an acti
 | KGTK | Graph toolkit with import and filtering over tabular edge files. | Unarchived, pushed 2026-07-17, and documented filter support was available. No current execution test was performed. Dump conversion and edge/qualifier joining are beyond the trial budget. [Upstream](https://github.com/usc-isi-i2/kgtk) · [Filter documentation](https://kgtk.readthedocs.io/en/latest/transform/filter/) |
 | WDF (Wikibase Dump Filter, formerly wikidata-filter) | Filters a Wikibase entity JSON stream and produces newline-delimited JSON. | Upstream archived, last push shown 2026-05-09. Useful as a reference for an offline filtering design. No maintained successor or present dump compatibility verified here. [Upstream](https://github.com/maxlath/wikibase-dump-filter) |
 
-The published tool comparison documents all four approaches on dump-scale input. This trial uses the bounded query and entity APIs, avoiding a full-dump dependency. DBpedia's December 2026 catalogue release lists 50 catalogued knowledge graphs and explicitly describes catalogue metadata. It supplies no new size estimate for the DBpedia extraction itself. [Wikidata subsetting comparison](https://doi.org/10.3233/SW-233491) · [DBpedia December 2026 catalogue release](https://www.dbpedia.org/blog/knowledge-graph-catalog-december-2026-release/)
+The bounded trial uses APIs. DBpedia’s December 2026 catalogue reports 50 catalogue entries. Latest Core size is still unverified. [Wikidata subsetting comparison](https://doi.org/10.3233/SW-233491) · [DBpedia December 2026 catalogue release](https://www.dbpedia.org/blog/knowledge-graph-catalog-december-2026-release/)
