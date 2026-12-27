@@ -8,7 +8,7 @@ import {
   generatedReplacement, generatedSkills, gitAttribute, gitDriverCommand, gitDriverHeader, gitDriverLabel,
   hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyMarkdownHeading, legacyOutputName, markdownSection,
   newName, oldGitAttribute, oldName,
-  openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, statePathKeys, stateReference,
+  openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, slashPath, statePathKeys, stateReference,
 } from "./legacy-state-names.js";
 
 export type ContentKind = "state" | "yaml" | "ignore" | "assistant" | "markdown" |
@@ -29,6 +29,7 @@ export function migrateJson(
   text: string, kind: "state" | "client-json", location: string, report: (message: string) => void,
   integrationPath?: string, movePlugin = false,
 ): string {
+  integrationPath = integrationPath && slashPath(integrationPath);
   if (!text.toLowerCase().includes(oldName)) return text;
   try {
     JSON.parse(text);
@@ -114,10 +115,13 @@ export function migrateJson(
     }
     const plugins = document.get("plugin", true);
     if (isSeq(plugins)) {
+      // Update only the exact installer registration. Equivalent spellings
+      // can still conflict with the replacement.
       const entries = plugins.items.filter((node) => isScalar(node) && node.value === openCodePlugin);
       if (entries.length) {
         if (integrationPath === openCodeConfig && movePlugin && entries.length === 1) {
-          if (plugins.items.some((node) => isScalar(node) && node.value === openCodePluginTarget)) collision(location);
+          if (plugins.items.some((node) => isScalar(node) && typeof node.value === "string" &&
+              slashPath(node.value) === openCodePluginTarget)) collision(location);
           edit(entries[0], openCodePluginTarget);
         } else {
           report(`${location}: review OpenCode plugin registration`);
@@ -199,8 +203,9 @@ export function migrateText(text: string, kind: ContentKind, location: string, r
     case "ignore":
       return text.replace(/^(?![ \t]*#)(!?\/?)([^\r\n]+)/gm, (_, prefix, pattern) => prefix + stateReference(pattern));
     case "assistant": {
-      const expected = integrationPath && Object.entries(generatedAssistantFiles).find(([path]) => path === integrationPath)?.[1];
-      if ((expected && templateDigest(text) === expected) || (integrationPath?.endsWith("/SKILL.md") && generatedSkill(text))) {
+      const path = integrationPath && slashPath(integrationPath);
+      const expected = path && Object.entries(generatedAssistantFiles).find(([name]) => name === path)?.[1];
+      if ((expected && templateDigest(text) === expected) || (path?.endsWith("/SKILL.md") && generatedSkill(text))) {
         return generatedReplacement(text);
       }
       report(`${location}: review custom or unverified assistant file`);

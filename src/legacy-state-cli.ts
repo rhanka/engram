@@ -7,7 +7,7 @@ export function registerLegacyStateCommand(program: Command): void {
     .description("Plan or apply an Engram state and integration migration")
     .option("--root <path>", "Workspace root", ".")
     .option("--dry-run", "Print the migration plan without writing files")
-    .option("--apply", "Apply the verified migration and retain a dated backup (Linux with Perl)")
+    .option("--apply", "Apply the verified migration and retain a dated backup")
     .option("--user", "Include Engram state and integrations in the user home directory")
     .option("--json", "Print JSON output")
     .action(async (opts) => {
