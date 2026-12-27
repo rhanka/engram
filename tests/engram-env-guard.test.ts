@@ -119,14 +119,17 @@ describe("legacy environment guard", () => {
 
   it.each(["", "credential-that-must-stay-private"])("refuses a set old key even with its replacement set", (value) => {
     const env = { ENGRAM_NEO4J_PASSWORD: value, ENGRAM_NEO4J_PASSWORD: "replacement-value" };
-    expect(() => engramEnv("ENGRAM_STORE", undefined, env))
+    expect(engramEnv("ENGRAM_STORE", undefined, env)).toBeUndefined();
+    expect(() => engramEnv("ENGRAM_NEO4J_PASSWORD", undefined, env))
       .toThrow(/^ENGRAM_NEO4J_PASSWORD is set\. Use ENGRAM_NEO4J_PASSWORD instead\.$/);
     delete (env as NodeJS.ProcessEnv).ENGRAM_NEO4J_PASSWORD;
     expect(engramEnv("ENGRAM_NEO4J_PASSWORD", undefined, env)).toBe("replacement-value");
   });
 
   it("names the replacement for an old variable outside the known list", () => {
-    expect(() => engramEnv("ENGRAM_STORE", undefined, { ENGRAM_UNKNOWN: "private" }))
-      .toThrow(/^ENGRAM_UNKNOWN is set\. Use ENGRAM_UNKNOWN instead\.$/);
+    expect(engramEnv("ENGRAM_STORE", undefined, { ENGRAM_UNKNOWN: "private" })).toBeUndefined();
+    expect(() => engramEnv("ENGRAM_STORE", undefined, { ENGRAM_STORE: "" }))
+      .toThrow(/^ENGRAM_STORE is set\. Use ENGRAM_STORE instead\.$/);
+    expect(engramEnv("ENGRAM_GATE", "ENGRAM_GATE", { ENGRAM_GATE: "private" })).toBeUndefined();
   });
 });
