@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { build } from "esbuild";
 import { afterEach, beforeAll, expect, it } from "vitest";
+import type { MemoryErrorV1 } from "../../engram-memory/contracts/index.js";
 import { canonicalBytes } from "../../src/ontology-guardian/canonical-core.js";
 import type { FrameJournalIdentity } from "../../src/corpus/frame-events.js";
 import { digestFor } from "../../src/corpus/identity.js";
@@ -64,15 +65,33 @@ beforeAll(async () => {
         };
         const store = createSqliteSessionFrontJournalV1(path);
         let transactions = 0;
+        let publicationError;
         const journalWithCrash = {
           async transact(scope, apply) {
             const number = ++transactions;
-            const result = await store.transact(scope, async (tx) => {
-              const result = await apply(crash === "legacy-store" ? { ...tx, frames: undefined } : tx);
-              if (number === 1 && crash === "before-intent") kill();
-              if (number > 1 && crash === "before-publication" && result.value?.status === "committed") kill();
-              return result;
-            });
+            let holdingReadLock = false;
+            let result;
+            try {
+              result = await store.transact(scope, async (tx) => {
+                const result = await apply(crash === "legacy-store" ? { ...tx, frames: undefined } : tx);
+                if (number === 1 && crash === "before-intent") kill();
+                if (number > 1 && result.value?.status === "committed") {
+                  if (crash === "before-publication") kill();
+                  if (crash === "busy-at-publication") {
+                    db.exec("BEGIN");
+                    // A read transaction in rollback mode holds a SHARED lock through COMMIT.
+                    inspect();
+                    holdingReadLock = true;
+                  }
+                }
+                return result;
+              });
+            } catch (error) {
+              if (holdingReadLock) publicationError = error.code;
+              throw error;
+            } finally {
+              if (crash === "busy-at-publication" && db.inTransaction) db.exec("ROLLBACK");
+            }
             if (number > 1 && crash === "after-publication" && result.value?.status === "committed") kill();
             return result;
           },
@@ -118,10 +137,12 @@ beforeAll(async () => {
             }
           },
         };
-        let outcome;
-        try {
+        async function runRecovery() {
           const result = await recoverFrame(validate, envelope, binding, events, journalWithCrash, tool);
-          if (!result.ok) throw new Error(JSON.stringify(result.error));
+          if (crash === "busy-at-publication" && publicationError !== "SQLITE_BUSY") {
+            throw new Error("Expected SQLITE_BUSY at completion COMMIT, got " + publicationError);
+          }
+          if (!result.ok) return { error: result.error };
           const receipt = Buffer.from(result.value.receiptBytes);
           const published = validate("frame", "receipt", JSON.parse(receipt.toString("utf8")));
           if (crash === "advance-head") {
@@ -134,7 +155,11 @@ beforeAll(async () => {
             }, binding, events, store);
             if (!advanced.ok || advanced.value.status !== "committed") throw new Error("Head did not advance");
           }
-          outcome = { status: result.value.status, receipt: receipt.toString("base64url"), nextStep: result.value.nextStep };
+          return { status: result.value.status, receipt: receipt.toString("base64url"), nextStep: result.value.nextStep };
+        }
+        let outcome;
+        try {
+          outcome = await runRecovery();
         } catch (error) {
           outcome = { error: error.message };
         }
@@ -182,11 +207,13 @@ interface RunOptions {
   observe?: boolean;
 }
 
+type RunReply = { status: string; receipt: string; nextStep?: string | null } | { error: string | MemoryErrorV1 };
+
 async function run(path: string, crash?: string, options: RunOptions = {}) {
   const child = spawn(process.execPath, ["--input-type=module", "-", JSON.stringify({
     path, crash, fixtures, frame, options,
   })], { stdio: ["pipe", "ignore", "pipe", "ipc"], timeout: 10_000 });
-  const replies: unknown[] = [];
+  const replies: RunReply[] = [];
   let stderr = "";
   child.stderr!.setEncoding("utf8").on("data", (data) => { stderr += data; });
   child.on("message", (reply) => replies.push(reply));
@@ -194,6 +221,15 @@ async function run(path: string, crash?: string, options: RunOptions = {}) {
   const exit = await once(child, "close");
   expect(stderr).toBe("");
   return { exit, replies };
+}
+
+async function retryRecovery(path: string, attempt: Awaited<ReturnType<typeof run>>) {
+  const [reply] = attempt.replies;
+  if (attempt.exit[0] === 0 && attempt.replies.length === 1 && reply && "error" in reply &&
+      typeof reply.error !== "string" && reply.error.code === "STORE_UNAVAILABLE" && reply.error.retryable) {
+    return run(path);
+  }
+  return attempt;
 }
 
 function expectWireConflict(result: Awaited<ReturnType<typeof run>>) {
@@ -338,12 +374,37 @@ it("isolates tool operation IDs and refuses a changed intent under an existing t
 it("converges on one completion and one effect for concurrent processes", async () => {
   const path = journalPath();
   expect(await run(path, "before-intent")).toEqual({ exit: [null, "SIGKILL"], replies: [] });
-  const [left, right] = await Promise.all([run(path), run(path)]);
+  const [first, second] = await Promise.all([run(path), run(path)]);
+  // Both contenders have closed their SQLite connections before any exact retry.
+  const left = await retryRecovery(path, first);
+  const right = await retryRecovery(path, second);
   expect(left).toEqual(right);
   const durable = contents(path);
   expect(left.replies).toEqual([{ status: "committed", receipt: durable.receipts[1], nextStep: "step-2" }]);
   expect(durable.receipts).toHaveLength(2);
   expect(durable.effects).toHaveLength(1);
+});
+
+it("returns a retryable busy completion and preserves the durable intent and effect", async () => {
+  const path = journalPath();
+  const blocked = await run(path, "busy-at-publication");
+  expect(blocked.exit).toEqual([0, null]);
+  expect(blocked.replies).toEqual([{ error: {
+    operation: "capture", code: "STORE_UNAVAILABLE",
+    message: "Session storage could not complete the transaction.", retryable: true,
+  } }]);
+  const pending = contents(path);
+  expect(pending.receipts).toHaveLength(1);
+  const intent = JSON.parse(Buffer.from(pending.receipts[0]!, "base64url").toString("utf8"));
+  expect(intent.body).toMatchObject({ operationId: frame.messages.genesis.envelope.body.operationId, toolReceiptDigest: null });
+  expect(pending.effects).toMatchObject([{ attempts: 1 }]);
+
+  const resumed = await retryRecovery(path, blocked);
+  const durable = contents(path);
+  expect(resumed.replies).toEqual([{ status: "committed", receipt: durable.receipts[1], nextStep: "step-2" }]);
+  expect(durable.receipts).toHaveLength(2);
+  expect(durable.receipts[0]).toBe(pending.receipts[0]);
+  expect(durable.effects).toEqual(pending.effects);
 });
 
 it.each(["always-absent", "malformed-tool"])("refuses to publish without an applied receipt (%s)", async (crash) => {
@@ -364,8 +425,7 @@ it("returns a canonical completion conflict if another frame advances the head",
 it("propagates the missing journal capability without accessing the tool", async () => {
   const path = journalPath();
   const result = await run(path, "legacy-store");
-  const [{ error }] = result.replies as [{ error: string }];
-  expect(JSON.parse(error)).toMatchObject({ code: "CAPABILITY_UNAVAILABLE" });
+  expect(result.replies).toMatchObject([{ error: { code: "CAPABILITY_UNAVAILABLE" } }]);
   expect(contents(path)).toEqual({ receipts: [], effects: [] });
 });
 
