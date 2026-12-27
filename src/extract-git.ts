@@ -22,7 +22,8 @@ import type {
   OntologyProfile,
 } from "./types.js";
 
-export const GIT_EXTRACT_ADAPTER_VERSION = "engram-git/1";
+// This identifier is persisted in Git provenance and included in its input digest.
+export const GIT_EXTRACT_ADAPTER_VERSION = "graphify-git/1";
 
 const DEFAULT_ACTIVE_WITHIN_DAYS = 30;
 
