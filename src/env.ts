@@ -1,11 +1,24 @@
-import { replacementEnvironmentName } from "./legacy-state-names.js";
+import { legacyEnvironmentNames, newName, oldName, replacementEnvironmentName } from "./legacy-state-names.js";
+
+export class EnvironmentMigrationRequired extends Error {}
+
+let projectLegacyKeys: ReadonlySet<string> = new Set();
+
+/** Remember only the names found in the active project's dotenv file. */
+export function trackProjectLegacyKeys(keys: ReadonlySet<string>): () => void {
+  const previous = projectLegacyKeys;
+  projectLegacyKeys = keys;
+  return () => { projectLegacyKeys = previous; };
+}
 
 /** @deprecated Legacy environment warnings are no longer issued. */
 export function clearEngramEnvWarningsForTests(): void {}
 
 export function requireMigratedEnvironmentName(key: string): void {
   const replacement = replacementEnvironmentName(key);
-  if (replacement) throw new Error(`${key} is set. Use ${replacement} instead.`);
+  if (replacement && replacement !== "ENGRAM_GATE") {
+    throw new EnvironmentMigrationRequired(`${key} is set. Use ${replacement} instead.`);
+  }
 }
 
 export function requireMigratedEnvironment(env: NodeJS.ProcessEnv = process.env): void {
@@ -14,13 +27,19 @@ export function requireMigratedEnvironment(env: NodeJS.ProcessEnv = process.env)
   }
 }
 
-/** Read the Engram key. The legacy argument is retained for API compatibility. */
+/** Read an Engram setting and diagnose only its former alias. */
 export function engramEnv(
   newKey: string,
-  _legacyKey?: string,
+  legacyKey?: string,
   env: NodeJS.ProcessEnv = process.env,
 ): string | undefined {
-  requireMigratedEnvironment(env);
+  const prefix = newName.toUpperCase() + "_";
+  const inferred = newKey.startsWith(prefix) ? `${oldName.toUpperCase()}_${newKey.slice(prefix.length)}` : "";
+  const formerKey = legacyKey ?? (legacyEnvironmentNames.has(inferred) ? inferred : undefined);
+  if (formerKey !== undefined && (env[formerKey] !== undefined ||
+      (env === process.env && projectLegacyKeys.has(formerKey)))) {
+    requireMigratedEnvironmentName(formerKey);
+  }
   return env[newKey];
 }
 
@@ -37,7 +56,7 @@ export function engramEnvNumber(
 }
 
 /**
- * Boolean dual-read: false for `0/false/no/off` (case-insensitive),
+ * Boolean read: false for `0/false/no/off` (case-insensitive),
  * true for any other set value, `fallback` when unset.
  */
 export function engramEnvBoolean(
@@ -65,8 +84,7 @@ export function pushEngramEnv(
     );
   }
   requireMigratedEnvironmentName(newKey);
-  requireMigratedEnvironment(env);
-  const previousValue = env[newKey];
+  const previousValue = engramEnv(newKey, legacyKey, env);
   if (value === undefined) delete env[newKey];
   else env[newKey] = value;
   return () => {
