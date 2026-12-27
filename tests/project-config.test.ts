@@ -216,6 +216,15 @@ describe("project config loader", () => {
     expect(existsSync(join(loaded.outputs.state_dir, "profile", "profile-state.json"))).toBe(true);
   });
 
+  it("diagnoses an explicit current config path whose file is still legacy", () => {
+    const root = makeTempDir();
+    const legacy = join(root, ".engram", "config.yaml");
+    write(legacy, "version: 1\nprofile: { path: profile.json }\ninputs: { corpus: [raw] }\n");
+    mkdirSync(join(root, ".engram"));
+    expect(() => loadProjectConfig(join(root, ".engram", "config.yaml")))
+      .toThrow(/config\.yaml.*engram migrate-state/);
+  });
+
   it("validates required config fields", () => {
     const raw = parseProjectConfig("version: 1\ninputs:\n  corpus: []\n", "engram.yaml");
     const errors = validateProjectConfig(raw);

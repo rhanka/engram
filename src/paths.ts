@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { currentStateName, legacyOutputName, legacyStateName, legacyWorkingPrefix, workingTarget } from "./legacy-state-names.js";
-import { migrationRequired, requireMigratedState, requireMigratedStateEntry, requireMigratedStatePath } from "./legacy-state-guard.js";
+import { requireMigratedState, requireMigratedStateEntry, requireMigratedStatePath, requireMigratedWorkingFile } from "./legacy-state-guard.js";
 
 export const DEFAULT_ENGRAM_STATE_DIR = currentStateName;
 /** @deprecated Historical state name, retained for API compatibility. */
@@ -237,15 +237,7 @@ export function legacyWorkingFilePath(path: string): string {
 }
 
 export function resolveWorkingFileInput(path: string): string {
-  requireMigratedStatePath(path);
-  if (!existsSync(path)) {
-    const legacy = legacyWorkingFilePath(path);
-    if (legacy !== path && existsSync(legacy)) {
-      const dir = dirname(resolve(path));
-      const root = basename(dir) === currentStateName ? dirname(dir) : dir;
-      throw migrationRequired(legacy, false, root);
-    }
-  }
+  requireMigratedWorkingFile(path, legacyWorkingFilePath(path));
   return path;
 }
 
