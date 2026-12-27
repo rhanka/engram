@@ -8,6 +8,7 @@ import { sealRelease, type SealedRelease } from "./manifest.js";
 import { projectMembership } from "./membership-rows.js";
 import { capturePilotAst, type PilotParser } from "./pilot-ast.js";
 import type { Language } from "./pilot-plan.js";
+import { signaturePredicates } from "./pilot-signatures.js";
 import { sealReceipt } from "./receipt-rules.js";
 import { BUILD_DOMAIN, buildBody, CHECK_KEYS, coverageDigestOf, tableCountsOf, VERIFY_DOMAIN, verifyBody } from "./receipts.js";
 import { writeCorpusShards, type CorpusTables } from "./shards.js";
@@ -45,8 +46,9 @@ export async function writePilotRelease(args: ReleaseArgs): Promise<{ manifest: 
   }, fragments, { entities: fragments.flatMap((fragment) => fragment.payload.nodes.map((node) => ({
     scope_ref: scopeRef, entity_id: node.id, display_name: node.label,
   }))) }).all();
+  const single_valued = [...signaturePredicates];
   const assertions = projectAssertionRows(fragments.flatMap((f) => f.payload.extensions!.pilot_calls as SupportInput[]), {
-    scope_ref: scopeRef, single_valued: [],
+    scope_ref: scopeRef, single_valued,
     sources: sources.map((source, index) => ({ ...source, raw_sha256: inputs[index]!.raw_sha256, source_version: versions[index]!.source_version })),
     fragments,
   });
@@ -62,7 +64,7 @@ export async function writePilotRelease(args: ReleaseArgs): Promise<{ manifest: 
   mkdirSync(dir, { recursive: true });
   const authority = "engram.producer", grouping = "graphlm-l11-family-v1";
   const manifest = sealRelease({ profile, tables, parent: null, producer: PRODUCER, release_label: `${group.split}/${group.family_id}`,
-    cursor_by_authority: [{ authority, cursor: "1" }], ontology: { single_valued: [] },
+    cursor_by_authority: [{ authority, cursor: "1" }], ontology: { single_valued },
     source_plan: { ...group, scope_ref: scopeRef, purpose_ref: purpose, grouping, inputs: manifestInputs },
     source_versions: sortedRows(versions, (version) => version.source_ref).map((version) => ({ ...version })),
     producer_versions: { producer: PRODUCER, derivation: DERIVATION, writer: "engram-corpus-writer-v1", arrow: "21.2.0" },
