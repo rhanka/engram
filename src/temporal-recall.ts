@@ -365,11 +365,9 @@ export async function recallAsOf(
     }
   }
 
-  const graphPath = options.graph
-    ? resolve(options.graph)
-    : projectConfig
-      ? join(projectConfig.outputs.state_dir, "graph.json")
-      : resolveGraphInputPath();
+  const graphPath = resolveGraphInputPath(
+    options.graph ?? (projectConfig && join(projectConfig.outputs.state_dir, "graph.json")),
+  );
   if (!existsSync(graphPath) && !deps.readGraph) {
     throw new Error(`graph file not found: ${graphPath}`);
   }
