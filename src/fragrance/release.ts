@@ -6,7 +6,7 @@ import { readFragranceArtefacts, readFragranceFile } from "./artefacts.js";
 import { verifyFragranceContext } from "./context.js";
 import { checkFragranceManifest, parseFragranceManifest, type FragranceReleaseManifest } from "./manifest.js";
 import { loadFragranceProfile } from "./profile.js";
-import { checkFragranceSemantics } from "./semantics.js";
+import { readFragranceSemantics } from "./semantics.js";
 
 export const FRAGRANCE_PROFILE_ID = "fragrance";
 export const FRAGRANCE_DOMAIN_VERSION = "0.1.0";
@@ -116,10 +116,10 @@ export function resolveFragranceRelease(
   if (!artefacts.get("bundle.json")!.equals(generated)) {
     return refuse("digest_mismatch", "bundle.json does not match the generated bundle");
   }
-  const semantics = checkFragranceSemantics(artefacts.get("semantics.json")!, bundle.profile);
-  if (semantics !== null) return refuse("invalid_profile", `semantics.json: ${semantics}`);
+  const semantics = readFragranceSemantics(artefacts.get("semantics.json")!, bundle.profile, parsed.version);
+  if (!semantics.ok) return refuse("invalid_profile", `semantics.json: ${semantics.detail}`);
   const contextBinding = manifest.artefacts.find(({ path }) => path === "context.jsonld")!;
-  const verified = verifyFragranceContext(bundle.profile, artefacts.get("context.jsonld")!, contextBinding.sha256);
+  const verified = verifyFragranceContext(bundle.profile, artefacts.get("context.jsonld")!, contextBinding.sha256, semantics.termIds);
   if (!verified.ok) {
     return verified.code === "digest_mismatch"
       ? refuse("digest_mismatch", `context.jsonld: ${verified.detail}`)
