@@ -1,5 +1,32 @@
 [
   {
+    "file": "src/legacy-state-transaction.ts",
+    "line": 200,
+    "owner": "writeDurable",
+    "kind": "raw-graph-writer",
+    "fingerprint": "532e0c7fa83a51489d835423ca009b6bb7593c8ebf3ff3111c71d20daf5cccd0",
+    "reason": "Writes prepared bytes verbatim. The migration transaction moves paths and checks graph link path renames for collisions without merging graphs.",
+    "count": 1
+  },
+  {
+    "file": "src/legacy-state-transaction.ts",
+    "line": 295,
+    "owner": "readPending",
+    "kind": "raw-edge-rewrite",
+    "fingerprint": "6a7190c8bde7087e60d27dc6612aa6709ccb226ef49320bf9a2e2d667978e072",
+    "reason": "Normalizes the source operation path in the migration journal for transaction recovery.",
+    "count": 1
+  },
+  {
+    "file": "src/legacy-state-transaction.ts",
+    "line": 296,
+    "owner": "readPending",
+    "kind": "raw-edge-rewrite",
+    "fingerprint": "6936f9e5a9405eae43082e1bd1c25f73e8dc27c989bc2b03ba2fddd20d8b1f79",
+    "reason": "Normalizes the destination operation path in the migration journal for transaction recovery.",
+    "count": 1
+  },
+  {
     "file": "src/analyze.ts",
     "line": 242,
     "owner": "crossFileSurprises",

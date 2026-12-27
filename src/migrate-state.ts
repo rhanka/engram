@@ -247,3 +247,5 @@ export function migrationResultToText(result: GraphifyOutMigrationResult): strin
 
   return lines.join("\n");
 }
+
+export { migrateLegacyState, legacyMigrationToText } from "./legacy-state-converter.js";

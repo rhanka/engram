@@ -47,6 +47,7 @@ import {
 import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromData } from "./graph.js";
 import { registerFragranceAdmissionCommands } from "./fragrance/proposal-admission-cli.js";
 import { registerPlanCommands } from "./plan-graph/cli.js";
+import { registerLegacyStateCommand } from "./legacy-state-cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
 import { safeGitRevParse } from "./git.js";
@@ -2743,22 +2744,7 @@ export async function main(): Promise<void> {
       });
   }
 
-  program
-    .command("migrate-state")
-    .description("Migrate legacy graphify-out state into .engram")
-    .option("--root <path>", "Workspace root", ".")
-    .option("--dry-run", "Print the migration plan without writing files")
-    .option("--force", "Overwrite existing files under .engram")
-    .option("--json", "Print JSON output")
-    .action(async (opts) => {
-      const { migrateGraphifyOut, migrationResultToText } = await import("./migrate-state.js");
-      const result = migrateGraphifyOut({ root: opts.root, dryRun: opts.dryRun, force: opts.force });
-      if (opts.json) {
-        console.log(JSON.stringify(result, null, 2));
-      } else {
-        console.log(migrationResultToText(result));
-      }
-    });
+  registerLegacyStateCommand(program);
 
   // engram.archi-mermaid/1 gate: strict by default.
   const archiExit = (err: { exitCode: number }) => { process.exit(err.exitCode === 0 ? 0 : 2); };
