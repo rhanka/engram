@@ -123,8 +123,8 @@ function loadConfig(configPath: string | undefined): NormalizedProjectConfig | u
 }
 
 /**
- * Effective backend id: explicit `--store` > ENGRAM_STORE env (legacy
- * ENGRAM_STORE) > storage.mirrors[0].backend. Returns undefined when
+ * Effective backend id: explicit `--store` > ENGRAM_STORE env >
+ * storage.mirrors[0].backend. Returns undefined when
  * nothing is configured so the caller can emit a single actionable error.
  */
 export function resolveStoreBackendId(
@@ -147,9 +147,7 @@ function resolveStoreGraphPath(
   opts: StorePushCliOptions,
   projectConfig: NormalizedProjectConfig | undefined,
 ): string {
-  if (opts.graph) return resolve(opts.graph);
-  if (projectConfig) return join(projectConfig.outputs.state_dir, "graph.json");
-  return resolveGraphInputPath();
+  return resolveGraphInputPath(opts.graph ?? (projectConfig && join(projectConfig.outputs.state_dir, "graph.json")));
 }
 
 async function openStore(
