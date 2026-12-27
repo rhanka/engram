@@ -6,7 +6,7 @@ import { requireHostDriver } from "./host-driver.js";
 /**
  * Postgres GraphStore adapter (SPEC_STORAGE_BACKENDS.md, "Future Backends").
  *
- * Live-push mirror of a Graphify graph into native PostgreSQL via batched
+ * Live-push mirror of a Engram graph into native PostgreSQL via batched
  * `INSERT ... ON CONFLICT DO UPDATE` upserts (the merge primitive). The driver
  * (`pg`) is NEVER imported statically: it is always supplied through
  * host injection through `deps.driverModule`, so

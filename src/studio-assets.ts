@@ -1,7 +1,7 @@
 /**
  * Static-asset + data plumbing for the client Svelte studio SPA.
  *
- * The SPA (built under `studio/` with Vite) is served BY `graphify ontology
+ * The SPA (built under `studio/` with Vite) is served BY `engram ontology
  * studio` from a static route. This module:
  *   - resolves the built SPA directory at runtime (published vs source tree),
  *   - serves its static files (index.html / JS / CSS) with correct mime types,

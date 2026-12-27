@@ -367,7 +367,7 @@ export interface AggregateCitationsOptions {
    * with its prior FULL set (NOT the already-trimmed K-set in graph.json) before
    * the count + top-K are computed.
    *
-   * This is the F1 (finalize-update) fix: the live `/graphify update` flow loads
+   * This is the F1 (finalize-update) fix: the live `/engram update` flow loads
    * a graph whose inline `citations` are already K-trimmed; a re-extracted hub's
    * fresh chunk carries only a handful of citations and `mergeNode` is
    * last-write-wins, so without this the exhaustive tail in citations.json would

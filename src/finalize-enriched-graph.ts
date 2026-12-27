@@ -3,8 +3,8 @@
  *
  * Steps 9–11 of the pipeline — community labels, node descriptions, citation
  * projection — are enrichment stages that MUST run in EVERY graph-finalization
- * path (`graphify <path>` first run, `graphify extract`, `graphify update`,
- * profile post-semantic finalization), not only `graphify update`.
+ * path (`engram <path>` first run, `engram extract`, `engram update`,
+ * profile post-semantic finalization), not only `engram update`.
  *
  * This module is the single chokepoint those paths converge on. It runs, in
  * fixed order:

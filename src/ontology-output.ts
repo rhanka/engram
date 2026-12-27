@@ -39,7 +39,7 @@ export interface CompileOntologyOutputsOptions {
    * When provided, ontology entity wiki pages render the validated
    * `generated` description for the canonical entity id. Stale or
    * `insufficient_evidence` sidecars are silently skipped, matching the
-   * behaviour of `graphify export wiki --descriptions`. Look-up keys on
+   * behaviour of `engram export wiki --descriptions`. Look-up keys on
    * the canonical `node.id` (not the source graph node ids).
    */
   descriptions?: WikiDescriptionSidecarIndex;
@@ -353,7 +353,7 @@ function compileOccurrences(
   config: OntologyOutputConfig,
   outputDir: string,
 ): { occurrences: TypedEntityOccurrenceV1[]; validationIssues: LinkValidationIssue[] } {
-  // A standalone `graphify link` run owns the canonical mention list. A later
+  // A standalone `engram link` run owns the canonical mention list. A later
   // ontology compile without an explicit occurrences input must not replace
   // that fresh list with L1's historical empty stub.
   if (occurrences === undefined) {

@@ -2,7 +2,7 @@
  * Track G Lot 1 / G1 — optional @sentropic/design-system token adapter.
  *
  * Tries to import the DS tokens via a fully dynamic import so the
- * Graphify package never declares @sentropic/design-system as a hard
+ * Engram package never declares @sentropic/design-system as a hard
  * dependency. Returns null when the DS is not installed (current state)
  * or when its export shape does not match our narrow WorkspaceTokens
  * contract. The shell logic then falls back to tokens-fallback.ts.

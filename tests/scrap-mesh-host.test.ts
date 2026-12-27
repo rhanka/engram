@@ -445,9 +445,9 @@ describe("scrap mesh host", () => {
     expect(rows[0].tokens).toEqual({ input: 1, output: 2 });
   });
 
-  it("delegates mesh creation to llm-mesh-core createGraphifyMeshCore through the lazy loader", async () => {
+  it("delegates mesh creation to llm-mesh-core createMeshCore through the lazy loader", async () => {
     const { createScrapMeshClient } = await import("../src/scrap/mesh-host.js");
-    const { createGraphifyMeshCore } = await import("../src/llm-mesh-core.js");
+    const { createMeshCore } = await import("../src/llm-mesh-core.js");
     const [realMesh, realFacade, realNode] = await Promise.all([
       import("@sentropic/llm-mesh"),
       import("@sentropic/llm-mesh/facade"),
@@ -455,8 +455,8 @@ describe("scrap mesh host", () => {
     ]);
     let createGraphifyMeshSpy!: ReturnType<typeof vi.fn>;
     let meshTextJsonClientSpy!: ReturnType<typeof vi.fn>;
-    const createMeshCoreSpy = vi.fn((primitives: Parameters<typeof createGraphifyMeshCore>[0]) => {
-      const core = createGraphifyMeshCore(primitives);
+    const createMeshCoreSpy = vi.fn((primitives: Parameters<typeof createMeshCore>[0]) => {
+      const core = createMeshCore(primitives);
       createGraphifyMeshSpy = vi.fn(core.createGraphifyMesh);
       meshTextJsonClientSpy = vi.fn(core.meshTextJsonClient);
       return {
@@ -486,7 +486,7 @@ describe("scrap mesh host", () => {
       },
     );
 
-    // Kills a mutant where mesh-host bypasses createGraphifyMeshCore or fails to forward the four runtime primitives from the lazy mesh module.
+    // Kills a mutant where mesh-host bypasses createMeshCore or fails to forward the four runtime primitives from the lazy mesh module.
     expect(createMeshCoreSpy).toHaveBeenCalledTimes(1);
     expect(createMeshCoreSpy.mock.calls[0]?.[0]).toEqual({
       createDefaultProviderAdapters: realMesh.createDefaultProviderAdapters,
@@ -514,15 +514,15 @@ describe("scrap mesh host", () => {
 
   it("propagates core failure attempts to extract metrics through the shared llm-mesh-errors module without globalThis", async () => {
     const { createScrapMeshClient } = await import("../src/scrap/mesh-host.js");
-    const { createGraphifyMeshCore } = await import("../src/llm-mesh-core.js");
+    const { createMeshCore } = await import("../src/llm-mesh-core.js");
     const [realMesh, realFacade, realNode] = await Promise.all([
       import("@sentropic/llm-mesh"),
       import("@sentropic/llm-mesh/facade"),
       import("@sentropic/llm-mesh/node"),
     ]);
     let createGraphifyMeshSpy!: ReturnType<typeof vi.fn>;
-    const createMeshCoreSpy = vi.fn((primitives: Parameters<typeof createGraphifyMeshCore>[0]) => {
-      const core = createGraphifyMeshCore(primitives);
+    const createMeshCoreSpy = vi.fn((primitives: Parameters<typeof createMeshCore>[0]) => {
+      const core = createMeshCore(primitives);
       createGraphifyMeshSpy = vi.fn(core.createGraphifyMesh);
       return {
         ...core,

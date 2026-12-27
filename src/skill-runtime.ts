@@ -465,7 +465,7 @@ function analyzeGraph(
  * citations, but never ran salient community labels or node descriptions — so a
  * no-key runtime/assistant build emitted neither `label-instructions/` nor
  * `description-instructions/`. They now converge on the same finalizer
- * `graphify extract` uses (cli.ts), giving every finalization path the same
+ * `engram extract` uses (cli.ts), giving every finalization path the same
  * enrichment contract.
  *
  * The finalizer mutates `analyzed.labels` in place with the salient/ingested

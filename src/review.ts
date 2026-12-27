@@ -507,7 +507,7 @@ export interface ComputeAffectedFilesOptions {
 /**
  * Return the sorted list of files affected by a diff, computed by BFS over
  * the import graph (with barrel re-export expansion). Used by
- * `graphify review-delta --affected`.
+ * `engram review-delta --affected`.
  */
 export function computeAffectedFiles(
   G: Graph,

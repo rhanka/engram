@@ -3,7 +3,7 @@
  * Pre-compile the design-system `--st-*` token CSS at BUILD time and emit it as
  * a static TS module (`src/workspace/tokens-st-css.generated.ts`).
  *
- * Why: `@sentropic/design-system-themes` is ESM-only (no CJS export). graphify
+ * Why: `@sentropic/design-system-themes` is ESM-only (no CJS export). Engram
  * ships a CJS bundle too, so importing it at runtime breaks `require()`
  * (ERR_PACKAGE_PATH_NOT_EXPORTED). The token CSS is deterministic, so we compile
  * it once here (ESM, build-time only) and bundle the resulting string. The

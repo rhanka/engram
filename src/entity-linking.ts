@@ -1,4 +1,4 @@
-/** Deterministic, $0 typed entity-linking pass behind `graphify link`. */
+/** Deterministic, $0 typed entity-linking pass behind `engram link`. */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -439,7 +439,7 @@ function buildSpanProposalPrompt(request: LlmProposeRequest): string {
 /**
  * Adapt the shared `TextJsonGenerationClient` (llm-execution.ts) — the same
  * profile-LLM execution seam — into a span proposer. The model is constrained
- * to PROPOSE spans; graphify still relocates + resolves them. No network is
+ * to PROPOSE spans; Engram still relocates + resolves them. No network is
  * initiated here beyond the injected client's own call, so a fake client makes
  * this fully testable offline.
  */

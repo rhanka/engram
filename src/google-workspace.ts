@@ -5,7 +5,7 @@
  * shortcut files (.gdoc/.gsheet/.gslides). Those files are pointers, not the
  * document content. When `GRAPHIFY_GOOGLE_WORKSPACE=1` is set this module
  * exports them to Markdown sidecars via the Drive v3 REST API so the rest of
- * the Graphify pipeline can extract their actual contents.
+ * the Engram pipeline can extract their actual contents.
  *
  * Uses the Drive REST API directly via `fetch`, with no external runtime dependency.
  *

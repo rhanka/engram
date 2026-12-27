@@ -13,7 +13,7 @@ function asNumberPage(page: number | string | undefined): number | undefined {
 }
 
 /**
- * Project Graphify's OntologyCitation contract to the cited-source reference
+ * Project Engram's OntologyCitation contract to the cited-source reference
  * shape consumed by Radar/immo and shared source viewers.
  *
  * Pure/additive: it does not mutate citations and it preserves page+excerpt

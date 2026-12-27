@@ -33,7 +33,7 @@
  */
 
 // The published `@sentropic/graph` (>= 0.2.0) exports the layout cores again, so
-// graphify imports them DIRECTLY from the package instead of from a vendored
+// Engram imports them DIRECTLY from the package instead of from a vendored
 // copy. (graphify previously vendored byte-identical copies in
 // `src/typed-layer-layout.ts` because the published `@sentropic/graph@^0.1.0`
 // did not export `computeTypedLayerPositions` / `computeTimeOrientedPositions`,

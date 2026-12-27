@@ -1,11 +1,11 @@
 /**
- * `graphify answer` / the answer-pack assembler (Piece 4, LazyGraphRAG — C8-C10).
+ * `engram answer` / the answer-pack assembler (Piece 4, LazyGraphRAG — C8-C10).
  *
  * This is the LazyGraphRAG embodiment: NO LLM at index time (index cost = the
  * BM25 index), and at query time the one shared retrieval core runs
  * `seed → expand → ground → assemble`, then hands the frozen
  * `engram_answer_pack_v1` to the HOST assistant for the relevance-test +
- * synthesis it does for free (no key for graphify).
+ * synthesis it does for free (no key for Engram).
  *
  * It runs the C5a pipeline EXACTLY:
  *   1. Seed signals   → BM25 over the index for the question + each host

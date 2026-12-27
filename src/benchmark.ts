@@ -1,5 +1,5 @@
 /**
- * Token-reduction benchmark - measures how much context graphify saves vs naive full-corpus approach.
+ * Token-reduction benchmark - measures how much context Engram saves vs naive full-corpus approach.
  */
 import { readFileSync, existsSync } from "node:fs";
 import Graph from "graphology";

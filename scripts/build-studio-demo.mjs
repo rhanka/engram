@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Build a STANDALONE static export of the Svelte studio SPA, pre-loaded with a
- * graphify state dir, so it can be served by GitHub Pages (or opened off the
- * filesystem) WITHOUT the `graphify ontology studio` server.
+ * Engram state dir, so it can be served by GitHub Pages (or opened off the
+ * filesystem) WITHOUT the `engram ontology studio` server.
  *
  * THE BUNDLE IS PRODUCED BY THE REAL EXPORTER. `buildStaticStudio`
- * (src/studio-export.ts) — the engine behind `graphify studio export` — writes
+ * (src/studio-export.ts) — the engine behind `engram studio export` — writes
  * every artifact; this script only supplies the two demo-specific INPUTS it
  * cannot derive (completed registry seeds and their display labels) and applies
  * the two demo-specific GATES it must not own (bundle coherence, publication QA).

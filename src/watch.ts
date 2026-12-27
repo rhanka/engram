@@ -969,7 +969,7 @@ export async function watch(
     if (rebuilding) return; // already running; wait for the next tick
 
     if (!acquireRebuildLock(watchPath)) {
-      // Another graphify watch process holds the lock; check again next tick.
+      // Another engram watch process holds the lock; check again next tick.
       return;
     }
 

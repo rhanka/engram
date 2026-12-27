@@ -5,7 +5,7 @@
  * `buildStaticStudio` emits a bundle in which the cited documents sit at
  * `sources/<project-relative path>` next to a `sources/provenance.json` chain,
  * and the SPA's cited-source adapter (studio/src/lib/citedSources.js) fetches
- * exactly those two things. `graphify ontology studio` served the same SPA from
+ * exactly those two things. `engram ontology studio` served the same SPA from
  * the same mount but had no such route, so every one of those fetches 404'd:
  * the provenance chain worked in an exported bundle and nowhere else, which is
  * the reverse of what a reader expects — the LIVE studio is the one running next

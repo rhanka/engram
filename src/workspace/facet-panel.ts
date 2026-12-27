@@ -9,7 +9,7 @@
  *
  * Hard constraint: no corpus-specific key is hardcoded here. The
  * DENYLIST below blocks the few process-std-am-specific names that must never
- * leak into Graphify core, but it is the user's responsibility to keep
+ * leak into Engram core, but it is the user's responsibility to keep
  * their own profile YAML clean.
  */
 
@@ -59,7 +59,7 @@ const DEFAULT_MIN_COVERAGE = 1;
 /**
  * Fields we never propose. `id`, `label`, free-form prose, and a handful
  * of process-std-am-specific identifiers that must never leak from a profile
- * into Graphify core.
+ * into Engram core.
  */
 const DENYLIST = new Set([
   "id",

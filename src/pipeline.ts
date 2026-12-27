@@ -2,7 +2,7 @@
  * Standalone project build pipeline.
  *
  * This is the CLI-safe AST-first entrypoint that turns a folder into the
- * core graphify outputs without depending on assistant slash commands.
+ * core Engram outputs without depending on assistant slash commands.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";

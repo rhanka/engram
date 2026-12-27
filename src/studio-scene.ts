@@ -213,7 +213,7 @@ export interface StudioScene {
 // Helpers — 1:1 port of studio/src/lib/graphAdapter.js.
 // ---------------------------------------------------------------------------
 
-/** Graphify persists `links`; some adapters/tests pass `edges`. Accept both. */
+/** Engram persists `links`; some adapters/tests pass `edges`. Accept both. */
 function graphEdges(graph: StudioSceneGraphLike | null | undefined): StudioSceneGraphEdge[] {
   if (!graph) return [];
   return graph.edges ?? graph.links ?? [];
@@ -263,7 +263,7 @@ const NODE_PROFILE_FIELDS = [
   "evidence_refs",
   "canonical_id",
   // workspace-bundle-contract-v1 (D2): lossless registry passthrough. The
-  // scene node keeps its native graphify id (`registry_<reg>_<slug>`), and
+  // scene node keeps its native Engram id (`registry_<reg>_<slug>`), and
   // ADDITIONALLY carries `registry_record_id` = the id_column value VERBATIM
   // (e.g. "AM0104.01", "DE.AI.01", "org:CODE", dashed UUIDs — no `.`/`-`→`_`
   // transformation), so consumers (process-std-am viewer, scene-hierarchies sidecar)
@@ -374,7 +374,7 @@ const TYPE_SHAPE: Record<string, string> = {
 
 /**
  * Shape-per-type fallback ring for types NOT in the curated {@link TYPE_SHAPE}
- * map. A non-profile graph (graphify's own corpus, the aero contribution pack,
+ * map. A non-profile graph (Engram's own corpus, the aero contribution pack,
  * any `file_type`-typed graph) carries types like `code` / `concept` / `Commit`
  * the narrative TYPE_SHAPE map never anticipated — they previously ALL fell back
  * to the constant `dot`, so the canvas showed one glyph for every type and the

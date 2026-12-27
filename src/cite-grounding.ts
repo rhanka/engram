@@ -476,7 +476,7 @@ export interface CiteGraphResult {
 }
 
 /**
- * Ground citations across the whole graph (the `graphify cite` heuristic core).
+ * Ground citations across the whole graph (the `engram cite` heuristic core).
  *
  * For each eligible node: resolve + parse its `source_file`, ground type-aware
  * verbatim citations, and UNION them with any existing `node.citations`

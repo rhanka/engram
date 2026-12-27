@@ -1936,7 +1936,7 @@ export function createMemoryPortV2(dependencies: MemoryEngineDependenciesV2): Gu
     },
     admin: async (request): Promise<Result<AdminEpochReceiptV1>> => {
       const provider = dependencies.admin_provider;
-      // §5.5(a): absent provider refuses before any other check — graphify never ships a default administrator (§5.10).
+      // §5.5(a): absent provider refuses before any other check — Engram never ships a default administrator (§5.10).
       if (provider === undefined) return unavailable("admin", "no admin_provider is injected");
       const checked = validateAdminOperationRequest(request);
       if (!checked.ok) return operationFailure("admin", checked);

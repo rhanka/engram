@@ -1,7 +1,7 @@
 /**
  * workspace-bundle-contract-v1 (WP4 / F3) — workspace-manifest builder.
  *
- * The process-std-am peer consumes a *bundle* of graphify outputs (the scene plus its
+ * The process-std-am peer consumes a *bundle* of Engram outputs (the scene plus its
  * ontology / hierarchy sidecars). Until now each artifact was emitted
  * independently and there was no single descriptor letting the consumer
  * discover and validate the bundle as a whole. This module produces that
@@ -42,7 +42,7 @@ export const WORKSPACE_MANIFEST_SCHEMA_VERSION = 1 as const;
  * stabilized 2026-06-12 (h2a negotiation `workspace-bundle-contract-v1`,
  * artifactHash sha256:5b08e19d…; the `graphify_principal:"pending"` field inside
  * the proposed contract body is a frozen propose-time snapshot, superseded by
- * graphify's own signature at journal seq2). Stamping the
+ * Engram's own signature at journal seq2). Stamping the
  * contract id lets the consumer assert WHICH bundle shape it is reading — the
  * artifact set + the join semantics defined by the contract (join on
  * `registry_record_id`; the scene-hierarchies sidecar is authoritative for
