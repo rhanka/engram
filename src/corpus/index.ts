@@ -37,3 +37,4 @@ export async function verifySplit(plan: VerifySplitInput | string, release?: str
 }
 export { encodeSessionHandoff } from "./session-handoff.js";
 export type { SessionHandoffCapture } from "./session-handoff.js";
+export { encodeDreamHandoff } from "./dream-handoff.js";
