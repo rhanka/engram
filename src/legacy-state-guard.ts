@@ -1,6 +1,6 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { currentStateName, legacyIgnoreName, legacyRootConfigNames, legacyStateName, stateNames, workingName, workingTarget } from "./legacy-state-names.js";
+import { currentStateName, legacyIgnoreName, legacyRootConfigNames, legacyStateName, pendingMigrationName, stateNames, workingName, workingTarget } from "./legacy-state-names.js";
 
 export function migrationRequired(path: string, user = false): Error {
   const command = user ? "engram migrate-state --user" : "engram migrate-state";
@@ -40,8 +40,8 @@ export function requireMigratedStateEntry(root: string, entry: string, user = fa
   if (legacy) throw migrationRequired(legacy, user);
 }
 
-function checkWorkingFiles(dir: string, user: boolean): void {
-  if (!existsSync(dir)) return;
+export function requireMigratedWorkingFiles(dir: string, user = false): void {
+  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return;
   for (const name of readdirSync(dir).sort()) {
     if (workingName.test(name) && !existsSync(join(dir, name.replace(workingName, workingTarget)))) {
       throw migrationRequired(join(dir, name), user);
@@ -50,16 +50,19 @@ function checkWorkingFiles(dir: string, user: boolean): void {
 }
 
 function checkState(root: string, user = false): void {
+  const pending = join(root, pendingMigrationName);
+  if (existsSync(pending)) throw migrationRequired(pending, user);
   const current = join(root, currentStateName);
   if (!existsSync(current)) {
     const legacy = stateNames.find((name) => existsSync(join(root, name)));
     if (legacy) throw migrationRequired(join(root, legacy), user);
   }
+  requireMigratedStateEntry(root, "graph.json", user);
   requireMigratedStateEntry(root, "providers.json", user);
   requireMigratedConfig(root, user);
   requireMigratedIgnore(root, user);
-  checkWorkingFiles(root, user);
-  checkWorkingFiles(current, user);
+  requireMigratedWorkingFiles(root, user);
+  requireMigratedWorkingFiles(current, user);
 }
 
 export function requireMigratedState(root: string, home?: string): void {

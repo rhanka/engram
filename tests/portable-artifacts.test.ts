@@ -1,3 +1,4 @@
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -250,12 +251,9 @@ describe("portable graphify artifacts", () => {
     expect(result.ignoredLocalFiles).toEqual(["scratch/notes.md", "uat/routes.md"]);
   });
 
-  it("nit (e): treats the .graphify_describe_pending marker as an ignored local lifecycle file", () => {
-    // The describe-pending marker is a `.graphify_`-prefixed lifecycle file. It
-    // must never be scanned as a commit-safe artifact nor surface in diffs — it
-    // is local-only state that the next `graphify update` consumes.
+  it("requires conversion of the describe-pending marker and keeps it local", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(graphifyDir, { recursive: true });
     writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
@@ -264,11 +262,13 @@ describe("portable graphify artifacts", () => {
       "utf-8",
     );
 
+    expect(() => scanPortableGraphifyArtifacts(graphifyDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root, apply: true });
     const result = scanPortableGraphifyArtifacts(graphifyDir);
 
     expect(result.ok).toBe(true);
     expect(result.checkedFiles).toEqual(["graph.json"]);
-    expect(result.ignoredLocalFiles).toContain(".graphify_describe_pending");
+    expect(result.ignoredLocalFiles).toContain(".engram_describe_pending");
   });
 
   it("ignores dated local snapshots with preexisting absolute manifest keys", () => {

@@ -81,7 +81,7 @@ function uniqueSorted(values: Iterable<string>): string[] {
 
 function isGraphStatePath(path: string): boolean {
   const normalized = normalizePath(path);
-  return normalized === ".graphify" || normalized.startsWith(".graphify/");
+  return normalized === ".engram" || normalized.startsWith(".engram/");
 }
 
 function maybeCommunity(value: unknown): number | null {
@@ -212,7 +212,7 @@ function stalenessFrom(options: CommitRecommendationOptions): CommitRecommendati
     reasons.push("graph file not found; recommendations use path grouping only");
   }
   if (options.needsUpdate === true) {
-    reasons.push(".graphify/needs_update exists");
+    reasons.push(".engram/needs_update exists");
   }
   if (branch?.stale) {
     reasons.push(branch.staleReason ? `branch metadata is stale: ${branch.staleReason}` : "branch metadata is stale");

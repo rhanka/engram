@@ -85,7 +85,7 @@ function writeGraph(root: string): void {
 describe("engram qa CLI", () => {
   it("prints a passing JSON report for an advisory target", async () => {
     const root = tempDir();
-    write(root + "/graphify.yaml", [
+    write(root + "/engram.yaml", [
       "quality:",
       "  targets:",
       "    advisory:",
@@ -117,7 +117,7 @@ describe("engram qa CLI", () => {
 
   it("writes a report and exits non-zero for a failing blocking target", async () => {
     const root = tempDir();
-    write(root + "/graphify.yaml", [
+    write(root + "/engram.yaml", [
       "quality:",
       "  targets:",
       "    public:",

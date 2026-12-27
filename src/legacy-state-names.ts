@@ -3,6 +3,13 @@ export const legacyOutputName = "graphify-out";
 export const legacyStateName = ".graphify";
 export const stateNames = [legacyStateName, legacyOutputName];
 export const currentStateName = ".engram";
+export const pendingMigrationName = ".engram-migration-pending";
+export const preparingPrefix = ".engram-migration-preparing-";
+export const backupPrefix = ".engram-migration-backup-";
+
+export function isMigrationDirectory(name: string): boolean {
+  return name === pendingMigrationName || name.startsWith(preparingPrefix) || name.startsWith(backupPrefix);
+}
 export const rootStateFiles = ["graph.json", "flows.json", "scene.json", "bundle.json", "detect.json"];
 export const legacyWorkingPrefix = ".graphify_";
 export const workingName = new RegExp("^\\." + legacyWorkingPrefix.slice(1));

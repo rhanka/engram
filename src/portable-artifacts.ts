@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import type Graph from "graphology";
 
 import type { DetectionResult, Extraction } from "./types.js";
+import { requireMigratedState, requireMigratedWorkingFiles } from "./legacy-state-guard.js";
 import { prepareFreshExtraction } from "./graph.js";
 
 export type PortablePathIssueKind =
@@ -32,7 +33,6 @@ const LOCAL_LIFECYCLE_FILES = new Set([
 
 const LOCAL_LIFECYCLE_PREFIXES = [
   ".engram_",
-  ".graphify_",
   "cache/",
   "converted/",
   "memory/",
@@ -326,8 +326,10 @@ function walkFiles(root: string, dir: string, out: string[]): void {
   }
 }
 
-export function scanPortableGraphifyArtifacts(graphifyDir: string = ".graphify"): PortableCheckResult {
+export function scanPortableGraphifyArtifacts(graphifyDir: string = ".engram"): PortableCheckResult {
   const root = resolve(graphifyDir);
+  if (graphifyDir === ".engram") requireMigratedState(".");
+  requireMigratedWorkingFiles(root);
   const checkedFiles: string[] = [];
   const ignoredLocalFiles: string[] = [];
   const issues: PortablePathIssue[] = [];

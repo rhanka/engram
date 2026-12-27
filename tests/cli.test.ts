@@ -21,7 +21,7 @@ function tempProfileProject(): string {
 }
 
 function writeGraph(dir: string): string {
-  const graphDir = join(dir, ".graphify");
+  const graphDir = join(dir, ".engram");
   mkdirSync(graphDir, { recursive: true });
   const graphPath = join(graphDir, "graph.json");
   writeFileSync(
@@ -40,6 +40,7 @@ function writeGraph(dir: string): string {
 async function runCli(args: string[], cwd: string, options: { interceptExit?: boolean } = {}) {
   const previousArgv = process.argv;
   const previousCwd = process.cwd();
+  const previousExitCode = process.exitCode;
   const originalLog = console.log;
   const originalError = console.error;
   const originalExit = process.exit;
@@ -54,11 +55,12 @@ async function runCli(args: string[], cwd: string, options: { interceptExit?: bo
     }) as typeof process.exit;
   }
 
-  process.argv = ["node", "graphify", ...args];
+  process.exitCode = undefined;
+  process.argv = ["node", "engram", ...args];
   process.chdir(cwd);
   try {
     await main();
-    return { logs, errors, exitCode: 0 };
+    return { logs, errors, exitCode: Number(process.exitCode ?? 0) };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const match = message.match(/^process\.exit (\d+)/);
@@ -67,6 +69,7 @@ async function runCli(args: string[], cwd: string, options: { interceptExit?: bo
     throw error;
   } finally {
     process.chdir(previousCwd);
+    process.exitCode = previousExitCode;
     process.argv = previousArgv;
     console.log = originalLog;
     console.error = originalError;
@@ -215,16 +218,26 @@ describe("CLI platform-scoped version checks", () => {
     try {
       await runCli(["codex", "install"], dir);
       await runCli(["gemini", "install"], dir);
-      mkdirSync(join(dir, ".graphify"), { recursive: true });
-      writeFileSync(join(dir, ".graphify", "graph.json"), "{\"nodes\":[],\"links\":[]}", "utf-8");
-      mkdirSync(join(dir, "graphify-out"), { recursive: true });
-      writeFileSync(join(dir, "graphify-out", "graph.json"), "{\"nodes\":[],\"links\":[]}", "utf-8");
+      mkdirSync(join(dir, ".graphify"));
+      writeFileSync(join(dir, ".graphify", "graph.json"), '{"nodes":[],"links":[]}', "utf-8");
 
+      const refusal = await runCli(["uninstall", "--purge"], dir);
+      expect(refusal.exitCode).toBe(1);
+      expect(refusal.errors).toEqual([expect.stringContaining("engram migrate-state")]);
+      expect(existsSync(join(dir, ".graphify", "graph.json"))).toBe(true);
+
+      const migration = await runCli(["migrate-state", "--apply"], dir);
+      expect(migration.exitCode).toBe(0);
+      for (const legacy of [".graphify", "graphify-out"]) {
+        mkdirSync(join(dir, legacy));
+        writeFileSync(join(dir, legacy, "graph.json"), '{"nodes":[],"links":[]}', "utf-8");
+      }
       const result = await runCli(["uninstall", "--purge"], dir);
 
       expect(result.exitCode).toBe(0);
-      expect(existsSync(join(dir, ".graphify"))).toBe(false);
-      expect(existsSync(join(dir, "graphify-out"))).toBe(false);
+      expect(existsSync(join(dir, ".engram"))).toBe(false);
+      expect(existsSync(join(dir, ".graphify", "graph.json"))).toBe(true);
+      expect(existsSync(join(dir, "graphify-out", "graph.json"))).toBe(true);
       expect(existsSync(join(dir, "AGENTS.md"))).toBe(false);
       expect(existsSync(join(dir, "GEMINI.md"))).toBe(false);
       if (existsSync(join(dir, ".codex", "hooks.json"))) {
@@ -251,12 +264,12 @@ describe("CLI platform-scoped version checks", () => {
 describe("profile CLI commands", () => {
   it("validates project config and writes normalized profile artifacts", async () => {
     const dir = tempProfileProject();
-    const configOut = join(dir, ".graphify", "profile", "project-config.normalized.json");
-    const profileOut = join(dir, ".graphify", "profile", "ontology-profile.normalized.json");
+    const configOut = join(dir, ".engram", "profile", "project-config.normalized.json");
+    const profileOut = join(dir, ".engram", "profile", "ontology-profile.normalized.json");
 
     const result = await runCli([
       "profile", "validate",
-      "--config", join(dir, "graphify.yaml"),
+      "--config", join(dir, "engram.yaml"),
       "--out", configOut,
       "--profile-out", profileOut,
     ], dir);
@@ -268,11 +281,11 @@ describe("profile CLI commands", () => {
 
   it("runs profile dataprep, validates extraction, and writes a profile report", async () => {
     const dir = tempProfileProject();
-    const statePath = join(dir, ".graphify", "profile", "profile-state.json");
-    const extractionPath = join(dir, ".graphify", "profile", "registry-extraction.json");
-    const reportPath = join(dir, ".graphify", "profile", "profile-report.md");
-    const ontologyDir = join(dir, ".graphify", "ontology");
-    const discoveryDir = join(dir, ".graphify", "ontology", "discovery");
+    const statePath = join(dir, ".engram", "profile", "profile-state.json");
+    const extractionPath = join(dir, ".engram", "profile", "registry-extraction.json");
+    const reportPath = join(dir, ".engram", "profile", "profile-report.md");
+    const ontologyDir = join(dir, ".engram", "ontology");
+    const discoveryDir = join(dir, ".engram", "ontology", "discovery");
     const discoverySamplePath = join(discoveryDir, "sample.json");
     const discoveryPromptPath = join(discoveryDir, "prompt.md");
     const discoveryProposalsPath = join(discoveryDir, "proposals.json");
@@ -282,8 +295,8 @@ describe("profile CLI commands", () => {
 
     const dataprep = await runCli([
       "profile", "dataprep", dir,
-      "--config", join(dir, "graphify.yaml"),
-      "--out-dir", ".graphify",
+      "--config", join(dir, "engram.yaml"),
+      "--out-dir", ".engram",
     ], dir);
     const validation = await runCli([
       "profile", "validate-extraction",
@@ -352,9 +365,9 @@ describe("profile CLI commands", () => {
     const dir = tempProfileProject();
     const profilePath = join(dir, "graphify", "ontology-profile.yaml");
     const componentsPath = join(dir, "references", "components.csv");
-    const statePath = join(dir, ".graphify", "profile", "profile-state.json");
-    const extractionPath = join(dir, ".graphify", "profile", "registry-extraction.json");
-    const ontologyDir = join(dir, ".graphify", "ontology");
+    const statePath = join(dir, ".engram", "profile", "profile-state.json");
+    const extractionPath = join(dir, ".engram", "profile", "registry-extraction.json");
+    const ontologyDir = join(dir, ".engram", "ontology");
 
     writeFileSync(
       componentsPath,
@@ -387,8 +400,8 @@ describe("profile CLI commands", () => {
 
     const dataprep = await runCli([
       "profile", "dataprep", dir,
-      "--config", join(dir, "graphify.yaml"),
-      "--out-dir", ".graphify",
+      "--config", join(dir, "engram.yaml"),
+      "--out-dir", ".engram",
     ], dir);
     const ontology = await runCli([
       "profile", "ontology-output",
@@ -413,11 +426,11 @@ describe("profile CLI commands", () => {
   it("does not fake local LLM extraction through an implicit graphify path command", async () => {
     const dir = tempProfileProject();
 
-    const result = await runCli([".", "--config", join(dir, "graphify.yaml")], dir, { interceptExit: true });
+    const result = await runCli([".", "--config", join(dir, "engram.yaml")], dir, { interceptExit: true });
 
     expect(result.exitCode).toBe(1);
     expect(result.logs.join("\n")).not.toContain("extraction complete");
-    expect(existsSync(join(dir, ".graphify", "profile", "profile-state.json"))).toBe(false);
+    expect(existsSync(join(dir, ".engram", "profile", "profile-state.json"))).toBe(false);
   });
 });
 
@@ -438,7 +451,7 @@ describe("check-update CLI", () => {
   it("reports when graph state is current", async () => {
     const dir = mkdtempSync(join(tmpdir(), "engram-cli-check-update-clean-"));
     tempDirs.push(dir);
-    mkdirSync(join(dir, ".graphify"), { recursive: true });
+    mkdirSync(join(dir, ".engram"), { recursive: true });
 
     const result = await runCli(["check-update", "."], dir);
 
@@ -451,7 +464,7 @@ describe("query CLI", () => {
   it("prefers exact node label matches over longer substring matches", async () => {
     const dir = mkdtempSync(join(tmpdir(), "engram-cli-query-"));
     tempDirs.push(dir);
-    const graphDir = join(dir, ".graphify");
+    const graphDir = join(dir, ".engram");
     mkdirSync(graphDir, { recursive: true });
     const graphPath = join(graphDir, "graph.json");
     writeFileSync(

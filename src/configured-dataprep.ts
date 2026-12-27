@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { detect } from "./detect.js";
 import { inspectInputScope } from "./input-scope.js";
+import { requireMigratedState } from "./legacy-state-guard.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries, registryRecordsToExtraction } from "./profile-registry.js";
@@ -312,6 +313,7 @@ export async function runConfiguredDataprep(
   options: ConfiguredDataprepOptions = {},
 ): Promise<ConfiguredDataprepResult> {
   const resolvedRoot = resolve(root);
+  requireMigratedState(resolvedRoot);
   const loadedProjectConfig = loadProjectConfig(resolveConfigPath(resolvedRoot, options));
   const projectConfig = options.stateDir
     ? {
