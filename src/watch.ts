@@ -99,7 +99,7 @@ function builtFromCommit(root: string, graphPath: string): string | null {
 }
 
 function changedCodeFilesFromHook(root: string, codeFiles: string[]): string[] | null {
-  const raw = engramEnv("ENGRAM_CHANGED", "GRAPHIFY_CHANGED");
+  const raw = engramEnv("ENGRAM_CHANGED");
   if (!raw || raw.trim().length === 0) return null;
   const changed = new Set(
     raw

@@ -3411,7 +3411,7 @@ export async function main(): Promise<void> {
       }
       const { startOntologyStudioServer } = await import("./ontology-studio.js");
       // Storage LOT 2/3: when a capable GraphStore mirror is configured (env
-      // GRAPHIFY_STORE, or a storage.mirrors[] backend in the project config),
+      // ENGRAM_STORE, or a storage.mirrors[] backend in the project config),
       // wire it so the SPA can read precomputed O(#groups) counts via
       // GET /api/ontology/groups (the `aggregate` capability) AND a bounded
       // first-paint slice via GET /api/ontology/window (the `window`
@@ -3424,7 +3424,7 @@ export async function main(): Promise<void> {
       // full scene). Never blocks the default studio.
       let studioStore: import("./ontology-studio.js").StudioStore | undefined;
       const storeBackendId =
-        opts.store ?? engramEnv("ENGRAM_STORE", "GRAPHIFY_STORE") ?? projectConfig.storage?.mirrors?.[0]?.backend;
+        opts.store ?? engramEnv("ENGRAM_STORE") ?? projectConfig.storage?.mirrors?.[0]?.backend;
       if (storeBackendId) {
         try {
           const { resolveStoreConfig } = await import("./storage/config.js");
@@ -3505,7 +3505,7 @@ export async function main(): Promise<void> {
   // Productionizes the DB instant-grouping path (storage LOTs 1/2/3): a REPLACE
   // push rebuilds the O(#groups) group-by aggregate + windowed positions so the
   // studio serves them instead of an O(#nodes) client recompute. No bespoke
-  // script — the store comes from --store / GRAPHIFY_STORE / storage.mirrors.
+  // script — the store comes from --store / ENGRAM_STORE / storage.mirrors.
   // -------------------------------------------------------------------------
   const storeCommand = program
     .command("store")
@@ -6185,7 +6185,7 @@ export async function main(): Promise<void> {
     .option("--all", "Alias for --scope all")
     .action(async (opts) => {
       const { rebuildCode } = await import("./watch.js");
-      const changedFiles = (engramEnv("ENGRAM_CHANGED", "GRAPHIFY_CHANGED") ?? "")
+      const changedFiles = (engramEnv("ENGRAM_CHANGED") ?? "")
         .split(/\r?\n/)
         .map((p) => p.trim())
         .filter(Boolean);

@@ -202,7 +202,7 @@ async function preparePdf(
 
   try {
     const mistralOcr = await loadMistralOcrModule();
-    const ocrModel = options.model ?? engramEnv("ENGRAM_PDF_OCR_MODEL", "GRAPHIFY_PDF_OCR_MODEL") ?? DEFAULT_OCR_MODEL;
+    const ocrModel = options.model ?? engramEnv("ENGRAM_PDF_OCR_MODEL") ?? DEFAULT_OCR_MODEL;
     const conversion = await mistralOcr.convertPdf(resolve(filePath), {
       apiKey,
       model: ocrModel,
@@ -282,7 +282,7 @@ export async function augmentDetectionWithPdfPreflight(
     return { detection: nextDetection, pdfArtifacts: [] };
   }
 
-  const outputDir = resolve(options.outputDir ?? join(".graphify", "converted", "pdf"));
+  const outputDir = resolve(options.outputDir ?? join(".engram", "converted", "pdf"));
   mkdirSync(outputDir, { recursive: true });
 
   const pdfArtifacts: PdfPreparationArtifact[] = [];

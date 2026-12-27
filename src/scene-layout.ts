@@ -24,8 +24,8 @@
  *                         `layout_dims: 2`.
  *
  * SELECTION (opt-in; default stays force):
- *   • env `GRAPHIFY_LAYOUT=typed-layer` | `time-oriented` — mirrors the existing
- *     `GRAPHIFY_FAST_LAYOUT` opt-in style; read by {@link resolveSceneLayoutId}
+ *   • env `ENGRAM_LAYOUT=typed-layer` | `time-oriented` — mirrors the existing
+ *     `ENGRAM_FAST_LAYOUT` opt-in style; read by {@link resolveSceneLayoutId}
  *     on the export path; OR
  *   • call {@link applySceneLayout}(scene, "typed-layer" | "time-oriented")
  *     directly with an explicit id (e.g. from a programmatic build).
@@ -101,13 +101,13 @@ interface LayoutableScene {
 
 /**
  * Resolve the build-time layout id. Explicit arg wins; otherwise read env
- * `GRAPHIFY_LAYOUT`. Only `"typed-layer"` opts in — everything else (including
+ * `ENGRAM_LAYOUT`. Only `"typed-layer"` opts in — everything else (including
  * unset) resolves to `"force"`, so the DEFAULT is never changed.
  */
 export function resolveSceneLayoutId(explicit?: string): SceneLayoutId {
   const raw =
     explicit ??
-    (typeof process !== "undefined" && process.env ? engramEnv("ENGRAM_LAYOUT", "GRAPHIFY_LAYOUT") : undefined);
+    (typeof process !== "undefined" && process.env ? engramEnv("ENGRAM_LAYOUT") : undefined);
   const value = String(raw ?? "").trim().toLowerCase();
   if (value === "typed-layer") return "typed-layer";
   if (value === "time-oriented") return "time-oriented";
@@ -119,7 +119,7 @@ export function resolveSceneLayoutId(explicit?: string): SceneLayoutId {
  * Pick the layout a corpus should be baked with WHEN NOTHING IS EXPLICITLY
  * REQUESTED.
  *
- * An explicit id (arg or `GRAPHIFY_LAYOUT`) always wins — this only decides the
+ * An explicit id (arg or `ENGRAM_LAYOUT`) always wins — this only decides the
  * unset case. A corpus that DECLARES hierarchies gets `hierarchy-aware`: its
  * structure is known, so baking a structure-blind force disc over it throws
  * away the one thing that would make it readable. Everything else keeps the
@@ -134,7 +134,7 @@ export function selectDefaultSceneLayoutId(context: {
   const explicitRaw =
     context.explicit ??
     (typeof process !== "undefined" && process.env
-      ? engramEnv("ENGRAM_LAYOUT", "GRAPHIFY_LAYOUT")
+      ? engramEnv("ENGRAM_LAYOUT")
       : undefined);
   if (String(explicitRaw ?? "").trim() !== "") {
     return resolveSceneLayoutId(explicitRaw);

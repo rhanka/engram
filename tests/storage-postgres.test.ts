@@ -427,7 +427,7 @@ describe("Postgres adapter: queryNeighbors single JOIN", () => {
 // ---------------------------------------------------------------------------
 
 describe("Postgres adapter: latest.json artifact (S3 replay)", () => {
-  it("refreshes the historical .graphify mirror when no target is configured", async () => {
+  it("refreshes the .engram mirror when no target is configured", async () => {
     const base = freshArtifactBase();
     const cwd = vi.spyOn(process, "cwd").mockReturnValue(base);
     const store = await makePostgresStore(freshState()).finally(() => cwd.mockRestore());
@@ -435,7 +435,7 @@ describe("Postgres adapter: latest.json artifact (S3 replay)", () => {
 
     try {
       await store.pushGraph(G, communities);
-      const path = join(base, ".graphify", "graph", "test_city", "latest.json");
+      const path = join(base, ".engram", "graph", "test_city", "latest.json");
       const initial = JSON.parse(readFileSync(path, "utf-8"));
       expect(initial.nodes).toHaveLength(G.order);
 
