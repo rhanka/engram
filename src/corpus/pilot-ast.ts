@@ -29,17 +29,113 @@ export async function pilotParsers(grammars: ReadonlyMap<Language, ResolvedGramm
     throw error;
   }
 }
-function* descendants(root: Node): Iterable<Node> {
+function* descendants(root: Node, skip?: (node: Node) => boolean): Iterable<Node> {
   const work = [root];
   while (work.length) {
     const node = work.pop()!;
     yield node;
     for (let i = node.namedChildCount - 1; i >= 0; i--) {
       const child = node.namedChild(i);
-      if (child) work.push(child);
+      if (child && !skip?.(child)) work.push(child);
     }
   }
 }
+
+const field = (node: Node, name: string) => node.childForFieldName(name);
+const testPath = /(?:^|\/)(?:tests?|__tests__)\/|(?:^|\/)(?:tests?\.rs|[^/]+[._-](?:test|spec|tests)\.(?:ts|rs))$/;
+function rustTest(node: Node): boolean {
+  for (let attr = node.previousNamedSibling; attr && /^(attribute_item|line_comment|block_comment)$/.test(attr.type);
+    attr = attr.previousNamedSibling) {
+    if (/^#\[\s*(?:(?:\w+::)*test\s*\]|cfg\s*\(\s*test\s*\))/.test(attr.text)) return true;
+  }
+  return false;
+}
+
+interface Owner {
+  name: string;
+  kind: "class" | "object" | "impl";
+  members: Node[];
+  trait: boolean;
+  declaration: Node;
+}
+function pilotOwners(children: Node[], rust: boolean): Owner[] {
+  const owners: Owner[] = [];
+  for (const node of children) {
+    if (rust ? node.type === "impl_item" : /^(class_declaration|abstract_class_declaration)$/.test(node.type)) {
+      const name = field(node, rust ? "type" : "name"), body = field(node, "body");
+      if (name && body) owners.push({ name: name.text, kind: rust ? "impl" : "class", members: body.namedChildren,
+        trait: !!field(node, "trait"), declaration: node });
+    } else if (!rust && /^(lexical_declaration|variable_declaration)$/.test(node.type)) {
+      for (const declaration of node.namedChildren) {
+        const name = field(declaration, "name"), value = field(declaration, "value");
+        if (name?.type === "identifier" && value?.type === "object") owners.push({
+          name: name.text, kind: "object", members: value.namedChildren.filter((member) => member.type !== "comment"),
+          trait: false, declaration,
+        });
+      }
+    }
+  }
+  return owners;
+}
+
+function receiverKey(node: Node): Node | null {
+  if (node.type === "member_expression" && field(node, "object")?.type === "this") return field(node, "property");
+  if (node.type === "field_expression" && field(node, "value")?.type === "self") return field(node, "field");
+  if (node.type === "scoped_identifier" && field(node, "path")?.text === "Self") return field(node, "name");
+  return null;
+}
+
+interface Callable { name: Node; body: Node; id: string; owner?: string; receiver?: boolean }
+function ownedCallables(owners: Owner[], emitNode: (label: string, key: string | string[]) => string,
+  emitMember: (subject: string, object: string, token: Node) => void): { methods: Callable[]; blocked: Set<string> } {
+  const methods: Callable[] = [], blocked = new Set<string>();
+  const candidates = new Map<string, { owner: Owner; key: Node; member: Node; group: string }[]>();
+  for (const owner of owners) {
+    if (owner.kind !== "impl" && owners.some((other) => other !== owner && other.name === owner.name)) continue;
+    const members = owner.members.map((member) => ({
+      member, key: field(member, "name") ?? field(member, "key") ??
+        (member.type === "shorthand_property_identifier" ? member : null),
+      group: JSON.stringify([owner.kind, owner.name, member.children.some((child) => child.type === "static")]),
+    }));
+    if (owner.kind === "object" && members.some(({ key }) => !key || !/^(property_identifier|shorthand_property_identifier)$/.test(key.type))) continue;
+    for (const { key, member, group } of members) {
+      if (key?.type === "computed_property_name" || key?.type === "string" || key?.type === "number") blocked.add(group);
+      if (!key || (owner.kind === "impl" && rustTest(member))) continue;
+      const id = JSON.stringify([group, key.text]), definitions = candidates.get(id) ?? [];
+      definitions.push({ owner, key, member, group });
+      candidates.set(id, definitions);
+    }
+  }
+  const objects = new Map<Owner, string>();
+  for (const [lookup, definitions] of candidates) {
+    if (definitions.length !== 1) continue;
+    const { owner, key, member, group } = definitions[0]!;
+    if (owner.trait || (owner.kind === "impl" && field(owner.declaration, "type")?.type !== "type_identifier")) continue;
+    const body = field(member, "body");
+    const callable = body && /^(method_definition|function_item)$/.test(member.type) &&
+      !member.children.some((child) => /^(get|set|decorator)$/.test(child.type));
+    if (!callable && owner.kind !== "object") continue;
+    const id = emitNode(`${owner.name}.${key.text}`, [group, key.text]);
+    if (owner.kind === "object") {
+      const object = objects.get(owner) ?? emitNode(owner.name, ["object", owner.name]);
+      objects.set(owner, object);
+      emitMember(object, id, key);
+    }
+    if (!callable) continue;
+    methods.push({ name: key, body, id, owner: group,
+      receiver: field(member, "parameters")?.namedChildren.some((parameter) => parameter.type === "self_parameter") });
+    if (key.text === "constructor") blocked.add(lookup);
+    if (owner.kind !== "impl") for (const node of descendants(body)) {
+      const property = receiverKey(node);
+      if (node.type === "subscript_expression" && field(node, "object")?.type === "this") blocked.add(group);
+      if (property && (node.parent?.type !== "call_expression" || field(node.parent, "function")?.id !== node.id)) {
+        blocked.add(JSON.stringify([group, property.text]));
+      }
+    }
+  }
+  return { methods, blocked };
+}
+
 export function capturePilotAst(source: PilotSourceView, scope: string, { parser, pins }: PilotParser): {
   fragment: VersionedFragment;
 } {
@@ -49,8 +145,10 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
     const fragment_id = digestFor("engram-corpus/pilot-fragment/v1", sourceRef);
     const root = syntax.rootNode, coveredRanges: FragmentCoveredRange[] = [], nodes: VersionedFragment["payload"]["nodes"] = [], supports: SupportInput[] = [];
     const rust = source.language === "rust", functionType = rust ? "function_item" : "function_declaration";
-    const children = root.namedChildren.map((n) => n.type === "export_statement" ? n.childForFieldName("declaration") ?? n : n);
-    const functions = new Map<number, { name: Node; body: Node; id: string }>();
+    const excluded = testPath.test(source.path);
+    const children = excluded ? [] : root.namedChildren.filter((node) => !rust || !rustTest(node))
+      .map((n) => n.type === "export_statement" ? field(n, "declaration") ?? n : n);
+    const functions: Callable[] = [];
     const declarations = new Map<string, number>();
     const otherNames = new Set<string>();
     if (!root.hasError) for (const node of children) {
@@ -59,41 +157,57 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
       if (!name || !body || name.type !== "identifier") continue;
       const id = digestFor("engram-corpus/pilot-symbol/v1", [scope, sourceRef, name.text]);
       declarations.set(name.text, (declarations.get(name.text) ?? 0) + 1);
-      functions.set(node.id, { name, body, id });
+      functions.push({ name, body, id });
     }
     // Only top-level declarations and bare calls can participate. Every other mention of the same
     // identifier may be a binding, write to the binding, or an import. Withhold those targets.
-    const declaredNames = new Set([...functions.values()].map(({ name }) => name.id));
-    if (functions.size) for (const node of descendants(root)) {
+    const declaredNames = new Set(functions.map(({ name }) => name.id));
+    if (functions.length) for (const node of descendants(root, rust ? rustTest : undefined)) {
       if (node.childCount !== 0 || declaredNames.has(node.id)) continue;
       const parent = node.parent;
       if (parent?.type !== "call_expression" || parent.childForFieldName("function")?.id !== node.id) otherNames.add(node.text);
     }
     const targets = new Map<string, string>();
-    for (const { name, id } of functions.values()) if (declarations.get(name.text) === 1) {
+    for (const { name, id } of functions) if (declarations.get(name.text) === 1) {
       nodes.push({ id, label: name.text, file_type: "code", source_file: sourceRef });
       if (!otherNames.has(name.text)) targets.set(name.text, id);
     }
-    for (const { body, id } of functions.values()) {
-      if (!nodes.some((entity) => entity.id === id)) continue;
+    function emitSupport(predicate: "calls" | "has_member", subject_id: string, object: string, token: Node) {
+      const { startUtf8, endUtf8 } = utf16RangeToUtf8(source.bytes, token.startIndex, token.endIndex);
+      if (source.bytes.subarray(startUtf8, endUtf8).toString("utf8") !== token.text) refuse("grammar", sourceRef, "evidence range did not round-trip");
+      supports.push({ fragment_id, source_ref: sourceRef, occurrence: `${predicate}@${startUtf8}-${endUtf8}`, predicate,
+        subject_id, object: { kind: "entity", id: object }, evidence: [{ source_ref: sourceRef,
+          role: predicate === "calls" ? "callee" : "member", start: startUtf8, end: endUtf8 }],
+        basis_label: "EXTRACTED", raw_score: null, score_origin: "unknown", review_status: "unreviewed" });
+    }
+    const { methods, blocked } = ownedCallables(root.hasError ? [] : pilotOwners(children, rust), (label, key) => {
+      const id = digestFor("engram-corpus/pilot-symbol/v1", [scope, sourceRef, key]);
+      nodes.push({ id, label, file_type: "code", source_file: sourceRef });
+      return id;
+    }, (subject, object, token) => emitSupport("has_member", subject, object, token));
+    const methodTargets = new Map(methods.map((method) => [JSON.stringify([method.owner, method.name.text]), method]));
+    for (const { name, body, id, owner } of [...functions, ...methods]) {
+      if (!owner && declarations.get(name.text) !== 1) continue;
       if ([...descendants(body)].some((n) => n.type === "macro_invocation" || n.type === "with_statement" ||
           (n.type === "call_expression" && n.childForFieldName("function")?.text === "eval"))) continue;
       for (const node of descendants(body)) {
         if (node.type !== "call_expression") continue;
-        const token = node.childForFieldName("function");
-        const target = token?.type === "identifier" ? targets.get(token.text) : undefined;
-        if (!token || !target || (!rust && node.children.some((child) => child.type === "optional_chain"))) continue;
-        let owner = node.parent;
-        while (owner && owner.id !== body.id && !/function|closure|arrow|method|macro/.test(owner.type)) owner = owner.parent;
-        if (owner?.id !== body.id) continue;
-        const { startUtf8, endUtf8 } = utf16RangeToUtf8(source.bytes, token.startIndex, token.endIndex);
-        if (source.bytes.subarray(startUtf8, endUtf8).toString("utf8") !== token.text) refuse("grammar", sourceRef, "callee range did not round-trip");
-        supports.push({ fragment_id, source_ref: sourceRef, occurrence: `calls@${startUtf8}-${endUtf8}`, predicate: "calls",
-          subject_id: id, object: { kind: "entity", id: target }, evidence: [{ source_ref: sourceRef, role: "callee", start: startUtf8, end: endUtf8 }],
-          basis_label: "EXTRACTED", raw_score: null, score_origin: "unknown", review_status: "unreviewed" });
+        const callee = field(node, "function");
+        if (!callee || (!rust && [...node.children, ...callee.children].some((child) =>
+          child.type === "?." || child.type === "optional_chain"))) continue;
+        const token = callee.type === "identifier" ? callee : receiverKey(callee);
+        if (!token) continue;
+        const lookup = JSON.stringify([owner, token.text]);
+        const method = owner && !blocked.has(owner) && !blocked.has(lookup) ? methodTargets.get(lookup) : undefined;
+        const target = callee === token ? targets.get(token.text)
+          : callee.type !== "field_expression" || method?.receiver ? method?.id : undefined;
+        if (!target) continue;
+        let enclosing = node.parent;
+        while (enclosing && enclosing.id !== body.id && !/function|closure|arrow|method|macro/.test(enclosing.type)) enclosing = enclosing.parent;
+        if (enclosing?.id === body.id) emitSupport("calls", id, target, token);
       }
     }
-    const covered = root.hasError ? children.filter((node) => !node.hasError) : [root];
+    const covered = root.hasError ? children.filter((node) => !node.hasError) : excluded ? [] : [root];
     for (const node of covered) {
       const range = utf16RangeToUtf8(source.bytes, node.startIndex, node.endIndex);
       if (range.endUtf8 > range.startUtf8) coveredRanges.push({ sourceRef, ...range });
