@@ -84,10 +84,13 @@ export const statePathKeys = new Set([
   "source_file", "graphify_source_file", "engram_source_file", "graph_path", "graph_file",
   "engramignore_patterns", "graphifyignore_patterns",
 ]);
-export const jsonKeyNames = new Map([
+export const legacyProvenanceKeys = new Map([
   ["graphify_source_url", "engram_source_url"],
   ["graphify_source_file", "engram_source_file"],
   ["graphify_conversion", "engram_conversion"],
+]);
+export const jsonKeyNames = new Map([
+  ...legacyProvenanceKeys,
   ["graphifyignore_patterns", "engramignore_patterns"],
 ]);
 const schemaId = /^graphify(_[\w-]+_v\d+|\.[\w-]+\/v\d+)$/;

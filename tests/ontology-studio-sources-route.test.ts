@@ -41,7 +41,7 @@ function makeServedProject(): { root: string; profileStatePath: string; original
   writeFileSync(join(root, originalRel), PDF_BYTES);
   writeFileSync(
     join(convertedDir, "report_one_abc123.md"),
-    `---\ngraphify_source_file: ${JSON.stringify(join(root, originalRel))}\ngraphify_conversion: mistral-ocr\n---\n\ntranscript\n`,
+    `---\nengram_source_file: ${JSON.stringify(join(root, originalRel))}\nengram_conversion: mistral-ocr\n---\n\ntranscript\n`,
   );
   writeFileSync(
     join(fixture.stateDir, "graph.json"),

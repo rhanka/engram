@@ -6,7 +6,7 @@
  * carrier by carrier, on their precedence, and on every degenerate shape
  * (absent, truncated, hand-edited) — none of which may throw.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,6 +21,8 @@ import {
   PROVENANCE_SIDECAR_RELPATH,
 } from "../src/converted-provenance.js";
 
+import { migrateLegacyState } from "../src/migrate-state.js";
+
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
@@ -34,7 +36,7 @@ function makeDir(): string {
 
 /** The frontmatter block `pdf-ocr.ts` prepends to a converted markdown. */
 function frontmatter(sourceFile: string, conversion: string): string {
-  return ["---", `graphify_source_file: ${JSON.stringify(sourceFile)}`, `graphify_conversion: ${conversion}`, "---", "", "# Page 1", ""].join("\n");
+  return ["---", `engram_source_file: ${JSON.stringify(sourceFile)}`, `engram_conversion: ${conversion}`, "---", "", "# Page 1", ""].join("\n");
 }
 
 /** A converted markdown with any subset of its three provenance carriers. */
@@ -208,7 +210,7 @@ describe("resolveConvertedOrigin — degrades, never throws", () => {
     const md = makeConverted(dir, "wrecked", {
       prep: "not json at all",
       ocr: "[1,2,3]",
-      front: "---\ngraphify_source_file:\n---\n\nbody\n",
+      front: "---\nengram_source_file:\n---\n\nbody\n",
     });
     expect(resolveConvertedOrigin(md)).toBeNull();
   });
@@ -216,13 +218,32 @@ describe("resolveConvertedOrigin — degrades, never throws", () => {
   it("ignores a `---` rule further down the body (only the LEADING block counts)", () => {
     const dir = makeDir();
     const md = makeConverted(dir, "rule", {
-      front: "# Title\n\n---\ngraphify_source_file: \"/corpus/not-metadata.pdf\"\n---\n",
+      front: "# Title\n\n---\nengram_source_file: \"/corpus/not-metadata.pdf\"\n---\n",
     });
     expect(resolveConvertedOrigin(md)).toBeNull();
   });
 });
 
 describe("parseConvertedFrontmatter", () => {
+  it("refuses an older converted PDF until migrate-state rewrites its frontmatter", () => {
+    const root = makeDir();
+    const state = join(root, ".engram", "converted", "pdf");
+    mkdirSync(state, { recursive: true });
+    const body = "# Page 1\r\ngraphify_source_file: example\r\n";
+    const header = '﻿---\r\ngraphify_source_file: "/corpus/old.pdf"\r\ngraphify_conversion: unpdf\r\ngraphify_source_url: https://example.test/old.pdf\r\n---\r\n';
+    const md = makeConverted(state, "old", { front: header + body });
+    expect(() => resolveConvertedOrigin(md)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root, apply: true });
+    expect(readFileSync(md, "utf8")).toBe(header.replaceAll("graphify_", "engram_") + body);
+    expect(resolveConvertedOrigin(md)).toMatchObject({ original: "/corpus/old.pdf", conversion: "unpdf" });
+    expect(parseConvertedFrontmatter(readFileSync(md, "utf8")).source_url).toBe("https://example.test/old.pdf");
+  });
+
+  it("refuses legacy metadata even when a canonical key is also present", () => {
+    expect(() => parseConvertedFrontmatter("---\nengram_source_file: /corpus/new.pdf\ngraphify_source_file: /corpus/old.pdf\n---\n"))
+      .toThrow(/engram migrate-state/);
+  });
+
   it("decodes a JSON-quoted path with spaces and non-ASCII characters", () => {
     const original = "/home/user/Mes Documents/Étude sur l'« affaire » (2019).pdf";
     const parsed = parseConvertedFrontmatter(frontmatter(original, "mistral-ocr"));
@@ -239,14 +260,14 @@ describe("parseConvertedFrontmatter", () => {
 
   it("accepts bare (unquoted) values", () => {
     const parsed = parseConvertedFrontmatter(
-      "---\nengram_source_file: /corpus/bare.pdf\ngraphify_source_file: /corpus/legacy.pdf\nengram_conversion: unpdf\ngraphify_conversion: old\n---\n\nbody\n",
+      "---\nengram_source_file: /corpus/bare.pdf\nengram_conversion: unpdf\n---\n\nbody\n",
     );
     expect(parsed).toEqual({ source_file: "/corpus/bare.pdf", conversion: "unpdf" });
   });
 
   it("tolerates CRLF line endings and a UTF-8 BOM", () => {
     const parsed = parseConvertedFrontmatter(
-      "﻿---\r\ngraphify_source_file: \"/corpus/crlf.pdf\"\r\ngraphify_conversion: unpdf\r\n---\r\n",
+      "﻿---\r\nengram_source_file: \"/corpus/crlf.pdf\"\r\nengram_conversion: unpdf\r\n---\r\n",
     );
     expect(parsed.source_file).toBe("/corpus/crlf.pdf");
   });
