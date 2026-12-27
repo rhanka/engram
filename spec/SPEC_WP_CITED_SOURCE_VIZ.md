@@ -5,7 +5,7 @@
 > (Lot 1), the **viewer seam** (the contract the shared `@sentropic/pdf-*` lib consumes), and
 > the **per-consumer adapter** sketch. Companion to `WP_CITED_SOURCE_VIZ_DECISION_DOSSIER.md`.
 >
-> Status: DRAFT · Date: 2026-06-23 · Engram @ 0.16.0
+> Status: DRAFT · Date: 2026-06-23 · engram @ 0.16.0
 > Scope note: **Lot 0 + Lot 1 are being built in parallel by another agent.** This SPEC is the
 > formal record and the broader WP frame (seam + adapters + sequence), not a blocker for that build.
 > Increment (2026-06-23, principal): the shared viewer must support **five source modalities** —

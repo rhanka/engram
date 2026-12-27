@@ -148,7 +148,7 @@ consumer has to guess:
 ```
 
 ```text
-Engram time-slice [--since <epoch-ms|ISO-8601>] [--until <epoch-ms|ISO-8601>]
+engram time-slice [--since <epoch-ms|ISO-8601>] [--until <epoch-ms|ISO-8601>]
                     [--graph <path>] [--config <path>] [--out <path>] [--force] [--json]
 ```
 
@@ -333,7 +333,7 @@ contract.
 ### 4.2 CLI
 
 ```text
-Engram recall --as-of <epoch-ms|ISO-8601> [--graph <path>]
+engram recall --as-of <epoch-ms|ISO-8601> [--graph <path>]
                 [--config <path>] [--store <id>] [--json]
 ```
 
@@ -357,10 +357,11 @@ consumer-owner approval.
 
 ### 4.4 Read-only h2a coordination evidence (T7)
 
-`engram agent-stats project-graph` MAY project an existing h2a registry
+The agent-stats project graph MAY project an existing h2a registry
 instance as a `CoordinationEvidence` node and an Agent → Evidence
 `registered-in` edge. This is a local graph projection, not an h2a command,
-envelope, knowledge retrieval, or write path.
+envelope, knowledge retrieval, or write path. Agent-stats has moved to the h2a
+package `@sentropic/agent-stats`.
 
 Projection is fail-closed and deterministic:
 

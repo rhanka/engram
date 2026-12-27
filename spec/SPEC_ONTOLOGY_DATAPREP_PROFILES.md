@@ -270,7 +270,7 @@ node dist/skill-runtime.js profile-validate-extraction --profile-state .engram/p
 node dist/skill-runtime.js profile-report --profile-state .engram/profile/profile-state.json --graph .engram/graph.json --out .engram/profile/profile-report.md
 ```
 
-`--config` loads both physical inputs and the referenced profile. `--profile` remains an activation concept for explicit profile-aware assistant flows, but the current public local CLI exposes profile behavior through the `engram profile ...` namespace rather than pretending `Engram . --profile` can perform assistant extraction by itself.
+`--config` loads both physical inputs and the referenced profile. `--profile` remains an activation concept for explicit profile-aware assistant flows, but the current public local CLI exposes profile behavior through the `engram profile ...` namespace rather than pretending `engram . --profile` can perform assistant extraction by itself.
 
 ### No Config
 

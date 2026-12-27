@@ -326,8 +326,8 @@ function walkFiles(root: string, dir: string, out: string[]): void {
   }
 }
 
-export function scanPortableEngramArtifacts(graphDir: string = ".engram"): PortableCheckResult {
-  const root = resolve(graphDir);
+export function scanPortableEngramArtifacts(engramDir: string = ".engram"): PortableCheckResult {
+  const root = resolve(engramDir);
   const checkedFiles: string[] = [];
   const ignoredLocalFiles: string[] = [];
   const issues: PortablePathIssue[] = [];
@@ -337,7 +337,7 @@ export function scanPortableEngramArtifacts(graphDir: string = ".engram"): Porta
       ok: false,
       checkedFiles,
       ignoredLocalFiles,
-      issues: [{ path: portablePath(graphDir), value: portablePath(graphDir), kind: "absolute_path" }],
+      issues: [{ path: portablePath(engramDir), value: portablePath(engramDir), kind: "absolute_path" }],
     };
   }
 

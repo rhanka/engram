@@ -14,7 +14,7 @@ import {
 } from "@sentropic/llm-mesh";
 
 import {
-  createMeshCore,
+  createEngramMeshCore,
   type CreateEngramMeshOptions,
   type EngramMesh,
   type EngramMeshResponseValidator,
@@ -31,7 +31,7 @@ const {
   classifyRouteFailure,
   createEngramMesh,
   meshTextJsonClient,
-} = createMeshCore({
+} = createEngramMeshCore({
   createDefaultProviderAdapters,
   createLlmMesh,
   normalizeProviderError,

@@ -68,7 +68,7 @@ Engram gives no supervision, high-availability, or reachability guarantee. `exte
 - **authenticated transport:** any relay runs over a transport the host authenticates end to end;
 - **store/epoch binding:** each relayed receipt stays bound to its originating `store_id` and `storage_epoch` (and, for authorization receipts, the authorization epoch), so a receipt cannot be replayed against a different store or a superseded fence;
 - **freshness / anti-replay:** the host enforces freshness and anti-replay on relayed receipts within their ≤5-minute validity;
-- **no Engram wire API:** wire delivery remains a host obligation and is never an interface Engram exposes; if Engram exposed it, Engram would again be a server.
+- **no Engram wire API:** Wire delivery remains a host obligation. If Engram exposed a wire API, it would again be a server.
 
 ### D3 — One canonical journal; all search surfaces are projections
 
