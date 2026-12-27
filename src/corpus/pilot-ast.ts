@@ -29,14 +29,14 @@ export async function pilotParsers(grammars: ReadonlyMap<Language, ResolvedGramm
     throw error;
   }
 }
-function* descendants(root: Node): Iterable<Node> {
+function* descendants(root: Node, skip?: (node: Node) => boolean): Iterable<Node> {
   const work = [root];
   while (work.length) {
     const node = work.pop()!;
     yield node;
     for (let i = node.namedChildCount - 1; i >= 0; i--) {
       const child = node.namedChild(i);
-      if (child) work.push(child);
+      if (child && !skip?.(child)) work.push(child);
     }
   }
 }
@@ -162,7 +162,7 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
     // Only top-level declarations and bare calls can participate. Every other mention of the same
     // identifier may be a binding, write to the binding, or an import. Withhold those targets.
     const declaredNames = new Set(functions.map(({ name }) => name.id));
-    if (functions.length) for (const node of descendants(root)) {
+    if (functions.length) for (const node of descendants(root, rust ? rustTest : undefined)) {
       if (node.childCount !== 0 || declaredNames.has(node.id)) continue;
       const parent = node.parent;
       if (parent?.type !== "call_expression" || parent.childForFieldName("function")?.id !== node.id) otherNames.add(node.text);
@@ -193,7 +193,8 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
       for (const node of descendants(body)) {
         if (node.type !== "call_expression") continue;
         const callee = field(node, "function");
-        if (!callee || (!rust && [...node.children, ...callee.children].some((child) => child.type === "optional_chain"))) continue;
+        if (!callee || (!rust && [...node.children, ...callee.children].some((child) =>
+          child.type === "?." || child.type === "optional_chain"))) continue;
         const token = callee.type === "identifier" ? callee : receiverKey(callee);
         if (!token) continue;
         const lookup = JSON.stringify([owner, token.text]);
