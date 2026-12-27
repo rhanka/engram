@@ -1,10 +1,37 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { currentStateName, stateNames, workingName, workingTarget } from "./legacy-state-names.js";
+import { currentStateName, legacyIgnoreName, legacyRootConfigNames, legacyStateName, stateNames, workingName, workingTarget } from "./legacy-state-names.js";
 
 export function migrationRequired(path: string, user = false): Error {
   const command = user ? "engram migrate-state --user" : "engram migrate-state";
   return new Error(`Legacy Engram state at ${path}. Run ${command} to convert it.`);
+}
+
+const nestedConfigNames = ["config.yaml", "config.yml"] as const;
+
+export const projectConfigNames = [
+  "engram.yaml", "engram.yml",
+  join(currentStateName, nestedConfigNames[0]),
+  join(currentStateName, nestedConfigNames[1]),
+] as const;
+
+export const legacyProjectConfigNames = [
+  ...legacyRootConfigNames,
+  join(legacyStateName, nestedConfigNames[0]),
+  join(legacyStateName, nestedConfigNames[1]),
+] as const;
+
+export function requireMigratedConfig(root: string, user = false): void {
+  if (projectConfigNames.some((name) => existsSync(join(root, name)))) return;
+  const legacy = legacyProjectConfigNames.find((name) => existsSync(join(root, name)));
+  if (legacy) throw migrationRequired(join(root, legacy), user);
+}
+
+export function requireMigratedIgnore(root: string, user = false): void {
+  const legacy = join(root, legacyIgnoreName);
+  if (!existsSync(join(root, ".engramignore")) && existsSync(legacy)) {
+    throw migrationRequired(legacy, user);
+  }
 }
 
 function checkWorkingFiles(dir: string, user: boolean): void {
@@ -22,6 +49,8 @@ function checkState(root: string, user = false): void {
     const legacy = stateNames.find((name) => existsSync(join(root, name)));
     if (legacy) throw migrationRequired(join(root, legacy), user);
   }
+  requireMigratedConfig(root, user);
+  requireMigratedIgnore(root, user);
   checkWorkingFiles(root, user);
   checkWorkingFiles(current, user);
 }

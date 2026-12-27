@@ -7,7 +7,9 @@ export const rootStateFiles = ["graph.json", "flows.json", "scene.json", "bundle
 export const legacyWorkingPrefix = ".engram_";
 export const workingName = new RegExp("^\\." + legacyWorkingPrefix.slice(1));
 export const workingTarget = ".engram_";
-export const configNames = ["engram.yaml", "engram.yaml", ".engramignore"];
+export const legacyRootConfigNames = ["engram.yaml", "engram.yaml"] as const;
+export const legacyIgnoreName = ".engramignore";
+export const configNames = [...legacyRootConfigNames, legacyIgnoreName];
 export const assistantFiles = [
   ".cursor/rules/engram.mdc",
   ".agents/rules/engram.md",

@@ -1,3 +1,4 @@
+import { requireMigratedIgnore } from "./legacy-state-guard.js";
 /**
  * File discovery, type classification, and corpus health checks.
  */
@@ -576,7 +577,8 @@ function loadEngramignore(root: string): EngramIgnoreRule[] {
   for (const dir of dirs) {
     // The first file wins even when empty, so a workspace can opt out of
     // inheriting the local Git ignore rules.
-    const ignoreFile = [".engramignore", ".engramignore", ".gitignore"]
+    requireMigratedIgnore(dir);
+    const ignoreFile = [".engramignore", ".gitignore"]
       .map((name) => join(dir, name))
       .find((candidate) => existsSync(candidate));
     if (ignoreFile === undefined) continue;
@@ -710,7 +712,7 @@ export interface DetectOptions {
   scope?: InputScopeInspection;
   /**
    * Additional ignore patterns appended to the loaded
-   * `.engramignore`, legacy `.engramignore`, or `.gitignore` rules. Each pattern uses
+   * `.engramignore` or `.gitignore` rules. Each pattern uses
    * gitignore syntax and is anchored at the scan root. Patterns are
    * applied *after* the loaded rules so they override negations.
    *
