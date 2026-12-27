@@ -329,12 +329,16 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
     const pushedAt = new Date().toISOString();
     await runStatement(
       session,
-      `MERGE (m:EngramMeta {namespace: $namespace}) SET m.topology_signature = $topology_signature, m.pushed_at = $pushed_at, m.tool_version = $tool_version`,
+      `MERGE (current:EngramMeta {namespace: $namespace})
+       MERGE (legacy:EngramMeta {namespace: $namespace})
+       SET current += $metadata, legacy += $metadata`,
       {
         namespace,
-        topology_signature: topologySignature,
-        pushed_at: pushedAt,
-        tool_version: toolVersion,
+        metadata: {
+          topology_signature: topologySignature,
+          pushed_at: pushedAt,
+          tool_version: toolVersion,
+        },
       },
     );
     // Keep local cache for the fake driver used in unit tests.
@@ -345,11 +349,15 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
     });
   }
 
-  async function readEngramMetaFromBackend(
+  async function readSnapshotMetaFromBackend(
     session: Neo4jSession,
   ): Promise<GraphStoreSnapshotMeta | undefined> {
     const result = await session.run(
-      `MATCH (m:EngramMeta {namespace: $namespace}) RETURN m.topology_signature AS topology_signature, m.pushed_at AS pushed_at, m.tool_version AS tool_version LIMIT 1`,
+      `MATCH (m {namespace: $namespace})
+       WHERE m:EngramMeta OR m:EngramMeta
+       RETURN m.topology_signature AS topology_signature, m.pushed_at AS pushed_at,
+              m.tool_version AS tool_version, m:EngramMeta AS current_label
+       ORDER BY current_label DESC LIMIT 1`,
       { namespace },
     ) as { records?: Array<{ get(key: string): unknown }> };
 
@@ -453,7 +461,7 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
         config.database ? { database: config.database } : undefined,
       );
       try {
-        return await readEngramMetaFromBackend(session);
+        return await readSnapshotMetaFromBackend(session);
       } finally {
         await session.close();
       }

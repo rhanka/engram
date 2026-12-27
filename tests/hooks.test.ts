@@ -142,6 +142,7 @@ describe("hooks", () => {
 
     expect(result).toContain("post-commit: updated");
     expect(content).not.toContain("echo stale");
+    expect(content).not.toContain("# engram-hook-start");
     expect(content).toContain("engram_mark_stale");
   });
 
@@ -165,6 +166,24 @@ describe("hooks", () => {
     const after = status(tmpDir);
     expect(after).toContain("post-commit: installed");
     expect(after).toContain("post-rewrite: installed");
+    expect(after).toContain(".gitattributes: installed");
+    expect(after).toContain("merge.engram-json.driver: installed");
+  });
+
+  it("reports legacy attributes and merge driver until hook install migrates them", () => {
+    writeFileSync(join(tmpDir, ".gitattributes"), [
+      ".engram/graph.json merge=engram-json",
+      ".engram/graph.json merge=engram-json",
+      "",
+    ].join("\n"));
+    git(tmpDir, ["config", "--local", "merge.engram-json.driver", "engram merge-driver %O %A %B"]);
+
+    const before = status(tmpDir);
+    expect(before).toContain(".gitattributes: legacy (run engram hook install)");
+    expect(before).toContain("merge.engram-json.driver: legacy (run engram hook install)");
+
+    install(tmpDir);
+    const after = status(tmpDir);
     expect(after).toContain(".gitattributes: installed");
     expect(after).toContain("merge.engram-json.driver: installed");
   });
@@ -210,7 +229,7 @@ describe("hooks", () => {
     try {
       git(tmpDir, ["config", "--local", "core.hooksPath", outsideHooksDir]);
 
-      expect(() => install(tmpDir)).toThrow("Refusing to install engram hooks outside");
+      expect(() => install(tmpDir)).toThrow("Refusing to install Engram hooks outside");
     } finally {
       rmSync(outsideHooksDir, { recursive: true, force: true });
     }
@@ -289,6 +308,7 @@ describe("hooks", () => {
       install(tmpDir);
       const content = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
       // The detect function must assign only the safe, static value.
+      expect(content).toContain('ENGRAM_CMD="engram"');
       expect(content).toContain('ENGRAM_CMD="engram"');
       // The implicit package-manager fallback must never be distributed.
       expect(content).not.toContain("npx");

@@ -77,7 +77,11 @@ export function cloneRepo(options: CloneRepoOptions): CloneRepoResult {
   const github = maybeGithubRepo(options.url);
   const remote = github?.cloneUrl ?? options.url.trim();
   const repo = github?.repo ?? repoNameFromUrl(options.url);
-  const destination = resolve(options.outDir ?? defaultCloneDestination(options.url, options.cacheRoot));
+  let destination = resolve(options.outDir ?? defaultCloneDestination(options.url, options.cacheRoot));
+  if (options.outDir === undefined && options.cacheRoot === undefined && !existsSync(destination)) {
+    const legacy = defaultCloneDestination(options.url, join(homedir(), ".engram", "repos"));
+    if (existsSync(join(legacy, ".git"))) destination = legacy;
+  }
 
   if (existsSync(destination)) {
     if (!statSync(destination).isDirectory()) {

@@ -7,7 +7,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import Graph from "graphology";
 import { contractFixture, describeGraphStoreContract } from "./helpers/graph-store-contract.js";
 import type { GraphStore, StoreTestDeps } from "../src/storage/types.js";
@@ -427,6 +427,28 @@ describe("Postgres adapter: queryNeighbors single JOIN", () => {
 // ---------------------------------------------------------------------------
 
 describe("Postgres adapter: latest.json artifact (S3 replay)", () => {
+  it("refreshes the historical .engram mirror when no target is configured", async () => {
+    const base = freshArtifactBase();
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(base);
+    const store = await makePostgresStore(freshState()).finally(() => cwd.mockRestore());
+    const { G, communities } = contractFixture();
+
+    try {
+      await store.pushGraph(G, communities);
+      const path = join(base, ".engram", "graph", "test_city", "latest.json");
+      const initial = JSON.parse(readFileSync(path, "utf-8"));
+      expect(initial.nodes).toHaveLength(G.order);
+
+      G.addNode("new_node", { label: "New node" });
+      await store.pushGraph(G, communities);
+      const updated = JSON.parse(readFileSync(path, "utf-8"));
+      expect(updated.nodes).toHaveLength(G.order);
+      expect(updated.topology_signature).not.toBe(initial.topology_signature);
+    } finally {
+      await store.close();
+    }
+  });
+
   it("writes graph/{citySlug}/latest.json via the canonical toJson writer", async () => {
     const state = freshState();
     const { G, communities } = contractFixture();

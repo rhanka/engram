@@ -94,7 +94,6 @@ describe("Gemini integration contract", () => {
 
     expect(skill).toContain("description = ");
     expect(skill).toContain("The user's raw `/engram ...` command arguments");
-    expect(skill).toContain("alias `/engram`");
     expect(skill).toContain("runtime-info");
     expect(skill).toContain("finalize-build");
     expect(skill).toContain("engram query");

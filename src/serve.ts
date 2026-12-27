@@ -683,6 +683,7 @@ function readMcpResource(
   G: Graph,
   communities: Map<number, string[]>,
 ): string {
+  uri = uri.replace(/^engram:\/\//, "engram://");
   if (uri === "engram://report") {
     const reportPath = join(dirname(resolve(graphPath)), "GRAPH_REPORT.md");
     if (!existsSync(reportPath)) {

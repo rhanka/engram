@@ -175,6 +175,8 @@ export interface DetectionResult {
   needs_graph: boolean;
   warning: string | null;
   skipped_sensitive: string[];
+  engramignore_patterns?: number;
+  /** Legacy alias emitted alongside engramignore_patterns for existing consumers. */
   engramignore_patterns: number;
   git?: GitDetectionWindow;
   /** Present in incremental mode. */

@@ -1,5 +1,5 @@
 /**
- * engram - extract · build · cluster · analyze · report.
+ * Engram - extract · build · cluster · analyze · report.
  */
 
 export {
