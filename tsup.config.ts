@@ -200,6 +200,14 @@ const cjsOptions: Options = {
   external: optionalRuntimeDeps,
 };
 
+// The bundled TypeScript compiler uses Node's CommonJS host globals.
+const compilerHostGlobals = `import { createRequire as __createRequire } from "node:module";
+import { fileURLToPath as __fileURLToPath } from "node:url";
+import { dirname as __pathDirname } from "node:path";
+const require = __createRequire(import.meta.url);
+const __filename = __fileURLToPath(import.meta.url);
+const __dirname = __pathDirname(__filename);`;
+
 const configs: Options[] = [
   {
     entry: esmSharedEntries,
@@ -232,13 +240,7 @@ const configs: Options[] = [
   {
     entry: corpusEntry,
     format: ["esm"],
-    // The bundled TypeScript compiler uses Node's CommonJS host globals.
-    banner: { js: `import { createRequire as __createRequire } from "node:module";
-import { fileURLToPath as __fileURLToPath } from "node:url";
-import { dirname as __pathDirname } from "node:path";
-const require = __createRequire(import.meta.url);
-const __filename = __fileURLToPath(import.meta.url);
-const __dirname = __pathDirname(__filename);` },
+    banner: { js: compilerHostGlobals },
     esbuildPlugins: [closedCorpusCompiler, metafileEvidence("corpus-esm")],
     dts: false,
     sourcemap: true,
@@ -278,9 +280,9 @@ const __dirname = __pathDirname(__filename);` },
   },
   {
     entry: { cli: "src/cli.ts" },
-    esbuildPlugins: [literalFileTypeImports, jsonPdfjsGlyphs, metafileEvidence("cli")],
+    esbuildPlugins: [literalFileTypeImports, jsonPdfjsGlyphs, closedCorpusCompiler, metafileEvidence("cli")],
     format: ["esm"],
-    banner: { js: "#!/usr/bin/env node" },
+    banner: { js: `#!/usr/bin/env node\n${compilerHostGlobals}` },
     sourcemap: true,
     target: "node20",
     splitting: false,

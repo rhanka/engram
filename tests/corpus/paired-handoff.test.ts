@@ -20,7 +20,7 @@ import { assertionPreimage, digestFor, slotKeyFor } from "../../src/corpus/ident
 import { sealRelease, type SealedRelease } from "../../src/corpus/manifest.js";
 import { projectMembership } from "../../src/corpus/membership-rows.js";
 import { pinnedTypescriptGrammar } from "../../src/corpus/occurrences.js";
-import { PAIR_DOMAIN, PairedHandoffError, runPairedHandoff, verifyPairedHandoff, type PairSide } from "../../src/corpus/paired-handoff.js";
+import { PAIR_DOMAIN, PairedHandoffError, runPairedHandoff, verifyPairDelivery, verifyPairedHandoff, type PairSide } from "../../src/corpus/paired-handoff.js";
 import { writeCorpusShards, type CorpusTables } from "../../src/corpus/shards.js";
 import { sourceRowTables, sortedRows } from "../../src/corpus/source-rows.js";
 import { decodeCorpusTables } from "../../src/corpus/verify-row-tables.js";
@@ -117,7 +117,7 @@ function normalize(tables: CorpusTables): CorpusTables {
 interface MakeOpts {
   name: string; built: TinyBuilt; split: "train" | "validation"; routeBytes: Buffer;
   callee?: "blue" | "green"; mirrorBytes?: Buffer; backend?: boolean; routeCalls?: boolean;
-  singleValued?: string[]; entrySpanShift?: number; backendQualifiers?: Record<string, string[]>; permittedUse?: string;
+  singleValued?: string[]; entrySpanShift?: number; backendQualifiers?: Record<string, string[]>; permittedUse?: string; parent?: string;
 }
 type SealArgs = Omit<Parameters<typeof sealRelease>[0], "profile" | "tables" | "files">;
 interface BuiltRelease { manifest: SealedRelease; tables: CorpusTables; dir: string; sealArgs: SealArgs }
@@ -170,7 +170,7 @@ function makeRelease(opts: MakeOpts): BuiltRelease {
     assertion_evidence: asserted.assertion_evidence.map((r) => ({ ...r })), hyperedges: membership.hyperedges,
     hyperedge_members: membership.hyperedge_members, fragments: membership.fragments, coverage: membership.coverage });
   const sorted = sortedRows(inputs, (i) => i.source_ref);
-  const sealArgs: SealArgs = { parent: null, producer: "@sentropic/engram", release_label: `${opts.split}/tiny-family`,
+  const sealArgs: SealArgs = { parent: opts.parent ?? null, producer: "@sentropic/engram", release_label: `${opts.split}/tiny-family`,
     cursor_by_authority: [{ authority: "engram.producer", cursor: "1" }], ontology: { single_valued: opts.singleValued ?? ["default_backend"] },
     source_plan: { scope_ref: "tiny", purpose_ref: "evaluation", permitted_use, family_id: "tiny-family", split: opts.split, cutoff_ref: CUTOFF, grouping: "single", exclusions: [], inputs: sorted },
     source_versions: sorted.map((i) => ({ source_ref: i.source_ref, source_version: built.commit, tree: i.tree, blob: i.blob })),
@@ -197,10 +197,12 @@ const ENTRY = { subject_id: "entry_entry", object_entity_id: "route_dispatch" };
 const verify = (a: PairSide, b: PairSide, withdraw?: { side: "a" | "b"; assertion_id: string }) =>
   verifyPairedHandoff({ pin: PIN, profile, entry: ENTRY, a, b, ...(withdraw ? { withdraw } : {}) });
 const backendOf = (tables: CorpusTables) => (tables["assertions"] ?? []).filter((r) => r["predicate"] === "default_backend") as Row[];
-const pairReleases = (pair: TinyPair) => ({
-  a: makeRelease({ name: "a", built: pair.a, split: "train", callee: "blue", routeBytes: pair.routeABytes }),
-  b: makeRelease({ name: "b", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes }),
-});
+const makeB = (a: BuiltRelease, opts: Omit<MakeOpts, "split">, split: MakeOpts["split"] = "train") =>
+  makeRelease({ ...opts, split, parent: a.manifest.release_id });
+function pairReleases(pair: TinyPair) {
+  const a = makeRelease({ name: "a", built: pair.a, split: "train", callee: "blue", routeBytes: pair.routeABytes });
+  return { a, b: makeB(a, { name: "b", built: pair.b, callee: "green", routeBytes: pair.routeBBytes }) };
+}
 
 // Use the frozen Git identities and fixture bytes so these regressions run without Git writes.
 function frozenPair(): TinyPair {
@@ -226,7 +228,7 @@ it("r3_refuses_compatible_foreign_template", () => {
 it("r3_refuses_unpermitted_use", () => {
   const pair = frozenPair();
   const { a } = pairReleases(pair);
-  const restricted = makeRelease({ name: "b-restricted", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes, permittedUse: "internal-only" });
+  const restricted = makeB(a, { name: "b-restricted", built: pair.b, callee: "green", routeBytes: pair.routeBBytes, permittedUse: "internal-only" });
   refused(() => verify(sideOf(a), sideOf(restricted)), "permitted-use");
   const permitted_use = "conformance";
   const manifest = sealRelease({ ...restricted.sealArgs, profile, tables: restricted.tables, files: restricted.manifest.files,
@@ -334,6 +336,7 @@ describe("C08 real A/B pair", () => {
     // Frozen golden release identities of the two sealed manifests.
     expect(relA.manifest.release_id).toBe(PAIR.a.release_id);
     expect(relA.manifest.body["source_plan"]).toBe(PAIR.a.source_plan_digest);
+    expect(relB.manifest.body.parent).toBe(relA.manifest.release_id);
     expect(relB.manifest.release_id).toBe(PAIR.b.release_id);
     expect(relB.manifest.body["source_plan"]).toBe(PAIR.b.source_plan_digest);
     expect(handoff.b.slot_key).toBe(handoff.a.slot_key);
@@ -389,13 +392,13 @@ describe("C08 paired refusals", () => {
     expect(new Set(backs.map((r) => r["fragment_id"]))).toEqual(new Set([sha(`fragment:${ROUTE_REF}:backend`), sha(`fragment:${MIRROR_REF}:backend`)]));
     expect(new Set(backs.map((r) => r["source_ref"]))).toEqual(new Set([ROUTE_REF, MIRROR_REF]));
     expect((relAM.tables["sources"] ?? []).map((r) => r["source_ref"])).toContain(MIRROR_REF);
-    expect(verify(sideOf(relAM), sideOf(makeRelease({ name: "b-for-mirror", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes })),
+    expect(verify(sideOf(relAM), sideOf(makeB(relAM, { name: "b-for-mirror", built: pair.b, callee: "green", routeBytes: pair.routeBBytes })),
       { side: "a", assertion_id: backs[0]!.assertion_id as string }).withdrawn)
       .toEqual({ side: "a", assertion_id: backs[0]!.assertion_id, surviving_assertion_ids: [backs[1]!.assertion_id] });
     // Withdrawing the sole B support empties the slot, so the pair is refused.
-    const relB = makeRelease({ name: "b-sole", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes });
-    const backB = backendOf(relB.tables)[0]!;
     const relA = makeRelease({ name: "a-plain", built: pair.a, split: "train", callee: "blue", routeBytes: pair.routeABytes });
+    const relB = makeB(relA, { name: "b-sole", built: pair.b, callee: "green", routeBytes: pair.routeBBytes });
+    const backB = backendOf(relB.tables)[0]!;
     refused(() => verify(sideOf(relA), sideOf(relB), { side: "b", assertion_id: backB.assertion_id as string }), "withdrawal-survivor");
     // A withdrawal must name a backend assertion of that side.
     refused(() => verify(sideOf(relA), sideOf(relB), { side: "a", assertion_id: PAIR.entry_hop.assertion_id as string }), "withdrawal-target");
@@ -405,7 +408,7 @@ describe("C08 paired refusals", () => {
     const pair = frozenPair();
     const { a: relA, b: relB } = pairReleases(pair);
     expect(verify(sideOf(relA), sideOf(relB)).mixed_pins).toBe(0);
-    const noOntology = makeRelease({ name: "b-no-ontology", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes, singleValued: [] });
+    const noOntology = makeB(relA, { name: "b-no-ontology", built: pair.b, callee: "green", routeBytes: pair.routeBBytes, singleValued: [] });
     refused(() => verify(sideOf(relA), sideOf(noOntology)), "mixed-pin");
     refused(() => verify(sideOf(relA), { manifest: relB.manifest, tables: relA.tables as PairSide["tables"] }), "bad-release");
     refused(() => verifyPairedHandoff({ pin: { ...PIN, templateDigestSha256: sha("foreign template") }, profile, entry: ENTRY, a: sideOf(relA), b: sideOf(relB) }), "bad-pin");
@@ -414,11 +417,11 @@ describe("C08 paired refusals", () => {
   it("refuses an entry hop that moved, a slot that did not persist, and a backend fact that was reused", () => {
     const pair = frozenPair();
     const { a: relA } = pairReleases(pair);
-    const moved = makeRelease({ name: "b-moved", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes, entrySpanShift: 1 });
+    const moved = makeB(relA, { name: "b-moved", built: pair.b, callee: "green", routeBytes: pair.routeBBytes, entrySpanShift: 1 });
     refused(() => verify(sideOf(relA), sideOf(moved)), "entry-moved");
-    const otherSlot = makeRelease({ name: "b-slot", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes, backendQualifiers: { pair: ["moved"] } });
+    const otherSlot = makeB(relA, { name: "b-slot", built: pair.b, callee: "green", routeBytes: pair.routeBBytes, backendQualifiers: { pair: ["moved"] } });
     refused(() => verify(sideOf(relA), sideOf(otherSlot)), "slot-moved");
-    const reused = makeRelease({ name: "b-reused", built: pair.a, split: "validation", callee: "blue", routeBytes: pair.routeABytes });
+    const reused = makeB(relA, { name: "b-reused", built: pair.a, callee: "blue", routeBytes: pair.routeABytes });
     refused(() => verify(sideOf(relA), sideOf(reused)), "backend-fact");
   });
 
@@ -449,15 +452,17 @@ describe("C08 paired refusals", () => {
     refused(() => verify(sideOf(relA), sideOf(relBUnrelated), { side: "b", assertion_id: backB }), "withdrawal-survivor");
   });
 
-  it("refuses a missing backend, a missing second-hop calls path, and a split index without both train and dev", () => {
+  it("refuses a missing backend, a missing second-hop calls path, and a family present in two splits and an incorrect parent", () => {
     const pair = frozenPair();
     const { a: relA } = pairReleases(pair);
-    const noBackend = makeRelease({ name: "b-no-backend", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes, backend: false });
+    const noBackend = makeB(relA, { name: "b-no-backend", built: pair.b, callee: "green", routeBytes: pair.routeBBytes, backend: false });
     refused(() => verify(sideOf(relA), sideOf(noBackend)), "backend-missing");
-    const noCalls = makeRelease({ name: "b-no-calls", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes, routeCalls: false });
+    const noCalls = makeB(relA, { name: "b-no-calls", built: pair.b, callee: "green", routeBytes: pair.routeBBytes, routeCalls: false });
     refused(() => verify(sideOf(relA), sideOf(noCalls)), "path-missing");
-    const bothTrain = makeRelease({ name: "b-train", built: pair.b, split: "train", callee: "green", routeBytes: pair.routeBBytes });
-    refused(() => verify(sideOf(relA), sideOf(bothTrain)), "index-split");
+    const crossSplit = makeB(relA, { name: "b-dev", built: pair.b, callee: "green", routeBytes: pair.routeBBytes }, "validation");
+    refused(() => verify(sideOf(relA), sideOf(crossSplit)), "index-split");
+    const unlinked = makeRelease({ name: "b-unlinked", built: pair.b, split: "train", callee: "green", routeBytes: pair.routeBBytes });
+    refused(() => verify(sideOf(relA), sideOf(unlinked)), "parent");
     refused(() => verify(sideOf(relA), sideOf(relA)), "bad-side");
   });
 
@@ -481,19 +486,25 @@ describe("C08 paired refusals", () => {
 });
 
 describe("C08 train/dev index and CLI", () => {
-  it("delivers the permitted train and dev manifests as one (group, release_id, source_plan_digest) entry each, derived from the sealed manifests and bound in the handoff", () => {
+  it("refuses a delivery without one train and one dev lineage", () => {
+    const { a, b } = pairReleases(frozenPair());
+    const input = { pin: PIN, profile, entry: ENTRY, a: sideOf(a), b: sideOf(b) };
+    for (const inputs of [[input], [input, input]]) refused(() => verifyPairDelivery(inputs), "delivery-splits");
+  });
+
+  it("accepts a same-split lineage and binds both (group, release_id, source_plan_digest) entries, derived from the sealed manifests and bound in the handoff", () => {
     const pair = frozenPair();
     const { a: relA, b: relB } = pairReleases(pair);
     const handoff = verify(sideOf(relA), sideOf(relB));
-    const groupOf = (rel: BuiltRelease, split: string) => ({ family_id: "tiny-family", split, cutoff_ref: CUTOFF, permitted_use: "conformance", exclusions: [] });
+    const groupOf = (split: string) => ({ family_id: "tiny-family", split, cutoff_ref: CUTOFF, permitted_use: "conformance", exclusions: [] });
     expect(handoff.index).toEqual({
-      train: [{ group: groupOf(relA, "train"), release_id: relA.manifest.release_id, source_plan_digest: relA.manifest.body["source_plan"] }],
-      dev: [{ group: groupOf(relB, "dev"), release_id: relB.manifest.release_id, source_plan_digest: relB.manifest.body["source_plan"] }],
+      train: [relA, relB].map((rel) => ({ group: groupOf("train"), release_id: rel.manifest.release_id, source_plan_digest: rel.manifest.body["source_plan"] })),
+      dev: [],
     });
-    // The sealed manifests themselves: A is the train manifest, B the validation (dev) manifest, both conformance-permitted.
+    // Both sealed manifests belong to the same conformance family and split.
     expect(relA.manifest.source_plan).toMatchObject({ split: "train", permitted_use: "conformance", family_id: "tiny-family" });
     expect(relA.manifest.policies).toMatchObject({ permitted_use: "conformance", byte_view: "committed-source" });
-    expect(relB.manifest.source_plan).toMatchObject({ split: "validation", permitted_use: "conformance", family_id: "tiny-family" });
+    expect(relB.manifest.source_plan).toMatchObject({ split: "train", permitted_use: "conformance", family_id: "tiny-family" });
     expect(relB.manifest.policies).toMatchObject({ permitted_use: "conformance", byte_view: "committed-source" });
     expect(handoff.template_pin).toBe(BACKEND_TEMPLATE_DIGEST);
     expect(handoff.schema).toBe("engram_corpus_paired_handoff_v1");
@@ -535,7 +546,7 @@ describe("C08 train/dev index and CLI", () => {
       expect(ok.body.entry.assertion_id).toBe(PAIR.entry_hop.assertion_id);
       expect(ok.receipt_digest).toBe(ok.body.digest);
       expect(process.exitCode ?? 0).toBe(0);
-      const noOntology = makeRelease({ name: "b-cli-no-ontology", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes, singleValued: [] });
+      const noOntology = makeB(relA, { name: "b-cli-no-ontology", built: pair.b, callee: "green", routeBytes: pair.routeBBytes, singleValued: [] });
       const badPath = writeSide("b-foreign.json", sideOf(noOntology));
       const badText = await runCli(aPath, badPath, "--pin", pinPath);
       const bad = JSON.parse(badText.trim()) as Record<string, any>;
