@@ -6,13 +6,13 @@ import {
   codexHookCommand, currentGitAttribute, currentGitDriverHeader, currentMarkdownSection,
   earlyGeminiMcpEntry, geminiMcpEntry, generatedAssistantFiles, generatedClaudeCommands, generatedGitHooks, generatedMarkdown,
   generatedReplacement, generatedSkills, gitAttribute, gitDriverCommand, gitDriverHeader, gitDriverLabel,
-  hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyMarkdownHeading, legacyOutputName, markdownSection,
+  hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyProvenanceKeys, legacyMarkdownHeading, legacyOutputName, markdownSection,
   newName, oldGitAttribute, oldName,
   openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, slashPath, stateDirectoryReference, statePathKeys, stateReference,
 } from "./legacy-state-names.js";
 
 export type ContentKind = "state" | "yaml" | "ignore" | "assistant" | "markdown" |
-  "client-json" | "client-toml" | "attributes" | "git-config" | "hook" | "copy";
+  "converted-markdown" | "client-json" | "client-toml" | "attributes" | "git-config" | "hook" | "copy";
 
 export function collision(location: string): never {
   throw new Error(`Migration collision at ${location}. Resolve the old and new entries before applying.`);
@@ -249,6 +249,21 @@ function migrateYaml(text: string, location: string, report: (message: string) =
 export function migrateText(text: string, kind: ContentKind, location: string, report: (message: string) => void, stateDir?: string, integrationPath?: string, movePlugin?: boolean): string {
   switch (kind) {
     case "copy": return text;
+    case "converted-markdown": {
+      const header = /^\uFEFF?---[^\S\r\n]*\r?\n([\s\S]*?)^---[^\S\r\n]*(?=\r?$)/m.exec(text);
+      if (header?.index !== 0 || !header[1]) return text;
+      const contents = header[1];
+      const keys = new Set([...contents.matchAll(/^([A-Za-z_]\w*)[^\S\r\n]*:/gm)].map((match) => match[1]));
+      const converted = contents.replace(/^([A-Za-z_]\w*)(?=[^\S\r\n]*:)/gm, (key) => {
+        const current = legacyProvenanceKeys.get(key);
+        if (!current) return key;
+        if (keys.has(current)) collision(location + ":" + current);
+        keys.add(current);
+        return current;
+      });
+      const offset = header[0].indexOf("\n") + 1;
+      return text.slice(0, offset) + converted + text.slice(offset + contents.length);
+    }
     case "state":
     case "client-json": return migrateJson(text, kind, location, report, integrationPath, movePlugin);
     case "yaml": return migrateYaml(text, location, report, stateDir);

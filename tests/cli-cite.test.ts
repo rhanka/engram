@@ -22,8 +22,8 @@ afterEach(() => {
 
 const OCR_MARKDOWN = [
   "---",
-  'graphify_source_file: "/abs/paper.pdf"',
-  "graphify_conversion: mistral-ocr",
+  'engram_source_file: "/abs/paper.pdf"',
+  "engram_conversion: mistral-ocr",
   "---",
   "",
   "# Introduction",

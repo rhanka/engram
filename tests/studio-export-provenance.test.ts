@@ -56,8 +56,8 @@ function makeProject(): { root: string; stateDir: string } {
     join(convertedDir, "paper-a1b2.md"),
     [
       "---",
-      `graphify_source_file: ${JSON.stringify(pdfPath)}`,
-      "graphify_conversion: mistral-ocr",
+      `engram_source_file: ${JSON.stringify(pdfPath)}`,
+      "engram_conversion: mistral-ocr",
       "---",
       "",
       "# Page 1",

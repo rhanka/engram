@@ -35,8 +35,8 @@ import type { OntologyCitation } from "../src/types.js";
 
 const OCR_MARKDOWN = [
   "---",
-  'graphify_source_file: "/abs/CONTRIBUTION_AI.pdf"',
-  "graphify_conversion: mistral-ocr",
+  'engram_source_file: "/abs/CONTRIBUTION_AI.pdf"',
+  "engram_conversion: mistral-ocr",
   "---",
   "",
   "# CONTRIBUTION DE L'IA À UNE AÉRONAUTIQUE PÉRENNE",

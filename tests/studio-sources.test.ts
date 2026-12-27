@@ -50,7 +50,7 @@ function makeProject(): { root: string; stateDir: string } {
   const mdRel = ".graphify/converted/pdf/report_one_abc123.md";
   writeFileSync(
     join(convertedDir, "report_one_abc123.md"),
-    `---\ngraphify_source_file: ${JSON.stringify(originalAbs)}\ngraphify_conversion: mistral-ocr\n---\n\nOCR transcript body\n`,
+    `---\nengram_source_file: ${JSON.stringify(originalAbs)}\nengram_conversion: mistral-ocr\n---\n\nOCR transcript body\n`,
   );
   writeFileSync(
     join(convertedDir, "report_one_abc123.ocr.json"),
@@ -190,7 +190,7 @@ describe("buildLiveProvenance", () => {
     const mdRel = ".graphify/converted/pdf/x_deadbeef.md";
     writeFileSync(
       join(convertedDir, "x_deadbeef.md"),
-      `---\ngraphify_source_file: ${JSON.stringify(outside)}\ngraphify_conversion: unpdf\n---\nbody\n`,
+      `---\nengram_source_file: ${JSON.stringify(outside)}\nengram_conversion: unpdf\n---\nbody\n`,
     );
     writeFileSync(
       join(stateDir, "graph.json"),

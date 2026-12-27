@@ -48,7 +48,7 @@ function writeConverted(root: string, stem: string, originalAbs: string, convers
   const rel = `.graphify/converted/pdf/${stem}.md`;
   writeFileSync(
     join(root, rel),
-    `---\ngraphify_source_file: ${JSON.stringify(originalAbs)}\ngraphify_conversion: ${conversion}\n---\n\nbody\n`,
+    `---\nengram_source_file: ${JSON.stringify(originalAbs)}\nengram_conversion: ${conversion}\n---\n\nbody\n`,
   );
   return rel;
 }
@@ -210,8 +210,8 @@ describe("walk safety", () => {
     const root = makeRoot();
     const a = join(root, ".graphify", "converted", "pdf", "a.md");
     const b = join(root, ".graphify", "converted", "pdf", "b.md");
-    writeFileSync(a, `---\ngraphify_source_file: ${JSON.stringify(b)}\n---\nA\n`);
-    writeFileSync(b, `---\ngraphify_source_file: ${JSON.stringify(a)}\n---\nB\n`);
+    writeFileSync(a, `---\nengram_source_file: ${JSON.stringify(b)}\n---\nA\n`);
+    writeFileSync(b, `---\nengram_source_file: ${JSON.stringify(a)}\n---\nB\n`);
     const cited = ".graphify/converted/pdf/a.md";
 
     const { documents } = buildCitedSourceProvenance([cited], {
@@ -231,7 +231,7 @@ describe("walk safety", () => {
     for (let i = 0; i < 14; i += 1) {
       writeFileSync(
         join(dir, `lvl${i}.md`),
-        `---\ngraphify_source_file: ${JSON.stringify(join(dir, `lvl${i + 1}.md`))}\n---\nL${i}\n`,
+        `---\nengram_source_file: ${JSON.stringify(join(dir, `lvl${i + 1}.md`))}\n---\nL${i}\n`,
       );
     }
     writeFileSync(join(dir, "lvl14.md"), "no frontmatter\n");
