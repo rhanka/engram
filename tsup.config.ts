@@ -289,16 +289,6 @@ const configs: Options[] = [
     external: optionalRuntimeDeps,
   },
   {
-    entry: { "cli-compat": "src/cli-compat.ts" },
-    esbuildPlugins: [metafileEvidence("cli-compat")],
-    format: ["esm"],
-    banner: { js: "#!/usr/bin/env node" },
-    sourcemap: false,
-    target: "node20",
-    splitting: false,
-    external: optionalRuntimeDeps,
-  },
-  {
     entry: { "skill-runtime": "src/skill-runtime.ts" },
     esbuildPlugins: [jsonPdfjsGlyphs, metafileEvidence("skill-runtime")],
     format: ["esm"],
