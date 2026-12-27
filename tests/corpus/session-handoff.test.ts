@@ -223,18 +223,21 @@ it("emits a labelled GraphLM session fixture from Engram journal and managed-rea
   for (const [name, status, error, bytes] of expected) {
     expect(bundle.query.messages[name!].envelope.body).toMatchObject({ status, error, bytes });
   }
-  const { externalAttestation, ...payload } = bundle;
+  const { externalAttestation } = bundle;
   const metadata = { producerId: producer, ...attestation, evolMilestones: ["EVOL-13", "EVOL-14"] };
   expect(externalAttestation).toEqual({ ...metadata,
-    attestationDigest: digestFor("graphlm/external-session-attestation/v1", {
-      ...metadata, provenance: "fixture", payloadDigest: sha256(canonicalBytes(payload)), roots: [genesisRoot, successorRoot],
-    }) });
+    attestationDigest: sha256(`graphlm/external-session-attestation/v1\0${canonicalBytes(metadata)}`),
+  });
   expect(query.messages.readReply.body.selected).toMatchObject([
     { logicalId: [digest("candidate-a"), digest("candidate-b"), digest("candidate-c")].sort()[2], score: 0.5 },
     { score: 0.25 }, { score: 0.25 },
   ]);
   const revised = encode({ ...input, query: { ...query, suffixes: [...query.suffixes, "w07-suffix-c"] } });
-  expect(JSON.parse(revised.bytes.toString("utf8")).externalAttestation.attestationDigest).not.toBe(externalAttestation.attestationDigest);
+  const revisedBundle = JSON.parse(revised.bytes.toString("utf8"));
+  expect(revisedBundle.query.context.suffixes).toEqual([...query.suffixes, "w07-suffix-c"]);
+  expect(revisedBundle.externalAttestation).toEqual(externalAttestation);
+  expect(revised.digest).toBe(sha256(revised.bytes));
+  expect(revised.digest).not.toBe(result.digest);
   if (process.env.W07_FIXTURE_OUT) writeFileSync(process.env.W07_FIXTURE_OUT, result.bytes);
 });
 

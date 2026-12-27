@@ -22,6 +22,10 @@ export interface SessionHandoffCapture {
   };
   /** Additional roots known to the receiver, such as roots from its local stores. */
   readonly excludedFrameRoots: readonly string[];
+  /**
+   * The v1 attestation digest covers metadata only and can be copied between bundles.
+   * Bundle integrity rests on the raw bundle SHA-256 communicated separately to the receiver.
+   */
   readonly attestation: { readonly engramCommit: string; readonly releaseManifestDigest: string; readonly transportDigest: string };
 }
 
@@ -29,7 +33,7 @@ const schemaRoot = new URL(import.meta.url.endsWith("/session-handoff.ts")
   ? "../../tests/fixtures/corpus/l04/" : "./corpus-wire/", import.meta.url);
 let validate: ReturnType<typeof createWireValidator>;
 
-/** Encode a capture claim and return canonical bytes and their SHA-256 for receiver verification. */
+/** Encode a capture claim and return canonical bytes and their raw SHA-256 to send separately to the receiver. */
 export function encodeSessionHandoff(capture: SessionHandoffCapture) {
   requireMatch(capture?.frame?.messages && capture?.query?.messages && capture?.attestation, "missing capture fields");
   const { frame, query, provenance, excludedFrameRoots, attestation } = capture;
@@ -48,9 +52,9 @@ export function encodeSessionHandoff(capture: SessionHandoffCapture) {
   requireMatch(typeof engramCommit === "string" && engramCommit.length === 40 && /^[a-f0-9]{40}$/.test(engramCommit) &&
     isDigest(releaseManifestDigest) && isDigest(transportDigest), "invalid attestation metadata");
   const metadata = { producerId: producer, engramCommit, releaseManifestDigest, transportDigest, evolMilestones: ["EVOL-13", "EVOL-14"] };
-  const externalAttestation = { ...metadata, attestationDigest: digestFor("graphlm/external-session-attestation/v1", {
-    ...metadata, provenance, payloadDigest: sha256(canonicalBytes(payload)), roots,
-  }) };
+  const externalAttestation = {
+    ...metadata, attestationDigest: digestFor("graphlm/external-session-attestation/v1", metadata),
+  };
   const bytes = Buffer.from(canonicalBytes({ ...payload, externalAttestation }));
   return { bytes, digest: sha256(bytes) };
 }
