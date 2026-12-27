@@ -3,9 +3,10 @@ import {
   chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync,
   statSync, symlinkSync, writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import os, { tmpdir } from "node:os";
 import { dirname, join, sep, win32 } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Command } from "commander";
 import ts from "typescript";
 import { afterEach, expect, it, vi } from "vitest";
@@ -226,6 +227,71 @@ it("preflights collisions across all requested roots and JSON keys", () => {
   put(root, ".engram/graph.json", '{"engram_source_url":"old","engram_source_url":"new"}');
   expect(() => migrateLegacyState({ root, apply: true })).toThrow(/collision.*engram_source_url/i);
   expect(readdirSync(root)).toEqual([".engram", "engram.yaml"]);
+});
+
+it("renames only the state directory in parallel graph links, preserving their order and topology signature", () => {
+  const root = project();
+  const nodes = [{ id: "a" }, { id: "b" }];
+  const links = [
+    { source: "a", target: "b", relation: "uses", source_file: ".engram/z.ts", confidence: "EXTRACTED",
+      citations: [{ source_file: ".engram/citation.ts", quote: "original" }], path: ".engram/metadata" },
+    { source: "a", target: "b", relation: "uses", source_file: ".engram/a.ts", confidence: "EXTRACTED" },
+    { source: "a", target: "b", relation: "defines", source_file: ".engram/b.ts", confidence: "INFERRED" },
+    { source: "a", target: "b", relation: "mentions", source_file: "engram.yaml" },
+  ];
+  const topology_signature = 'topo/2;n=2;e=4;["a","b"]|["a","b","defines"];["a","b","mentions"];["a","b","uses"];["a","b","uses"]';
+  const graph = { nodes, links, topology_signature };
+  put(root, ".engram/graph.json", JSON.stringify(graph, null, 2));
+
+  migrateLegacyState({ root, apply: true });
+
+  const migrated = json(root, ".engram/graph.json");
+  expect(migrated).toEqual({ ...graph, links: [
+    { ...links[0], source_file: ".engram/z.ts" },
+    { ...links[1], source_file: ".engram/a.ts" },
+    { ...links[2], source_file: ".engram/b.ts" },
+    links[3],
+  ] });
+});
+
+it("identifies colliding parallel link rows before writing anywhere", () => {
+  const root = project();
+  const userDirectory = project();
+  const link = { source: "a", target: "b", relation: "uses", confidence: "EXTRACTED" };
+  const graph = JSON.stringify({ nodes: [{ id: "a" }, { id: "b" }], links: [
+    { ...link, source_file: ".engram/a.ts" },
+    { ...link, source_file: ".engram/a.ts", relation: "defines" },
+    { source_file: ".engram/a.ts", ...link },
+  ] });
+  put(root, "engram.yaml", "state_dir: .engram\n");
+  put(userDirectory, ".engram/graph.json", graph);
+
+  expect(() => migrateLegacyState({ root, userDirectory, apply: true }))
+    .toThrow(/collision.*graph\.json.*links\[0\].*\.engram\/a\.ts.*links\[2\].*\.engram\/a\.ts/i);
+  expect(readdirSync(root)).toEqual(["engram.yaml"]);
+  expect(read(root, "engram.yaml")).toBe("state_dir: .engram\n");
+  expect(readdirSync(userDirectory)).toEqual([".engram"]);
+  expect(read(userDirectory, ".engram/graph.json")).toBe(graph);
+});
+
+it.each([
+  { key: 'jcs:{"confidence":"EXTRACTED","source_file":".engram/a.ts"}' },
+  { linkId: "source-file-dependent-id" },
+  { source_file_digest: "sha256:abc123" },
+  { evidence_observations: [{ source_file: ".engram/a.ts", confidence: "EXTRACTED" }] },
+])("reports a graph with path-dependent evidence or an unverifiable stored key and preserves its bytes", (fields) => {
+  const root = project();
+  const link = { source: "a", target: "b", relation: "uses", source_file: ".engram/a.ts", confidence: "EXTRACTED" };
+  const graph = JSON.stringify({ schema: "engram_graph_v1", nodes: [{ id: "a" }, { id: "b" }], links: [
+    { ...link, ...fields }, { ...link, relation: "defines" },
+  ] }, null, 2);
+  put(root, ".engram/graph.json", graph);
+
+  const result = migrateLegacyState({ root, apply: true });
+
+  expect(result.reports.join("\n")).toMatch(/graph\.json.*links\[0\].*preserve bytes/);
+  expect(result.changes).toEqual([]);
+  expect(read(root, ".engram/graph.json")).toBe(graph);
 });
 
 it("resumes after the original was moved to its dated backup", () => {
@@ -472,13 +538,15 @@ it.runIf(process.platform === "linux")("does not let a reused PID block recovery
 function crashRunner() {
   const runtime = project();
   put(runtime, "package.json", '{"type":"module"}');
+  const yamlUrl = pathToFileURL(createRequire(import.meta.url).resolve("yaml")).href;
   for (const part of ["converter", "content", "names", "transaction"]) {
     const filename = `legacy-state-${part}`;
     const source = readFileSync(new URL(`../src/${filename}.ts`, import.meta.url), "utf8");
     const { outputText } = ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
     });
-    put(runtime, filename + ".js", outputText);
+    // Resolve the dependency at the checkout before handing the modules to Node.
+    put(runtime, filename + ".js", outputText.replace('from "yaml"', `from ${JSON.stringify(yamlUrl)}`));
   }
   const runner = fileURLToPath(new URL("./fixtures/legacy-state/crash-runner.mjs", import.meta.url));
   return (root: string, step: number | "readonly" = 0, raceTarget?: string,

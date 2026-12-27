@@ -48,8 +48,7 @@ jobs:
         run: npm ci --legacy-peer-deps --ignore-scripts
 
       - name: Run converter suites
-        # The instrumented children transpile into temp directories and
-        # resolve the same dependencies as the checkout.
+        # Keep the runner's temporary files together under the checkout.
         env:
           TMPDIR: ${{ github.workspace }}/.tmp/converter-ci
           TEMP: ${{ github.workspace }}/.tmp/converter-ci
