@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { currentStateName, legacyOutputName, legacyStateName, legacyWorkingPrefix, workingTarget } from "./legacy-state-names.js";
-import { migrationRequired, requireMigratedState } from "./legacy-state-guard.js";
+import { migrationRequired, requireMigratedState, requireMigratedStateEntry, requireMigratedStatePath } from "./legacy-state-guard.js";
 
 export const DEFAULT_ENGRAM_STATE_DIR = currentStateName;
 /** @deprecated Historical state name, retained for API compatibility. */
@@ -237,19 +237,27 @@ export function legacyWorkingFilePath(path: string): string {
 }
 
 export function resolveWorkingFileInput(path: string): string {
+  requireMigratedStatePath(path);
   if (!existsSync(path)) {
     const legacy = legacyWorkingFilePath(path);
-    if (legacy !== path && existsSync(legacy)) throw migrationRequired(legacy);
+    if (legacy !== path && existsSync(legacy)) {
+      const dir = dirname(resolve(path));
+      const root = basename(dir) === currentStateName ? dirname(dir) : dir;
+      throw migrationRequired(legacy, false, root);
+    }
   }
   return path;
 }
 
 /** Resolve an explicit graph path or the current workspace default. */
 export function resolveGraphInputPath(graphPath?: string, root = "."): string {
-  if (graphPath) return resolve(graphPath);
-  const current = defaultGraphPath(root);
-  if (!existsSync(current)) requireMigratedState(root);
-  return current;
+  if (graphPath) {
+    const explicit = resolve(graphPath);
+    requireMigratedStatePath(explicit);
+    return explicit;
+  }
+  requireMigratedStateEntry(root, "graph.json");
+  return defaultGraphPath(root);
 }
 
 export function defaultManifestPath(root?: string): string {
@@ -264,6 +272,7 @@ export function defaultTranscriptsDir(root?: string): string {
 export type WorktreeStateKind = "engram" | "graphify" | "graphify-out" | null;
 
 export function detectWorktreeStateKind(root: string): WorktreeStateKind {
+  requireMigratedState(root);
   return hasEngramState(root) ? "engram" : null;
 }
 

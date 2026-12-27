@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,6 +61,15 @@ describe("Mistral OCR v4 structured sidecar capture", () => {
     delete process.env.ENGRAM_PDF_OCR;
     delete process.env.ENGRAM_PDF_OCR_MODEL;
     while (tempDirs.length > 0) rmSync(tempDirs.pop()!, { recursive: true, force: true });
+  });
+
+  it("checks default output state before creating OCR artifacts", async () => {
+    mkdirSync(join(tmpDir, ".graphify"));
+    vi.spyOn(process, "cwd").mockReturnValue(tmpDir);
+    await expect(augmentDetectionWithPdfPreflight(detection(pdfPath, tmpDir), { mode: "always" }))
+      .rejects.toThrow(/engram migrate-state/);
+    expect(existsSync(join(tmpDir, ".engram"))).toBe(false);
+    expect(convertPdfMock).not.toHaveBeenCalled();
   });
 
   it("writes <stem>.ocr.json with normalized geometry when the response is structured", async () => {
