@@ -1,6 +1,6 @@
 # Mixed Corpus Benchmark
 
-A small mixed-input corpus: Python source files, a markdown paper with arXiv citations, and one image. Tests engram on different file types in a single run.
+A small mixed-input corpus: Python source files, a markdown paper with arXiv citations, and one image. Tests Engram on different file types in a single run.
 
 ## Corpus (5 files)
 
@@ -17,7 +17,7 @@ Note: the original benchmark included `attention_arabic.png` (an Arabic-language
 ## How to run
 
 ```bash
-npm install -g engram
+npm install -g @sentropic/engram
 
 engram install                        # Claude Code
 engram install --platform codex       # Codex

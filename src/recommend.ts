@@ -79,7 +79,7 @@ function uniqueSorted(values: Iterable<string>): string[] {
   return [...new Set([...values].filter(Boolean).map(normalizePath))].sort(compareStrings);
 }
 
-function isEngramStatePath(path: string): boolean {
+function isGraphStatePath(path: string): boolean {
   const normalized = normalizePath(path);
   return normalized === ".engram" || normalized.startsWith(".engram/");
 }
@@ -303,7 +303,7 @@ export function buildCommitRecommendation(
   changedFilesInput: string[],
   options: CommitRecommendationOptions = {},
 ): CommitRecommendation {
-  const changedFiles = uniqueSorted(changedFilesInput).filter((file) => !isEngramStatePath(file));
+  const changedFiles = uniqueSorted(changedFilesInput).filter((file) => !isGraphStatePath(file));
   const staleness = stalenessFrom(options);
   const maxGroups = Math.max(1, options.maxGroups ?? 6);
   const maxNodes = Math.max(1, options.maxNodes ?? 60);

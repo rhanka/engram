@@ -277,7 +277,7 @@ QA computes the sha256 over canonical JSON: sorted object keys, no insignificant
 whitespace, stable array order. A blocking target that sets
 `require_producer_proof: true` passes only when:
 
-- the manifest embeds this structured contract or references a Engram built-in
+- the manifest embeds this structured contract or references an Engram built-in
   contract ID known to the installed version;
 - the computed contract hash is present in
   `citations.extraction.allowed_contract_hashes`;
@@ -560,7 +560,8 @@ candidate set.
 ## Publication Integration
 
 Publication-like commands must take a target and run QA on the final staged
-bundle before serving, copying, or pushing it.
+bundle before serving, copying, or pushing it. The following example uses the
+proposed `engram studio bundle` command, which the CLI does not yet provide.
 
 ```bash
 engram studio bundle --target mystery_public_studio --out .engram/studio-next

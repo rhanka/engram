@@ -4,7 +4,7 @@
 
 Use the external `public-domaine-mystery-sagas-pack` repository as a real open corpus for ontology lifecycle UATs and UI mockups.
 
-This is not a Engram fixture package. Engram must not vendor the real corpus. The corpus remains external so Engram can stay generic, small, and license-isolated while still testing against realistic text.
+This is not an Engram fixture package. Engram must not vendor the real corpus. The corpus remains external so Engram can stay generic, small, and license-isolated while still testing against realistic text.
 
 External corpus repository:
 

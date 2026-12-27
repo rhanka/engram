@@ -36,7 +36,7 @@ Implementation surfaces:
 | Flow-port edge routing + tessellation | `packages/graph/src/render-geometry.ts:529-689` |
 | Route-style codes / string mapping | `packages/graph/src/types.ts:72-77,142`, `packages/graph/src/styles.ts:91-99` |
 | Branch-label legibility policy | `packages/graph/src/gitflow-labels.ts` (spec: SPEC_GITFLOW_LABELS.md) |
-| Data producer | `src/agent-stats/project-graph.ts` via `engram agent-stats project-graph` (`src/cli.ts:2641`) |
+| Historical data producer | `src/agent-stats/project-graph.ts`. Agent-stats now lives in the h2a package `@sentropic/agent-stats`. |
 | All-repos build script | `.engram/scratch/build-multi-gitflow.mjs` |
 | Live UAT page | `.engram/uat/gitflow-live/index.html` |
 
@@ -245,6 +245,9 @@ Two sizing knobs live on this view's boundary and are worth naming:
 
 ## 6. Data pipeline
 
+The historical pipeline used the former agent-stats commands shown below.
+The Engram CLI still provides the merge step.
+
 ```
 engram agent-stats sync                          # parse transcripts → facts
 engram agent-stats project-graph \
@@ -254,18 +257,17 @@ engram merge-graphs a.json b.json … --out m.json # multi-repo union
 node .engram/scratch/build-multi-gitflow.mjs     # the all-repos orchestration of the above
 ```
 
-- **Producer** — `engram agent-stats project-graph` (`src/cli.ts:2641-2698`): builds
+- **Historical producer** — `engram agent-stats project-graph` built
   the rename-aware project graph of #257. Relevant options: `--config` (ProjectIdentity
   JSON), `--out`, `--no-commits`, `--no-branches`, `--git-since <date>` (hybrid git
   skeleton window, default `"6 months ago"`, `all` = full history) and
-  `--git-max-count <n>` (default 2000) (`src/cli.ts:2652-2653`, plumbed at
-  `src/agent-stats/index.ts:741-758`). It emits the relations the view consumes —
+  `--git-max-count <n>` (default 2000). It emitted the relations the view consumes —
   `touched-branch`, `produced`, `commit-parent`, `branch-head`, `derived-from`
   (`src/agent-stats/project-graph.ts:519,559,625,666,683`) — plus `t` = committer-date
-  on dated Commit nodes. It does **not** yet emit `merged-as` (§8).
-- **Merge** — `engram merge-graphs <graphs…>` (`src/cli.ts:3335`) unions per-repo
+  on dated Commit nodes. It did **not** emit `merged-as` (§8).
+- **Merge** — `engram merge-graphs <graphs…>` (`src/cli.ts`) unions per-repo
   graphs into one multi-band scene.
-- **All-repos script** — `.engram/scratch/build-multi-gitflow.mjs`: for every
+- **Historical all-repos script** — `.engram/scratch/build-multi-gitflow.mjs`: for every
   `~/src/<dir>` with a `.git` (mechanical rule, `:52-57`), writes a per-repo
   ProjectIdentity cfg, runs `sync` + `project-graph --git-since all --git-max-count
   3000`, keeps repos yielding >0 Session or >0 Commit nodes (`:103-104`), **de-collides

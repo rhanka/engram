@@ -172,7 +172,7 @@ describe("merge-graphs — homonym repo collision prevention", () => {
   it("two repos with same basename but different GitHub remotes get different repo tags", () => {
     const dir = tempDir();
 
-    // Both repos are named "engram" but belong to different GitHub owners
+    // Both repos are named "Engram" but belong to different GitHub owners
     const repoA = join(dir, "user-a", "engram");
     const repoB = join(dir, "user-b", "engram");
     mkdirSync(join(repoA, ".engram"), { recursive: true });
@@ -233,7 +233,7 @@ describe("merge-graphs — homonym repo collision prevention", () => {
     };
 
     const repoTags = merged.nodes.map((n) => n.repo);
-    // Both have same basename "engram" but MUST differ (different absolute paths)
+    // Both have same basename "Engram" but MUST differ (different absolute paths)
     expect(repoTags[0]).not.toBe(repoTags[1]);
     // Both must follow the local fallback pattern
     expect(repoTags[0]).toMatch(/^repo:local\/engram@[0-9a-f]{8}$/);

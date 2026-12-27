@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Build a STANDALONE static export of the Svelte studio SPA, pre-loaded with a
- * engram state dir, so it can be served by GitHub Pages (or opened off the
+ * Engram state dir, so it can be served by GitHub Pages (or opened off the
  * filesystem) WITHOUT the `engram ontology studio` server.
  *
  * THE BUNDLE IS PRODUCED BY THE REAL EXPORTER. `buildStaticStudio`

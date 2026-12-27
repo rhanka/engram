@@ -317,7 +317,7 @@ function removeJsonFiles(dir: string): void {
 
 /** Filesystem caches reuse the source_file helpers from live-cache-keys.js. */
 
-/** Returns engram cache path - creates it if needed. */
+/** Returns Engram cache path - creates it if needed. */
 export function cacheDir(root: string = ".", options: CacheOptions = {}): string {
   const namespace = cacheNamespace(options);
   const kindDir = join(resolveEngramPaths({ root }).cacheDir, cacheKind(options));
@@ -482,7 +482,7 @@ export function cachedFiles(root: string = ".", options: CacheOptions = {}): Set
   return result;
 }
 
-/** Delete all engram cache entries. */
+/** Delete all Engram cache entries. */
 export function clearCache(root: string = ".", options: CacheOptions = {}): void {
   if (options.kind) {
     removeJsonFiles(cacheDir(root, options));

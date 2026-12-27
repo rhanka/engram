@@ -88,7 +88,7 @@ future `@sentropic/cited-source-viewer` package. Contract:
   `refs: CitedSourceRef[]` + `resolveSource(ref) => Promise<{kind:"pdf",data}|{kind:"markdown",text}>`
   (+ `activeIndex`, `title`, `onClose`). It imports ONLY `lib/cited-source/*`
   (quote matcher lifted from radar `pdf-citation-match.ts`, pdf.js engine seeded
-  from radar `SignalPdfOverlay.svelte`) and Svelte — **no engram import**.
+  from radar `SignalPdfOverlay.svelte`) and Svelte — **no Engram import**.
 - **Impure glue** lives in `lib/citedSources.js` + `App.svelte`: converts
   `node.citations` via the frozen public projection
   (`citationToCitedSourceRef`, `src/cited-source-refs.ts`), fills the

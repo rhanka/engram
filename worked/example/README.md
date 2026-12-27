@@ -2,7 +2,7 @@
 
 A small document pipeline — parser, validator, processor, storage, API — with architecture notes and research notes. Seven files, two languages, clear call relationships between modules.
 
-Run engram on it and you get a knowledge graph showing how the modules connect, which functions call which, and how the architecture notes relate to the code.
+Run Engram on it and you get a knowledge graph showing how the modules connect, which functions call which, and how the architecture notes relate to the code.
 
 ## Input files
 
@@ -20,7 +20,7 @@ raw/
 ## How to run
 
 ```bash
-npm install -g engram
+npm install -g @sentropic/engram
 
 engram install                        # Claude Code
 engram install --platform codex       # Codex

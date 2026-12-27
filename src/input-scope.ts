@@ -53,7 +53,7 @@ function pathspecForPrefix(prefix: string): string {
   return normalized.length > 0 ? normalized : ".";
 }
 
-function isEngramMemoryPath(path: string): boolean {
+function isMemoryStatePath(path: string): boolean {
   // New `.engram/memory` first, legacy `.engram/memory` still recognised.
   return (
     path === ".engram/memory" ||
@@ -137,7 +137,7 @@ function makeScope(params: {
 }
 
 function countGitPaths(context: GitScopeContext, args: string[]): number {
-  return splitGitLines(execGit(context.gitRoot, args)).filter((path) => !isEngramMemoryPath(path)).length;
+  return splitGitLines(execGit(context.gitRoot, args)).filter((path) => !isMemoryStatePath(path)).length;
 }
 
 function gitInventory(context: GitScopeContext, mode: "committed" | "tracked"): string[] {

@@ -201,7 +201,7 @@ function filename(): string {
   return join(workspace, "canonical.sqlite");
 }
 
-// §5.9: acquire through the engram-owned factory so the store carries this build's in-process provenance mark
+// §5.9: acquire through the Engram-owned factory so the store carries this build's in-process provenance mark
 // (and its readiness() declares the compiled adapter identity); otherwise the engine's fencing gate refuses it.
 // The marked store passes FencedSqlite-specific methods (acquireRevocableSnapshot, forceFenceLossForTesting)
 // through, so the cast is safe.
