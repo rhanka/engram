@@ -271,7 +271,9 @@ function checkCursor(tx: SessionFrontTransactionV1): Result<never> | undefined {
 }
 
 const MAX_FRAME_RECEIPT_BYTES = 1_048_576;
-const typedArrayLength = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), "length")!.get!;
+const typedArrayPrototype = Object.getPrototypeOf(Uint8Array.prototype);
+const typedArrayLength = Object.getOwnPropertyDescriptor(typedArrayPrototype, "length")!.get!;
+const typedArrayName = Object.getOwnPropertyDescriptor(typedArrayPrototype, Symbol.toStringTag)!.get!;
 
 function readFrameFields<const Key extends string>(value: unknown, keys: readonly Key[]): Record<Key, unknown> {
   if (!isPlainRecord(value) || Reflect.ownKeys(value).length !== keys.length) throw new Error("Invalid frame fields");
@@ -357,9 +359,10 @@ export async function commitSessionFrontFrameV1(
       const prepared = prepare(tx.cursor);
       root = prepared.root;
       const receipt = prepared.receiptBytes;
-      const length = receipt instanceof Uint8Array ? typedArrayLength.call(receipt) : 0;
+      const length = typedArrayName.call(receipt) === "Uint8Array" ? typedArrayLength.call(receipt) : 0;
       if (!length || length > MAX_FRAME_RECEIPT_BYTES) throw new Error("Invalid receipt bytes");
-      bytes = new Uint8Array(receipt);
+      bytes = new Uint8Array(length);
+      for (let index = 0; index < length; index += 1) bytes[index] = receipt[index]!;
     } catch {
       return refuse("INVALID_SCHEMA", "Frame preparation failed or returned invalid receipt bytes.");
     }
