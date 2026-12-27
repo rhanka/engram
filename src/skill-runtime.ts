@@ -11,7 +11,9 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { engramEnv } from "./env.js";
+import { homedir } from "node:os";
+import { requireMigratedState } from "./legacy-state-guard.js";
+import { engramEnv, requireMigratedEnvironment } from "./env.js";
 import { graphDiff, godNodes, surprisingConnections, suggestQuestions } from "./analyze.js";
 import { runBenchmark, printBenchmark } from "./benchmark.js";
 import { saveSemanticCache, checkSemanticCache, type CacheOptions } from "./cache.js";
@@ -653,6 +655,11 @@ function findBestMatchingNode(G: Graph, term: string): string | null {
   return bestNodeId;
 }
 
+function runtimePaths(root = ".") {
+  const { legacyRootScratch: _, ...paths } = resolveEngramPaths({ root });
+  return paths;
+}
+
 function runtimeInfo(): Record<string, unknown> {
   return {
     runtime: "typescript",
@@ -661,13 +668,17 @@ function runtimeInfo(): Record<string, unknown> {
     script: __filename,
     module: join(__dirname, "index.js"),
     cli: join(__dirname, "cli.js"),
-    paths: resolveEngramPaths(),
+    paths: runtimePaths(),
   };
 }
 
 export async function main(argv: string[] = process.argv): Promise<void> {
   const program = new Command();
   program.name("engram-skill-runtime");
+  program.hook("preAction", () => {
+    requireMigratedEnvironment();
+    requireMigratedState(process.cwd(), homedir());
+  });
 
   program
     .command("runtime-info")
@@ -681,7 +692,8 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .description("Print the engram state path contract for a workspace root")
     .argument("[root]", "Workspace root", ".")
     .action((root) => {
-      console.log(JSON.stringify(resolveEngramPaths({ root: resolve(root) }), null, 2));
+      requireMigratedState(root);
+      console.log(JSON.stringify(runtimePaths(root), null, 2));
     });
 
   program
@@ -1007,23 +1019,6 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       });
       console.log(`Image batch import: ${result.importedCount} imported, ${result.failedCount} failed`);
       if (result.failedCount > 0) process.exit(1);
-    });
-
-  program
-    .command("migrate-state")
-    .description("Migrate legacy .engram state into .engram")
-    .option("--root <path>", "Workspace root", ".")
-    .option("--dry-run", "Print the migration plan without writing files")
-    .option("--force", "Overwrite existing files under .engram")
-    .option("--json", "Print JSON output")
-    .action(async (opts) => {
-      const { migrateEngramOut, migrationResultToText } = await import("./migrate-state.js");
-      const result = migrateEngramOut({ root: opts.root, dryRun: opts.dryRun, force: opts.force });
-      if (opts.json) {
-        console.log(JSON.stringify(result, null, 2));
-      } else {
-        console.log(migrationResultToText(result));
-      }
     });
 
   program

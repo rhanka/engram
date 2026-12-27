@@ -307,7 +307,7 @@ export function resolveCitationPolicyForRoot(
 
 /**
  * Best-effort corpus-level default language (field report ia-aero) read from
- * the project's ontology profile `default_language` when a engram.yaml is
+ * the project's ontology profile `default_language` when an engram.yaml is
  * present. Used as the LAST fallback for per-source language resolution when a
  * node has no detectable signal and no `--description-lang` was forced. Never
  * throws and never calls an LLM — any missing/garbage config degrades to null.

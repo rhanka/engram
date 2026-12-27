@@ -141,7 +141,7 @@ export function resolveStoreBackendId(
 
 /**
  * Effective graph path: explicit `--graph` > `<config state_dir>/graph.json` >
- * the default `.engram/graph.json` (with legacy fallback).
+ * the default `.engram/graph.json` .
  */
 function resolveStoreGraphPath(
   opts: StorePushCliOptions,
