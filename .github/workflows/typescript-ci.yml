@@ -65,7 +65,7 @@ jobs:
       - name: Run Mistral OCR integration test
         if: matrix.node-version == '24' && env.HAS_MISTRAL_API_KEY == 'true'
         env:
-          GRAPHIFY_RUN_MISTRAL_OCR_UAT: "1"
+          ENGRAM_RUN_MISTRAL_OCR_UAT: "1"
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
         run: npx vitest run tests/mistral-ocr.integration.test.ts
 
@@ -181,8 +181,8 @@ jobs:
 
       - name: Run direct LLM provider UAT
         env:
-          GRAPHIFY_RUN_DIRECT_LLM_UAT: "1"
-          GRAPHIFY_DIRECT_LLM_PROVIDER: ${{ matrix.provider }}
+          ENGRAM_RUN_DIRECT_LLM_UAT: "1"
+          ENGRAM_DIRECT_LLM_PROVIDER: ${{ matrix.provider }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

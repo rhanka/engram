@@ -12,11 +12,11 @@ import {
 } from "../src/llm-execution.js";
 import { validateExtraction } from "../src/validate.js";
 
-const shouldRun = process.env.GRAPHIFY_RUN_DIRECT_LLM_UAT === "1";
+const shouldRun = process.env.ENGRAM_RUN_DIRECT_LLM_UAT === "1";
 const describeIf = shouldRun ? describe : describe.skip;
 
 const PROVIDERS: DirectLlmProvider[] = ["anthropic", "openai", "gemini", "mistral", "cohere"];
-const providerSelection = (process.env.GRAPHIFY_DIRECT_LLM_PROVIDER ?? "all").trim().toLowerCase();
+const providerSelection = (process.env.ENGRAM_DIRECT_LLM_PROVIDER ?? "all").trim().toLowerCase();
 const providersToRun = providerSelection === "all"
   ? PROVIDERS
   : isDirectLlmProvider(providerSelection)
