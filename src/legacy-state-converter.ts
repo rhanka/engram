@@ -393,6 +393,7 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     if (treeKind !== "state") return treeKind;
     if (extname(path) === ".json") return "state";
     if (extname(path) === ".md") return "converted-markdown";
+    if (basename(path) === "studio.html") return "studio-html";
     if (["config.yaml", "config.yml"].includes(basename(path))) return "yaml";
     return "copy";
   }

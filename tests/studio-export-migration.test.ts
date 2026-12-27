@@ -6,6 +6,30 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { buildStaticStudio, removeLegacyGraphViz } from "../src/studio-export.js";
 
+import { migrateLegacyState } from "../src/migrate-state.js";
+
+describe("migrate-state: offline Studio bundle", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  it("removes the old assignment from a dual-key export and preserves the payload and app", () => {
+    const root = mkdtempSync(join(tmpdir(), "engram-studio-migrate-"));
+    dirs.push(root);
+    const studioDir = join(root, ".engram", "studio");
+    mkdirSync(studioDir, { recursive: true });
+    const file = join(studioDir, "studio.html");
+    const classic = '<script>window.__ENGRAM_BUNDLE__ = window.__GRAPHIFY_BUNDLE__ = JSON.parse("{}");</script>';
+    const app = '<script type="module">mount(window.__ENGRAM_BUNDLE__);</script>';
+    const html = `<html><body><!--${classic}-->${classic}${app}</body></html>`;
+    writeFileSync(file, html);
+    migrateLegacyState({ root, apply: true });
+    expect(readFileSync(file, "utf8")).toBe(html.replace(classic + app,
+      classic.replace("window.__GRAPHIFY_BUNDLE__ = ", "") + app));
+  });
+});
+
 describe("removeLegacyGraphViz (legacy graph.html migration cleanup)", () => {
   const dirs: string[] = [];
   afterEach(() => {

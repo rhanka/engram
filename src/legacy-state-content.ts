@@ -1,18 +1,19 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { parse, type DefaultTreeAdapterTypes } from "parse5";
 import { isMap, isScalar, isSeq, parseDocument, visit, type YAMLSeq } from "yaml";
 
 import {
   codexHookCommand, currentGitAttribute, currentGitDriverHeader, currentMarkdownSection,
   earlyGeminiMcpEntry, geminiMcpEntry, generatedAssistantFiles, generatedClaudeCommands, generatedGitHooks, generatedMarkdown,
   generatedReplacement, generatedSkills, gitAttribute, gitDriverCommand, gitDriverHeader, gitDriverLabel,
-  hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyProvenanceKeys, legacyMarkdownHeading, legacyOutputName, markdownSection,
+  hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyProvenanceKeys, legacyStudioBundleKey, legacyMarkdownHeading, legacyOutputName, markdownSection,
   newName, oldGitAttribute, oldName,
   openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, slashPath, stateDirectoryReference, statePathKeys, stateReference,
 } from "./legacy-state-names.js";
 
 export type ContentKind = "state" | "yaml" | "ignore" | "assistant" | "markdown" |
-  "converted-markdown" | "client-json" | "client-toml" | "attributes" | "git-config" | "hook" | "copy";
+  "converted-markdown" | "studio-html" | "client-json" | "client-toml" | "attributes" | "git-config" | "hook" | "copy";
 
 export function collision(location: string): never {
   throw new Error(`Migration collision at ${location}. Resolve the old and new entries before applying.`);
@@ -246,9 +247,35 @@ function migrateYaml(text: string, location: string, report: (message: string) =
   return additions.length ? output + (output.endsWith("\n") ? "" : newline) + additions.join(newline) + newline : output;
 }
 
+function migrateStudioHtml(text: string, location: string, report: (message: string) => void): string {
+  if (!text.includes(legacyStudioBundleKey)) return text;
+  const legacyAssignment = `window.${legacyStudioBundleKey} = `;
+  const currentPrefix = "<script>window.__ENGRAM_BUNDLE__ = ";
+  const dualPrefix = currentPrefix + legacyAssignment + "JSON.parse(";
+  const scripts: number[] = [];
+  let legacyOnly = false;
+  function inspect(node: DefaultTreeAdapterTypes.Node): void {
+    const range = node.sourceCodeLocation;
+    if (node.nodeName === "script" && range) {
+      const script = text.slice(range.startOffset, range.endOffset);
+      if (script.startsWith(dualPrefix) && script.endsWith(");</script>")) scripts.push(range.startOffset);
+      if (script.startsWith("<script>" + legacyAssignment)) legacyOnly = true;
+    }
+    if ("childNodes" in node) node.childNodes.forEach(inspect);
+  }
+  inspect(parse(text, { sourceCodeLocationInfo: true }));
+  if (legacyOnly || scripts.length !== 1) {
+    report(`${location}: re-export the Studio HTML with the current Engram version`);
+    return text;
+  }
+  const start = scripts[0]! + currentPrefix.length;
+  return text.slice(0, start) + text.slice(start + legacyAssignment.length);
+}
+
 export function migrateText(text: string, kind: ContentKind, location: string, report: (message: string) => void, stateDir?: string, integrationPath?: string, movePlugin?: boolean): string {
   switch (kind) {
     case "copy": return text;
+    case "studio-html": return migrateStudioHtml(text, location, report);
     case "converted-markdown": {
       const header = /^\uFEFF?---[^\S\r\n]*\r?\n([\s\S]*?)^---[^\S\r\n]*(?=\r?$)/m.exec(text);
       if (header?.index !== 0 || !header[1]) return text;

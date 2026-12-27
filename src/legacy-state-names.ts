@@ -30,6 +30,7 @@ export const assistantSkillDirs = [
   ".opencode/skills", ".copilot/skills", ".claw/skills", ".factory/skills",
   ".trae/skills", ".kiro/skills", ".hermes/skills", ".gemini/config/skills", "skills",
 ];
+export const legacyStudioBundleKey = "__GRAPHIFY_BUNDLE__";
 export const oldName = "graphify";
 export const newName = "engram";
 const legacyEnvPrefix = oldName.toUpperCase() + "_";
