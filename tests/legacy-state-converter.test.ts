@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
-  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync,
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync,
   statSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import os, { tmpdir } from "node:os";
@@ -17,7 +17,7 @@ const fixture = (file: string) => readFileSync(new URL(`./fixtures/legacy-state/
 
 const roots: string[] = [];
 function project() {
-  const root = mkdtempSync(join(tmpdir(), "engram-convert-"));
+  const root = mkdtempSync(join(realpathSync(tmpdir()), "engram-convert-"));
   roots.push(root);
   return root;
 }
@@ -362,9 +362,10 @@ function crashRunner() {
     put(runtime, filename + ".js", outputText);
   }
   const runner = fileURLToPath(new URL("./fixtures/legacy-state/crash-runner.mjs", import.meta.url));
-  return (root: string, step: number | "readonly" = 0, raceTarget?: string) =>
+  return (root: string, step: number | "readonly" = 0, raceTarget?: string,
+    platform?: "darwin" | "win32" | "linux-eio" | "win32-file-eio", raceKind?: "nonempty" | "file") =>
     spawnSync(process.execPath, [runner, join(runtime, "legacy-state-converter.js"), root, String(step),
-      ...(raceTarget ? [raceTarget] : [])], { encoding: "utf8" });
+      raceTarget ?? "", platform ?? "", raceKind ?? ""], { encoding: "utf8", env: { ...process.env, PATH: "" } });
 }
 
 function interruptedProject() {
@@ -374,13 +375,79 @@ function interruptedProject() {
   return root;
 }
 
+it.each(["darwin", "win32"] as const)("applies with %s directory sync and process identity limitations", (platform) => {
+  const run = crashRunner();
+  const applied = run(interruptedProject(), 0, undefined, platform);
+  expect(applied.stderr).toBe("");
+  expect(applied.status).toBe(0);
+  const { steps } = JSON.parse(applied.stdout) as { steps: string[] };
+  const claimStep = steps.indexOf("linkSync") + 1;
+  expect(claimStep).toBeGreaterThan(0);
+  const root = interruptedProject();
+  expect(run(root, claimStep, undefined, platform).signal).toBe("SIGKILL");
+  const pending = ".engram-migration-pending";
+  const claim = `${pending}/claim-initial`;
+  const owner = json(root, claim);
+  expect(owner.identity).toBeUndefined();
+  put(root, claim, JSON.stringify({ ...owner, pid: process.pid }));
+  const uncertain = run(root, 0, undefined, platform);
+  expect(uncertain.stderr).toContain(`released-${owner.token}`);
+  put(root, `${pending}/released-${owner.token}`, "");
+  const resumed = run(root, 0, undefined, platform);
+  expect(resumed.stderr).toBe("");
+  expect(resumed.status).toBe(0);
+  const { result } = JSON.parse(resumed.stdout);
+  expect(read(root, ".engram/graph.json")).toBe('{"schema":"engram_graph_v1"}');
+  expect(read(root, "engram.yaml")).toBe("state_dir: .engram\n");
+  expect(read(result.backups[0], "originals/.engram/graph.json")).toBe('{"schema":"engram_graph_v1"}');
+});
+
+it("fails safely when directory fsync reports an I/O error", () => {
+  const root = interruptedProject();
+  const applied = crashRunner()(root, 0, undefined, "linux-eio");
+  expect(applied.stderr).toMatch(/injected EIO[\s\S]*Rollback/);
+  expect(readdirSync(root).sort()).toEqual([".engram", "engram.yaml"]);
+});
+
+it("still requires file fsync when directory fsync is unavailable", () => {
+  const root = interruptedProject();
+  const applied = crashRunner()(root, 0, undefined, "win32-file-eio");
+  expect(applied.stderr).toMatch(/injected EIO[\s\S]*Rollback/);
+  expect(readdirSync(root).sort()).toEqual([".engram", "engram.yaml"]);
+});
+
+it("inspects ordinary Git configuration and converts installed hooks with only Node on PATH", () => {
+  const root = interruptedProject();
+  git(root, "init", "-q");
+  put(root, ".git/config", read(root, ".git/config") + '[core]\n\thooksPath = ".hooks with spaces" # comment\n');
+  put(root, ".hooks with spaces/post-commit", "#!/bin/sh\n" + fixture("post-commit.txt"));
+  const applied = crashRunner()(root);
+  expect(applied.stderr).toBe("");
+  expect(applied.status).toBe(0);
+  expect(read(root, ".hooks with spaces/post-commit")).toContain("command -v engram");
+});
+
+it("stops before writing when Git configuration uses a continuation", () => {
+  const root = interruptedProject();
+  put(root, ".git/config", ['[core]', 'hooksPath = .engram/\\', 'hooks'].join("\n"));
+  expect(() => migrateLegacyState({ root, apply: true })).toThrow(/could not read Git configuration safely/);
+  expect(readdirSync(root).sort()).toEqual([".git", ".engram", "engram.yaml"]);
+});
+
+it.each(["darwin", "win32"] as const)("rejects a case variant of a state directory as hooksPath on %s", (platform) => {
+  const root = interruptedProject();
+  put(root, ".git/config", "[core]\n  hooksPath = .ENGRAM/hooks\n");
+  expect(crashRunner()(root, 0, undefined, platform).stderr).toMatch(/hooksPath overlaps a state or migration directory/);
+  expect(readdirSync(root).sort()).toEqual([".git", ".engram", "engram.yaml"]);
+});
+
 it("recovers the same state and originals after SIGKILL at each write and switch boundary", () => {
   const run = crashRunner();
   const baseline = run(interruptedProject());
   expect(baseline.stderr).toBe("");
   const { steps } = JSON.parse(baseline.stdout) as { steps: string[] };
   expect(steps).toEqual(expect.arrayContaining([
-    "mkdtempSync", "writeFileSync", "fsyncSync", "exclusive rename", "renameSync", "linkSync", "unlinkSync",
+    "mkdtempSync", "mkdirSync", "writeFileSync", "chmodSync", "fchmodSync", "fsyncSync", "renameSync", "linkSync", "unlinkSync",
   ]));
   function verify(root: string) {
     expect(read(root, ".engram/graph.json")).toBe('{"schema":"engram_graph_v1"}');
@@ -413,6 +480,20 @@ it("refuses a directory created concurrently at publication and can resume after
   rmSync(target, { recursive: true });
   migrateLegacyState({ root, apply: true });
   expect(json(root, ".engram/graph.json").schema).toBe("engram_graph_v1");
+});
+
+it.each(["nonempty", "file"] as const)("preserves a concurrent %s destination created after the final check", (kind) => {
+  const root = interruptedProject();
+  const target = join(root, kind === "nonempty" ? ".engram" : "engram.yaml");
+  const path = kind === "nonempty" ? join(target, "other-process") : target;
+  const race = crashRunner()(root, 0, target, undefined, kind);
+  expect(race.status).toBe(1);
+  expect(race.stderr).toMatch(/collision[\s\S]*Rollback/i);
+  expect(readFileSync(path, "utf8")).toBe("concurrent bytes");
+  rmSync(target, { recursive: true });
+  const result = migrateLegacyState({ root, apply: true });
+  expect(json(root, ".engram/graph.json").schema).toBe("engram_graph_v1");
+  expect(read(result.backups[0]!, "originals/engram.yaml")).toBe("state_dir: .engram\n");
 });
 
 it("uses the last ordinary core section and refuses included Git config before any write", () => {
@@ -645,7 +726,10 @@ it("checks an active owner before preparing changes in a different scope", () =>
   put(root, "engram.yaml", "state_dir: .engram\n");
   put(userDirectory, "engram.yaml", "state_dir: .engram\n");
   const fs = require("node:fs") as typeof import("node:fs");
-  const spy = vi.spyOn(fs, "renameSync").mockImplementation(() => { throw new Error("interrupted"); });
+  const spy = vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+    if (String(to).endsWith(join("originals", "engram.yaml"))) throw new Error("interrupted");
+    renameSync(from, to);
+  });
   try {
     expect(() => migrateLegacyState({ root: userDirectory, apply: true })).toThrow("interrupted");
   } finally {
