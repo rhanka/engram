@@ -451,6 +451,7 @@ describe("P18 packed handoff", () => {
     writeFileSync(join(ancestor, "engram-live/grammar-manifest.json"), JSON.stringify({ languages: { typescript: { file: "tree-sitter-typescript.wasm", sourcePath: "node_modules/tree-sitter-typescript/tree-sitter-typescript.wasm", bytes: ancestorWasm.length, sha256: shaHex(ancestorWasm) } } }));
     writeFileSync(join(ancestor, "node_modules/tree-sitter-typescript/tree-sitter-typescript.wasm"), ancestorWasm);
     const source = readFileSync(join(dist, "corpus.js"), "utf8");
+    cpSync(join(dist, "corpus.js.map"), join(fake, "dist/corpus.js.map"));
     writeFileSync(join(fake, "dist/corpus.js"), `${source.replace(/(from |import )"\.\/([^"]+)"/g, (_m, lead, name) => `${lead}"${pathToFileURL(join(dist, name)).href}"`)}\nexport { pinnedTypescriptGrammar };\n`);
     const mod = (await import(/* @vite-ignore */ pathToFileURL(join(fake, "dist/corpus.js")).href)) as { pinnedTypescriptGrammar: (p: string) => { sha256: string } };
     let thrown = "";
