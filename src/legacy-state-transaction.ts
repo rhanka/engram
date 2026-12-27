@@ -1,5 +1,3 @@
-import childProcess from "node:child_process";
-import { constants as osConstants } from "node:os";
 import { createHash, randomUUID } from "node:crypto";
 import fs, {
   chmodSync, closeSync, constants, fchmodSync, fstatSync, fsyncSync, lstatSync, linkSync, mkdirSync, mkdtempSync,
@@ -47,8 +45,11 @@ export interface Pending {
 export class UnsafePath extends Error {}
 
 function checkRelative(path: string) {
+  const parts = path.split(/[\\/]/);
   if (!path || isAbsolute(path) || /^[a-z]:/i.test(path) || (sep === "/" && path.includes("\\")) ||
-      path.split(/[\\/]/).some((part) => !part || part === ".." || part === ".")) {
+      parts.some((part) => !part || part === ".." || part === ".") ||
+      (process.platform === "win32" && parts.some((part) => /[<>:"|?*\x00-\x1f]|[ .]$/.test(part) ||
+        /^(?:con|conin\$|conout\$|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(part)))) {
     throw new UnsafePath(`Unsafe migration path: ${path}`);
   }
 }
@@ -86,10 +87,14 @@ export function checkedRoot(path: string): string {
 }
 
 export function readRegular(root: string, path: string): Buffer {
-  if (!inspect(root, path)?.isFile()) throw new UnsafePath(`Expected a regular file: ${join(root, path)}`);
+  const info = inspect(root, path);
+  if (!info?.isFile()) throw new UnsafePath(`Expected a regular file: ${join(root, path)}`);
   const fd = openSync(join(root, path), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
-    if (!fstatSync(fd).isFile()) throw new UnsafePath(`Expected a regular file: ${join(root, path)}`);
+    const opened = fstatSync(fd);
+    if (!opened.isFile() || opened.dev !== info.dev || opened.ino !== info.ino) {
+      throw new UnsafePath(`Regular file changed while opening: ${join(root, path)}`);
+    }
     return readFileSync(fd);
   } finally {
     closeSync(fd);
@@ -132,67 +137,58 @@ function ensureParent(root: string, path: string) {
   if (info) collision(join(root, parent));
   ensureParent(root, parent);
   mkdirSync(join(root, parent));
-  syncPath(dirname(join(root, parent)));
+  syncDirectory(dirname(join(root, parent)));
 }
 
-function syncPath(path: string) {
-  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+function syncDirectory(path: string) {
+  // Node cannot open directories for flushing on Windows.
+  if (process.platform === "win32") return;
   try {
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
+    const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code !== "EINVAL" && code !== "ENOTSUP" && code !== "ENOSYS" &&
+        !(process.platform === "darwin" && code === "EBADF")) throw error;
   }
 }
 
 function syncParents(from: string, to: string) {
-  syncPath(dirname(to));
-  if (dirname(from) !== dirname(to)) syncPath(dirname(from));
+  syncDirectory(dirname(to));
+  if (dirname(from) !== dirname(to)) syncDirectory(dirname(from));
 }
 
-function writeDurable(path: string, data: Buffer | string, mode = 0o600) {
-  const fd = openSync(path, "wx", mode);
+function writeDurable(path: string, data: Buffer | string, mode?: number) {
+  const fd = openSync(path, "wx", 0o600);
   try {
     writeFileSync(fd, data);
+    if (mode !== undefined) fchmodSync(fd, mode);
     fsyncSync(fd);
   } finally {
     closeSync(fd);
   }
 }
 
-// Node's rename() can destroy a concurrently created empty directory. On
-// Linux use the exclusive kernel rename with no check-and-rename fallback.
-// Perl's syscall.ph supplies the number for the host architecture.
-const exclusiveRename = String.raw`
-  require "syscall.ph";
-  my $rename = &SYS_renameat2;
-  my ($from, $to) = @ARGV;
-  if (syscall($rename, -100, $from, -100, $to, 1) == -1) {
-    print 0 + $!;
-    exit 1;
+function moveToVacantPath(root: string, from: string, to: string) {
+  // A live pending directory is nonempty. Switches inside and out of pending
+  // also hold its claim. POSIX rename may still replace an empty directory
+  // created by a non-participant between this check and the rename.
+  const target = join(root, to);
+  if (inspect(root, to, true)) collision(target);
+  try {
+    fs.renameSync(join(root, from), target);
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "EEXIST" || code === "ENOTEMPTY" ||
+        ((code === "EPERM" || code === "EACCES" || code === "ENOTDIR" || code === "EISDIR") &&
+          inspect(root, to, true))) collision(target);
+    throw error;
   }
-`;
-
-function exclusiveMove(from: string, to: string) {
-  const result = childProcess.spawnSync("perl", ["-e", exclusiveRename, "--", from, to], {
-    encoding: "utf8", env: { PATH: process.env.PATH },
-  });
-  if (!result.error && result.status === 0) {
-    syncParents(from, to);
-    return;
-  }
-  if (result.stdout === String(osConstants.errno.EEXIST)) collision(to);
-  throw new Error(`Exclusive migration rename failed at ${to}`);
-}
-
-export function checkApplySupport() {
-  if (process.platform !== "linux") throw new Error("Applying migration requires Linux exclusive directory rename.");
-  // Probe the syscall without path lookups or writes. EBADF confirms the
-  // kernel understood it. Publication then fails closed on unsupported mounts.
-  const probe = 'require "syscall.ph"; my $path = "probe"; syscall(&SYS_renameat2, -1, $path, -1, $path, 1); print 0 + $!;';
-  const result = childProcess.spawnSync("perl", ["-e", probe], { encoding: "utf8", env: { PATH: process.env.PATH } });
-  if (result.status !== 0 || result.stdout !== String(osConstants.errno.EBADF)) {
-    throw new Error("Applying migration requires Linux renameat2 and Perl with syscall.ph.");
-  }
+  syncParents(join(root, from), target);
 }
 
 function makePreparationWritable(path: string) {
@@ -210,9 +206,10 @@ export function validateChanges(root: string, changes: Change[]) {
   for (const change of changes) {
     for (const path of new Set([change.source, change.target])) {
       checkRelative(path);
-      if (path.startsWith(".engram-migration-")) throw new Error(`Reserved migration path: ${join(root, path)}`);
-      if (endpoints.has(path)) collision(join(root, path));
-      endpoints.add(path);
+      const key = process.platform === "win32" ? path.replaceAll("/", sep).toLowerCase() : path;
+      if (key.startsWith(".engram-migration-")) throw new Error(`Reserved migration path: ${join(root, path)}`);
+      if (endpoints.has(key)) collision(join(root, path));
+      endpoints.add(key);
       const destination = inspect(root, path, true);
       const parent = dirname(path);
       const parentInfo = parent === "." ? undefined : inspect(root, parent);
@@ -278,29 +275,25 @@ export function prepare(root: string, changes: PlannedChange[], reports: string[
         if (entry.directory) {
           mkdirSync(join(root, destination));
         } else {
-          writeDurable(join(root, destination), entry.data ?? readRegular(root, entry.source));
+          writeDurable(join(root, destination), entry.data ?? readRegular(root, entry.source), entry.mode);
         }
       }
-      // Sync each directory after its entries, and persist file modes as well.
+      // Sync each directory after its entries, with their final permissions.
       for (const entry of [...change.entries].reverse()) {
+        if (!entry.directory) continue;
         const target = join(temporary, "staged", entry.target);
-        const fd = openSync(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-        try {
-          fchmodSync(fd, entry.mode);
-          fsyncSync(fd);
-        } finally {
-          closeSync(fd);
-        }
+        chmodSync(target, entry.mode);
+        syncDirectory(target);
       }
-      syncPath(dirname(join(temporary, "staged", change.target)));
+      syncDirectory(dirname(join(temporary, "staged", change.target)));
       requireFingerprint(root, join(name, "staged", change.target), change.after);
       requireFingerprint(root, change.source, change.before);
     }
     const data = JSON.stringify(journal, null, 2) + "\n";
     writeDurable(join(temporary, "plan.json"), data);
     writeDurable(join(temporary, "plan.sha256"), digest(data) + "\n");
-    syncPath(temporary);
-    exclusiveMove(temporary, join(root, pendingName));
+    syncDirectory(temporary);
+    moveToVacantPath(root, name, pendingName);
     return readPending(root)!;
   } catch (error) {
     try {
@@ -343,6 +336,7 @@ export function verifyPending(root: string, pending: Pending) {
 }
 
 function processIdentity(pid: number): string | undefined {
+  if (process.platform !== "linux") return undefined;
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
     // comm can contain spaces and parentheses. Field 22 is starttime.
@@ -410,7 +404,7 @@ function claim(root: string, pending: Pending): string {
   try {
     assertPending(root, pending);
     linkSync(candidate, join(root, successor));
-    syncPath(dirname(candidate));
+    syncDirectory(dirname(candidate));
   } finally {
     unlinkSync(candidate);
   }
@@ -426,7 +420,7 @@ export function finish(root: string, pending: Pending): string {
     try {
       assertPending(root, pending);
       writeDurable(join(root, pending.path, "released-" + token), "");
-      syncPath(join(root, pending.path));
+      syncDirectory(join(root, pending.path));
     } catch {
       // The directory may already be the dated backup. Preserve the failure.
     }
@@ -442,27 +436,33 @@ function switchPaths(root: string, pending: Pending): string {
     const to = join(root, original);
     if (!saved) {
       ensureParent(root, original);
-      if (inspect(root, change.source)?.isDirectory()) exclusiveMove(from, to);
-      else fs.renameSync(from, to);
+      moveToVacantPath(root, change.source, original);
+      requireFingerprint(root, original, change.before);
+    } else {
+      syncParents(from, to);
     }
-    syncParents(from, to);
     if (!published) {
       ensureParent(root, change.target);
-      if (inspect(root, change.target)) collision(join(root, change.target));
       if (replacement?.isDirectory()) {
-        exclusiveMove(join(root, staged), join(root, change.target));
+        moveToVacantPath(root, staged, change.target);
       } else {
-        linkSync(join(root, staged), join(root, change.target));
-        syncPath(dirname(join(root, change.target)));
+        if (inspect(root, change.target, true)) collision(join(root, change.target));
+        try {
+          linkSync(join(root, staged), join(root, change.target));
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "EEXIST") collision(join(root, change.target));
+          throw error;
+        }
+        syncDirectory(dirname(join(root, change.target)));
       }
     }
     if (published) syncParents(join(root, staged), join(root, change.target));
     if (replacement?.isFile()) {
       unlinkSync(join(root, staged));
-      syncPath(dirname(join(root, staged)));
+      syncDirectory(dirname(join(root, staged)));
     }
   }
-  const backup = join(root, pending.journal.backup);
-  exclusiveMove(join(root, pending.path), backup);
-  return backup;
+  verifyPending(root, pending);
+  moveToVacantPath(root, pending.path, pending.journal.backup);
+  return join(root, pending.journal.backup);
 }

@@ -1,5 +1,4 @@
 import { isUtf8 } from "node:buffer";
-import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -12,7 +11,7 @@ import {
   stateNames, stateReference, workingName, workingTarget,
 } from "./legacy-state-names.js";
 import {
-  checkApplySupport, checkedRoot, digest, entryFingerprint, finish, inspect, prepare, preparingPrefix,
+  checkedRoot, digest, entryFingerprint, finish, inspect, prepare, preparingPrefix,
   readPending, readRegular, treeEntries, UnsafePath, validateChanges, verifyClaimAvailable, verifyPending,
 } from "./legacy-state-transaction.js";
 import type { Change, Entry, Pending, PlannedChange } from "./legacy-state-transaction.js";
@@ -58,6 +57,56 @@ interface GitIntegration {
   hooks?: string;
 }
 
+function gitConfigValue(text: string, fail: (reason: string) => never): string {
+  const escapes: Record<string, string> = { n: "\n", t: "\t", b: "\b", '"': '"', "\\": "\\" };
+  let value = "";
+  let end = 0;
+  let quoted = false;
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index]!;
+    if (char === '"') {
+      quoted = !quoted;
+    } else if (char === "\\") {
+      const escaped = text[++index];
+      if (!escaped || !Object.hasOwn(escapes, escaped)) fail("could not read Git configuration safely");
+      value += escapes[escaped]!;
+      end = value.length;
+    } else if (!quoted && (char === "#" || char === ";")) {
+      break;
+    } else {
+      value += char;
+      if (quoted || (char !== " " && char !== "\t")) end = value.length;
+    }
+  }
+  if (quoted) fail("could not read Git configuration safely");
+  return value.slice(0, end);
+}
+
+function readGitConfig(input: Buffer, fail: (reason: string) => never): Array<[string, string]> {
+  const config = input.toString("utf8");
+  if (!isUtf8(input) || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(config)) {
+    fail("unsupported Git configuration encoding");
+  }
+  const entries: Array<[string, string]> = [];
+  let section = "";
+  for (const line of config.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const text = line.replace(/^[\t ]+/, "");
+    if (!text || /^[#;]/.test(text)) continue;
+    if (text.includes("\r")) fail("could not read Git configuration safely");
+    const header = /^\[([a-z0-9.-]+)(?:[\t ]+"((?:\\["\\]|[^"\\\r])*)")?\][\t ]*(?:[#;].*)?$/i.exec(text);
+    if (header) {
+      section = header[1]!.toLowerCase() + (header[2] === undefined ? "" : "." + header[2].replace(/\\(["\\])/g, "$1"));
+      if (/^(?:include|includeif)(?:\.|$)/.test(section)) fail("included Git configuration requires review");
+      continue;
+    }
+    const setting = /^([a-z][a-z0-9-]*)[\t ]*(?:=[\t ]*(.*)|[#;].*)?$/i.exec(text);
+    if (!setting || !section) fail("could not read Git configuration safely");
+    const name = setting[1]!.toLowerCase();
+    entries.push([`${section}.${name}`, gitConfigValue(setting[2] ?? "", fail)]);
+  }
+  return entries;
+}
+
 function readGitIntegrations(
   root: string, home: boolean, report: (message: string) => void, pending?: Pending,
 ): GitIntegration[] {
@@ -72,23 +121,11 @@ function readGitIntegrations(
     }
     if (info && readableConfig) {
       if (!info.isFile()) fail("expected regular Git configuration");
-      const input = readRegular(root, readableConfig);
-      if (!isUtf8(input) || input.includes(0)) fail("unsupported Git configuration encoding");
-      // Read verified bytes with includes disabled. Git handles repeated core
-      // sections, quoting, spacing and inline comments.
-      const parsed = spawnSync("git", ["config", "--file", "-", "--no-includes", "--null", "--list"], {
-        input, encoding: "utf8", cwd: root,
-      });
-      if (parsed.error || parsed.status !== 0) fail("could not read Git configuration safely");
       const keys = new Set<string>();
-      for (const item of parsed.stdout.split("\0").filter(Boolean)) {
-        const newline = item.indexOf("\n");
-        const key = newline === -1 ? item : item.slice(0, newline);
+      for (const [key, custom] of readGitConfig(readRegular(root, readableConfig), fail)) {
         keys.add(key);
-        if (/^(?:include|includeif)\./i.test(key)) fail("included Git configuration requires review");
         if (key === "core.worktree" || key === "extensions.worktreeconfig") fail("unusual Git worktree configuration");
         if (key !== "core.hookspath") continue;
-        const custom = newline < 0 ? "" : item.slice(newline + 1);
         if (!custom || /[\x00-\x1f\x7f\\]/.test(custom) || custom.split("/").includes("..") ||
             custom.startsWith("%(") || (custom.startsWith("~") && (!home || !custom.startsWith("~/"))) ||
             (home && !isAbsolute(custom) && !custom.startsWith("~/"))) fail("unsupported core.hooksPath");
@@ -99,8 +136,9 @@ function readGitIntegrations(
           continue;
         }
         hooks = relative(root, resolved);
-        const top = hooks.split(sep)[0]!;
-        if (!hooks || hooks.split(sep).some((part) => part.startsWith(".engram-migration-")) ||
+        const hookParts = (process.platform === "win32" || process.platform === "darwin" ? hooks.toLowerCase() : hooks).split(sep);
+        const top = hookParts[0]!;
+        if (!hooks || hookParts.some((part) => part.startsWith(".engram-migration-")) ||
             workingName.test(top) || top.startsWith(workingTarget) || [currentStateName, ...stateNames].includes(top)) {
           fail("core.hooksPath overlaps a state or migration directory");
         }
@@ -542,7 +580,6 @@ function runMigration(options: LegacyStateOptions): LegacyStateResult {
     if (scope.pending) report(`${scope.root}: resume the verified pending migration`);
   }
   if (options.apply && changes.length) {
-    checkApplySupport();
     for (const scope of scopes) if (scope.pending) verifyClaimAvailable(scope.root, scope.pending);
     const prepared = scopes.map((scope) => ({
       root: scope.root,
