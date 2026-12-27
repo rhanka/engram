@@ -62,6 +62,7 @@ export async function assemblePilot(args: AssemblyArgs) {
     const build = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version as string;
     const release_index: Record<ExportSplit, IndexEntry[]> = { train: [], validation: [] };
     const release_ids: string[] = [], splitDigests: string[] = [], catalogues: string[] = [], coverage: string[] = [];
+    const kitInventory: { path: string; bytes: number; sha256: string; release_id: string; logical_state_digest: unknown }[] = [];
     const packs: Record<ExportSplit, Map<string, Buffer>> = { train: new Map(), validation: new Map() };
     const membership: Record<ExportSplit, Map<string, MembershipObject>> = { train: new Map(), validation: new Map() };
     for (const entry of admitted.groups) {
@@ -73,7 +74,10 @@ export async function assemblePilot(args: AssemblyArgs) {
       catalogues.push(result.catalogue);
       coverage.push(result.coverage);
       release_index[group.split].push({ group, release_id: manifest.release_id, source_plan_digest: manifest.body.source_plan as string });
-      putExisting(`${path}/manifest.json`, "release");
+      const manifestFile = putExisting(`${path}/manifest.json`, "release");
+      kitInventory.push({ path: `../${manifestFile.path}`, bytes: Number(manifestFile.bytes),
+        sha256: manifestFile.sha256.slice(7), release_id: manifest.release_id,
+        logical_state_digest: manifest.body.logical_state_digest });
       putExisting(`${path}/build-receipt.json`, "receipt");
       putExisting(`${path}/verify-receipt.json`, "receipt");
       putExisting(`${path}/frozen-fragments.json`, "frozen-fragment");
@@ -87,6 +91,7 @@ export async function assemblePilot(args: AssemblyArgs) {
       put(`objects/${split}.pack`, "source-object-pack", pilotBlobPack(packs[split]));
       put(`objects/${split}-membership.pack`, "source-object-pack", pilotMembershipPack(membership[split]));
     }
+    put("kit/inventory.json", "catalogue", Buffer.from(`${JSON.stringify(kitInventory, null, 2)}\n`));
     const handoff = {
       schema: "engram_corpus_handoff_v1", stage: "pilot-source-plan", issuer: "@sentropic/engram", build,
       authority_ref: "engram.producer", scope_ref: "graphlm-l11", purpose_ref: purpose, release_ids, release_index,

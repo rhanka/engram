@@ -27,7 +27,7 @@ beforeAll(async () => {
 });
 afterAll(() => { for (const parser of parsers.values()) parser.delete(); });
 
-function literals(language: "typescript" | "rust", text: string, path = language === "rust" ? "src/lib.rs" : "src/index.ts") {
+function literalRows(language: "typescript" | "rust", text: string, path = language === "rust" ? "src/lib.rs" : "src/index.ts") {
   const bytes = Buffer.from(text);
   const source = { bytes, path, language, source_ref: "fixture:source", repository: "fixture", view: "base" as const,
     start: 0, end: bytes.length, tree: "a".repeat(40), blob: "b".repeat(40) };
@@ -47,10 +47,56 @@ function literals(language: "typescript" | "rust", text: string, path = language
       const evidence = rows.evidence.find(({ evidence_id }) => evidence_id === link.evidence_id)!;
       expect(evidence.source_ref).toBe(source.source_ref);
       expect(bytes.subarray(Number(evidence.start), Number(evidence.end))).toEqual(value);
+      expect(evidence.slice_sha256).toBe(sha(value));
     }
     return [row.predicate, labels.get(row.subject_id as string), value.toString()];
   });
 }
+
+function literals(...args: Parameters<typeof literalRows>) {
+  return literalRows(...args).filter(([predicate]) => predicate === "const_value" || predicate === "returns_literal");
+}
+
+test("TypeScript signature literals use exact tokens and suppress conflicting overload values", () => {
+  const rows = literalRows("typescript", `
+    // 🦊
+    export function* iterate(this: Reader, café?: number): /* comment */ Iterable<number> {}
+    function check(value: unknown): asserts value is string {}
+    function split({ text }: Input, ignored: boolean): void {}
+    function inferred(value = 1) {}
+    function overloaded(a: string): string;
+    function overloaded(b: string): string { return b; }
+    const arrow = (...items: string[]): string[] => items;
+    class Example { read(this: Example, n: number): string { return ""; } }
+    interface Reader { read(this: Reader, item: string): void }
+  `).filter(([predicate]) => predicate === "declares" || predicate === "returns");
+  expect(new Set(rows.map((row) => JSON.stringify(row)))).toEqual(new Set([
+    ["declares", "iterate", "café"], ["returns", "iterate", "Iterable<number>"],
+    ["declares", "check", "value"], ["returns", "check", "asserts value is string"],
+    ["returns", "split", "void"], ["declares", "inferred", "value"],
+    ["returns", "overloaded", "string"],
+    ["declares", "arrow", "items"], ["returns", "arrow", "string[]"],
+    ["declares", "Example.read", "n"], ["returns", "Example.read", "string"],
+    ["declares", "Reader.read", "item"], ["returns", "Reader.read", "void"],
+  ].map((row) => JSON.stringify(row))));
+});
+
+test("Rust signature literals include named trait methods and skip receivers and destructuring", () => {
+  const rows = literalRows("rust", `
+    trait Reader { fn read(&self, input: u8) -> bool; }
+    impl<T> Reader for State<T> {
+      fn read(self: Box<Self>, ref entrée: u8) -> /* comment */ bool { true }
+    }
+    mod inner { fn run((a, b): (u8, u8), ignored: bool) -> () {} }
+    #[cfg(test)] mod tests { fn hidden(value: u8) -> bool { true } }
+  `);
+  expect(rows).toEqual(expect.arrayContaining([
+    ["declares", "Reader.read", "input"], ["returns", "Reader.read", "bool"],
+    ["declares", "State<T>.read", "entrée"], ["returns", "State<T>.read", "bool"],
+    ["returns", "inner.run", "()"],
+  ]));
+  expect(rows).toHaveLength(5);
+});
 
 test("TypeScript literal rows carry exact UTF-8 payload evidence at each occurrence", () => {
   const rows = literals("typescript", `
@@ -167,7 +213,7 @@ test("verifyCorpusRows accepts the sealed release with calls and literal rows", 
   try {
     const source = Buffer.from(`
       const message = "message-été";
-      function answer() { return "answer-🦊"; }
+      function answer(value: number): string { return "answer-🦊"; }
       function entry() { answer(); }
     `);
     const doc = pilotRepos(root);
@@ -195,7 +241,12 @@ test("verifyCorpusRows accepts the sealed release with calls and literal rows", 
     const profile = await bindArrowProfile(out);
     expect(verifyCorpusRows(profile, directory, release)).toBe(release.body.logical_state_digest);
     const tables = decodeCorpusTables(profile, directory, release.files);
-    expect(tables.assertions!.map(({ predicate }) => predicate).sort()).toEqual(["calls", "const_value", "returns_literal"]);
+    expect(tables.assertions!.map(({ predicate }) => predicate).sort()).toEqual(["calls", "const_value", "declares", "returns", "returns_literal"]);
+    const target = tables.assertions!.find(({ predicate }) => predicate === "calls")!.object_entity_id;
+    for (const row of tables.assertions!.filter(({ predicate }) => predicate === "declares" || predicate === "returns")) {
+      expect(row.subject_id).toBe(target);
+      expect(row.slot_key).toMatch(/^sha256:/);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
