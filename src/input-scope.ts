@@ -2,7 +2,7 @@ import { existsSync, lstatSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
 import { isMigrationDirectory } from "./legacy-state-names.js";
-import { requireMigratedState } from "./legacy-state-guard.js";
+import { requireMigratedStateEntry } from "./legacy-state-guard.js";
 import { execGit, safeExecGit } from "./git.js";
 import { resolveGraphifyPaths } from "./paths.js";
 import type {
@@ -230,7 +230,7 @@ function fallbackAllScope(params: {
 
 export function inspectInputScope(root: string, options: InspectInputScopeOptions = {}): InputScopeInventory {
   const rootResolved = resolve(root);
-  requireMigratedState(rootResolved);
+  requireMigratedStateEntry(rootResolved, "memory");
   const requestedMode = options.mode ?? "auto";
   const source = options.source ?? "default-auto";
 

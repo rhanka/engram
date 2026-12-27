@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { projectConfigNames, requireMigratedConfig, requireMigratedState } from "./legacy-state-guard.js";
+import { projectConfigNames, requireMigratedConfig, requireMigratedState, requireMigratedStatePath } from "./legacy-state-guard.js";
 import { DEFAULT_ENGRAM_STATE_DIR } from "./paths.js";
 import { listGraphStoreIds } from "./storage/registry.js";
 
@@ -927,6 +927,7 @@ function normalizeEmbeddingConfig(
 
 export function loadProjectConfig(configPath: string): NormalizedProjectConfig {
   const resolved = resolve(configPath);
+  requireMigratedStatePath(resolved);
   const raw = readFileSync(resolved, "utf-8");
   return normalizeProjectConfig(parseProjectConfig(raw, resolved), resolved);
 }
