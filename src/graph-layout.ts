@@ -388,7 +388,7 @@ export function computeLayout(
  */
 export function fastLayoutEnabled(): boolean {
   const raw =
-    typeof process !== "undefined" && process.env ? engramEnv("ENGRAM_FAST_LAYOUT", "ENGRAM_FAST_LAYOUT") : undefined;
+    typeof process !== "undefined" && process.env ? engramEnv("ENGRAM_FAST_LAYOUT") : undefined;
   if (!raw) return false;
   const v = String(raw).trim().toLowerCase();
   return v === "1" || v === "true" || v === "on" || v === "yes";

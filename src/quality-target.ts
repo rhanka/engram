@@ -2,22 +2,12 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { legacyProjectConfigNames, projectConfigNames, requireMigratedConfig } from "./legacy-state-guard.js";
 import { schemaIdAccepted } from "./schema-ids.js";
 
-export const QUALITY_TARGET_CONFIG_CANDIDATES = [
-  "engram.yaml",
-  "engram.yml",
-  join(".engram", "config.yaml"),
-  join(".engram", "config.yml"),
-] as const;
-
-/** Legacy (pre-rename) config filenames, probed after the Engram names. */
-export const LEGACY_QUALITY_TARGET_CONFIG_CANDIDATES = [
-  "engram.yaml",
-  "engram.yaml",
-  join(".engram", "config.yaml"),
-  join(".engram", "config.yml"),
-] as const;
+export const QUALITY_TARGET_CONFIG_CANDIDATES = projectConfigNames;
+/** @deprecated Historical config names, retained for API compatibility. */
+export const LEGACY_QUALITY_TARGET_CONFIG_CANDIDATES = legacyProjectConfigNames;
 
 export const CITATION_EXTRACTION_CONTRACT_SCHEMA = "engram_citation_extraction_contract_v1";
 export const ALL_EXTRACTED_CITATION_CONTRACT_ID = "engram_all_extracted_entity_citations_v1";
@@ -276,13 +266,11 @@ function normalizeMaxDrop(value: unknown): { max_drop: number } | undefined {
 
 export function discoverQualityTargetsConfig(root: string = "."): QualityTargetDiscoveryResult {
   const resolvedRoot = resolve(root);
-  const searched = [
-    ...QUALITY_TARGET_CONFIG_CANDIDATES.map((candidate) => join(resolvedRoot, candidate)),
-    ...LEGACY_QUALITY_TARGET_CONFIG_CANDIDATES.map((candidate) => join(resolvedRoot, candidate)),
-  ];
+  const searched = QUALITY_TARGET_CONFIG_CANDIDATES.map((candidate) => join(resolvedRoot, candidate));
   for (const candidate of searched) {
     if (existsSync(candidate)) return { found: true, path: candidate, searched };
   }
+  requireMigratedConfig(resolvedRoot);
   return { found: false, path: null, searched };
 }
 

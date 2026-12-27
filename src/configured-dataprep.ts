@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { detect } from "./detect.js";
 import { inspectInputScope } from "./input-scope.js";
+import { requireMigratedState } from "./legacy-state-guard.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries, registryRecordsToExtraction } from "./profile-registry.js";
@@ -111,7 +112,6 @@ function emptyDetection(): DetectionResult {
     warning: `Corpus is ~0 words - fits in a single context window. You may not need a graph.`,
     skipped_sensitive: [],
     engramignore_patterns: 0,
-    engramignore_patterns: 0,
   };
 }
 
@@ -193,9 +193,8 @@ function mergeDetections(detections: DetectionResult[], root: string): Detection
       }
     }
     merged.skipped_sensitive.push(...detection.skipped_sensitive);
-    merged.engramignore_patterns += detection.engramignore_patterns ?? detection.engramignore_patterns ?? 0;
+    merged.engramignore_patterns = (merged.engramignore_patterns ?? 0) + (detection.engramignore_patterns ?? 0);
   }
-  merged.engramignore_patterns = merged.engramignore_patterns;
   return recomputeDetection({
     ...merged,
     ...(scopes.length > 0 ? { scope: mergeScopeInspections(scopes, root) } : {}),
@@ -312,6 +311,7 @@ export async function runConfiguredDataprep(
   options: ConfiguredDataprepOptions = {},
 ): Promise<ConfiguredDataprepResult> {
   const resolvedRoot = resolve(root);
+  requireMigratedState(resolvedRoot);
   const loadedProjectConfig = loadProjectConfig(resolveConfigPath(resolvedRoot, options));
   const projectConfig = options.stateDir
     ? {

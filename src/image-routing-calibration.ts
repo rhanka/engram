@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 
-import { schemaIdAccepted } from "./schema-ids.js";
+import { currentSchemaIdAccepted } from "./schema-ids.js";
 import type { ImageDataprepManifest } from "./image-dataprep.js";
 
 export type ImageRoutingLabel =
@@ -153,7 +153,7 @@ function normalizeBucket(value: unknown): ImageRoutingRuleBucket {
 
 export function loadImageRoutingLabels(path: string): ImageRoutingLabelsFile {
   const record = asRecord(parseFile(path));
-  if (!schemaIdAccepted(record.schema, "engram_image_routing_labels_v1")) {
+  if (!currentSchemaIdAccepted(record.schema, "engram_image_routing_labels_v1")) {
     throw new Error("Image routing labels schema must be engram_image_routing_labels_v1");
   }
   return {
@@ -173,7 +173,7 @@ export function loadImageRoutingLabels(path: string): ImageRoutingLabelsFile {
 
 export function loadImageRoutingRules(path: string): ImageRoutingRulesFile {
   const record = asRecord(parseFile(path));
-  if (!schemaIdAccepted(record.schema, "engram_image_routing_rules_v1")) {
+  if (!currentSchemaIdAccepted(record.schema, "engram_image_routing_rules_v1")) {
     throw new Error("Image routing rules schema must be engram_image_routing_rules_v1");
   }
   const routes = asRecord(record.routes);

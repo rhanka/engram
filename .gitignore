@@ -6,7 +6,6 @@ env/
 __pycache__/
 *.pyc
 *.egg-info/
-engram.egg-info/
 .eggs/
 dist/
 build/
@@ -21,6 +20,29 @@ node_modules
 .ruff_cache/
 *.so
 *.egg
+.engram/*
+!.engram/
+!.engram/GRAPH_REPORT.md
+!.engram/graph.json
+!.engram/graph.html
+!.engram/flows.json
+!.engram/wiki/
+!.engram/wiki/**
+.engram/branch.json
+.engram/worktree.json
+.engram/needs_update
+.engram/cache/
+.engram/converted/
+.engram/memory/
+.engram/profile/
+.engram/transcripts/
+.engram/.engram_*.json
+.engram_*.json
+.engram_python
+.engram-migration-pending/
+.engram-migration-preparing-*/
+.engram-migration-backup-*/
+# Keep legacy generated files out of Git until lot 6.
 .engram/*
 !.engram/
 !.engram/GRAPH_REPORT.md

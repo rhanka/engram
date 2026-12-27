@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { pushEngramEnv } from "../src/env.js";
 
 describe("pushEngramEnv", () => {
-  it("still overrides and restores non-secret pairs", () => {
+  it("overrides and restores only the current non-secret key", () => {
     const env: NodeJS.ProcessEnv = {};
     const restore = pushEngramEnv("ENGRAM_WHISPER_MODEL", "ENGRAM_WHISPER_MODEL", "tiny", env);
     expect(env.ENGRAM_WHISPER_MODEL).toBe("tiny");
-    expect(env.ENGRAM_WHISPER_MODEL).toBe("tiny");
+    expect(env.ENGRAM_WHISPER_MODEL).toBeUndefined();
     restore();
     expect(env.ENGRAM_WHISPER_MODEL).toBeUndefined();
     expect(env.ENGRAM_WHISPER_MODEL).toBeUndefined();

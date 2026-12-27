@@ -5,7 +5,7 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import os, { tmpdir } from "node:os";
-import { dirname, join, sep, win32 } from "node:path";
+import { basename, dirname, join, sep, win32 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Command } from "commander";
 import ts from "typescript";
@@ -13,6 +13,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { registerLegacyStateCommand } from "../src/legacy-state-cli.js";
 import { migrateText } from "../src/legacy-state-content.js";
+import { caseInsensitive } from "../src/legacy-state-transaction.js";
 import { migrateLegacyState, legacyMigrationToText } from "../src/migrate-state.js";
 
 const fixture = (file: string) => readFileSync(new URL(`./fixtures/legacy-state/${file}`, import.meta.url), "utf8");
@@ -33,6 +34,23 @@ const read = (root: string, path: string) => readFileSync(join(root, path), "utf
 const json = (root: string, path: string) => JSON.parse(read(root, path));
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 const portable = (path: string) => path.split(sep).join("/");
+
+let simulatedFilesystem: { root: string; ignoreCase: boolean } | undefined;
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  const lstatSync = ((path: Parameters<typeof fs.lstatSync>[0], options?: Parameters<typeof fs.lstatSync>[1]) => {
+    if (simulatedFilesystem && typeof path === "string" && dirname(path) === simulatedFilesystem.root) {
+      const names = fs.readdirSync(simulatedFilesystem.root);
+      const requested = basename(path);
+      const name = simulatedFilesystem.ignoreCase ?
+        names.find((name) => name.toLowerCase() === requested.toLowerCase()) :
+        names.find((name) => name === requested);
+      path = join(simulatedFilesystem.root, name ?? "nonexistent-test-entry");
+    }
+    return fs.lstatSync(path, options);
+  }) as typeof fs.lstatSync;
+  return { ...fs, lstatSync };
+});
 
 function expectInterrupted(child: ReturnType<typeof spawnSync>, message?: string) {
   if (process.platform === "win32") expect(child.status, message).toBe(73);
@@ -128,6 +146,7 @@ it("refuses a hooks directory that contains a migration entry", () => {
 });
 
 afterEach(() => {
+  simulatedFilesystem = undefined;
   for (const root of roots.splice(0)) {
     for (const parent of readdirSync(root)) {
       const path = join(root, parent, "readonly");
@@ -140,9 +159,133 @@ afterEach(() => {
 it("does nothing on a new project", () => {
   const root = project();
   put(root, ".engram/graph.json", '{"schema":"engram_graph_v1"}');
-  expect(migrateLegacyState({ root, apply: true }).changes).toEqual([]);
+  for (const artifact of ["ontology_citations", "ontology_outputs", "ontology_patch", "search_index", "extraction"]) {
+    const content = JSON.stringify({ schema: `engram_${artifact}_v1`, label: "About engram" });
+    put(root, `.engram/${artifact}.json`, content);
+  }
+  expect(migrateLegacyState({ root, apply: true, env: {} })).toMatchObject({ changes: [], reports: [], backups: [] });
   expect(readdirSync(root)).toEqual([".engram"]);
 });
+
+it.each([false, true])("classifies mixed-case root files once (case-insensitive lookup: %s)", (ignoreCase) => {
+  const root = project();
+  simulatedFilesystem = { root, ignoreCase };
+  put(root, "Engram.YAML", "schema: engram_image_routing_rules_v1\noutput: .engram/images\n");
+  put(root, ".Engram_custom.JSON", '{"schema":"engram_graph_v1","output":".engram/images"}');
+  expect(caseInsensitive(root)).toBe(ignoreCase);
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result.changes).toEqual([
+    { root, source: ".Engram_custom.JSON", target: ".engram_custom.JSON" },
+    { root, source: "Engram.YAML", target: "engram.yaml" },
+  ]);
+  expect(read(root, "engram.yaml")).toBe("schema: engram_image_routing_rules_v1\noutput: .engram/images\n");
+  expect(read(root, ".engram_custom.JSON")).toBe('{"schema":"engram_graph_v1","output":".engram/images"}');
+  expect(migrateLegacyState({ root, env: {} })).toMatchObject({ changes: [], reports: [] });
+});
+
+it.each([false, true])("reports a mixed-case unclassified root config once (case-insensitive lookup: %s)", (ignoreCase) => {
+  const root = project();
+  simulatedFilesystem = { root, ignoreCase };
+  const raw = "schema: engram_ontology_patch_v1\noutput: .engram/images\n";
+  put(root, "Engram.YAML", raw);
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result.changes).toEqual([]);
+  expect(result.reports).toEqual([expect.stringContaining(`${join(root, "Engram.YAML")}: durable`)]);
+  expect(read(root, "Engram.YAML")).toBe(raw);
+});
+
+it.each([join(".engram", "config.yaml"), join(".engram", "routing.yaml"), "routing.yaml"])(
+  "converts a routing schema and a legacy YAML output together in %s", (file) => {
+    const root = project();
+    put(root, file, "schema: engram_image_routing_rules_v1 # preserve\noutput: '.engram/images'\n");
+    const result = migrateLegacyState({ root, apply: true, env: {} });
+    expect(result.changes).toEqual([{ root, source: file, target: file }]);
+    expect(read(root, file)).toBe("schema: engram_image_routing_rules_v1 # preserve\noutput: '.engram/images'\n");
+    expect(migrateLegacyState({ root, apply: true, env: {} })).toMatchObject({ changes: [], reports: [], backups: [] });
+  },
+);
+
+it.each([
+  '{"engramignore_patterns":2}',
+  '{"engramignore_patterns":2,"engramignore_patterns":2}',
+  '{"engramignore_patterns":2,"files":{"code":[]},"engramignore_patterns":2}',
+])("leaves only the current detection count after migration: %s", (raw) => {
+  const root = project();
+  const file = ".engram_detect.json";
+  put(root, file, raw);
+  expect(migrateLegacyState({ root, apply: true, env: {} }).changes).toEqual([{ root, source: file, target: file }]);
+  expect(json(root, file).engramignore_patterns).toBe(2);
+  if (raw.includes('"files"')) expect(json(root, file).files).toEqual({ code: [] });
+  expect(read(root, file)).not.toContain("engramignore_patterns");
+  expect(migrateLegacyState({ root, env: {} })).toMatchObject({ changes: [], reports: [] });
+});
+
+it("preserves conflicting detection counts and reports a collision", () => {
+  const root = project();
+  const raw = '{"engramignore_patterns":1,"engramignore_patterns":2}';
+  const file = ".engram_detect.json";
+  put(root, file, raw);
+  expect(() => migrateLegacyState({ root, apply: true })).toThrow(/collision.*engramignore_patterns/i);
+  expect(read(root, file)).toBe(raw);
+});
+
+it.each([
+  ["contract", "engram_entity_normalizer_v1"],
+  ["schema", "engram_ontology_discovery_proposals_v1"],
+  ["schema", "engram_wiki_description_v1"],
+  ["schema", "engram_ontology_patch_v1"],
+  ["schema", "engram_ontology_patch_v1"],
+  ["contract_id", "engram_all_extracted_entity_citations_v1"],
+  ["artifact_schema", "engram_ontology_outputs_v1"],
+  ["schema", "engram_unclassified_v1"],
+  ["schema", "engram_a.b_v1"],
+  ["schema", "ENGRAM_graph_V1"],
+  ["schema", "ENGRAM_ONTOLOGY_PATCH_V1"],
+  ["store_id", "engram-memory/fenced-store"],
+  ["producer", "engram-git/1"],
+  ["normalizer", "engram_entity_normalizer_v1"],
+  ["id", "engram-gh/1"],
+  ["ref", "engram-memory:capitalise:v1"],
+  ["registry", "registry:engram-assertions"],
+])("preserves durable or unclassified %s %s without requiring an in-file digest", (key, id) => {
+  const root = project();
+  const raw = JSON.stringify({ [key]: id, source_file: ".engram/corpus.json" });
+  put(root, ".engram/unpinned.json", raw);
+  const result = migrateLegacyState({ root, apply: true });
+  expect(read(root, ".engram/unpinned.json")).toBe(raw);
+  expect(result.reports.join("\n")).toMatch(/schema.*retain/i);
+});
+
+it.each([
+  [".engram/routing.YAML", "schema: engram_a.b_v1\n", /unclassified/],
+  ["routing.JSON", '{"schema":"engram_ontology_patch_v1"}', /durable/],
+  ["routing.json", '{"schema":', /invalid/],
+  [".engram/routing.json", '{"schema":', /invalid/],
+  ["routing.yaml", "schema: [engram_image_routing_rules_v1\n", /invalid/],
+  ["routing.yml", "name: &s engram_image_routing_labels_v1\nschema: *s\n", /alias/],
+  [".engram/routing.yaml", "defaults: &d {schema: engram_image_routing_rules_v1}\n<<: *d\n", /alias/],
+  [".engram/config.yaml", "schema: engram_ontology_patch_v1\noutput: .engram/images\n", /durable/],
+  ["routing.yaml", "schema: engram_image_routing_rules_v1\ncontent_digest: pending\n", /integrity/],
+  [".engram/routing.JSON", '{"schema":"engram_image_routing_labels_v1","pinned_digest":"pending"}', /digest-pinned/],
+  [join(".engram", "routing.yaml"), 'name: &s engram_graph_v1\nschema: *s\n"signature": "example"\n', /digest-pinned/],
+  ["routing.yaml", "schema: engram_image_routing_rules_v1\nproducer: engram-git/1\n", /identity/],
+] as const)("reports and preserves %s (%s)", (file, raw, diagnostic) => {
+  const root = project();
+  put(root, file, raw);
+  const result = migrateLegacyState({ root, apply: true });
+  expect(result.reports.find((message) => message.includes(join(root, file) + ":"))).toMatch(diagnostic);
+  expect(read(root, file)).toBe(raw);
+});
+
+it.each([".engram/Labels.JSON", ".engram/Labels.YAML", "Labels.JSON", "Labels.YAML", ".engram/config.YAML"])(
+  "converts a routing artifact with an uppercase extension: %s", (file) => {
+    const root = project();
+    const raw = '{"schema":"engram_image_routing_labels_v1"}';
+    put(root, file, raw);
+    migrateLegacyState({ root, apply: true });
+    expect(read(root, file)).toBe(raw.replace("engram_", "engram_"));
+  },
+);
 
 it("plans by default, converts legacy state, backs it up, and applies only once", () => {
   const root = project();
@@ -187,7 +330,11 @@ it("converts old output and updates mixed installations without touching unrelat
     other: { command: "custom", args: ["engram"] },
   } }));
 
-  migrateLegacyState({ root, apply: true });
+  const applied = migrateLegacyState({ root, apply: true });
+  expect(applied.changes).toEqual(expect.arrayContaining([
+    { root, source: join(".cursor", "rules", "engram.mdc"), target: join(".cursor", "rules", "engram.mdc") },
+    { root, source: join(".gemini", "settings.json"), target: join(".gemini", "settings.json") },
+  ]));
   expect(read(root, ".engram/graph.json")).toBe("{}");
   expect(read(root, ".gitattributes")).toBe("src/** text\n.engram/graph.json merge=engram-json\n");
   expect(git(root, "config", "--local", "--get", "merge.engram-json.driver")).toBe("engram merge-driver %O %A %B");
@@ -326,8 +473,8 @@ it("reports symlinks, shell and environment references, remote storage and prote
   put(root, ".engram/pinned.json", '{"schema":"engram_graph_v1"}');
   put(root, ".engram/pinned.json.sha256", "example");
   const plan = legacyMigrationToText(migrateLegacyState({ root, apply: true, env: { ENGRAM_STORE: "neo4j" } }));
-  for (const expected of ["symlink", "scripts/example.sh", "ENGRAM_NEO4J_PASSWORD", "Neo4j", "Postgres", "Spanner", "signed.json", "pinned.json"]) {
-    expect(portable(plan)).toContain(expected);
+  for (const expected of ["symlink", join("scripts", "example.sh"), "ENGRAM_NEO4J_PASSWORD", "Neo4j", "Postgres", "Spanner", "signed.json", "pinned.json"]) {
+    expect(plan).toContain(expected);
   }
   expect(plan).not.toContain("secret");
   expect(read(outside, "graph.json")).toBe("{}");
@@ -427,7 +574,7 @@ it("preserves custom assistant entries and reports their locations", () => {
   expect(result.changes).toEqual([]);
   for (const [path, data] of Object.entries(inputs)) {
     expect(read(root, path)).toBe(data);
-    expect(portable(result.reports.join("\n"))).toContain(path);
+    expect(result.reports.join("\n")).toContain(join(root, path));
   }
   expect(result.reports.join("\n")).not.toContain("token");
 });
@@ -450,8 +597,8 @@ it("reports only exact known variable identifiers in declarations and shell expa
   put(root, ".engram/.env", "ENGRAM_STORE=ENGRAM_NEO4J_PASSWORD\nENGRAM_LAYOUT_CUSTOM=private\nOTHER=ENGRAM_SPANNER_DATABASE\n");
   put(root, ".engram/manual.sh", '#!/bin/sh\necho "$ENGRAM_LAYOUT" ENGRAM_POSTGRES_URL\n');
   const { reports } = migrateLegacyState({ root, env: { NOT_ENGRAM_STORE: "secret", ENGRAM_GATE: "secret" } });
-  const output = portable(reports.join("\n"));
-  for (const name of ["ENGRAM_STORE", "ENGRAM_LAYOUT", "ENGRAM_GATE", ".engram/.env", ".engram/manual.sh"]) {
+  const output = reports.join("\n");
+  for (const name of ["ENGRAM_STORE", "ENGRAM_LAYOUT", "ENGRAM_GATE", join(".engram", ".env"), join(".engram", "manual.sh")]) {
     expect(output).toContain(name);
   }
   for (const name of ["ENGRAM_NEO4J_PASSWORD", "ENGRAM_SPANNER_DATABASE", "ENGRAM_POSTGRES_URL", "ENGRAM_LAYOUT_CUSTOM", "secret"]) {
@@ -539,14 +686,17 @@ function crashRunner() {
   const runtime = project();
   put(runtime, "package.json", '{"type":"module"}');
   const yamlUrl = pathToFileURL(createRequire(import.meta.url).resolve("yaml")).href;
-  for (const part of ["converter", "content", "names", "transaction"]) {
-    const filename = `legacy-state-${part}`;
+  const parse5Url = import.meta.resolve("parse5");
+  for (const filename of ["legacy-state-converter", "legacy-state-content", "legacy-state-names",
+    "legacy-state-transaction", "studio-bundle-key"]) {
     const source = readFileSync(new URL(`../src/${filename}.ts`, import.meta.url), "utf8");
     const { outputText } = ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
     });
-    // Resolve the dependency at the checkout before handing the modules to Node.
-    put(runtime, filename + ".js", outputText.replace('from "yaml"', `from ${JSON.stringify(yamlUrl)}`));
+    // Resolve dependencies at the checkout before handing the modules to Node.
+    put(runtime, filename + ".js", outputText
+      .replace('from "yaml"', `from ${JSON.stringify(yamlUrl)}`)
+      .replace('from "parse5"', `from ${JSON.stringify(parse5Url)}`));
   }
   const runner = fileURLToPath(new URL("./fixtures/legacy-state/crash-runner.mjs", import.meta.url));
   return (root: string, step: number | "readonly" = 0, raceTarget?: string,
@@ -566,7 +716,7 @@ it("reports an extensionless shell script without POSIX execute bits on Windows"
   expect(applied.stderr).toBe("");
   expect(applied.status).toBe(0);
   const { result } = JSON.parse(applied.stdout) as { result: ReturnType<typeof migrateLegacyState> };
-  expect(portable(result.reports.join("\n"))).toContain("scripts/example: legacy shell script reference");
+  expect(result.reports.join("\n")).toContain(`${join(root, "scripts", "example")}: legacy shell script reference`);
   expect(read(root, "scripts/example")).toBe(script);
 });
 
@@ -809,6 +959,36 @@ it("keeps local state YAML defaults local and preserves CRLF when adding root de
   expect(config).not.toMatch(/\r\r\n|(?<!\r)\n/);
 });
 
+it.each([
+  "---\nprofile:\n  path: profile.yaml\n...\n",
+  "profile:\n  path: profile.yaml\noutputs: {}\ndataprep: {}\n",
+])("renames a valid project config when implicit path defaults require review", (raw) => {
+  const root = project();
+  put(root, "engram.yaml", raw);
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result.changes).toEqual([{ root, source: "engram.yaml", target: "engram.yaml" }]);
+  expect(result.reports.filter(message => message.startsWith(`${join(root, "engram.yaml")}:`))).toEqual([
+    expect.stringContaining("verify the implicit outputs.state_dir path manually"),
+    expect.stringContaining("verify the implicit dataprep.image_analysis.batch.output_dir path manually"),
+  ]);
+  expect(existsSync(join(root, "engram.yaml"))).toBe(false);
+  expect(read(root, "engram.yaml")).toBe(raw);
+  expect(migrateLegacyState({ root, env: {} })).toMatchObject({ changes: [], reports: [], backups: [] });
+});
+
+it.each([
+  ["profile: [\n", /invalid YAML/],
+  ["output: .engram/images\nsignature: example\n", /integrity fields/],
+  ['output: .engram/images\n"signature": "example"\n', /signed or digest-pinned/],
+])("reports and retains an unsafe project config at its original path", (raw, diagnostic) => {
+  const root = project();
+  put(root, "engram.yaml", raw);
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result).toMatchObject({ changes: [], backups: [], reports: [expect.stringMatching(diagnostic)] });
+  expect(read(root, "engram.yaml")).toBe(raw);
+  expect(existsSync(join(root, "engram.yaml"))).toBe(false);
+});
+
 it("preserves a JSON pin map and its target as well as a sigstore sidecar", () => {
   const root = project();
   const artifact = '{"schema":"engram_graph_v1"}';
@@ -962,8 +1142,8 @@ it("moves a known skill and version marker while reporting custom skill director
   expect(read(root, ".aider/engram/SKILL.md")).toBe("# Private engram skill\n");
   expect(read(root, ".aider/engram/.engram_version")).toBe("0.18.0");
   expect(existsSync(join(root, ".aider/engram"))).toBe(false);
-  expect(portable(result.reports.join("\n"))).toContain(".aider/engram");
-  expect(portable(result.reports.join("\n"))).toContain(".copilot/skills/engram");
+  expect(result.reports.join("\n")).toContain(join(root, ".aider", "engram"));
+  expect(result.reports.join("\n")).toContain(join(root, ".copilot", "skills", "engram"));
 });
 
 it("reports linked Git metadata and custom hook references without leaking values", () => {

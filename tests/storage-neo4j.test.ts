@@ -27,6 +27,8 @@ interface InMemoryNeo4jState {
   allStatements: RecordedStatement[];
   closed: boolean;
   driverClosed: boolean;
+  legacyMeta?: boolean;
+  catalogError?: Error;
 }
 
 function makeFakeDriver(state: InMemoryNeo4jState) {
@@ -35,6 +37,10 @@ function makeFakeDriver(state: InMemoryNeo4jState) {
       const entry = { text, params: params ?? {} };
       state.statements.push(entry);
       state.allStatements.push(entry);
+      if (text.startsWith("MATCH (:EngramMeta)")) {
+        if (state.catalogError) return Promise.reject(state.catalogError);
+        return Promise.resolve({ records: state.legacyMeta ? [{}] : [] });
+      }
       return Promise.resolve({ records: [] });
     },
     close() {
@@ -306,7 +312,7 @@ describe("Neo4j adapter: replace mode", () => {
 // ---------------------------------------------------------------------------
 
 describe("Neo4j adapter: EngramMeta", () => {
-  it("writes the same snapshot metadata under both labels on push", async () => {
+  it("writes snapshot metadata solely under EngramMeta on push", async () => {
     const state: InMemoryNeo4jState = {
       statements: [],
       allStatements: [],
@@ -325,8 +331,8 @@ describe("Neo4j adapter: EngramMeta", () => {
         (s.text.includes("MERGE") || s.text.includes("CREATE") || s.text.includes("SET")),
     );
     expect(metaStatement).toBeDefined();
-    expect(metaStatement?.text).toContain("MERGE (legacy:EngramMeta {namespace: $namespace})");
-    expect(metaStatement?.text).toContain("SET current += $metadata, legacy += $metadata");
+    expect(metaStatement?.text).not.toContain("EngramMeta");
+    expect(metaStatement?.text).toContain("SET current += $metadata");
     expect(metaStatement?.params).toMatchObject({
       namespace: "meta_test",
       metadata: {
@@ -352,7 +358,7 @@ describe("Neo4j adapter: EngramMeta", () => {
     expect(meta).toBeUndefined();
   });
 
-  it("readSnapshotMeta prefers EngramMeta and accepts the legacy label", async () => {
+  it("reads snapshot metadata from EngramMeta", async () => {
     const state: InMemoryNeo4jState = {
       statements: [],
       allStatements: [],
@@ -365,10 +371,51 @@ describe("Neo4j adapter: EngramMeta", () => {
     await store.close();
 
     const readStatement = state.allStatements.find(
-      (s) => s.text.includes("EngramMeta") && s.text.includes("MATCH"),
+      (s) => s.text.includes("MATCH (m:EngramMeta"),
     );
-    expect(readStatement?.text).toContain("WHERE m:EngramMeta OR m:EngramMeta");
-    expect(readStatement?.text).toContain("ORDER BY current_label DESC LIMIT 1");
+    expect(readStatement?.text).not.toContain("EngramMeta");
+    expect(readStatement?.text).toContain("LIMIT 1");
+  });
+});
+
+describe("Neo4j adapter: legacy label refusal", () => {
+  it.each(["verify", "read", "push", "dry-run", "replace", "clear", "query"])(
+    "refuses to %s before running any ordinary statement",
+    async (operation) => {
+      const state: InMemoryNeo4jState = {
+        legacyMeta: true, statements: [], allStatements: [], closed: false, driverClosed: false,
+      };
+      const store = await makeNeo4jStore(state);
+      const { G, communities } = contractFixture();
+      const actions = {
+        verify: () => store.verifyConnection(),
+        read: () => store.readSnapshotMeta(),
+        push: () => store.pushGraph(G, communities),
+        "dry-run": () => store.pushGraph(G, communities, { dryRun: true }),
+        replace: () => store.pushGraph(G, communities, { mode: "replace" }),
+        clear: () => store.clear!({ force: true }),
+        query: () => store.query!("MATCH (n) RETURN n"),
+      };
+      try {
+        await expect(actions[operation as keyof typeof actions]()).rejects.toThrow(/EngramMeta.*EngramMeta/);
+        expect(state.allStatements.map(({ text }) => text)).toEqual(["MATCH (:EngramMeta) RETURN 1 LIMIT 1"]);
+      } finally {
+        await store.close();
+      }
+    },
+  );
+
+  it("propagates catalog probe failures to the caller", async () => {
+    const state: InMemoryNeo4jState = {
+      catalogError: new Error("catalog unavailable"),
+      statements: [], allStatements: [], closed: false, driverClosed: false,
+    };
+    const store = await makeNeo4jStore(state);
+    try {
+      await expect(store.readSnapshotMeta()).rejects.toThrow("catalog unavailable");
+    } finally {
+      await store.close();
+    }
   });
 });
 
@@ -454,7 +501,7 @@ describe("Neo4j adapter: label/relation sanitization", () => {
 // ---------------------------------------------------------------------------
 
 describe("Neo4j adapter: dryRun", () => {
-  it("returns correct counts but issues no Cypher statements", async () => {
+  it("returns correct counts and only runs the read-only legacy probe", async () => {
     const state: InMemoryNeo4jState = {
       statements: [],
       allStatements: [],
@@ -469,7 +516,7 @@ describe("Neo4j adapter: dryRun", () => {
 
     expect(result.nodes).toBe(G.order);
     expect(result.edges).toBe(G.size);
-    expect(state.allStatements).toHaveLength(0);
+    expect(state.allStatements.map(({ text }) => text)).toEqual(["MATCH (:EngramMeta) RETURN 1 LIMIT 1"]);
   });
 
   it("dryRun after a real push leaves snapshot meta unchanged", async () => {
@@ -490,8 +537,8 @@ describe("Neo4j adapter: dryRun", () => {
 
     await store.pushGraph(altG, new Map(), { dryRun: true });
 
-    // No new statements added
-    expect(state.allStatements.length).toBe(countAfterReal);
+    expect(state.allStatements.slice(countAfterReal).map(({ text }) => text))
+      .toEqual(["MATCH (:EngramMeta) RETURN 1 LIMIT 1"]);
     await store.close();
   });
 });

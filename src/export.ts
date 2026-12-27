@@ -69,7 +69,7 @@ function todayIso(): string {
  * Never throws — best-effort. Set ENGRAM_NO_BACKUP=1 to disable.
  */
 export function backupIfProtected(outDir: string): string | null {
-  if (engramEnv("ENGRAM_NO_BACKUP", "ENGRAM_NO_BACKUP")) return null;
+  if (engramEnv("ENGRAM_NO_BACKUP")) return null;
   const out = resolve(outDir);
   if (!existsSync(join(out, "graph.json"))) return null;
 
@@ -243,7 +243,7 @@ function buildFreshnessMetadata(outputPath: string): { built_from_commit?: strin
   const resolved = resolve(outputPath);
   if (basename(resolved) !== "graph.json") return {};
   const stateDir = basename(dirname(resolved));
-  if (stateDir !== ".engram" && stateDir !== ".engram" && stateDir !== ".engram") return {};
+  if (stateDir !== ".engram") return {};
   const root = dirname(dirname(resolved));
   const head = safeGitRevParse(root, ["HEAD"]);
   return head ? { built_from_commit: head } : {};
