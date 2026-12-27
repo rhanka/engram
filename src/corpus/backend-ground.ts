@@ -11,6 +11,8 @@ import {
 import { snapshotFragment, type FragmentPayload, type FragmentPins, type VersionedFragment } from "./fragment-input.js";
 import { utf16RangeToUtf8 } from "./spans.js";
 
+export const backendGroundModuleUrl = import.meta.url;
+
 export type BackendWithholdReason =
   | "missing-pin" | "missing-annotation" | "ambiguous-return" | "unresolved-binding" | "ambiguous-binding" | "invalid-source";
 export type BackendGrounding =

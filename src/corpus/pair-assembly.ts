@@ -4,12 +4,13 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import { bindArrowProfile } from "./arrow.js";
+import { backendGroundModuleUrl } from "./backend-ground.js";
 import { stageKitTree, type CorpusInventoryEntry } from "./contract-assets.js";
 import { BACKEND_PREDICATE, validateBackendTemplate } from "./edits.js";
 import { configurationPins, PRODUCER } from "./fragment-input.js";
 import { digestFor, parseStrictJson } from "./identity.js";
 import { verifyPairDelivery, type PairEntryRef, type PairGroup } from "./paired-handoff.js";
-import { writePairReleases, type PairRevision } from "./pair-release.js";
+import { pairReleaseModuleUrl, writePairReleases, type PairRevision } from "./pair-release.js";
 import { rawSha256 } from "./verify-row-tables.js";
 
 type Split = "train" | "validation";
@@ -87,8 +88,10 @@ export async function assemblePair({ root, spec, pin, out }: { root: string; spe
     const assets = stageKitTree({ repoRoot: root, kitDir });
     const profile = await bindArrowProfile(kitDir);
     json(join(kitDir, "backend-pin.json"), templatePin);
+    // In the CLI both producer modules resolve to the same executable bundle.
+    const producerModules = new Set([pairReleaseModuleUrl, backendGroundModuleUrl]);
     const extractor = digestFor("engram-corpus/c08-extractor/v1",
-      ["pair-release.ts", "backend-ground.ts"].map((file) => rawSha256(readFileSync(join(root, "src/corpus", file)))));
+      Array.from(producerModules, (url) => rawSha256(readFileSync(new URL(url)))));
     const pins = { extractor, grammar: digestFor("engram-corpus/typescript-parser/v1", ts.version), ...configurationPins({}), model: null, prompt: null };
     const built = plan.lineages.map((lineage, i) => {
       const revisions = buildRevisions(join(scratch, `git-${i}`), fixture, lineage);
