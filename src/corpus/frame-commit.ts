@@ -1,11 +1,11 @@
 import { canonicalBytes, tryCanonicalBytes } from "../ontology-guardian/canonical-core.js";
-import { commitSessionJournalFrameV1 } from "../session-front/journal.js";
+import { commitSessionJournalFrameForWireV1 } from "../session-front/journal.js";
 import { resolveFrameEvents, type FrameArtifactRange, type FrameEventBinding, type FrameEventPort } from "./frame-events.js";
 import { digestFor } from "./identity.js";
 import type { WireEnvelope } from "./wire.js";
 
 type FrameDigest = `sha256:${string}`;
-type FrameAddress = Parameters<typeof commitSessionJournalFrameV1>[1];
+type FrameAddress = Parameters<typeof commitSessionJournalFrameForWireV1>[1];
 
 interface FrameRequest {
   readonly operationId: string;
@@ -96,7 +96,7 @@ export async function advanceFrame(
   input: unknown,
   binding: FrameEventBinding,
   events: FrameEventPort,
-  store: Parameters<typeof commitSessionJournalFrameV1>[0],
+  store: Parameters<typeof commitSessionJournalFrameForWireV1>[0],
 ) {
   const authenticated = snapshotFrameBinding(binding);
   const { wire: { envelope } } = await resolveFrameEvents(validate, input, authenticated, events);
@@ -108,7 +108,7 @@ export async function advanceFrame(
     return new TextEncoder().encode(canonicalBytes(frameReceipt(validate, envelope, address, status, cursor)));
   }
 
-  const result = await commitSessionJournalFrameV1(
+  const result = await commitSessionJournalFrameForWireV1(
     store,
     address,
     { operationId, inputDigest: payloadDigest, expectedParent },

@@ -39,3 +39,5 @@ export { encodeSessionHandoff } from "./session-handoff.js";
 export type { SessionHandoffCapture } from "./session-handoff.js";
 export { encodeDreamHandoff } from "./dream-handoff.js";
 export type { DreamHandoffCapture } from "./dream-handoff.js";
+export { HandoffSchemaError } from "./wire.js";
+export type { HandoffSchemas } from "./wire.js";

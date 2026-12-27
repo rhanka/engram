@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, lstatSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -58,13 +58,6 @@ async function buildBundles(args) {
   if (result.error) throw result.error;
   if (result.status === 0 && outDir) {
     cpSync("src/bpmn-profile/vendor", join(outDir, "vendor"), { recursive: true });
-    const l04 = "tests/fixtures/corpus/l04";
-    const wireAssets = join(outDir, "corpus-wire");
-    mkdirSync(join(wireAssets, "schemas"), { recursive: true });
-    for (const file of ["schemas/session-handoff-v1.json", "schemas/latent-query-v1.json",
-      "schemas/learning-receipt-v1.json", "LICENSE-CONTRACTS"]) {
-      cpSync(join(l04, file), join(wireAssets, file));
-    }
     const evidence = readdirSync(evidenceDir ?? "", { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith(".json"));
     if (evidence.length === 0) throw new Error(`The build wrote no metafile evidence: ${evidenceDir} is empty`);
     console.log(`metafile evidence: ${evidence.length} builds in ${evidenceDir}`);
