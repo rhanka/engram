@@ -9,7 +9,7 @@ import { basename, dirname, isAbsolute, join, normalize, parse, relative, resolv
 import { collision } from "./legacy-state-content.js";
 import { backupPrefix, pendingMigrationName as pendingName, preparingPrefix, slashPath } from "./legacy-state-names.js";
 
-export { preparingPrefix } from "./legacy-state-names.js";
+export { backupPrefix, preparingPrefix } from "./legacy-state-names.js";
 
 export interface Change {
   source: string;

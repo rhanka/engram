@@ -7,10 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { providerBaseUrlOk } from "../src/security.js";
 import {
+  clearProviderWarningsForTests,
   globalProvidersPath,
+  legacyGlobalProvidersPath,
+  legacyLocalProvidersPath,
   loadCustomProviders,
   localProvidersPath,
 } from "../src/provider-registry.js";
+import { backupPrefix } from "../src/legacy-state-transaction.js";
 
 // ---------------------------------------------------------------------------
 // providerBaseUrlOk
@@ -350,5 +354,34 @@ describe("provider registry path resolution", () => {
 
     migrateLegacyState({ root: tmpDir, apply: true });
     expect(loadCustomProviders(options)).toHaveProperty("old");
+  });
+
+  it("requires project conversion when the enabled local registry is still legacy", () => {
+    vi.spyOn(process, "cwd").mockReturnValue(tmpDir);
+    mkdirSync(join(tmpDir, ".engram"));
+    mkdirSync(join(tmpDir, ".engram"));
+    writeFileSync(join(tmpDir, ".engram", "providers.json"), "{}");
+    const options = { globalPath: join(tmpDir, "missing-global.json"), env: {} };
+    expect(() => loadCustomProviders(options)).not.toThrow();
+    expect(() => loadCustomProviders({ ...options, env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "1" } }))
+      .toThrow(/providers\.json.*engram migrate-state/);
+  });
+
+  it("preserves the public compatibility exports without reading the override paths", () => {
+    vi.spyOn(os, "homedir").mockReturnValue(tmpDir);
+    expect(legacyGlobalProvidersPath()).toBe(join(tmpDir, ".engram", "providers.json"));
+    expect(legacyLocalProvidersPath(tmpDir)).toBe(legacyGlobalProvidersPath());
+    expect(() => clearProviderWarningsForTests()).not.toThrow();
+    expect(backupPrefix).toBe(".engram-migration-backup-");
+    const legacy = join(tmpDir, "legacy-override.json");
+    writeFileSync(legacy, '{"old":{"base_url":"https://example.org/v1","default_model":"m","env_key":"K"}}');
+    const options: Parameters<typeof loadCustomProviders>[0] = {
+      globalPath: join(tmpDir, "missing-global.json"),
+      localPath: join(tmpDir, "missing-local.json"),
+      legacyGlobalPath: legacy,
+      legacyLocalPath: legacy,
+      env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "1" },
+    };
+    expect(loadCustomProviders(options)).not.toHaveProperty("old");
   });
 });
