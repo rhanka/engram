@@ -1,9 +1,11 @@
-// Names and format recognizers used only by the legacy state converter.
+// Names and format recognizers used by the legacy state converter and migration checks.
 export const legacyOutputName = "graphify-out";
-export const stateNames = [".graphify", legacyOutputName];
+export const legacyStateName = ".graphify";
+export const stateNames = [legacyStateName, legacyOutputName];
 export const currentStateName = ".engram";
 export const rootStateFiles = ["graph.json", "flows.json", "scene.json", "bundle.json", "detect.json"];
-export const workingName = /^\.graphify_/;
+export const legacyWorkingPrefix = ".graphify_";
+export const workingName = new RegExp("^\\." + legacyWorkingPrefix.slice(1));
 export const workingTarget = ".engram_";
 export const configNames = ["graphify.yaml", "graphify.yml", ".graphifyignore"];
 export const assistantFiles = [
