@@ -76,7 +76,7 @@ function makeStateDir(extraNodes: Array<Record<string, unknown>> = []): string {
   return stateDir;
 }
 
-/** Parse the inlined bundle (dual `__ENGRAM_BUNDLE__`/`__ENGRAM_BUNDLE__` assignment) out of an emitted studio.html (no eval of app). */
+/** Parse the inlined bundle (`__ENGRAM_BUNDLE__` assignment) out of an emitted studio.html (no eval of app). */
 function readInlinedBundle(html: string): Record<string, unknown> {
   const m = html.match(/window\.__ENGRAM_BUNDLE__ = JSON\.parse\((".*?")\);<\/script>/s);
   expect(m, "studio.html must carry the bundle script").not.toBeNull();
@@ -115,17 +115,17 @@ describe("escapeBundleJsonLiteral + injectBundleScript (T4 building blocks)", ()
 
   it("buildBundleScript yields a parseable classic <script>", () => {
     const script = buildBundleScript({ "scene.json": { nodes: [], edges: [] } });
-    expect(script.startsWith("<script>window.__ENGRAM_BUNDLE__ = window.__ENGRAM_BUNDLE__ = JSON.parse(")).toBe(true);
+    expect(script.startsWith("<script>window.__ENGRAM_BUNDLE__ = JSON.parse(")).toBe(true);
     expect(script.endsWith(");</script>")).toBe(true);
   });
 
-  it("buildBundleScript binds both keys to the same object", () => {
+  it("buildBundleScript binds only the Engram key", () => {
     const script = buildBundleScript({ "scene.json": { nodes: [], edges: [] } });
-    const fn = new Function("window", `${script.replace(/<\/?script>/g, "")}; return [window.__ENGRAM_BUNDLE__, window.__ENGRAM_BUNDLE__];`);
+    const fn = new Function("window", `${script.replace(/<\/?script>/g, "")}; return window.__ENGRAM_BUNDLE__;`);
     const sandbox: Record<string, unknown> = {};
-    const [fresh, legacy] = fn(sandbox) as [unknown, unknown];
+    const fresh: unknown = fn(sandbox);
     expect(fresh).toEqual({ "scene.json": { nodes: [], edges: [] } });
-    expect(legacy).toBe(fresh);
+    expect(sandbox).not.toHaveProperty("__ENGRAM_BUNDLE__");
   });
 });
 
