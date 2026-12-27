@@ -570,6 +570,7 @@ async function createSpannerGraphStoreBody(config: SpannerGraphStoreConfig, deps
       const nodeCount = G.order;
       const edgeCount = G.size;
 
+      await assertCurrentSpannerSchema(database);
       if (options.dryRun) {
         return {
           nodes: nodeCount,
@@ -579,7 +580,6 @@ async function createSpannerGraphStoreBody(config: SpannerGraphStoreConfig, deps
         };
       }
 
-      await assertCurrentSpannerSchema(database);
       await ensureSchema();
 
       // replace = delete-then-load by namespace.
