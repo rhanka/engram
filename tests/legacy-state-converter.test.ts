@@ -267,6 +267,7 @@ it.each([
   [".engram/config.yaml", "schema: engram_ontology_patch_v1\noutput: .engram/images\n", /durable/],
   ["routing.yaml", "schema: engram_image_routing_rules_v1\ncontent_digest: pending\n", /integrity/],
   [".engram/routing.JSON", '{"schema":"engram_image_routing_labels_v1","pinned_digest":"pending"}', /digest-pinned/],
+  [join(".engram", "routing.yaml"), 'name: &s engram_graph_v1\nschema: *s\n"signature": "example"\n', /digest-pinned/],
   ["routing.yaml", "schema: engram_image_routing_rules_v1\nproducer: engram-git/1\n", /identity/],
 ] as const)("reports and preserves %s (%s)", (file, raw, diagnostic) => {
   const root = project();
@@ -597,7 +598,7 @@ it("reports only exact known variable identifiers in declarations and shell expa
   put(root, ".engram/manual.sh", '#!/bin/sh\necho "$ENGRAM_LAYOUT" ENGRAM_POSTGRES_URL\n');
   const { reports } = migrateLegacyState({ root, env: { NOT_ENGRAM_STORE: "secret", ENGRAM_GATE: "secret" } });
   const output = reports.join("\n");
-  for (const name of ["ENGRAM_STORE", "ENGRAM_LAYOUT", "ENGRAM_GATE", ".engram/.env", ".engram/manual.sh"]) {
+  for (const name of ["ENGRAM_STORE", "ENGRAM_LAYOUT", "ENGRAM_GATE", join(".engram", ".env"), join(".engram", "manual.sh")]) {
     expect(output).toContain(name);
   }
   for (const name of ["ENGRAM_NEO4J_PASSWORD", "ENGRAM_SPANNER_DATABASE", "ENGRAM_POSTGRES_URL", "ENGRAM_LAYOUT_CUSTOM", "secret"]) {
@@ -956,6 +957,36 @@ it("keeps local state YAML defaults local and preserves CRLF when adding root de
   expect(config).toContain("  state_dir: .engram\r\n");
   expect(config).toContain("      output_dir: .engram/image-dataprep/batch\r\n");
   expect(config).not.toMatch(/\r\r\n|(?<!\r)\n/);
+});
+
+it.each([
+  "---\nprofile:\n  path: profile.yaml\n...\n",
+  "profile:\n  path: profile.yaml\noutputs: {}\ndataprep: {}\n",
+])("renames a valid project config when implicit path defaults require review", (raw) => {
+  const root = project();
+  put(root, "engram.yaml", raw);
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result.changes).toEqual([{ root, source: "engram.yaml", target: "engram.yaml" }]);
+  expect(result.reports.filter(message => message.startsWith(`${join(root, "engram.yaml")}:`))).toEqual([
+    expect.stringContaining("verify the implicit outputs.state_dir path manually"),
+    expect.stringContaining("verify the implicit dataprep.image_analysis.batch.output_dir path manually"),
+  ]);
+  expect(existsSync(join(root, "engram.yaml"))).toBe(false);
+  expect(read(root, "engram.yaml")).toBe(raw);
+  expect(migrateLegacyState({ root, env: {} })).toMatchObject({ changes: [], reports: [], backups: [] });
+});
+
+it.each([
+  ["profile: [\n", /invalid YAML/],
+  ["output: .engram/images\nsignature: example\n", /integrity fields/],
+  ['output: .engram/images\n"signature": "example"\n', /signed or digest-pinned/],
+])("reports and retains an unsafe project config at its original path", (raw, diagnostic) => {
+  const root = project();
+  put(root, "engram.yaml", raw);
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result).toMatchObject({ changes: [], backups: [], reports: [expect.stringMatching(diagnostic)] });
+  expect(read(root, "engram.yaml")).toBe(raw);
+  expect(existsSync(join(root, "engram.yaml"))).toBe(false);
 });
 
 it("preserves a JSON pin map and its target as well as a sigstore sidecar", () => {

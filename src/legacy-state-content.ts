@@ -14,6 +14,7 @@ import {
 
 export type ContentKind = "state" | "yaml" | "ignore" | "assistant" | "markdown" |
   "converted-markdown" | "routing-schema" | "studio-html" | "client-json" | "client-toml" | "attributes" | "git-config" | "hook" | "copy";
+type MigrationReport = (message: string, disposition?: "advisory") => void;
 
 export function collision(location: string): never {
   throw new Error(`Migration collision at ${location}. Resolve the old and new entries before applying.`);
@@ -84,8 +85,11 @@ function hasLegacyArtifactReference(document: ReturnType<typeof parseDocument>):
         if (values.some((item) => isScalar(item) && typeof item.value === "string" &&
             stateReference(item.value) !== item.value)) hasLegacyReference = true;
       }
-      if (durableIdKeys.has(key.value) && isScalar(value) && typeof value.value === "string" &&
-          value.value.toLowerCase().includes(oldName)) hasLegacyReference = true;
+      if (durableIdKeys.has(key.value)) {
+        const identity = isAlias(value) ? value.resolve(document) : value;
+        if (isScalar(identity) && typeof identity.value === "string" &&
+            identity.value.toLowerCase().includes(oldName)) hasLegacyReference = true;
+      }
       if (hasLegacyReference) return visit.BREAK;
     },
   });
@@ -266,11 +270,15 @@ export function migrateJson(
   return output;
 }
 
-function migrateYaml(text: string, location: string, report: (message: string) => void, stateDir?: string, routingOnly = false): string {
+function migrateYaml(text: string, location: string, report: MigrationReport, stateDir?: string, routingOnly = false): string {
   let input = text;
   let source = parseDocument(input);
   if (source.errors.length) {
     report(`${location}: invalid YAML; verify state and batch output paths manually`);
+    return text;
+  }
+  if (stateDir !== undefined && hasYamlIntegrityFields(source)) {
+    report(`${location}: configuration contains integrity fields; retain its bytes and path`);
     return text;
   }
   const schema = source.get("schema");
@@ -278,6 +286,10 @@ function migrateYaml(text: string, location: string, report: (message: string) =
     input = migrateRoutingSchema(text, location, report);
     if (input === text) return text;
     source = parseDocument(input);
+    if (source.errors.length) {
+      report(`${location}: invalid YAML after routing schema conversion; review manually`);
+      return text;
+    }
   } else {
     const review = artifactReview(source);
     if (review) {
@@ -326,12 +338,25 @@ function migrateYaml(text: string, location: string, report: (message: string) =
   for (const entry of defaults) {
     if (document.hasIn(entry.path)) continue;
     if (document.has(entry.key) || /^\s*(?:---|\.\.\.)[ \t]*$/m.test(output) || document.contents.flow) {
-      report(`${location}: verify the implicit ${entry.path.join(".")} path manually`);
+      report(`${location}: verify the implicit ${entry.path.join(".")} path manually`, "advisory");
     } else {
       additions.push(...entry.lines);
     }
   }
   return additions.length ? output + (output.endsWith("\n") ? "" : newline) + additions.join(newline) + newline : output;
+}
+
+function hasYamlIntegrityFields(document: ReturnType<typeof parseDocument>): boolean {
+  let sealed = false;
+  visit(document, {
+    Pair(_, pair) {
+      if (isScalar(pair.key) && /^(?:signatures?|signed|digest|sha256|sha512|integrity|content_?digest|pinned_?digest)$/i.test(String(pair.key.value))) sealed = true;
+    },
+    Scalar(_, scalar) {
+      if (/^(?:[a-f\d]{64}|[a-f\d]{128})$/i.test(String(scalar.value))) sealed = true;
+    },
+  });
+  return sealed;
 }
 
 function migrateRoutingSchema(text: string, location: string, report: (message: string) => void): string {
@@ -367,16 +392,7 @@ function migrateRoutingSchema(text: string, location: string, report: (message: 
     }
     return text;
   }
-  let sealed = false;
-  visit(document, {
-    Pair(_, pair) {
-      if (isScalar(pair.key) && /^(?:signatures?|signed|digest|sha256|sha512|integrity|content_?digest|pinned_?digest)$/i.test(String(pair.key.value))) sealed = true;
-    },
-    Scalar(_, scalar) {
-      if (/^(?:[a-f\d]{64}|[a-f\d]{128})$/i.test(String(scalar.value))) sealed = true;
-    },
-  });
-  if (sealed) {
+  if (hasYamlIntegrityFields(document)) {
     report(`${location}: routing artifact contains integrity fields; retain its bytes`);
     return text;
   }
@@ -386,20 +402,36 @@ function migrateRoutingSchema(text: string, location: string, report: (message: 
   return text.slice(0, start) + (converted === raw ? JSON.stringify(replacement) : converted) + text.slice(end);
 }
 
+function isStudioRefusalGuard(script: string): boolean {
+  const keyLiteral = `["']${legacyStudioBundleKey}["']`;
+  const declaration = new RegExp(`(?:\\b(?:const|let|var)\\s+|,\\s*)([$\\w]+)\\s*=\\s*${keyLiteral}(?=\\s*[,;])`);
+  const alias = declaration.exec(script)?.[1];
+  const identifier = alias?.replaceAll("$", "\\$");
+  const key = identifier ? `(?:${keyLiteral}|${identifier})` : keyLiteral;
+  const refusal = new RegExp(`\\bif\\s*\\(\\s*Object\\.hasOwn\\(\\s*window\\s*,\\s*${key}\\s*\\)\\s*\\)\\s*(?:\\{\\s*)?throw\\b`, "g");
+  if (!script.match(refusal)) return false;
+  const cleanup = new RegExp(`\\bdelete\\s+window\\[\\s*${key}\\s*\\]`, "g");
+  const rest = script.replace(declaration, "").replace(refusal, "").replace(cleanup, "");
+  return !rest.includes(legacyStudioBundleKey) &&
+    (!identifier || !new RegExp(`(?<![$\\w])${identifier}(?![$\\w])`).test(rest));
+}
+
 function migrateStudioHtml(text: string, location: string, report: (message: string) => void): string {
   if (!text.includes(legacyStudioBundleKey)) return text;
+  const currentKey = "__ENGRAM_BUNDLE__";
   const legacyAssignment = `window.${legacyStudioBundleKey} = `;
-  const currentPrefix = "<script>window.__ENGRAM_BUNDLE__ = ";
+  const currentPrefix = `<script>window.${currentKey} = `;
   const currentBundlePrefix = currentPrefix + "JSON.parse(";
   const dualPrefix = currentPrefix + legacyAssignment + "JSON.parse(";
-  const legacyReader = new RegExp(`\\b(?:const|let|var)\\s+[$\\w]+\\s*=\\s*window\\.${legacyStudioBundleKey}(?=\\s*[,;])`, "g");
-  const legacyWrite = new RegExp(`(?:\\.\\s*${legacyStudioBundleKey}\\b|\\[\\s*["']${legacyStudioBundleKey}["']\\s*\\])\\s*=(?!=|>)`);
-  const scripts: number[] = [];
-  let additionalReference = false;
-  let otherAssignment = false;
+  const legacyReader = new RegExp(`^\\s*(?:const|let|var)\\s+[$\\w]+\\s*=\\s*window\\.${legacyStudioBundleKey}(?=\\s*[,;])`);
+  const dualAssignments: number[] = [];
+  const readers: number[] = [];
+  let hasCurrentBundle = false;
+  let hasGuard = false;
+  let hasOtherReference = false;
   function inspect(node: DefaultTreeAdapterTypes.Node): void {
     const range = node.sourceCodeLocation;
-    if (node.nodeName === "script" && range) {
+    if (node.nodeName === "script" && range && "startTag" in range && range.startTag) {
       const script = text.slice(range.startOffset, range.endOffset);
       const suffix = ");</script>";
       const dual = script.startsWith(dualPrefix);
@@ -407,31 +439,44 @@ function migrateStudioHtml(text: string, location: string, report: (message: str
       if (script.startsWith(prefix) && script.endsWith(suffix)) {
         try {
           if (typeof JSON.parse(script.slice(prefix.length, -suffix.length)) === "string") {
-            if (dual) scripts.push(range.startOffset);
+            if (dual) dualAssignments.push(range.startOffset + currentPrefix.length);
+            else hasCurrentBundle = true;
             return;
           }
         } catch {
           // Custom scripts require a re-export.
         }
       }
-      // Older embedded apps read the fallback into a local variable.
-      // Any other use may write the global through custom integration code.
-      if (script.replace(legacyReader, "").includes(legacyStudioBundleKey)) additionalReference = true;
-      if (legacyWrite.test(script)) otherAssignment = true;
+      const body = text.slice(range.startTag.endOffset, range.endTag?.startOffset ?? range.endOffset);
+      if (!body.includes(legacyStudioBundleKey)) return;
+      const reader = legacyReader.exec(body)?.[0];
+      if (reader && !body.slice(reader.length).includes(legacyStudioBundleKey)) {
+        readers.push(range.startTag.endOffset + reader.length - legacyStudioBundleKey.length);
+      } else if (isStudioRefusalGuard(body)) {
+        hasGuard = true;
+      } else {
+        hasOtherReference = true;
+      }
     }
     if ("childNodes" in node) node.childNodes.forEach(inspect);
   }
   inspect(parse(text, { sourceCodeLocationInfo: true }));
-  if (scripts.length === 0 && !otherAssignment) return text;
-  if (additionalReference || scripts.length !== 1) {
+  if (!hasOtherReference && dualAssignments.length === 0 && readers.length === 0 && (!hasGuard || hasCurrentBundle)) return text;
+  if (hasOtherReference || hasGuard || hasCurrentBundle || dualAssignments.length !== 1) {
     report(`${location}: re-export the Studio HTML with the current Engram version`);
     return text;
   }
-  const start = scripts[0]! + currentPrefix.length;
-  return text.slice(0, start) + text.slice(start + legacyAssignment.length);
+  const edits = [
+    { start: dualAssignments[0]!, length: legacyAssignment.length, replacement: "" },
+    ...readers.map(start => ({ start, length: legacyStudioBundleKey.length, replacement: currentKey })),
+  ];
+  for (const { start, length, replacement } of edits.sort((a, b) => b.start - a.start)) {
+    text = text.slice(0, start) + replacement + text.slice(start + length);
+  }
+  return text;
 }
 
-export function migrateText(text: string, kind: ContentKind, location: string, report: (message: string) => void, stateDir?: string, integrationPath?: string, movePlugin?: boolean): string {
+export function migrateText(text: string, kind: ContentKind, location: string, report: MigrationReport, stateDir?: string, integrationPath?: string, movePlugin?: boolean): string {
   switch (kind) {
     case "copy": return text;
     case "routing-schema": return /\.ya?ml$/i.test(location)

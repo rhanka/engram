@@ -14,7 +14,7 @@ describe("migrate-state: offline Studio bundle", () => {
     for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   });
 
-  it.each(["studio.html", "Studio.HTML"])("converts a dual-key %s and preserves the payload and app", (name) => {
+  it.each(["studio.html", "Studio.HTML"])("converts the bundle and fallback reader in a dual-key %s", (name) => {
     const root = mkdtempSync(join(tmpdir(), "engram-studio-migrate-"));
     dirs.push(root);
     const studioDir = join(root, ".engram", "studio");
@@ -26,11 +26,19 @@ describe("migrate-state: offline Studio bundle", () => {
     writeFileSync(file, html);
     migrateLegacyState({ root, apply: true });
     expect(readFileSync(file, "utf8")).toBe(html.replace(classic + app,
-      classic.replace("window.__ENGRAM_BUNDLE__ = ", "") + app));
+      classic.replace("window.__ENGRAM_BUNDLE__ = ", "") + app.replace("__ENGRAM_BUNDLE__", "__ENGRAM_BUNDLE__")));
     expect(migrateLegacyState({ root, env: {} })).toMatchObject({ changes: [], reports: [] });
   });
 
-  it("leaves a current Studio export with the legacy refusal guard untouched", () => {
+  it.each([
+    `const legacyStudioBundleKey = "__ENGRAM_BUNDLE__";
+      if (Object.hasOwn(window, legacyStudioBundleKey)) {
+        throw new Error("Legacy Studio bundle. Run engram migrate-state and re-export Studio if needed.");
+      }
+      delete window[legacyStudioBundleKey];`,
+    'const version=1,$e="__ENGRAM_BUNDLE__";if(Object.hasOwn(window,$e))throw new Error("Re-export with Engram");delete window[$e];',
+    'if(Object.hasOwn(window,"__ENGRAM_BUNDLE__"))throw new Error("Re-export with Engram");delete window["__ENGRAM_BUNDLE__"];',
+  ])("leaves a current Studio export with the legacy refusal guard untouched (%#)", (guard) => {
     const root = mkdtempSync(join(tmpdir(), "engram-studio-current-"));
     dirs.push(root);
     const stateDir = join(root, ".engram");
@@ -43,11 +51,8 @@ describe("migrate-state: offline Studio bundle", () => {
     const spaDir = join(root, "spa");
     mkdirSync(spaDir);
     writeFileSync(join(spaDir, "index.html"), "<html></html>");
-    writeFileSync(join(spaDir, "studio-template.html"), `<html><head></head><body><script type="module">
-      const legacyStudioBundleKey = "__ENGRAM_BUNDLE__";
-      if (Object.hasOwn(window, legacyStudioBundleKey)) throw new Error("Re-export with Engram");
-      delete window[legacyStudioBundleKey];
-    </script></body></html>`);
+    writeFileSync(join(spaDir, "studio-template.html"),
+      `<html><head></head><body><script type="module">${guard}</script></body></html>`);
     const { studioHtmlPath } = buildStaticStudio({ stateDir, spaDir, outDir: join(stateDir, "studio"), onWarning: () => {} });
     expect(studioHtmlPath).toBe(join(stateDir, "studio", "studio.html"));
     const html = readFileSync(studioHtmlPath!, "utf8");
@@ -85,6 +90,33 @@ describe("migrate-state: offline Studio bundle", () => {
     const result = migrateLegacyState({ root, apply: true });
     expect(result.reports.join("\n")).toMatch(/studio\.html.*re-export/);
     expect(readFileSync(file, "utf8")).toBe(html);
+  });
+
+  it.each([
+    'var __ENGRAM_BUNDLE__ = {};',
+    'Object.defineProperty(window, "__ENGRAM_BUNDLE__", {value: {}});',
+    'Object.assign(window, {__ENGRAM_BUNDLE__: {}});',
+    'window[`__ENGRAM_BUNDLE__`] = {};',
+    'window.__ENGRAM_BUNDLE__ ||= {};',
+    'window["__ENGRAM_BUNDLE__"] ??= {};',
+    'window.__ENGRAM_BUNDLE__ &&= {};',
+    'const legacy=window.__ENGRAM_BUNDLE__;mount(legacy);',
+    'mount(window[`__ENGRAM_BUNDLE__`]);',
+    'const key="__ENGRAM_BUNDLE__";if(Object.hasOwn(window,key))throw Error();window[key]={};',
+  ])("reports unsupported legacy Studio code: %s", (body) => {
+    const root = mkdtempSync(join(tmpdir(), "engram-studio-migrate-"));
+    dirs.push(root);
+    mkdirSync(join(root, ".engram"));
+    const file = join(root, ".engram", "studio.html");
+    const bundle = '<script>window.__ENGRAM_BUNDLE__ = JSON.parse("{}");</script>';
+    for (const prefix of ["", bundle]) {
+      const html = `${prefix}<script>${body}</script>`;
+      writeFileSync(file, html);
+      expect(migrateLegacyState({ root, apply: true, env: {} })).toMatchObject({
+        changes: [], backups: [], reports: [expect.stringContaining(`${file}: re-export`)],
+      });
+      expect(readFileSync(file, "utf8")).toBe(html);
+    }
   });
 });
 
