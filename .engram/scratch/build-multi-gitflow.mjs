@@ -5,7 +5,7 @@
 // else skipped), this script:
 //   1. writes a ProjectIdentity cfg (.engram/scratch/multi/cfg-<repo>.json,
 //      pathPrefixes in TILDE form — the facts store normalizes cwds to ~),
-//   2. runs the BRANCH-built CLI (feat/gitflow-labels worktree dist):
+//   2. runs the Engram CLI built in this checkout:
 //        agent-stats sync                      (cwd = the repo)
 //        agent-stats project-graph --config …  (cwd = the repo)
 //      with --git-since all --git-max-count 3000,
@@ -16,13 +16,14 @@
 //      (nodes {id,type,repo,name?,agent?,t?} — t = commit committer-date
 //       epoch-ms, needed by the xMode:"time" axis; edges {source,target,relation})
 //      and overwrites .engram/uat/gitflow-live/real-graph.json,
-//   6. prints an honest per-repo summary table (also saved to
+//   6. prints a per-repo summary table (also saved to
 //      .engram/scratch/multi/summary.txt).
 //
 // Usage: node .engram/scratch/build-multi-gitflow.mjs [--only repoA,repoB]
 //        (--only = debug subset; the default is EVERY repo)
 
 import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import fs from "node:fs";
 import path from "node:path";
@@ -31,8 +32,8 @@ import os from "node:os";
 const execFileP = promisify(execFile);
 
 const SRC_DIR = path.join(os.homedir(), "src");
-const MAIN = path.join(SRC_DIR, "engram");
-const CLI = path.join(MAIN, ".claude/worktrees/gitflow-labels/dist/cli.js");
+const MAIN = fileURLToPath(new URL("../../", import.meta.url));
+const CLI = path.join(MAIN, "dist/cli.js");
 const MULTI_DIR = path.join(MAIN, ".engram/scratch/multi");
 const OUT_REAL = path.join(MAIN, ".engram/uat/gitflow-live/real-graph.json");
 const GIT_SINCE = "all";
