@@ -47,6 +47,7 @@ export function replacementEnvironmentName(key: string): string | undefined {
   if (name.startsWith(legacyEnvPrefix)) {
     return newName.toUpperCase() + "_" + name.slice(legacyEnvPrefix.length);
   }
+  return undefined;
 }
 
 export const markdownFiles = [
@@ -105,7 +106,36 @@ export const jsonKeyNames = new Map([
   ...legacyProvenanceKeys,
   ["graphifyignore_patterns", "engramignore_patterns"],
 ]);
-const schemaId = /^graphify(_[\w-]+_v\d+|\.[\w-]+\/v\d+)$/;
+const legacySchemaId = /^graphify(?:_[\w-]+_v\d+|\.[\w-]+\/v\d+)$/;
+const convertibleSchemaIds = new Map([
+  ["graphify_graph_v1", "engram_graph_v1"],
+  ["graphify_citation_evidence_v1", "engram_citation_evidence_v1"],
+  ...legacyImageRoutingSchemas,
+]);
+const retainedSchemaSuffixes = [
+  "_entity_normalizer_v1",
+  "_wiki_description_v1",
+  "_wiki_description_index_v1",
+  "_typed_linking_gold_v1",
+  "_ontology_discovery_proposals_v1",
+  "_ontology_profile_diff_v1",
+  "_citation_extraction_contract_v1",
+  "_all_extracted_entity_citations_v1",
+  "_resolved_target_v1",
+  "_ontology_patch_v1",
+  "_ontology_outputs_v1",
+  "_ontology_citations_v1",
+  "_ontology_reconciliation_candidates_v1",
+  "_ontology_reconciliation_candidates_response_v1",
+  "_ontology_class_hierarchies_v1",
+  "_ontology_hierarchies_v1",
+  "_scene_hierarchies_v1",
+  "_cited_source_provenance_v1",
+  "_search_index_v1",
+  "_extraction_v1",
+];
+const retainedCurrentSchemas = new Set(retainedSchemaSuffixes.map((suffix) => newName + suffix));
+const retainedLegacyIdentity = /^(?:graphify-(?:git|gh|conversations)\/|graphify-memory(?:[/:]|$)|registry:graphify-assertions$)/;
 const legacyStatePath = /(^|[\\/])(?:\.graphify|graphify-out)(?=[\\/]|$)/g;
 const legacyConfigPath = /(^|[\\/])(?:graphify\.ya?ml|\.graphifyignore)(?=[\\/]|$)/g;
 
@@ -127,8 +157,13 @@ export function stateReference(value: string): string {
     .replace(/(^|[\\/])\.graphify_/g, "$1.engram_");
 }
 
+export function requiresSchemaReview(value: string): boolean {
+  return retainedCurrentSchemas.has(value) || retainedLegacyIdentity.test(value) ||
+    (legacySchemaId.test(value) && !convertibleSchemaIds.has(value));
+}
+
 export function persistedValue(value: string): string {
-  return value.replace(schemaId, "engram$1");
+  return convertibleSchemaIds.get(value) ?? value;
 }
 
 // Called only for byte-verified installer templates. Preserve URI and environment tokens.
@@ -156,9 +191,9 @@ export const skillVersionFile = ".graphify_version";
 export const generatedSkillVersion = "0.18.0";
 
 export const databaseNotes = [
-  "External Neo4j: migrate GraphifyMeta to EngramMeta and validate namespace metadata and graph counts.",
+  `External Neo4j: copy ${legacyNeo4jMetaLabel} to EngramMeta and validate namespace metadata and counts. See docs/operations/storage-name-migration.md.`,
   "External Postgres: verify the configured schema, namespace and mirrors against the migrated local state.",
-  "External Spanner: migrate graphify_nodes, graphify_edges, graphify_meta and the graphify property graph to Engram names and validate counts and metadata.",
+  `External Spanner: copy ${legacySpannerNames.node}, ${legacySpannerNames.edge}, and ${legacySpannerNames.meta} to a current database and create the Engram property graph. See docs/operations/storage-name-migration.md.`,
 ];
 
 // Exact installer output from 0ec9b8714 (CLI) and 99bf6f0ad (Git hooks).
