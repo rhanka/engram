@@ -1,9 +1,11 @@
-// Names and format recognizers used only by the legacy state converter.
+// Names and format recognizers used by the legacy state converter and migration checks.
 export const legacyOutputName = ".engram";
-export const stateNames = [".engram", legacyOutputName];
+export const legacyStateName = ".engram";
+export const stateNames = [legacyStateName, legacyOutputName];
 export const currentStateName = ".engram";
 export const rootStateFiles = ["graph.json", "flows.json", "scene.json", "bundle.json", "detect.json"];
-export const workingName = /^\.engram_/;
+export const legacyWorkingPrefix = ".engram_";
+export const workingName = new RegExp("^\\." + legacyWorkingPrefix.slice(1));
 export const workingTarget = ".engram_";
 export const configNames = ["engram.yaml", "engram.yaml", ".engramignore"];
 export const assistantFiles = [
