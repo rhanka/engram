@@ -1,7 +1,8 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { tmpdir } from "node:os";
-import { afterEach, describe, expect, it } from "vitest";
+import os, { tmpdir } from "node:os";
+import { migrateLegacyState } from "../src/migrate-state.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultCloneDestination, cloneRepo } from "../src/repo-clone.js";
 import { execGit } from "../src/git.js";
 
@@ -14,6 +15,7 @@ function tempDir(prefix: string): string {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   while (cleanupDirs.length > 0) {
     rmSync(cleanupDirs.pop()!, { recursive: true, force: true });
   }
@@ -26,7 +28,7 @@ function initRepo(dir: string): void {
 }
 
 describe("repo clone helpers", () => {
-  it("computes the default GitHub clone destination under ~/.graphify/repos", () => {
+  it("computes the default GitHub clone destination under ~/.engram/repos", () => {
     const cacheRoot = tempDir("graphify-clone-cache-");
     const destination = defaultCloneDestination("https://github.com/acme/alpha", cacheRoot);
     expect(destination).toBe(join(cacheRoot, "acme", "alpha"));
@@ -67,4 +69,24 @@ describe("repo clone helpers", () => {
     expect(result.reused).toBe(true);
     expect(readFileSync(join(destination, "CHANGELOG.md"), "utf-8")).toContain("v2");
   });
+
+  it("requires migration and reuses the converted default clone", () => {
+    const source = tempDir("engram-clone-source-");
+    initRepo(source);
+    writeFileSync(join(source, "README.md"), "# hello\n");
+    execGit(source, ["add", "README.md"]);
+    execGit(source, ["commit", "-q", "-m", "init"]);
+
+    const home = tempDir("engram-clone-home-");
+    vi.spyOn(os, "homedir").mockReturnValue(home);
+    const legacy = defaultCloneDestination(source, join(home, ".graphify", "repos"));
+    cloneRepo({ url: source, outDir: legacy });
+    expect(() => cloneRepo({ url: source })).toThrow(/engram migrate-state --user/);
+
+    migrateLegacyState({ root: home, apply: true });
+    const result = cloneRepo({ url: source });
+    expect(result.reused).toBe(true);
+    expect(result.path).toBe(join(home, ".engram", "repos", "external", basename(source)));
+  });
+
 });
