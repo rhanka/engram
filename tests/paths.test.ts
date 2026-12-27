@@ -4,6 +4,8 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import {
   ALL_KNOWN_STATE_DIRS,
+  clearPathWarningsForTests,
+  detectWorktreeStateKind,
   DEFAULT_ENGRAM_STATE_DIR,
   DEFAULT_ENGRAM_STATE_DIR,
   LEGACY_ENGRAM_STATE_DIR,
@@ -136,10 +138,32 @@ describe("engram path contract", () => {
       mkdirSync(join(home, ".engram", "repos"), { recursive: true });
       writeFileSync(join(home, ".engram", "repos", "seed"), "cached");
       expect(() => requireMigratedState(project, home)).toThrow(/engram migrate-state --user/);
+      expect(() => requireMigratedState(home, home)).toThrow(/engram migrate-state --user/);
 
       migrateLegacyState({ root: project, userDirectory: home, apply: true });
       expect(() => requireMigratedState(project, home)).not.toThrow();
       expect(readFileSync(join(home, ".engram", "repos", "seed"), "utf8")).toBe("cached");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("distinguishes empty, legacy, current and pending worktrees", () => {
+    const root = mkdtempSync(join(tmpdir(), "engram-worktree-kind-"));
+    try {
+      expect(() => clearPathWarningsForTests()).not.toThrow();
+      expect(detectWorktreeStateKind(root)).toBeNull();
+      mkdirSync(join(root, ".engram"));
+      expect(() => detectWorktreeStateKind(root)).toThrow(/.engram.*engram migrate-state/);
+      mkdirSync(join(root, ".engram"));
+      expect(detectWorktreeStateKind(root)).toBe("engram");
+      writeFileSync(join(root, ".engram", "config.yml"), "{}");
+      writeFileSync(join(root, ".engram", "graph.json"), "{}");
+      expect(() => resolveGraphInputPath(undefined, root)).toThrow(/graph\.json.*engram migrate-state.*move .*\.engram/i);
+      writeFileSync(join(root, ".engram", "graph.json"), "{}");
+      mkdirSync(join(root, ".engram-migration-pending"));
+      expect(() => resolveGraphInputPath(undefined, root)).toThrow(/migration-pending/);
+      expect(() => resolveGraphInputPath(join(root, ".engram", "graph.json"))).toThrow(/migration-pending/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

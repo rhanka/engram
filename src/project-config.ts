@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { projectConfigNames, requireMigratedConfig } from "./legacy-state-guard.js";
+import { projectConfigNames, requireMigratedConfig, requireMigratedState } from "./legacy-state-guard.js";
 import { DEFAULT_ENGRAM_STATE_DIR } from "./paths.js";
 import { listGraphStoreIds } from "./storage/registry.js";
 
@@ -337,6 +337,7 @@ export function normalizeProjectConfig(
 
   const resolvedSourcePath = resolve(sourcePath);
   const configDir = dirname(resolvedSourcePath);
+  requireMigratedState(basename(configDir) === DEFAULT_ENGRAM_STATE_DIR ? dirname(configDir) : configDir);
   const defaultStateRoot = basename(configDir) === DEFAULT_ENGRAM_STATE_DIR
     ? configDir
     : join(configDir, DEFAULT_ENGRAM_STATE_DIR);

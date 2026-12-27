@@ -87,9 +87,9 @@ describe("project config loader", () => {
   it("loads YAML config and resolves paths relative to the config file", () => {
     const root = makeTempDir();
     const configDir = join(root, "settings");
-    const configPath = join(configDir, "engram.yaml");
+    const legacyPath = join(configDir, "engram.yaml");
     write(
-      configPath,
+      legacyPath,
       [
         "version: 1",
         "profile:",
@@ -123,6 +123,9 @@ describe("project config loader", () => {
       ].join("\n"),
     );
 
+    expect(() => loadProjectConfig(legacyPath)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root: configDir, apply: true });
+    const configPath = join(configDir, "engram.yaml");
     const loaded = loadProjectConfig(configPath);
 
     expect(loaded.sourcePath).toBe(configPath);
@@ -205,6 +208,7 @@ describe("project config loader", () => {
     const profileState = join(profileDir, "profile-state.json");
     writeFileSync(profileState, "{}");
 
+    expect(() => loadProjectConfig(configPath)).toThrow(/engram migrate-state/);
     migrateLegacyState({ root, apply: true });
     const loaded = loadProjectConfig(configPath);
 

@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import type Graph from "graphology";
 
 import type { DetectionResult, Extraction } from "./types.js";
-import { requireMigratedState, requireMigratedWorkingFiles } from "./legacy-state-guard.js";
+import { requireMigratedStatePath, requireMigratedWorkingFiles } from "./legacy-state-guard.js";
 import { prepareFreshExtraction } from "./graph.js";
 
 export type PortablePathIssueKind =
@@ -328,7 +328,7 @@ function walkFiles(root: string, dir: string, out: string[]): void {
 
 export function scanPortableEngramArtifacts(engramDir: string = ".engram"): PortableCheckResult {
   const root = resolve(engramDir);
-  if (engramDir === ".engram") requireMigratedState(".");
+  requireMigratedStatePath(root);
   requireMigratedWorkingFiles(root);
   const checkedFiles: string[] = [];
   const ignoredLocalFiles: string[] = [];

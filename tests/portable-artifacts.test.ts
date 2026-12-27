@@ -271,6 +271,12 @@ describe("portable engram artifacts", () => {
     expect(result.ignoredLocalFiles).toContain(".engram_describe_pending");
   });
 
+  it("checks the project of an absolute current state path", () => {
+    const root = tempProject();
+    mkdirSync(join(root, ".engram"));
+    expect(() => scanPortableEngramArtifacts(join(root, ".", ".engram"))).toThrow(/engram migrate-state/);
+  });
+
   it("ignores dated local snapshots with preexisting absolute manifest keys", () => {
     const root = tempProject();
     const engramDir = join(root, ".engram");
