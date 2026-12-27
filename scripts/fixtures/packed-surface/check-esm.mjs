@@ -552,7 +552,7 @@ deepStrictEqual(await extraction.runSessionExtraction(null, {}), {
 console.log("ESM session extraction and Track review verified");
 
 const corpusNamespace = await import("@sentropic/engram/corpus");
-for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit"]) {
+for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "encodeSessionHandoff", "encodeDreamHandoff"]) {
   if (typeof corpusNamespace[name] !== "function") {
     throw new Error(`Missing ESM corpus export: ${name}`);
   }
