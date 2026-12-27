@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Command } from "commander";
 import { afterEach, expect, it } from "vitest";
@@ -7,11 +7,23 @@ import { bindArrowProfile } from "../../src/corpus/arrow.js";
 import { registerCorpusCommands } from "../../src/corpus/commands.js";
 import { digestFor } from "../../src/corpus/identity.js";
 import type { SealedRelease } from "../../src/corpus/manifest.js";
+import { assemblePair } from "../../src/corpus/pair-assembly.js";
 import { decodeCorpusTables, rawSha256 } from "../../src/corpus/verify-row-tables.js";
 import { verifyCorpusRows } from "../../src/corpus/verify-rows.js";
 
 let temp: string | undefined;
 afterEach(() => { if (temp) rmSync(temp, { recursive: true, force: true }); });
+
+it("assembles with contract assets alone in the input root", async () => {
+  mkdirSync(".tmp/tmpdir", { recursive: true });
+  temp = mkdtempSync(".tmp/tmpdir/pair-assets-");
+  cpSync("contracts", join(temp, "contracts"), { recursive: true });
+  cpSync("tests/fixtures/corpus/l04", join(temp, "tests/fixtures/corpus/l04"), { recursive: true });
+  const out = join(temp, "delivery");
+  await assemblePair({ root: temp, spec: "tests/fixtures/corpus/c08/pair-set.json",
+    pin: "tests/fixtures/corpus/backend-template-v1.json", out });
+  expect(existsSync(join(out, "c08/paired-handoff.json"))).toBe(true);
+});
 
 it("assembles a catalogued conformance delivery with canonical indexes, four native releases and two literal contrasts", async () => {
   mkdirSync(".tmp/tmpdir", { recursive: true });

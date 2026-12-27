@@ -16,6 +16,8 @@ import { utf16RangeToUtf8 } from "./spans.js";
 import { decodeCorpusTables, rawSha256 } from "./verify-row-tables.js";
 import { verifyCorpusRows } from "./verify-rows.js";
 
+export const pairReleaseModuleUrl = import.meta.url;
+
 type PairSource = SourceByteView & { entityPath?: string };
 export interface PairRevision { commit: string; sources: PairSource[] }
 interface PairReleaseArgs {
