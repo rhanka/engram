@@ -162,6 +162,25 @@ describe("detect", () => {
     expect(detect(tmpDir, { candidateFiles: [kept, old, backup] }).files.code).toEqual([kept]);
   });
 
+  it("requires conversion of memory that is missing from current state", () => {
+    mkdirSync(join(tmpDir, ".engram"));
+    mkdirSync(join(tmpDir, ".engram", "memory"), { recursive: true });
+    writeFileSync(join(tmpDir, ".engram", "memory", "notes.md"), "legacy notes");
+    expect(() => detect(tmpDir)).toThrow(/memory.*engram migrate-state/);
+  });
+
+  it("does not mistake external or nested candidates for workspace state", () => {
+    mkdirSync(join(tmpDir, ".git"));
+    const root = join(tmpDir, "src");
+    const nested = join(root, "fixtures", ".engram");
+    const external = join(tmpDir, "fixtures", ".engram");
+    mkdirSync(nested, { recursive: true });
+    mkdirSync(external, { recursive: true });
+    const candidates = [join(nested, "nested.ts"), join(external, "external.ts")].sort();
+    for (const file of candidates) writeFileSync(file, "export const example = true;");
+    expect(detect(root, { candidateRoot: tmpDir, candidateFiles: candidates }).files.code).toEqual(candidates);
+  });
+
   it("skips sensitive files", () => {
     writeFileSync(join(tmpDir, ".env"), "SECRET=xxx");
     writeFileSync(join(tmpDir, "credentials.json"), "{}");
