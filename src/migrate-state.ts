@@ -247,3 +247,5 @@ export function migrationResultToText(result: EngramOutMigrationResult): string 
 
   return lines.join("\n");
 }
+
+export { migrateLegacyState, legacyMigrationToText } from "./legacy-state-converter.js";
