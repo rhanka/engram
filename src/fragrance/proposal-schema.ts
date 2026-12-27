@@ -44,6 +44,14 @@ export const proposalOperations = {
   proposeInference,
 };
 
+export const fragranceVocabularySchema = z.array(z.union([
+  proposalOperations.addConcept,
+  proposalOperations.addRelationType,
+  proposalOperations.addValueSet,
+  proposalOperations.addScale,
+  proposalOperations.addAttributeType,
+]));
+
 export const proposalEnvelope = z.strictObject({
   proposalVersion: z.literal("0.1.0"),
   proposalId,

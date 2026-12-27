@@ -4,7 +4,7 @@ import { z } from "zod/v4";
 import { digestOfPreimage, parseStrictIJson, type NormalizedOntologyProfile } from "../authoring/index.js";
 import { admissionStateSchema } from "./proposal-admission-schema.js";
 import { id, text } from "./proposal-schema-common.js";
-import { FRAGRANCE_PROPOSAL_TARGET, proposalDigestSchema, proposalOperations } from "./proposal-schema.js";
+import { FRAGRANCE_PROPOSAL_TARGET, fragranceVocabularySchema, proposalDigestSchema } from "./proposal-schema.js";
 import { checkTermReferences, declaration, nativeVocabulary, publishedDefinitionDigest } from "./proposal-terms.js";
 import { resolveFragranceRelease } from "./release.js";
 
@@ -14,13 +14,7 @@ export const proposalSnapshotSchema = z.strictObject({
   name: text,
   profileBundleDigest: proposalDigestSchema,
   definitions: z.record(id, text),
-  vocabulary: z.array(z.union([
-    proposalOperations.addConcept,
-    proposalOperations.addRelationType,
-    proposalOperations.addValueSet,
-    proposalOperations.addScale,
-    proposalOperations.addAttributeType,
-  ])),
+  vocabulary: fragranceVocabularySchema,
   corpus: z.strictObject({ entities: z.tuple([]), assertions: z.tuple([]) }).optional(),
   policyDigest: proposalDigestSchema.optional(),
   admission: admissionStateSchema.optional(),
