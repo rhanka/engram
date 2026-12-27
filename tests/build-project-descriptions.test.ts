@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 const cleanupDirs: string[] = [];
 
 function makeProjectDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-build-desc-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-build-desc-"));
   cleanupDirs.push(dir);
   mkdirSync(join(dir, "src"), { recursive: true });
   writeFileSync(join(dir, "src", "sample.ts"), "export function demo() { return 1; }\n", "utf-8");

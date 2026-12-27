@@ -13,7 +13,7 @@ import type { NormalizedClassHierarchySpec } from "../src/types.js";
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-class-hier-emit-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-class-hier-emit-"));
   tempDirs.push(dir);
   return dir;
 }

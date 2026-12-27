@@ -60,10 +60,10 @@ describe("buildStaticStudio description-coverage integration", () => {
   });
 
   function makeFixture(nodes: Array<Record<string, unknown>>): { stateDir: string; spaDir: string } {
-    const stateDir = mkdtempSync(join(tmpdir(), "graphify-cov-state-"));
+    const stateDir = mkdtempSync(join(tmpdir(), "engram-cov-state-"));
     dirs.push(stateDir);
     writeFileSync(join(stateDir, "graph.json"), JSON.stringify({ nodes, links: [] }));
-    const spaDir = mkdtempSync(join(tmpdir(), "graphify-cov-spa-"));
+    const spaDir = mkdtempSync(join(tmpdir(), "engram-cov-spa-"));
     dirs.push(spaDir);
     writeFileSync(join(spaDir, "index.html"), "<html></html>");
     return { stateDir, spaDir };

@@ -39,7 +39,7 @@ afterEach(() => {
 // single-file template the exporter injects the data script into. The template
 // mimics the vite-plugin-singlefile output: an inlined module boot script.
 function makeSpaDir(): string {
-  const spaDir = mkdtempSync(join(tmpdir(), "graphify-spa-"));
+  const spaDir = mkdtempSync(join(tmpdir(), "engram-spa-"));
   dirs.push(spaDir);
   writeFileSync(
     join(spaDir, "index.html"),
@@ -60,7 +60,7 @@ function makeSpaDir(): string {
 // A state dir with a graph.json whose nodes carry labels (so the scene has them).
 // `extraNodes` lets a test inject hostile label strings (T4).
 function makeStateDir(extraNodes: Array<Record<string, unknown>> = []): string {
-  const stateDir = mkdtempSync(join(tmpdir(), "graphify-state-"));
+  const stateDir = mkdtempSync(join(tmpdir(), "engram-state-"));
   dirs.push(stateDir);
   const nodes = [
     { id: "a", label: "Alpha", type: "Character" },

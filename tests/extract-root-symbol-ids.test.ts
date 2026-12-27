@@ -8,7 +8,7 @@ import { extractWithDiagnostics } from "../src/extract.js";
 describe("root-level file symbol IDs are bare-stem-prefixed", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-rootsym-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-rootsym-"));
   });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 

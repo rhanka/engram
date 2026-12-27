@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 function tempCorpus(): { root: string; cleanup: () => void; files: string[] } {
-  const root = mkdtempSync(join(tmpdir(), "graphify-extract-fail-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-extract-fail-"));
   const files = [
     join(root, "doc-a.md"),
     join(root, "doc-b.md"),

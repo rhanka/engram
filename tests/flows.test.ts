@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-flows-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-flows-"));
   tempDirs.push(dir);
   return dir;
 }

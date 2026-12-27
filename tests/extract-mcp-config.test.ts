@@ -11,7 +11,7 @@ import { FileType } from "../src/types.js";
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-mcp-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-mcp-"));
   tempDirs.push(dir);
   return dir;
 }

@@ -15,7 +15,7 @@ describe("lifecycle metadata", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "graphify-test-lifecycle-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "engram-test-lifecycle-"));
     execGit(tmpDir, ["init", "-q"]);
     execGit(tmpDir, ["config", "user.email", "graphify@example.test"]);
     execGit(tmpDir, ["config", "user.name", "Graphify Test"]);

@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 function makeTempDir(): string {
-  const dir = require("node:fs").mkdtempSync(join(tmpdir(), "graphify-entity-cite-"));
+  const dir = require("node:fs").mkdtempSync(join(tmpdir(), "engram-entity-cite-"));
   tempDirs.push(dir);
   return dir;
 }

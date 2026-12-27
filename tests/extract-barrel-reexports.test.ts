@@ -9,7 +9,7 @@ describe("JS/TS barrel re-exports", () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-barrel-reexports-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-barrel-reexports-"));
   });
 
   afterEach(() => {

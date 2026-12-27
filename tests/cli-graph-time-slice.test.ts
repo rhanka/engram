@@ -1,5 +1,5 @@
 /**
- * `graphify time-slice` runner: source selection, strict timestamp parsing,
+ * `Engram time-slice` runner: source selection, strict timestamp parsing,
  * write safety (never the source, no silent overwrite), dry-run default, and
  * JSON report purity.
  */
@@ -21,7 +21,7 @@ const HOUR = 3_600_000;
 const tempDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-time-slice-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-time-slice-"));
   tempDirs.push(dir);
   return dir;
 }

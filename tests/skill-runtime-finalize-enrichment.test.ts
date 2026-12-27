@@ -6,7 +6,7 @@
  * salient-label or node-description stages — so a no-key runtime/assistant build
  * emitted neither `label-instructions/` NOR `description-instructions/`. They now
  * route through the shared `finalizeEnrichedGraphBuild` chokepoint exactly like
- * `graphify extract`, so "every finalization path" enriches.
+ * `engram extract`, so "every finalization path" enriches.
  */
 import {
   existsSync,
@@ -24,7 +24,7 @@ import { afterEach, describe, expect, it } from "vitest";
 const cleanupDirs: string[] = [];
 
 function tempRoot(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-runtime-enrich-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-runtime-enrich-"));
   cleanupDirs.push(dir);
   return dir;
 }

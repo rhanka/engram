@@ -17,7 +17,7 @@ import { validateExtraction } from "../src/validate.js";
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-profile-registry-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-profile-registry-"));
   cleanupDirs.push(dir);
   return dir;
 }

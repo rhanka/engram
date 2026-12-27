@@ -16,7 +16,7 @@ import type { ImageDataprepManifest } from "../src/image-dataprep.js";
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-routing-calibration-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-routing-calibration-"));
   cleanupDirs.push(dir);
   return dir;
 }

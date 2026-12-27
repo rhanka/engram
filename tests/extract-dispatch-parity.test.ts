@@ -11,7 +11,7 @@ describe("shebang routing for extensionless executables", () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-shebang-dispatch-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-shebang-dispatch-"));
   });
 
   afterEach(() => {
@@ -55,7 +55,7 @@ describe(".mts/.cts TypeScript module extensions", () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-mts-cts-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-mts-cts-"));
   });
 
   afterEach(() => {

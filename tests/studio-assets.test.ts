@@ -30,7 +30,7 @@ import {
 import type { OntologyCitation } from "../src/types.js";
 
 function makeStateDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-studio-assets-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-studio-assets-"));
   mkdirSync(join(dir, "wiki"), { recursive: true });
   mkdirSync(join(dir, "ontology"), { recursive: true });
   writeFileSync(
@@ -67,7 +67,7 @@ afterEach(() => {
  * the hub node; the engine trims the inline set + writes the co-derived store.
  */
 function makeCitationStateDir(hubCitations: OntologyCitation[]): { dir: string; count: number } {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-citations-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-citations-"));
   mkdirSync(join(dir, "ontology"), { recursive: true });
   const G = new Graph({ type: "directed" });
   G.addNode("hub", { label: "Hub", citations: hubCitations.map((c) => ({ ...c })) });
@@ -115,7 +115,7 @@ describe("buildEntitySidecar citations (Level-2 lazy store)", () => {
   });
 
   it("returns undefined citations when no citations.json exists", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-nocite-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-nocite-"));
     writeFileSync(join(dir, "graph.json"), JSON.stringify({ nodes: [{ id: "hub" }], edges: [] }));
     const res = buildEntitySidecar(dir, "hub");
     expect(res.citations).toBeUndefined();

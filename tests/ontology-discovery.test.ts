@@ -154,7 +154,7 @@ describe("ontology discovery workflow", () => {
   });
 
   it("loads profile-state artifacts produced by configured dataprep", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "graphify-ontology-discovery-"));
+    const tempRoot = mkdtempSync(join(tmpdir(), "engram-ontology-discovery-"));
     try {
       cpSync(fixtureRoot, tempRoot, { recursive: true });
       const result = await runConfiguredDataprep(tempRoot, {

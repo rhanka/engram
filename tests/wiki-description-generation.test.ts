@@ -20,7 +20,7 @@ import {
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-wiki-description-generation-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-wiki-description-generation-"));
   tempDirs.push(dir);
   return dir;
 }

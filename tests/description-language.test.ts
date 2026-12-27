@@ -26,7 +26,7 @@ import {
 
 const cleanupDirs: string[] = [];
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-desclang-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-desclang-"));
   cleanupDirs.push(dir);
   return dir;
 }

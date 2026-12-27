@@ -122,7 +122,7 @@ describe("extractCsproj", () => {
 // ---------------------------------------------------------------------------
 describe("XML DoS guard", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-dotnet-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-dotnet-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("rejects a DOCTYPE declaration (billion-laughs vector)", () => {

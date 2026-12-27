@@ -41,7 +41,7 @@ describe("transcribe helpers", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "graphify-transcribe-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "engram-transcribe-"));
     tempDirs.push(tmpDir);
     process.env.GRAPHIFY_WHISPER_CACHE_DIR = join(tmpDir, "model-cache");
     fetchMock = vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), {
@@ -266,11 +266,11 @@ describe("transcribe helpers", () => {
       root: tmpDir,
     }, {
       outputDir: join(tmpDir, "out"),
-      godNodes: [{ label: "Graphify" }],
+      godNodes: [{ label: "Engram" }],
     });
 
     expect(result.transcriptPaths).toEqual([join(tmpDir, "out", "clip.txt")]);
     expect(result.detection.files.document).toEqual([join(tmpDir, "out", "clip.txt")]);
-    expect(result.prompt).toContain("Graphify");
+    expect(result.prompt).toContain("Engram");
   });
 });

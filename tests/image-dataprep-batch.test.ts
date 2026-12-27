@@ -13,7 +13,7 @@ import type { ImageRoutingRulesFile } from "../src/image-routing-calibration.js"
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-image-batch-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-image-batch-"));
   cleanupDirs.push(dir);
   return dir;
 }

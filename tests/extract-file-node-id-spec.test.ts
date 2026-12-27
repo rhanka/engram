@@ -8,7 +8,7 @@ import { extractWithDiagnostics } from "../src/extract.js";
 describe("file-level node ID spec compliance", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-filenode-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-filenode-"));
   });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 

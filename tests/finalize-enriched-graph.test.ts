@@ -82,7 +82,7 @@ function genericLabels(communities: Map<number, string[]>): Map<number, string> 
 }
 
 function mkStateDir(): string {
-  return mkdtempSync(join(tmpdir(), "graphify-finalize-test-"));
+  return mkdtempSync(join(tmpdir(), "engram-finalize-test-"));
 }
 
 /** mockCallLlm: echoes a deterministic description per node id in the prompt. */

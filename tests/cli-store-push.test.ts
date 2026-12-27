@@ -1,5 +1,5 @@
 /**
- * `graphify store push` / `store status` CLI tests.
+ * `engram store push` / `store status` CLI tests.
  *
  * These drive the extracted `runStorePush` / `runStoreStatus` against the REAL
  * postgres adapter wired through the production `resolveStoreConfig` +
@@ -229,7 +229,7 @@ function storeWithNoRebuild(): GraphStore {
 // store push — replace mode rebuilds the aggregate + positions.
 // ---------------------------------------------------------------------------
 
-describe("graphify store push (replace mode)", () => {
+describe("engram store push (replace mode)", () => {
   it("pushes in replace mode and rebuilds group_counts + positions, reporting a summary", async () => {
     const state = freshState();
     const lines: string[] = [];
@@ -269,7 +269,7 @@ describe("graphify store push (replace mode)", () => {
 // decision): whatever feeds the layout, a rebuild that produced nothing is a lie.
 // ---------------------------------------------------------------------------
 
-describe("graphify store push (fail loud on zero positions)", () => {
+describe("engram store push (fail loud on zero positions)", () => {
   it("throws when a replace push to a window-capable store writes 0 positions for a non-empty graph", async () => {
     const state = freshState();
     const lines: string[] = [];
@@ -301,7 +301,7 @@ describe("graphify store push (fail loud on zero positions)", () => {
 // carries no finite position. Additive + opt-in: no --scene ⇒ behaviour above.
 // ---------------------------------------------------------------------------
 
-describe("graphify store push (--scene consume)", () => {
+describe("engram store push (--scene consume)", () => {
   it("applies pinned positions from scene.json so a positionless graph pushes real windowed positions", async () => {
     const state = freshState();
     const lines: string[] = [];
@@ -336,7 +336,7 @@ describe("graphify store push (--scene consume)", () => {
 // store push — merge mode does NOT rebuild the aggregate.
 // ---------------------------------------------------------------------------
 
-describe("graphify store push (merge mode)", () => {
+describe("engram store push (merge mode)", () => {
   it("merges without DELETE and without rebuilding the aggregate", async () => {
     const state = freshState();
     const lines: string[] = [];
@@ -359,7 +359,7 @@ describe("graphify store push (merge mode)", () => {
 // store push — dry-run reports counts without writing.
 // ---------------------------------------------------------------------------
 
-describe("graphify store push (dry-run)", () => {
+describe("engram store push (dry-run)", () => {
   it("reports counts but performs no INSERTs", async () => {
     const state = freshState();
     const lines: string[] = [];
@@ -380,7 +380,7 @@ describe("graphify store push (dry-run)", () => {
 // store push — clean error when no store is configured.
 // ---------------------------------------------------------------------------
 
-describe("graphify store push (no store configured)", () => {
+describe("engram store push (no store configured)", () => {
   it("throws an actionable error when nothing names a backend", async () => {
     const graph = writeGraphFixture();
     await expect(
@@ -400,7 +400,7 @@ describe("graphify store push (no store configured)", () => {
 // store status — reports capabilities + cheap aggregate totals.
 // ---------------------------------------------------------------------------
 
-describe("graphify store status", () => {
+describe("engram store status", () => {
   it("reports the store's capabilities and aggregate totals", async () => {
     const state = freshState();
     state.metaRows = [
@@ -434,7 +434,7 @@ describe("graphify store status", () => {
 // The summary reports what the PUSH rebuilt, never what the CLI can infer.
 // ---------------------------------------------------------------------------
 
-describe("graphify store push (rebuild reporting)", () => {
+describe("engram store push (rebuild reporting)", () => {
   it("believes a replace push that reports rebuilding nothing, despite the declared capabilities", async () => {
     const lines: string[] = [];
     const graph = writeGraphFixture();

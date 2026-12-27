@@ -19,7 +19,7 @@ import { extract } from "../src/extract.js";
 describe("TypeScript interface-extends and same-file class heritage", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-m21-heritage-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-m21-heritage-"));
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });

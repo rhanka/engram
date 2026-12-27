@@ -1,5 +1,5 @@
 /**
- * `graphify cite [path]` — end-to-end via the real CLI program. Asserts the
+ * `engram cite [path]` — end-to-end via the real CLI program. Asserts the
  * command grounds verbatim citations from a corpus source, UNIONS with existing
  * citations, re-aggregates into citation_count + a trimmed inline set +
  * citations.json, supports --dry-run / --only-missing, and never emits a
@@ -38,7 +38,7 @@ const OCR_MARKDOWN = [
 ].join("\n");
 
 function citeProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-cite-cli-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-cite-cli-"));
   tempDirs.push(dir);
   const graphDir = join(dir, ".engram");
   mkdirSync(join(graphDir, "converted", "pdf"), { recursive: true });
@@ -100,7 +100,7 @@ function readGraph(dir: string): { nodes: GraphNode[] } {
   return JSON.parse(readFileSync(join(dir, ".engram", "graph.json"), "utf-8")) as { nodes: GraphNode[] };
 }
 
-describe("graphify cite", () => {
+describe("engram cite", () => {
   it("grounds verbatim citations, sets citation_count + inline set + citations.json", async () => {
     const dir = citeProject();
     const { logs } = await runCli(["cite", dir], dir);
@@ -180,7 +180,7 @@ describe("graphify cite", () => {
     // Two extra source roots. The node's source_file lives ONLY under the first
     // root. Before the collect-function fix, Commander kept only the LAST
     // --source value, so the first root was dropped and the node never grounded.
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cite-multisrc-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cite-multisrc-"));
     tempDirs.push(dir);
     const graphDir = join(dir, ".engram");
     mkdirSync(graphDir, { recursive: true });
@@ -229,7 +229,7 @@ describe("graphify cite", () => {
   });
 
   it("errors when no graph exists", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cite-empty-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cite-empty-"));
     tempDirs.push(dir);
     const { errors, exitCode } = await runCli(["cite", dir], dir);
     expect(exitCode).toBe(1);

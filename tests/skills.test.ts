@@ -48,7 +48,7 @@ describe("skill cache examples", () => {
   });
 
   it("teaches constrained query expansion against the actual graph vocabulary", () => {
-    // The detailed /graphify query workflow (with the first-hop summary step)
+    // The detailed /engram query workflow (with the first-hop summary step)
     // lives in these docs; the condensed codex/gemini variants point to it.
     const QUERY_WORKFLOW_DOCS = [
       "../src/skills/skill.md",

@@ -21,7 +21,7 @@ import type { OntologyHierarchyArc } from "../src/types.js";
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-scene-hier-emit-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-scene-hier-emit-"));
   tempDirs.push(dir);
   return dir;
 }

@@ -1,5 +1,5 @@
 /**
- * `graphify backfill-citations [path]` — end-to-end via the real CLI program.
+ * `engram backfill-citations [path]` — end-to-end via the real CLI program.
  * Asserts the projection writes citation_count + a trimmed inline set +
  * citations.json, prints the LOWER-BOUND caveat, and is a no-op on re-run.
  */
@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 function legacyGraphProject(citationCount: number): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-backfill-cli-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-backfill-cli-"));
   tempDirs.push(dir);
   const graphDir = join(dir, ".engram");
   mkdirSync(graphDir, { recursive: true });
@@ -75,7 +75,7 @@ async function runCli(args: string[], cwd: string) {
   }
 }
 
-describe("graphify backfill-citations", () => {
+describe("engram backfill-citations", () => {
   it("populates fields + store and prints the lower-bound caveat", async () => {
     const dir = legacyGraphProject(20);
     const { logs } = await runCli(["backfill-citations", dir], dir);

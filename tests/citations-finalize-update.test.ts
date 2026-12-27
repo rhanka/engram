@@ -15,7 +15,7 @@ import type { OntologyCitation } from "../src/types.js";
 
 const cleanupDirs: string[] = [];
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-finalize-update-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-finalize-update-"));
   cleanupDirs.push(dir);
   return dir;
 }
@@ -28,7 +28,7 @@ function cite(i: number): OntologyCitation {
 }
 
 /**
- * F1 regression. The live `/graphify update` -> finalize-update path loads the
+ * F1 regression. The live `/engram update` -> finalize-update path loads the
  * prior exhaustive graph (full union in citations.json, K-trimmed inline in
  * graph.json) and a fresh re-extraction of a hub that brings ONE new/overlapping
  * citation. The prior FULL union must be recovered (not the trimmed inline
@@ -140,7 +140,7 @@ describe("F1: aggregateCitations(priorSidecar) recovers the exhaustive tail", ()
 
 /**
  * End-to-end F1: the actual `merge-update` runtime subcommand. Mirrors the live
- * `/graphify update` flow — load an existing exhaustive graph (K-trimmed inline,
+ * `/engram update` flow — load an existing exhaustive graph (K-trimmed inline,
  * full tail in citations.json), merge a fresh re-extraction of the hub that
  * brings one overlapping citation, and confirm mergeGraphs unions inline +
  * persist recovers the FULL prior tail from the snapshot (never count:N/list:1).

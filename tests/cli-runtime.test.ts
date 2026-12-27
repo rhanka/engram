@@ -29,7 +29,7 @@ afterEach(async () => {
 });
 
 function tempProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-cli-runtime-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-cli-runtime-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -375,7 +375,7 @@ describe("public CLI runtime commands", () => {
     const removed = await runCli(["export", "html"], dir, { interceptExit: true });
     expect(removed.exitCode).not.toBe(0);
 
-    // `graphify studio export <out>` is the replacement. When the prebuilt
+    // `engram studio export <out>` is the replacement. When the prebuilt
     // studio SPA is unavailable it must exit non-zero with a clear message
     // (it never silently writes a half-built bundle).
     const out = join(dir, "studio-out");

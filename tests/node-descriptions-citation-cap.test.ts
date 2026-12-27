@@ -11,7 +11,7 @@ import {
 
 const cleanupDirs: string[] = [];
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-citation-cap-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-citation-cap-"));
   cleanupDirs.push(dir);
   return dir;
 }

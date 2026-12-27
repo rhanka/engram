@@ -23,7 +23,7 @@ describe("ingest", () => {
   });
 
   it("downloads youtube URLs as audio files instead of saving markdown", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-ingest-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-ingest-"));
     cleanupDirs.push(dir);
     const expected = join(dir, "yt_audio.m4a");
 
@@ -41,7 +41,7 @@ describe("ingest", () => {
   });
 
   it("escapes URL ingest frontmatter scalars against YAML injection", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-ingest-frontmatter-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-ingest-frontmatter-"));
     cleanupDirs.push(dir);
     vi.stubGlobal("fetch", vi.fn(async () =>
       new Response(

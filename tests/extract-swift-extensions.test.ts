@@ -193,7 +193,7 @@ describe("Swift cross-file extension dedup (integration via real grammar)", () =
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-swift-ext-int-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-swift-ext-int-"));
   });
 
   afterEach(() => {

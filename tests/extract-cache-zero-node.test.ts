@@ -30,7 +30,7 @@ describe("zero-node cache guard", () => {
   });
 
   it("caches a normal extraction (node-producing) through the gate", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cache-guard-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cache-guard-"));
     const file = join(dir, "mod.py");
     writeFileSync(file, "def run():\n    return 1\n");
 

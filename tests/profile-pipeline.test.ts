@@ -17,7 +17,7 @@ const tempDirs: string[] = [];
 const fixtureRoot = resolve(process.cwd(), "tests", "fixtures", "profile-demo");
 
 function makeProject(): string {
-  const root = mkdtempSync(join(tmpdir(), "graphify-profile-pipeline-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-profile-pipeline-"));
   tempDirs.push(root);
   cpSync(fixtureRoot, root, { recursive: true });
   mkdirSync(join(root, ".graphify"), { recursive: true });

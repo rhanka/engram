@@ -29,7 +29,7 @@ const HOUR = 3_600_000;
 
 const tempDirs: string[] = [];
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-slice-cites-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-slice-cites-"));
   tempDirs.push(dir);
   return dir;
 }

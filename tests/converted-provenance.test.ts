@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 function makeDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-provenance-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-provenance-"));
   dirs.push(dir);
   return dir;
 }

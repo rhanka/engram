@@ -27,7 +27,7 @@ const CSP = "sandbox; default-src 'none'";
 
 /** A project root holding one `corpus/` dir, its state dir, and the roots they yield. */
 function makeRoot(): { root: string; stateDir: string; roots: string[] } {
-  const root = mkdtempSync(join(tmpdir(), "graphify-sources-hardening-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-sources-hardening-"));
   tempDirs.push(root);
   const stateDir = join(root, ".graphify");
   mkdirSync(join(root, "corpus"), { recursive: true });

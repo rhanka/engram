@@ -19,7 +19,7 @@ function decoratorRefs(result: ExtractionResult): Array<{ source: string; target
 
 describe("TS/JS decorator references", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-ts-decorators-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-ts-decorators-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits class-level decorator references (bare, factory, namespaced, exported)", async () => {

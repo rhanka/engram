@@ -99,7 +99,7 @@ describe("sanitizeMetadata", () => {
 
 describe("sanitizeMetadata wired into toJson graph block", () => {
   it("escapes HTML markup inside community_labels before writing graph.json", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-sanitize-export-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-sanitize-export-"));
     try {
       const outPath = join(dir, "graph.json");
       const G = new Graph();

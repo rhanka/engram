@@ -58,7 +58,7 @@ describe("query-first install guidance", () => {
     expectQueryFirst("getAgentsMdSection(codex)", getAgentsMdSection("codex"));
     expectQueryFirst("getAgentsMdSection(opencode)", getAgentsMdSection("opencode"));
 
-    const dir = mkdtempSync(join(tmpdir(), "graphify-query-first-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-query-first-"));
     tempDirs.push(dir);
 
     agentsInstall(dir, "opencode");
@@ -105,7 +105,7 @@ describe("query-first install guidance", () => {
   });
 
   it("refreshes stale project installs instead of leaving report-first text", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-query-first-refresh-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-query-first-refresh-"));
     tempDirs.push(dir);
 
     writeFileSync(

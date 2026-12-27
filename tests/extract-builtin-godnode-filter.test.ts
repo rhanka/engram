@@ -19,7 +19,7 @@ import { extract, LANGUAGE_BUILTIN_GLOBALS } from "../src/extract.js";
 describe("builtin god-node filter", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-m5-builtin-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-m5-builtin-"));
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });

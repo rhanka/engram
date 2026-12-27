@@ -9,7 +9,7 @@ import { detect } from "../src/detect.js";
 describe("detect() file list lexicographic sort", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-detect-sort-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-detect-sort-"));
   });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 

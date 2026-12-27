@@ -29,7 +29,7 @@ const spec = declarations(SPEC_CODE);
 const code = declarations(CODE);
 const specInterfaces = spec.interfaces;
 const codeInterfaces = code.interfaces;
-// These are prose ("interface graphify", "interface so"), never declarations.
+// These are prose ("interface Engram", "interface so"), never declarations.
 const PROSE_FALSE_POSITIVES = new Set(["graphify", "so"]);
 const mentionedNames = [...SPEC.matchAll(/\binterface\s+(\w+)/g)].map((match) => match[1]!);
 

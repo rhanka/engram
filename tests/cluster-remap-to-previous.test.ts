@@ -89,7 +89,7 @@ import { tmpdir } from "node:os";
 
 describeIntegration("cluster-only CLI — remapCommunitiesToPrevious integration", () => {
   let tmpDir: string;
-  beforeEach(() => { tmpDir = mkdtempSync(join(tmpdir(), "graphify-cluster-remap-")); });
+  beforeEach(() => { tmpDir = mkdtempSync(join(tmpdir(), "engram-cluster-remap-")); });
   afterEach(() => { rmSync(tmpDir, { recursive: true, force: true }); });
 
   itIntegration("cluster-only preserves aligned label keys after re-clustering when prior community assignment exists", async () => {

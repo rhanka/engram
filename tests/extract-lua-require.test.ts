@@ -9,7 +9,7 @@ const { resolveLuaImportTarget } = __testing;
 /** Lua require targets resolve to real file node IDs. */
 describe("Lua require() target resolution", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-lua-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-lua-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("resolves a dotted module to the on-disk file node id", () => {

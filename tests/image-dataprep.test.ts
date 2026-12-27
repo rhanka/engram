@@ -11,7 +11,7 @@ import type { DetectionResult } from "../src/types.js";
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-image-dataprep-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-image-dataprep-"));
   cleanupDirs.push(dir);
   return dir;
 }

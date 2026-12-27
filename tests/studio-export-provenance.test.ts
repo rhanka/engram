@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 function makeSpaDir(): string {
-  const spaDir = mkdtempSync(join(tmpdir(), "graphify-spa-"));
+  const spaDir = mkdtempSync(join(tmpdir(), "engram-spa-"));
   dirs.push(spaDir);
   writeFileSync(
     join(spaDir, "index.html"),
@@ -41,7 +41,7 @@ const CONVERTED_REL = ".graphify/converted/pdf/paper-a1b2.md";
  * the corpus) and one hand-written markdown with no conversion behind it.
  */
 function makeProject(): { root: string; stateDir: string } {
-  const root = mkdtempSync(join(tmpdir(), "graphify-proj-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-proj-"));
   dirs.push(root);
   mkdirSync(join(root, "corpus"), { recursive: true });
   const pdfPath = join(root, "corpus", "paper.pdf");
@@ -94,7 +94,7 @@ function readProvenance(outDir: string): {
 }
 
 function outDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-out-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-out-"));
   dirs.push(dir);
   return dir;
 }

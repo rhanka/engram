@@ -8,7 +8,7 @@ import { main } from "../src/cli.js";
 const tempDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-cli-qa-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-cli-qa-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -82,7 +82,7 @@ function writeGraph(root: string): void {
   });
 }
 
-describe("graphify qa CLI", () => {
+describe("engram qa CLI", () => {
   it("prints a passing JSON report for an advisory target", async () => {
     const root = tempDir();
     write(root + "/graphify.yaml", [

@@ -7,7 +7,7 @@ import { extractJs } from "../src/extract.js";
 
 describe("TS namespace/module containers", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-ts-namespace-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-ts-namespace-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits a node for `namespace Foo {}` and keeps extracting its members", async () => {

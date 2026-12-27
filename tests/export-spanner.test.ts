@@ -8,7 +8,7 @@ import { toSpanner } from "../src/export.js";
 const cleanupDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-export-spanner-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-export-spanner-"));
   cleanupDirs.push(dir);
   return dir;
 }

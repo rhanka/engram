@@ -40,7 +40,7 @@ function remoteRunner(map: Record<string, string | null>): RepoKeyRunner {
 const tempDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-repo-key-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-repo-key-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -172,7 +172,7 @@ describe("merge-graphs — homonym repo collision prevention", () => {
   it("two repos with same basename but different GitHub remotes get different repo tags", () => {
     const dir = tempDir();
 
-    // Both repos are named "graphify" but belong to different GitHub owners
+    // Both repos are named "Engram" but belong to different GitHub owners
     const repoA = join(dir, "user-a", "graphify");
     const repoB = join(dir, "user-b", "graphify");
     mkdirSync(join(repoA, ".graphify"), { recursive: true });
@@ -233,7 +233,7 @@ describe("merge-graphs — homonym repo collision prevention", () => {
     };
 
     const repoTags = merged.nodes.map((n) => n.repo);
-    // Both have same basename "graphify" but MUST differ (different absolute paths)
+    // Both have same basename "Engram" but MUST differ (different absolute paths)
     expect(repoTags[0]).not.toBe(repoTags[1]);
     // Both must follow the local fallback pattern
     expect(repoTags[0]).toMatch(/^repo:local\/graphify@[0-9a-f]{8}$/);

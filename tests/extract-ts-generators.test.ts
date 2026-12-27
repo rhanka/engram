@@ -7,7 +7,7 @@ import { extractJs } from "../src/extract.js";
 
 describe("TS/JS generator functions", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-ts-generators-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-ts-generators-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits a node for a generator function declaration", async () => {

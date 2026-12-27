@@ -13,7 +13,7 @@ import type { TextJsonGenerationClient } from "../src/llm-execution.js";
 
 describe("direct LLM semantic extraction", () => {
   it("packs files by token budget while keeping every file accounted for", () => {
-    const root = mkdtempSync(join(tmpdir(), "graphify-direct-pack-"));
+    const root = mkdtempSync(join(tmpdir(), "engram-direct-pack-"));
     try {
       const files = Array.from({ length: 5 }, (_, index) => {
         const path = join(root, `file-${index}.md`);
@@ -31,7 +31,7 @@ describe("direct LLM semantic extraction", () => {
   });
 
   it("runs semantic chunks with bounded parallelism and merges graph fragments", async () => {
-    const root = mkdtempSync(join(tmpdir(), "graphify-direct-extract-"));
+    const root = mkdtempSync(join(tmpdir(), "engram-direct-extract-"));
     try {
       mkdirSync(join(root, "docs"), { recursive: true });
       const files = ["a.md", "b.md", "c.md"].map((name) => {

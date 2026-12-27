@@ -243,7 +243,7 @@ describe("generateNodeDescriptions (default-on entry point)", () => {
     const { mkdtempSync } = await import("node:fs");
     const { join: pathJoin } = await import("node:path");
     const { tmpdir } = await import("node:os");
-    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "graphify-desc-test-"));
+    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "engram-desc-test-"));
     const result = await generateNodeDescriptions(G, { instructionDir, quiet: false });
     // New behavior: assistant mode — emits instructions, source="assistant", 0 descriptions.
     expect(result.source).toBe("assistant");
@@ -281,7 +281,7 @@ describe("generateNodeDescriptions (default-on entry point)", () => {
     const { mkdtempSync, writeFileSync: writeFs } = await import("node:fs");
     const { join: pathJoin } = await import("node:path");
     const { tmpdir } = await import("node:os");
-    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "graphify-desc-ingest-"));
+    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "engram-desc-ingest-"));
 
     const G = mkCodeGraph();
     // Write a pre-filled answer file simulating the assistant's response.
@@ -327,7 +327,7 @@ describe("generateNodeDescriptions (default-on entry point)", () => {
     const { mkdtempSync } = await import("node:fs");
     const { join: pathJoin } = await import("node:path");
     const { tmpdir } = await import("node:os");
-    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "graphify-desc-explicit-"));
+    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "engram-desc-explicit-"));
     const result = await generateNodeDescriptions(G, { mode: "assistant", instructionDir, quiet: true });
     expect(result.source).toBe("assistant");
     expect(result.describedCount).toBe(0);
@@ -701,7 +701,7 @@ describe("C1: countUnansweredDescriptionBatches", () => {
     const { mkdtempSync, writeFileSync: wf } = await import("node:fs");
     const { join: pj } = await import("node:path");
     const { tmpdir } = await import("node:os");
-    const dir = mkdtempSync(pj(tmpdir(), "graphify-c1-answered-"));
+    const dir = mkdtempSync(pj(tmpdir(), "engram-c1-answered-"));
     wf(pj(dir, "batch-000.md"), "instruction", "utf-8");
     wf(pj(dir, "batch-000.json"), "{}", "utf-8");
     wf(pj(dir, "batch-001.md"), "instruction", "utf-8");
@@ -713,7 +713,7 @@ describe("C1: countUnansweredDescriptionBatches", () => {
     const { mkdtempSync, writeFileSync: wf } = await import("node:fs");
     const { join: pj } = await import("node:path");
     const { tmpdir } = await import("node:os");
-    const dir = mkdtempSync(pj(tmpdir(), "graphify-c1-partial-"));
+    const dir = mkdtempSync(pj(tmpdir(), "engram-c1-partial-"));
     wf(pj(dir, "batch-000.md"), "instruction", "utf-8");
     wf(pj(dir, "batch-000.json"), "{}", "utf-8"); // answered
     wf(pj(dir, "batch-001.md"), "instruction", "utf-8"); // NOT answered
@@ -726,7 +726,7 @@ describe("C1: countUnansweredDescriptionBatches", () => {
     const { mkdtempSync } = await import("node:fs");
     const { join: pj } = await import("node:path");
     const { tmpdir } = await import("node:os");
-    const dir = mkdtempSync(pj(tmpdir(), "graphify-c1-emit-"));
+    const dir = mkdtempSync(pj(tmpdir(), "engram-c1-emit-"));
     const G = mkCodeGraph();
     // Build batches manually to test the emit/count cycle.
     const contexts: NodeContext[] = G.nodes().map((id) => ({
@@ -752,7 +752,7 @@ describe("C1: countUnansweredDescriptionBatches", () => {
     const { join: pj } = await import("node:path");
     const { tmpdir } = await import("node:os");
     const G = mkCodeGraph();
-    const dir = mkdtempSync(pj(tmpdir(), "graphify-c1-cycle-"));
+    const dir = mkdtempSync(pj(tmpdir(), "engram-c1-cycle-"));
 
     // First run: assistant mode, emits instructions, no answers.
     vi.spyOn(process.stderr, "write").mockReturnValue(true);
@@ -777,7 +777,7 @@ describe("C1: countUnansweredDescriptionBatches", () => {
     const { mkdtempSync } = await import("node:fs");
     const { join: pj } = await import("node:path");
     const { tmpdir } = await import("node:os");
-    const dir = mkdtempSync(pj(tmpdir(), "graphify-c1-no-desc-"));
+    const dir = mkdtempSync(pj(tmpdir(), "engram-c1-no-desc-"));
     // Simulate what update --no-description does: skip generateNodeDescriptions entirely.
     // No instruction files should be emitted.
     expect(countUnansweredDescriptionBatches(dir)).toBe(0);

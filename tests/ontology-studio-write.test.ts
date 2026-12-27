@@ -15,7 +15,7 @@ import { writeOntologyWriteFixture } from "./helpers/ontology-write-fixture.js";
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-studio-write-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-studio-write-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -111,7 +111,7 @@ afterEach(() => {
   }
 });
 
-describe("graphify ontology studio --write", () => {
+describe("engram ontology studio --write", () => {
   it("generates a hex token of stable length", () => {
     const token = generateOntologyStudioToken();
     expect(token).toMatch(/^[0-9a-f]{48}$/);

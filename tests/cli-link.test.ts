@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 function setupProject(): string {
-  const root = mkdtempSync(join(tmpdir(), "graphify-link-cli-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-link-cli-"));
   cleanup.push(root);
   const profileDir = join(root, ".graphify", "profile");
   mkdirSync(join(profileDir, "registries"), { recursive: true });
@@ -104,7 +104,7 @@ async function runCli(args: string[], cwd: string): Promise<string[]> {
   }
 }
 
-describe("graphify link CLI", () => {
+describe("engram link CLI", () => {
   it("consumes profile-state dataprep artifacts and writes list + Studio sidecar", async () => {
     const root = setupProject();
     const logs = await runCli(["link", root, "--profile-state", ".graphify/profile/profile-state.json"], root);

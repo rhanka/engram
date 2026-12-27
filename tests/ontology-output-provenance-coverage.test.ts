@@ -25,7 +25,7 @@ import type { Extraction, NormalizedOntologyProfile } from "../src/types.js";
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-provenance-coverage-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-provenance-coverage-"));
   cleanupDirs.push(dir);
   return dir;
 }
