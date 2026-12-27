@@ -52,9 +52,9 @@ it("linked-pg-scope binds principal stores and erasures for owners, endpoints, a
   }
 });
 
-it.skipIf(!process.env.GRAPHIFY_TEST_POSTGRES_URL)("filters live rows and detects a concurrent switch on PostgreSQL", async () => {
+it.skipIf(!process.env.ENGRAM_TEST_POSTGRES_URL)("filters live rows and detects a concurrent switch on PostgreSQL", async () => {
   const { Client } = await import("pg");
-  const connect = () => new Client({ connectionString: process.env.GRAPHIFY_TEST_POSTGRES_URL });
+  const connect = () => new Client({ connectionString: process.env.ENGRAM_TEST_POSTGRES_URL });
   const reader = connect(), writer = connect();
   const schema = `"linked_read_${crypto.randomUUID()}"`;
   await writer.connect();

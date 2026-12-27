@@ -92,7 +92,7 @@ describe("providerBaseUrlOk", () => {
 });
 
 // ---------------------------------------------------------------------------
-// loadCustomProviders — project-local gating (GRAPHIFY_ALLOW_LOCAL_PROVIDERS)
+// loadCustomProviders — project-local gating (ENGRAM_ALLOW_LOCAL_PROVIDERS)
 // ---------------------------------------------------------------------------
 
 describe("loadCustomProviders", () => {
@@ -128,10 +128,10 @@ describe("loadCustomProviders", () => {
     });
 
     expect(loaded).not.toHaveProperty("evil");
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/GRAPHIFY_ALLOW_LOCAL_PROVIDERS|ignoring.*project.local/i));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/ENGRAM_ALLOW_LOCAL_PROVIDERS|ignoring.*project.local/i));
   });
 
-  it("loads project-local providers.json when GRAPHIFY_ALLOW_LOCAL_PROVIDERS=1", () => {
+  it("loads project-local providers.json when ENGRAM_ALLOW_LOCAL_PROVIDERS=1", () => {
     const localPath = join(tmpDir, "local.json");
     writeFileSync(
       localPath,
@@ -143,7 +143,7 @@ describe("loadCustomProviders", () => {
     const loaded = loadCustomProviders({
       localPath,
       globalPath: join(tmpDir, "missing-global.json"),
-      env: { GRAPHIFY_ALLOW_LOCAL_PROVIDERS: "1" },
+      env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "1" },
     });
 
     expect(loaded).toHaveProperty("lab");
@@ -249,14 +249,14 @@ describe("loadCustomProviders", () => {
     const loaded = loadCustomProviders({
       localPath,
       globalPath,
-      env: { GRAPHIFY_ALLOW_LOCAL_PROVIDERS: "1" },
+      env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "1" },
     });
 
     // Global entries override local entries with the same name.
     expect(loaded["shared"]?.base_url).toBe("https://global.example/v1");
   });
 
-  it("accepts GRAPHIFY_ALLOW_LOCAL_PROVIDERS=true (string)", () => {
+  it("accepts ENGRAM_ALLOW_LOCAL_PROVIDERS=true (string)", () => {
     const localPath = join(tmpDir, "local.json");
     writeFileSync(
       localPath,
@@ -268,13 +268,13 @@ describe("loadCustomProviders", () => {
     const loaded = loadCustomProviders({
       localPath,
       globalPath: join(tmpDir, "missing-global.json"),
-      env: { GRAPHIFY_ALLOW_LOCAL_PROVIDERS: "true" },
+      env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "true" },
     });
 
     expect(loaded).toHaveProperty("trusted");
   });
 
-  it("accepts GRAPHIFY_ALLOW_LOCAL_PROVIDERS=yes (string)", () => {
+  it("accepts ENGRAM_ALLOW_LOCAL_PROVIDERS=yes (string)", () => {
     const localPath = join(tmpDir, "local.json");
     writeFileSync(
       localPath,
@@ -286,7 +286,7 @@ describe("loadCustomProviders", () => {
     const loaded = loadCustomProviders({
       localPath,
       globalPath: join(tmpDir, "missing-global.json"),
-      env: { GRAPHIFY_ALLOW_LOCAL_PROVIDERS: "yes" },
+      env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "yes" },
     });
 
     expect(loaded).toHaveProperty("trusted2");

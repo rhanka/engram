@@ -50,7 +50,7 @@ async function rebuild(root: string, options: Parameters<typeof rebuildCode>[2] 
 beforeEach(() => {
   vi.stubEnv("SOURCE_DATE_EPOCH", undefined);
   vi.stubEnv("ENGRAM_CHANGED", undefined);
-  vi.stubEnv("GRAPHIFY_CHANGED", undefined);
+  vi.stubEnv("ENGRAM_CHANGED", undefined);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(FIRST);
 });

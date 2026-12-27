@@ -23,14 +23,14 @@ function makeMinimalConfig(overrides: Record<string, unknown> = {}): Record<stri
 // Env isolation helpers
 const savedEnv: Record<string, string | undefined> = {};
 const envKeys = [
-  "GRAPHIFY_STORE",
-  "GRAPHIFY_NEO4J_URI",
-  "GRAPHIFY_NEO4J_USER",
-  "GRAPHIFY_NEO4J_PASSWORD",
-  "GRAPHIFY_NEO4J_DATABASE",
-  "GRAPHIFY_SPANNER_PROJECT",
-  "GRAPHIFY_SPANNER_INSTANCE",
-  "GRAPHIFY_SPANNER_DATABASE",
+  "ENGRAM_STORE",
+  "ENGRAM_NEO4J_URI",
+  "ENGRAM_NEO4J_USER",
+  "ENGRAM_NEO4J_PASSWORD",
+  "ENGRAM_NEO4J_DATABASE",
+  "ENGRAM_SPANNER_PROJECT",
+  "ENGRAM_SPANNER_INSTANCE",
+  "ENGRAM_SPANNER_DATABASE",
 ];
 
 beforeEach(() => {
@@ -331,9 +331,9 @@ describe("normalizeProjectConfig – storage field", () => {
 
 describe("resolveStoreConfig – env variable mapping", () => {
   it("reads neo4j URI, user, database from env when no yaml or flags", () => {
-    process.env.GRAPHIFY_NEO4J_URI = "bolt://envhost:7687";
-    process.env.GRAPHIFY_NEO4J_USER = "envuser";
-    process.env.GRAPHIFY_NEO4J_DATABASE = "envdb";
+    process.env.ENGRAM_NEO4J_URI = "bolt://envhost:7687";
+    process.env.ENGRAM_NEO4J_USER = "envuser";
+    process.env.ENGRAM_NEO4J_DATABASE = "envdb";
 
     const config = resolveStoreConfig("neo4j", { env: process.env });
 
@@ -343,7 +343,7 @@ describe("resolveStoreConfig – env variable mapping", () => {
   });
 
   it("reads neo4j password from env, never from yaml or flags object", () => {
-    process.env.GRAPHIFY_NEO4J_PASSWORD = "envpassword";
+    process.env.ENGRAM_NEO4J_PASSWORD = "envpassword";
 
     const config = resolveStoreConfig("neo4j", { env: process.env });
 
@@ -351,7 +351,7 @@ describe("resolveStoreConfig – env variable mapping", () => {
   });
 
   it("CLI flags override env for neo4j URI", () => {
-    process.env.GRAPHIFY_NEO4J_URI = "bolt://envhost:7687";
+    process.env.ENGRAM_NEO4J_URI = "bolt://envhost:7687";
 
     const config = resolveStoreConfig("neo4j", {
       env: process.env,
@@ -362,7 +362,7 @@ describe("resolveStoreConfig – env variable mapping", () => {
   });
 
   it("CLI flags override env for namespace", () => {
-    process.env.GRAPHIFY_NEO4J_URI = "bolt://envhost:7687";
+    process.env.ENGRAM_NEO4J_URI = "bolt://envhost:7687";
 
     const config = resolveStoreConfig("neo4j", {
       env: process.env,
@@ -386,7 +386,7 @@ describe("resolveStoreConfig – env variable mapping", () => {
   });
 
   it("env overrides yaml for URI", () => {
-    process.env.GRAPHIFY_NEO4J_URI = "bolt://envhost:7687";
+    process.env.ENGRAM_NEO4J_URI = "bolt://envhost:7687";
 
     const projectConfig = {
       storage: {
@@ -403,7 +403,7 @@ describe("resolveStoreConfig – env variable mapping", () => {
   });
 
   it("CLI flag overrides env which overrides yaml (full precedence chain)", () => {
-    process.env.GRAPHIFY_NEO4J_URI = "bolt://envhost:7687";
+    process.env.ENGRAM_NEO4J_URI = "bolt://envhost:7687";
 
     const projectConfig = {
       storage: {
@@ -420,10 +420,10 @@ describe("resolveStoreConfig – env variable mapping", () => {
     expect(config.target).toBe("bolt://clihost:7687");
   });
 
-  it("spanner maps GRAPHIFY_SPANNER_PROJECT|INSTANCE|DATABASE env vars", () => {
-    process.env.GRAPHIFY_SPANNER_PROJECT = "my-project";
-    process.env.GRAPHIFY_SPANNER_INSTANCE = "my-instance";
-    process.env.GRAPHIFY_SPANNER_DATABASE = "my-database";
+  it("spanner maps ENGRAM_SPANNER_PROJECT|INSTANCE|DATABASE env vars", () => {
+    process.env.ENGRAM_SPANNER_PROJECT = "my-project";
+    process.env.ENGRAM_SPANNER_INSTANCE = "my-instance";
+    process.env.ENGRAM_SPANNER_DATABASE = "my-database";
 
     const config = resolveStoreConfig("spanner", { env: process.env });
 
@@ -434,11 +434,11 @@ describe("resolveStoreConfig – env variable mapping", () => {
     expect((config as any).auth?.password).toBeUndefined();
   });
 
-  it("GRAPHIFY_STORE env selects the default backend when backendId is omitted", () => {
-    process.env.GRAPHIFY_STORE = "neo4j";
-    process.env.GRAPHIFY_NEO4J_URI = "bolt://envhost:7687";
+  it("ENGRAM_STORE env selects the default backend when backendId is omitted", () => {
+    process.env.ENGRAM_STORE = "neo4j";
+    process.env.ENGRAM_NEO4J_URI = "bolt://envhost:7687";
 
-    // resolveStoreConfig without explicit backendId uses GRAPHIFY_STORE
+    // resolveStoreConfig without explicit backendId uses ENGRAM_STORE
     const config = resolveStoreConfig(undefined, { env: process.env });
 
     expect(config.target).toBe("bolt://envhost:7687");

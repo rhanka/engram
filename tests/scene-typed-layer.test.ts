@@ -72,29 +72,29 @@ describe("scene layout selection — Variant A typed-layer", () => {
 });
 
 describe("resolveSceneLayoutId — opt-in selection (default stays force)", () => {
-  const prior = process.env.GRAPHIFY_LAYOUT;
+  const prior = process.env.ENGRAM_LAYOUT;
   afterEach(() => {
-    if (prior === undefined) delete process.env.GRAPHIFY_LAYOUT;
-    else process.env.GRAPHIFY_LAYOUT = prior;
+    if (prior === undefined) delete process.env.ENGRAM_LAYOUT;
+    else process.env.ENGRAM_LAYOUT = prior;
   });
 
   it("defaults to 'force' when unset", () => {
-    delete process.env.GRAPHIFY_LAYOUT;
+    delete process.env.ENGRAM_LAYOUT;
     expect(resolveSceneLayoutId()).toBe("force");
   });
 
-  it("reads GRAPHIFY_LAYOUT=typed-layer (case-insensitive)", () => {
-    process.env.GRAPHIFY_LAYOUT = "Typed-Layer";
+  it("reads ENGRAM_LAYOUT=typed-layer (case-insensitive)", () => {
+    process.env.ENGRAM_LAYOUT = "Typed-Layer";
     expect(resolveSceneLayoutId()).toBe("typed-layer");
   });
 
   it("anything else resolves to force", () => {
-    process.env.GRAPHIFY_LAYOUT = "bogus";
+    process.env.ENGRAM_LAYOUT = "bogus";
     expect(resolveSceneLayoutId()).toBe("force");
   });
 
   it("an explicit arg overrides the env", () => {
-    process.env.GRAPHIFY_LAYOUT = "typed-layer";
+    process.env.ENGRAM_LAYOUT = "typed-layer";
     expect(resolveSceneLayoutId("force")).toBe("force");
   });
 });

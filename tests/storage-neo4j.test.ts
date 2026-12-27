@@ -2,7 +2,7 @@
  * Neo4j GraphStore adapter tests (SPEC_STORAGE_BACKENDS.md, PR3).
  * All tests use an in-memory fake driver injected via StoreTestDeps — no
  * real Neo4j connection is required. A gated live suite at the bottom runs
- * only when GRAPHIFY_TEST_NEO4J_URI is set.
+ * only when ENGRAM_TEST_NEO4J_URI is set.
  */
 import { describe, expect, it, vi } from "vitest";
 import Graph from "graphology";
@@ -645,15 +645,15 @@ describe("Neo4j adapter: capabilities", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Live suite — gated on GRAPHIFY_TEST_NEO4J_URI
+// Live suite — gated on ENGRAM_TEST_NEO4J_URI
 // ---------------------------------------------------------------------------
 
-describe.skipIf(!process.env.GRAPHIFY_TEST_NEO4J_URI)(
+describe.skipIf(!process.env.ENGRAM_TEST_NEO4J_URI)(
   "Neo4j adapter: live round-trip",
   () => {
-    const uri = process.env.GRAPHIFY_TEST_NEO4J_URI!;
-    const user = process.env.GRAPHIFY_NEO4J_USER ?? "neo4j";
-    const password = process.env.GRAPHIFY_NEO4J_PASSWORD ?? "password";
+    const uri = process.env.ENGRAM_TEST_NEO4J_URI!;
+    const user = process.env.ENGRAM_NEO4J_USER ?? "neo4j";
+    const password = process.env.ENGRAM_NEO4J_PASSWORD ?? "password";
     const namespace = `graphify_test_${Date.now()}`;
 
     it("push → readSnapshotMeta → clear round-trip against a real Neo4j", async () => {

@@ -6,15 +6,15 @@ import {
   createDirectTextJsonClient,
 } from "../src/llm-execution.js";
 
-describe("GRAPHIFY_MAX_OUTPUT_TOKENS env", () => {
-  const savedEnv = process.env.GRAPHIFY_MAX_OUTPUT_TOKENS;
+describe("ENGRAM_MAX_OUTPUT_TOKENS env", () => {
+  const savedEnv = process.env.ENGRAM_MAX_OUTPUT_TOKENS;
 
   beforeEach(() => {
-    delete process.env.GRAPHIFY_MAX_OUTPUT_TOKENS;
+    delete process.env.ENGRAM_MAX_OUTPUT_TOKENS;
   });
   afterEach(() => {
-    if (savedEnv === undefined) delete process.env.GRAPHIFY_MAX_OUTPUT_TOKENS;
-    else process.env.GRAPHIFY_MAX_OUTPUT_TOKENS = savedEnv;
+    if (savedEnv === undefined) delete process.env.ENGRAM_MAX_OUTPUT_TOKENS;
+    else process.env.ENGRAM_MAX_OUTPUT_TOKENS = savedEnv;
     vi.restoreAllMocks();
   });
 
@@ -23,21 +23,21 @@ describe("GRAPHIFY_MAX_OUTPUT_TOKENS env", () => {
   });
 
   it("honours the env var when no explicit value is supplied", () => {
-    process.env.GRAPHIFY_MAX_OUTPUT_TOKENS = "32000";
+    process.env.ENGRAM_MAX_OUTPUT_TOKENS = "32000";
     expect(resolveMaxOutputTokens(undefined)).toBe(32000);
   });
 
   it("explicit caller value still wins over env override", () => {
-    process.env.GRAPHIFY_MAX_OUTPUT_TOKENS = "32000";
+    process.env.ENGRAM_MAX_OUTPUT_TOKENS = "32000";
     expect(resolveMaxOutputTokens(8192)).toBe(8192);
   });
 
   it("rejects non-integer / non-positive env values silently", () => {
-    process.env.GRAPHIFY_MAX_OUTPUT_TOKENS = "not-a-number";
+    process.env.ENGRAM_MAX_OUTPUT_TOKENS = "not-a-number";
     expect(resolveMaxOutputTokens(undefined)).toBeUndefined();
-    process.env.GRAPHIFY_MAX_OUTPUT_TOKENS = "0";
+    process.env.ENGRAM_MAX_OUTPUT_TOKENS = "0";
     expect(resolveMaxOutputTokens(undefined)).toBeUndefined();
-    process.env.GRAPHIFY_MAX_OUTPUT_TOKENS = "-512";
+    process.env.ENGRAM_MAX_OUTPUT_TOKENS = "-512";
     expect(resolveMaxOutputTokens(undefined)).toBeUndefined();
   });
 
@@ -61,7 +61,7 @@ describe("GRAPHIFY_MAX_OUTPUT_TOKENS env", () => {
       createOpenAI: () => () => ({ provider: "openai" }),
     }));
 
-    process.env.GRAPHIFY_MAX_OUTPUT_TOKENS = "12345";
+    process.env.ENGRAM_MAX_OUTPUT_TOKENS = "12345";
     process.env.OPENAI_API_KEY = "sk-test-key-for-graphify";
 
     // Re-import the module under test after mocking deps.

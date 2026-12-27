@@ -99,7 +99,7 @@ describe("temporal recall file CLI", () => {
     const result = await runTemporalRecall(
       { asOf: "100", graph, json: true },
       {
-        env: { GRAPHIFY_STORE: "postgres" } as NodeJS.ProcessEnv,
+        env: { ENGRAM_STORE: "postgres" } as NodeJS.ProcessEnv,
         resolveStore,
         log: (line) => lines.push(line),
       },
@@ -263,7 +263,7 @@ describe("temporal recall configured store", () => {
     expect(result.source).toMatchObject({ kind: "store", storeId: "fake-time" });
   });
 
-  it("keeps GRAPHIFY_STORE as a deprecated fallback for store selection", async () => {
+  it("keeps ENGRAM_STORE as a deprecated fallback for store selection", async () => {
     clearEngramEnvWarningsForTests();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
@@ -271,7 +271,7 @@ describe("temporal recall configured store", () => {
       const result = await recallAsOf(
         { asOf: 100 },
         {
-          env: { GRAPHIFY_STORE: "fake-time" } as NodeJS.ProcessEnv,
+          env: { ENGRAM_STORE: "fake-time" } as NodeJS.ProcessEnv,
           resolveStore,
         },
       );
@@ -279,7 +279,7 @@ describe("temporal recall configured store", () => {
       expect(resolveStore.mock.calls[0][0]).toBe("fake-time");
       expect(result.source).toMatchObject({ kind: "store", storeId: "fake-time" });
       expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining("GRAPHIFY_STORE is deprecated"),
+        expect.stringContaining("ENGRAM_STORE is deprecated"),
       );
     } finally {
       warn.mockRestore();

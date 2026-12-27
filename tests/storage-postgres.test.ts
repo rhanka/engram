@@ -2,7 +2,7 @@
  * Postgres GraphStore adapter tests (SPEC_STORAGE_BACKENDS.md, "Future
  * Backends"). All tests use an in-memory fake `pg` module injected via
  * StoreTestDeps — no real Postgres connection is required. A gated live suite
- * at the bottom runs only when GRAPHIFY_TEST_POSTGRES_URL is set.
+ * at the bottom runs only when ENGRAM_TEST_POSTGRES_URL is set.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -700,13 +700,13 @@ describe("Postgres adapter: capabilities", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Live suite — gated on GRAPHIFY_TEST_POSTGRES_URL
+// Live suite — gated on ENGRAM_TEST_POSTGRES_URL
 // ---------------------------------------------------------------------------
 
-describe.skipIf(!process.env.GRAPHIFY_TEST_POSTGRES_URL)(
+describe.skipIf(!process.env.ENGRAM_TEST_POSTGRES_URL)(
   "Postgres adapter: live round-trip",
   () => {
-    const connectionString = process.env.GRAPHIFY_TEST_POSTGRES_URL as string;
+    const connectionString = process.env.ENGRAM_TEST_POSTGRES_URL as string;
     const citySlug = `graphify_test_${Date.now()}`;
 
     it("push → readSnapshotMeta → queryNeighbors → clear round-trip", async () => {

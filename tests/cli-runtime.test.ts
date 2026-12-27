@@ -831,10 +831,10 @@ describe("public CLI runtime commands", () => {
 
   it("keeps Google Workspace shortcut stubs in the manifest after extract conversion", async () => {
     const dir = tempProject();
-    const previousWorkspace = process.env.GRAPHIFY_GOOGLE_WORKSPACE;
+    const previousWorkspace = process.env.ENGRAM_GOOGLE_WORKSPACE;
     const previousAccessToken = process.env.GOOGLE_OAUTH_ACCESS_TOKEN;
     try {
-      process.env.GRAPHIFY_GOOGLE_WORKSPACE = "1";
+      process.env.ENGRAM_GOOGLE_WORKSPACE = "1";
       process.env.GOOGLE_OAUTH_ACCESS_TOKEN = "fake-token";
       writeFileSync(
         join(dir, "notes.gdoc"),
@@ -882,8 +882,8 @@ describe("public CLI runtime commands", () => {
         globalThis.fetch = originalFetch;
       }
     } finally {
-      if (previousWorkspace === undefined) delete process.env.GRAPHIFY_GOOGLE_WORKSPACE;
-      else process.env.GRAPHIFY_GOOGLE_WORKSPACE = previousWorkspace;
+      if (previousWorkspace === undefined) delete process.env.ENGRAM_GOOGLE_WORKSPACE;
+      else process.env.ENGRAM_GOOGLE_WORKSPACE = previousWorkspace;
       if (previousAccessToken === undefined) delete process.env.GOOGLE_OAUTH_ACCESS_TOKEN;
       else process.env.GOOGLE_OAUTH_ACCESS_TOKEN = previousAccessToken;
     }
@@ -957,16 +957,16 @@ describe("public CLI runtime commands", () => {
     expect(initial.exitCode).toBe(0);
 
     writeFileSync(join(dir, ".engram", "needs_update"), "1\n", "utf-8");
-    const previousChanged = process.env.GRAPHIFY_CHANGED;
-    process.env.GRAPHIFY_CHANGED = ["src/alpha.ts", "docs/guide.md"].join("\n");
+    const previousChanged = process.env.ENGRAM_CHANGED;
+    process.env.ENGRAM_CHANGED = ["src/alpha.ts", "docs/guide.md"].join("\n");
     try {
       const result = await runCli(["hook-rebuild"], dir, { interceptExit: true });
       expect(result.exitCode).toBe(0);
     } finally {
       if (previousChanged === undefined) {
-        delete process.env.GRAPHIFY_CHANGED;
+        delete process.env.ENGRAM_CHANGED;
       } else {
-        process.env.GRAPHIFY_CHANGED = previousChanged;
+        process.env.ENGRAM_CHANGED = previousChanged;
       }
     }
 
@@ -989,8 +989,8 @@ describe("public CLI runtime commands", () => {
       mkdirSync(join(dir, "src"), { recursive: true });
       writeFileSync(join(dir, "src", "alpha.ts"), "export function alpha() { return 1; }\n", "utf-8");
 
-      const previousChanged = process.env.GRAPHIFY_CHANGED;
-      process.env.GRAPHIFY_CHANGED = ["src/alpha.ts"].join("\n");
+      const previousChanged = process.env.ENGRAM_CHANGED;
+      process.env.ENGRAM_CHANGED = ["src/alpha.ts"].join("\n");
       try {
         const result = await runCli(["hook-rebuild"], dir, { interceptExit: true });
         expect(result.exitCode).toBe(0);
@@ -1006,8 +1006,8 @@ describe("public CLI runtime commands", () => {
           }
         }
       } finally {
-        if (previousChanged === undefined) delete process.env.GRAPHIFY_CHANGED;
-        else process.env.GRAPHIFY_CHANGED = previousChanged;
+        if (previousChanged === undefined) delete process.env.ENGRAM_CHANGED;
+        else process.env.ENGRAM_CHANGED = previousChanged;
         if (previousAnthropic === undefined) delete process.env.ANTHROPIC_API_KEY;
         else process.env.ANTHROPIC_API_KEY = previousAnthropic;
       }

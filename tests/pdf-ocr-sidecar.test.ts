@@ -58,8 +58,8 @@ describe("Mistral OCR v4 structured sidecar capture", () => {
     vi.restoreAllMocks();
     convertPdfMock.mockReset();
     delete process.env.MISTRAL_API_KEY;
-    delete process.env.GRAPHIFY_PDF_OCR;
-    delete process.env.GRAPHIFY_PDF_OCR_MODEL;
+    delete process.env.ENGRAM_PDF_OCR;
+    delete process.env.ENGRAM_PDF_OCR_MODEL;
     while (tempDirs.length > 0) rmSync(tempDirs.pop()!, { recursive: true, force: true });
   });
 
