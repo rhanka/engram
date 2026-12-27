@@ -34,6 +34,12 @@ export function requireMigratedIgnore(root: string, user = false): void {
   }
 }
 
+export function requireMigratedStateEntry(root: string, entry: string, user = false): void {
+  if (existsSync(join(root, currentStateName, entry))) return;
+  const legacy = stateNames.map((name) => join(root, name, entry)).find((path) => existsSync(path));
+  if (legacy) throw migrationRequired(legacy, user);
+}
+
 function checkWorkingFiles(dir: string, user: boolean): void {
   if (!existsSync(dir)) return;
   for (const name of readdirSync(dir).sort()) {
@@ -49,6 +55,7 @@ function checkState(root: string, user = false): void {
     const legacy = stateNames.find((name) => existsSync(join(root, name)));
     if (legacy) throw migrationRequired(join(root, legacy), user);
   }
+  requireMigratedStateEntry(root, "providers.json", user);
   requireMigratedConfig(root, user);
   requireMigratedIgnore(root, user);
   checkWorkingFiles(root, user);
