@@ -306,7 +306,7 @@ describe("Neo4j adapter: replace mode", () => {
 // ---------------------------------------------------------------------------
 
 describe("Neo4j adapter: EngramMeta", () => {
-  it("writes an EngramMeta node on push", async () => {
+  it("writes the same snapshot metadata under both labels on push", async () => {
     const state: InMemoryNeo4jState = {
       statements: [],
       allStatements: [],
@@ -325,6 +325,16 @@ describe("Neo4j adapter: EngramMeta", () => {
         (s.text.includes("MERGE") || s.text.includes("CREATE") || s.text.includes("SET")),
     );
     expect(metaStatement).toBeDefined();
+    expect(metaStatement?.text).toContain("MERGE (legacy:GraphifyMeta {namespace: $namespace})");
+    expect(metaStatement?.text).toContain("SET current += $metadata, legacy += $metadata");
+    expect(metaStatement?.params).toMatchObject({
+      namespace: "meta_test",
+      metadata: {
+        topology_signature: expect.any(String),
+        pushed_at: expect.any(String),
+        tool_version: expect.any(String),
+      },
+    });
   });
 
   it("readSnapshotMeta returns undefined before push", async () => {

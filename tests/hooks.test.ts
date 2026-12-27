@@ -170,6 +170,24 @@ describe("hooks", () => {
     expect(after).toContain("merge.engram-json.driver: installed");
   });
 
+  it("reports legacy attributes and merge driver until hook install migrates them", () => {
+    writeFileSync(join(tmpDir, ".gitattributes"), [
+      ".graphify/graph.json merge=graphify-json",
+      "graphify-out/graph.json merge=graphify-json",
+      "",
+    ].join("\n"));
+    git(tmpDir, ["config", "--local", "merge.graphify-json.driver", "graphify merge-driver %O %A %B"]);
+
+    const before = status(tmpDir);
+    expect(before).toContain(".gitattributes: legacy (run engram hook install)");
+    expect(before).toContain("merge.engram-json.driver: legacy (run engram hook install)");
+
+    install(tmpDir);
+    const after = status(tmpDir);
+    expect(after).toContain(".gitattributes: installed");
+    expect(after).toContain("merge.engram-json.driver: installed");
+  });
+
   it("appends to existing hook without overwriting", () => {
     const path = hookPath(tmpDir, "post-commit");
     writeFileSync(path, "#!/bin/bash\necho 'existing hook'\n", "utf-8");

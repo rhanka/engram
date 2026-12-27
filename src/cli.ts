@@ -1099,6 +1099,12 @@ Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`qu
 Type \`/engram\` in Copilot Chat to build or update the knowledge graph.
 `;
 
+const AIDER_WORKING_FILE_FALLBACK = `function workingFile(name) {
+    const current = '.engram/.engram_' + name;
+    const legacy = '.engram/.graphify_' + name;
+    return fs.existsSync(current) || !fs.existsSync(legacy) ? current : legacy;
+}`;
+
 const AIDER_SEMANTIC_SECTION = `#### Part B - Semantic extraction (sequential extraction on Aider)
 
 **Fast path:** If detection found zero docs, papers, and images (code-only corpus), skip Part B entirely and go straight to Part C. AST handles code - there is nothing for semantic extraction to do.
@@ -1112,11 +1118,12 @@ Print: \`Semantic extraction: N files (sequential - Aider)\`
 Before reading any docs, papers, or images, check which files already have cached semantic extraction results:
 
 \`\`\`bash
-node -e "
+node <<'NODE'
 const fs = require('fs');
 const { checkSemanticCache } = require('@sentropic/engram');
 
-const detect = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
+${AIDER_WORKING_FILE_FALLBACK}
+const detect = JSON.parse(fs.readFileSync(workingFile('detect.json'), 'utf-8'));
 const allFiles = Object.values(detect.files).flat();
 
 const [cachedNodes, cachedEdges, cachedHyperedges, uncached] = checkSemanticCache(allFiles);
@@ -1126,14 +1133,14 @@ if (cachedNodes.length || cachedEdges.length || cachedHyperedges.length) {
 }
 fs.writeFileSync('.engram/.engram_uncached.txt', uncached.join('\\n'));
 console.log(\`Cache: \${allFiles.length - uncached.length} files hit, \${uncached.length} files need extraction\`);
-"
+NODE
 \`\`\`
 
 Only extract files listed in \`.engram/.engram_uncached.txt\`. If all files are cached, skip to Part C directly.
 
 **Step B1 - Split into chunks**
 
-Load files from \`.engram/.engram_uncached.txt\`. Split them into logical batches of 20-25 files, but process them sequentially on Aider. Keep files from the same directory together. Each image still deserves focused attention because vision context is expensive.
+Load files from \`.engram/.engram_uncached.txt\` (or \`.engram/.graphify_uncached.txt\` if resuming and the current file is missing). Split them into logical batches of 20-25 files, but process them sequentially on Aider. Keep files from the same directory together. Each image still deserves focused attention because vision context is expensive.
 
 **Step B2 - Sequential extraction (Aider)**
 
@@ -1166,24 +1173,29 @@ If more than half the sequential batches failed, stop and tell the user.
 Save new results to cache:
 
 \`\`\`bash
-node -e "
+node <<'NODE'
 const fs = require('fs');
 const { saveSemanticCache } = require('@sentropic/engram');
 
-const raw = fs.existsSync('.engram/.engram_semantic_new.json') ? JSON.parse(fs.readFileSync('.engram/.engram_semantic_new.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
+${AIDER_WORKING_FILE_FALLBACK}
+const freshPath = workingFile('semantic_new.json');
+const raw = fs.existsSync(freshPath) ? JSON.parse(fs.readFileSync(freshPath, 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
 const saved = saveSemanticCache(raw.nodes || [], raw.edges || [], raw.hyperedges || []);
 console.log(\`Cached \${saved} files\`);
-"
+NODE
 \`\`\`
 
 Merge cached + new results into \`.engram/.engram_semantic.json\`:
 
 \`\`\`bash
-node -e "
+node <<'NODE'
 const fs = require('fs');
 
-const cached = fs.existsSync('.engram/.engram_cached.json') ? JSON.parse(fs.readFileSync('.engram/.engram_cached.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
-const fresh = fs.existsSync('.engram/.engram_semantic_new.json') ? JSON.parse(fs.readFileSync('.engram/.engram_semantic_new.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
+${AIDER_WORKING_FILE_FALLBACK}
+const cachedPath = workingFile('cached.json');
+const freshPath = workingFile('semantic_new.json');
+const cached = fs.existsSync(cachedPath) ? JSON.parse(fs.readFileSync(cachedPath, 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
+const fresh = fs.existsSync(freshPath) ? JSON.parse(fs.readFileSync(freshPath, 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
 
 const allNodes = [...cached.nodes, ...(fresh.nodes || [])];
 const allEdges = [...cached.edges, ...(fresh.edges || [])];
@@ -1206,10 +1218,10 @@ fs.writeFileSync('.engram/.engram_semantic.json', JSON.stringify({
 }, null, 2));
 
 console.log(\`Extraction complete - \${dedupedNodes.length} nodes, \${allEdges.length} edges (\${cached.nodes.length} from cache, \${(fresh.nodes || []).length} new)\`);
-"
+NODE
 \`\`\`
 
-Clean up temp files: \`rm -f .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json\``;
+Clean up temp files: \`rm -f .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json .engram/.graphify_cached.json .engram/.graphify_uncached.txt .engram/.graphify_semantic_new.json\``;
 
 // ---------------------------------------------------------------------------
 // Skill resolution
@@ -4287,6 +4299,7 @@ export async function main(): Promise<void> {
         warning: "cluster-only mode - file stats not available",
         skipped_sensitive: [],
         engramignore_patterns: 0,
+        graphifyignore_patterns: 0,
       };
       const report = generate(
         G,
@@ -4414,6 +4427,7 @@ export async function main(): Promise<void> {
         warning: "label mode - file stats not available",
         skipped_sensitive: [],
         engramignore_patterns: 0,
+        graphifyignore_patterns: 0,
       };
       const report = generate(
         G,

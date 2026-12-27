@@ -209,7 +209,7 @@ describe("conversations connector", () => {
       source_owner: "conversations",
       source_id: repoRoot,
       observed_at: "2026-05-18T11:00:00.000Z",
-      adapter_version: "engram-conversations/0.1.0; agent-stats-core/0.3.0",
+      adapter_version: "graphify-conversations/0.1.0; agent-stats-core/0.3.0",
     });
 
     const nodeTypes = extraction.nodes.map((node) => node.node_type).sort();

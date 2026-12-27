@@ -297,11 +297,12 @@ function uninstallGraphAttributes(worktreeRoot: string): string {
   return "removed";
 }
 
-function mergeDriverConfigStatus(path: string): "installed" | "not installed" {
+function mergeDriverConfigStatus(path: string): "installed" | "legacy (run engram hook install)" | "not installed" {
   const driver = safeExecGit(path, ["config", "--local", "--get", `merge.${MERGE_DRIVER_NAME}.driver`]);
+  if (driver === MERGE_DRIVER_COMMAND) return "installed";
   const legacyDriver = safeExecGit(path, ["config", "--local", "--get", `merge.${LEGACY_MERGE_DRIVER_NAME}.driver`]);
-  return driver === MERGE_DRIVER_COMMAND || legacyDriver === "graphify merge-driver %O %A %B"
-    ? "installed"
+  return legacyDriver === "graphify merge-driver %O %A %B"
+    ? "legacy (run engram hook install)"
     : "not installed";
 }
 
@@ -1032,10 +1033,11 @@ export function status(path: string = "."): string {
       : "not installed (hook exists without an Engram block)";
     return `${definition.name}: ${hookStatus}`;
   });
-  const attrContent = readTextFile(join(context.worktreeRoot, ".gitattributes"));
-  const attrInstalled = [GRAPH_GITATTR_LINES, LEGACY_GRAPH_GITATTR_LINES]
-    .some((lines) => lines.every((line) => attrContent.includes(line)));
-  statuses.push(`.gitattributes: ${attrInstalled ? "installed" : "not installed"}`);
+  const attrLines = readTextFile(join(context.worktreeRoot, ".gitattributes")).split(/\r?\n/);
+  const attrStatus = LEGACY_GRAPH_GITATTR_LINES.some((line) => attrLines.includes(line))
+    ? "legacy (run engram hook install)"
+    : GRAPH_GITATTR_LINES.every((line) => attrLines.includes(line)) ? "installed" : "not installed";
+  statuses.push(`.gitattributes: ${attrStatus}`);
   statuses.push(`merge.${MERGE_DRIVER_NAME}.driver: ${mergeDriverConfigStatus(context.worktreeRoot)}`);
   return statuses.join("\n");
 }

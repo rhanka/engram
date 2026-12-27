@@ -365,10 +365,8 @@ export function normalizeProjectConfig(
 
   const resolvedSourcePath = resolve(sourcePath);
   const configDir = dirname(resolvedSourcePath);
-  const usesLegacyConfig = /^graphify\.(ya?ml|json)$/.test(basename(resolvedSourcePath))
-    || basename(configDir) === ".graphify";
-  const defaultStateDir = usesLegacyConfig ? ".graphify" : ".engram";
-  const defaultStateRoot = basename(configDir) === ".engram" ? configDir : join(configDir, defaultStateDir);
+  // Both config filenames historically resolve implicit state to this directory.
+  const defaultStateRoot = join(configDir, ".graphify");
   const profile = asRecord(config.profile) as GraphifyProjectConfigProfile;
   const inputs = asRecord(config.inputs) as GraphifyProjectInputs;
   const dataprep = asRecord(config.dataprep) as GraphifyDataprepPolicy;

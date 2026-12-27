@@ -112,7 +112,7 @@ describe("extractPullRequests", () => {
       source_owner: "gh",
       source_id: KEY,
       observed_at: "2026-06-15T12:00:00.000Z",
-      adapter_version: "engram-gh/1",
+      adapter_version: "graphify-gh/1",
       ttl: "PT4H",
     });
     expect(extraction.provenance?.source_hash).toMatch(/^[a-f0-9]{64}$/);

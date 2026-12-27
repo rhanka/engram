@@ -265,6 +265,7 @@ describe("detect", () => {
     expect(result.files.code).toHaveLength(1);
     expect(result.files.code[0]).toContain("main.py");
     expect(result.engramignore_patterns).toBe(1);
+    expect(result.graphifyignore_patterns).toBe(1);
   });
 
   it("includes .graphifyignore from ancestor directories inside a repo", () => {

@@ -176,8 +176,8 @@ export interface DetectionResult {
   warning: string | null;
   skipped_sensitive: string[];
   engramignore_patterns?: number;
-  /** Read compatibility for detection files produced before the rename. */
-  graphifyignore_patterns?: number;
+  /** Legacy alias emitted alongside engramignore_patterns for existing consumers. */
+  graphifyignore_patterns: number;
   git?: GitDetectionWindow;
   /** Present in incremental mode. */
   incremental?: boolean;

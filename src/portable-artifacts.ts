@@ -149,11 +149,15 @@ function normalizeFileMap(root: string, files?: Record<string, string[]>): Recor
   return normalized;
 }
 
-export function makeDetectionPortable(detection: DetectionResult, root: string): DetectionResult {
-  const { graphifyignore_patterns: legacyCount, ...current } = detection;
+export function makeDetectionPortable(
+  detection: Omit<DetectionResult, "graphifyignore_patterns"> & { graphifyignore_patterns?: number },
+  root: string,
+): DetectionResult {
+  const ignoreCount = detection.engramignore_patterns ?? detection.graphifyignore_patterns ?? 0;
   return {
-    ...current,
-    engramignore_patterns: current.engramignore_patterns ?? legacyCount ?? 0,
+    ...detection,
+    engramignore_patterns: ignoreCount,
+    graphifyignore_patterns: ignoreCount,
     files: normalizeFileMap(root, detection.files),
     skipped_sensitive: detection.skipped_sensitive.map((value) => toProjectRelativePath(root, value)),
     ...(detection.new_files ? { new_files: normalizeFileMap(root, detection.new_files) } : {}),

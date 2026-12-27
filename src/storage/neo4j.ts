@@ -329,12 +329,16 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
     const pushedAt = new Date().toISOString();
     await runStatement(
       session,
-      `MERGE (m:EngramMeta {namespace: $namespace}) SET m.topology_signature = $topology_signature, m.pushed_at = $pushed_at, m.tool_version = $tool_version`,
+      `MERGE (current:EngramMeta {namespace: $namespace})
+       MERGE (legacy:GraphifyMeta {namespace: $namespace})
+       SET current += $metadata, legacy += $metadata`,
       {
         namespace,
-        topology_signature: topologySignature,
-        pushed_at: pushedAt,
-        tool_version: toolVersion,
+        metadata: {
+          topology_signature: topologySignature,
+          pushed_at: pushedAt,
+          tool_version: toolVersion,
+        },
       },
     );
     // Keep local cache for the fake driver used in unit tests.
