@@ -29,6 +29,7 @@ import { fileURLToPath } from "node:url";
 import { mkdirSync, readFileSync } from "node:fs";
 import type Graph from "graphology";
 import { engramEnv } from "../env.js";
+import { requireMigratedStatePath } from "../legacy-state-guard.js";
 import { toJson } from "../export.js";
 import { TEMPORAL_INTERVAL_CONVENTION } from "../temporal-interval.js";
 import type {
@@ -675,6 +676,9 @@ export async function createPostgresGraphStorePrepared(config: PostgresGraphStor
 }
 
 async function createPostgresGraphStoreBody(config: PostgresGraphStoreConfig, deps: StoreTestDeps | undefined, unionEvidence: boolean): Promise<PostgresGraphStore> {
+  // Artifact base for the S3-replayable latest.json mirror.
+  const artifactBase = config.target ?? join(process.cwd(), ".engram");
+  requireMigratedStatePath(artifactBase);
   const connectionString =
     config.connectionString ?? engramEnv("ENGRAM_POSTGRES_URL");
   if (!connectionString) {
@@ -700,8 +704,6 @@ async function createPostgresGraphStoreBody(config: PostgresGraphStoreConfig, de
   });
 
   const citySlug = deriveCitySlug(config);
-  // Artifact base for the S3-replayable latest.json mirror.
-  const artifactBase = config.target ?? join(process.cwd(), ".engram");
   let closed = false;
   let schemaEnsured = false;
 

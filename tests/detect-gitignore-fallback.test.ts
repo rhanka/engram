@@ -79,6 +79,16 @@ describe("detect .gitignore fallback", () => {
     expect(result.engramignore_patterns).toBe(0);
   });
 
+  it("names the directory where an ancestor ignore file can be migrated", () => {
+    mkdirSync(join(tmpDir, ".git"));
+    const child = join(tmpDir, "subdir");
+    mkdirSync(child);
+    writeFileSync(join(tmpDir, ".engramignore"), "ignored.ts\n");
+    expect(() => detect(child)).toThrow(expect.objectContaining({
+      message: expect.stringContaining(`Run engram migrate-state from ${tmpDir}`),
+    }));
+  });
+
   it("skips files under .worktrees/", () => {
     mkdirSync(join(tmpDir, ".worktrees", "feature-branch"), { recursive: true });
     writeFileSync(join(tmpDir, ".worktrees", "feature-branch", "main.py"), "x = 1");
