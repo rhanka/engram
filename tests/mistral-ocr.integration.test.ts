@@ -78,7 +78,7 @@ describeIf("Mistral OCR real integration", () => {
     const markdownPath = result.detection.files.document[0]!;
     expect(existsSync(markdownPath)).toBe(true);
     const markdown = readFileSync(markdownPath, "utf-8");
-    expect(markdown).toContain("graphify_conversion: mistral-ocr");
+    expect(markdown).toContain("engram_conversion: mistral-ocr");
     expect(markdown).toMatch(/Graphify scanned PDF OCR validation/i);
     expect(markdown).toMatch(/Mistral OCR should recover these words/i);
   });
