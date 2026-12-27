@@ -55,6 +55,28 @@ const literalFileTypeImports = {
   },
 };
 
+// Corpus parses an in-memory program with no language service plugins. Remove
+// the compiler's unused ambient plugin loader from both published closures.
+const closedCorpusCompiler: Plugin = {
+  name: "closed-corpus-compiler",
+  setup(build) {
+    build.onLoad({ filter: /[\\/]typescript[\\/]lib[\\/]typescript\.js$/ }, async ({ path }) => {
+      const source = await readFile(path, "utf8");
+      const loader = `        try {
+          const modulePath = resolveJSModule(moduleName, baseDir, nodeSystem);
+          return { module: require(modulePath), modulePath, error: void 0 };
+        } catch (error2) {
+          return { module: void 0, modulePath: void 0, error: error2 };
+        }`;
+      if (!source.includes(loader)) throw new Error("TypeScript plugin loader changed; verify the corpus compiler closure");
+      return {
+        loader: "js",
+        contents: source.replace(loader, `        return { module: void 0, modulePath: void 0, error: new Error("TypeScript plugins are disabled in corpus bundles") };`),
+      };
+    });
+  },
+};
+
 const optionalRuntimeDeps = [
   "@mixmark-io/domino",
   "@sentropic/agent-stats-core",
@@ -183,7 +205,14 @@ const configs: Options[] = [
   {
     entry: esmSharedEntries,
     format: ["esm"],
-    esbuildPlugins: [jsonPdfjsGlyphs, metafileEvidence("esm-shared")],
+    // The bundled TypeScript compiler uses Node's CommonJS host globals.
+    banner: { js: `import { createRequire as __createRequire } from "node:module";
+import { fileURLToPath as __fileURLToPath } from "node:url";
+import { dirname as __pathDirname } from "node:path";
+const require = __createRequire(import.meta.url);
+const __filename = __fileURLToPath(import.meta.url);
+const __dirname = __pathDirname(__filename);` },
+    esbuildPlugins: [jsonPdfjsGlyphs, closedCorpusCompiler, metafileEvidence("esm-shared")],
     // DTS-only self-reference mapping: `src/registry/definitions.ts` lazily
     // imports the public subpath `@sentropic/engram/mcp-memory`, deliberately
     // kept external in the JS bundle (see `external` above). A clean checkout
@@ -229,7 +258,7 @@ const configs: Options[] = [
     // Corpus CJS twin: import.meta.url must resolve to this bundle at load time.
     ...cjsOptions,
     entry: corpusEntry,
-    esbuildPlugins: [metafileEvidence("corpus-cjs")],
+    esbuildPlugins: [closedCorpusCompiler, metafileEvidence("corpus-cjs")],
     dts: false,
   },
   {

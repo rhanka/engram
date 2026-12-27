@@ -237,7 +237,7 @@ afterAll(() => {
 }, 300_000);
 
 describe("P18 packed handoff", () => {
-  it("@sentropic/engram/corpus resolves in ESM and in CommonJS from the installed kit, exports writeTrainingProjection, verifyRelease and verifySplit, and exports none of advanceFrame, latentQuery and learningReceipt", () => {
+  it("@sentropic/engram/corpus resolves in ESM and CommonJS and exposes the public corpus API", () => {
     const probes = probesDir();
     const esm = run(process.execPath, [join(probes, "esm.mjs")], kit, { ENGRAM_CORPUS_KIT: kit });
     expect(esm.status, esm.stderr).toBe(0);
@@ -245,11 +245,11 @@ describe("P18 packed handoff", () => {
     expect(cjs.status, cjs.stderr).toBe(0);
     for (const out of [esm.stdout, cjs.stdout]) {
       const keys = JSON.parse(out.trim().split("\n").pop() ?? "[]") as string[];
-      expect(keys).toContain("writeTrainingProjection"); expect(keys).toContain("verifyRelease"); expect(keys).toContain("verifySplit");
+      for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "groundBackend"]) expect(keys).toContain(name);
       for (const forbidden of ["advanceFrame", "latentQuery", "learningReceipt"]) expect(keys).not.toContain(forbidden);
     }
     const decl = readFileSync(join(kit, "node_modules/@sentropic/engram/dist/corpus.d.ts"), "utf8");
-    for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit"]) expect(decl).toContain(name);
+    for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "groundBackend"]) expect(decl).toContain(name);
   });
 
   it("the kit holds its package.json and lockfile v3 with file:tarballs/engram.tgz and apache-arrow at exactly 21.2.0, the cache entry of every remote package and integrity of that lock, the grammar assets, the licences with LICENSE-CONTRACTS, the three engram schemas and the Arrow profile, the nine L04 files, and the per-file inventory", () => {
