@@ -12,7 +12,17 @@ export function migrationRequired(path: string, user = false, root?: string, con
   const move = conflicts.length > 0
     ? ` First move ${conflicts.join(", ")} aside to avoid a migration collision. After conversion, merge back the current data you want to keep.`
     : "";
-  return new StateMigrationRequired(`Legacy Engram state at ${path}. Run ${command}${from} to convert it.${move}`);
+  return new StateMigrationRequired(`Legacy Engram state at ${path}. Run ${command}${from} to preview conversion, then rerun with --apply.${move}`);
+}
+
+function workspaceMigrationRequired(path: string, root: string, user = false, keepLegacyDir?: string, extras: string[] = []) {
+  const legacyDirs = stateNames.map((name) => join(root, name)).filter((dir) => existsSync(dir));
+  const conflicts = [
+    ...(legacyDirs.length ? [join(root, currentStateName)] : []),
+    ...legacyDirs.filter((dir) => dir !== (keepLegacyDir ?? legacyDirs[0])),
+    ...extras,
+  ].filter((target) => existsSync(target));
+  return migrationRequired(path, user, root, conflicts);
 }
 
 const nestedConfigNames = ["config.yaml", "config.yml"] as const;
@@ -36,17 +46,18 @@ export function requireMigratedConfig(root: string, user = false): void {
   if (legacy && dirname(legacy) === legacyStateName) {
     requireMigratedStateEntry(root, basename(legacy), user);
   }
-  if (legacy) throw migrationRequired(join(root, legacy), user, root);
+  if (legacy) throw workspaceMigrationRequired(join(root, legacy), root, user);
 }
 
 export function requireMigratedIgnore(root: string, user = false): void {
   const legacy = join(root, legacyIgnoreName);
   if (!existsSync(join(root, ".engramignore")) && existsSync(legacy)) {
-    throw migrationRequired(legacy, user, root);
+    throw workspaceMigrationRequired(legacy, root, user);
   }
 }
 
 export function requireMigratedStateEntry(root: string, entry: string, user = false): void {
+  root = resolve(root);
   const current = join(root, currentStateName);
   const target = join(current, entry);
   const legacyDirs = stateNames.map((name) => join(root, name)).filter((path) => existsSync(path));
@@ -60,8 +71,7 @@ export function requireMigratedStateEntry(root: string, entry: string, user = fa
   for (const dir of legacyDirs) {
     const legacy = entries.map((name) => join(dir, name)).find((path) => existsSync(path));
     if (!legacy) continue;
-    const conflicts = [current, ...legacyDirs.filter((other) => other !== dir)].filter((path) => existsSync(path));
-    throw migrationRequired(legacy, user, root, conflicts);
+    throw workspaceMigrationRequired(legacy, root, user, dir);
   }
   requireMigratedState(root, user ? root : undefined);
 }
@@ -69,12 +79,24 @@ export function requireMigratedStateEntry(root: string, entry: string, user = fa
 /** Check a file or directory addressed through the conventional state directory. */
 export function requireMigratedStatePath(path: string): void {
   const target = resolve(path);
-  for (let dir = target; dirname(dir) !== dir; dir = dirname(dir)) {
-    if (basename(dir) !== currentStateName) continue;
-    const root = dirname(dir);
-    if (dir === target) requireMigratedState(root);
-    else requireMigratedStateEntry(root, relative(dir, target));
-    return;
+  const root = stateWorkspaceForPath(target);
+  if (!root) return;
+  const dir = join(root, currentStateName);
+  if (dir === target) requireMigratedState(root);
+  else requireMigratedStateEntry(root, relative(dir, target));
+}
+
+export function stateWorkspaceForPath(path: string): string | undefined {
+  for (let dir = resolve(path); dirname(dir) !== dir; dir = dirname(dir)) {
+    if (basename(dir) === currentStateName) return dirname(dir);
+  }
+  return undefined;
+}
+
+export function requireMigratedWorkingFile(path: string, legacy: string): void {
+  requireMigratedStatePath(path);
+  if (legacy !== path && !existsSync(path) && existsSync(legacy)) {
+    throw workspaceMigrationRequired(legacy, stateWorkspaceForPath(path) ?? dirname(resolve(path)));
   }
 }
 
@@ -83,7 +105,7 @@ export function requireMigratedWorkingFiles(dir: string, user = false): void {
   for (const name of readdirSync(dir).sort()) {
     if (workingName.test(name) && !existsSync(join(dir, name.replace(workingName, workingTarget)))) {
       const root = basename(dir) === currentStateName ? dirname(dir) : dir;
-      throw migrationRequired(join(dir, name), user, root);
+      throw workspaceMigrationRequired(join(dir, name), root, user);
     }
   }
 }
@@ -98,20 +120,22 @@ function checkState(root: string, user: boolean): void {
   const current = join(root, currentStateName);
   if (statSync(current, { throwIfNoEntry: false })?.isDirectory()) return;
   const legacy = stateNames.map((name) => join(root, name)).filter((path) => existsSync(path));
-  if (legacy.length) {
-    const conflicts = [...legacy.slice(1), current].filter((path) => existsSync(path));
-    throw migrationRequired(legacy[0]!, user, root, conflicts);
-  }
+  if (legacy[0]) throw workspaceMigrationRequired(legacy[0], root, user);
   const config = legacyRootConfigNames.find((name) => existsSync(join(root, name)));
   if (config) {
-    const conflicts = projectConfigNames.slice(0, 2).map((name) => join(root, name)).filter((path) => existsSync(path));
-    throw migrationRequired(join(root, config), user, root, conflicts);
+    const targets = projectConfigNames.slice(0, 2).map((name) => join(root, name));
+    throw workspaceMigrationRequired(join(root, config), root, user, undefined, targets);
   }
   if (existsSync(join(root, legacyIgnoreName))) {
     const ignore = join(root, ".engramignore");
-    throw migrationRequired(join(root, legacyIgnoreName), user, root, existsSync(ignore) ? [ignore] : []);
+    throw workspaceMigrationRequired(join(root, legacyIgnoreName), root, user, undefined, [ignore]);
   }
-  requireMigratedWorkingFiles(root, user);
+  const working = statSync(root, { throwIfNoEntry: false })?.isDirectory()
+    ? readdirSync(root).sort().find((name) => workingName.test(name))
+    : undefined;
+  if (working) {
+    throw workspaceMigrationRequired(join(root, working), root, user, undefined, [join(root, working.replace(workingName, workingTarget))]);
+  }
 }
 
 export function requireMigratedState(root: string, home?: string): void {
