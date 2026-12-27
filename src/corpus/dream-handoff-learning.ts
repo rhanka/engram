@@ -51,8 +51,8 @@ export function checkDreamLearning({ messages: supplied, binding, nowMs, lineage
     "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce",
   ].includes(root)), "published L04 learning root");
   const remaining = roots.filter((root) => root !== withdrawnRoot);
-  requireDream(lineage.withdrawnRoots.size === 1 && roots.length === 2 && remaining.length === 1, "invalid withdrawal scenario");
-  const [independentRoot] = remaining;
+  requireDream(isDigest(withdrawnRoot) && lineage.withdrawnRoots.size === 1 && roots.length === 2 && remaining.length === 1, "invalid withdrawal scenario");
+  const independentRoot = remaining[0]!;
   const seal = (body: WireEnvelope["body"]) => ({ domain, body, bodyDigest: digestFor(domain, body) });
   const independent = learningReceiptWithLineage(validate, seal({ ...base, roots: remaining }), binding, BigInt(nowMs), lineage);
   requireDream(independent.envelope.body.eligibility === "eligible", "withdrawal also affects the independent root");
