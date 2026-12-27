@@ -3,6 +3,7 @@
 // A missing annotation, pin or unique binding withholds the replacement (no fragment).
 import { createHash } from "node:crypto";
 import ts from "typescript";
+import { normalizeStoreEdgeIdentity } from "../storage/types.js";
 import type { SupportInput } from "./assertion-rows.js";
 import {
   BACKEND_PREDICATE, validateBackendPin, validateBackendTemplate, type BackendTemplatePin,
@@ -137,7 +138,7 @@ export function groundBackend(input: BackendGroundingInput): BackendGrounding {
         { id: calleeId, label: callee, source_file: sourceRef, file_type: "code" },
       ],
       edges: [{
-        source: subjectId, target: calleeId, relation: BACKEND_PREDICATE, confidence: "EXTRACTED",
+        ...normalizeStoreEdgeIdentity(subjectId, calleeId, BACKEND_PREDICATE), confidence: "EXTRACTED",
         source_file: sourceRef, source_location: `L${line}`, weight: 1,
       }],
       extensions: {
