@@ -1302,8 +1302,8 @@ function uninstallSkill(platformName: string): void {
 }
 
 export function uninstallAll(projectDir: string = ".", options: { purge?: boolean } = {}): void {
-  console.log("Uninstalling engram from all detected platforms...");
   if (options.purge === true) requireMigratedState(projectDir);
+  console.log("Uninstalling engram from all detected platforms...");
 
   // skipSkillTree=true: the for-loop below removes all skills including claude.
   claudeUninstall(projectDir, { skipSkillTree: true });
@@ -2804,11 +2804,13 @@ export async function main(): Promise<void> {
 
   const state = program.command("state").description("Engram local state metadata");
   state.command("status").description("Print branch/worktree lifecycle metadata").action(async () => {
+    requireMigratedState(".");
     const { readLifecycleMetadata, refreshLifecycleMetadata } = await import("./lifecycle.js");
     const metadata = readLifecycleMetadata(".") ?? refreshLifecycleMetadata(".");
     console.log(JSON.stringify(metadata, null, 2));
   });
   state.command("prune").description("Plan stale lifecycle cleanup without deleting files").action(async () => {
+    requireMigratedState(".");
     const { planLifecyclePrune } = await import("./lifecycle.js");
     console.log(JSON.stringify(planLifecyclePrune("."), null, 2));
   });
@@ -2848,13 +2850,11 @@ export async function main(): Promise<void> {
           return;
         }
         if (command === "conflicts") {
-    requireMigratedState(".");
           console.log(formatPullRequestConflicts(listConflictingPullRequests({ limit, state })));
           return;
         }
         if (command === "worktrees") {
           console.log(formatPrWorktrees(listPrWorktrees({ limit, state })));
-    requireMigratedState(".");
           return;
         }
         const parsedNumber = Number.parseInt(command, 10);
@@ -3375,7 +3375,9 @@ export async function main(): Promise<void> {
     .action(async (opts) => {
       const projectConfig = loadProjectConfig(resolve(opts.config));
       const profileStatePath = join(projectConfig.outputs.state_dir, "profile", "profile-state.json");
+      requireMigratedStatePath(profileStatePath);
       const graphPath = opts.graph ? resolve(opts.graph) : join(projectConfig.outputs.state_dir, "graph.json");
+      requireMigratedStatePath(graphPath);
       if (!existsSync(profileStatePath)) {
         console.error(`error: profile state not found: ${profileStatePath}. Run engram profile dataprep first.`);
         process.exit(1);
@@ -3411,6 +3413,7 @@ export async function main(): Promise<void> {
     .action(async (opts) => {
       const projectConfig = loadProjectConfig(resolve(opts.config));
       const profileStatePath = join(projectConfig.outputs.state_dir, "profile", "profile-state.json");
+      requireMigratedStatePath(profileStatePath);
       if (!existsSync(profileStatePath)) {
         console.error(`error: profile state not found: ${profileStatePath}. Run engram profile dataprep first.`);
         process.exit(1);
@@ -3419,9 +3422,7 @@ export async function main(): Promise<void> {
       // Storage LOT 2/3: when a capable GraphStore mirror is configured (env
       // ENGRAM_STORE, or a storage.mirrors[] backend in the project config),
       // wire it so the SPA can read precomputed O(#groups) counts via
-      requireMigratedStatePath(profileStatePath);
       // GET /api/ontology/groups (the `aggregate` capability) AND a bounded
-      requireMigratedStatePath(graphPath);
       // first-paint slice via GET /api/ontology/window (the `window`
       // capability). The two are gated INDEPENDENTLY: a backend may declare
       // either, both, or neither, and each route 404s on its own miss. Wiring on
@@ -3457,7 +3458,6 @@ export async function main(): Promise<void> {
                 `the studio will compute group counts client-side.`,
             );
           }
-      requireMigratedStatePath(profileStatePath);
           if (canWindow) {
             const window = resolved.capabilities.window!;
             console.log(
@@ -4252,6 +4252,7 @@ export async function main(): Promise<void> {
     .action(async (clusterPath = ".") => {
       const root = resolve(clusterPath);
       const paths = resolveGraphifyPaths({ root });
+      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4296,7 +4297,6 @@ export async function main(): Promise<void> {
       const labels = resolveCommunityLabels(communities, {
         labelsPath: paths.scratch.labels,
         graph: G,
-      requireMigratedStatePath(paths.graph);
       });
       const questions = suggestQuestions(G, communities, labels);
       const detection = {
@@ -4357,6 +4357,7 @@ export async function main(): Promise<void> {
     .action(async (labelPath = ".", opts) => {
       const root = resolve(labelPath);
       const paths = resolveGraphifyPaths({ root });
+      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4401,7 +4402,6 @@ export async function main(): Promise<void> {
 
       const backendArg = typeof opts.backend === "string" ? opts.backend.trim() || undefined : undefined;
       const modelArg = typeof opts.model === "string" ? opts.model.trim() || undefined : undefined;
-      requireMigratedStatePath(paths.graph);
 
       const labelModeArg = typeof opts.labelMode === "string" && (opts.labelMode === "assistant" || opts.labelMode === "direct")
         ? opts.labelMode as "assistant" | "direct"
@@ -4495,6 +4495,7 @@ export async function main(): Promise<void> {
     .action(async (describePath = ".", opts) => {
       const root = resolve(describePath);
       const paths = resolveGraphifyPaths({ root });
+      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4539,7 +4540,6 @@ export async function main(): Promise<void> {
       );
       const corpusDefaultLang = resolveCorpusDefaultLanguage(root);
 
-      requireMigratedStatePath(paths.graph);
       const instructionDir = join(paths.stateDir, DESCRIPTION_INSTRUCTIONS_DIR);
 
       // F4: the graph's inline `citations` is already K-trimmed (<= 8), so a
@@ -4616,6 +4616,7 @@ export async function main(): Promise<void> {
     .action(async (backfillPath = ".", opts) => {
       const root = resolve(backfillPath);
       const paths = resolveGraphifyPaths({ root });
+      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4660,7 +4661,6 @@ export async function main(): Promise<void> {
       );
       console.log(
         "CAVEAT (LOWER BOUND): these counts reflect ONLY the bounded citation sample already in graph.json. " +
-      requireMigratedStatePath(paths.graph);
           "The original duplicate-discard dropped citations a backfill cannot recover. " +
           "Re-extract the corpus for true exhaustive counts.",
       );
@@ -4686,6 +4686,7 @@ export async function main(): Promise<void> {
       const statePath = opts.profileState
         ? resolve(requestedRoot, opts.profileState)
         : resolveGraphifyPaths({ root: requestedRoot }).profile.state;
+      requireMigratedStatePath(statePath);
       if (statePath && existsSync(statePath)) {
         runtime = loadLinkRuntimeContext(statePath);
       } else {
@@ -4730,7 +4731,6 @@ export async function main(): Promise<void> {
         root: runtime.root,
         profile: runtime.profile,
         registries: runtime.registries,
-      requireMigratedStatePath(statePath);
         sourceFiles: runtime.sourceFiles,
         ...(nodeTypes.length > 0 ? { nodeTypes } : {}),
         ...(preset ? { preset } : {}),
@@ -4791,6 +4791,7 @@ export async function main(): Promise<void> {
     .action(async (citePath = ".", opts) => {
       const root = resolve(citePath);
       const paths = resolveGraphifyPaths({ root });
+      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4835,7 +4836,6 @@ export async function main(): Promise<void> {
 
       const rawGraphText = readFileSync(paths.graph, "utf-8");
       const G = makeGraphPortable(loadGraphFromData(JSON.parse(rawGraphText)), root);
-      requireMigratedStatePath(paths.graph);
 
       const { citeGraph } = await import("./cite-grounding.js");
       const groundResult = citeGraph(
