@@ -243,7 +243,8 @@ const __dirname = __pathDirname(__filename);` },
     dts: false,
     sourcemap: true,
     target: "node20",
-    splitting: false,
+    // Keep verifyRelease's lazy runner in a relative chunk of this build.
+    splitting: true,
     external: optionalRuntimeDeps,
   },
   {
