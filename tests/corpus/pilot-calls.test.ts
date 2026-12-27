@@ -26,10 +26,10 @@ function capture(language: Language, text: string, path = language === "rust" ? 
     pins: { extractor: sha("extractor"), grammar: sha("grammar"), ...configurationPins({ fixture: "pilot-calls" }), model: null, prompt: null } });
   const supports = fragment.payload.extensions!.pilot_calls as SupportInput[];
   const labels = new Map(fragment.payload.nodes.map(({ id, label }) => [id, label]));
-  const edges = supports.map(({ predicate, subject_id, object, evidence }) => {
+  const edges = supports.flatMap(({ predicate, subject_id, object, evidence }) => {
+    if (object.kind !== "entity") return [];
     const { start, end } = evidence[0]!;
-    return [predicate, labels.get(subject_id), object.kind === "entity" && labels.get(object.id),
-      bytes.subarray(start!, end!).toString()];
+    return [[predicate, labels.get(subject_id), labels.get(object.id), bytes.subarray(start!, end!).toString()]];
   });
   return { source, fragment, supports, edges };
 }
