@@ -20,24 +20,24 @@ export {
   validateHyperedge,
 } from "./hyperedges.js";
 export type {
-  GraphifyInputScopeMode,
-  GraphifyDataprepPolicy,
-  GraphifyImageAnalysisBatchPolicy,
-  GraphifyImageAnalysisCalibrationPolicy,
-  GraphifyImageAnalysisPolicy,
-  GraphifyImageArtifactSource,
-  GraphifyLlmExecutionBatchPolicy,
-  GraphifyLlmExecutionMeshPolicy,
-  GraphifyLlmExecutionMode,
-  GraphifyLlmExecutionPolicy,
-  GraphifyLlmExecutionTextJsonPolicy,
-  GraphifyLlmExecutionVisionJsonPolicy,
-  GraphifyOutputPolicy,
-  GraphifyPdfOcrMode,
-  GraphifyProjectConfig,
-  GraphifyProjectConfigProfile,
-  GraphifyProjectInputs,
-  GraphifyResolvedInputScopeMode,
+  EngramInputScopeMode,
+  EngramDataprepPolicy,
+  EngramImageAnalysisBatchPolicy,
+  EngramImageAnalysisCalibrationPolicy,
+  EngramImageAnalysisPolicy,
+  EngramImageArtifactSource,
+  EngramLlmExecutionBatchPolicy,
+  EngramLlmExecutionMeshPolicy,
+  EngramLlmExecutionMode,
+  EngramLlmExecutionPolicy,
+  EngramLlmExecutionTextJsonPolicy,
+  EngramLlmExecutionVisionJsonPolicy,
+  EngramOutputPolicy,
+  EngramPdfOcrMode,
+  EngramProjectConfig,
+  EngramProjectConfigProfile,
+  EngramProjectInputs,
+  EngramResolvedInputScopeMode,
   InputScopeInspection,
   InputScopeSource,
   NormalizedDataprepPolicy,
@@ -502,7 +502,7 @@ export {
 export type { LoadValidatedResult, SemanticFragment } from "./semantic-fragment-validation.js";
 export { validateUrl, safeFetch, safeFetchText, validateGraphPath, sanitizeLabel } from "./security.js";
 export { engramEnv, engramEnvNumber, engramEnvBoolean, pushEngramEnv, clearEngramEnvWarningsForTests } from "./env.js";
-export { DEFAULT_ENGRAM_STATE_DIR, ALL_KNOWN_STATE_DIRS, DEFAULT_GRAPHIFY_STATE_DIR, LEGACY_GRAPHIFY_STATE_DIR, NEXT_GRAPHIFY_STATE_DIR, resolveGraphifyPaths, defaultGraphPath, legacyGraphPath, graphifyCompatGraphPath, resolveGraphInputPath, defaultManifestPath, defaultTranscriptsDir, clearPathWarningsForTests } from "./paths.js";
+export { DEFAULT_ENGRAM_STATE_DIR, resolveEngramPaths, defaultGraphPath, resolveGraphInputPath, defaultManifestPath, defaultTranscriptsDir, clearPathWarningsForTests } from "./paths.js";
 export { createGraph, isDirectedGraph, loadGraphFromData, serializeGraph,
   assertionIdentityOf, edgeKey, normalizeSourceFilePath, prepareFreshExtraction,
   observationFromEmission, legacyObservationFromRawLink, observationKey,
@@ -650,14 +650,14 @@ export {
 export type { BuildMinimalContextOptions, MinimalContextResult, MinimalContextRisk } from "./minimal-context.js";
 export { buildCommitRecommendation, commitRecommendationToText } from "./recommend.js";
 export type { CommitRecommendation, CommitRecommendationGroup, CommitRecommendationStaleness, CommitRecommendationConfidence, CommitRecommendationOptions } from "./recommend.js";
-export { planGraphifyOutMigration, migrateGraphifyOut, migrationResultToText } from "./migrate-state.js";
-export type { MigrationAction, MigrationEntryType, MigrationEntry, MigrationGitAdvice, GraphifyOutMigrationPlan, GraphifyOutMigrationResult, MigrationOptions } from "./migrate-state.js";
+export { planLegacyOutputMigration, migrateLegacyOutput, migrationResultToText } from "./migrate-state.js";
+export type { MigrationAction, MigrationEntryType, MigrationEntry, MigrationGitAdvice, LegacyOutputMigrationPlan, LegacyOutputMigrationResult, MigrationOptions } from "./migrate-state.js";
 export {
   makeDetectionPortable,
   makeExtractionPortable,
   makeGraphPortable,
   projectRootLabel,
-  scanPortableGraphifyArtifacts,
+  scanPortableEngramArtifacts,
   toProjectRelativePath,
 } from "./portable-artifacts.js";
 export type {

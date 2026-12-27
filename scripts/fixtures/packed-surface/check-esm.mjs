@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import {
   classifyRouteFailure,
-  createGraphifyMesh,
+  createEngramMesh,
   meshTextJsonClient,
   textClientToCallLlm,
 } from "@sentropic/engram/llm-mesh";
@@ -39,7 +39,7 @@ import {
 
 for (const [name, value] of Object.entries({
   classifyRouteFailure,
-  createGraphifyMesh,
+  createEngramMesh,
   meshTextJsonClient,
   textClientToCallLlm,
 })) {

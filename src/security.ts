@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { URL } from "node:url";
 import * as dns from "node:dns/promises";
 import * as net from "node:net";
-import { DEFAULT_ENGRAM_STATE_DIR, resolveGraphifyPaths } from "./paths.js";
+import { DEFAULT_ENGRAM_STATE_DIR, resolveEngramPaths } from "./paths.js";
 
 const ALLOWED_SCHEMES = new Set(["http:", "https:"]);
 const MAX_FETCH_BYTES = 52_428_800; // 50 MB
@@ -346,7 +346,7 @@ export async function safeFetchText(
  * Requires the base directory to exist.
  */
 export function validateGraphPath(filePath: string, base?: string): string {
-  const resolvedBase = base ? pathResolve(base) : resolveGraphifyPaths().stateDir;
+  const resolvedBase = base ? pathResolve(base) : resolveEngramPaths().stateDir;
 
   if (!existsSync(resolvedBase)) {
     throw new Error(

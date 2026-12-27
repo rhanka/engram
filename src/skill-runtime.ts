@@ -46,7 +46,7 @@ import { assertSupportedGraphFormat, readerDegree, forEachTraversalNeighbor,
   type SerializedGraphData, } from "./graph.js";
 import { ingest, saveQueryResult } from "./ingest.js";
 import { generate } from "./report.js";
-import { defaultManifestPath, resolveGraphifyPaths, resolveWorkingFileInput } from "./paths.js";
+import { defaultManifestPath, resolveEngramPaths, resolveWorkingFileInput } from "./paths.js";
 import { buildFirstHopSummary, firstHopSummaryToText } from "./summary.js";
 import { buildReviewDelta, reviewDeltaToText } from "./review.js";
 import { buildReviewAnalysis, reviewAnalysisToText, evaluateReviewAnalysis, reviewEvaluationToText } from "./review-analysis.js";
@@ -116,7 +116,7 @@ import { persistCommunityLabels, resolveCommunityLabels } from "./community-labe
 import type {
   DetectionResult,
   Extraction,
-  GraphifyInputScopeMode,
+  EngramInputScopeMode,
   GodNodeEntry,
   GraphDiffResult,
   InputScopeSource,
@@ -163,8 +163,8 @@ function scopeOptionDescription(): string {
 
 function resolveCliScopeSelection(
   opts: { scope?: string; all?: boolean },
-  fallback: GraphifyInputScopeMode = "auto",
-): { mode: GraphifyInputScopeMode; source: InputScopeSource } {
+  fallback: EngramInputScopeMode = "auto",
+): { mode: EngramInputScopeMode; source: InputScopeSource } {
   return resolveCliInputScopeSelection(opts, fallback);
 }
 
@@ -660,7 +660,7 @@ function findBestMatchingNode(G: Graph, term: string): string | null {
 }
 
 function runtimePaths(root = ".") {
-  const { legacyRootScratch: _, ...paths } = resolveGraphifyPaths({ root });
+  const { legacyRootScratch: _, ...paths } = resolveEngramPaths({ root });
   return paths;
 }
 

@@ -484,11 +484,11 @@ it("JSON-port symbols are moved (never copied) into src/llm-json-port.ts and kee
   const meshBridgeReExports = collectNamedReExports(meshSf, "./llm-mesh-bridge.js");
   // Kills a mutant that alters the bridge re-export surface of src/llm-mesh.ts.
   expect(meshBridgeReExports).toEqual({
-    values: ["classifyRouteFailure", "createGraphifyMesh", "meshTextJsonClient"],
+    values: ["classifyRouteFailure", "createEngramMesh", "meshTextJsonClient"],
     types: [
-      "CreateGraphifyMeshOptions",
-      "GraphifyMesh",
-      "GraphifyMeshResponseValidator",
+      "CreateEngramMeshOptions",
+      "EngramMesh",
+      "EngramMeshResponseValidator",
       "MeshTextJsonClientOptions",
     ],
   });
@@ -540,8 +540,8 @@ it("JSON-port symbols are moved (never copied) into src/llm-json-port.ts and kee
   expect(Object.is(meshMod.textClientToCallLlm, execMod.textClientToCallLlm)).toBe(true);
   // Kills a mutant that breaks runtime function identity between src/llm-execution.ts and src/llm-json-port.ts for parseJsonFromLlmText.
   expect(Object.is(execMod.parseJsonFromLlmText, portMod.parseJsonFromLlmText)).toBe(true);
-  // Kills a mutant that breaks runtime identity of createGraphifyMesh re-exported by src/llm-mesh.ts.
-  expect(Object.is(meshMod.createGraphifyMesh, bridgeMod.createGraphifyMesh)).toBe(true);
+  // Kills a mutant that breaks runtime identity of createEngramMesh re-exported by src/llm-mesh.ts.
+  expect(Object.is(meshMod.createEngramMesh, bridgeMod.createEngramMesh)).toBe(true);
   // Kills a mutant that breaks runtime identity of meshTextJsonClient re-exported by src/llm-mesh.ts.
   expect(Object.is(meshMod.meshTextJsonClient, bridgeMod.meshTextJsonClient)).toBe(true);
   // Kills a mutant that breaks runtime identity of classifyRouteFailure re-exported by src/llm-mesh.ts.

@@ -115,7 +115,7 @@ describe("LLM execution ports", () => {
     // The old check demanded a non-empty `mesh.adapter`, but that string was
     // resolved against nothing: any value passed. Mesh mode is now satisfied by
     // an injected client, which preflight cannot see, so it must not pretend to
-    // validate it here. The fail-closed lives in createGraphifyMesh().
+    // validate it here. The fail-closed lives in createEngramMesh().
     expect(() =>
       preflightLlmExecution(config.llm_execution, "vision_json"),
     ).not.toThrow();

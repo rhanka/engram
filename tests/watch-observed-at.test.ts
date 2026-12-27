@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extractGit } from "../src/extract-git.js";
 import { rebuildCode, watch } from "../src/watch.js";
-import { resolveGraphifyPaths } from "../src/paths.js";
+import { resolveEngramPaths } from "../src/paths.js";
 import type { ExtractionProvenance } from "../src/types.js";
 
 const roots: string[] = [];
@@ -58,7 +58,7 @@ function repository(prefix = "graphify-observed-at-"): string {
 }
 
 function graphPath(root: string): string {
-  return resolveGraphifyPaths({ root }).graph;
+  return resolveEngramPaths({ root }).graph;
 }
 
 function provenance(root: string): ExtractionProvenance & { input_digest?: string } {

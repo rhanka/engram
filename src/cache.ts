@@ -29,7 +29,7 @@ import {
   type LiveExtractionKeyInput,
   type LiveScopeBinding,
 } from "./live-cache-keys.js";
-import { resolveGraphifyPaths } from "./paths.js";
+import { resolveEngramPaths } from "./paths.js";
 import { enforceCachedMemoryFreshness } from "./graph-memory-projection.js";
 
 // Closed-core leaf (plan/09 L5-P2a): the live key, bind and envelope protocol
@@ -64,7 +64,7 @@ let statIndexDirty = false;
 let statIndexExitHookRegistered = false;
 
 function statIndexFile(root: string): string {
-  return join(resolveGraphifyPaths({ root }).cacheDir, "stat-index.json");
+  return join(resolveEngramPaths({ root }).cacheDir, "stat-index.json");
 }
 
 function ensureStatIndex(root: string): void {
@@ -275,7 +275,7 @@ function cacheKind(options: CacheOptions = {}): string {
 
 function legacyCacheDir(root: string = ".", options: CacheOptions = {}): string {
   const namespace = cacheNamespace(options);
-  const base = resolveGraphifyPaths({ root }).cacheDir;
+  const base = resolveEngramPaths({ root }).cacheDir;
   const d = namespace ? join(base, namespace) : base;
   mkdirSync(d, { recursive: true });
   return d;
@@ -320,7 +320,7 @@ function removeJsonFiles(dir: string): void {
 /** Returns Engram cache path - creates it if needed. */
 export function cacheDir(root: string = ".", options: CacheOptions = {}): string {
   const namespace = cacheNamespace(options);
-  const kindDir = join(resolveGraphifyPaths({ root }).cacheDir, cacheKind(options));
+  const kindDir = join(resolveEngramPaths({ root }).cacheDir, cacheKind(options));
   const d = namespace ? join(kindDir, namespace) : kindDir;
   mkdirSync(d, { recursive: true });
   return d;
@@ -478,7 +478,7 @@ export function cachedFiles(root: string = ".", options: CacheOptions = {}): Set
     collectJsonStems(cacheDir(root, options), result);
     return result;
   }
-  collectJsonStems(resolveGraphifyPaths({ root }).cacheDir, result);
+  collectJsonStems(resolveEngramPaths({ root }).cacheDir, result);
   return result;
 }
 
@@ -488,7 +488,7 @@ export function clearCache(root: string = ".", options: CacheOptions = {}): void
     removeJsonFiles(cacheDir(root, options));
     return;
   }
-  removeJsonFiles(resolveGraphifyPaths({ root }).cacheDir);
+  removeJsonFiles(resolveEngramPaths({ root }).cacheDir);
 }
 
 interface ExtractionPart {

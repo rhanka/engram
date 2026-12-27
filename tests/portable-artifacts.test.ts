@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   makeDetectionPortable,
   makeExtractionPortable,
-  scanPortableGraphifyArtifacts,
+  scanPortableEngramArtifacts,
 } from "../src/portable-artifacts.js";
 import type { DetectionResult, Extraction } from "../src/types.js";
 
@@ -161,7 +161,7 @@ describe("portable graphify artifacts", () => {
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(graphifyDir);
 
     expect(result.ok).toBe(false);
     expect(result.issues).toEqual(
@@ -181,7 +181,7 @@ describe("portable graphify artifacts", () => {
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(graphifyDir);
 
     expect(result.ok).toBe(false);
     expect(result.issues).toEqual(
@@ -207,7 +207,7 @@ describe("portable graphify artifacts", () => {
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(graphifyDir);
 
     expect(result.ok).toBe(true);
     expect(result.ignoredLocalFiles).toEqual(["branch.json", "worktree.json"]);
@@ -242,7 +242,7 @@ describe("portable graphify artifacts", () => {
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(graphifyDir);
 
     expect(result.ok).toBe(true);
     expect(result.checkedFiles).toEqual(["graph.html", "graph.json"]);
@@ -260,9 +260,9 @@ describe("portable graphify artifacts", () => {
       "utf-8",
     );
 
-    expect(() => scanPortableGraphifyArtifacts(graphifyDir)).toThrow(/engram migrate-state/);
+    expect(() => scanPortableEngramArtifacts(graphifyDir)).toThrow(/engram migrate-state/);
     migrateLegacyState({ root, apply: true });
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(graphifyDir);
 
     expect(result.ok).toBe(true);
     expect(result.checkedFiles).toEqual(["graph.json"]);
@@ -272,7 +272,7 @@ describe("portable graphify artifacts", () => {
   it("checks the project of an absolute current state path", () => {
     const root = tempProject();
     mkdirSync(join(root, ".graphify"));
-    expect(() => scanPortableGraphifyArtifacts(join(root, ".", ".engram"))).toThrow(/engram migrate-state/);
+    expect(() => scanPortableEngramArtifacts(join(root, ".", ".engram"))).toThrow(/engram migrate-state/);
   });
 
   it("ignores dated local snapshots with preexisting absolute manifest keys", () => {
@@ -286,7 +286,7 @@ describe("portable graphify artifacts", () => {
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(graphifyDir);
 
     expect(result.ok).toBe(true);
     expect(result.checkedFiles).toEqual(["graph.json"]);
@@ -303,7 +303,7 @@ describe("portable graphify artifacts", () => {
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(graphifyDir);
 
     expect(result.ok).toBe(false);
     expect(result.issues).toEqual(

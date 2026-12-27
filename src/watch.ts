@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { resolve as pathResolve, extname, basename, dirname, join, relative, sep } from "node:path";
 import {
-  resolveGraphifyPaths,
+  resolveEngramPaths,
   resolveWorkingFileInput,
 } from "./paths.js";
 import { currentStateName, isMigrationDirectory, stateNames } from "./legacy-state-names.js";
@@ -59,7 +59,7 @@ import {
 import { buildCodeFileNodeIdMap, extractGit, mergeExtractions } from "./extract-git.js";
 import { canonicalBytes, sha256Hex } from "./ontology-guardian/canonical.js";
 import { sanitizeMetadata } from "./security.js";
-import type { Extraction, ExtractionProvenance, GraphifyInputScopeMode, InputScopeSource } from "./types.js";
+import type { Extraction, ExtractionProvenance, EngramInputScopeMode, InputScopeSource } from "./types.js";
 
 const WATCHED_EXTENSIONS = new Set([
   ...CODE_EXTENSIONS,
@@ -172,7 +172,7 @@ export async function rebuildCode(
   options: {
     clearStale?: boolean;
     force?: boolean;
-    scope?: GraphifyInputScopeMode;
+    scope?: EngramInputScopeMode;
     scopeSource?: InputScopeSource;
     /** Explicit Git observation time; takes priority over SOURCE_DATE_EPOCH and reuse. */
     observedAt?: string;
@@ -214,7 +214,7 @@ export async function rebuildCode(
   } = {},
 ): Promise<boolean> {
   requireMigratedStateEntry(watchPath, "graph.json");
-  const paths = resolveGraphifyPaths({ root: watchPath });
+  const paths = resolveEngramPaths({ root: watchPath });
   requireMigratedStatePath(paths.manifest);
   const extractionPath = options.citationsReproject ? resolveWorkingFileInput(paths.scratch.extract) : undefined;
   try {
@@ -701,7 +701,7 @@ export interface CheckUpdateResult {
 
 export function checkUpdate(root: string): CheckUpdateResult {
   requireMigratedState(root);
-  const paths = resolveGraphifyPaths({ root });
+  const paths = resolveEngramPaths({ root });
   const metadata = readLifecycleMetadata(root);
   const reasons: string[] = [];
 
@@ -792,7 +792,7 @@ export function checkUpdate(root: string): CheckUpdateResult {
 // ---------------------------------------------------------------------------
 
 function notifyOnly(watchPath: string): void {
-  const paths = resolveGraphifyPaths({ root: watchPath });
+  const paths = resolveEngramPaths({ root: watchPath });
   const outDir = paths.stateDir;
   mkdirSync(outDir, { recursive: true });
   const flagPath = paths.needsUpdate;
@@ -817,7 +817,7 @@ function hasNonCode(changedPaths: string[]): boolean {
 // ---------------------------------------------------------------------------
 
 export interface WatchBatchOptions {
-  scope?: GraphifyInputScopeMode;
+  scope?: EngramInputScopeMode;
   scopeSource?: InputScopeSource;
   /** Inline Level-1 citations kept per node in graph.json. Default: corpus-resolved. */
   citationsTopK?: number;
@@ -865,7 +865,7 @@ export async function rebuildWatchBatch(
 // ---------------------------------------------------------------------------
 
 function rebuildLockPath(watchPath: string): string {
-  return join(resolveGraphifyPaths({ root: pathResolve(watchPath) }).stateDir, ".rebuild.lock");
+  return join(resolveEngramPaths({ root: pathResolve(watchPath) }).stateDir, ".rebuild.lock");
 }
 
 /**
@@ -915,7 +915,7 @@ export async function watch(
   watchPath: string,
   debounce: number = 3.0,
   options: {
-    scope?: GraphifyInputScopeMode;
+    scope?: EngramInputScopeMode;
     scopeSource?: InputScopeSource;
     /** Inline Level-1 citations kept per node in graph.json. Default: corpus-resolved. */
     citationsTopK?: number;

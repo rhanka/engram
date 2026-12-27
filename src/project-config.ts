@@ -6,17 +6,17 @@ import { DEFAULT_ENGRAM_STATE_DIR } from "./paths.js";
 import { listGraphStoreIds } from "./storage/registry.js";
 
 import type {
-  GraphifyDataprepPolicy,
-  GraphifyImageAnalysisPolicy,
-  GraphifyInputScopeMode,
-  GraphifyLlmExecutionPolicy,
-  GraphifyOutputPolicy,
-  GraphifyProjectOntologyOutputPolicy,
-  GraphifyProjectOntologyReconciliationPolicy,
-  GraphifyProjectConfig,
-  GraphifyProjectInputs,
-  GraphifyProjectConfigProfile,
-  GraphifyStorageMirrorConfig,
+  EngramDataprepPolicy,
+  EngramImageAnalysisPolicy,
+  EngramInputScopeMode,
+  EngramLlmExecutionPolicy,
+  EngramOutputPolicy,
+  EngramProjectOntologyOutputPolicy,
+  EngramProjectOntologyReconciliationPolicy,
+  EngramProjectConfig,
+  EngramProjectInputs,
+  EngramProjectConfigProfile,
+  EngramStorageMirrorConfig,
   NormalizedProjectConfig,
   NormalizedStorageConfig,
   NormalizedStorageMirrorConfig,
@@ -35,7 +35,7 @@ import type {
 export type { AppContextProjectConfig, AppContextProjectConfigInput } from "./app-context/types.js";
 
 declare module "./types.js" {
-  interface GraphifyProjectConfig {
+  interface EngramProjectConfig {
     app_context?: AppContextProjectConfigInput;
   }
   interface NormalizedProjectConfig {
@@ -212,10 +212,10 @@ function parseImageArtifactSource(value: unknown): "ocr_crops" | "images" | "all
     : "ocr_crops";
 }
 
-function parseInputScopeMode(value: unknown, fallback: GraphifyInputScopeMode): GraphifyInputScopeMode {
+function parseInputScopeMode(value: unknown, fallback: EngramInputScopeMode): EngramInputScopeMode {
   const normalized = String(value ?? fallback).trim().toLowerCase();
   return VALID_INPUT_SCOPE_MODES.has(normalized)
-    ? normalized as GraphifyInputScopeMode
+    ? normalized as EngramInputScopeMode
     : fallback;
 }
 
@@ -229,24 +229,24 @@ export function discoverProjectConfig(root: string = "."): ProjectConfigDiscover
   return { found: false, path: null, searched };
 }
 
-export function parseProjectConfig(raw: string, sourcePath: string): GraphifyProjectConfig {
+export function parseProjectConfig(raw: string, sourcePath: string): EngramProjectConfig {
   const trimmed = raw.trim();
   const parsed = extname(sourcePath).toLowerCase() === ".json" || trimmed.startsWith("{")
     ? JSON.parse(trimmed || "{}")
     : parseYaml(trimmed || "{}");
-  return asRecord(parsed) as GraphifyProjectConfig;
+  return asRecord(parsed) as EngramProjectConfig;
 }
 
-export function validateProjectConfig(config: GraphifyProjectConfig): string[] {
+export function validateProjectConfig(config: EngramProjectConfig): string[] {
   const errors: string[] = [];
-  const profile = asRecord(config.profile) as GraphifyProjectConfigProfile;
-  const inputs = asRecord(config.inputs) as GraphifyProjectInputs;
-  const dataprep = asRecord(config.dataprep) as GraphifyDataprepPolicy;
-  const imageAnalysis = asRecord(dataprep.image_analysis) as GraphifyImageAnalysisPolicy;
-  const llmExecution = asRecord(config.llm_execution) as GraphifyLlmExecutionPolicy;
-  const outputs = asRecord(config.outputs) as GraphifyOutputPolicy;
-  const ontologyOutput = asRecord(outputs.ontology) as GraphifyProjectOntologyOutputPolicy;
-  const reconciliation = asRecord(ontologyOutput.reconciliation) as GraphifyProjectOntologyReconciliationPolicy;
+  const profile = asRecord(config.profile) as EngramProjectConfigProfile;
+  const inputs = asRecord(config.inputs) as EngramProjectInputs;
+  const dataprep = asRecord(config.dataprep) as EngramDataprepPolicy;
+  const imageAnalysis = asRecord(dataprep.image_analysis) as EngramImageAnalysisPolicy;
+  const llmExecution = asRecord(config.llm_execution) as EngramLlmExecutionPolicy;
+  const outputs = asRecord(config.outputs) as EngramOutputPolicy;
+  const ontologyOutput = asRecord(outputs.ontology) as EngramProjectOntologyOutputPolicy;
+  const reconciliation = asRecord(ontologyOutput.reconciliation) as EngramProjectOntologyReconciliationPolicy;
 
   if (config.version !== undefined && config.version !== 1) {
     errors.push("version must be 1");
@@ -299,7 +299,7 @@ export function validateProjectConfig(config: GraphifyProjectConfig): string[] {
   }
   if (asRecord(llmExecution.mesh).adapter !== undefined) {
     errors.push(
-      "llm_execution.mesh.adapter is no longer read: it named nothing, since engram has no adapter registry to resolve it against. Mesh mode takes an injected client built with createGraphifyMesh() instead. Remove the key.",
+      "llm_execution.mesh.adapter is no longer read: it named nothing, since engram has no adapter registry to resolve it against. Mesh mode takes an injected client built with createEngramMesh() instead. Remove the key.",
     );
   }
   if (outputs.state_dir !== undefined && typeof outputs.state_dir !== "string") {
@@ -327,7 +327,7 @@ export function validateProjectConfig(config: GraphifyProjectConfig): string[] {
 }
 
 export function normalizeProjectConfig(
-  config: GraphifyProjectConfig,
+  config: EngramProjectConfig,
   sourcePath: string,
 ): NormalizedProjectConfig {
   const errors = validateProjectConfig(config);
@@ -341,19 +341,19 @@ export function normalizeProjectConfig(
   const defaultStateRoot = basename(configDir) === DEFAULT_ENGRAM_STATE_DIR
     ? configDir
     : join(configDir, DEFAULT_ENGRAM_STATE_DIR);
-  const profile = asRecord(config.profile) as GraphifyProjectConfigProfile;
-  const inputs = asRecord(config.inputs) as GraphifyProjectInputs;
-  const dataprep = asRecord(config.dataprep) as GraphifyDataprepPolicy;
-  const imageAnalysis = asRecord(dataprep.image_analysis) as GraphifyImageAnalysisPolicy;
+  const profile = asRecord(config.profile) as EngramProjectConfigProfile;
+  const inputs = asRecord(config.inputs) as EngramProjectInputs;
+  const dataprep = asRecord(config.dataprep) as EngramDataprepPolicy;
+  const imageAnalysis = asRecord(dataprep.image_analysis) as EngramImageAnalysisPolicy;
   const imageCalibration = asRecord(imageAnalysis.calibration);
   const imageBatch = asRecord(imageAnalysis.batch);
-  const llmExecution = asRecord(config.llm_execution) as GraphifyLlmExecutionPolicy;
+  const llmExecution = asRecord(config.llm_execution) as EngramLlmExecutionPolicy;
   const textJson = asRecord(llmExecution.text_json);
   const visionJson = asRecord(llmExecution.vision_json);
   const llmBatch = asRecord(llmExecution.batch);
-  const outputs = asRecord(config.outputs) as GraphifyOutputPolicy;
-  const ontologyOutput = asRecord(outputs.ontology) as GraphifyProjectOntologyOutputPolicy;
-  const reconciliation = asRecord(ontologyOutput.reconciliation) as GraphifyProjectOntologyReconciliationPolicy;
+  const outputs = asRecord(config.outputs) as EngramOutputPolicy;
+  const ontologyOutput = asRecord(outputs.ontology) as EngramProjectOntologyOutputPolicy;
+  const reconciliation = asRecord(ontologyOutput.reconciliation) as EngramProjectOntologyReconciliationPolicy;
 
   const registries = asStringArray(inputs.registries).map((item) => resolvePath(configDir, item));
   const imageRulesPath = asString(imageCalibration.rules_path);
@@ -764,7 +764,7 @@ function validateAppContextConfig(raw: unknown): string[] {
 }
 
 function normalizeAppContextConfig(
-  raw: GraphifyProjectConfig["app_context"],
+  raw: EngramProjectConfig["app_context"],
 ): AppContextProjectConfig {
   const rec = asRecord(raw);
   const retention = asRecord(rec.retention);
@@ -868,7 +868,7 @@ function normalizeAppContextConfig(
 }
 
 function normalizeStorageConfig(
-  storage: GraphifyProjectConfig["storage"],
+  storage: EngramProjectConfig["storage"],
 ): NormalizedStorageConfig | undefined {
   if (storage === undefined || storage === null) return undefined;
   const rec = asRecord(storage);
@@ -882,7 +882,7 @@ function normalizeStorageConfig(
   }
 
   const mirrors: NormalizedStorageMirrorConfig[] = mirrorsRaw.map((m) => {
-    const mirror = asRecord(m) as unknown as GraphifyStorageMirrorConfig;
+    const mirror = asRecord(m) as unknown as EngramStorageMirrorConfig;
     return {
       backend: String(mirror.backend ?? ""),
       uri: typeof mirror.uri === "string" ? mirror.uri : undefined,
@@ -909,7 +909,7 @@ function normalizeStorageConfig(
  * non-vector backends. The provider API key is never modeled here (env-only).
  */
 function normalizeEmbeddingConfig(
-  embedding: GraphifyStorageMirrorConfig["embedding"],
+  embedding: EngramStorageMirrorConfig["embedding"],
 ): NormalizedStorageMirrorConfig["embedding"] {
   if (embedding === undefined || embedding === null) return undefined;
   const rec = asRecord(embedding);

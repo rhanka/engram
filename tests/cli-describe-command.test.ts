@@ -72,7 +72,7 @@ async function runDescribeCommand(
 ): Promise<{ exitCode: number | null; stderr: string }> {
   const { existsSync, readFileSync: rf } = await import("node:fs");
   const { resolve: res, join: pjoin } = await import("node:path");
-  const { resolveGraphifyPaths } = await import("../src/paths.js");
+  const { resolveEngramPaths } = await import("../src/paths.js");
   const { loadGraphFromData } = await import("../src/graph.js");
   const { makeGraphPortable } = await import("../src/portable-artifacts.js");
   const { cluster, remapCommunitiesToPrevious } = await import("../src/cluster.js");
@@ -86,7 +86,7 @@ async function runDescribeCommand(
   });
 
   const resolvedRoot = res(root);
-  const paths = resolveGraphifyPaths({ root: resolvedRoot });
+  const paths = resolveEngramPaths({ root: resolvedRoot });
 
   if (!existsSync(paths.graph)) {
     process.stderr.write(`error: no graph found at ${paths.graph} - run /graphify first\n`);

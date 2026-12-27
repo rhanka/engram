@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ClaudeCodeCliCapabilities, ClaudeCodeCliEvent, ClaudeCodeCliRunner, ReasoningEffort } from "@sentropic/llm-mesh";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createGraphifyMesh, meshTextJsonClient } from "../src/llm-mesh-bridge.js";
+import { createEngramMesh, meshTextJsonClient } from "../src/llm-mesh-bridge.js";
 import { isExtractUsageError, runExtract } from "../src/scrap/extract.js";
 
 // Offline-only guard: never spawn the real `claude` CLI in tests.
@@ -449,7 +449,7 @@ describe("scrap mesh Claude seat + cross-family & failover guards", () => {
   it("records routed_mismatch: true with both resolved and routed provider/model on failover and counts it in summary", async () => {
     const { d } = twoOut();
     let callNum = 0;
-    const failoverMesh = createGraphifyMesh({
+    const failoverMesh = createEngramMesh({
       routingSubject: { principalRef: "p", ownerScopeRef: "owner:test" },
       createRoutePlanner: () => ({
         plan: async () => ({

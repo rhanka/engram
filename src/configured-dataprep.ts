@@ -7,12 +7,12 @@ import { requireMigratedState } from "./legacy-state-guard.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries, registryRecordsToExtraction } from "./profile-registry.js";
-import { resolveGraphifyPaths, type GraphifyPaths } from "./paths.js";
+import { resolveEngramPaths, type EngramPaths } from "./paths.js";
 import { prepareSemanticDetection } from "./semantic-prepare.js";
 import type {
   DetectionResult,
   Extraction,
-  GraphifyInputScopeMode,
+  EngramInputScopeMode,
   InputScopeInspection,
   InputScopeSource,
   NormalizedOntologyProfile,
@@ -56,7 +56,7 @@ export interface ConfiguredDataprepOptions {
   stateDir?: string;
   followSymlinks?: boolean;
   incremental?: boolean;
-  scope?: GraphifyInputScopeMode;
+  scope?: EngramInputScopeMode;
   scopeSource?: InputScopeSource;
   semanticPrepare?: (
     detection: DetectionResult,
@@ -66,7 +66,7 @@ export interface ConfiguredDataprepOptions {
 
 export interface ConfiguredDataprepResult {
   root: string;
-  paths: GraphifyPaths;
+  paths: EngramPaths;
   projectConfig: NormalizedProjectConfig;
   profile: NormalizedOntologyProfile;
   detection: DetectionResult;
@@ -233,7 +233,7 @@ function writeJson(path: string, value: unknown): void {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, "utf-8");
 }
 
-function writeRegistries(paths: GraphifyPaths, registries: Record<string, RegistryRecord[]>): void {
+function writeRegistries(paths: EngramPaths, registries: Record<string, RegistryRecord[]>): void {
   mkdirSync(paths.profile.registriesDir, { recursive: true });
   for (const [registryId, records] of Object.entries(registries)) {
     writeJson(join(paths.profile.registriesDir, `${registryId}.json`), records);
@@ -263,7 +263,7 @@ function buildProfileState(
   };
 }
 
-export function writeProfileState(paths: GraphifyPaths, state: ProfileState): void {
+export function writeProfileState(paths: EngramPaths, state: ProfileState): void {
   writeJson(paths.profile.state, state);
 }
 
@@ -325,7 +325,7 @@ export async function runConfiguredDataprep(
   const profile = loadOntologyProfile(options.profilePath ?? projectConfig.profile.resolvedPath, {
     projectConfig,
   });
-  const paths = resolveGraphifyPaths({ root: resolvedRoot, stateDir: projectConfig.outputs.state_dir });
+  const paths = resolveEngramPaths({ root: resolvedRoot, stateDir: projectConfig.outputs.state_dir });
   const inputs = buildConfiguredDetectionInputs(projectConfig);
   const scopeMode = options.scope ?? projectConfig.inputs.scope;
   const scopeSource = options.scope

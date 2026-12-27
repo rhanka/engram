@@ -20,7 +20,7 @@ import {
 } from "../src/workspace-manifest.js";
 import { emitWorkspaceManifest } from "../src/workspace-manifest-emitter.js";
 import {
-  scanPortableGraphifyArtifacts,
+  scanPortableEngramArtifacts,
 } from "../src/portable-artifacts.js";
 
 const tempDirs: string[] = [];
@@ -279,7 +279,7 @@ describe("emitWorkspaceManifest — owns the I/O, hashes real bytes", () => {
       graphHash: "abc123",
       generatedAt: "t",
     });
-    const scan = scanPortableGraphifyArtifacts(root);
+    const scan = scanPortableEngramArtifacts(root);
     const manifestIssues = scan.issues.filter((i) =>
       i.path.endsWith(WORKSPACE_MANIFEST_FILENAME),
     );

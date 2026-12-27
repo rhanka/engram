@@ -325,7 +325,7 @@ function walkFiles(root: string, dir: string, out: string[]): void {
   }
 }
 
-export function scanPortableGraphifyArtifacts(graphifyDir: string = ".engram"): PortableCheckResult {
+export function scanPortableEngramArtifacts(graphifyDir: string = ".engram"): PortableCheckResult {
   const root = resolve(graphifyDir);
   requireMigratedStatePath(root);
   requireMigratedWorkingFiles(root);

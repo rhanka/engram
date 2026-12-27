@@ -18,7 +18,7 @@ import { backupIfProtected, persistGraphWithCitations } from "./export.js";
 import { buildStaticStudio, StudioSpaNotBuiltError, removeLegacyGraphViz } from "./studio-export.js";
 import { extractWithDiagnostics, type ExtractionDiagnostic } from "./extract.js";
 import { buildCodeFileNodeIdMap, extractGit, mergeExtractions } from "./extract-git.js";
-import { resolveGraphifyPaths } from "./paths.js";
+import { resolveEngramPaths } from "./paths.js";
 import { markLifecycleAnalyzed } from "./lifecycle.js";
 import { persistCommunityLabels, resolveCommunityLabels } from "./community-labels.js";
 import type { GenerateNodeDescriptionsOptions } from "./node-descriptions.js";
@@ -33,7 +33,7 @@ import {
 import type {
   DetectionResult,
   Extraction,
-  GraphifyInputScopeMode,
+  EngramInputScopeMode,
   GodNodeEntry,
   InputScopeSource,
   SuggestedQuestion,
@@ -51,7 +51,7 @@ export interface BuildProjectOptions {
   studio?: boolean;
   wiki?: boolean;
   directed?: boolean;
-  scope?: GraphifyInputScopeMode;
+  scope?: EngramInputScopeMode;
   scopeSource?: InputScopeSource;
   /**
    * WP11: generate a short `description` for every graph node (entity + code)
@@ -140,7 +140,7 @@ export async function buildProject(
   options?: BuildProjectOptions,
 ): Promise<BuildProjectResult> {
   const rootResolved = resolve(root);
-  const paths = resolveGraphifyPaths({ root: rootResolved, stateDir: options?.outputDir });
+  const paths = resolveEngramPaths({ root: rootResolved, stateDir: options?.outputDir });
   const outputDir = paths.stateDir;
   const detectionPath = paths.scratch.detect;
   const manifestPath = paths.manifest;

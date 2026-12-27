@@ -445,23 +445,23 @@ describe("scrap mesh host", () => {
     expect(rows[0].tokens).toEqual({ input: 1, output: 2 });
   });
 
-  it("delegates mesh creation to llm-mesh-core createGraphifyMeshCore through the lazy loader", async () => {
+  it("delegates mesh creation to llm-mesh-core createEngramMeshCore through the lazy loader", async () => {
     const { createScrapMeshClient } = await import("../src/scrap/mesh-host.js");
-    const { createGraphifyMeshCore } = await import("../src/llm-mesh-core.js");
+    const { createEngramMeshCore } = await import("../src/llm-mesh-core.js");
     const [realMesh, realFacade, realNode] = await Promise.all([
       import("@sentropic/llm-mesh"),
       import("@sentropic/llm-mesh/facade"),
       import("@sentropic/llm-mesh/node"),
     ]);
-    let createGraphifyMeshSpy!: ReturnType<typeof vi.fn>;
+    let createEngramMeshSpy!: ReturnType<typeof vi.fn>;
     let meshTextJsonClientSpy!: ReturnType<typeof vi.fn>;
-    const createMeshCoreSpy = vi.fn((primitives: Parameters<typeof createGraphifyMeshCore>[0]) => {
-      const core = createGraphifyMeshCore(primitives);
-      createGraphifyMeshSpy = vi.fn(core.createGraphifyMesh);
+    const createMeshCoreSpy = vi.fn((primitives: Parameters<typeof createEngramMeshCore>[0]) => {
+      const core = createEngramMeshCore(primitives);
+      createEngramMeshSpy = vi.fn(core.createEngramMesh);
       meshTextJsonClientSpy = vi.fn(core.meshTextJsonClient);
       return {
         ...core,
-        createGraphifyMesh: createGraphifyMeshSpy,
+        createEngramMesh: createEngramMeshSpy,
         meshTextJsonClient: meshTextJsonClientSpy,
       };
     });
@@ -486,7 +486,7 @@ describe("scrap mesh host", () => {
       },
     );
 
-    // Kills a mutant where mesh-host bypasses createGraphifyMeshCore or fails to forward the four runtime primitives from the lazy mesh module.
+    // Kills a mutant where mesh-host bypasses createEngramMeshCore or fails to forward the four runtime primitives from the lazy mesh module.
     expect(createMeshCoreSpy).toHaveBeenCalledTimes(1);
     expect(createMeshCoreSpy.mock.calls[0]?.[0]).toEqual({
       createDefaultProviderAdapters: realMesh.createDefaultProviderAdapters,
@@ -494,9 +494,9 @@ describe("scrap mesh host", () => {
       normalizeProviderError: realMesh.normalizeProviderError,
       StaticProviderRegistry: realMesh.StaticProviderRegistry,
     });
-    // Kills a mutant where mesh-host bypasses core.createGraphifyMesh with its own routing loop.
-    expect(createGraphifyMeshSpy).toHaveBeenCalledTimes(1);
-    const createOpts = createGraphifyMeshSpy.mock.calls[0]?.[0];
+    // Kills a mutant where mesh-host bypasses core.createEngramMesh with its own routing loop.
+    expect(createEngramMeshSpy).toHaveBeenCalledTimes(1);
+    const createOpts = createEngramMeshSpy.mock.calls[0]?.[0];
     // Kills a mutant that drops routingSubject or configures a non-fail-closed authResolver on the core call.
     expect(createOpts?.routingSubject).toEqual({ principalRef: "engram-scrap-cli", ownerScopeRef: "owner:test" });
     expect(createOpts?.authResolver).toBeUndefined();
@@ -514,19 +514,19 @@ describe("scrap mesh host", () => {
 
   it("propagates core failure attempts to extract metrics through the shared llm-mesh-errors module without globalThis", async () => {
     const { createScrapMeshClient } = await import("../src/scrap/mesh-host.js");
-    const { createGraphifyMeshCore } = await import("../src/llm-mesh-core.js");
+    const { createEngramMeshCore } = await import("../src/llm-mesh-core.js");
     const [realMesh, realFacade, realNode] = await Promise.all([
       import("@sentropic/llm-mesh"),
       import("@sentropic/llm-mesh/facade"),
       import("@sentropic/llm-mesh/node"),
     ]);
-    let createGraphifyMeshSpy!: ReturnType<typeof vi.fn>;
-    const createMeshCoreSpy = vi.fn((primitives: Parameters<typeof createGraphifyMeshCore>[0]) => {
-      const core = createGraphifyMeshCore(primitives);
-      createGraphifyMeshSpy = vi.fn(core.createGraphifyMesh);
+    let createEngramMeshSpy!: ReturnType<typeof vi.fn>;
+    const createMeshCoreSpy = vi.fn((primitives: Parameters<typeof createEngramMeshCore>[0]) => {
+      const core = createEngramMeshCore(primitives);
+      createEngramMeshSpy = vi.fn(core.createEngramMesh);
       return {
         ...core,
-        createGraphifyMesh: createGraphifyMeshSpy,
+        createEngramMesh: createEngramMeshSpy,
       };
     });
     const frozenErr = Object.freeze(new Error("frozen second-candidate failure"));
@@ -609,7 +609,7 @@ describe("scrap mesh host", () => {
     const summary = all.find((r) => r.type === "summary");
     // Kills a mutant where mesh-host does not execute failures through the shared core factory.
     expect(createMeshCoreSpy).toHaveBeenCalledTimes(1);
-    expect(createGraphifyMeshSpy).toHaveBeenCalledTimes(1);
+    expect(createEngramMeshSpy).toHaveBeenCalledTimes(1);
     // Kills a mutant where failure attempts on a frozen error do not reach extract's summary metrics.
     expect(summary?.calls_total).toBe(2);
     expect(summary?.calls_by_model).toEqual({
@@ -622,9 +622,9 @@ describe("scrap mesh host", () => {
   });
 
   it("shares mesh attempt records across llm-mesh-bridge and scrap/extract even for frozen errors without static imports", async () => {
-    const { createGraphifyMesh, meshTextJsonClient } = await import("../src/llm-mesh-bridge.js");
+    const { createEngramMesh, meshTextJsonClient } = await import("../src/llm-mesh-bridge.js");
     const frozenErr = Object.freeze(new Error("frozen upstream failure"));
-    const mesh = createGraphifyMesh({
+    const mesh = createEngramMesh({
       routingSubject: { principalRef: "p", ownerScopeRef: "owner:test" },
       createRoutePlanner: () => ({
         plan: async () => ({
@@ -1264,7 +1264,7 @@ describe("scrap mesh host", () => {
     const builtBridge = await import(pathToFileURL(builtMeshEntry).href) as typeof import("../src/llm-mesh.js");
     const { getMeshErrorAttempts } = await import("../src/llm-mesh-errors.js");
     const terminalErr = new Error("cross-bundle terminal failure");
-    const crossMesh = builtBridge.createGraphifyMesh({
+    const crossMesh = builtBridge.createEngramMesh({
       routingSubject: { principalRef: "p", ownerScopeRef: "owner:cross" },
       createRoutePlanner: () => ({
         plan: async () => ({

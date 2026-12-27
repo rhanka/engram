@@ -10,7 +10,7 @@ import {
   ALL_KNOWN_STATE_DIRS,
   DEFAULT_ENGRAM_STATE_DIR,
   defaultManifestPath,
-  resolveGraphifyPaths,
+  resolveEngramPaths,
 } from "./paths.js";
 import { isMigrationDirectory, stateNames } from "./legacy-state-names.js";
 import { requireMigratedIgnore, requireMigratedStateEntry, requireMigratedStatePath } from "./legacy-state-guard.js";
@@ -759,7 +759,7 @@ function resolveCandidateFiles(
   }
   // Ensure .engram/memory under the requested root remains a possible input even when
   // the candidate inventory was built against a broader Git root.
-  const memoryDir = resolveGraphifyPaths({ root: rootResolved }).memoryDir;
+  const memoryDir = resolveEngramPaths({ root: rootResolved }).memoryDir;
   if (existsSync(memoryDir)) {
     for (const file of walkDir(memoryDir, rootResolved, [], followSymlinks, true)) {
       if (seen.has(file)) continue;
@@ -774,7 +774,7 @@ export function detect(root: string, options?: DetectOptions): DetectionResult {
   const followSymlinks = options?.followSymlinks ?? false;
   const rootResolved = resolve(root);
   requireMigratedStateEntry(rootResolved, "memory");
-  const paths = resolveGraphifyPaths({ root: rootResolved });
+  const paths = resolveEngramPaths({ root: rootResolved });
   const ignorePatterns = loadGraphifyignore(rootResolved);
   // CLI --exclude patterns are anchored at the scan root and appended last
   // so they win over any .engramignore / .gitignore rules. Empty or whitespace-only

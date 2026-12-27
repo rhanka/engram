@@ -1139,7 +1139,7 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
       model: "gpt-4o-mini",
       async generateJson() {
         meshProbeCalls++;
-        throw new Error("input.validateResponse requires the GraphifyMesh to implement generateValidated");
+        throw new Error("input.validateResponse requires the EngramMesh to implement generateValidated");
       },
     };
     const rMeshProbe = await batchSubpath.extractDocumentBatch({

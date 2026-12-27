@@ -45,14 +45,14 @@ import {
 } from "./llm-mesh-errors.js";
 
 /** Runtime primitives of `@sentropic/llm-mesh` injected by the caller. */
-export interface GraphifyMeshRuntimePrimitives {
+export interface EngramMeshRuntimePrimitives {
   readonly createDefaultProviderAdapters: typeof CreateDefaultProviderAdaptersFn;
   readonly createLlmMesh: typeof CreateLlmMeshFn;
   readonly normalizeProviderError: typeof NormalizeProviderErrorFn;
   readonly StaticProviderRegistry: typeof StaticProviderRegistryCtor;
 }
 
-export interface CreateGraphifyMeshOptions {
+export interface CreateEngramMeshOptions {
   /** The non-secret authorization identity this mesh instance is bound to. */
   routingSubject: VerifiedRoutingSubject;
   /**
@@ -77,7 +77,7 @@ export interface CreateGraphifyMeshOptions {
 }
 
 /** Consumer-owned validation that runs inside the route-attempt lifecycle. */
-export type GraphifyMeshResponseValidator = (
+export type EngramMeshResponseValidator = (
   response: GenerateResponse,
 ) => void | Promise<void>;
 
@@ -87,17 +87,17 @@ export type GraphifyMeshResponseValidator = (
  * accepts its response. Engram owns the attempt lifecycle; the consumer owns
  * the response schema and signals invalid content by throwing or rejecting.
  */
-export interface GraphifyMesh extends LlmMesh {
+export interface EngramMesh extends LlmMesh {
   generateValidated(
     request: GenerateRequest,
-    validateResponse: GraphifyMeshResponseValidator,
+    validateResponse: EngramMeshResponseValidator,
   ): Promise<GenerateResponse>;
 }
 
 /**
  * Default auth resolver that throws a clear error. The Engram host
  * MUST inject its own resolver (env-var lookup, secret manager,
- * Codex transport, etc.) when calling `createGraphifyMesh`. We do
+ * Codex transport, etc.) when calling `createEngramMesh`. We do
  * not invent a "null" auth because llm-mesh requires AuthResolution
  * shape with material + descriptor — silently faking it would mask
  * misconfiguration.
@@ -105,7 +105,7 @@ export interface GraphifyMesh extends LlmMesh {
 const requireAuthResolver: AuthResolver = (request) => {
   throw new Error(
     `Engram mesh: no authResolver configured for provider '${request.providerId}'. ` +
-    `Pass createGraphifyMesh({ authResolver }) before calling generate().`,
+    `Pass createEngramMesh({ authResolver }) before calling generate().`,
   );
 };
 
@@ -314,7 +314,7 @@ function requestProviderId(
   return "local";
 }
 
-const routedRunner = new WeakMap<LlmMesh, (req: GenerateRequest, v: GraphifyMeshResponseValidator | undefined, onAttempt: (c: MeshAttemptCall) => void) => Promise<GenerateResponse>>();
+const routedRunner = new WeakMap<LlmMesh, (req: GenerateRequest, v: EngramMeshResponseValidator | undefined, onAttempt: (c: MeshAttemptCall) => void) => Promise<GenerateResponse>>();
 
 function isNormalizedProviderError(error: unknown): error is NormalizedProviderError {
   const record = asRecord(error);
@@ -397,8 +397,8 @@ export interface MeshTextJsonClientOptions {
   effort?: ReasoningEffort;
 }
 
-function hasValidatedGenerate(mesh: LlmMesh): mesh is GraphifyMesh {
-  return typeof (mesh as Partial<GraphifyMesh>).generateValidated === "function";
+function hasValidatedGenerate(mesh: LlmMesh): mesh is EngramMesh {
+  return typeof (mesh as Partial<EngramMesh>).generateValidated === "function";
 }
 
 /** System message the mesh JSON client sends; shared with the browser transport. */
@@ -430,7 +430,7 @@ export function scrapExtractBrowserMessage(schema: string, prompt: string): stri
  * code path.
  *
  * Calls without `input.validateResponse` can wrap any `LlmMesh`. Calls with a
- * validator require the `GraphifyMesh` returned by `createGraphifyMesh()`,
+ * validator require the `EngramMesh` returned by `createEngramMesh()`,
  * because only its `generateValidated()` capability runs validation before the
  * route attempt is completed. A plain mesh is rejected before `mesh.generate`
  * is called rather than validating an already-credited response.
@@ -477,8 +477,8 @@ function meshTextJsonClient(
       if (input.validateResponse) {
         if (!hasValidatedGenerate(mesh)) {
           throw new Error(
-            "meshTextJsonClient: input.validateResponse requires the GraphifyMesh returned by " +
-            "createGraphifyMesh(), because its generateValidated() capability validates before " +
+            "meshTextJsonClient: input.validateResponse requires the EngramMesh returned by " +
+            "createEngramMesh(), because its generateValidated() capability validates before " +
             "route completion.",
           );
         }
@@ -487,7 +487,7 @@ function meshTextJsonClient(
       const validate = input.validateResponse ? (generated: GenerateResponse) => input.validateResponse!(generated.text ?? "") : undefined;
       try {
         response = run ? await run(request, validate, (c) => attempts.push(c))
-          : validate ? await (mesh as GraphifyMesh).generateValidated(request, validate)
+          : validate ? await (mesh as EngramMesh).generateValidated(request, validate)
           : await mesh.generate(request);
       } catch (err) {
         if (run && err && typeof err === "object") {
@@ -530,7 +530,7 @@ function meshTextJsonClient(
   };
 }
 
-export interface GraphifyMeshCore {
+export interface EngramMeshCore {
   /**
    * Map a normalized provider failure into the route planner's health taxonomy.
    */
@@ -548,7 +548,7 @@ export interface GraphifyMeshCore {
    * `ownerScopeRef`. The host likewise supplies its auth resolver; Engram never
    * opens or locates the host's vault.
    */
-  createGraphifyMesh: (options: CreateGraphifyMeshOptions) => GraphifyMesh;
+  createEngramMesh: (options: CreateEngramMeshOptions) => EngramMesh;
   /**
    * Wraps an LlmMesh as a TextJsonGenerationClient so existing wiki
    * description generation code can call it without depending on
@@ -565,9 +565,9 @@ export interface GraphifyMeshCore {
  * runtime primitives. Both `src/llm-mesh-bridge.ts` (static public entry) and
  * `src/scrap/mesh-host.ts` (lazy CLI host) call this single factory.
  */
-export function createGraphifyMeshCore(
-  primitives: GraphifyMeshRuntimePrimitives,
-): GraphifyMeshCore {
+export function createEngramMeshCore(
+  primitives: EngramMeshRuntimePrimitives,
+): EngramMeshCore {
   const {
     createDefaultProviderAdapters,
     createLlmMesh,
@@ -575,7 +575,7 @@ export function createGraphifyMeshCore(
     StaticProviderRegistry,
   } = primitives;
 
-  function createGraphifyMesh(options: CreateGraphifyMeshOptions): GraphifyMesh {
+  function createEngramMesh(options: CreateEngramMeshOptions): EngramMesh {
     const defaultAdapters = createDefaultProviderAdapters();
     const overrides = options.adapters ?? {};
     // Replace any default adapter by its override match on providerId.
@@ -600,7 +600,7 @@ export function createGraphifyMeshCore(
 
     const generateRouted = async (
       request: GenerateRequest,
-      validateResponse?: GraphifyMeshResponseValidator,
+      validateResponse?: EngramMeshResponseValidator,
       onAttempt?: (call: MeshAttemptCall) => void,
     ): Promise<GenerateResponse> => {
       if (request.signal?.aborted) throw abortReason(request.signal);
@@ -694,7 +694,7 @@ export function createGraphifyMeshCore(
       throw new Error("Engram mesh: route planner returned no candidates");
     };
 
-    const mesh: GraphifyMesh = {
+    const mesh: EngramMesh = {
       listProviders: runtime.listProviders,
       listModels: runtime.listModels,
       generate: (request: GenerateRequest) => generateRouted(request),
@@ -711,7 +711,7 @@ export function createGraphifyMeshCore(
 
   return {
     classifyRouteFailure,
-    createGraphifyMesh,
+    createEngramMesh,
     meshTextJsonClient,
   };
 }

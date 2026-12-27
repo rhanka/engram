@@ -451,7 +451,7 @@ describe("assistant-mode generation behavior", () => {
     // via meshTextJsonClient(), injects it as clients.mesh, and the
     // generator produces a validated sidecar identical in shape to the
     // direct/assistant paths.
-    const { createGraphifyMesh, meshTextJsonClient } = await import("../src/llm-mesh-bridge.js");
+    const { createEngramMesh, meshTextJsonClient } = await import("../src/llm-mesh-bridge.js");
     const { AnthropicAdapter } = await import("@sentropic/llm-mesh");
 
     // Stub client implementing the ProviderAdapterClient contract; injected
@@ -480,7 +480,7 @@ describe("assistant-mode generation behavior", () => {
     };
     const stubAdapter = new AnthropicAdapter({ client: stubClient as never });
 
-    const mesh = createGraphifyMesh({
+    const mesh = createEngramMesh({
       routingSubject: {
         principalRef: "principal:test",
         ownerScopeRef: "owner:test",

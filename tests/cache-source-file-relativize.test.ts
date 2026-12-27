@@ -17,7 +17,7 @@ import {
   saveCached,
   saveSemanticCache,
 } from "../src/cache.js";
-import { resolveGraphifyPaths } from "../src/paths.js";
+import { resolveEngramPaths } from "../src/paths.js";
 
 /** Recursively collect all .json files under dir, skipping stat-index. */
 function collectJsonFiles(dir: string): string[] {
@@ -60,7 +60,7 @@ describe("cache source_file relativization", () => {
     };
     saveCached(srcFile, payload, tmpDir);
 
-    const { cacheDir } = resolveGraphifyPaths({ root: tmpDir });
+    const { cacheDir } = resolveEngramPaths({ root: tmpDir });
     const files = collectJsonFiles(cacheDir);
     expect(files).toHaveLength(1);
     const written = JSON.parse(readFileSync(files[0]!, "utf-8")) as Record<string, unknown>;
@@ -120,7 +120,7 @@ describe("cache source_file relativization", () => {
     saveCached(srcFile, payloadRelative, tmpDir);
 
     // On disk: still "src/foo.ts" (already relative)
-    const { cacheDir } = resolveGraphifyPaths({ root: tmpDir });
+    const { cacheDir } = resolveEngramPaths({ root: tmpDir });
     const files = collectJsonFiles(cacheDir);
     expect(files).toHaveLength(1);
     const written = JSON.parse(readFileSync(files[0]!, "utf-8")) as Record<string, unknown>;
@@ -146,7 +146,7 @@ describe("cache source_file relativization", () => {
     };
     saveCached(srcFile, payloadOutside, tmpDir);
 
-    const { cacheDir } = resolveGraphifyPaths({ root: tmpDir });
+    const { cacheDir } = resolveEngramPaths({ root: tmpDir });
     const files = collectJsonFiles(cacheDir);
     expect(files).toHaveLength(1);
     const written = JSON.parse(readFileSync(files[0]!, "utf-8")) as Record<string, unknown>;
@@ -173,7 +173,7 @@ describe("cache source_file relativization", () => {
     const digest = h.digest("hex");
 
     // Write the legacy file directly with absolute source_file (no relativization)
-    const { cacheDir } = resolveGraphifyPaths({ root: tmpDir });
+    const { cacheDir } = resolveEngramPaths({ root: tmpDir });
     const kindDir = join(cacheDir, "ast");
     mkdirSync(kindDir, { recursive: true });
     writeFileSync(join(kindDir, `${digest}.json`), JSON.stringify(payload));
@@ -201,7 +201,7 @@ describe("cache source_file relativization", () => {
     saveSemanticCache(nodes, edges, hyperedges, tmpDir);
 
     // Check what's on disk: must be relative
-    const { cacheDir } = resolveGraphifyPaths({ root: tmpDir });
+    const { cacheDir } = resolveEngramPaths({ root: tmpDir });
     const files = collectJsonFiles(cacheDir);
     expect(files).toHaveLength(1);
     const written = JSON.parse(readFileSync(files[0]!, "utf-8")) as Record<string, unknown>;
@@ -236,7 +236,7 @@ describe("cache source_file relativization", () => {
     expect(saved).toBe(1);
 
     // Cache file on disk must have relative paths
-    const { cacheDir } = resolveGraphifyPaths({ root: tmpDir });
+    const { cacheDir } = resolveEngramPaths({ root: tmpDir });
     const files = collectJsonFiles(cacheDir);
     expect(files).toHaveLength(1);
     const written = JSON.parse(readFileSync(files[0]!, "utf-8")) as Record<string, unknown>;

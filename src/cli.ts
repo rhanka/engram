@@ -23,7 +23,7 @@ import type Graph from "graphology";
 import type {
   DetectionResult,
   Extraction,
-  GraphifyInputScopeMode,
+  EngramInputScopeMode,
   InputScopeSource,
   NormalizedLlmExecutionPolicy,
   NormalizedOntologyProfile,
@@ -59,9 +59,9 @@ import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
 import { normalizeLanguageSelection } from "./description-language.js";
-import { DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveGraphifyPaths, legacyWorkingFilePath, resolveWorkingFileInput } from "./paths.js";
+import { DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveEngramPaths, legacyWorkingFilePath, resolveWorkingFileInput } from "./paths.js";
 import { normalizeSearchText, scoreSearchText } from "./search.js";
-import { makeGraphPortable, projectRootLabel, scanPortableGraphifyArtifacts } from "./portable-artifacts.js";
+import { makeGraphPortable, projectRootLabel, scanPortableEngramArtifacts } from "./portable-artifacts.js";
 import { loadOntologyPatchContext } from "./ontology-patch-context.js";
 import {
   directLlmSpanProposer,
@@ -272,7 +272,7 @@ export function parseTopKFlag(raw: unknown): number | undefined {
 }
 
 function resolveDetectionStateInputPath(stateDir: string): string {
-  const scratch = resolveGraphifyPaths({ stateDir }).scratch.detect;
+  const scratch = resolveEngramPaths({ stateDir }).scratch.detect;
   const converted = join(stateDir, "detect.json");
   return resolveWorkingFileInput(existsSync(scratch) || !existsSync(converted) ? scratch : converted);
 }
@@ -292,7 +292,7 @@ export function resolveCitationPolicyForRoot(
   },
 ): ResolvedCitationPolicy {
   requireMigratedState(root);
-  const detectPath = resolveDetectionStateInputPath(resolveGraphifyPaths({ root }).stateDir);
+  const detectPath = resolveDetectionStateInputPath(resolveEngramPaths({ root }).stateDir);
   let detect: { files?: Record<string, unknown>; total_words?: unknown } | null = null;
   try {
     if (existsSync(detectPath)) {
@@ -480,8 +480,8 @@ function scopeOptionDescription(): string {
 
 function resolveCliScopeSelection(
   opts: { scope?: string; all?: boolean },
-  fallback: GraphifyInputScopeMode = "auto",
-): { mode: GraphifyInputScopeMode; source: InputScopeSource } {
+  fallback: EngramInputScopeMode = "auto",
+): { mode: EngramInputScopeMode; source: InputScopeSource } {
   return resolveCliInputScopeSelection(opts, fallback);
 }
 
@@ -2523,7 +2523,7 @@ async function runAdvisoryHook(action: () => void | Promise<void>): Promise<void
 
 async function checkGitRebuildState(): Promise<void> {
   const { requireMigratedDetectionState } = await import("./detect.js");
-  const paths = resolveGraphifyPaths();
+  const paths = resolveEngramPaths();
   requireMigratedStatePath(paths.graph);
   requireMigratedStatePath(paths.manifest);
   resolveWorkingFileInput(paths.scratch.extract);
@@ -3793,7 +3793,7 @@ export async function main(): Promise<void> {
         }
 
         const outputRoot = resolve(opts.out ?? root);
-        const paths = resolveGraphifyPaths({ root: outputRoot });
+        const paths = resolveEngramPaths({ root: outputRoot });
         requireMigratedStatePath(paths.graph);
         requireMigratedStatePath(paths.manifest);
 
@@ -4281,7 +4281,7 @@ export async function main(): Promise<void> {
         console.error(`error: path not found: ${graphDir}`);
         process.exit(1);
       }
-      const result = scanPortableGraphifyArtifacts(graphDir);
+      const result = scanPortableEngramArtifacts(graphDir);
       if (opts.json) {
         console.log(JSON.stringify(result, null, 2));
       }
@@ -4310,7 +4310,7 @@ export async function main(): Promise<void> {
     .description("Rerun clustering/report/HTML on an existing workspace graph")
     .action(async (clusterPath = ".") => {
       const root = resolve(clusterPath);
-      const paths = resolveGraphifyPaths({ root });
+      const paths = resolveEngramPaths({ root });
       requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
@@ -4414,7 +4414,7 @@ export async function main(): Promise<void> {
     .option("--citation-cap <n|all>", "Accepted for CLI symmetry; has no effect on `label` (use `describe`/`update` to ground descriptions)")
     .action(async (labelPath = ".", opts) => {
       const root = resolve(labelPath);
-      const paths = resolveGraphifyPaths({ root });
+      const paths = resolveEngramPaths({ root });
       requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
@@ -4551,7 +4551,7 @@ export async function main(): Promise<void> {
     .option("--citation-cap <n|all>", "Per-node citation snippets injected into the description prompt (default: corpus-resolved; 3 code / 10 mixed / all long-doc)")
     .action(async (describePath = ".", opts) => {
       const root = resolve(describePath);
-      const paths = resolveGraphifyPaths({ root });
+      const paths = resolveEngramPaths({ root });
       requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
@@ -4672,7 +4672,7 @@ export async function main(): Promise<void> {
     .option("--citations-top-k <n>", "Inline Level-1 citations kept per node (default: corpus-resolved; 3 code / 8 others)")
     .action(async (backfillPath = ".", opts) => {
       const root = resolve(backfillPath);
-      const paths = resolveGraphifyPaths({ root });
+      const paths = resolveEngramPaths({ root });
       requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
@@ -4742,7 +4742,7 @@ export async function main(): Promise<void> {
       let runtime: LinkRuntimeContext;
       const statePath = opts.profileState
         ? resolve(requestedRoot, opts.profileState)
-        : resolveGraphifyPaths({ root: requestedRoot }).profile.state;
+        : resolveEngramPaths({ root: requestedRoot }).profile.state;
       requireMigratedStatePath(statePath);
       if (statePath && existsSync(statePath)) {
         runtime = loadLinkRuntimeContext(statePath);
@@ -4847,7 +4847,7 @@ export async function main(): Promise<void> {
     .option("--dry-run", "Report grounding coverage without writing graph.json or citations.json")
     .action(async (citePath = ".", opts) => {
       const root = resolve(citePath);
-      const paths = resolveGraphifyPaths({ root });
+      const paths = resolveEngramPaths({ root });
       requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
@@ -5536,7 +5536,7 @@ export async function main(): Promise<void> {
     .command("build")
     .description("Build .engram/flows.json from graph.json")
     .option("--graph <path>", "Path to graph.json")
-    .option("--out <path>", "Path to write flows.json", resolveGraphifyPaths().flows)
+    .option("--out <path>", "Path to write flows.json", resolveEngramPaths().flows)
     .option("--max-depth <n>", "Maximum CALLS depth", "15")
     .option("--include-tests", "Include tests as possible entry points")
     .option("--json", "Print the generated artifact as JSON")
@@ -5567,7 +5567,7 @@ export async function main(): Promise<void> {
   flows
     .command("list")
     .description("List execution flows from .engram/flows.json")
-    .option("--flows <path>", "Path to flows.json", resolveGraphifyPaths().flows)
+    .option("--flows <path>", "Path to flows.json", resolveEngramPaths().flows)
     .option("--sort <key>", "criticality|depth|node-count|file-count|name", "criticality")
     .option("--limit <n>", "Maximum flows to show", "50")
     .option("--json", "Print JSON")
@@ -5592,7 +5592,7 @@ export async function main(): Promise<void> {
     .command("get")
     .description("Show execution flow details")
     .argument("<flow-id>")
-    .option("--flows <path>", "Path to flows.json", resolveGraphifyPaths().flows)
+    .option("--flows <path>", "Path to flows.json", resolveEngramPaths().flows)
     .option("--graph <path>", "Path to graph.json")
     .option("--json", "Print JSON")
     .action(async (flowId, opts) => {
@@ -5619,7 +5619,7 @@ export async function main(): Promise<void> {
   program
     .command("affected-flows [files...]")
     .description("Find execution flows affected by changed files")
-    .option("--flows <path>", "Path to flows.json", resolveGraphifyPaths().flows)
+    .option("--flows <path>", "Path to flows.json", resolveEngramPaths().flows)
     .option("--graph <path>", "Path to graph.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
@@ -5933,7 +5933,7 @@ export async function main(): Promise<void> {
         const { default: Graph } = await import("graphology");
         G = new Graph({ type: "undirected", multi: true });
       }
-      const paths = resolveGraphifyPaths();
+      const paths = resolveEngramPaths();
       const { readLifecycleMetadata } = await import("./lifecycle.js");
       const { buildCommitRecommendation, commitRecommendationToText } = await import("./recommend.js");
       const recommendation = buildCommitRecommendation(G, resolvedChangedFiles, {
@@ -6237,7 +6237,7 @@ export async function main(): Promise<void> {
       const currentDetectPath = resolveDetectionStateInputPath(stateDir);
       const detectPath = existsSync(currentDetectPath)
         ? currentDetectPath
-        : resolveWorkingFileInput(join(root, basename(resolveGraphifyPaths({ stateDir }).scratch.detect)));
+        : resolveWorkingFileInput(join(root, basename(resolveEngramPaths({ stateDir }).scratch.detect)));
       if (existsSync(detectPath)) {
         try {
           const data = JSON.parse(readFileSync(detectPath, "utf-8"));

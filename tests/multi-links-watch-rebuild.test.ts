@@ -7,7 +7,7 @@ import { RelationEdgeInvariantError } from "../src/graph.js";
 import * as exports from "../src/export.js";
 import * as citations from "../src/citations.js";
 import * as files from "../src/storage/file.js";
-import { projectGraphForPortableInspection, scanPortableGraphifyArtifacts } from "../src/portable-artifacts.js";
+import { projectGraphForPortableInspection, scanPortableEngramArtifacts } from "../src/portable-artifacts.js";
 import { edge, node, tempDir } from "./helpers/multi-links.js";
 
 it.each(["legacy", "captured"])("watcher rejects parseable overflow in %s evidence before persistence", async kind => {
@@ -73,6 +73,6 @@ it("portable inspection projects captured paths while persistence retains verbat
   expect(JSON.stringify(raw)).toBe(before);
   const path = join(state, "graph.json");
   writeFileSync(path, before);
-  expect(scanPortableGraphifyArtifacts(state).ok).toBe(true);
+  expect(scanPortableEngramArtifacts(state).ok).toBe(true);
   expect(readFileSync(path, "utf8")).toBe(before);
 });

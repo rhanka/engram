@@ -14,10 +14,10 @@ import {
 } from "@sentropic/llm-mesh";
 
 import {
-  createGraphifyMeshCore,
-  type CreateGraphifyMeshOptions,
-  type GraphifyMesh,
-  type GraphifyMeshResponseValidator,
+  createEngramMeshCore,
+  type CreateEngramMeshOptions,
+  type EngramMesh,
+  type EngramMeshResponseValidator,
   type MeshTextJsonClientOptions,
 } from "./llm-mesh-core.js";
 import {
@@ -29,9 +29,9 @@ import {
 
 const {
   classifyRouteFailure,
-  createGraphifyMesh,
+  createEngramMesh,
   meshTextJsonClient,
-} = createGraphifyMeshCore({
+} = createEngramMeshCore({
   createDefaultProviderAdapters,
   createLlmMesh,
   normalizeProviderError,
@@ -40,16 +40,16 @@ const {
 
 export {
   classifyRouteFailure,
-  createGraphifyMesh,
+  createEngramMesh,
   getMeshErrorAttempts,
   isRoutePlanError,
   isSeatAcquisitionError,
   meshTextJsonClient,
 };
 export type {
-  CreateGraphifyMeshOptions,
-  GraphifyMesh,
-  GraphifyMeshResponseValidator,
+  CreateEngramMeshOptions,
+  EngramMesh,
+  EngramMeshResponseValidator,
   MeshAttemptCall,
   MeshTextJsonClientOptions,
 };

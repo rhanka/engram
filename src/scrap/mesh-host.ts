@@ -5,10 +5,10 @@ import type {
 } from "@sentropic/llm-mesh";
 import type { KeyringAdapter, LlmMeshFacade } from "@sentropic/llm-mesh/facade";
 import {
-  createGraphifyMeshCore,
-  type GraphifyMesh,
-  type GraphifyMeshCore,
-  type GraphifyMeshRuntimePrimitives,
+  createEngramMeshCore,
+  type EngramMesh,
+  type EngramMeshCore,
+  type EngramMeshRuntimePrimitives,
 } from "../llm-mesh-core.js";
 import type { ExtractClient } from "./extract.js";
 
@@ -28,8 +28,8 @@ export interface ScrapMeshDeps {
   normalizeModelId?: (alias: string) => string;
   loadMeshRuntime?: () => Promise<ScrapMeshRuntimeModules>;
   createMeshCore?: (
-    primitives: GraphifyMeshRuntimePrimitives,
-  ) => Pick<GraphifyMeshCore, "createGraphifyMesh" | "meshTextJsonClient">;
+    primitives: EngramMeshRuntimePrimitives,
+  ) => Pick<EngramMeshCore, "createEngramMesh" | "meshTextJsonClient">;
 }
 export interface ScrapMeshClient {
   client: ExtractClient;
@@ -359,13 +359,13 @@ export async function createScrapMeshClient(rawAlias: string, deps: ScrapMeshDep
   };
   const adapters: Partial<Record<ProviderId, ProviderAdapter>> = {};
   for (const adapter of mesh.createDefaultProviderAdapters(clients)) adapters[adapter.provider.providerId] = adapter;
-  const core = (deps.createMeshCore ?? createGraphifyMeshCore)({
+  const core = (deps.createMeshCore ?? createEngramMeshCore)({
     createDefaultProviderAdapters: mesh.createDefaultProviderAdapters,
     createLlmMesh: mesh.createLlmMesh,
     normalizeProviderError: mesh.normalizeProviderError,
     StaticProviderRegistry: mesh.StaticProviderRegistry,
   });
-  const routedMesh: GraphifyMesh = core.createGraphifyMesh({
+  const routedMesh: EngramMesh = core.createEngramMesh({
     routingSubject: { principalRef, ownerScopeRef: ownerScope },
     createRoutePlanner: (runtime) => {
       const planner = facade.createRoutePlanner(runtime);
