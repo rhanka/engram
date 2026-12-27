@@ -2745,18 +2745,24 @@ export async function main(): Promise<void> {
 
   program
     .command("migrate-state")
-    .description("Migrate legacy .engram state into .engram")
+    .description("Plan or apply an Engram state and integration migration")
     .option("--root <path>", "Workspace root", ".")
     .option("--dry-run", "Print the migration plan without writing files")
-    .option("--force", "Overwrite existing files under .engram")
+    .option("--apply", "Apply the verified migration and retain a dated backup")
+    .option("--user", "Include Engram state and integrations in the user home directory")
     .option("--json", "Print JSON output")
     .action(async (opts) => {
-      const { migrateEngramOut, migrationResultToText } = await import("./migrate-state.js");
-      const result = migrateEngramOut({ root: opts.root, dryRun: opts.dryRun, force: opts.force });
+      const { migrateLegacyState, legacyMigrationToText } = await import("./migrate-state.js");
+      if (opts.apply && opts.dryRun) throw new Error("Choose either --apply or --dry-run.");
+      const result = migrateLegacyState({
+        root: opts.root,
+        apply: opts.apply,
+        userDirectory: opts.user ? homedir() : undefined,
+      });
       if (opts.json) {
         console.log(JSON.stringify(result, null, 2));
       } else {
-        console.log(migrationResultToText(result));
+        console.log(legacyMigrationToText(result));
       }
     });
 
