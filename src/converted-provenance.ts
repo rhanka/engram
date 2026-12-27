@@ -31,6 +31,7 @@ import {
   readSync,
   writeFileSync,
 } from "node:fs";
+import { legacyProvenanceKeys } from "./legacy-state-names.js";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** Schema stamp of the emitted `sources/provenance.json`. */
@@ -70,7 +71,7 @@ const FRONTMATTER_CONVERSION_KEY = "engram_conversion";
  * reading the bare key here cannot collide with an unrelated document's
  * metadata the way a bare `source_file` would.
  */
-const LEGACY_FRONTMATTER_URL_KEYS = ["engram_source_url", "source_url"];
+const FRONTMATTER_URL_KEY = "engram_source_url";
 
 /**
  * How many leading bytes of a converted markdown are scanned for frontmatter.
@@ -146,28 +147,25 @@ export function parseConvertedFrontmatter(head: string): {
   if ((lines[0] ?? "").trim() !== "---") return {};
   const out: { source_file?: string; conversion?: string; source_url?: string } = {};
   let canonicalUrl: string | undefined;
-  let legacySource: string | undefined;
-  let legacyConversion: string | undefined;
   for (let i = 1; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
     if (line.trim() === "---") break;
     const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/.exec(line);
     if (!match) continue;
     const key = match[1] ?? "";
+    if (legacyProvenanceKeys.has(key)) {
+      throw new Error(`Legacy converted provenance field ${key}. Run engram migrate-state to convert the project.`);
+    }
     const value = decodeScalar(match[2] ?? "");
     if (!value) continue;
     if (key === FRONTMATTER_SOURCE_KEY) out.source_file = value;
     else if (key === FRONTMATTER_CONVERSION_KEY) out.conversion = value;
-    else if (key === "engram_source_file") legacySource = value;
-    else if (key === "engram_conversion") legacyConversion = value;
-    else if (key === "engram_source_url" && isUrl(value)) canonicalUrl ??= value;
-    else if (LEGACY_FRONTMATTER_URL_KEYS.includes(key) && !out.source_url && isUrl(value)) {
+    else if (key === FRONTMATTER_URL_KEY && isUrl(value)) canonicalUrl ??= value;
+    else if (key === "source_url" && !out.source_url && isUrl(value)) {
       out.source_url = value;
     }
   }
   return {
-    ...(legacySource !== undefined ? { source_file: legacySource } : {}),
-    ...(legacyConversion !== undefined ? { conversion: legacyConversion } : {}),
     ...out,
     ...(canonicalUrl !== undefined ? { source_url: canonicalUrl } : {}),
   };

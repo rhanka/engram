@@ -84,10 +84,13 @@ export const statePathKeys = new Set([
   "source_file", "engram_source_file", "engram_source_file", "graph_path", "graph_file",
   "engramignore_patterns", "engramignore_patterns",
 ]);
-export const jsonKeyNames = new Map([
+export const legacyProvenanceKeys = new Map([
   ["engram_source_url", "engram_source_url"],
   ["engram_source_file", "engram_source_file"],
   ["engram_conversion", "engram_conversion"],
+]);
+export const jsonKeyNames = new Map([
+  ...legacyProvenanceKeys,
   ["engramignore_patterns", "engramignore_patterns"],
 ]);
 const schemaId = /^engram(_[\w-]+_v\d+|\.[\w-]+\/v\d+)$/;

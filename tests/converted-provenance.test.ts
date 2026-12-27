@@ -6,7 +6,7 @@
  * carrier by carrier, on their precedence, and on every degenerate shape
  * (absent, truncated, hand-edited) — none of which may throw.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,6 +20,8 @@ import {
   CITED_SOURCE_PROVENANCE_SCHEMA,
   PROVENANCE_SIDECAR_RELPATH,
 } from "../src/converted-provenance.js";
+
+import { migrateLegacyState } from "../src/migrate-state.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -223,6 +225,25 @@ describe("resolveConvertedOrigin — degrades, never throws", () => {
 });
 
 describe("parseConvertedFrontmatter", () => {
+  it("refuses an older converted PDF until migrate-state rewrites its frontmatter", () => {
+    const root = makeDir();
+    const state = join(root, ".engram", "converted", "pdf");
+    mkdirSync(state, { recursive: true });
+    const body = "# Page 1\r\nengram_source_file: example\r\n";
+    const header = '﻿---\r\nengram_source_file: "/corpus/old.pdf"\r\nengram_conversion: unpdf\r\nengram_source_url: https://example.test/old.pdf\r\n---\r\n';
+    const md = makeConverted(state, "old", { front: header + body });
+    expect(() => resolveConvertedOrigin(md)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root, apply: true });
+    expect(readFileSync(md, "utf8")).toBe(header.replaceAll("engram_", "engram_") + body);
+    expect(resolveConvertedOrigin(md)).toMatchObject({ original: "/corpus/old.pdf", conversion: "unpdf" });
+    expect(parseConvertedFrontmatter(readFileSync(md, "utf8")).source_url).toBe("https://example.test/old.pdf");
+  });
+
+  it("refuses legacy metadata even when a canonical key is also present", () => {
+    expect(() => parseConvertedFrontmatter("---\nengram_source_file: /corpus/new.pdf\nengram_source_file: /corpus/old.pdf\n---\n"))
+      .toThrow(/engram migrate-state/);
+  });
+
   it("decodes a JSON-quoted path with spaces and non-ASCII characters", () => {
     const original = "/home/user/Mes Documents/Étude sur l'« affaire » (2019).pdf";
     const parsed = parseConvertedFrontmatter(frontmatter(original, "mistral-ocr"));
@@ -239,7 +260,7 @@ describe("parseConvertedFrontmatter", () => {
 
   it("accepts bare (unquoted) values", () => {
     const parsed = parseConvertedFrontmatter(
-      "---\nengram_source_file: /corpus/bare.pdf\nengram_source_file: /corpus/legacy.pdf\nengram_conversion: unpdf\nengram_conversion: old\n---\n\nbody\n",
+      "---\nengram_source_file: /corpus/bare.pdf\nengram_conversion: unpdf\n---\n\nbody\n",
     );
     expect(parsed).toEqual({ source_file: "/corpus/bare.pdf", conversion: "unpdf" });
   });
