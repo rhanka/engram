@@ -33,7 +33,7 @@
  *     [--qa-target <id> [--qa-config <path>] [--qa-manifest <path>]
  *      [--qa-report <path>] [--qa-fail-on-error]]
  *
- *   --state    engram state dir (default: .engram). Must contain graph.json.
+ *   --state    Engram state dir (default: .engram). Must contain graph.json.
  *   --out      target export dir (default: docs/studio). Created if missing.
  *   --profile  profile path/dir. Drives class-hierarchies.json + the scene's
  *              per-type visual encoding. Optional.
@@ -267,7 +267,7 @@ function selectQualityTargetForPreflight(outDir) {
   const loaded = loadQualityConfigForPreflight();
   if (!loaded) {
     if (args.qaTarget || args.qaConfig || args.qaManifest || args.qaReport || args.qaFailOnError) {
-      die("no engram config found for quality target; pass --qa-config <path>.");
+      die("no Engram config found for quality target; pass --qa-config <path>.");
     }
     return null;
   }

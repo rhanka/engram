@@ -6,7 +6,6 @@ env/
 __pycache__/
 *.pyc
 *.egg-info/
-engram.egg-info/
 .eggs/
 dist/
 build/
@@ -38,7 +37,6 @@ node_modules
 .engram/profile/
 .engram/transcripts/
 .engram/.engram_*.json
-.engram/
 .engram_*.json
 .engram_python
 .claude/
