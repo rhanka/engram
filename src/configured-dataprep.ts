@@ -112,7 +112,6 @@ function emptyDetection(): DetectionResult {
     warning: `Corpus is ~0 words - fits in a single context window. You may not need a graph.`,
     skipped_sensitive: [],
     engramignore_patterns: 0,
-    engramignore_patterns: 0,
   };
 }
 
@@ -194,9 +193,8 @@ function mergeDetections(detections: DetectionResult[], root: string): Detection
       }
     }
     merged.skipped_sensitive.push(...detection.skipped_sensitive);
-    merged.engramignore_patterns += detection.engramignore_patterns ?? detection.engramignore_patterns ?? 0;
+    merged.engramignore_patterns = (merged.engramignore_patterns ?? 0) + (detection.engramignore_patterns ?? 0);
   }
-  merged.engramignore_patterns = merged.engramignore_patterns;
   return recomputeDetection({
     ...merged,
     ...(scopes.length > 0 ? { scope: mergeScopeInspections(scopes, root) } : {}),

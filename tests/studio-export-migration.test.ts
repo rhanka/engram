@@ -27,6 +27,46 @@ describe("migrate-state: offline Studio bundle", () => {
     migrateLegacyState({ root, apply: true });
     expect(readFileSync(file, "utf8")).toBe(html.replace(classic + app,
       classic.replace("window.__ENGRAM_BUNDLE__ = ", "") + app));
+    expect(migrateLegacyState({ root, env: {} })).toMatchObject({ changes: [], reports: [] });
+  });
+
+  it("leaves a current Studio export with the legacy refusal guard untouched", () => {
+    const root = mkdtempSync(join(tmpdir(), "engram-studio-current-"));
+    dirs.push(root);
+    const stateDir = join(root, ".engram");
+    mkdirSync(stateDir);
+    writeFileSync(join(stateDir, "graph.json"), JSON.stringify({
+      nodes: [{ id: "a", label: "Example", description: "window.__ENGRAM_BUNDLE__ = {};" }],
+      links: [],
+    }));
+
+    const spaDir = join(root, "spa");
+    mkdirSync(spaDir);
+    writeFileSync(join(spaDir, "index.html"), "<html></html>");
+    writeFileSync(join(spaDir, "studio-template.html"), `<html><head></head><body><script type="module">
+      const legacyStudioBundleKey = "__ENGRAM_BUNDLE__";
+      if (Object.hasOwn(window, legacyStudioBundleKey)) throw new Error("Re-export with Engram");
+      delete window[legacyStudioBundleKey];
+    </script></body></html>`);
+    const { studioHtmlPath } = buildStaticStudio({ stateDir, spaDir, outDir: join(stateDir, "studio"), onWarning: () => {} });
+    expect(studioHtmlPath).toBe(join(stateDir, "studio", "studio.html"));
+    const html = readFileSync(studioHtmlPath!, "utf8");
+    expect(html).toContain("__ENGRAM_BUNDLE__");
+    expect(html).toContain("__ENGRAM_BUNDLE__");
+    expect(migrateLegacyState({ root, apply: true, env: {} })).toMatchObject({ changes: [], reports: [], backups: [] });
+    expect(readFileSync(studioHtmlPath!, "utf8")).toBe(html);
+  });
+
+  it("ignores legacy assignment text inside the current bundle payload", () => {
+    const root = mkdtempSync(join(tmpdir(), "engram-studio-current-"));
+    dirs.push(root);
+    mkdirSync(join(root, ".engram"));
+    const file = join(root, ".engram", "studio.html");
+    const data = JSON.stringify({ description: "window.__ENGRAM_BUNDLE__ = {};" });
+    const html = `<script>window.__ENGRAM_BUNDLE__ = JSON.parse(${JSON.stringify(data)});</script>`;
+    writeFileSync(file, html);
+    expect(migrateLegacyState({ root, apply: true, env: {} })).toMatchObject({ changes: [], reports: [], backups: [] });
+    expect(readFileSync(file, "utf8")).toBe(html);
   });
 
   it.each([

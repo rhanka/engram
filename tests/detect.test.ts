@@ -290,7 +290,7 @@ describe("detect", () => {
     expect(result.files.code).toHaveLength(1);
     expect(result.files.code[0]).toContain("main.py");
     expect(result.engramignore_patterns).toBe(1);
-    expect(result.engramignore_patterns).toBe(1);
+    expect(result).not.toHaveProperty("engramignore_patterns");
   });
 
   it("includes .engramignore from ancestor directories inside a repo", () => {
