@@ -6,12 +6,12 @@
  * Doc/paper/image changes write a flag and notify the user.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
-import { resolve as pathResolve, extname, basename, dirname, join } from "node:path";
+import { resolve as pathResolve, extname, basename, dirname, join, relative, sep } from "node:path";
 import {
-  ALL_KNOWN_STATE_DIRS,
   resolveEngramPaths,
   resolveWorkingFileInput,
 } from "./paths.js";
+import { currentStateName, isMigrationDirectory, stateNames } from "./legacy-state-names.js";
 import {
   CODE_EXTENSIONS,
   DOC_EXTENSIONS,
@@ -22,7 +22,7 @@ import {
 } from "./detect.js";
 import { inspectInputScope } from "./input-scope.js";
 import { markLifecycleAnalyzed, markLifecycleStale, readLifecycleMetadata } from "./lifecycle.js";
-import { requireMigratedState } from "./legacy-state-guard.js";
+import { requireMigratedState, requireMigratedStateEntry, requireMigratedStatePath, StateMigrationRequired } from "./legacy-state-guard.js";
 import { engramEnv } from "./env.js";
 import { safeGitRevParse } from "./git.js";
 import {
@@ -213,9 +213,11 @@ export async function rebuildCode(
     enrichment?: RebuildEnrichmentOptions;
   } = {},
 ): Promise<boolean> {
-  requireMigratedState(watchPath);
+  requireMigratedStateEntry(watchPath, "graph.json");
+  const paths = resolveEngramPaths({ root: watchPath });
+  requireMigratedStatePath(paths.manifest);
+  const extractionPath = options.citationsReproject ? resolveWorkingFileInput(paths.scratch.extract) : undefined;
   try {
-    const paths = resolveEngramPaths({ root: watchPath });
     let previousProvenance: ExtractionProvenance | undefined;
     if (existsSync(paths.graph)) {
       try {
@@ -229,7 +231,6 @@ export async function rebuildCode(
       }
     }
     const outDir = paths.stateDir;
-    mkdirSync(outDir, { recursive: true });
     // Dynamic imports - these modules are in the same package
     const { extractWithDiagnostics } = await import("./extract.js");
     const { buildFromJson } = await import("./build.js");
@@ -250,6 +251,7 @@ export async function rebuildCode(
       scope: scopeInventory.scope,
     });
     const portableDetection = makeDetectionPortable(rawDetection, root);
+    mkdirSync(outDir, { recursive: true });
     writeFileSync(paths.scratch.detect, JSON.stringify(portableDetection, null, 2), "utf-8");
     if (portableDetection.scope) {
       writeFileSync(paths.scope, JSON.stringify(portableDetection.scope, null, 2), "utf-8");
@@ -258,7 +260,7 @@ export async function rebuildCode(
 
     const allCodeFiles = (rawDetection.files.code ?? []).filter(
       (f: string) =>
-        !ALL_KNOWN_STATE_DIRS.some((dir) => f.includes(dir)) &&
+        !relative(root, f).split(sep).some(isStateDirectory) &&
         !f.includes("__pycache__") &&
         !f.includes("node_modules"),
     );
@@ -562,9 +564,8 @@ export async function rebuildCode(
     // exhaustive tail survives — rebuilding from the persisted extraction output
     // when present, else preserving the pre-write snapshot. No-op when no node
     // carries citations. Only fires for the git hook (full builds skip this).
-    if (options.citationsReproject) {
+    if (extractionPath !== undefined) {
       const { reprojectCitationsLLMFree } = await import("./citations.js");
-      const extractionPath = resolveWorkingFileInput(paths.scratch.extract);
       reprojectCitationsLLMFree(G, dirname(paths.graph), {
         ...(options.citationsTopK !== undefined ? { topK: options.citationsTopK } : {}),
         ...(existsSync(extractionPath) ? { extractionPath } : {}),
@@ -683,7 +684,8 @@ export async function rebuildCode(
     );
     return true;
   } catch (err) {
-    if (err instanceof UnsupportedGraphFormatError || err instanceof RelationEdgeInvariantError) throw err;
+    if (err instanceof UnsupportedGraphFormatError || err instanceof RelationEdgeInvariantError ||
+        err instanceof StateMigrationRequired) throw err;
     console.log(
       `[engram watch] Rebuild failed: ${err instanceof Error ? err.message : err}`,
     );
@@ -905,6 +907,10 @@ export function releaseRebuildLock(watchPath: string): void {
   }
 }
 
+function isStateDirectory(name: string): boolean {
+  return name === currentStateName || stateNames.includes(name) || isMigrationDirectory(name);
+}
+
 export async function watch(
   watchPath: string,
   debounce: number = 3.0,
@@ -934,9 +940,8 @@ export async function watch(
     ignoreInitial: true,
     followSymlinks: false,
     ignored: [
-      /node_modules/,
-      /\.git/,
-      (path) => ALL_KNOWN_STATE_DIRS.some((stateDir) => path.includes(stateDir)),
+      (path) => relative(resolvedPath, path).split(sep).some((segment) =>
+        segment === "node_modules" || segment === ".git" || isStateDirectory(segment)),
     ],
   });
 
@@ -945,7 +950,7 @@ export async function watch(
     if (!WATCHED_EXTENSIONS.has(ext)) return;
 
     // Skip hidden directories
-    const parts = filePath.split("/");
+    const parts = relative(resolvedPath, filePath).split(sep);
     if (parts.some((part) => part.startsWith(".") && part !== ".")) return;
 
     lastTrigger = Date.now();
