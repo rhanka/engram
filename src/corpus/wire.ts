@@ -64,8 +64,14 @@ function checkWireValues(family: WireFamily, body: WireEnvelope["body"]): void {
   }
   if (family === "query" && body.kind === "request") checkAddress(body.addressF32Le as string);
   if (family === "learning") {
-    const { outcome, featureCutoff } = body as { outcome: { cursor: string } | null; featureCutoff: string };
-    if (outcome && BigInt(outcome.cursor) <= BigInt(featureCutoff)) {
+    const { outcome, featureCutoff } = body;
+    if (outcome === null) return;
+    // The pinned learning schema requires these fields in both requests and receipts.
+    if (typeof featureCutoff !== "string" || typeof outcome !== "object" || !outcome ||
+      !("cursor" in outcome) || typeof outcome.cursor !== "string") {
+      throw new Error("Invalid schema-validated wire learning outcome or feature cutoff");
+    }
+    if (BigInt(outcome.cursor) <= BigInt(featureCutoff)) {
       throw new Error("Wire learning outcome must follow the feature cutoff");
     }
   }
