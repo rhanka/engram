@@ -33,7 +33,7 @@
  *     [--qa-target <id> [--qa-config <path>] [--qa-manifest <path>]
  *      [--qa-report <path>] [--qa-fail-on-error]]
  *
- *   --state    graphify state dir (default: .graphify). Must contain graph.json.
+ *   --state    Engram state dir (default: .engram). Must contain graph.json.
  *   --out      target export dir (default: docs/studio). Created if missing.
  *   --profile  profile path/dir. Drives class-hierarchies.json + the scene's
  *              per-type visual encoding. Optional.
@@ -63,7 +63,7 @@
  *   --no-single-file            skip the self-contained studio.html.
  *
  *   --qa-target        quality.targets.<id> preflight to run after bundle emit.
- *   --qa-config        graphify.yaml / .graphify/config.yaml containing target.
+ *   --qa-config        engram.yaml / .engram/config.yaml containing target.
  *                      Defaults to discovery from the current working dir.
  *   --qa-manifest      resolved-target manifest JSON. Required for targets
  *                      that require producer proof or batch coverage; otherwise
@@ -82,7 +82,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 function parseArgs(argv) {
   const args = {
-    state: ".graphify",
+    state: ".engram",
     out: "docs/studio",
     profile: null,
     layout: null,
@@ -267,7 +267,7 @@ function selectQualityTargetForPreflight(outDir) {
   const loaded = loadQualityConfigForPreflight();
   if (!loaded) {
     if (args.qaTarget || args.qaConfig || args.qaManifest || args.qaReport || args.qaFailOnError) {
-      die("no graphify config found for quality target; pass --qa-config <path>.");
+      die("no Engram config found for quality target; pass --qa-config <path>.");
     }
     return null;
   }

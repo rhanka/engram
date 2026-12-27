@@ -3,7 +3,7 @@ set -euo pipefail
 
 # CI uses --installed after its normal build/pack/install steps. For a local
 # environment that has already built dist but cannot run the repository's full
-# build wrapper, GRAPHIFY_PACKED_SKIP_BUILD=1 skips only that first build step.
+# build wrapper, ENGRAM_PACKED_SKIP_BUILD=1 skips only that first build step.
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fixture_dir="$repository_root/scripts/fixtures/packed-surface"
 temporary_root=""
@@ -32,7 +32,7 @@ else
   mkdir "$installed_dir"
 
   cd "$repository_root"
-  if [[ "${GRAPHIFY_PACKED_SKIP_BUILD:-0}" != "1" ]]; then
+  if [[ "${ENGRAM_PACKED_SKIP_BUILD:-0}" != "1" ]]; then
     npm run build
   fi
   tarball_name="$(npm pack --pack-destination "$temporary_root" 2>/dev/null | tail -1)"

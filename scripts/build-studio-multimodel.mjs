@@ -14,19 +14,19 @@
  * This reuses the EXACT same server-side builders as the single-model
  * `build-studio-demo.mjs` (buildStudioScene / attachLayoutPositions /
  * buildEntitySidecar / reconciliation query) — no duplicated scene logic — and
- * honours GRAPHIFY_FAST_LAYOUT=1 for the layout pinning step.
+ * honours ENGRAM_FAST_LAYOUT=1 for the layout pinning step.
  *
  * Usage:
  *   node scripts/build-studio-multimodel.mjs --config <models.config.json> --out <dir>
  *   node scripts/build-studio-multimodel.mjs \
  *     --model opus-4.8xh:"Claude Opus 4.8":/path/graph-opus.json \
  *     --model sonnet-4.6:"Claude Sonnet 4.6":/path/graph-sonnet.json \
- *     --out .graphify/scratch/studio-multimodel
+ *     --out .engram/scratch/studio-multimodel
  *
  *   --config  JSON: { "default"?: id, "models": [ { "id", "label"?, "graph",
  *                     "state"? (sidecar/recon state dir, default = graph's dir) } ] }
  *   --model   inline model spec  id:label:graphPath  (repeatable; alt to --config)
- *   --out     target bundle dir (default: .graphify/scratch/studio-multimodel)
+ *   --out     target bundle dir (default: .engram/scratch/studio-multimodel)
  *   --default the model id selected first (else config.default, else first model)
  *
  * Requires the server build (dist/index.js) and the SPA build (studio/dist or
@@ -51,7 +51,7 @@ function die(msg) {
 }
 
 function parseArgs(argv) {
-  const args = { config: null, out: ".graphify/scratch/studio-multimodel", models: [], default: null };
+  const args = { config: null, out: ".engram/scratch/studio-multimodel", models: [], default: null };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--config") args.config = argv[++i];
@@ -146,7 +146,7 @@ for (const m of models) {
   const graph = JSON.parse(graphRaw);
   const nodes = Array.isArray(graph.nodes) ? graph.nodes : [];
 
-  // scene.json: light Studio scene with pinned layout (GRAPHIFY_FAST_LAYOUT-aware).
+  // scene.json: light Studio scene with pinned layout (ENGRAM_FAST_LAYOUT-aware).
   const scene = attachLayoutPositions(buildStudioScene(graph));
   writeFileSync(join(modelOut, "scene.json"), JSON.stringify(scene));
 
