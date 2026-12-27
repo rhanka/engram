@@ -37,6 +37,8 @@ interface InMemorySpannerState {
   metaRows: Array<Record<string, unknown>>;
   /** Table names the INFORMATION_SCHEMA probe should report as existing. */
   existingTables: string[];
+  propertyGraphs?: string[];
+  catalogError?: Error;
   databaseClosed: boolean;
   clientClosed: boolean;
 }
@@ -61,7 +63,12 @@ function makeFakeSpannerModule(state: InMemorySpannerState) {
       state.queries.push({ sql: query.sql, params: query.params });
       // Table-existence probe: report the configured existing tables.
       if (query.sql.includes("INFORMATION_SCHEMA")) {
-        return Promise.resolve([state.existingTables.map((table_name) => ({ table_name }))]);
+        if (state.catalogError) return Promise.reject(state.catalogError);
+        const tables = state.existingTables.filter((name) =>
+          (query.params?.tableNames as string[] | undefined)?.includes(name.toLowerCase()));
+        const graphs = (state.propertyGraphs ?? []).filter((name) =>
+          (query.params?.graphNames as string[] | undefined)?.includes(name.toLowerCase()));
+        return Promise.resolve([[...tables, ...graphs].map((name) => ({ name }))]);
       }
       // Return the configured meta rows for a snapshot-meta SELECT, else empty.
       if ((query.sql.includes("engram_meta") || query.sql.includes("engram_meta")) && query.sql.includes("SELECT")) {
@@ -431,50 +438,66 @@ describe("Spanner adapter: snapshot meta", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Legacy table compat: resolveSpannerTables + legacy-bound store
+// Legacy database refusal
 // ---------------------------------------------------------------------------
 
-describe("Spanner adapter: legacy engram_* table compat", () => {
-  it("resolveSpannerTables prefers engram_* when present", async () => {
+describe("Spanner adapter: legacy database refusal", () => {
+  it.each([
+    ["engram_nodes", "engram_nodes"],
+    ["engram_nodes", "engram_edges", "engram_meta"],
+    ["engram_edges"],
+    ["ENGRAM_META"],
+  ].map((names) => ({ names })))("rejects old table names ($names)", async ({ names }) => {
     const { resolveSpannerTables } = await import("../src/storage/spanner.js");
-    expect(resolveSpannerTables(["engram_nodes", "engram_nodes"]).legacy).toBe(false);
-    expect(resolveSpannerTables(["engram_nodes", "engram_nodes"]).node).toBe("engram_nodes");
+    expect(() => resolveSpannerTables(names)).toThrow(/Spanner.*engram_/i);
   });
 
-  it("resolveSpannerTables binds legacy engram_* when only they exist", async () => {
-    const { resolveSpannerTables } = await import("../src/storage/spanner.js");
-    const tables = resolveSpannerTables(["engram_nodes", "engram_edges", "engram_meta"]);
-    expect(tables.legacy).toBe(true);
-    expect(tables.node).toBe("engram_nodes");
-    expect(tables.edge).toBe("engram_edges");
-    expect(tables.meta).toBe("engram_meta");
-  });
+  it.each([{ names: [] }, { names: ["engram_nodes", "engram_edges", "engram_meta"] }])(
+    "resolves current names in an empty or current database",
+    async ({ names }) => {
+      const { resolveSpannerTables } = await import("../src/storage/spanner.js");
+      expect(resolveSpannerTables(names)).toEqual({
+        node: "engram_nodes", edge: "engram_edges", meta: "engram_meta",
+        propertyGraph: "engram", legacy: false,
+      });
+    },
+  );
 
-  it("resolveSpannerTables defaults to engram_* on a fresh database", async () => {
-    const { resolveSpannerTables } = await import("../src/storage/spanner.js");
-    const tables = resolveSpannerTables([]);
-    expect(tables.legacy).toBe(false);
-    expect(tables.node).toBe("engram_nodes");
-  });
-
-  it("a legacy-only database binds engram_* tables with a warning and zero renames", async () => {
-    const state = freshState();
-    state.existingTables = ["engram_nodes", "engram_edges", "engram_meta"];
+  it.each([
+    { existingTables: ["engram_nodes", "engram_edges", "engram_meta"] },
+    { existingTables: ["engram_nodes", "engram_meta"] },
+    { existingTables: ["engram_edges"] },
+    { existingTables: [], propertyGraphs: ["engram"] },
+  ])("refuses legacy objects before an ordinary operation: %j", async (catalog) => {
+    const state = Object.assign(freshState(), catalog);
     const { G, communities } = contractFixture();
-    const warnings: string[] = [];
-    const origWarn = console.warn;
-    console.warn = (msg?: unknown) => { warnings.push(String(msg)); };
+    const store = await makeSpannerStore(state);
     try {
-      const store = await makeSpannerStore(state, { namespace: "legacy_ns" });
-      await store.pushGraph(G, communities);
-      await store.close();
+      await expect(store.verifyConnection()).rejects.toThrow(/Spanner.*engram/i);
+      await expect(store.readSnapshotMeta()).rejects.toThrow(/Spanner.*engram/i);
+      await expect(store.pushGraph(G, communities, { mode: "replace" })).rejects.toThrow(/Spanner.*engram/i);
+      await expect(store.clear({ force: true })).rejects.toThrow(/Spanner.*engram/i);
+      await expect(store.query!("SELECT 123")).rejects.toThrow(/Spanner.*engram/i);
+      expect(state.queries.every(({ sql }) => sql.includes("INFORMATION_SCHEMA"))).toBe(true);
+      expect(state.upserts).toEqual([]);
+      expect(state.schemaUpdates).toEqual([]);
+      expect(state.partitionedUpdates).toEqual([]);
     } finally {
-      console.warn = origWarn;
+      await store.close();
     }
+  });
 
-    expect(state.upserts.some((u) => u.table === "engram_nodes")).toBe(true);
-    expect(state.upserts.some((u) => u.table === "engram_nodes")).toBe(false);
-    expect(warnings.some((w) => w.includes("legacy engram_* tables"))).toBe(true);
+  it("fails closed on catalog errors and retries after the error clears", async () => {
+    const state = freshState();
+    state.catalogError = new Error("catalog unavailable");
+    const store = await makeSpannerStore(state);
+    try {
+      await expect(store.readSnapshotMeta()).rejects.toThrow("catalog unavailable");
+      delete state.catalogError;
+      await expect(store.verifyConnection()).resolves.toBeUndefined();
+    } finally {
+      await store.close();
+    }
   });
 });
 
