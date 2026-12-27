@@ -58,7 +58,7 @@ import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
 import { normalizeLanguageSelection } from "./description-language.js";
-import { ALL_KNOWN_STATE_DIRS, DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveEngramPaths, legacyWorkingFilePath, resolveWorkingFileInput } from "./paths.js";
+import { DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveEngramPaths, legacyWorkingFilePath, resolveWorkingFileInput } from "./paths.js";
 import { normalizeSearchText, scoreSearchText } from "./search.js";
 import { makeGraphPortable, projectRootLabel, scanPortableEngramArtifacts } from "./portable-artifacts.js";
 import { loadOntologyPatchContext } from "./ontology-patch-context.js";
@@ -150,11 +150,10 @@ function communityLabelsFromCliGraph(
 function resolvePortableCheckDir(inputPath?: string): string {
   const resolved = resolve(inputPath ?? ".");
   if (existsSync(resolved) && statSync(resolved).isDirectory()) {
-    if (ALL_KNOWN_STATE_DIRS.some((dir) => dir === basename(resolved))) return resolved;
-    for (const dir of ALL_KNOWN_STATE_DIRS) {
-      const nested = join(resolved, dir);
-      if (existsSync(nested) && statSync(nested).isDirectory()) return nested;
-    }
+    if (basename(resolved) === DEFAULT_ENGRAM_STATE_DIR) return resolved;
+    requireMigratedState(resolved);
+    const nested = join(resolved, DEFAULT_ENGRAM_STATE_DIR);
+    if (existsSync(nested) && statSync(nested).isDirectory()) return nested;
     if (inputPath === undefined) return join(resolved, DEFAULT_ENGRAM_STATE_DIR);
     return resolved;
   }
@@ -1321,14 +1320,12 @@ export function uninstallAll(projectDir: string = ".", options: { purge?: boolea
   }
 
   if (options.purge === true) {
-    for (const relativePath of [".engram", ".engram", ".engram"]) {
-      const target = join(projectDir, relativePath);
-      if (existsSync(target)) {
-        rmSync(target, { recursive: true, force: true });
-        console.log(`  ${relativePath}/  ->  deleted (--purge)`);
-      } else {
-        console.log(`  ${relativePath}/  ->  not found (nothing to purge)`);
-      }
+    const target = join(projectDir, DEFAULT_ENGRAM_STATE_DIR);
+    if (existsSync(target)) {
+      rmSync(target, { recursive: true, force: true });
+      console.log("  .engram/  ->  deleted (--purge)");
+    } else {
+      console.log("  .engram/  ->  not found (nothing to purge)");
     }
   }
 
@@ -2582,7 +2579,7 @@ export async function main(): Promise<void> {
   program
     .command("uninstall")
     .description("Remove engram from all detected platform integrations")
-    .option("--purge", "Also delete .engram/, .engram/ and .engram/")
+    .option("--purge", "Also delete .engram/")
     .option("--project", "Remove only project-scoped install files")
     .option("--platform <platform>", "Target platform (project-scoped uninstall)")
     .action((opts) => {
@@ -4674,12 +4671,11 @@ export async function main(): Promise<void> {
     .option("--dry-run", "Calculate occurrences without writing artifacts")
     .action(async (linkPath = ".", opts) => {
       const requestedRoot = resolve(linkPath);
+      requireMigratedState(requestedRoot);
       let runtime: LinkRuntimeContext;
       const statePath = opts.profileState
         ? resolve(requestedRoot, opts.profileState)
-        : ALL_KNOWN_STATE_DIRS
-          .map((stateDir) => resolveEngramPaths({ root: requestedRoot, stateDir }).profile.state)
-          .find((path) => existsSync(path));
+        : resolveEngramPaths({ root: requestedRoot }).profile.state;
       if (statePath && existsSync(statePath)) {
         runtime = loadLinkRuntimeContext(statePath);
       } else {
@@ -6172,7 +6168,7 @@ export async function main(): Promise<void> {
       const currentDetectPath = resolveWorkingFileInput(resolveEngramPaths({ stateDir: dirname(gp) }).scratch.detect);
       const detectPath = existsSync(currentDetectPath)
         ? currentDetectPath
-        : paths.legacyRootScratch.detect;
+        : resolveWorkingFileInput(join(paths.root, basename(paths.scratch.detect)));
       if (existsSync(detectPath)) {
         try {
           const data = JSON.parse(readFileSync(detectPath, "utf-8"));
@@ -6371,7 +6367,7 @@ function isDirectCliExecution(): boolean {
 
 if (isDirectCliExecution()) {
   main().catch((err) => {
-    console.error(err);
+    console.error(err instanceof Error ? err.message : String(err));
     process.exit(1);
   });
 }

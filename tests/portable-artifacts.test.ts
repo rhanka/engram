@@ -1,3 +1,4 @@
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -250,10 +251,7 @@ describe("portable engram artifacts", () => {
     expect(result.ignoredLocalFiles).toEqual(["scratch/notes.md", "uat/routes.md"]);
   });
 
-  it("nit (e): treats the .engram_describe_pending marker as an ignored local lifecycle file", () => {
-    // The describe-pending marker is a `.engram_`-prefixed lifecycle file. It
-    // must never be scanned as a commit-safe artifact nor surface in diffs — it
-    // is local-only state that the next `engram update` consumes.
+  it("requires conversion of the describe-pending marker and keeps it local", () => {
     const root = tempProject();
     const engramDir = join(root, ".engram");
     mkdirSync(engramDir, { recursive: true });
@@ -264,6 +262,8 @@ describe("portable engram artifacts", () => {
       "utf-8",
     );
 
+    expect(() => scanPortableEngramArtifacts(engramDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root, apply: true });
     const result = scanPortableEngramArtifacts(engramDir);
 
     expect(result.ok).toBe(true);

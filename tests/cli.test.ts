@@ -40,6 +40,7 @@ function writeGraph(dir: string): string {
 async function runCli(args: string[], cwd: string, options: { interceptExit?: boolean } = {}) {
   const previousArgv = process.argv;
   const previousCwd = process.cwd();
+  const previousExitCode = process.exitCode;
   const originalLog = console.log;
   const originalError = console.error;
   const originalExit = process.exit;
@@ -54,11 +55,12 @@ async function runCli(args: string[], cwd: string, options: { interceptExit?: bo
     }) as typeof process.exit;
   }
 
+  process.exitCode = undefined;
   process.argv = ["node", "engram", ...args];
   process.chdir(cwd);
   try {
     await main();
-    return { logs, errors, exitCode: 0 };
+    return { logs, errors, exitCode: Number(process.exitCode ?? 0) };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const match = message.match(/^process\.exit (\d+)/);
@@ -67,6 +69,7 @@ async function runCli(args: string[], cwd: string, options: { interceptExit?: bo
     throw error;
   } finally {
     process.chdir(previousCwd);
+    process.exitCode = previousExitCode;
     process.argv = previousArgv;
     console.log = originalLog;
     console.error = originalError;
@@ -215,16 +218,26 @@ describe("CLI platform-scoped version checks", () => {
     try {
       await runCli(["codex", "install"], dir);
       await runCli(["gemini", "install"], dir);
-      mkdirSync(join(dir, ".engram"), { recursive: true });
-      writeFileSync(join(dir, ".engram", "graph.json"), "{\"nodes\":[],\"links\":[]}", "utf-8");
-      mkdirSync(join(dir, ".engram"), { recursive: true });
-      writeFileSync(join(dir, ".engram", "graph.json"), "{\"nodes\":[],\"links\":[]}", "utf-8");
+      mkdirSync(join(dir, ".engram"));
+      writeFileSync(join(dir, ".engram", "graph.json"), '{"nodes":[],"links":[]}', "utf-8");
 
+      const refusal = await runCli(["uninstall", "--purge"], dir);
+      expect(refusal.exitCode).toBe(1);
+      expect(refusal.errors).toEqual([expect.stringContaining("engram migrate-state")]);
+      expect(existsSync(join(dir, ".engram", "graph.json"))).toBe(true);
+
+      const migration = await runCli(["migrate-state", "--apply"], dir);
+      expect(migration.exitCode).toBe(0);
+      for (const legacy of [".engram", ".engram"]) {
+        mkdirSync(join(dir, legacy));
+        writeFileSync(join(dir, legacy, "graph.json"), '{"nodes":[],"links":[]}', "utf-8");
+      }
       const result = await runCli(["uninstall", "--purge"], dir);
 
       expect(result.exitCode).toBe(0);
       expect(existsSync(join(dir, ".engram"))).toBe(false);
-      expect(existsSync(join(dir, ".engram"))).toBe(false);
+      expect(existsSync(join(dir, ".engram", "graph.json"))).toBe(true);
+      expect(existsSync(join(dir, ".engram", "graph.json"))).toBe(true);
       expect(existsSync(join(dir, "AGENTS.md"))).toBe(false);
       expect(existsSync(join(dir, "GEMINI.md"))).toBe(false);
       if (existsSync(join(dir, ".codex", "hooks.json"))) {

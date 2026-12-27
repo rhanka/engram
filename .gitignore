@@ -39,6 +39,9 @@ node_modules
 .engram/.engram_*.json
 .engram_*.json
 .engram_python
+.engram-migration-pending/
+.engram-migration-preparing-*/
+.engram-migration-backup-*/
 .claude/
 .h2a/
 CLAUDE.md
