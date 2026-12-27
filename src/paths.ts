@@ -119,6 +119,7 @@ export interface EngramPaths {
   imageDataprep: EngramImageDataprepPaths;
   ontologyOutput: EngramOntologyOutputPaths;
   scratch: EngramScratchPaths;
+  /** @deprecated Historical filenames retained for TypeScript API compatibility. */
   legacyRootScratch: EngramLegacyRootScratchPaths;
 }
 

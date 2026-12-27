@@ -278,6 +278,21 @@ describe("public CLI runtime commands", () => {
     }
   });
 
+  it("requires migration before the skill runtime reports current paths", async () => {
+    const root = tempProject();
+    writeGraph(root);
+    renameSync(join(root, ".engram"), join(root, ".engram"));
+
+    const failed = await runSkillRuntime(["paths"], root, { interceptExit: true });
+    expect(failed.exitCode).toBe(1);
+    expect(failed.errors).toEqual([expect.stringContaining("engram migrate-state")]);
+
+    expect((await runCli(["migrate-state", "--apply"], root)).exitCode).toBe(0);
+    const result = await runSkillRuntime(["paths"], root);
+    expect(JSON.parse(result.logs.join("\n"))).toMatchObject({ stateDir: join(root, ".engram") });
+    expect(result.logs.join("\n")).not.toContain(".engram");
+  });
+
   it("supports path and explain commands", async () => {
     const dir = tempProject();
     const graphPath = writeGraph(dir);
