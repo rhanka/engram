@@ -11,24 +11,25 @@ const patchStage = "propose->validate->dry-run->authorized-apply";
 const captureStage = "validate->capture-encrypted-pending->request-admission";
 
 export const evidence = z.strictObject({
-  assertionId: text, factKey: text, rootDigest: digest, derivedFromRoots: digests.default([]),
+  assertionId: text, factKey: text, rootDigest: digest, derivedFromRoots: digests,
   subject: text, predicate: text, object: text, scope: text, purpose: text, sourceRef: text,
   lifecycle: z.enum(["accepted_current", "historical", "accepted_disputed", "pending",
     "rejected", "withdrawn", "expired", "trust_invalid", "tombstoned"]),
-  storedBytes: uint, expiresMs: uint, openObligation: z.boolean().default(false), paraphraseOf: text.optional(),
+  storedBytes: uint, expiresMs: uint, openObligation: z.boolean(), paraphraseOf: text.optional(),
 });
+const score = z.number().finite();
 const candidate = z.strictObject({
   groupId: text, episodeId: text, roots: digests.min(1), split: z.enum(["train", "validation", "test"]),
-  assignmentOverride: z.enum(["exposed", "withheld"]), assignmentProbabilityOverride: z.number().gt(0).max(1),
+  assignmentOverride: z.enum(["exposed", "withheld"]), assignmentProbabilityOverride: score.gt(0).max(1),
   expiresMs: uint, featureCutoff: uint, prefixTokens: u32s, selectedRecords: digests,
   outcome: z.strictObject({ cursor: text, reference: digest }).nullable(),
-  actionScoreAllow: z.number(), actionScoreWithhold: z.number(), readCost: z.number().nonnegative(),
-  addedStoredBytes: uint, eventKind: text, recommendedOperator: operator, operatorActionScore: z.number(),
-  skipActionScore: z.number(), hasOpenObligation: z.boolean().optional(), dependencyFanout: uint.optional(),
-  ageSteps: uint.optional(), priorNll: z.number().optional(), priorMissRate: z.number().optional(),
-  sourceQuality: z.number().optional(), priorCorrectionObserved: z.boolean().optional(),
-  operatorWriteCost: z.number().optional(), operatorTrainCost: z.number().optional(),
-  operatorServeCost: z.number().optional(), targetAssertionIds: z.array(text).optional(),
+  actionScoreAllow: score, actionScoreWithhold: score, readCost: score.nonnegative(),
+  addedStoredBytes: uint, eventKind: text, recommendedOperator: operator, operatorActionScore: score,
+  skipActionScore: score, hasOpenObligation: z.boolean().optional(), dependencyFanout: uint.optional(),
+  ageSteps: uint.optional(), priorNll: score.optional(), priorMissRate: score.optional(),
+  sourceQuality: score.optional(), priorCorrectionObserved: z.boolean().optional(),
+  operatorWriteCost: score.optional(), operatorTrainCost: score.optional(),
+  operatorServeCost: score.optional(), targetAssertionIds: z.array(text).optional(),
   linkTargetId: text.optional(), supersedePredecessorId: text.optional(),
 });
 const trajectory = z.strictObject({
