@@ -1,16 +1,19 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { Extraction } from "../src/types.js";
 import { loadCommunicationProfile, validateCommunicationShape } from "../src/communication/profile.js";
+import { loadOntologyProfile } from "../src/ontology-profile.js";
+import { draft, fixture, isolatedCut } from "./helpers/communication-fixture.js";
 
-export const draft = new URL("../profiles/communication/0.1.0/", import.meta.url);
-export const fixture = (): Extraction => JSON.parse(readFileSync(new URL("./fixtures/communication/water.json", import.meta.url), "utf8"));
 const node = (graph: Extraction, key: string) => graph.nodes.find(n => (n.attributes as { localKey: string }).localKey === key)!;
 
 describe("communication draft shape", () => {
   it("loads the pinned draft and accepts the shared example and each cut", () => {
     const state = loadCommunicationProfile(draft);
+    const loaded = loadOntologyProfile(fileURLToPath(new URL("profile.yaml", draft)));
     expect(state.semantics.status).toBe("draft");
+    expect(loaded.profile_hash).toBe(state.profile.profile_hash);
     expect(Object.keys(state.profile.node_types ?? {})).toHaveLength(13);
     expect(Object.keys(state.profile.relation_types ?? {})).toHaveLength(22);
     expect(state.profile.citation_policy).toMatchObject({ minimum_granularity: "file", require_source_file: false });
@@ -18,17 +21,8 @@ describe("communication draft shape", () => {
     const graph = fixture();
     expect(graph.nodes).toHaveLength(71);
     expect(validateCommunicationShape(graph, state)).toEqual([]);
-    for (const [keep, remove, duration, shots] of [["talk", "film", 150_000, 0], ["film", "talk", 90_000, 14]] as const) {
-      const cut = fixture();
-      const excluded = new Set([node(cut, remove).id]);
-      for (const relation of ["hasStep", "hasShot"]) {
-        cut.edges.filter(e => e.relation === relation && excluded.has(e.source)).forEach(e => excluded.add(e.target));
-      }
-      const used = (id: string, relation: string) => cut.edges.some(e => e.target === id && e.relation === relation && !excluded.has(e.source));
-      cut.nodes.filter(n => (n.node_type === "DiscourseUnit" && !used(n.id, "usesUnit")) ||
-        (n.label === "Recorded voice" && keep === "talk")).forEach(n => excluded.add(n.id));
-      cut.nodes = cut.nodes.filter(n => !excluded.has(n.id));
-      cut.edges = cut.edges.filter(e => !excluded.has(e.source) && !excluded.has(e.target));
+    for (const [keep, duration, shots] of [["talk", 150_000, 0], ["film", 90_000, 14]] as const) {
+      const cut = isolatedCut(keep);
       expect(cut.nodes.filter(n => n.node_type === "Shot")).toHaveLength(shots);
       expect(cut.nodes.filter(n => n.node_type === "DeliveryStep").reduce((sum, n) =>
         sum + (n.attributes as { duration: number }).duration, 0)).toBe(duration);
@@ -48,8 +42,7 @@ describe("communication draft shape", () => {
   it.each([
     ["wrong type", (g: Extraction) => { node(g, "m1").node_type = "Wrong"; }, /Wrong/],
     ["wrong rank", (g: Extraction) => {
-      const edge = g.edges.find(e => e.relation === "addressesAudience")!;
-      edge.source = node(g, "m1").id;
+      const edge = g.edges.find(e => e.relation === "belongsToArtifact")!;
       edge.target = node(g, "talk").id;
     }, /rank 2 cannot target rank 4/],
     ["wrong endpoint", (g: Extraction) => { g.edges[0]!.target = "commit:outside"; }, /commit:outside/],

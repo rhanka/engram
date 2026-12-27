@@ -17,8 +17,9 @@ export function loadCommunicationProfile(
 ) {
   const checked = validateTemplateAgainstMetamodel(raw);
   if (checked.status !== "accepted") throw new Error(JSON.stringify(checked.diagnostics));
-  const profile = normalizeOntologyProfile(parseOntologyProfile(raw), fileURLToPath(new URL("profile.yaml", directory)));
-  const template = getAuthoredOntologyProfile(profile) as unknown as MetamodelTemplateDocument;
+  const authoredProfile = parseOntologyProfile(raw);
+  const profile = normalizeOntologyProfile(authoredProfile, fileURLToPath(new URL("profile.yaml", directory)));
+  const template = getAuthoredOntologyProfile(authoredProfile) as unknown as MetamodelTemplateDocument;
   const semantics = JSON.parse(sidecar);
   if (template.lineage !== "engram" || template.id !== "communication" || template.version !== "0.1.0" ||
       semantics?.schema !== "engram.communication-semantics/0.1.0" || semantics.status !== "draft" ||
@@ -31,7 +32,9 @@ export function loadCommunicationProfile(
     const group = semantics.partitions?.[partition];
     if (group?.rank !== partitionRanks[partition] || !Array.isArray(group.types)) throw new Error("Invalid communication partition");
     for (const type of group.types) {
-      if (!Object.hasOwn(template.node_types, type) || ranks.has(type)) throw new Error(`Invalid partition for ${type}`);
+      if (typeof type !== "string" || !Object.hasOwn(template.node_types, type) || ranks.has(type)) {
+        throw new Error("Invalid or duplicate communication partition type");
+      }
       ranks.set(type, group.rank);
     }
   }
@@ -52,20 +55,22 @@ export function validateCommunicationShape(input: unknown, state: CommunicationP
   if (base.baseErrors.length) return base.baseErrors;
   const { nodes, edges } = input as Extraction;
   const errors = base.issues.map(issue => issue.nodeId ? `${issue.nodeId}: ${issue.message}` : issue.message);
-  const types = new Map(nodes.map(node => [node.id, node.node_type ?? ""]));
+  const types = new Map(nodes.map(node => [node.id, typeof node.node_type === "string" ? node.node_type : ""]));
   for (const node of nodes) {
     const type = types.get(node.id)!;
     if (!state.ranks.has(type)) errors.push(`${node.id}: unknown communication type ${type}`);
     errors.push(...requiredAttributes(node.attributes, state.template.node_types[type]?.attributes, node.id));
   }
   for (const edge of edges) {
-    const name = `${edge.source} ${edge.relation} ${edge.target}`;
+    const relationName = typeof edge.relation === "string" ? edge.relation : "<invalid relation>";
+    const name = `${edge.source} ${relationName} ${edge.target}`;
     const source = state.ranks.get(types.get(edge.source) ?? "");
     const target = state.ranks.get(types.get(edge.target) ?? "");
     if (!types.has(edge.source) || !types.has(edge.target)) errors.push(`${name}: endpoints must be local`);
     if (source !== undefined && target !== undefined && source < target) errors.push(`${name}: rank ${source} cannot target rank ${target}`);
-    const relation = state.template.relation_types?.[edge.relation];
-    if (!relation || !Object.hasOwn(state.template.relation_types!, edge.relation)) errors.push(`${name}: unknown communication relation`);
+    const declarations = state.template.relation_types ?? {};
+    const relation = Object.hasOwn(declarations, relationName) ? declarations[relationName] : undefined;
+    if (!relation) errors.push(`${name}: unknown communication relation`);
     errors.push(...requiredAttributes(edge.attributes, relation?.attributes, name));
   }
   return errors;

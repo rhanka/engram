@@ -130,6 +130,8 @@ Block publication on violations of §§1–4. Report IDs and positions from decl
 
 Under **Missing source or rights**, reject a `freely-reusable` declaration without `licenceId`. For each applicable R with `creditRequired` true, require its exact `creditLine` in the visible `creditLines` list of at least one P or H **in that cut**. A credit in another cut cannot satisfy it.
 
+Count shot credits also in the parent step’s reading total, counting each exact line only once in that total, and apply the generated-media meaning and evidence restrictions to generated fallback files as well, allowing illustration of an M even when it is factual.
+
 Record three human reviews on S covering script fidelity, comprehension with sound off, and generated media (no real places, brands or people depicted and no names or figures in prompts). Require `pass` or reasoned `not-applicable` for each. A missing review or `fail` blocks release. Forbid `not-applicable` for sound off in every film and for generated media when any used O or its fallback is generated.
 
 Require an **external owner receipt** per cut with owner, decision `approved`, cut ID and digest of `{profilePin, semanticsDigest, cutId, nodes, edges, outputDigest}`. Bind the exact template pin, `semantics.json` file digest and output file digest.
