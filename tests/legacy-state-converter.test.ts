@@ -4,13 +4,14 @@ import {
   statSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import os, { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import ts from "typescript";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { registerLegacyStateCommand } from "../src/legacy-state-cli.js";
+import { migrateText } from "../src/legacy-state-content.js";
 import { migrateLegacyState, legacyMigrationToText } from "../src/migrate-state.js";
 
 const fixture = (file: string) => readFileSync(new URL(`./fixtures/legacy-state/${file}`, import.meta.url), "utf8");
@@ -30,6 +31,83 @@ function put(root: string, path: string, content: string, mode?: number) {
 const read = (root: string, path: string) => readFileSync(join(root, path), "utf8");
 const json = (root: string, path: string) => JSON.parse(read(root, path));
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
+const portable = (path: string) => path.split(sep).join("/");
+
+function expectInterrupted(child: ReturnType<typeof spawnSync>, message?: string) {
+  if (process.platform === "win32") expect(child.status, message).toBe(73);
+  else expect(child.signal, message).toBe("SIGKILL");
+}
+
+it.each([
+  [".kiro/skills/graphify/SKILL.md", "kiro.md", "assistant", "engram query"],
+  [".cursor/rules/graphify.mdc", "cursor.mdc", "assistant", "engram query"],
+  [".claude/settings.json", "claude.json", "client-json", "engram query"],
+] as const)("recognizes verified assistant material at Windows path %s", (path, file, kind, expected) => {
+  expect(migrateText(fixture(file), kind, path, () => {}, undefined, win32.normalize(path))).toContain(expected);
+});
+
+it("keeps home conversion enabled around unrelated links, but refuses uncertain pin manifests", () => {
+  const root = project();
+  const userDirectory = project();
+  const otherDirectory = project();
+  symlinkSync(otherDirectory, join(userDirectory, "Downloads"), "junction");
+  const artifact = '{"schema":"graphify_graph_v1"}';
+  put(userDirectory, ".graphify/graph.json", artifact);
+  const applied = migrateLegacyState({ root, userDirectory, apply: true });
+  expect(applied.reports.join("\n")).not.toContain("pin coverage uncertain");
+  expect(json(userDirectory, ".engram/graph.json").schema).toBe("engram_graph_v1");
+
+  symlinkSync(otherDirectory, join(userDirectory, "pins.json"), "junction");
+  put(userDirectory, ".engram/other.json", artifact);
+  expect(migrateLegacyState({ root, userDirectory, apply: true }).reports.join("\n")).toMatch(/pins\.json.*pin coverage uncertain/);
+  expect(read(userDirectory, ".engram/other.json")).toBe(artifact);
+});
+
+it("converts drive-absolute path fields and preserves URI and drive-relative strings", () => {
+  const root = project();
+  const paths = ["C:\\.graphify\\graph.json", "D:/graphify-out/graph.json", "file:///C:/.graphify/graph.json", "C:.graphify/graph.json"];
+  put(root, "graph.json", JSON.stringify({ paths }));
+  migrateLegacyState({ root, apply: true });
+  expect(json(root, "graph.json").paths).toEqual(["C:\\.engram\\graph.json", "D:/.engram/graph.json", ...paths.slice(2)]);
+});
+
+it("merges root and home only when their directory identities match", () => {
+  const parent = project();
+  const root = join(parent, "CaseScope");
+  const userDirectory = join(parent, "casescope");
+  put(root, "graphify.yaml", "state_dir: .graphify\n");
+  const sameDirectory = existsSync(userDirectory);
+  if (!sameDirectory) put(userDirectory, "graphify.yaml", "state_dir: .graphify\n");
+  put(userDirectory, ".gitconfig", '[merge "graphify-json"]\n  driver = graphify merge-driver %O %A %B\n');
+  const result = migrateLegacyState({ root, userDirectory, apply: true });
+  expect(result.backups).toHaveLength(sameDirectory ? 1 : 2);
+  expect(read(root, "engram.yaml")).toBe("state_dir: .engram\n");
+  expect(read(userDirectory, "engram.yaml")).toBe("state_dir: .engram\n");
+  expect(read(userDirectory, ".gitconfig")).toContain('merge "engram-json"');
+});
+
+it("preflights nested destination names that differ only by case on a case-insensitive filesystem", () => {
+  const root = project();
+  put(root, ".graphify/.graphify_cache.json", "{}");
+  put(root, ".graphify/.ENGRAM_CACHE.json", "{}");
+  if (existsSync(join(root, ".GRAPHIFY"))) {
+    expect(() => migrateLegacyState({ root, apply: true })).toThrow(/collision/i);
+    expect(readdirSync(root)).toEqual([".graphify"]);
+  } else {
+    const result = migrateLegacyState({ root, apply: true });
+    expect(result.backups).toHaveLength(1);
+    expect(readdirSync(join(root, ".engram")).sort()).toEqual([".ENGRAM_CACHE.json", ".engram_cache.json"]);
+  }
+});
+
+it("refuses a hooks directory that contains a migration entry", () => {
+  const root = project();
+  put(root, ".git/config", "[core]\n  hooksPath = .kiro\n");
+  put(root, ".kiro/skills/graphify/SKILL.md", fixture("kiro.md"));
+  expect(() => migrateLegacyState({ root, apply: true })).toThrow(/hooksPath overlaps a migration entry/);
+  expect(read(root, ".kiro/skills/graphify/SKILL.md")).toBe(fixture("kiro.md"));
+  expect(readdirSync(root)).toEqual([".git", ".kiro"]);
+});
 
 afterEach(() => {
   for (const root of roots.splice(0)) {
@@ -133,7 +211,7 @@ it("resumes after the original was moved to its dated backup", () => {
   const originalRename = renameSync;
   const spy = vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
     originalRename(from, to);
-    if (String(to).endsWith("/originals/graphify.yaml")) throw new Error("interrupted");
+    if (String(to).endsWith(join("originals", "graphify.yaml"))) throw new Error("interrupted");
   });
   try {
     expect(() => migrateLegacyState({ root, apply: true })).toThrow("interrupted");
@@ -150,7 +228,7 @@ it("reports symlinks, shell and environment references, remote storage and prote
   const root = project();
   const outside = project();
   put(outside, "graph.json", "{}");
-  symlinkSync(outside, join(root, ".graphify_working"), "dir");
+  symlinkSync(outside, join(root, ".graphify_working"), "junction");
   put(root, ".env", "GRAPHIFY_STORE=neo4j\nGRAPHIFY_NEO4J_PASSWORD=secret\n");
   put(root, "scripts/example.sh", "#!/bin/sh\ngraphify query\n");
   put(root, ".engram/signed.json", '{"schema":"graphify_graph_v1","signature":"example"}');
@@ -158,7 +236,7 @@ it("reports symlinks, shell and environment references, remote storage and prote
   put(root, ".engram/pinned.json.sha256", "example");
   const plan = legacyMigrationToText(migrateLegacyState({ root, apply: true, env: { GRAPHIFY_STORE: "neo4j" } }));
   for (const expected of ["symlink", "scripts/example.sh", "GRAPHIFY_NEO4J_PASSWORD", "Neo4j", "Postgres", "Spanner", "signed.json", "pinned.json"]) {
-    expect(plan).toContain(expected);
+    expect(portable(plan)).toContain(expected);
   }
   expect(plan).not.toContain("secret");
   expect(read(outside, "graph.json")).toBe("{}");
@@ -217,12 +295,13 @@ it("refuses a destination symlink and reports a Git hook path outside the projec
   const outside = project();
   put(root, "graphify.yaml", "state_dir: .graphify\n");
   put(outside, "engram.yaml", "untouched");
-  symlinkSync(join(outside, "engram.yaml"), join(root, "engram.yaml"));
+  if (process.platform === "win32") symlinkSync(outside, join(root, "engram.yaml"), "junction");
+  else symlinkSync(join(outside, "engram.yaml"), join(root, "engram.yaml"));
   expect(() => migrateLegacyState({ root, apply: true })).toThrow(/collision.*engram.yaml/i);
   expect(read(outside, "engram.yaml")).toBe("untouched");
   rmSync(join(root, "engram.yaml"));
   git(root, "init", "-q");
-  git(root, "config", "--local", "core.hooksPath", outside);
+  git(root, "config", "--local", "core.hooksPath", portable(outside));
   put(outside, "post-commit", "# graphify-hook-start\ngraphify hook-rebuild\n# graphify-hook-end\n");
   const plan = migrateLegacyState({ root, apply: true });
   expect(plan.reports.join("\n")).toContain("custom Git hooks path outside the project");
@@ -257,7 +336,7 @@ it("preserves custom assistant entries and reports their locations", () => {
   expect(result.changes).toEqual([]);
   for (const [path, data] of Object.entries(inputs)) {
     expect(read(root, path)).toBe(data);
-    expect(result.reports.join("\n")).toContain(path);
+    expect(portable(result.reports.join("\n"))).toContain(path);
   }
   expect(result.reports.join("\n")).not.toContain("token");
 });
@@ -267,7 +346,8 @@ it("scans siblings and assistant pin manifests, preserving bytes when coverage i
   const artifact = '{"schema":"graphify_graph_v1"}';
   put(root, ".graphify/graph.json", artifact);
   put(root, ".claude/SHA256SUMS.txt", "a".repeat(64) + "  ../.graphify/graph.json\n");
-  symlinkSync("missing", join(root, ".claude/00-link"));
+  if (process.platform === "win32") symlinkSync(project(), join(root, ".claude/00-link"), "junction");
+  else symlinkSync("missing", join(root, ".claude/00-link"));
   const result = migrateLegacyState({ root, apply: true });
   expect(read(root, ".engram/graph.json")).toBe(artifact);
   expect(result.reports.join("\n")).toMatch(/uncertain/i);
@@ -279,7 +359,7 @@ it("reports only exact known variable identifiers in declarations and shell expa
   put(root, ".engram/.env", "GRAPHIFY_STORE=GRAPHIFY_NEO4J_PASSWORD\nGRAPHIFY_LAYOUT_CUSTOM=private\nOTHER=GRAPHIFY_SPANNER_DATABASE\n");
   put(root, ".engram/manual.sh", '#!/bin/sh\necho "$GRAPHIFY_LAYOUT" GRAPHIFY_POSTGRES_URL\n');
   const { reports } = migrateLegacyState({ root, env: { NOT_GRAPHIFY_STORE: "secret", GRAPHIFY_GATE: "secret" } });
-  const output = reports.join("\n");
+  const output = portable(reports.join("\n"));
   for (const name of ["GRAPHIFY_STORE", "GRAPHIFY_LAYOUT", "GRAPHIFY_GATE", ".engram/.env", ".engram/manual.sh"]) {
     expect(output).toContain(name);
   }
@@ -313,7 +393,7 @@ it("rejects a tampered pending journal and gives rollback instructions", () => {
   put(root, "graphify.yaml", "state_dir: .graphify\n");
   const fs = require("node:fs") as typeof import("node:fs");
   const spy = vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
-    if (String(to).endsWith("/originals/graphify.yaml")) throw new Error("interrupted");
+    if (String(to).endsWith(join("originals", "graphify.yaml"))) throw new Error("interrupted");
     renameSync(from, to);
   });
   try {
@@ -329,12 +409,26 @@ it("rejects a tampered pending journal and gives rollback instructions", () => {
   expect(read(root, "graphify.yaml")).toBe("state_dir: .graphify\n");
 });
 
-it("does not let a reused PID block recovery", () => {
+it.each(["/", "\\"])("rejects nested backup names in a version 1 journal (%s)", (separator) => {
+  const root = project();
+  const pending = ".engram-migration-pending";
+  put(root, `${pending}/plan.json`, JSON.stringify({
+    version: 1,
+    backup: `.engram-migration-backup-invalid${separator}nested`,
+    changes: [{ source: "graphify.yaml", target: "engram.yaml", before: "a".repeat(64), after: "b".repeat(64) }],
+    reports: [],
+  }));
+  expect(() => migrateLegacyState({ root, apply: true })).toThrow(/invalid migration journal/i);
+  expect(readdirSync(root)).toEqual([pending]);
+});
+
+// Only Linux can distinguish a reused live PID via /proc.
+it.runIf(process.platform === "linux")("does not let a reused PID block recovery", () => {
   const root = project();
   put(root, "graphify.yaml", "state_dir: .graphify\n");
   const fs = require("node:fs") as typeof import("node:fs");
   const spy = vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
-    if (String(to).endsWith("/originals/graphify.yaml")) throw new Error("interrupted");
+    if (String(to).endsWith(join("originals", "graphify.yaml"))) throw new Error("interrupted");
     renameSync(from, to);
   });
   try {
@@ -363,10 +457,59 @@ function crashRunner() {
   }
   const runner = fileURLToPath(new URL("./fixtures/legacy-state/crash-runner.mjs", import.meta.url));
   return (root: string, step: number | "readonly" = 0, raceTarget?: string,
-    platform?: "darwin" | "win32" | "linux-eio" | "win32-file-eio", raceKind?: "nonempty" | "file") =>
+    platform?: "darwin" | "win32" | "directory-eio" | "win32-file-eio" | "win32-readonly" | "unreadable" | "unreadable-opencode",
+    raceKind?: "nonempty" | "file") =>
     spawnSync(process.execPath, [runner, join(runtime, "legacy-state-converter.js"), root, String(step),
       raceTarget ?? "", platform ?? "", raceKind ?? ""], { encoding: "utf8", env: { ...process.env, PATH: "" } });
 }
+
+it("resumes a published read-only file with a leftover staging link", () => {
+  const run = crashRunner();
+  const pending = ".engram-migration-pending";
+  function readOnlyProject() {
+    const root = project();
+    put(root, "graphify.yaml", "state_dir: .graphify\n");
+    chmodSync(join(root, "graphify.yaml"), 0o444);
+    return root;
+  }
+  const baseline = run(readOnlyProject(), 0, undefined, "win32-readonly");
+  expect(baseline.stderr).toBe("");
+  const { steps } = JSON.parse(baseline.stdout) as { steps: string[] };
+  const publication = steps.lastIndexOf("linkSync");
+  const writable = steps.indexOf("chmodSync", publication);
+  const unlink = steps.lastIndexOf("unlinkSync");
+  expect(publication).toBeGreaterThan(0);
+  expect(writable).toBeGreaterThan(publication);
+  expect(unlink).toBeGreaterThan(writable);
+  for (const step of [publication, writable, unlink]) {
+    const root = readOnlyProject();
+    const staged = join(root, pending, "staged", "engram.yaml");
+    const target = join(root, "engram.yaml");
+    expectInterrupted(run(root, step + 1, undefined, "win32-readonly"), steps[step]);
+    if (step < unlink) expect(statSync(staged).ino).toBe(statSync(target).ino);
+    else expect(existsSync(staged)).toBe(false);
+    expect(Boolean(statSync(target).mode & 0o222)).toBe(step !== publication);
+    const resumed = run(root, 0, undefined, "win32-readonly");
+    expect(resumed.stderr).toBe("");
+    const { result } = JSON.parse(resumed.stdout);
+    expect(existsSync(join(result.backups[0], "staged", "engram.yaml"))).toBe(false);
+    expect(statSync(target).mode & 0o222).toBe(0);
+    expect(read(root, "engram.yaml")).toBe("state_dir: .engram\n");
+    expect(read(result.backups[0], "originals/graphify.yaml")).toBe("state_dir: .graphify\n");
+  }
+});
+
+it("keeps the OpenCode plugin when an alternate registration cannot be read", () => {
+  const root = project();
+  put(root, ".opencode/plugins/graphify.js", fixture("opencode.txt"));
+  put(root, ".config/opencode/opencode.json", "{}");
+  const applied = crashRunner()(root, 0, undefined, "unreadable-opencode");
+  expect(applied.stderr).toBe("");
+  expect(applied.status).toBe(0);
+  expect(JSON.parse(applied.stdout).result.reports.join("\n")).toContain("review alternate OpenCode plugin registration");
+  expect(read(root, ".opencode/plugins/graphify.js")).toBe(fixture("opencode.txt"));
+  expect(existsSync(join(root, ".opencode/plugins/engram.js"))).toBe(false);
+});
 
 function interruptedProject() {
   const root = project();
@@ -375,36 +518,42 @@ function interruptedProject() {
   return root;
 }
 
-it.each(["darwin", "win32"] as const)("applies with %s directory sync and process identity limitations", (platform) => {
-  const run = crashRunner();
-  const applied = run(interruptedProject(), 0, undefined, platform);
-  expect(applied.stderr).toBe("");
-  expect(applied.status).toBe(0);
-  const { steps } = JSON.parse(applied.stdout) as { steps: string[] };
-  const claimStep = steps.indexOf("linkSync") + 1;
-  expect(claimStep).toBeGreaterThan(0);
-  const root = interruptedProject();
-  expect(run(root, claimStep, undefined, platform).signal).toBe("SIGKILL");
-  const pending = ".engram-migration-pending";
-  const claim = `${pending}/claim-initial`;
-  const owner = json(root, claim);
-  expect(owner.identity).toBeUndefined();
-  put(root, claim, JSON.stringify({ ...owner, pid: process.pid }));
-  const uncertain = run(root, 0, undefined, platform);
-  expect(uncertain.stderr).toContain(`released-${owner.token}`);
-  put(root, `${pending}/released-${owner.token}`, "");
-  const resumed = run(root, 0, undefined, platform);
-  expect(resumed.stderr).toBe("");
-  expect(resumed.status).toBe(0);
-  const { result } = JSON.parse(resumed.stdout);
-  expect(read(root, ".engram/graph.json")).toBe('{"schema":"engram_graph_v1"}');
-  expect(read(root, "engram.yaml")).toBe("state_dir: .engram\n");
-  expect(read(result.backups[0], "originals/.graphify/graph.json")).toBe('{"schema":"graphify_graph_v1"}');
-});
+for (const platform of ["darwin", "win32"] as const) {
+  // Emulating a failing directory fsync needs Node to open a directory first.
+  it.runIf(platform !== "darwin" || process.platform !== "win32")(
+    `applies with ${platform} directory sync and process identity limitations`, () => {
+      const run = crashRunner();
+      const applied = run(interruptedProject(), 0, undefined, platform);
+      expect(applied.stderr).toBe("");
+      expect(applied.status).toBe(0);
+      const { steps } = JSON.parse(applied.stdout) as { steps: string[] };
+      const claimStep = steps.indexOf("linkSync") + 1;
+      expect(claimStep).toBeGreaterThan(0);
+      const root = interruptedProject();
+      expectInterrupted(run(root, claimStep, undefined, platform));
+      const pending = ".engram-migration-pending";
+      const claim = `${pending}/claim-initial`;
+      const owner = json(root, claim);
+      expect(owner.identity).toBeUndefined();
+      put(root, claim, JSON.stringify({ ...owner, pid: process.pid }));
+      const uncertain = run(root, 0, undefined, platform);
+      expect(uncertain.stderr).toContain(`released-${owner.token}`);
+      put(root, `${pending}/released-${owner.token}`, "");
+      const resumed = run(root, 0, undefined, platform);
+      expect(resumed.stderr).toBe("");
+      expect(resumed.status).toBe(0);
+      const { result } = JSON.parse(resumed.stdout);
+      expect(read(root, ".engram/graph.json")).toBe('{"schema":"engram_graph_v1"}');
+      expect(read(root, "engram.yaml")).toBe("state_dir: .engram\n");
+      expect(read(result.backups[0], "originals/.graphify/graph.json")).toBe('{"schema":"graphify_graph_v1"}');
+    },
+  );
+}
 
-it("fails safely when directory fsync reports an I/O error", () => {
+// Windows has no directory fsync in Node. Its file fsync is tested below.
+it.runIf(process.platform !== "win32")("fails safely when directory fsync reports an I/O error", () => {
   const root = interruptedProject();
-  const applied = crashRunner()(root, 0, undefined, "linux-eio");
+  const applied = crashRunner()(root, 0, undefined, "directory-eio");
   expect(applied.stderr).toMatch(/injected EIO[\s\S]*Rollback/);
   expect(readdirSync(root).sort()).toEqual([".graphify", "graphify.yaml"]);
 });
@@ -441,7 +590,7 @@ it.each(["darwin", "win32"] as const)("rejects a case variant of a state directo
   expect(readdirSync(root).sort()).toEqual([".git", ".graphify", "graphify.yaml"]);
 });
 
-it("recovers the same state and originals after SIGKILL at each write and switch boundary", () => {
+it("recovers the same state and originals after abrupt exit at each write and switch boundary", () => {
   const run = crashRunner();
   const baseline = run(interruptedProject());
   expect(baseline.stderr).toBe("");
@@ -462,7 +611,7 @@ it("recovers the same state and originals after SIGKILL at each write and switch
   for (const [index, name] of steps.entries()) {
     const root = interruptedProject();
     const cut = run(root, index + 1);
-    expect(cut.signal, `${index + 1}: ${name}\n${cut.stderr}`).toBe("SIGKILL");
+    expectInterrupted(cut, `${index + 1}: ${name}\n${cut.stderr}`);
     const resumed = migrateLegacyState({ root, apply: true });
     expect(resumed.dryRun).toBe(false);
     verify(root);
@@ -498,11 +647,13 @@ it.each(["nonempty", "file"] as const)("preserves a concurrent %s destination cr
 
 it("uses the last ordinary core section and refuses included Git config before any write", () => {
   const root = project();
+  const outside = project();
   git(root, "init", "-q");
-  put(root, ".git/config", read(root, ".git/config") + '[core]\n\thooksPath = ".hooks" # comment\n');
+  put(root, ".git/config", read(root, ".git/config") +
+    `[core]\n\thooksPath = "${portable(outside)}"\n[core]\n\thooksPath = ".hooks" # comment\n`);
   put(root, ".hooks/post-commit", "#!/bin/sh\n" + fixture("post-commit.txt"));
   put(root, ".git/hooks/post-commit", "#!/bin/sh\n" + fixture("post-commit.txt"));
-  migrateLegacyState({ root, apply: true });
+  expect(migrateLegacyState({ root, apply: true }).reports.join("\n")).not.toContain("custom Git hooks path outside the project");
   expect(read(root, ".hooks/post-commit")).toContain("command -v engram");
   expect(read(root, ".git/hooks/post-commit")).toContain("command -v graphify");
   put(root, "graphify.yaml", "state_dir: .graphify\n");
@@ -605,6 +756,7 @@ it("wires dry run, apply, user scope and JSON through the Commander command", as
   const command = (...options: string[]) => {
     const program = new Command().exitOverride().configureOutput({ writeErr: () => {} });
     registerLegacyStateCommand(program);
+    expect(program.commands[0]?.helpInformation()).toContain("Apply the verified migration and retain a dated backup\n");
     return program.parseAsync(["migrate-state", "--root", root, ...options], { from: "user" });
   };
   const output = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -632,11 +784,13 @@ it("cleans a failed preparation with a read-only staged directory", () => {
   const root = project();
   put(root, ".graphify/readonly/graph.json", "{}");
   chmodSync(join(root, ".graphify/readonly"), 0o555);
+  const originalMode = statSync(join(root, ".graphify/readonly")).mode & 0o777;
+  if (process.platform !== "win32") expect(originalMode).toBe(0o555);
   const failed = crashRunner()(root, "readonly");
   expect(failed.status).toBe(1);
   expect(failed.stderr).toMatch(/injected failure after staging a read-only directory[\s\S]*Rollback/);
   expect(readdirSync(root)).toEqual([".graphify"]);
-  expect(statSync(join(root, ".graphify/readonly")).mode & 0o777).toBe(0o555);
+  expect(statSync(join(root, ".graphify/readonly")).mode & 0o777).toBe(originalMode);
 });
 
 it("does not rewrite a pinned artifact on a second pass after moving its state tree", () => {
@@ -658,7 +812,14 @@ it("keeps scanning siblings after an unreadable entry and leaves moved data stab
   put(root, "skills/pins.json", JSON.stringify({ ".graphify/pinned.json": "a".repeat(64) }));
   put(root, ".graphify/.graphify_cache.json", artifact);
   put(root, ".graphify/pinned.json", artifact);
-  const result = migrateLegacyState({ root, apply: true });
+  let result;
+  if (process.platform === "win32") {
+    const applied = crashRunner()(root, 0, undefined, "unreadable");
+    expect(applied.stderr).toBe("");
+    result = JSON.parse(applied.stdout).result as ReturnType<typeof migrateLegacyState>;
+  } else {
+    result = migrateLegacyState({ root, apply: true });
+  }
   expect(result.reports.join("\n")).toMatch(/00-unreadable.*pin coverage uncertain/);
   expect(result.reports.join("\n")).toMatch(/pinned\.json.*digest-pinned/);
   expect(read(root, ".engram/.graphify_cache.json")).toBe(artifact);
@@ -670,13 +831,16 @@ it("moves a known skill and version marker while reporting custom skill director
   put(root, ".kiro/skills/graphify/SKILL.md", fixture("kiro.md"));
   put(root, ".kiro/skills/graphify/.graphify_version", "0.18.0");
   put(root, ".aider/graphify/SKILL.md", "# Private graphify skill\n");
+  put(root, ".aider/graphify/.graphify_version", "0.18.0");
   put(root, ".copilot/skills/graphify", "unexpected file");
   const result = migrateLegacyState({ root, apply: true });
   expect(read(root, ".kiro/skills/engram/.engram_version")).toBe("0.18.0");
   expect(read(root, ".kiro/skills/engram/SKILL.md")).toContain("engram query");
   expect(read(root, ".aider/graphify/SKILL.md")).toBe("# Private graphify skill\n");
-  expect(result.reports.join("\n")).toContain(".aider/graphify");
-  expect(result.reports.join("\n")).toContain(".copilot/skills/graphify");
+  expect(read(root, ".aider/graphify/.graphify_version")).toBe("0.18.0");
+  expect(existsSync(join(root, ".aider/engram"))).toBe(false);
+  expect(portable(result.reports.join("\n"))).toContain(".aider/graphify");
+  expect(portable(result.reports.join("\n"))).toContain(".copilot/skills/graphify");
 });
 
 it("reports linked Git metadata and custom hook references without leaking values", () => {
@@ -703,7 +867,7 @@ it.each(["staged", "original", "published"])("refuses resume when the %s bytes a
   put(root, "graphify.yml", "state_dir: .graphify\n");
   const fs = require("node:fs") as typeof import("node:fs");
   const spy = vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
-    if (String(to).endsWith("/originals/graphify.yml")) throw new Error("interrupted");
+    if (String(to).endsWith(join("originals", "graphify.yml"))) throw new Error("interrupted");
     renameSync(from, to);
   });
   try {

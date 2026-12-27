@@ -2,6 +2,7 @@
 export const legacyOutputName = "graphify-out";
 export const stateNames = [".graphify", legacyOutputName];
 export const currentStateName = ".engram";
+export const rootStateFiles = ["graph.json", "flows.json", "scene.json", "bundle.json", "detect.json"];
 export const workingName = /^\.graphify_/;
 export const workingTarget = ".engram_";
 export const configNames = ["graphify.yaml", "graphify.yml", ".graphifyignore"];
@@ -74,8 +75,11 @@ const schemaId = /^graphify(_[\w-]+_v\d+|\.[\w-]+\/v\d+)$/;
 const legacyStatePath = /(^|[\\/])(?:\.graphify|graphify-out)(?=[\\/]|$)/g;
 const legacyConfigPath = /(^|[\\/])(?:graphify\.ya?ml|\.graphifyignore)(?=[\\/]|$)/g;
 
+export const slashPath = (value: string): string => value.replaceAll("\\", "/");
+
 export function stateReference(value: string): string {
-  if (/^(?:[a-z][a-z\d+.-]*:|[/\\]{2})|[$%]/i.test(value)) return value;
+  const driveAbsolute = /^[a-z]:[/\\](?![/\\])/i.test(value);
+  if (/[$%]/.test(value) || (!driveAbsolute && /^(?:[a-z][a-z\d+.-]*:|[/\\]{2})/i.test(value))) return value;
   return value.replace(legacyStatePath, "$1.engram")
     .replace(legacyConfigPath, (match) => match.replace(oldName, newName))
     .replace(/(^|[\\/])\.graphify_/g, "$1.engram_");
