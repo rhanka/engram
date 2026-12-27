@@ -3,14 +3,14 @@ import { replacementEnvironmentName } from "./legacy-state-names.js";
 /** @deprecated Legacy environment warnings are no longer issued. */
 export function clearEngramEnvWarningsForTests(): void {}
 
-function rejectLegacyEnvironmentName(key: string): void {
+export function requireMigratedEnvironmentName(key: string): void {
   const replacement = replacementEnvironmentName(key);
   if (replacement) throw new Error(`${key} is set. Use ${replacement} instead.`);
 }
 
 export function requireMigratedEnvironment(env: NodeJS.ProcessEnv = process.env): void {
   for (const key of Object.keys(env)) {
-    if (env[key] !== undefined) rejectLegacyEnvironmentName(key);
+    if (env[key] !== undefined) requireMigratedEnvironmentName(key);
   }
 }
 
@@ -64,7 +64,7 @@ export function pushEngramEnv(
       `pushEngramEnv refuses secret-carrying keys (${newKey}); write the single exact key instead`,
     );
   }
-  rejectLegacyEnvironmentName(newKey);
+  requireMigratedEnvironmentName(newKey);
   requireMigratedEnvironment(env);
   const previousValue = env[newKey];
   if (value === undefined) delete env[newKey];
