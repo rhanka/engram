@@ -30,4 +30,5 @@ declare module "node:fs" {
 
 declare module "node:path" {
   export function dirname(path: string): string;
+  export function resolve(path: string): string;
 }
