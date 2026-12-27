@@ -156,8 +156,10 @@ function runInstalledCli(args: string[]): RunResult {
 function probesDir(): string {
   const probes = join(kit, "node_modules/.p18-probes");
   mkdirSync(probes, { recursive: true });
-  writeFileSync(join(probes, "esm.mjs"), `import * as c from "@sentropic/engram/corpus"; console.log(JSON.stringify(Object.keys(c).sort()));\n`);
-  writeFileSync(join(probes, "cjs.cjs"), `const c = require("@sentropic/engram/corpus"); console.log(JSON.stringify(Object.keys(c).sort()));\n`);
+  // Reaching wire validation exercises the shipped schema assets and their byte pins in both module formats.
+  const check = 'assert.throws(() => c.encodeSessionHandoff({ frame: { artifact: Buffer.of(1), messages: { genesis: null } }, query: { messages: {} }, attestation: {}, excludedFrameRoots: [] }), /Wire domain/);';
+  writeFileSync(join(probes, "esm.mjs"), `import assert from "node:assert/strict"; import * as c from "@sentropic/engram/corpus"; ${check} console.log(JSON.stringify(Object.keys(c).sort()));\n`);
+  writeFileSync(join(probes, "cjs.cjs"), `const assert = require("node:assert/strict"); const c = require("@sentropic/engram/corpus"); ${check} console.log(JSON.stringify(Object.keys(c).sort()));\n`);
   return probes;
 }
 const stable = (v: unknown): string => JSON.stringify(v, (_k, x) => typeof x === "bigint" ? String(x) : x instanceof Uint8Array ? Buffer.from(x).toString("base64url") : x) ?? "";
@@ -245,11 +247,11 @@ describe("P18 packed handoff", () => {
     expect(cjs.status, cjs.stderr).toBe(0);
     for (const out of [esm.stdout, cjs.stdout]) {
       const keys = JSON.parse(out.trim().split("\n").pop() ?? "[]") as string[];
-      for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "groundBackend"]) expect(keys).toContain(name);
+      for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "groundBackend", "encodeSessionHandoff"]) expect(keys).toContain(name);
       for (const forbidden of ["advanceFrame", "latentQuery", "learningReceipt"]) expect(keys).not.toContain(forbidden);
     }
     const decl = readFileSync(join(kit, "node_modules/@sentropic/engram/dist/corpus.d.ts"), "utf8");
-    for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "groundBackend"]) expect(decl).toContain(name);
+    for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "groundBackend", "encodeSessionHandoff"]) expect(decl).toContain(name);
   });
 
   it("the kit holds its package.json and lockfile v3 with file:tarballs/engram.tgz and apache-arrow at exactly 21.2.0, the cache entry of every remote package and integrity of that lock, the grammar assets, the licences with LICENSE-CONTRACTS, the three engram schemas and the Arrow profile, the nine L04 files, and the per-file inventory", () => {
