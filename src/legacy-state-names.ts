@@ -30,6 +30,12 @@ export const assistantSkillDirs = [
   ".opencode/skills", ".copilot/skills", ".claw/skills", ".factory/skills",
   ".trae/skills", ".kiro/skills", ".hermes/skills", ".gemini/config/skills", "skills",
 ];
+export const legacySpannerNames = {
+  node: "graphify_nodes",
+  edge: "graphify_edges",
+  meta: "graphify_meta",
+  propertyGraph: "graphify",
+} as const;
 export const legacyNeo4jMetaLabel = "GraphifyMeta";
 export const legacyStudioBundleKey = "__GRAPHIFY_BUNDLE__";
 export const oldName = "graphify";
