@@ -49,7 +49,7 @@ raw/
 Install and set up the skill for your platform:
 
 ```bash
-npm install -g engram
+npm install -g @sentropic/engram
 
 engram install                        # Claude Code
 engram install --platform codex       # Codex

@@ -129,7 +129,7 @@ Generated artifacts live under `.engram/ontology/`:
       <entity-id>.md
 ```
 
-These artifacts are local runtime outputs by default. Whether a consuming project commits them is a project decision, not a Engram default.
+These artifacts are local runtime outputs by default. Whether a consuming project commits them is a project decision, not an Engram default.
 
 Implemented command surface:
 

@@ -55,9 +55,9 @@ This section is the architecture boundary. These exclusions are deliberate.
 
 ## Source of truth (corrected framing)
 
-engram already treats `graph.json` as canonical for topology + `node.description` (the description-contract work). Citations are a **deliberate, necessary exception**, forced by the user's own two constraints — "extract ALL citations" AND "don't bloat graph.json": the exhaustive set cannot be both lean-on-graph.json and full-on-graph.json. So:
+Engram already treats `graph.json` as canonical for topology + `node.description` (the description-contract work). Citations are a **deliberate, necessary exception**, forced by the user's own two constraints — "extract ALL citations" AND "don't bloat graph.json": the exhaustive set cannot be both lean-on-graph.json and full-on-graph.json. So:
 
-- The **upstream source** of citations is the EXTRACTION output (the per-chunk extraction JSON engram already persists).
+- The **upstream source** of citations is the EXTRACTION output (the per-chunk extraction JSON Engram already persists).
 - The build aggregation pass produces, in ONE pass over the assembled graph, **two co-derived projections**: graph.json (`citation_count` + K-bounded inline `citations`) and `citations.json` (the full per-entity set). Neither derives from the other; both derive from extraction.
 - `citations.json` is the durable carrier of the exhaustive tail beyond K. It is rebuildable from the extraction output (LLM-free), not from graph.json's K-bounded inline set. graph.json remains canonical for topology + descriptions and delegates the citation tail to this co-derived sidecar.
 

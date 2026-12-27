@@ -1,6 +1,6 @@
 # Architecture
 
-engram is now an assistant skill backed by a TypeScript runtime rooted in `src/`. The skill orchestrates the runtime; the runtime can also be used standalone through the packaged CLI and public helper exports.
+Engram is now an assistant skill backed by a TypeScript runtime rooted in `src/`. The skill orchestrates the runtime; the runtime can also be used standalone through the packaged CLI and public helper exports.
 
 ## Pipeline
 

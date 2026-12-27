@@ -3,7 +3,7 @@
 ## Status
 
 - Product: Engram
-- Target npm package: engram@0.4.23
+- npm package: `@sentropic/engram`
 - Maintained product branch: main
 - Runtime state root: .engram/
 - Legacy read fallback: .engram/graph.json is still accepted for compatibility, but new writes target .engram/
@@ -22,7 +22,7 @@ Engram turns a folder into a graph with explicit provenance, communities, report
 - New runtime artifacts are written under .engram/.
 - .engram/ is local state and is gitignored by default.
 - Assistants must prefer .engram/GRAPH_REPORT.md and .engram/wiki/index.md before broad raw-file traversal.
-- Codex explicit invocation is $engram, not /engram.
+- Codex explicit invocation is `$engram`.
 - The TypeScript skill runtime must prove runtime: typescript in .engram/.engram_runtime.json.
 - Review and commit recommendation features are advisory. They do not stage files, create commits, or mutate branches.
 - The graph remains file-based by default. Optional external graph mirrors are opt-in pushed projections specified in SPEC_STORAGE_BACKENDS.md; they are never the source of truth and never the default. SQLite-as-primary-store and embeddings are deferred, not default architecture.
@@ -129,7 +129,7 @@ On finalization paths that run the description stage, a graph with zero descript
 
 ## Configured Ontology Dataprep Profiles
 
-Configured ontology dataprep profiles are an additive layer over the existing pipeline. They activate only through a discovered project config (`engram.yaml`, `engram.yaml`, `.engram/config.yaml`, `.engram/config.yml`) or an explicit `--config`/`--profile` option. Without that activation, the normal non-profile engram behavior and base `validateExtraction()` contract remain unchanged.
+Configured ontology dataprep profiles are an additive layer over the existing pipeline. They activate only through a discovered project config (`engram.yaml`, `engram.yaml`, `.engram/config.yaml`, `.engram/config.yml`) or an explicit `--config`/`--profile` option. Without that activation, the normal non-profile Engram behavior and base `validateExtraction()` contract remain unchanged.
 
 Project config owns physical inputs: corpus paths, generated semantic sidecars, registry files, exclusions, PDF/OCR policy, and `.engram/` output state. Ontology profiles own semantic constraints: allowed node types, relation types, citation policy, hardening statuses, and named registry bindings. CSV, JSON, and YAML registries are normalized into ordinary Engram extraction fragments.
 
@@ -234,7 +234,7 @@ Project-scoped installers:
 - engram cursor install writes .cursor/rules/engram.mdc.
 - engram vscode install writes .github/copilot-instructions.md and the global Copilot skill.
 - engram kiro install writes .kiro/skills/engram/SKILL.md, .engram_version, and .kiro/steering/engram.md.
-- engram antigravity install writes .agent/rules/engram.md, .agent/workflows/engram.md, and the global Antigravity skill.
+- engram antigravity install writes .agents/rules/engram.md, .agents/workflows/engram.md, and the global Antigravity skill.
 - Aider, OpenClaw, Droid, Trae, Trae CN, and related AGENTS.md platforms write AGENTS.md instructions.
 
 Global skill installers:
@@ -331,7 +331,7 @@ The implemented product is considered aligned with this spec when:
 
 - npm build succeeds
 - full test suite succeeds
-- .engram hook rebuild succeeds, allowing known optional fixture grammar warnings
+- engram hook-rebuild succeeds, allowing known optional fixture grammar warnings
 - README and multilingual READMEs describe .engram, review features, assistant platform installers, release guards, install previews, and configured ontology dataprep profiles consistently
 - assistant skills reference .engram and TypeScript runtime proof
 - review and commit recommendation outputs remain advisory

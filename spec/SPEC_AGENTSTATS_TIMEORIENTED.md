@@ -34,7 +34,7 @@ This spec must remain generic — no real customer/partner/proprietary examples.
 ## 1. The `t` time attribute (normative)
 
 Any node or edge with a temporal anchor MAY carry these fields. The contract is
-**shared** — any engram graph (not only agent-stats) that stamps `t` becomes
+**shared** — any Engram graph (not only agent-stats) that stamps `t` becomes
 renderable by the temporal layouts and sliceable by the window query. This is the
 attribute the graph-display-variants "time-oriented" variant consumes.
 
@@ -148,7 +148,7 @@ consumer has to guess:
 ```
 
 ```text
-engram time-slice [--since <epoch-ms|ISO-8601>] [--until <epoch-ms|ISO-8601>]
+Engram time-slice [--since <epoch-ms|ISO-8601>] [--until <epoch-ms|ISO-8601>]
                     [--graph <path>] [--config <path>] [--out <path>] [--force] [--json]
 ```
 
@@ -333,7 +333,7 @@ contract.
 ### 4.2 CLI
 
 ```text
-engram recall --as-of <epoch-ms|ISO-8601> [--graph <path>]
+Engram recall --as-of <epoch-ms|ISO-8601> [--graph <path>]
                 [--config <path>] [--store <id>] [--json]
 ```
 

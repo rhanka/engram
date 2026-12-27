@@ -266,7 +266,7 @@ export interface LlmMeshAdapter {
 }
 ```
 
-This is the preferred integration point for an external multi-provider runtime. Vercel AI SDK or any other SDK can exist behind this adapter, but should not become a Engram core dependency unless there is a separate product decision.
+This is the preferred integration point for an external multi-provider runtime. Vercel AI SDK or any other SDK can exist behind this adapter, but should not become an Engram core dependency unless there is a separate product decision.
 
 ## Error Behavior
 

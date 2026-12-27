@@ -45,7 +45,7 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 **Ordering constraint**: Track C MUST land before Track B's Svelte reconciliation studio. The studio inherits the HTML accessibility + visual encoding patterns shipped by C2/C3, otherwise it ships with the same gaps and we re-do them in the studio layer.
 
 **Plan (1/3)** — lots scoped, sizing per drumbeat audit:
-- [x] **Lot C1 — Review-precision** (S/M, ~5 days). Ports GraphStore adapter, flow tracing, affected-flows, review context, unified-diff/risk scoring, criticality weights, security keywords, test-gap detection. Builds on existing `engram review-*` and `src/flows.ts`. Lot scope is captured; implementation not started.
+- [x] **Lot C1 — Review-precision** (S/M, ~5 days). Ports GraphStore adapter, flow tracing, affected-flows, review context, unified-diff/risk scoring, criticality weights, security keywords, test-gap detection. Builds on existing `Engram review-*` and `src/flows.ts`. Lot scope is captured; implementation not started.
 - [ ] **Lot C2 — HTML a11y** (S/M, ~3–4 days). Tab order, ARIA labels, focus management, live regions, help overlay, labelled search, status announcements, contrast / colour-blind palette. Lands in `engram export html` first; CI gate via `axe-core` or `pa11y` on an HTML fixture.
 - [ ] **Lot C3 — Node-shape + edge encoding + legend** (S, ~2–3 days). Sources: rows 11–15, 18 in the HTML a11y / visual matrix. Non-colour-only file_type cue, edge direction clarification, edge style by relation, legend panel, inline SVG icons. Depends on C2 styling layer.
 

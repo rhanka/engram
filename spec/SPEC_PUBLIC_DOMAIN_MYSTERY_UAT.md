@@ -4,7 +4,7 @@
 
 Use the external `public-domaine-mystery-sagas-pack` repository as a real open corpus for ontology lifecycle UATs and UI mockups.
 
-This is not a Engram fixture package. Engram must not vendor the real corpus. The corpus remains external so Engram can stay generic, small, and license-isolated while still testing against realistic text.
+This is not an Engram fixture package. Engram must not vendor the real corpus. The corpus remains external so Engram can stay generic, small, and license-isolated while still testing against realistic text.
 
 External corpus repository:
 
@@ -224,7 +224,7 @@ Regenerate the graph in the pack when the corpus or Engram behavior changes:
 
 ```bash
 cd ../public-domaine-mystery-sagas-pack
-engram . --all
+Engram . --all
 ```
 
 For isolated experiments, prepare a disposable Engram UAT folder outside the Engram repository:
@@ -239,7 +239,7 @@ cp ../public-domaine-mystery-sagas-pack/corpus/arsene-lupin/the-extraordinary-ad
 Run a normal knowledge-base graph first:
 
 ```bash
-engram /tmp/engram-mystery-uat --all
+Engram /tmp/engram-mystery-uat --all
 ```
 
 Then add a project-owned `engram.yaml`, ontology profile and optional registries in the UAT folder, run configured dataprep, profile extraction, validation, ontology output and patch dry-runs. The exact profile files should live in the UAT repo or temporary folder, not in Engram package fixtures.

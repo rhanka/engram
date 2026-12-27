@@ -516,9 +516,9 @@ The functions consume `ReviewGraphStoreLike`; they must not import Graphology di
 Add public CLI commands:
 
 ```text
-engram flows build --graph .engram/graph.json --out .engram/flows.json [--max-depth 15] [--include-tests]
-engram flows list --flows .engram/flows.json [--sort criticality|depth|node-count|file-count|name] [--limit 50] [--json]
-engram flows get <flow-id> --flows .engram/flows.json --graph .engram/graph.json [--json]
+Engram flows build --graph .engram/graph.json --out .engram/flows.json [--max-depth 15] [--include-tests]
+Engram flows list --flows .engram/flows.json [--sort criticality|depth|node-count|file-count|name] [--limit 50] [--json]
+Engram flows get <flow-id> --flows .engram/flows.json --graph .engram/graph.json [--json]
 ```
 
 Add skill-runtime equivalents:
@@ -609,10 +609,10 @@ Mapping rules:
 Public CLI supports the same file discovery convention as existing review commands:
 
 ```text
-engram affected-flows [files...] --flows .engram/flows.json --graph .engram/graph.json
-engram affected-flows --files src/a.ts,src/b.ts
-engram affected-flows --base main --head HEAD
-engram affected-flows --staged
+Engram affected-flows [files...] --flows .engram/flows.json --graph .engram/graph.json
+Engram affected-flows --files src/a.ts,src/b.ts
+Engram affected-flows --base main --head HEAD
+Engram affected-flows --staged
 ```
 
 Resolution order:
@@ -999,10 +999,10 @@ When flow artifact is provided:
 Public CLI:
 
 ```text
-engram minimal-context --task "review PR" --graph .engram/graph.json
-engram minimal-context --files src/a.ts --flows .engram/flows.json
-engram minimal-context --base main --head HEAD
-engram minimal-context --json
+Engram minimal-context --task "review PR" --graph .engram/graph.json
+Engram minimal-context --files src/a.ts --flows .engram/flows.json
+Engram minimal-context --base main --head HEAD
+Engram minimal-context --json
 ```
 
 Skill runtime:
@@ -1044,10 +1044,10 @@ F10 ports the agent workflow guidance from CRG rather than a storage primitive:
 Distributed Engram skills must keep existing build/update/query behavior intact, but review-oriented workflows start with:
 
 ```text
-engram minimal-context --task "review PR" --graph .engram/graph.json
+Engram minimal-context --task "review PR" --graph .engram/graph.json
 ```
 
-Codex-specific skills must spell the user-facing trigger as `$engram`, not `/engram`, while shell examples can still use `engram`.
+Codex uses the `$engram` skill trigger. Shell examples use the `engram` executable.
 
 ### Workflow States
 
@@ -1062,9 +1062,9 @@ The review workflow has five states:
 ### CRG Tool Mapping
 
 ```text
-get_minimal_context -> engram minimal-context
+get_minimal_context -> Engram minimal-context
 detect_changes      -> engram detect-changes
-get_affected_flows  -> engram affected-flows
+get_affected_flows  -> Engram affected-flows
 get_review_context  -> engram review-context
 ```
 

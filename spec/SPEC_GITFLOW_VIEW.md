@@ -246,11 +246,11 @@ Two sizing knobs live on this view's boundary and are worth naming:
 ## 6. Data pipeline
 
 ```
-engram agent-stats sync                          # parse transcripts → facts
-engram agent-stats project-graph \
+Engram agent-stats sync                          # parse transcripts → facts
+Engram agent-stats project-graph \
   --config cfg.json --out graph.json \
   --git-since all --git-max-count 3000             # per-repo Commit/Branch/Session DAG
-engram merge-graphs a.json b.json … --out m.json # multi-repo union
+Engram merge-graphs a.json b.json … --out m.json # multi-repo union
 node .engram/scratch/build-multi-gitflow.mjs     # the all-repos orchestration of the above
 ```
 
