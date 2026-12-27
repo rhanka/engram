@@ -1,3 +1,4 @@
+import { migrateLegacyState } from "../src/migrate-state.js";
 /** Detection falls back to .gitignore and skips sibling worktrees. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -34,20 +35,21 @@ describe("detect .gitignore fallback", () => {
     expect(code.some((f) => f.includes("generated"))).toBe(false);
   });
 
-  it("prefers .engramignore over .gitignore when both exist", () => {
+  it("requires conversion of ignore rules and gives the converted rules precedence", () => {
     mkdirSync(join(tmpDir, ".git"));
     // .gitignore would exclude main.py; .engramignore excludes only other.py
     writeFileSync(join(tmpDir, ".gitignore"), "main.py\n");
     writeFileSync(join(tmpDir, ".engramignore"), "other.py\n");
     writeFileSync(join(tmpDir, "main.py"), "x = 1");
     writeFileSync(join(tmpDir, "other.py"), "x = 2");
+    expect(() => detect(tmpDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root: tmpDir, apply: true });
 
     const result = detect(tmpDir);
     const code = result.files.code;
 
-    // .gitignore must NOT be applied because .engramignore exists
+    // The converted ignore file takes precedence over .gitignore.
     expect(code.some((f) => f.endsWith("main.py"))).toBe(true);
-    // .engramignore IS applied
     expect(code.some((f) => f.endsWith("other.py"))).toBe(false);
   });
 
@@ -62,13 +64,15 @@ describe("detect .gitignore fallback", () => {
     expect(result.engramignore_patterns).toBe(0);
   });
 
-  it("treats an explicit empty .engramignore as no patterns (no fallback)", () => {
+  it("requires conversion of empty ignore rules and preserves their precedence", () => {
     // User intent: empty .engramignore explicitly disables fallback.
     mkdirSync(join(tmpDir, ".git"));
     writeFileSync(join(tmpDir, ".engramignore"), "");
     writeFileSync(join(tmpDir, ".gitignore"), "main.py\n");
     writeFileSync(join(tmpDir, "main.py"), "x = 1");
 
+    expect(() => detect(tmpDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root: tmpDir, apply: true });
     const result = detect(tmpDir);
 
     expect(result.files.code.some((f) => f.endsWith("main.py"))).toBe(true);
