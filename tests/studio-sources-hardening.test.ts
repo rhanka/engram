@@ -29,7 +29,7 @@ const CSP = "sandbox; default-src 'none'";
 function makeRoot(): { root: string; stateDir: string; roots: string[] } {
   const root = mkdtempSync(join(tmpdir(), "engram-sources-hardening-"));
   tempDirs.push(root);
-  const stateDir = join(root, ".graphify");
+  const stateDir = join(root, ".engram");
   mkdirSync(join(root, "corpus"), { recursive: true });
   mkdirSync(stateDir, { recursive: true });
   mkdirSync(join(stateDir, "profile"), { recursive: true });

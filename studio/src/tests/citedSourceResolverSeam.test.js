@@ -30,7 +30,7 @@ import {
  * do not relax them to make a build go green.
  * ======================================================================== */
 
-const CONVERTED = ".graphify/converted/pdf/AM10014.02.01.09_R19.page-images_7668479ef707.md";
+const CONVERTED = ".engram/converted/pdf/AM10014.02.01.09_R19.page-images_7668479ef707.md";
 const ORIGINAL = "data/derived/llm-wiki/pdf-corpus/AM10014.02.01.09_R19.page-images.pdf";
 
 const DOCUMENTS = {

@@ -62,9 +62,9 @@ it("refuses an aborted head check before querying", async () => {
   expect(calls).toEqual([]);
 });
 
-it.skipIf(!process.env.GRAPHIFY_TEST_POSTGRES_URL)("publishes and rolls back on PostgreSQL", async () => {
+it.skipIf(!process.env.ENGRAM_TEST_POSTGRES_URL)("publishes and rolls back on PostgreSQL", async () => {
   const { Client } = await import("pg");
-  const client = new Client({ connectionString: process.env.GRAPHIFY_TEST_POSTGRES_URL });
+  const client = new Client({ connectionString: process.env.ENGRAM_TEST_POSTGRES_URL });
   const schema = `"linked_test_${crypto.randomUUID()}"`;
   await client.connect();
   try {

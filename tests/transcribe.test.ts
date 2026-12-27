@@ -43,7 +43,7 @@ describe("transcribe helpers", () => {
   beforeEach(() => {
     tmpDir = mkdtempSync(join(tmpdir(), "engram-transcribe-"));
     tempDirs.push(tmpDir);
-    process.env.GRAPHIFY_WHISPER_CACHE_DIR = join(tmpDir, "model-cache");
+    process.env.ENGRAM_WHISPER_CACHE_DIR = join(tmpDir, "model-cache");
     fetchMock = vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), {
       status: 200,
       headers: { "content-type": "application/octet-stream" },
@@ -67,13 +67,13 @@ describe("transcribe helpers", () => {
       rmSync(tempDirs.pop()!, { recursive: true, force: true });
     }
     delete process.env.FASTER_WHISPER_FFMPEG_PATH;
-    delete process.env.GRAPHIFY_FFMPEG_BIN;
-    delete process.env.GRAPHIFY_WHISPER_PROMPT;
-    delete process.env.GRAPHIFY_WHISPER_MODEL;
-    delete process.env.GRAPHIFY_WHISPER_MODEL_DIR;
-    delete process.env.GRAPHIFY_WHISPER_MODEL_ID;
-    delete process.env.GRAPHIFY_WHISPER_MODEL_REVISION;
-    delete process.env.GRAPHIFY_WHISPER_CACHE_DIR;
+    delete process.env.ENGRAM_FFMPEG_BIN;
+    delete process.env.ENGRAM_WHISPER_PROMPT;
+    delete process.env.ENGRAM_WHISPER_MODEL;
+    delete process.env.ENGRAM_WHISPER_MODEL_DIR;
+    delete process.env.ENGRAM_WHISPER_MODEL_ID;
+    delete process.env.ENGRAM_WHISPER_MODEL_REVISION;
+    delete process.env.ENGRAM_WHISPER_CACHE_DIR;
   });
 
   function mockYtDlpDownload(): void {
@@ -98,8 +98,8 @@ describe("transcribe helpers", () => {
     expect(buildWhisperPrompt([])).toContain("punctuation");
   });
 
-  it("honors GRAPHIFY_WHISPER_PROMPT when set", () => {
-    process.env.GRAPHIFY_WHISPER_PROMPT = "Custom domain hint.";
+  it("honors ENGRAM_WHISPER_PROMPT when set", () => {
+    process.env.ENGRAM_WHISPER_PROMPT = "Custom domain hint.";
     expect(buildWhisperPrompt([{ label: "Transformers" }])).toBe("Custom domain hint.");
   });
 
@@ -202,7 +202,7 @@ describe("transcribe helpers", () => {
   it("maps the large alias to the upstream-compatible large-v3 faster-whisper model", async () => {
     const video = join(tmpDir, "townhall.mp4");
     writeFileSync(video, "audio");
-    process.env.GRAPHIFY_WHISPER_MODEL = "large";
+    process.env.ENGRAM_WHISPER_MODEL = "large";
 
     await transcribe(video, join(tmpDir, "out"), undefined, true);
 
@@ -220,7 +220,7 @@ describe("transcribe helpers", () => {
     writeFileSync(join(modelDir, "model.bin"), "model");
     writeFileSync(join(modelDir, "tokenizer.json"), "{}");
     writeFileSync(join(modelDir, "vocabulary.txt"), "tokens");
-    process.env.GRAPHIFY_WHISPER_MODEL_DIR = modelDir;
+    process.env.ENGRAM_WHISPER_MODEL_DIR = modelDir;
 
     await transcribe(video, join(tmpDir, "out"), undefined, true);
 

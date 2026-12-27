@@ -20,7 +20,7 @@ function makeProject(): string {
   const root = mkdtempSync(join(tmpdir(), "engram-profile-pipeline-"));
   tempDirs.push(root);
   cpSync(fixtureRoot, root, { recursive: true });
-  mkdirSync(join(root, ".graphify"), { recursive: true });
+  mkdirSync(join(root, ".engram"), { recursive: true });
   return root;
 }
 
@@ -34,7 +34,7 @@ describe("profile synthetic end-to-end pipeline", () => {
   it("runs configured dataprep through graph build/export while preserving profile attributes", async () => {
     const root = makeProject();
     const dataprep = await runConfiguredDataprep(root, {
-      configPath: join(root, "graphify.yaml"),
+      configPath: join(root, "engram.yaml"),
       semanticPrepare: async (detection, options) => ({
         detection,
         transcriptPaths: [],
@@ -89,7 +89,7 @@ describe("profile synthetic end-to-end pipeline", () => {
 
     const graph = buildFromJson(extraction);
     const communities = cluster(graph);
-    const graphPath = join(root, ".graphify", "profile-e2e-graph.json");
+    const graphPath = join(root, ".engram", "profile-e2e-graph.json");
     toJson(graph, communities, graphPath);
     const graphJson = JSON.parse(readFileSync(graphPath, "utf-8")) as {
       nodes: Array<Record<string, unknown>>;

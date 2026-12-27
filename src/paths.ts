@@ -1,39 +1,23 @@
-/**
- * Central path contract for Engram-owned workspace state.
- *
- * The public default is `.engram/`. Legacy `.graphify/` and `graphify-out/`
- * paths are kept as implicit/default read fallbacks for the compat window;
- * new writes always go to `.engram/`.
- */
+/** Central path contract for Engram-owned workspace state. */
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { currentStateName, legacyOutputName, legacyStateName, legacyWorkingPrefix, workingTarget } from "./legacy-state-names.js";
+import { requireMigratedState, requireMigratedStateEntry, requireMigratedStatePath, requireMigratedWorkingFile } from "./legacy-state-guard.js";
 
-export const DEFAULT_ENGRAM_STATE_DIR = ".engram";
-/** Legacy default state dir (pre-rename product name); read fallback. */
-export const DEFAULT_GRAPHIFY_STATE_DIR = ".graphify";
-export const LEGACY_GRAPHIFY_STATE_DIR = "graphify-out";
+export const DEFAULT_ENGRAM_STATE_DIR = currentStateName;
+/** @deprecated Historical state name, retained for API compatibility. */
+export const DEFAULT_GRAPHIFY_STATE_DIR = legacyStateName;
+export const LEGACY_GRAPHIFY_STATE_DIR = legacyOutputName;
 export const NEXT_GRAPHIFY_STATE_DIR = DEFAULT_GRAPHIFY_STATE_DIR;
-/** All known state dir names: new default first, then legacy fallbacks. */
+/** @deprecated Includes historical names for API compatibility. */
 export const ALL_KNOWN_STATE_DIRS = [
   DEFAULT_ENGRAM_STATE_DIR,
   DEFAULT_GRAPHIFY_STATE_DIR,
   LEGACY_GRAPHIFY_STATE_DIR,
 ] as const;
 
-const warnedLegacyDirs = new Set<string>();
-
-/** Clear recorded legacy-dir warnings (tests only). */
-export function clearPathWarningsForTests(): void {
-  warnedLegacyDirs.clear();
-}
-
-function warnLegacyStateDir(dir: string): void {
-  if (warnedLegacyDirs.has(dir)) return;
-  warnedLegacyDirs.add(dir);
-  console.warn(
-    `[engram] using legacy state dir ${dir}; move it to ${DEFAULT_ENGRAM_STATE_DIR}/ or set ENGRAM_STATE_DIR`,
-  );
-}
+/** @deprecated Legacy warnings are no longer issued. */
+export function clearPathWarningsForTests(): void {}
 
 export interface GraphifyPathOptions {
   /** Workspace root. Defaults to the current process directory. */
@@ -135,6 +119,7 @@ export interface GraphifyPaths {
   imageDataprep: GraphifyImageDataprepPaths;
   ontologyOutput: GraphifyOntologyOutputPaths;
   scratch: GraphifyScratchPaths;
+  /** @deprecated Historical filenames retained for TypeScript API compatibility. */
   legacyRootScratch: GraphifyLegacyRootScratchPaths;
 }
 
@@ -221,12 +206,12 @@ export function resolveGraphifyPaths(options: GraphifyPathOptions = {}): Graphif
     },
     scratch,
     legacyRootScratch: {
-      detect: join(root, ".graphify_detect.json"),
-      extract: join(root, ".graphify_extract.json"),
-      analysis: join(root, ".graphify_analysis.json"),
-      labels: join(root, ".graphify_labels.json"),
-      incremental: join(root, ".graphify_incremental.json"),
-      oldGraph: join(root, ".graphify_old.json"),
+      detect: legacyWorkingFilePath(join(root, ".engram_detect.json")),
+      extract: legacyWorkingFilePath(join(root, ".engram_extract.json")),
+      analysis: legacyWorkingFilePath(join(root, ".engram_analysis.json")),
+      labels: legacyWorkingFilePath(join(root, ".engram_labels.json")),
+      incremental: legacyWorkingFilePath(join(root, ".engram_incremental.json")),
+      oldGraph: legacyWorkingFilePath(join(root, ".engram_old.json")),
     },
   };
 }
@@ -246,39 +231,25 @@ export function graphifyCompatGraphPath(root?: string): string {
 
 /** The pre-rename spelling of an Engram working file, in the same directory. */
 export function legacyWorkingFilePath(path: string): string {
-  return join(dirname(path), basename(path).replace(/^\.engram_/, ".graphify_"));
+  const name = basename(path);
+  if (!name.startsWith(workingTarget)) return path;
+  return join(dirname(path), legacyWorkingPrefix + name.slice(workingTarget.length));
 }
 
-/** Read the current working file first, falling back to its historical basename. */
 export function resolveWorkingFileInput(path: string): string {
-  if (existsSync(path) || !basename(path).startsWith(".engram_")) return path;
-  const legacy = legacyWorkingFilePath(path);
-  return existsSync(legacy) ? legacy : path;
+  requireMigratedWorkingFile(path, legacyWorkingFilePath(path));
+  return path;
 }
 
-/**
- * Resolve a graph input path for read operations.
- *
- * Explicit user paths are respected verbatim. Implicit/default reads probe
- * `.engram/` first, then the legacy `.graphify/` and `graphify-out/`
- * locations (warning once per legacy dir hit). New writes go to `.engram/`
- * only — this fallback never writes back.
- */
-export function resolveGraphInputPath(graphPath?: string, root?: string): string {
-  if (graphPath) return resolve(graphPath);
-  const current = defaultGraphPath(root);
-  if (existsSync(current)) return current;
-  const compat = graphifyCompatGraphPath(root);
-  if (existsSync(compat)) {
-    warnLegacyStateDir(DEFAULT_GRAPHIFY_STATE_DIR);
-    return compat;
+/** Resolve an explicit graph path or the current workspace default. */
+export function resolveGraphInputPath(graphPath?: string, root = "."): string {
+  if (graphPath) {
+    const explicit = resolve(graphPath);
+    requireMigratedStatePath(explicit);
+    return explicit;
   }
-  const legacy = legacyGraphPath(root);
-  if (existsSync(legacy)) {
-    warnLegacyStateDir(LEGACY_GRAPHIFY_STATE_DIR);
-    return legacy;
-  }
-  return current;
+  requireMigratedStateEntry(root, "graph.json");
+  return defaultGraphPath(root);
 }
 
 export function defaultManifestPath(root?: string): string {
@@ -289,20 +260,12 @@ export function defaultTranscriptsDir(root?: string): string {
   return resolveGraphifyPaths({ root }).transcriptsDir;
 }
 
-/** Worktree state dir kind, `.engram/` first. Pure existence probe. */
+/** Historical state kinds are retained in this type for API compatibility. */
 export type WorktreeStateKind = "engram" | "graphify" | "graphify-out" | null;
 
-/**
- * H0 (LIVE §7): recognize engram/legacy state without granting any write
- * permission. Read-only: never creates, warns through, or writes back to any
- * state directory.
- */
 export function detectWorktreeStateKind(root: string): WorktreeStateKind {
-  const resolved = resolve(root);
-  if (existsSync(join(resolved, DEFAULT_ENGRAM_STATE_DIR))) return "engram";
-  if (existsSync(join(resolved, DEFAULT_GRAPHIFY_STATE_DIR))) return "graphify";
-  if (existsSync(join(resolved, LEGACY_GRAPHIFY_STATE_DIR))) return "graphify-out";
-  return null;
+  requireMigratedState(root);
+  return hasEngramState(root) ? "engram" : null;
 }
 
 /** Read-only `.engram/` recognition for the live-signal path. Never writes. */

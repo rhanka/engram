@@ -11,6 +11,7 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { requireMigratedDetection, requireMigratedState, stateWorkspaceForPath } from "./legacy-state-guard.js";
 import { engramEnv } from "./env.js";
 import { graphDiff, godNodes, surprisingConnections, suggestQuestions } from "./analyze.js";
 import { runBenchmark, printBenchmark } from "./benchmark.js";
@@ -142,6 +143,12 @@ interface AnalysisFile {
 
 function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(resolveWorkingFileInput(resolve(path)), "utf-8")) as T;
+}
+
+function readDetection(path: string): DetectionResult {
+  const file = resolveWorkingFileInput(resolve(path));
+  const detection = JSON.parse(readFileSync(file, "utf-8")) as DetectionResult;
+  return requireMigratedDetection(detection, file, stateWorkspaceForPath(file) ?? dirname(file));
 }
 
 function writeJson(path: string, value: unknown): void {
@@ -541,7 +548,6 @@ function placeholderDetection(root: string = "."): DetectionResult {
     warning: `Reused existing graph at ${resolve(root)} without re-running corpus detection.`,
     skipped_sensitive: [],
     engramignore_patterns: 0,
-    graphifyignore_patterns: 0,
   };
 }
 
@@ -653,6 +659,11 @@ function findBestMatchingNode(G: Graph, term: string): string | null {
   return bestNodeId;
 }
 
+function runtimePaths(root = ".") {
+  const { legacyRootScratch: _, ...paths } = resolveGraphifyPaths({ root });
+  return paths;
+}
+
 function runtimeInfo(): Record<string, unknown> {
   return {
     runtime: "typescript",
@@ -661,7 +672,7 @@ function runtimeInfo(): Record<string, unknown> {
     script: __filename,
     module: join(__dirname, "index.js"),
     cli: join(__dirname, "cli.js"),
-    paths: resolveGraphifyPaths(),
+    paths: runtimePaths(),
   };
 }
 
@@ -681,7 +692,8 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .description("Print the engram state path contract for a workspace root")
     .argument("[root]", "Workspace root", ".")
     .action((root) => {
-      console.log(JSON.stringify(resolveGraphifyPaths({ root: resolve(root) }), null, 2));
+      requireMigratedState(root);
+      console.log(JSON.stringify(runtimePaths(root), null, 2));
     });
 
   program
@@ -1010,23 +1022,6 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     });
 
   program
-    .command("migrate-state")
-    .description("Migrate legacy graphify-out state into .engram")
-    .option("--root <path>", "Workspace root", ".")
-    .option("--dry-run", "Print the migration plan without writing files")
-    .option("--force", "Overwrite existing files under .engram")
-    .option("--json", "Print JSON output")
-    .action(async (opts) => {
-      const { migrateGraphifyOut, migrationResultToText } = await import("./migrate-state.js");
-      const result = migrateGraphifyOut({ root: opts.root, dryRun: opts.dryRun, force: opts.force });
-      if (opts.json) {
-        console.log(JSON.stringify(result, null, 2));
-      } else {
-        console.log(migrationResultToText(result));
-      }
-    });
-
-  program
     .command("detect")
     .argument("<inputPath>")
     .option("--out <path>")
@@ -1097,7 +1092,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("--pdf-ocr <mode>", "PDF OCR mode: off, auto, always, dry-run", "auto")
     .option("--pdf-ocr-model <name>", "Mistral OCR model override")
     .action(async (opts) => {
-      const detection = readJson<DetectionResult>(opts.detect);
+      const detection = readDetection(opts.detect);
       const analysis = opts.analysis && existsSync(resolveWorkingFileInput(resolve(opts.analysis)))
         ? readJson<AnalysisFile>(opts.analysis)
         : null;
@@ -1125,7 +1120,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .requiredOption("--out <path>", "Path to AST extraction JSON")
     .option("--incremental", "Use detection.new_files.code instead of detection.files.code")
     .action(async (opts) => {
-      const detection = readJson<DetectionResult>(opts.detect);
+      const detection = readDetection(opts.detect);
       const codeFiles = opts.incremental
         ? detection.new_files?.code ?? []
         : detection.files.code ?? [];
@@ -1159,7 +1154,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .requiredOption("--cached-out <path>", "Path to cached extraction JSON")
     .requiredOption("--uncached-out <path>", "Path to newline-delimited uncached file list")
     .action((opts) => {
-      const detection = readJson<DetectionResult>(opts.detect);
+      const detection = readDetection(opts.detect);
       const source = opts.incremental && detection.new_files ? detection.new_files : detection.files;
       const allFiles = [
         ...(source.document ?? []),
@@ -1297,7 +1292,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("--semantic-new <path>", "Optional fresh semantic JSON")
     .action(async (opts) => {
       const root = resolve(opts.root);
-      const detection = readJson<DetectionResult>(opts.detect);
+      const detection = readDetection(opts.detect);
       const ast = ensureExtractionShape(readJson<Partial<Extraction>>(opts.ast));
       // Validate and sanitize untrusted semantic fragments. Invalid chunks
       // are dropped with a warning rather than
@@ -1376,7 +1371,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("--semantic-new <path>", "Optional fresh semantic JSON")
     .action(async (opts) => {
       const root = resolve(opts.root);
-      const detection = readJson<DetectionResult>(opts.detect);
+      const detection = readDetection(opts.detect);
       const ast = ensureExtractionShape(readJson<Partial<Extraction>>(opts.ast));
       // Validate and sanitize untrusted semantic fragments. Invalid chunks
       // are dropped with a warning rather than
@@ -1466,7 +1461,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .action(async (opts) => {
       const root = resolve(opts.root);
       const extraction = makeExtractionPortable(ensureExtractionShape(readJson<Partial<Extraction>>(opts.extract)), root);
-      const detection = makeDetectionPortable(readJson<DetectionResult>(opts.detect), root);
+      const detection = makeDetectionPortable(readDetection(opts.detect), root);
       const G = buildFromJson(extraction, { directed: shouldBuildDirected(opts) });
 
       if (G.order === 0) {
@@ -1515,7 +1510,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .action(async (opts) => {
       const root = resolve(opts.root);
       const extraction = makeExtractionPortable(ensureExtractionShape(readJson<Partial<Extraction>>(opts.extract)), root);
-      const detection = makeDetectionPortable(readJson<DetectionResult>(opts.detect), root);
+      const detection = makeDetectionPortable(readDetection(opts.detect), root);
       const analysis = readJson<AnalysisFile>(opts.analysis);
       const labelObject = readJson<Record<string, string>>(opts.labels);
       const labels = objectToStringMap(labelObject);
@@ -1614,7 +1609,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     )
     .option("--directed", "Build a directed graph (preserves source->target)")
     .action(async (opts) => {
-      const password = opts.password ?? engramEnv("ENGRAM_NEO4J_PASSWORD", "GRAPHIFY_NEO4J_PASSWORD");
+      const password = opts.password ?? engramEnv("ENGRAM_NEO4J_PASSWORD");
       if (!password) {
         console.error(
           "Error: Neo4j password is required. Provide --password <password> or set ENGRAM_NEO4J_PASSWORD",
@@ -1654,7 +1649,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .requiredOption("--out <path>")
     .action((opts) => {
       const extraction = ensureExtractionShape(readJson<Partial<Extraction>>(opts.extract));
-      const detection = readJson<DetectionResult>(opts.detect);
+      const detection = readDetection(opts.detect);
       const outPath = resolve(opts.out);
 
       let cost = {
@@ -1699,7 +1694,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const oldGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
       const mergedGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
       const extraction = makeExtractionPortable(ensureExtractionShape(readJson<Partial<Extraction>>(opts.extract)), root);
-      const detection = makeDetectionPortable(readJson<DetectionResult>(opts.detect), root);
+      const detection = makeDetectionPortable(readDetection(opts.detect), root);
       const newGraph = buildFromJson(extraction, {
         directed: shouldBuildDirected(opts, oldGraph),
       });

@@ -39,21 +39,21 @@ function makeRoot(): string {
   const root = mkdtempSync(join(tmpdir(), "engram-multilevel-"));
   dirs.push(root);
   mkdirSync(join(root, "corpus"), { recursive: true });
-  mkdirSync(join(root, ".graphify", "converted", "pdf"), { recursive: true });
+  mkdirSync(join(root, ".engram", "converted", "pdf"), { recursive: true });
   return root;
 }
 
 /** Write a converted markdown pointing at `originalAbs`. */
 function writeConverted(root: string, stem: string, originalAbs: string, conversion: string): string {
-  const rel = `.graphify/converted/pdf/${stem}.md`;
+  const rel = `.engram/converted/pdf/${stem}.md`;
   writeFileSync(
     join(root, rel),
-    `---\ngraphify_source_file: ${JSON.stringify(originalAbs)}\ngraphify_conversion: ${conversion}\n---\n\nbody\n`,
+    `---\nengram_source_file: ${JSON.stringify(originalAbs)}\nengram_conversion: ${conversion}\n---\n\nbody\n`,
   );
   return rel;
 }
 
-const roots = (root: string) => [root, join(root, ".graphify")];
+const roots = (root: string) => [root, join(root, ".engram")];
 /** Everything under the roots is openable, which is the live-server rule. */
 const allBundled = () => true;
 
@@ -208,11 +208,11 @@ describe("the PROCESS_STD chain: web -> pdf -> ocr markdown", () => {
 describe("walk safety", () => {
   it("stops on a cycle instead of spinning", () => {
     const root = makeRoot();
-    const a = join(root, ".graphify", "converted", "pdf", "a.md");
-    const b = join(root, ".graphify", "converted", "pdf", "b.md");
-    writeFileSync(a, `---\ngraphify_source_file: ${JSON.stringify(b)}\n---\nA\n`);
-    writeFileSync(b, `---\ngraphify_source_file: ${JSON.stringify(a)}\n---\nB\n`);
-    const cited = ".graphify/converted/pdf/a.md";
+    const a = join(root, ".engram", "converted", "pdf", "a.md");
+    const b = join(root, ".engram", "converted", "pdf", "b.md");
+    writeFileSync(a, `---\nengram_source_file: ${JSON.stringify(b)}\n---\nA\n`);
+    writeFileSync(b, `---\nengram_source_file: ${JSON.stringify(a)}\n---\nB\n`);
+    const cited = ".engram/converted/pdf/a.md";
 
     const { documents } = buildCitedSourceProvenance([cited], {
       roots: roots(root),
@@ -220,22 +220,22 @@ describe("walk safety", () => {
     });
     // b is reached once; the hop back to a is refused as already-visited, so the
     // ladder is one rung long and `chain` is (correctly) omitted.
-    expect(documents[cited]!.original).toBe(".graphify/converted/pdf/b.md");
+    expect(documents[cited]!.original).toBe(".engram/converted/pdf/b.md");
     expect(documents[cited]!.chain).toBeUndefined();
   });
 
   it("caps a long ladder rather than walking it forever", () => {
     const root = makeRoot();
-    const dir = join(root, ".graphify", "converted", "pdf");
+    const dir = join(root, ".engram", "converted", "pdf");
     // 0 <- 1 <- 2 <- … : each level converted from the next.
     for (let i = 0; i < 14; i += 1) {
       writeFileSync(
         join(dir, `lvl${i}.md`),
-        `---\ngraphify_source_file: ${JSON.stringify(join(dir, `lvl${i + 1}.md`))}\n---\nL${i}\n`,
+        `---\nengram_source_file: ${JSON.stringify(join(dir, `lvl${i + 1}.md`))}\n---\nL${i}\n`,
       );
     }
     writeFileSync(join(dir, "lvl14.md"), "no frontmatter\n");
-    const cited = ".graphify/converted/pdf/lvl0.md";
+    const cited = ".engram/converted/pdf/lvl0.md";
 
     const { documents } = buildCitedSourceProvenance([cited], {
       roots: roots(root),

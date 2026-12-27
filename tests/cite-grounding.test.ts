@@ -35,8 +35,8 @@ import type { OntologyCitation } from "../src/types.js";
 
 const OCR_MARKDOWN = [
   "---",
-  'graphify_source_file: "/abs/CONTRIBUTION_AI.pdf"',
-  "graphify_conversion: mistral-ocr",
+  'engram_source_file: "/abs/CONTRIBUTION_AI.pdf"',
+  "engram_conversion: mistral-ocr",
   "---",
   "",
   "# CONTRIBUTION DE L'IA À UNE AÉRONAUTIQUE PÉRENNE",
@@ -295,8 +295,8 @@ describe("groundNodeCitations — type-aware grounding produces VERBATIM quotes"
 
 describe("containingDocumentFor — image → markdown resolution", () => {
   it("maps an OCR image path back to its containing markdown document", () => {
-    expect(containingDocumentFor(".graphify/converted/pdf/PAPER_abc_images/image-000.jpg")).toBe(
-      ".graphify/converted/pdf/PAPER_abc.md",
+    expect(containingDocumentFor(".engram/converted/pdf/PAPER_abc_images/image-000.jpg")).toBe(
+      ".engram/converted/pdf/PAPER_abc.md",
     );
   });
   it("returns null for a non-image-convention path", () => {

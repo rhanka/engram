@@ -94,7 +94,7 @@ describeIntegration("cluster-only CLI — remapCommunitiesToPrevious integration
 
   itIntegration("cluster-only preserves aligned label keys after re-clustering when prior community assignment exists", async () => {
     // Build a minimal graph.json with nodes that have a community attribute
-    // and a matching .graphify_labels.json keyed on those cids.
+    // and a matching .engram_labels.json keyed on those cids.
     const stateDir = join(tmpDir, ".engram");
     mkdirSync(stateDir, { recursive: true });
 
@@ -117,7 +117,7 @@ describeIntegration("cluster-only CLI — remapCommunitiesToPrevious integration
     };
     writeFileSync(join(stateDir, "graph.json"), JSON.stringify(graphData), "utf-8");
     writeFileSync(
-      join(stateDir, ".graphify_labels.json"),
+      join(stateDir, ".engram_labels.json"),
       JSON.stringify({ [sentinelA]: "First Group", [sentinelB]: "Second Group" }),
       "utf-8",
     );
@@ -161,7 +161,7 @@ describeIntegration("cluster-only CLI — remapCommunitiesToPrevious integration
     expectIntegration(exitCode, `cluster-only errors: ${errors.join("; ")}`).toBe(0);
 
     // Key signal: the community IDs actually written to graph.json must align
-    // with the keys in .graphify_labels.json. Without remapCommunitiesToPrevious,
+    // with the keys in .engram_labels.json. Without remapCommunitiesToPrevious,
     // Leiden returns small cids (0, 1, ...) and the prior sentinel labels become
     // orphaned — the intersection is empty.
     const finalGraph = JSON.parse(readFileSync(join(stateDir, "graph.json"), "utf-8")) as {

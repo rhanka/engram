@@ -2,7 +2,7 @@
  * `engram store push` / `engram store status` — CLI glue that productionizes
  * the DB instant-grouping path (storage LOTs 1/2/3, PRs #235/#239/#247).
  *
- * `store push` loads a `.graphify` graph and pushes it to the configured
+ * `store push` loads a `.engram` graph and pushes it to the configured
  * GraphStore mirror in REPLACE mode so the backend rebuilds its precomputed
  * `graph_group_counts` aggregate (O(#groups) group-by, #235) and `graph_positions`
  * windowed loader (#247). The studio then serves `GET /api/ontology/groups`
@@ -40,7 +40,7 @@ export interface StorePushCliOptions {
   graph?: string;
   /** Engram project config path; resolves the graph dir + storage.mirrors. */
   config?: string;
-  /** Store backend id; overrides GRAPHIFY_STORE / storage.mirrors[0]. */
+  /** Store backend id; overrides ENGRAM_STORE / storage.mirrors[0]. */
   store?: string;
   /** Push mode; defaults to `replace` so the aggregate + positions are rebuilt. */
   mode?: string;
@@ -61,7 +61,7 @@ export interface StorePushCliOptions {
 export interface StoreStatusCliOptions {
   /** Engram project config path; resolves storage.mirrors. */
   config?: string;
-  /** Store backend id; overrides GRAPHIFY_STORE / storage.mirrors[0]. */
+  /** Store backend id; overrides ENGRAM_STORE / storage.mirrors[0]. */
   store?: string;
 }
 
@@ -123,8 +123,8 @@ function loadConfig(configPath: string | undefined): NormalizedProjectConfig | u
 }
 
 /**
- * Effective backend id: explicit `--store` > ENGRAM_STORE env (legacy
- * GRAPHIFY_STORE) > storage.mirrors[0].backend. Returns undefined when
+ * Effective backend id: explicit `--store` > ENGRAM_STORE env >
+ * storage.mirrors[0].backend. Returns undefined when
  * nothing is configured so the caller can emit a single actionable error.
  */
 export function resolveStoreBackendId(
@@ -134,22 +134,20 @@ export function resolveStoreBackendId(
 ): string | undefined {
   return (
     opts.store ??
-    engramEnv("ENGRAM_STORE", "GRAPHIFY_STORE", env) ??
+    engramEnv("ENGRAM_STORE", undefined, env) ??
     projectConfig?.storage?.mirrors?.[0]?.backend
   );
 }
 
 /**
  * Effective graph path: explicit `--graph` > `<config state_dir>/graph.json` >
- * the default `.graphify/graph.json` (with legacy fallback).
+ * the default `.engram/graph.json` .
  */
 function resolveStoreGraphPath(
   opts: StorePushCliOptions,
   projectConfig: NormalizedProjectConfig | undefined,
 ): string {
-  if (opts.graph) return resolve(opts.graph);
-  if (projectConfig) return join(projectConfig.outputs.state_dir, "graph.json");
-  return resolveGraphInputPath();
+  return resolveGraphInputPath(opts.graph ?? (projectConfig && join(projectConfig.outputs.state_dir, "graph.json")));
 }
 
 async function openStore(
@@ -228,7 +226,7 @@ function applyScenePositions(G: Graph, scenePath: string): number {
 }
 
 /**
- * Push a `.graphify` graph to the configured GraphStore. REPLACE mode (the
+ * Push a `.engram` graph to the configured GraphStore. REPLACE mode (the
  * default) is what makes the aggregate + windowed positions valid — they are
  * rebuilt only inside a full-snapshot replace. Reuses the adapter's pushGraph;
  * never reimplements the push.

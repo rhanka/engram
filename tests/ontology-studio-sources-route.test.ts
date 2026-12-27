@@ -22,7 +22,7 @@ import { writeOntologyWriteFixture } from "./helpers/ontology-write-fixture.js";
 const tempDirs: string[] = [];
 const servers: Array<{ close: () => void }> = [];
 
-const CITED_MD_REL = ".graphify/converted/pdf/report_one_abc123.md";
+const CITED_MD_REL = ".engram/converted/pdf/report_one_abc123.md";
 const PDF_BYTES = "%PDF-1.7\nthe original document\n%%EOF\n";
 
 /** A fixture project whose only citation points at an OCR markdown intermediate. */
@@ -41,7 +41,7 @@ function makeServedProject(): { root: string; profileStatePath: string; original
   writeFileSync(join(root, originalRel), PDF_BYTES);
   writeFileSync(
     join(convertedDir, "report_one_abc123.md"),
-    `---\ngraphify_source_file: ${JSON.stringify(join(root, originalRel))}\ngraphify_conversion: mistral-ocr\n---\n\ntranscript\n`,
+    `---\nengram_source_file: ${JSON.stringify(join(root, originalRel))}\nengram_conversion: mistral-ocr\n---\n\ntranscript\n`,
   );
   writeFileSync(
     join(fixture.stateDir, "graph.json"),

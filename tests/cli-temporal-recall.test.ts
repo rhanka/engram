@@ -99,7 +99,7 @@ describe("temporal recall file CLI", () => {
     const result = await runTemporalRecall(
       { asOf: "100", graph, json: true },
       {
-        env: { GRAPHIFY_STORE: "postgres" } as NodeJS.ProcessEnv,
+        env: { ENGRAM_STORE: "postgres" } as NodeJS.ProcessEnv,
         resolveStore,
         log: (line) => lines.push(line),
       },
@@ -191,7 +191,7 @@ describe("temporal recall configured store", () => {
 
   it("uses only the store's configured namespace and accepts no caller override", async () => {
     const root = tempDir();
-    const config = join(root, "graphify.yaml");
+    const config = join(root, "engram.yaml");
     writeFileSync(
       config,
       [
@@ -263,27 +263,13 @@ describe("temporal recall configured store", () => {
     expect(result.source).toMatchObject({ kind: "store", storeId: "fake-time" });
   });
 
-  it("keeps GRAPHIFY_STORE as a deprecated fallback for store selection", async () => {
-    clearEngramEnvWarningsForTests();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      const resolveStore = vi.fn(async () => fakeStore());
-      const result = await recallAsOf(
-        { asOf: 100 },
-        {
-          env: { GRAPHIFY_STORE: "fake-time" } as NodeJS.ProcessEnv,
-          resolveStore,
-        },
-      );
-      expect(resolveStore).toHaveBeenCalledOnce();
-      expect(resolveStore.mock.calls[0][0]).toBe("fake-time");
-      expect(result.source).toMatchObject({ kind: "store", storeId: "fake-time" });
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining("GRAPHIFY_STORE is deprecated"),
-      );
-    } finally {
-      warn.mockRestore();
-    }
+  it("refuses GRAPHIFY_STORE before opening a backend", async () => {
+    const resolveStore = vi.fn(async () => fakeStore());
+    await expect(recallAsOf(
+      { asOf: 100 },
+      { env: { GRAPHIFY_STORE: "private-store-setting" }, resolveStore },
+    )).rejects.toThrow(/^GRAPHIFY_STORE is set\. Use ENGRAM_STORE instead\.$/);
+    expect(resolveStore).not.toHaveBeenCalled();
   });
 
   it("surfaces capability misses and query failures without file fallback", async () => {

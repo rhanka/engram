@@ -1,3 +1,4 @@
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,7 +32,7 @@ afterEach(() => {
 });
 
 describe("project config loader", () => {
-  it("discovers engram config names first, legacy graphify names as fallback", () => {
+  it("searches only Engram config names in precedence order", () => {
     const root = makeTempDir();
     mkdirSync(join(root, ".engram"), { recursive: true });
     writeFileSync(join(root, ".engram", "config.yml"), "version: 1\n", "utf-8");
@@ -48,21 +49,19 @@ describe("project config loader", () => {
       join(root, "engram.yml"),
       join(root, ".engram", "config.yaml"),
       join(root, ".engram", "config.yml"),
-      join(root, "graphify.yaml"),
-      join(root, "graphify.yml"),
-      join(root, ".graphify", "config.yaml"),
-      join(root, ".graphify", "config.yml"),
     ]);
   });
 
-  it("still discovers a legacy-only graphify.yaml checkout", () => {
+  it.each(["graphify.yaml", "graphify.yml"])("requires conversion of %s before discovering config", (name) => {
     const root = makeTempDir();
-    writeFileSync(join(root, "graphify.yaml"), "version: 1\n", "utf-8");
+    writeFileSync(join(root, name), "version: 1\n", "utf-8");
+    expect(() => discoverProjectConfig(root)).toThrow(/engram migrate-state/);
 
+    migrateLegacyState({ root, apply: true });
     const result = discoverProjectConfig(root);
 
     expect(result.found).toBe(true);
-    expect(result.path).toBe(join(root, "graphify.yaml"));
+    expect(result.path).toBe(join(root, name.replace("graphify", "engram")));
   });
 
   it("prefers engram.yaml when both spellings exist", () => {
@@ -88,9 +87,9 @@ describe("project config loader", () => {
   it("loads YAML config and resolves paths relative to the config file", () => {
     const root = makeTempDir();
     const configDir = join(root, "settings");
-    const configPath = join(configDir, "graphify.yaml");
+    const legacyPath = join(configDir, "graphify.yaml");
     write(
-      configPath,
+      legacyPath,
       [
         "version: 1",
         "profile:",
@@ -124,6 +123,9 @@ describe("project config loader", () => {
       ].join("\n"),
     );
 
+    expect(() => loadProjectConfig(legacyPath)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root: configDir, apply: true });
+    const configPath = join(configDir, "engram.yaml");
     const loaded = loadProjectConfig(configPath);
 
     expect(loaded.sourcePath).toBe(configPath);
@@ -156,7 +158,7 @@ describe("project config loader", () => {
       join(root, "graphify", "image-routing-labels.yaml"),
     );
     expect(loaded.llm_execution.mode).toBe("assistant");
-    expect(loaded.outputs.state_dir).toBe(join(root, ".graphify"));
+    expect(loaded.outputs.state_dir).toBe(join(root, ".engram"));
     expect(loaded.outputs.write_wiki).toBe(true);
     expect(loaded.outputs.write_profile_report).toBe(true);
   });
@@ -180,7 +182,8 @@ describe("project config loader", () => {
     expect(loaded.inputs.corpus).toEqual([join(root, "raw")]);
     expect(loaded.inputs.scope).toBe("all");
     expect(loaded.dataprep.pdf_ocr).toBe("auto");
-    expect(loaded.outputs.state_dir).toBe(join(root, ".graphify"));
+    expect(loaded.outputs.state_dir).toBe(join(root, ".engram"));
+    expect(loaded.dataprep.image_analysis.batch.output_dir).toBe(join(root, ".engram", "image-dataprep", "batch"));
     expect(loaded.outputs.write_wiki).toBe(false);
     expect(loaded.outputs.write_profile_report).toBe(true);
     expect(loaded.dataprep.image_analysis.enabled).toBe(false);
@@ -190,7 +193,7 @@ describe("project config loader", () => {
     expect(loaded.llm_execution.mode).toBe("assistant");
   });
 
-  it("keeps the historical state directory for engram.yaml without an explicit state_dir", () => {
+  it("finds the converted profile state when engram.yaml has no explicit state_dir", () => {
     const root = makeTempDir();
     const configPath = join(root, "engram.yaml");
     writeFileSync(configPath, [
@@ -205,14 +208,25 @@ describe("project config loader", () => {
     const profileState = join(profileDir, "profile-state.json");
     writeFileSync(profileState, "{}");
 
+    expect(() => loadProjectConfig(configPath)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root, apply: true });
     const loaded = loadProjectConfig(configPath);
 
-    expect(loaded.outputs.state_dir).toBe(join(root, ".graphify"));
+    expect(loaded.outputs.state_dir).toBe(join(root, ".engram"));
     expect(existsSync(join(loaded.outputs.state_dir, "profile", "profile-state.json"))).toBe(true);
   });
 
+  it("diagnoses an explicit current config path whose file is still legacy", () => {
+    const root = makeTempDir();
+    const legacy = join(root, ".graphify", "config.yaml");
+    write(legacy, "version: 1\nprofile: { path: profile.json }\ninputs: { corpus: [raw] }\n");
+    mkdirSync(join(root, ".engram"));
+    expect(() => loadProjectConfig(join(root, ".engram", "config.yaml")))
+      .toThrow(/config\.yaml.*engram migrate-state/);
+  });
+
   it("validates required config fields", () => {
-    const raw = parseProjectConfig("version: 1\ninputs:\n  corpus: []\n", "graphify.yaml");
+    const raw = parseProjectConfig("version: 1\ninputs:\n  corpus: []\n", "engram.yaml");
     const errors = validateProjectConfig(raw);
 
     expect(errors).toContain("profile.path is required");
@@ -230,7 +244,7 @@ describe("project config loader", () => {
         "  scope: staged",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -255,7 +269,7 @@ describe("project config loader", () => {
         "  mode: provider",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -267,7 +281,7 @@ describe("project config loader", () => {
 
   it("normalizes an already parsed object without reading files", () => {
     const root = makeTempDir();
-    const configPath = join(root, "graphify.yaml");
+    const configPath = join(root, "engram.yaml");
     const normalized = normalizeProjectConfig(
       {
         version: 1,

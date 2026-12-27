@@ -58,16 +58,16 @@ const profile = {
 function context(): OntologyPatchContext {
   return {
     rootDir: "/repo",
-    stateDir: "/repo/.graphify",
+    stateDir: "/repo/.engram",
     graphHash: "graph-hash",
     profile,
     profileState: {
       profile_id: "synthetic-profile",
       profile_version: "1",
       profile_hash: "profile-hash",
-      project_config_path: "/repo/graphify.yaml",
+      project_config_path: "/repo/engram.yaml",
       ontology_profile_path: "/repo/profile.yaml",
-      state_dir: "/repo/.graphify",
+      state_dir: "/repo/.engram",
       detect_roots: [],
       exclude_roots: [],
       registry_counts: {},

@@ -31,7 +31,7 @@ describe("anchored gitignore patterns (M15 already-covered proof, cca13aa #1087)
     // Unrelated file at root.
     writeFileSync(join(tmpDir, "app.py"), "z = 3");
 
-    writeFileSync(join(tmpDir, ".graphifyignore"), "/inbox/\n");
+    writeFileSync(join(tmpDir, ".engramignore"), "/inbox/\n");
 
     const result = detect(tmpDir);
     const code = result.files.code;
@@ -51,7 +51,7 @@ describe("anchored gitignore patterns (M15 already-covered proof, cca13aa #1087)
     writeFileSync(join(tmpDir, "main.py"), "y = 2");
 
     // Anchored pattern — must only match the `generated` dir at the root level.
-    writeFileSync(join(tmpDir, ".graphifyignore"), "/generated\n");
+    writeFileSync(join(tmpDir, ".engramignore"), "/generated\n");
 
     const result = detect(tmpDir);
     const code = result.files.code;
@@ -67,7 +67,7 @@ describe("anchored gitignore patterns (M15 already-covered proof, cca13aa #1087)
     writeFileSync(join(tmpDir, "app.py"), "y = 2");
 
     // No leading slash — pattern is unanchored.
-    writeFileSync(join(tmpDir, ".graphifyignore"), "inbox/\n");
+    writeFileSync(join(tmpDir, ".engramignore"), "inbox/\n");
 
     const result = detect(tmpDir);
     const code = result.files.code;

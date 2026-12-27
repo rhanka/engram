@@ -20,8 +20,8 @@ function tempProfileProject(): string {
   tempDirs.push(dir);
   cpSync(fixtureRoot, dir, { recursive: true });
   writeFileSync(
-    join(dir, "graphify.yaml"),
-    readFileSync(join(dir, "graphify.yaml"), "utf-8").replace(
+    join(dir, "engram.yaml"),
+    readFileSync(join(dir, "engram.yaml"), "utf-8").replace(
       "  write_profile_report: true\n",
       [
         "  write_profile_report: true",
@@ -91,7 +91,7 @@ async function prepareProject(): Promise<{ root: string; profileStatePath: strin
   const result = await runConfiguredDataprep(root, {
     semanticPrepare: async (detection) => ({ detection, transcriptPaths: [], pdfArtifacts: [] }),
   });
-  const ontologyDir = join(root, ".graphify", "ontology");
+  const ontologyDir = join(root, ".engram", "ontology");
   mkdirSync(ontologyDir, { recursive: true });
   writeFileSync(
     join(ontologyDir, "manifest.json"),
@@ -140,7 +140,7 @@ async function prepareProject(): Promise<{ root: string; profileStatePath: strin
   writeFileSync(patchPath, JSON.stringify(patch, null, 2), "utf-8");
   return {
     root,
-    profileStatePath: join(root, ".graphify", "profile", "profile-state.json"),
+    profileStatePath: join(root, ".engram", "profile", "profile-state.json"),
     patchPath,
     decisionsPath: join(root, "graphify", "reconciliation", "decisions.jsonl"),
   };
@@ -149,8 +149,8 @@ async function prepareProject(): Promise<{ root: string; profileStatePath: strin
 describe("ontology patch CLI", () => {
   it("generates reconciliation candidates through CLI and skill runtime", async () => {
     const { root, profileStatePath } = await prepareProject();
-    const cliOut = join(root, ".graphify", "ontology", "reconciliation", "candidates.json");
-    const runtimeOut = join(root, ".graphify", "ontology", "reconciliation", "runtime-candidates.json");
+    const cliOut = join(root, ".engram", "ontology", "reconciliation", "candidates.json");
+    const runtimeOut = join(root, ".engram", "ontology", "reconciliation", "runtime-candidates.json");
 
     const cli = await runCli([
       "ontology",
@@ -227,7 +227,7 @@ describe("ontology patch CLI", () => {
     expect(JSON.parse(dryRun.logs.join("\n")).dry_run).toBe(true);
     expect(write.exitCode, JSON.stringify(write, null, 2)).toBe(0);
     expect(readFileSync(decisionsPath, "utf-8")).toContain("patch-synthetic-cli-001");
-    expect(readFileSync(join(root, ".graphify", "needs_update"), "utf-8")).toContain("ontology patch applied");
+    expect(readFileSync(join(root, ".engram", "needs_update"), "utf-8")).toContain("ontology patch applied");
   });
 
   it("exposes patch validation and dry-run through the skill runtime", async () => {
@@ -258,7 +258,7 @@ describe("ontology patch CLI", () => {
 
   it("previews ontology decision logs through CLI and skill runtime without mutation", async () => {
     const { root, profileStatePath, patchPath, decisionsPath } = await prepareProject();
-    const auditPath = join(root, ".graphify", "ontology", "reconciliation", "applied-patches.jsonl");
+    const auditPath = join(root, ".engram", "ontology", "reconciliation", "applied-patches.jsonl");
 
     const write = await runCli([
       "ontology",

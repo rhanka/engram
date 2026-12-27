@@ -66,10 +66,10 @@ function todayIso(): string {
  *   (graph has been curated by a human or skill).
  *
  * Returns the backup folder path, or null if no backup was taken.
- * Never throws — best-effort. Set GRAPHIFY_NO_BACKUP=1 to disable.
+ * Never throws — best-effort. Set ENGRAM_NO_BACKUP=1 to disable.
  */
 export function backupIfProtected(outDir: string): string | null {
-  if (engramEnv("ENGRAM_NO_BACKUP", "GRAPHIFY_NO_BACKUP")) return null;
+  if (engramEnv("ENGRAM_NO_BACKUP")) return null;
   const out = resolve(outDir);
   if (!existsSync(join(out, "graph.json"))) return null;
 
@@ -243,7 +243,7 @@ function buildFreshnessMetadata(outputPath: string): { built_from_commit?: strin
   const resolved = resolve(outputPath);
   if (basename(resolved) !== "graph.json") return {};
   const stateDir = basename(dirname(resolved));
-  if (stateDir !== ".engram" && stateDir !== ".graphify" && stateDir !== "graphify-out") return {};
+  if (stateDir !== ".engram") return {};
   const root = dirname(dirname(resolved));
   const head = safeGitRevParse(root, ["HEAD"]);
   return head ? { built_from_commit: head } : {};

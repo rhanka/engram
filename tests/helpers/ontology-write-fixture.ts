@@ -22,7 +22,7 @@ const GRAPH_HASH = "graph-hash";
  * profile with a single Component canonical entity and one candidate.
  */
 export function writeOntologyWriteFixture(root: string): OntologyWriteFixture {
-  const stateDir = join(root, ".graphify");
+  const stateDir = join(root, ".engram");
   const profileDir = join(stateDir, "profile");
   const ontologyDir = join(stateDir, "ontology");
   const reconciliationDir = join(ontologyDir, "reconciliation");
@@ -44,7 +44,7 @@ export function writeOntologyWriteFixture(root: string): OntologyWriteFixture {
         profile_id: "synthetic",
         profile_version: "1",
         profile_hash: PROFILE_HASH,
-        project_config_path: join(root, "graphify.yaml"),
+        project_config_path: join(root, "engram.yaml"),
         ontology_profile_path: join(root, "graphify", "ontology-profile.yaml"),
         state_dir: stateDir,
         detect_roots: [join(root, "docs")],
@@ -111,7 +111,7 @@ export function writeOntologyWriteFixture(root: string): OntologyWriteFixture {
     JSON.stringify(
       {
         version: 1,
-        sourcePath: join(root, "graphify.yaml"),
+        sourcePath: join(root, "engram.yaml"),
         configDir: root,
         profile: {
           path: "graphify/ontology-profile.yaml",

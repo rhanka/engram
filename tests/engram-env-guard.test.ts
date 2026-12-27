@@ -1,37 +1,10 @@
+import { engramEnv } from "../src/env.js";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Guard for the src/env.ts contract ("All `GRAPHIFY_*` reads in `src/` must
-// go through this module"). A direct legacy read bypasses the Engram-first
-// precedence and the one-time deprecation warning, so it must fail here.
-//
-// What the pattern matches: a literal `GRAPHIFY_*` name reached through an
-// environment-object accessor — `process.env.GRAPHIFY_X`,
-// `process.env?.GRAPHIFY_X`, `process.env["GRAPHIFY_X"]` (either quote),
-// and the same three shapes on a bare `env` map (the injected
-// `deps.env`/`NodeJS.ProcessEnv` parameter, including `env?.`).
-//
-// What it deliberately does NOT match (so sanctioned code stays green):
-// - the `"GRAPHIFY_X"` string literals passed as the `legacyKey` argument to
-//   `engramEnv`/`engramEnvNumber`/`engramEnvBoolean` (no `env.` accessor in
-//   front — they are helper-mediated, not direct reads);
-// - `process.env` truthiness guards (`process.env ? ... : ...`), dynamic
-//   lookups (`process.env[key]`), or shell vars (`$GRAPHIFY_CMD`);
-// - `*_GRAPHIFY_*` constants (`DEFAULT_GRAPHIFY_STATE_DIR`, ...), comments,
-//   and help text naming the legacy key.
-// The negative lookbehind keeps `myenv.GRAPHIFY_X`-style identifiers from
-// matching; only a standalone `env` counts.
-//
-// That accessor pattern cannot see a destructured read
-// (`const { GRAPHIFY_X } = process.env`) or a read through an alias
-// (`const e = env; e.GRAPHIFY_X`). BARE_LEGACY_IDENTIFIER closes that class:
-// once comments and the contents of string and template literals are blanked
-// out, any remaining `GRAPHIFY_*` token is code, not text — and outside
-// src/env.ts no code may name a legacy key. The sanctioned
-// `engramEnv("…", "GRAPHIFY_X")` arguments and generated shell text such as
-// `$GRAPHIFY_CMD` live inside literals and are blanked; `*_GRAPHIFY_*`
-// constants are excluded by the identifier boundaries.
+// Forbid direct legacy access, including destructuring, aliasing, and
+// literal bracket access. The startup guard works from environment names.
 const BARE_LEGACY_IDENTIFIER = /(?<![A-Za-z0-9_$])GRAPHIFY_[A-Z0-9_]*(?![A-Za-z0-9_$])/;
 
 // Blanks // and /* */ comments and the contents of '…', "…" and `…` literals.
@@ -85,7 +58,6 @@ const DIRECT_LEGACY_ENV_READ =
   /(?:process\s*\.\s*env|(?<![A-Za-z0-9_$.])env)\s*(\?\.\s*|\.\s*|\[\s*["'`])GRAPHIFY_[A-Z0-9_]*/;
 
 const SRC_ROOT = "src";
-const HELPER = "src/env.ts";
 const SKIP_DIRS = new Set(["node_modules", "dist", "tests", ".git"]);
 
 function sourceFiles(root: string): string[] {
@@ -110,23 +82,21 @@ function sourceFiles(root: string): string[] {
   return out;
 }
 
-describe("engram env helper stays the only GRAPHIFY_* reader", () => {
-  const files = sourceFiles(SRC_ROOT).filter(
-    (file) => file.replace(/\\/g, "/") !== HELPER,
-  );
+describe("legacy environment guard", () => {
+  const files = sourceFiles(SRC_ROOT);
 
   it("scans a non-empty set of source files", () => {
     expect(files.length).toBeGreaterThan(0);
   });
 
-  it("has no direct GRAPHIFY_* environment read outside src/env.ts", () => {
+  it("has no direct GRAPHIFY_* environment read in runtime code", () => {
     const offenders = files.filter((file) =>
       DIRECT_LEGACY_ENV_READ.test(readFileSync(file, "utf8")),
     );
     expect(offenders).toEqual([]);
   });
 
-  it("has no GRAPHIFY_* identifier in code outside src/env.ts (destructuring, aliasing)", () => {
+  it("has no GRAPHIFY_* identifier in code in runtime code (destructuring, aliasing)", () => {
     const offenders = files.filter((file) => BARE_LEGACY_IDENTIFIER.test(codeOnly(readFileSync(file, "utf8"))));
     expect(offenders).toEqual([]);
   });
@@ -147,8 +117,19 @@ describe("engram env helper stays the only GRAPHIFY_* reader", () => {
     expect(DIRECT_LEGACY_ENV_READ.test("process.env[`GRAPHIFY_${suffix}`]")).toBe(true);
   });
 
-  it("is not vacuous: src/env.ts still names GRAPHIFY_* keys", () => {
-    // Guards a scan that silently matches nothing (bad root, bad pattern).
-    expect(readFileSync(HELPER, "utf8")).toContain("GRAPHIFY_");
+  it.each(["", "credential-that-must-stay-private"])("refuses a set old key even with its replacement set", (value) => {
+    const env = { GRAPHIFY_NEO4J_PASSWORD: value, ENGRAM_NEO4J_PASSWORD: "replacement-value" };
+    expect(engramEnv("ENGRAM_STORE", undefined, env)).toBeUndefined();
+    expect(() => engramEnv("ENGRAM_NEO4J_PASSWORD", undefined, env))
+      .toThrow(/^GRAPHIFY_NEO4J_PASSWORD is set\. Use ENGRAM_NEO4J_PASSWORD instead\.$/);
+    delete (env as NodeJS.ProcessEnv).GRAPHIFY_NEO4J_PASSWORD;
+    expect(engramEnv("ENGRAM_NEO4J_PASSWORD", undefined, env)).toBe("replacement-value");
+  });
+
+  it("names the replacement for an old variable outside the known list", () => {
+    expect(engramEnv("ENGRAM_STORE", undefined, { GRAPHIFY_UNKNOWN: "private" })).toBeUndefined();
+    expect(() => engramEnv("ENGRAM_STORE", undefined, { GRAPHIFY_STORE: "" }))
+      .toThrow(/^GRAPHIFY_STORE is set\. Use ENGRAM_STORE instead\.$/);
+    expect(engramEnv("ENGRAM_GATE", "GRAPHIFY_GATE", { GRAPHIFY_GATE: "private" })).toBeUndefined();
   });
 });

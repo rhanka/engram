@@ -2731,7 +2731,7 @@
     "line": 79,
     "owner": "resolveStoreConfig",
     "kind": "raw-edge-rewrite",
-    "fingerprint": "fa20d2ee64f752721c4b3d8691c3b6304812d615003a6534742465d9c74fd175",
+    "fingerprint": "80cd376c5dc2ae42936a947c9bddcfe0f56f6405e534400b433ad60e5d910051",
     "reason": "Resolve a storage connection target URI, not an edge target",
     "count": 1
   },

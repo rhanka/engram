@@ -15,9 +15,9 @@ function baseState(): ProfileState {
     profile_id: "equipment-maintenance-demo",
     profile_version: "1",
     profile_hash: "hash-demo",
-    project_config_path: join(fixtureRoot, "graphify.yaml"),
+    project_config_path: join(fixtureRoot, "engram.yaml"),
     ontology_profile_path: join(fixtureRoot, "graphify", "ontology-profile.yaml"),
-    state_dir: join(fixtureRoot, ".graphify"),
+    state_dir: join(fixtureRoot, ".engram"),
     detect_roots: [join(fixtureRoot, "raw", "manuals")],
     exclude_roots: [join(fixtureRoot, "derived", "full-page-screenshots")],
     registry_counts: { components: 2, tooling: 1 },
@@ -44,7 +44,7 @@ function validationResult(): ProfileValidationResult {
 
 describe("profile QA report", () => {
   it("summarizes profile config, registry coverage, evidence risks, graph risks, and OCR sidecars", () => {
-    const projectConfig = loadProjectConfig(join(fixtureRoot, "graphify.yaml"));
+    const projectConfig = loadProjectConfig(join(fixtureRoot, "engram.yaml"));
     const profile = loadOntologyProfile(projectConfig.profile.resolvedPath, { projectConfig });
     const registries: Record<string, RegistryRecord[]> = {
       components: [
@@ -76,7 +76,7 @@ describe("profile QA report", () => {
       registries,
       validationResult: validationResult(),
       pdfArtifacts: [
-        { filePath: "manual.pdf", markdownPath: ".graphify/converted/pdf/manual.md" },
+        { filePath: "manual.pdf", markdownPath: ".engram/converted/pdf/manual.md" },
         { filePath: "scan.pdf", ocrRequired: true },
       ],
       graph: {
@@ -130,7 +130,7 @@ describe("profile QA report", () => {
     expect(report).toContain("## Human Review Candidates");
     expect(report).toContain("Synthetic replacement");
     expect(report).toContain("## PDF/OCR Sidecars");
-    expect(report).toContain("manual.pdf -> .graphify/converted/pdf/manual.md");
+    expect(report).toContain("manual.pdf -> .engram/converted/pdf/manual.md");
     expect(report).toContain("scan.pdf requires OCR");
     expect(report).toContain("This QA report is advisory");
     expect(report).not.toContain("business-approved truth");

@@ -24,7 +24,7 @@ function detection(root: string, images: string[]): DetectionResult {
     needs_graph: images.length > 0,
     warning: null,
     skipped_sensitive: [],
-    graphifyignore_patterns: 0,
+    engramignore_patterns: 0,
     root,
   };
 }
@@ -46,7 +46,7 @@ describe("image dataprep", () => {
         profile: { path: "graphify/profile.yaml" },
         inputs: { corpus: ["raw"] },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
 
     const result = runImageDataprep({
@@ -57,15 +57,15 @@ describe("image dataprep", () => {
 
     expect(result.enabled).toBe(false);
     expect(result.manifestPath).toBeNull();
-    expect(existsSync(join(root, ".graphify", "image-dataprep"))).toBe(false);
+    expect(existsSync(join(root, ".engram", "image-dataprep"))).toBe(false);
   });
 
   it("builds a provenance-preserving manifest for direct and OCR crop images", () => {
     const root = makeTempDir();
     const directImage = join(root, "diagram.png");
-    const cropDir = join(root, ".graphify", "converted", "pdf", "manual_images");
+    const cropDir = join(root, ".engram", "converted", "pdf", "manual_images");
     const cropImage = join(cropDir, "page-2.png");
-    const markdown = join(root, ".graphify", "converted", "pdf", "manual.md");
+    const markdown = join(root, ".engram", "converted", "pdf", "manual.md");
     mkdirSync(cropDir, { recursive: true });
     writeFileSync(directImage, "png", "utf-8");
     writeFileSync(cropImage, "png", "utf-8");
@@ -139,7 +139,7 @@ describe("image dataprep", () => {
           image_analysis: { enabled: true, mode: "assistant" },
         },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
 
     const result = runImageDataprep({
@@ -149,8 +149,8 @@ describe("image dataprep", () => {
     });
 
     expect(result.enabled).toBe(true);
-    expect(result.manifestPath).toBe(join(root, ".graphify", "image-dataprep", "manifest.json"));
-    expect(result.assistantInstructionsPath).toBe(join(root, ".graphify", "image-dataprep", "assistant-instructions.md"));
+    expect(result.manifestPath).toBe(join(root, ".engram", "image-dataprep", "manifest.json"));
+    expect(result.assistantInstructionsPath).toBe(join(root, ".engram", "image-dataprep", "assistant-instructions.md"));
     expect(readFileSync(result.manifestPath!, "utf-8")).toContain("engram_image_dataprep_manifest_v1");
     expect(readFileSync(result.assistantInstructionsPath!, "utf-8")).toContain("generic_image_caption_v1");
   });

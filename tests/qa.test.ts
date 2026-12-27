@@ -53,7 +53,7 @@ function targetYaml(contractHash = hashCitationExtractionContract(ALL_EXTRACTED_
     "        data_only_chrome: true",
     "        chrome_reference_path: chrome-reference",
     "        deny_source_path_patterns:",
-    "          - .graphify/scratch/**",
+    "          - .engram/scratch/**",
     "        data_allowlist:",
     "          - graph.json",
     "          - scene.json",
@@ -118,7 +118,7 @@ function targetYaml(contractHash = hashCitationExtractionContract(ALL_EXTRACTED_
 }
 
 function writeTarget(root: string): NormalizedQualityTarget {
-  const configPath = join(root, "graphify.yaml");
+  const configPath = join(root, "engram.yaml");
   write(configPath, targetYaml());
   return loadQualityTargetsConfig(configPath).targets.public_studio;
 }
@@ -220,25 +220,25 @@ function writeValidBundle(root: string): { target: NormalizedQualityTarget; bund
     artifacts: {
       "graph.json": {
         bundle_path: "graph.json",
-        source_path: ".graphify/runs/run-1/graph.json",
+        source_path: ".engram/runs/run-1/graph.json",
         source_kind: "generated",
         sha256: sha256File(join(bundleDir, "graph.json")),
       },
       "scene.json": {
         bundle_path: "scene.json",
-        source_path: ".graphify/runs/run-1/scene.json",
+        source_path: ".engram/runs/run-1/scene.json",
         source_kind: "generated",
         sha256: sha256File(join(bundleDir, "scene.json")),
       },
       "reconciliation-candidates.json": {
         bundle_path: "reconciliation-candidates.json",
-        source_path: ".graphify/runs/run-1/reconciliation-candidates.json",
+        source_path: ".engram/runs/run-1/reconciliation-candidates.json",
         source_kind: "generated",
         sha256: sha256File(join(bundleDir, "reconciliation-candidates.json")),
       },
       "ontology/citations.json": {
         bundle_path: "ontology/citations.json",
-        source_path: ".graphify/runs/run-1/ontology/citations.json",
+        source_path: ".engram/runs/run-1/ontology/citations.json",
         source_kind: "generated",
         sha256: sha256File(join(bundleDir, "ontology", "citations.json")),
       },
@@ -258,7 +258,7 @@ function writeValidBundle(root: string): { target: NormalizedQualityTarget; bund
     extraction_units: [
       {
         id: "batch-000",
-        source_path: ".graphify/extraction/batch-000.json",
+        source_path: ".engram/extraction/batch-000.json",
         contract_id: "graphify_all_extracted_entity_citations_v1",
         contract_hash: contractHash,
         citation_mode: "all_extracted",
@@ -457,7 +457,7 @@ describe("evaluateQualityBundle", () => {
   it("rejects scratch/no-publish artifact provenance", () => {
     const root = tempDir();
     const { target, bundleDir, manifest } = writeValidBundle(root);
-    manifest.artifacts["graph.json"]!.source_path = ".graphify/scratch/reindex-multimodel/opus/graph.json";
+    manifest.artifacts["graph.json"]!.source_path = ".engram/scratch/reindex-multimodel/opus/graph.json";
 
     const report = evaluateQualityBundle({ target, bundleDir, manifest });
 
@@ -539,7 +539,7 @@ describe("evaluateQualityBundle", () => {
     const root = tempDir();
     const { target, bundleDir, manifest } = writeValidBundle(root);
     target.citations.min_count_by_node.a = 89;
-    manifest.artifacts["graph.json"]!.source_path = ".graphify/scratch/reindex-multimodel/opus/graph.json";
+    manifest.artifacts["graph.json"]!.source_path = ".engram/scratch/reindex-multimodel/opus/graph.json";
 
     const graph = graphFixture();
     const sherlockCitations = Array.from({ length: 8 }, (_, index) => ({

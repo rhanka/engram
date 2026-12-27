@@ -40,7 +40,7 @@ afterEach(() => {
 describe("configured ontology dataprep", () => {
   it("builds configured detection inputs from project config", () => {
     const root = makeProject();
-    const config = loadProjectConfig(join(root, "graphify.yaml"));
+    const config = loadProjectConfig(join(root, "engram.yaml"));
 
     const inputs = buildConfiguredDetectionInputs(config);
 
@@ -63,7 +63,7 @@ describe("configured ontology dataprep", () => {
 
   it("removes configured excluded roots from a detection result", () => {
     const root = makeProject();
-    const config = loadProjectConfig(join(root, "graphify.yaml"));
+    const config = loadProjectConfig(join(root, "engram.yaml"));
     const detection: DetectionResult = {
       files: {
         code: [],
@@ -80,7 +80,7 @@ describe("configured ontology dataprep", () => {
       needs_graph: false,
       warning: null,
       skipped_sensitive: [],
-      graphifyignore_patterns: 0,
+      engramignore_patterns: 0,
     };
 
     const filtered = applyConfiguredExcludes(detection, config);
@@ -93,11 +93,11 @@ describe("configured ontology dataprep", () => {
 
   it("runs dataprep through configured roots and writes profile artifacts", async () => {
     const root = makeProject();
-    const paths = resolveGraphifyPaths({ root, stateDir: ".graphify" });
+    const paths = resolveGraphifyPaths({ root, stateDir: ".engram" });
     const semanticCalls: SemanticPreparationOptions[] = [];
 
     const result = await runConfiguredDataprep(root, {
-      configPath: join(root, "graphify.yaml"),
+      configPath: join(root, "engram.yaml"),
       semanticPrepare: async (detection, options): Promise<SemanticPreparationResult> => {
         semanticCalls.push(options);
         return {

@@ -1,3 +1,5 @@
+import os from "node:os";
+import { migrateLegacyState } from "../src/migrate-state.js";
 /** Provider URL validation enforces scheme checks and project-local opt-in. */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,6 +14,7 @@ import {
   loadCustomProviders,
   localProvidersPath,
 } from "../src/provider-registry.js";
+import { backupPrefix } from "../src/legacy-state-transaction.js";
 
 // ---------------------------------------------------------------------------
 // providerBaseUrlOk
@@ -92,7 +95,7 @@ describe("providerBaseUrlOk", () => {
 });
 
 // ---------------------------------------------------------------------------
-// loadCustomProviders — project-local gating (GRAPHIFY_ALLOW_LOCAL_PROVIDERS)
+// loadCustomProviders — project-local gating (ENGRAM_ALLOW_LOCAL_PROVIDERS)
 // ---------------------------------------------------------------------------
 
 describe("loadCustomProviders", () => {
@@ -100,7 +103,7 @@ describe("loadCustomProviders", () => {
 
   beforeEach(() => {
     tmpDir = join(
-      process.env["RUNNER_TEMP"] ?? "/tmp",
+      os.tmpdir(),
       `graphify-test-providers-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     );
     mkdirSync(tmpDir, { recursive: true });
@@ -128,10 +131,10 @@ describe("loadCustomProviders", () => {
     });
 
     expect(loaded).not.toHaveProperty("evil");
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/GRAPHIFY_ALLOW_LOCAL_PROVIDERS|ignoring.*project.local/i));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/ENGRAM_ALLOW_LOCAL_PROVIDERS|ignoring.*project.local/i));
   });
 
-  it("loads project-local providers.json when GRAPHIFY_ALLOW_LOCAL_PROVIDERS=1", () => {
+  it("loads project-local providers.json when ENGRAM_ALLOW_LOCAL_PROVIDERS=1", () => {
     const localPath = join(tmpDir, "local.json");
     writeFileSync(
       localPath,
@@ -143,7 +146,7 @@ describe("loadCustomProviders", () => {
     const loaded = loadCustomProviders({
       localPath,
       globalPath: join(tmpDir, "missing-global.json"),
-      env: { GRAPHIFY_ALLOW_LOCAL_PROVIDERS: "1" },
+      env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "1" },
     });
 
     expect(loaded).toHaveProperty("lab");
@@ -249,14 +252,14 @@ describe("loadCustomProviders", () => {
     const loaded = loadCustomProviders({
       localPath,
       globalPath,
-      env: { GRAPHIFY_ALLOW_LOCAL_PROVIDERS: "1" },
+      env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "1" },
     });
 
     // Global entries override local entries with the same name.
     expect(loaded["shared"]?.base_url).toBe("https://global.example/v1");
   });
 
-  it("accepts GRAPHIFY_ALLOW_LOCAL_PROVIDERS=true (string)", () => {
+  it("accepts ENGRAM_ALLOW_LOCAL_PROVIDERS=true (string)", () => {
     const localPath = join(tmpDir, "local.json");
     writeFileSync(
       localPath,
@@ -268,13 +271,13 @@ describe("loadCustomProviders", () => {
     const loaded = loadCustomProviders({
       localPath,
       globalPath: join(tmpDir, "missing-global.json"),
-      env: { GRAPHIFY_ALLOW_LOCAL_PROVIDERS: "true" },
+      env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "true" },
     });
 
     expect(loaded).toHaveProperty("trusted");
   });
 
-  it("accepts GRAPHIFY_ALLOW_LOCAL_PROVIDERS=yes (string)", () => {
+  it("accepts ENGRAM_ALLOW_LOCAL_PROVIDERS=yes (string)", () => {
     const localPath = join(tmpDir, "local.json");
     writeFileSync(
       localPath,
@@ -286,7 +289,7 @@ describe("loadCustomProviders", () => {
     const loaded = loadCustomProviders({
       localPath,
       globalPath: join(tmpDir, "missing-global.json"),
-      env: { GRAPHIFY_ALLOW_LOCAL_PROVIDERS: "yes" },
+      env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "yes" },
     });
 
     expect(loaded).toHaveProperty("trusted2");
@@ -307,78 +310,78 @@ describe("loadCustomProviders", () => {
 });
 
 // ---------------------------------------------------------------------------
-// provider-registry — Engram paths first, legacy `.graphify` fallback
-// ---------------------------------------------------------------------------
-
-describe("provider registry path resolution (engram first, graphify fallback)", () => {
+describe("provider registry path resolution", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = join(
-      process.env["RUNNER_TEMP"] ?? "/tmp",
-      `graphify-test-provider-paths-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    );
+    tmpDir = join(os.tmpdir(), `engram-test-provider-paths-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     mkdirSync(tmpDir, { recursive: true });
-    clearProviderWarningsForTests();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    clearProviderWarningsForTests();
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("defaults to ~/.engram/providers.json with ~/.graphify fallback", () => {
-    expect(globalProvidersPath()).toContain(join(".engram", "providers.json"));
-    expect(legacyGlobalProvidersPath()).toContain(join(".graphify", "providers.json"));
+  it("defaults to Engram project and home providers.json files", () => {
+    expect(globalProvidersPath()).toBe(join(os.homedir(), ".engram", "providers.json"));
     expect(localProvidersPath(tmpDir)).toBe(join(tmpDir, ".engram", "providers.json"));
-    expect(legacyLocalProvidersPath(tmpDir)).toBe(join(tmpDir, ".graphify", "providers.json"));
   });
 
-  it("prefers the Engram providers file when both spellings exist", () => {
-    const primary = join(tmpDir, "primary.json");
-    const legacy = join(tmpDir, "legacy.json");
-    writeFileSync(
-      primary,
-      JSON.stringify({
-        which: { base_url: "https://primary.example/v1", default_model: "m", env_key: "K" },
-      }),
-    );
-    writeFileSync(
-      legacy,
-      JSON.stringify({
-        which: { base_url: "https://legacy.example/v1", default_model: "m", env_key: "K" },
-      }),
-    );
+  it("uses the current home providers file when both spellings exist", () => {
+    vi.spyOn(os, "homedir").mockReturnValue(tmpDir);
+    mkdirSync(join(tmpDir, ".engram"));
+    mkdirSync(join(tmpDir, ".graphify"));
+    writeFileSync(globalProvidersPath(), JSON.stringify({
+      which: { base_url: "https://primary.example/v1", default_model: "m", env_key: "K" },
+    }));
+    writeFileSync(join(tmpDir, ".graphify", "providers.json"), JSON.stringify({
+      which: { base_url: "https://legacy.example/v1", default_model: "m", env_key: "K" },
+    }));
 
-    const loaded = loadCustomProviders({
-      globalPath: primary,
-      legacyGlobalPath: legacy,
-      localPath: join(tmpDir, "missing-local.json"),
-      env: {},
-    });
-
+    const loaded = loadCustomProviders({ localPath: join(tmpDir, "missing-local.json"), env: {} });
     expect(loaded["which"]?.base_url).toBe("https://primary.example/v1");
   });
 
-  it("reads the legacy providers file with a warning when the Engram file is absent", () => {
-    const legacy = join(tmpDir, "legacy.json");
-    writeFileSync(
-      legacy,
-      JSON.stringify({
-        old: { base_url: "https://legacy.example/v1", default_model: "m", env_key: "K" },
-      }),
-    );
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("requires home conversion before loading legacy providers", () => {
+    vi.spyOn(os, "homedir").mockReturnValue(tmpDir);
+    mkdirSync(join(tmpDir, ".graphify"));
+    writeFileSync(join(tmpDir, ".graphify", "providers.json"), JSON.stringify({
+      old: { base_url: "https://legacy.example/v1", default_model: "m", env_key: "K" },
+    }));
+    const options = { localPath: join(tmpDir, "missing-local.json"), env: {} };
+    expect(() => loadCustomProviders(options)).toThrow(/engram migrate-state --user/);
 
-    const loaded = loadCustomProviders({
-      globalPath: join(tmpDir, "missing-primary.json"),
-      legacyGlobalPath: legacy,
+    migrateLegacyState({ root: tmpDir, apply: true });
+    expect(loadCustomProviders(options)).toHaveProperty("old");
+  });
+
+  it("requires project conversion when the enabled local registry is still legacy", () => {
+    vi.spyOn(process, "cwd").mockReturnValue(tmpDir);
+    mkdirSync(join(tmpDir, ".engram"));
+    mkdirSync(join(tmpDir, ".graphify"));
+    writeFileSync(join(tmpDir, ".graphify", "providers.json"), "{}");
+    const options = { globalPath: join(tmpDir, "missing-global.json"), env: {} };
+    expect(() => loadCustomProviders(options)).not.toThrow();
+    expect(() => loadCustomProviders({ ...options, env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "1" } }))
+      .toThrow(/providers\.json.*engram migrate-state/);
+  });
+
+  it("preserves the public compatibility exports without reading the override paths", () => {
+    vi.spyOn(os, "homedir").mockReturnValue(tmpDir);
+    expect(legacyGlobalProvidersPath()).toBe(join(tmpDir, ".graphify", "providers.json"));
+    expect(legacyLocalProvidersPath(tmpDir)).toBe(legacyGlobalProvidersPath());
+    expect(() => clearProviderWarningsForTests()).not.toThrow();
+    expect(backupPrefix).toBe(".engram-migration-backup-");
+    const legacy = join(tmpDir, "legacy-override.json");
+    writeFileSync(legacy, '{"old":{"base_url":"https://example.org/v1","default_model":"m","env_key":"K"}}');
+    const options: Parameters<typeof loadCustomProviders>[0] = {
+      globalPath: join(tmpDir, "missing-global.json"),
       localPath: join(tmpDir, "missing-local.json"),
-      env: {},
-    });
-
-    expect(loaded).toHaveProperty("old");
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/legacy providers file/));
+      legacyGlobalPath: legacy,
+      legacyLocalPath: legacy,
+      env: { ENGRAM_ALLOW_LOCAL_PROVIDERS: "1" },
+    };
+    expect(loadCustomProviders(options)).not.toHaveProperty("old");
   });
 });

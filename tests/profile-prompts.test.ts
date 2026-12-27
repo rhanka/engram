@@ -16,7 +16,7 @@ import type { Extraction } from "../src/types.js";
 const fixtureRoot = join(process.cwd(), "tests", "fixtures", "profile-demo");
 
 function promptState() {
-  const projectConfig = loadProjectConfig(join(fixtureRoot, "graphify.yaml"));
+  const projectConfig = loadProjectConfig(join(fixtureRoot, "engram.yaml"));
   const profile = loadOntologyProfile(projectConfig.profile.resolvedPath, { projectConfig });
   const registries = loadProfileRegistries(profile);
   return { profile, projectConfig, registries };

@@ -5,7 +5,7 @@
  * deterministic stub EmbeddingProvider — no real Postgres and no network model
  * call. The assertions lock the SQL the adapter emits: ON CONFLICT upsert, the
  * cosine ORDER BY query, the dimension guard, and dryRun no-writes. A live suite
- * at the bottom runs only when GRAPHIFY_TEST_POSTGRES_URL is set.
+ * at the bottom runs only when ENGRAM_TEST_POSTGRES_URL is set.
  */
 import { describe, expect, it } from "vitest";
 import type {
@@ -146,7 +146,7 @@ describe("pgvector adapter: construction + capabilities", () => {
         { embedding: { dimension: DIM } },
         { driverModule: makeFakePgModule(freshState()) },
       ),
-    ).rejects.toThrow(/connection string|GRAPHIFY_POSTGRES_URL/i);
+    ).rejects.toThrow(/connection string|ENGRAM_POSTGRES_URL/i);
   });
 
   it("requires a positive embedding dimension", async () => {
@@ -558,10 +558,10 @@ describe("pgvector adapter: vector registry", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Live suite — gated on GRAPHIFY_TEST_POSTGRES_URL
+// Live suite — gated on ENGRAM_TEST_POSTGRES_URL
 // ---------------------------------------------------------------------------
 
-describe.skipIf(!process.env.GRAPHIFY_TEST_POSTGRES_URL)(
+describe.skipIf(!process.env.ENGRAM_TEST_POSTGRES_URL)(
   "pgvector adapter: live round-trip (Postgres + pgvector)",
   () => {
     const namespace = `graphify_test_${Date.now()}`;
@@ -571,7 +571,7 @@ describe.skipIf(!process.env.GRAPHIFY_TEST_POSTGRES_URL)(
       const pgDriver = await import("pg");
       const dimension = 4;
       const store = await createPgVectorStore({
-        connectionString: process.env.GRAPHIFY_TEST_POSTGRES_URL,
+        connectionString: process.env.ENGRAM_TEST_POSTGRES_URL,
         embedding: { dimension },
         namespace,
       }, { driverModule: pgDriver });

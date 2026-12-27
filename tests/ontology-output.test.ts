@@ -100,19 +100,19 @@ describe("ontology output artifacts", () => {
     const root = makeTempDir();
 
     const result = compileOntologyOutputs({
-      outputDir: join(root, ".graphify", "ontology"),
+      outputDir: join(root, ".engram", "ontology"),
       extraction,
       profile,
       config: { enabled: false },
     });
 
     expect(result.enabled).toBe(false);
-    expect(existsSync(join(root, ".graphify", "ontology"))).toBe(false);
+    expect(existsSync(join(root, ".engram", "ontology"))).toBe(false);
   });
 
   it("compiles legacy type nodes, aliases, relations, manifest and entity wiki pages", () => {
     const root = makeTempDir();
-    const outputDir = join(root, ".graphify", "ontology");
+    const outputDir = join(root, ".engram", "ontology");
 
     const result = compileOntologyOutputs({
       outputDir,
@@ -142,7 +142,7 @@ describe("ontology output artifacts", () => {
 
   it("writes the byte-identical empty occurrence array when occurrences are omitted", () => {
     const root = makeTempDir();
-    const outputDir = join(root, ".graphify", "ontology");
+    const outputDir = join(root, ".engram", "ontology");
 
     compileOntologyOutputs({
       outputDir,
@@ -156,7 +156,7 @@ describe("ontology output artifacts", () => {
 
   it("does not clobber a fresh link occurrence list when compile receives no occurrences input", () => {
     const root = makeTempDir();
-    const outputDir = join(root, ".graphify", "ontology");
+    const outputDir = join(root, ".engram", "ontology");
     mkdirSync(outputDir, { recursive: true });
     writeFileSync(join(outputDir, "occurrences.json"), JSON.stringify([occurrence()], null, 2) + "\n", "utf-8");
 
@@ -172,7 +172,7 @@ describe("ontology output artifacts", () => {
 
   it("writes valid occurrences sorted and filtered by occurrence_node_types", () => {
     const root = makeTempDir();
-    const outputDir = join(root, ".graphify", "ontology");
+    const outputDir = join(root, ".engram", "ontology");
     const occurrences = [
       occurrence({ id: "occ-c", source_file: "b.md", offsets: { start: 1, end: 3 }, raw_span: "BC" }),
       occurrence({
@@ -201,7 +201,7 @@ describe("ontology output artifacts", () => {
 
   it("reports invalid occurrences as structured errors without throwing", () => {
     const root = makeTempDir();
-    const outputDir = join(root, ".graphify", "ontology");
+    const outputDir = join(root, ".engram", "ontology");
     const linkedWithoutRecord = occurrence({ id: "missing-record" });
     delete linkedWithoutRecord.registry_record_id;
 
@@ -238,7 +238,7 @@ describe("ontology output artifacts", () => {
 
   it("compiles profile-validated node_type nodes into ontology outputs", () => {
     const root = makeTempDir();
-    const outputDir = join(root, ".graphify", "ontology");
+    const outputDir = join(root, ".engram", "ontology");
     const profileExtraction: Extraction = {
       input_tokens: 0,
       output_tokens: 0,
@@ -298,7 +298,7 @@ describe("ontology output artifacts", () => {
 
   it("renders wiki entity descriptions when a sidecar index is provided", () => {
     const root = makeTempDir();
-    const outputDir = join(root, ".graphify", "ontology");
+    const outputDir = join(root, ".engram", "ontology");
 
     const result = compileOntologyOutputs({
       outputDir,
@@ -345,7 +345,7 @@ describe("ontology output artifacts", () => {
 
   it("omits insufficient_evidence sidecars from ontology entity pages", () => {
     const root = makeTempDir();
-    const outputDir = join(root, ".graphify", "ontology");
+    const outputDir = join(root, ".engram", "ontology");
 
     const result = compileOntologyOutputs({
       outputDir,
@@ -392,7 +392,7 @@ describe("ontology output artifacts", () => {
 
   it("marks ambiguous aliases as needs_review and reports validation issues", () => {
     const root = makeTempDir();
-    const outputDir = join(root, ".graphify", "ontology");
+    const outputDir = join(root, ".engram", "ontology");
     const ambiguous: Extraction = {
       input_tokens: 0,
       output_tokens: 0,
@@ -490,7 +490,7 @@ describe("ontology output artifacts", () => {
 
   it("scopes shared aliases by partition and preserves registry metadata in nodes.json", () => {
     const root = makeTempDir();
-    const outputDir = join(root, ".graphify", "ontology");
+    const outputDir = join(root, ".engram", "ontology");
     const partitionedProfile = {
       ...profile,
       node_types: { Component: { registry: "components" }, Tool: {} },

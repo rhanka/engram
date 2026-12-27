@@ -95,9 +95,9 @@ describe("fragment ingestion gate", () => {
 
   it("round-trips provenance and non-code node_type through buildMerge graph.json", () => {
     const dir = tempProject();
-    const graphPath = join(dir, ".graphify", "graph.json");
+    const graphPath = join(dir, ".engram", "graph.json");
     const fragment = conversationFragment();
-    mkdirSync(join(dir, ".graphify"), { recursive: true });
+    mkdirSync(join(dir, ".engram"), { recursive: true });
 
     expect(validateExtraction(fragment)).toEqual([]);
 

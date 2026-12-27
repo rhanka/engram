@@ -25,6 +25,6 @@ dataprep:
   preserve_source_structure: true
 
 outputs:
-  state_dir: .graphify
+  state_dir: .engram
   write_wiki: true
   write_profile_report: true

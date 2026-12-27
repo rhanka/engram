@@ -1,6 +1,8 @@
 import { existsSync, lstatSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
+import { isMigrationDirectory } from "./legacy-state-names.js";
+import { requireMigratedStateEntry } from "./legacy-state-guard.js";
 import { execGit, safeExecGit } from "./git.js";
 import { resolveGraphifyPaths } from "./paths.js";
 import type {
@@ -54,13 +56,7 @@ function pathspecForPrefix(prefix: string): string {
 }
 
 function isMemoryStatePath(path: string): boolean {
-  // New `.engram/memory` first, legacy `.graphify/memory` still recognised.
-  return (
-    path === ".engram/memory" ||
-    path.startsWith(".engram/memory/") ||
-    path === ".graphify/memory" ||
-    path.startsWith(".graphify/memory/")
-  );
+  return path === ".engram/memory" || path.startsWith(".engram/memory/");
 }
 
 function walkFiles(dir: string, root: string): string[] {
@@ -137,7 +133,9 @@ function makeScope(params: {
 }
 
 function countGitPaths(context: GitScopeContext, args: string[]): number {
-  return splitGitLines(execGit(context.gitRoot, args)).filter((path) => !isMemoryStatePath(path)).length;
+  return splitGitLines(execGit(context.gitRoot, args)).filter((path) =>
+    !isMemoryStatePath(path) && !path.split("/").slice(0, -1).some(isMigrationDirectory)
+  ).length;
 }
 
 function gitInventory(context: GitScopeContext, mode: "committed" | "tracked"): string[] {
@@ -232,6 +230,7 @@ function fallbackAllScope(params: {
 
 export function inspectInputScope(root: string, options: InspectInputScopeOptions = {}): InputScopeInventory {
   const rootResolved = resolve(root);
+  requireMigratedStateEntry(rootResolved, "memory");
   const requestedMode = options.mode ?? "auto";
   const source = options.source ?? "default-auto";
 

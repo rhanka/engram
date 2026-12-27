@@ -2,9 +2,9 @@
  * Postgres GraphStore adapter tests (SPEC_STORAGE_BACKENDS.md, "Future
  * Backends"). All tests use an in-memory fake `pg` module injected via
  * StoreTestDeps — no real Postgres connection is required. A gated live suite
- * at the bottom runs only when GRAPHIFY_TEST_POSTGRES_URL is set.
+ * at the bottom runs only when ENGRAM_TEST_POSTGRES_URL is set.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -427,7 +427,20 @@ describe("Postgres adapter: queryNeighbors single JOIN", () => {
 // ---------------------------------------------------------------------------
 
 describe("Postgres adapter: latest.json artifact (S3 replay)", () => {
-  it("refreshes the historical .graphify mirror when no target is configured", async () => {
+  it("checks default output state before opening the mirror", async () => {
+    const base = freshArtifactBase();
+    mkdirSync(join(base, ".graphify"));
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(base);
+    try {
+      await expect(makePostgresStore(freshState()).then(store => store.close()))
+        .rejects.toThrow(/engram migrate-state/);
+      expect(existsSync(join(base, ".engram"))).toBe(false);
+    } finally {
+      cwd.mockRestore();
+    }
+  });
+
+  it("refreshes the .engram mirror when no target is configured", async () => {
     const base = freshArtifactBase();
     const cwd = vi.spyOn(process, "cwd").mockReturnValue(base);
     const store = await makePostgresStore(freshState()).finally(() => cwd.mockRestore());
@@ -435,7 +448,7 @@ describe("Postgres adapter: latest.json artifact (S3 replay)", () => {
 
     try {
       await store.pushGraph(G, communities);
-      const path = join(base, ".graphify", "graph", "test_city", "latest.json");
+      const path = join(base, ".engram", "graph", "test_city", "latest.json");
       const initial = JSON.parse(readFileSync(path, "utf-8"));
       expect(initial.nodes).toHaveLength(G.order);
 
@@ -700,13 +713,13 @@ describe("Postgres adapter: capabilities", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Live suite — gated on GRAPHIFY_TEST_POSTGRES_URL
+// Live suite — gated on ENGRAM_TEST_POSTGRES_URL
 // ---------------------------------------------------------------------------
 
-describe.skipIf(!process.env.GRAPHIFY_TEST_POSTGRES_URL)(
+describe.skipIf(!process.env.ENGRAM_TEST_POSTGRES_URL)(
   "Postgres adapter: live round-trip",
   () => {
-    const connectionString = process.env.GRAPHIFY_TEST_POSTGRES_URL as string;
+    const connectionString = process.env.ENGRAM_TEST_POSTGRES_URL as string;
     const citySlug = `graphify_test_${Date.now()}`;
 
     it("push → readSnapshotMeta → queryNeighbors → clear round-trip", async () => {

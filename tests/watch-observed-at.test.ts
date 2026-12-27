@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extractGit } from "../src/extract-git.js";
-import { rebuildCode } from "../src/watch.js";
+import { rebuildCode, watch } from "../src/watch.js";
 import { resolveGraphifyPaths } from "../src/paths.js";
 import type { ExtractionProvenance } from "../src/types.js";
 
@@ -13,6 +13,28 @@ const roots: string[] = [];
 const FIRST = "2026-11-14T12:00:00.000Z";
 const SECOND = "2026-11-14T12:01:00.000Z";
 const hookOptions = { markDescribePending: true, citationsReproject: true };
+const { observe } = vi.hoisted(() => ({ observe: vi.fn() }));
+vi.mock("chokidar", () => ({ watch: observe }));
+
+it("ignores state directories by segment while watching ordinary filenames", async () => {
+  const root = repository();
+  observe.mockReturnValue({ on: vi.fn(), close: vi.fn() });
+  const register = vi.spyOn(process, "on").mockImplementation(() => process);
+  vi.useFakeTimers();
+  try {
+    await watch(root);
+    const ignored = (observe.mock.calls[0]![1]!.ignored as Array<(path: string) => boolean | RegExp>)
+      .find((rule) => typeof rule === "function")!;
+    expect(ignored(join(root, ".engram", "graph.json"))).toBe(true);
+    expect(ignored(join(root, "graphify-out", "graph.json"))).toBe(true);
+    expect(ignored(join(root, "parser.graphify-out.ts"))).toBe(false);
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    observe.mockReset();
+    register.mockRestore();
+  }
+});
 
 function git(root: string, ...args: string[]): string {
   return execFileSync("git", ["-C", root, "-c", "core.hooksPath=/dev/null", ...args], {

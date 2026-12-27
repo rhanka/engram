@@ -1,3 +1,5 @@
+import { legacyStudioBundleKey } from "../../../src/studio-bundle-key.ts";
+
 /**
  * Studio server client.
  *
@@ -66,9 +68,8 @@ function staticPath(file) {
 //
 // A `file://` page cannot `fetch()` a sibling JSON: every `file://` is an opaque
 // origin and a cross-origin fetch from `origin: null` is rejected by CORS. The
-// offline single-file export therefore inlines the data into globals
-// `window.__ENGRAM_BUNDLE__` (and the legacy `window.__GRAPHIFY_BUNDLE__`
-// alias, same object), keyed by the SAME filenames the static fallbacks
+// offline export inlines data into `window.__ENGRAM_BUNDLE__`, keyed by
+// the SAME filenames the static fallbacks
 // request (`scene.json`, `graph.json`, `entities.json`, ...). Each accessor
 // consults the bundle BEFORE issuing any `fetch` (mirroring the staticBaseProvider
 // indirection above), so on the `file://` first-paint path the scene resolves
@@ -81,16 +82,13 @@ function staticPath(file) {
 // apart from a present-but-null one.
 const BUNDLE_ABSENT = Symbol("bundle-absent");
 
-/**
- * The active inlined offline bundle: prefer `window.__ENGRAM_BUNDLE__`, fall
- * back to the legacy `window.__GRAPHIFY_BUNDLE__` alias (old exports).
- */
 function activeBundle() {
   if (typeof window === "undefined") return null;
+  if (Object.hasOwn(window, legacyStudioBundleKey)) {
+    throw new Error("Legacy Studio bundle. Run engram migrate-state and re-export Studio if needed.");
+  }
   const fresh = window.__ENGRAM_BUNDLE__;
   if (fresh != null && typeof fresh === "object") return fresh;
-  const legacy = window.__GRAPHIFY_BUNDLE__;
-  if (legacy != null && typeof legacy === "object") return legacy;
   return null;
 }
 
@@ -122,7 +120,7 @@ function bundleGet(file) {
 export function __resetBundle() {
   if (typeof window !== "undefined") {
     delete window.__ENGRAM_BUNDLE__;
-    delete window.__GRAPHIFY_BUNDLE__;
+    delete window[legacyStudioBundleKey];
   }
 }
 

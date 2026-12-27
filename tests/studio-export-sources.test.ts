@@ -45,7 +45,7 @@ function makeProject(): { root: string; stateDir: string } {
   mkdirSync(join(root, "corpus"), { recursive: true });
   writeFileSync(join(root, "corpus", "report.pdf"), "%PDF-1.4 fake\n");
   writeFileSync(join(root, "corpus", "notes.md"), "# Notes\n\nA cited passage.\n");
-  const stateDir = join(root, ".graphify");
+  const stateDir = join(root, ".engram");
   mkdirSync(join(stateDir, "ontology"), { recursive: true });
   const nodes = [
     {

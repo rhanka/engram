@@ -1,3 +1,4 @@
+import { migrateLegacyState } from "../src/migrate-state.js";
 /**
  * T-C1 regression tests for checkUpdate pending-state honesty.
  *
@@ -41,7 +42,7 @@ function makeTempRoot(): string {
 }
 
 /**
- * Write a minimal graph.json to .graphify/graph.json under `root`.
+ * Write a minimal graph.json to .engram/graph.json under `root`.
  * `nodes` is an array of attribute objects; nodes without `description` that
  * are code/entity-grounded will be counted as "undescribed".
  */
@@ -205,6 +206,8 @@ describe("C1: --no-description regression — opted-out update does NOT create f
     mkdirSync(descDir, { recursive: true });
     writeFileSync(join(descDir, "batch-000.md"), "# B\n", "utf-8");
 
+    expect(() => checkUpdate(root)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root, apply: true });
     const result = checkUpdate(root);
     expect(result.current).toBe(false);
     // Both signals are present; at least one reason must mention the hook marker.

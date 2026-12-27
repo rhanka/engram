@@ -1,3 +1,4 @@
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -101,7 +102,7 @@ describe("portable graphify artifacts", () => {
       needs_graph: true,
       warning: null,
       skipped_sensitive: [join(root, ".env")],
-      graphifyignore_patterns: 2,
+      engramignore_patterns: 2,
       scope: {
         requested_mode: "auto",
         resolved_mode: "committed",
@@ -127,31 +128,29 @@ describe("portable graphify artifacts", () => {
     expect(portable.skipped_sensitive).toEqual([".env"]);
     expect(portable.scope?.root).toBe(".");
     expect(portable.scope?.git_root).toBe(".");
-    expect(portable).toMatchObject({ engramignore_patterns: 2, graphifyignore_patterns: 2 });
+    expect(portable).toHaveProperty("engramignore_patterns", 2);
+    expect(portable).not.toHaveProperty("graphifyignore_patterns");
     expect(JSON.stringify(portable)).not.toContain(root);
   });
 
-  it("emits the legacy alias when the detection only has the Engram count", () => {
+  it.each([{}, { engramignore_patterns: 3 }])("refuses detection with the legacy key alongside %j", (currentCount) => {
     const root = tempProject();
-    const portable = makeDetectionPortable({
+    const detection = {
       files: {},
       total_files: 0,
       total_words: 0,
       needs_graph: false,
       warning: null,
       skipped_sensitive: [],
-      engramignore_patterns: 3,
-    }, root);
-
-    expect(JSON.parse(JSON.stringify(portable))).toMatchObject({
-      engramignore_patterns: 3,
       graphifyignore_patterns: 3,
-    });
+      ...currentCount,
+    };
+    expect(() => makeDetectionPortable(detection, root)).toThrow(/graphifyignore_patterns.*engram migrate-state.*--apply/);
   });
 
   it("fails when commit-safe artifacts contain absolute paths", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(graphifyDir, { recursive: true });
     writeFileSync(
       join(graphifyDir, "graph.json"),
@@ -174,7 +173,7 @@ describe("portable graphify artifacts", () => {
 
   it("fails when commit-safe JSON artifacts contain absolute path keys", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(graphifyDir, { recursive: true });
     writeFileSync(
       join(graphifyDir, "manifest.json"),
@@ -194,7 +193,7 @@ describe("portable graphify artifacts", () => {
 
   it("ignores local lifecycle metadata with absolute worktree paths", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(graphifyDir, { recursive: true });
     writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
@@ -216,7 +215,7 @@ describe("portable graphify artifacts", () => {
 
   it("ignores local scratch and UAT notes while checking commit-safe text artifacts", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(join(graphifyDir, "scratch"), { recursive: true });
     mkdirSync(join(graphifyDir, "uat"), { recursive: true });
     writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
@@ -250,12 +249,9 @@ describe("portable graphify artifacts", () => {
     expect(result.ignoredLocalFiles).toEqual(["scratch/notes.md", "uat/routes.md"]);
   });
 
-  it("nit (e): treats the .graphify_describe_pending marker as an ignored local lifecycle file", () => {
-    // The describe-pending marker is a `.graphify_`-prefixed lifecycle file. It
-    // must never be scanned as a commit-safe artifact nor surface in diffs — it
-    // is local-only state that the next `graphify update` consumes.
+  it("requires conversion of the describe-pending marker and keeps it local", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(graphifyDir, { recursive: true });
     writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
@@ -264,16 +260,24 @@ describe("portable graphify artifacts", () => {
       "utf-8",
     );
 
+    expect(() => scanPortableGraphifyArtifacts(graphifyDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root, apply: true });
     const result = scanPortableGraphifyArtifacts(graphifyDir);
 
     expect(result.ok).toBe(true);
     expect(result.checkedFiles).toEqual(["graph.json"]);
-    expect(result.ignoredLocalFiles).toContain(".graphify_describe_pending");
+    expect(result.ignoredLocalFiles).toContain(".engram_describe_pending");
+  });
+
+  it("checks the project of an absolute current state path", () => {
+    const root = tempProject();
+    mkdirSync(join(root, ".graphify"));
+    expect(() => scanPortableGraphifyArtifacts(join(root, ".", ".engram"))).toThrow(/engram migrate-state/);
   });
 
   it("ignores dated local snapshots with preexisting absolute manifest keys", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(join(graphifyDir, "2026-06-07"), { recursive: true });
     writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
@@ -291,7 +295,7 @@ describe("portable graphify artifacts", () => {
 
   it("fails when commit-safe artifacts escape the repository root", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(graphifyDir, { recursive: true });
     writeFileSync(
       join(graphifyDir, "GRAPH_REPORT.md"),

@@ -55,7 +55,7 @@ export interface ResolveStoreConfigInput {
  * precedence chain: CLI flags > env vars > YAML config.
  *
  * @param backendId - The store id (e.g. "neo4j", "file"). When undefined,
- *   ENGRAM_STORE (legacy GRAPHIFY_STORE) is consulted; if that is also absent
+ *   ENGRAM_STORE is consulted; if that is also absent
  *   the returned config has no backend-specific values.
  * @param input - Sources to merge.
  * @returns A GraphStoreConfig ready for resolveGraphStore().
@@ -67,7 +67,7 @@ export function resolveStoreConfig(
   const { cliFlags = {}, env = process.env, projectConfig } = input;
 
   // Determine effective backend id
-  const effectiveId = backendId ?? engramEnv("ENGRAM_STORE", "GRAPHIFY_STORE", env) ?? undefined;
+  const effectiveId = backendId ?? engramEnv("ENGRAM_STORE", undefined, env) ?? undefined;
 
   // Pull yaml mirror for the effective backend (lowest precedence)
   const yamlMirror = findMirror(projectConfig, effectiveId);
@@ -75,15 +75,15 @@ export function resolveStoreConfig(
   // Build resolved config by merging layers: yaml < env < cli
   const config: GraphStoreConfig = {};
 
-  if (effectiveId === "neo4j" || (!effectiveId && engramEnv("ENGRAM_NEO4J_URI", "GRAPHIFY_NEO4J_URI", env))) {
+  if (effectiveId === "neo4j" || (!effectiveId && engramEnv("ENGRAM_NEO4J_URI", undefined, env))) {
     config.target =
       cliFlags.uri ??
-      engramEnv("ENGRAM_NEO4J_URI", "GRAPHIFY_NEO4J_URI", env) ??
+      engramEnv("ENGRAM_NEO4J_URI", undefined, env) ??
       yamlMirror?.uri;
 
-    const user = cliFlags.user ?? engramEnv("ENGRAM_NEO4J_USER", "GRAPHIFY_NEO4J_USER", env) ?? yamlMirror?.user;
+    const user = cliFlags.user ?? engramEnv("ENGRAM_NEO4J_USER", undefined, env) ?? yamlMirror?.user;
     // Password comes from env only — never from yaml or cliFlags object
-    const password = engramEnv("ENGRAM_NEO4J_PASSWORD", "GRAPHIFY_NEO4J_PASSWORD", env);
+    const password = engramEnv("ENGRAM_NEO4J_PASSWORD", undefined, env);
 
     if (user !== undefined || password !== undefined) {
       config.auth = {};
@@ -93,41 +93,41 @@ export function resolveStoreConfig(
 
     config.database =
       cliFlags.database ??
-      engramEnv("ENGRAM_NEO4J_DATABASE", "GRAPHIFY_NEO4J_DATABASE", env) ??
+      engramEnv("ENGRAM_NEO4J_DATABASE", undefined, env) ??
       yamlMirror?.database;
   } else if (effectiveId === "spanner") {
     // Spanner authenticates through Application Default Credentials (ADC).
     // No password variable by design.
     config.project =
       cliFlags.project ??
-      engramEnv("ENGRAM_SPANNER_PROJECT", "GRAPHIFY_SPANNER_PROJECT", env) ??
+      engramEnv("ENGRAM_SPANNER_PROJECT", undefined, env) ??
       yamlMirror?.project;
 
     config.instance =
       cliFlags.instance ??
-      engramEnv("ENGRAM_SPANNER_INSTANCE", "GRAPHIFY_SPANNER_INSTANCE", env) ??
+      engramEnv("ENGRAM_SPANNER_INSTANCE", undefined, env) ??
       yamlMirror?.instance;
 
     config.database =
       cliFlags.database ??
-      engramEnv("ENGRAM_SPANNER_DATABASE", "GRAPHIFY_SPANNER_DATABASE", env) ??
+      engramEnv("ENGRAM_SPANNER_DATABASE", undefined, env) ??
       yamlMirror?.database;
   } else if (effectiveId === "postgres" || effectiveId === "pgvector") {
     // Postgres / pgvector. The DSN (connectionString) is a secret — it can
     // embed user:password — so it is read from the environment ONLY and never
     // from YAML or a CLI flag object (SPEC_STORAGE_BACKENDS.md, Secret
     // Handling). Schema and SSL are non-secret and may come from env or YAML.
-    const connectionString = engramEnv("ENGRAM_POSTGRES_URL", "GRAPHIFY_POSTGRES_URL", env);
+    const connectionString = engramEnv("ENGRAM_POSTGRES_URL", undefined, env);
     if (connectionString !== undefined) {
       config.connectionString = connectionString;
     }
 
     config.schema =
       cliFlags.schema ??
-      engramEnv("ENGRAM_POSTGRES_SCHEMA", "GRAPHIFY_POSTGRES_SCHEMA", env) ??
+      engramEnv("ENGRAM_POSTGRES_SCHEMA", undefined, env) ??
       yamlMirror?.schema;
 
-    const sslRaw = engramEnv("ENGRAM_POSTGRES_SSL", "GRAPHIFY_POSTGRES_SSL", env);
+    const sslRaw = engramEnv("ENGRAM_POSTGRES_SSL", undefined, env);
     if (sslRaw !== undefined) {
       config.ssl = sslRaw === "1" || sslRaw.toLowerCase() === "true";
     } else if (yamlMirror?.ssl !== undefined) {

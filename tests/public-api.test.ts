@@ -41,7 +41,7 @@ const detection = {
   needs_graph: true,
   warning: null,
   skipped_sensitive: [],
-  graphifyignore_patterns: 0,
+  engramignore_patterns: 0,
 };
 
 afterEach(() => {

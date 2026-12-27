@@ -1,7 +1,7 @@
 /**
  * Studio export: the original -> converted -> citation chain.
  *
- * Citations of a PDF corpus point at `.graphify/converted/pdf/<stem>.md`, so the
+ * Citations of a PDF corpus point at `.engram/converted/pdf/<stem>.md`, so the
  * bundle must carry the chain back to the PDF or the viewer can only ever open
  * the OCR transcript. The chain (`sources/provenance.json`) is emitted
  * UNCONDITIONALLY — it is a few short strings per document — while COPYING the
@@ -34,7 +34,7 @@ function makeSpaDir(): string {
   return spaDir;
 }
 
-const CONVERTED_REL = ".graphify/converted/pdf/paper-a1b2.md";
+const CONVERTED_REL = ".engram/converted/pdf/paper-a1b2.md";
 
 /**
  * A project whose graph cites ONE converted markdown (backed by a real PDF in
@@ -48,7 +48,7 @@ function makeProject(): { root: string; stateDir: string } {
   writeFileSync(pdfPath, "%PDF-1.4 fake original\n");
   writeFileSync(join(root, "corpus", "notes.md"), "# Notes\n\nA cited passage.\n");
 
-  const stateDir = join(root, ".graphify");
+  const stateDir = join(root, ".engram");
   const convertedDir = join(stateDir, "converted", "pdf");
   mkdirSync(convertedDir, { recursive: true });
   mkdirSync(join(stateDir, "ontology"), { recursive: true });
@@ -56,8 +56,8 @@ function makeProject(): { root: string; stateDir: string } {
     join(convertedDir, "paper-a1b2.md"),
     [
       "---",
-      `graphify_source_file: ${JSON.stringify(pdfPath)}`,
-      "graphify_conversion: mistral-ocr",
+      `engram_source_file: ${JSON.stringify(pdfPath)}`,
+      "engram_conversion: mistral-ocr",
       "---",
       "",
       "# Page 1",
@@ -152,7 +152,7 @@ describe("buildStaticStudio — sources/provenance.json", () => {
     expect(readProvenance(out).documents[CONVERTED_REL]!.bundled).toBe(true);
     // The CONVERTED markdown itself is not copied by this flag (that is
     // --include-sources' job).
-    expect(existsSync(join(out, "sources", ".graphify"))).toBe(false);
+    expect(existsSync(join(out, "sources", ".engram"))).toBe(false);
   });
 
   it("combines with --include-sources: converted docs AND their originals", () => {
@@ -204,7 +204,7 @@ describe("buildStaticStudio — sources/provenance.json", () => {
         links: [],
       }),
     );
-    rmSync(join(root, ".graphify", "converted"), { recursive: true, force: true });
+    rmSync(join(root, ".engram", "converted"), { recursive: true, force: true });
     const out = outDir();
     const result = buildStaticStudio({
       stateDir,

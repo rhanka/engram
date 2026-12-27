@@ -186,25 +186,25 @@ describe("defaultLayoutIterations", () => {
 });
 
 describe("fastLayoutEnabled / env opt-in", () => {
-  const prev = process.env.GRAPHIFY_FAST_LAYOUT;
+  const prev = process.env.ENGRAM_FAST_LAYOUT;
   afterEach(() => {
-    if (prev === undefined) delete process.env.GRAPHIFY_FAST_LAYOUT;
-    else process.env.GRAPHIFY_FAST_LAYOUT = prev;
+    if (prev === undefined) delete process.env.ENGRAM_FAST_LAYOUT;
+    else process.env.ENGRAM_FAST_LAYOUT = prev;
   });
 
   it("is OFF by default and ON for truthy env values", () => {
-    delete process.env.GRAPHIFY_FAST_LAYOUT;
+    delete process.env.ENGRAM_FAST_LAYOUT;
     expect(fastLayoutEnabled()).toBe(false);
     for (const v of ["1", "true", "on", "YES"]) {
-      process.env.GRAPHIFY_FAST_LAYOUT = v;
+      process.env.ENGRAM_FAST_LAYOUT = v;
       expect(fastLayoutEnabled()).toBe(true);
     }
-    process.env.GRAPHIFY_FAST_LAYOUT = "0";
+    process.env.ENGRAM_FAST_LAYOUT = "0";
     expect(fastLayoutEnabled()).toBe(false);
   });
 
   it("attachLayoutPositions still pins fx/fy under the env opt-in", () => {
-    process.env.GRAPHIFY_FAST_LAYOUT = "1";
+    process.env.ENGRAM_FAST_LAYOUT = "1";
     const scene = {
       nodes: [{ id: "a" }, { id: "b" }, { id: "c" }] as LayoutGraphNode[],
       edges: [{ source: "a", target: "b" }] as LayoutGraphEdge[],
@@ -220,11 +220,11 @@ describe("fastLayoutEnabled / env opt-in", () => {
   it("an explicit iterations is never overridden by the env opt-in", () => {
     const { nodes, edges } = ringGraph(20);
     // Baseline: explicit 50-iter layout with the env OFF.
-    delete process.env.GRAPHIFY_FAST_LAYOUT;
+    delete process.env.ENGRAM_FAST_LAYOUT;
     const baseline = computeLayout(nodes, edges, { iterations: 50 });
     // With the env ON but iterations pinned explicitly, the pinned value wins, so
     // the result matches the baseline exactly (no adaptive substitution).
-    process.env.GRAPHIFY_FAST_LAYOUT = "1";
+    process.env.ENGRAM_FAST_LAYOUT = "1";
     const scene = { nodes: nodes.map((n) => ({ ...n })), edges };
     attachLayoutPositions(scene, { iterations: 50 });
     scene.nodes.forEach((node, i) => {
@@ -243,11 +243,11 @@ describe("fastLayoutEnabled / env opt-in", () => {
     const edges: LayoutGraphEdge[] = [];
     for (let i = 1; i < count; i++) edges.push({ source: `n${i}`, target: `n${i % 30}` });
 
-    delete process.env.GRAPHIFY_FAST_LAYOUT;
+    delete process.env.ENGRAM_FAST_LAYOUT;
     const sceneDefault = { nodes: nodes.map((n) => ({ ...n })), edges };
     attachLayoutPositions(sceneDefault); // 300 ticks
 
-    process.env.GRAPHIFY_FAST_LAYOUT = "1";
+    process.env.ENGRAM_FAST_LAYOUT = "1";
     const sceneFast = { nodes: nodes.map((n) => ({ ...n })), edges };
     attachLayoutPositions(sceneFast); // adaptive ticks
 

@@ -83,7 +83,7 @@ function extractionOf(locations: ReadonlyArray<string | undefined>): Extraction 
 }
 
 function manifestOf(locations: ReadonlyArray<string | undefined>): Record<string, unknown> {
-  const outputDir = join(makeTempDir(), ".graphify", "ontology");
+  const outputDir = join(makeTempDir(), ".engram", "ontology");
   compileOntologyOutputs({
     outputDir,
     extraction: extractionOf(locations),

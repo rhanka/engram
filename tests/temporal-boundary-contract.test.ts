@@ -139,7 +139,7 @@ describe("closed temporal interval contract", () => {
   });
 });
 
-const EXPLICIT_POSTGRES_URL = process.env.GRAPHIFY_TEST_POSTGRES_URL;
+const EXPLICIT_POSTGRES_URL = process.env.ENGRAM_TEST_POSTGRES_URL;
 const pgLane =
   EXPLICIT_POSTGRES_URL !== undefined && EXPLICIT_POSTGRES_URL.length > 0
     ? ({ lane: "run" } as const)

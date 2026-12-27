@@ -1,11 +1,22 @@
-// Names and format recognizers used only by the legacy state converter.
+// Names and format recognizers used by the legacy state converter and migration checks.
 export const legacyOutputName = "graphify-out";
-export const stateNames = [".graphify", legacyOutputName];
+export const legacyStateName = ".graphify";
+export const stateNames = [legacyStateName, legacyOutputName];
 export const currentStateName = ".engram";
+export const pendingMigrationName = ".engram-migration-pending";
+export const preparingPrefix = ".engram-migration-preparing-";
+export const backupPrefix = ".engram-migration-backup-";
+
+export function isMigrationDirectory(name: string): boolean {
+  return name === pendingMigrationName || name.startsWith(preparingPrefix) || name.startsWith(backupPrefix);
+}
 export const rootStateFiles = ["graph.json", "flows.json", "scene.json", "bundle.json", "detect.json"];
-export const workingName = /^\.graphify_/;
+export const legacyWorkingPrefix = ".graphify_";
+export const workingName = new RegExp("^\\." + legacyWorkingPrefix.slice(1), "i");
 export const workingTarget = ".engram_";
-export const configNames = ["graphify.yaml", "graphify.yml", ".graphifyignore"];
+export const legacyRootConfigNames = ["graphify.yaml", "graphify.yml"] as const;
+export const legacyIgnoreName = ".graphifyignore";
+export const configNames = [...legacyRootConfigNames, legacyIgnoreName];
 export const assistantFiles = [
   ".cursor/rules/graphify.mdc",
   ".agents/rules/graphify.md",
@@ -19,8 +30,25 @@ export const assistantSkillDirs = [
   ".opencode/skills", ".copilot/skills", ".claw/skills", ".factory/skills",
   ".trae/skills", ".kiro/skills", ".hermes/skills", ".gemini/config/skills", "skills",
 ];
+export const legacySpannerNames = {
+  node: "graphify_nodes",
+  edge: "graphify_edges",
+  meta: "graphify_meta",
+  propertyGraph: "graphify",
+} as const;
+export const legacyNeo4jMetaLabel = "GraphifyMeta";
+export { legacyStudioBundleKey } from "./studio-bundle-key.js";
 export const oldName = "graphify";
 export const newName = "engram";
+const legacyEnvPrefix = oldName.toUpperCase() + "_";
+
+export function replacementEnvironmentName(key: string): string | undefined {
+  const name = key.toUpperCase();
+  if (name.startsWith(legacyEnvPrefix)) {
+    return newName.toUpperCase() + "_" + name.slice(legacyEnvPrefix.length);
+  }
+  return undefined;
+}
 
 export const markdownFiles = [
   "AGENTS.md", "CLAUDE.md", "GEMINI.md", "CONVENTIONS.md", ".github/copilot-instructions.md", ".claude/CLAUDE.md",
@@ -60,20 +88,58 @@ export const legacyEnvironmentNames = new Set([
   "RUN_MISTRAL_OCR_UAT", "RUN_DIRECT_LLM_UAT", "DIRECT_LLM_PROVIDER", "PACKED_SKIP_BUILD",
 ]);
 export const legacyShell = /\bgraphify\b/i;
+export const legacyIgnoreCountKey = "graphifyignore_patterns";
+export const ignoreCountKey = "engramignore_patterns";
 export const statePathKeys = new Set([
   "path", "paths", "file", "files", "dir", "root", "source", "output", "state_dir", "output_dir",
   "source_file", "graphify_source_file", "engram_source_file", "graph_path", "graph_file",
-  "engramignore_patterns", "graphifyignore_patterns",
+  ignoreCountKey, legacyIgnoreCountKey, "rules_path", "labels_path",
 ]);
-export const jsonKeyNames = new Map([
+export const legacyImageRoutingSchemas = new Map([
+  ["graphify_image_routing_rules_v1", "engram_image_routing_rules_v1"],
+  ["graphify_image_routing_labels_v1", "engram_image_routing_labels_v1"],
+]);
+export const legacyProvenanceKeys = new Map([
   ["graphify_source_url", "engram_source_url"],
   ["graphify_source_file", "engram_source_file"],
   ["graphify_conversion", "engram_conversion"],
-  ["graphifyignore_patterns", "engramignore_patterns"],
 ]);
-const schemaId = /^graphify(_[\w-]+_v\d+|\.[\w-]+\/v\d+)$/;
+export const jsonKeyNames = new Map([
+  ...legacyProvenanceKeys,
+  [legacyIgnoreCountKey, ignoreCountKey],
+]);
+const legacySchemaId = /^graphify(?:_.+_v\d+|\.[\w-]+\/v\d+)$/i;
+const convertibleSchemaIds = new Map([
+  ["graphify_graph_v1", "engram_graph_v1"],
+  ["graphify_citation_evidence_v1", "engram_citation_evidence_v1"],
+  ...legacyImageRoutingSchemas,
+]);
+const retainedSchemaSuffixes = [
+  "_entity_normalizer_v1",
+  "_wiki_description_v1",
+  "_wiki_description_index_v1",
+  "_typed_linking_gold_v1",
+  "_ontology_discovery_proposals_v1",
+  "_ontology_profile_diff_v1",
+  "_citation_extraction_contract_v1",
+  "_all_extracted_entity_citations_v1",
+  "_resolved_target_v1",
+  "_ontology_patch_v1",
+  "_ontology_outputs_v1",
+  "_ontology_citations_v1",
+  "_ontology_reconciliation_candidates_v1",
+  "_ontology_reconciliation_candidates_response_v1",
+  "_ontology_class_hierarchies_v1",
+  "_ontology_hierarchies_v1",
+  "_scene_hierarchies_v1",
+  "_cited_source_provenance_v1",
+  "_search_index_v1",
+  "_extraction_v1",
+];
+const retainedCurrentSchemas = new Set(retainedSchemaSuffixes.map((suffix) => newName + suffix));
+const retainedLegacyIdentity = /^(?:graphify-(?:git|gh|conversations)\/|graphify-memory(?:[/:]|$)|registry:graphify-assertions$)/i;
 const legacyStatePath = /(^|[\\/])(?:\.graphify|graphify-out)(?=[\\/]|$)/g;
-const legacyConfigPath = /(^|[\\/])(?:graphify\.ya?ml|\.graphifyignore)(?=[\\/]|$)/g;
+const legacyConfigPath = /(^|[\\/])(?:graphify\.ya?ml|\.graphifyignore)(?=[\\/]|$)/gi;
 
 export const slashPath = (value: string): string => value.replaceAll("\\", "/");
 
@@ -89,12 +155,18 @@ function isLocalStateReference(value: string): boolean {
 export function stateReference(value: string): string {
   if (!isLocalStateReference(value)) return value;
   return value.replace(legacyStatePath, "$1.engram")
-    .replace(legacyConfigPath, (match) => match.replace(oldName, newName))
-    .replace(/(^|[\\/])\.graphify_/g, "$1.engram_");
+    .replace(legacyConfigPath, (match) => match.toLowerCase().replace(oldName, newName))
+    .replace(/(^|[\\/])\.graphify_/gi, "$1.engram_");
+}
+
+export function requiresSchemaReview(value: string, hasLegacyReference: boolean): boolean {
+  return (retainedCurrentSchemas.has(value.toLowerCase()) &&
+    (hasLegacyReference || !retainedCurrentSchemas.has(value))) || retainedLegacyIdentity.test(value) ||
+    (legacySchemaId.test(value) && !convertibleSchemaIds.has(value));
 }
 
 export function persistedValue(value: string): string {
-  return value.replace(schemaId, "engram$1");
+  return convertibleSchemaIds.get(value) ?? value;
 }
 
 // Called only for byte-verified installer templates. Preserve URI and environment tokens.
@@ -122,9 +194,9 @@ export const skillVersionFile = ".graphify_version";
 export const generatedSkillVersion = "0.18.0";
 
 export const databaseNotes = [
-  "External Neo4j: migrate GraphifyMeta to EngramMeta and validate namespace metadata and graph counts.",
+  `External Neo4j: copy ${legacyNeo4jMetaLabel} to EngramMeta and validate namespace metadata and counts. See docs/operations/storage-name-migration.md.`,
   "External Postgres: verify the configured schema, namespace and mirrors against the migrated local state.",
-  "External Spanner: migrate graphify_nodes, graphify_edges, graphify_meta and the graphify property graph to Engram names and validate counts and metadata.",
+  `External Spanner: copy ${legacySpannerNames.node}, ${legacySpannerNames.edge}, and ${legacySpannerNames.meta} to a current database and create the Engram property graph. See docs/operations/storage-name-migration.md.`,
 ];
 
 // Exact installer output from 0ec9b8714 (CLI) and 99bf6f0ad (Git hooks).

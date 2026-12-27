@@ -268,8 +268,8 @@ describe("buildStudioScene — parity with studio buildScene", () => {
     expect(byId2.get("w")!.border).toBe("bold"); // untouched by the profile
   });
 
-  describe("real repo graph (.graphify/graph.json)", () => {
-    const graphPath = join(REPO_ROOT, ".graphify", "graph.json");
+  describe("real repo graph (.engram/graph.json)", () => {
+    const graphPath = join(REPO_ROOT, ".engram", "graph.json");
     const hasRealGraph = existsSync(graphPath);
 
     // Heavy: granular + full parity over the WHOLE real graph (can be thousands

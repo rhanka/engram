@@ -209,7 +209,7 @@ describe("engram link deterministic core", () => {
       registries: { zones: [record("c15", "C-15")] },
       sourceFiles: [source],
     });
-    const outputDir = join(root, ".graphify", "ontology");
+    const outputDir = join(root, ".engram", "ontology");
     mkdirSync(outputDir, { recursive: true });
     writeFileSync(join(outputDir, "nodes.json"), JSON.stringify([
       { id: "registry_zones_c15", registry_id: "zones", registry_partition: "compton", registry_record_id: "c15" },
@@ -223,6 +223,6 @@ describe("engram link deterministic core", () => {
       ...occurrences.map((occurrence: { offsets: { start: number } }) => occurrence.offsets.start),
     ].sort((left: number, right: number) => left - right));
     expect(summary.registry_zones_c15).toMatchObject({ total: 2, documents: { "docs/compton.md": 2 }, snippets: ["C-15"] });
-    expect(buildEntitySidecar(join(root, ".graphify"), "registry_zones_c15").occurrences).toMatchObject({ total: 2 });
+    expect(buildEntitySidecar(join(root, ".engram"), "registry_zones_c15").occurrences).toMatchObject({ total: 2 });
   });
 });

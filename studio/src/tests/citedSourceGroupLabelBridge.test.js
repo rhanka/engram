@@ -28,9 +28,9 @@ import {
  * today. A label may only name a document when there is exactly one to name.
  * ======================================================================== */
 
-const MD_A = ".graphify/converted/pdf/report_a1b2.md";
-const MD_B = ".graphify/converted/pdf/report_c3d4.md";
-const MD_OTHER = ".graphify/converted/pdf/annex_e5f6.md";
+const MD_A = ".engram/converted/pdf/report_a1b2.md";
+const MD_B = ".engram/converted/pdf/report_c3d4.md";
+const MD_OTHER = ".engram/converted/pdf/annex_e5f6.md";
 const PDF = "corpus/pdf/AM10014_R19.page-images.pdf";
 const PDF_OTHER = "corpus/pdf/ANNEX_R2.pdf";
 

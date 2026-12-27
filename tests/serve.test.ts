@@ -211,7 +211,7 @@ function writeOntologyPatchFixture(root: string): {
   auditPath: string;
   patch: OntologyPatch;
 } {
-  const stateDir = join(root, ".graphify");
+  const stateDir = join(root, ".engram");
   const profileDir = join(stateDir, "profile");
   const ontologyDir = join(stateDir, "ontology");
   const reconciliationDir = join(ontologyDir, "reconciliation");
@@ -230,7 +230,7 @@ function writeOntologyPatchFixture(root: string): {
       profile_id: "synthetic",
       profile_version: "1",
       profile_hash: profileHash,
-      project_config_path: join(root, "graphify.yaml"),
+      project_config_path: join(root, "engram.yaml"),
       ontology_profile_path: join(root, "graphify", "ontology-profile.yaml"),
       state_dir: stateDir,
       detect_roots: [join(root, "docs")],
@@ -277,7 +277,7 @@ function writeOntologyPatchFixture(root: string): {
     join(profileDir, "project-config.normalized.json"),
     JSON.stringify({
       version: 1,
-      sourcePath: join(root, "graphify.yaml"),
+      sourcePath: join(root, "engram.yaml"),
       configDir: root,
       profile: { path: "graphify/ontology-profile.yaml", resolvedPath: join(root, "graphify", "ontology-profile.yaml") },
       inputs: { corpus: [join(root, "docs")], scope: "all", scope_source: "configured-default", registries: [], registrySources: {}, generated: [], exclude: [] },
@@ -1312,7 +1312,7 @@ cliSmoke("keeps the public graphify serve CLI alive until terminated", async () 
 cliSmoke("starts ontology serve in read-only mode without --write", async () => {
   const dir = makeExternalTempDir();
   const { graphPath } = writeOntologyReconciliationFixture(dir);
-  const configPath = join(dir, "graphify.yaml");
+  const configPath = join(dir, "engram.yaml");
   writeFileSync(
     configPath,
     [
@@ -1323,7 +1323,7 @@ cliSmoke("starts ontology serve in read-only mode without --write", async () => 
       "  corpus:",
       "    - .",
       "outputs:",
-      "  state_dir: .graphify",
+      "  state_dir: .engram",
       "  ontology:",
       "    reconciliation:",
       "      decisions_path: graphify/reconciliation/decisions.jsonl",

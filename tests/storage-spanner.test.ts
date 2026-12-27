@@ -37,6 +37,8 @@ interface InMemorySpannerState {
   metaRows: Array<Record<string, unknown>>;
   /** Table names the INFORMATION_SCHEMA probe should report as existing. */
   existingTables: string[];
+  propertyGraphs?: string[];
+  catalogError?: Error;
   databaseClosed: boolean;
   clientClosed: boolean;
 }
@@ -61,7 +63,12 @@ function makeFakeSpannerModule(state: InMemorySpannerState) {
       state.queries.push({ sql: query.sql, params: query.params });
       // Table-existence probe: report the configured existing tables.
       if (query.sql.includes("INFORMATION_SCHEMA")) {
-        return Promise.resolve([state.existingTables.map((table_name) => ({ table_name }))]);
+        if (state.catalogError) return Promise.reject(state.catalogError);
+        const tables = state.existingTables.filter((name) =>
+          (query.params?.tableNames as string[] | undefined)?.includes(name.toLowerCase()));
+        const graphs = (state.propertyGraphs ?? []).filter((name) =>
+          (query.params?.graphNames as string[] | undefined)?.includes(name.toLowerCase()));
+        return Promise.resolve([[...tables, ...graphs].map((name) => ({ name }))]);
       }
       // Return the configured meta rows for a snapshot-meta SELECT, else empty.
       if ((query.sql.includes("engram_meta") || query.sql.includes("graphify_meta")) && query.sql.includes("SELECT")) {
@@ -283,7 +290,7 @@ describe("Spanner adapter: schema ensure-exists", () => {
                 database() {
                   return {
                     updateSchema() {
-                      return Promise.reject(new Error("Table graphify_nodes already exists"));
+                      return Promise.reject(new Error("Table engram_nodes already exists"));
                     },
                     table() {
                       return { upsert: () => Promise.resolve({}) };
@@ -431,50 +438,67 @@ describe("Spanner adapter: snapshot meta", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Legacy table compat: resolveSpannerTables + legacy-bound store
+// Legacy database refusal
 // ---------------------------------------------------------------------------
 
-describe("Spanner adapter: legacy graphify_* table compat", () => {
-  it("resolveSpannerTables prefers engram_* when present", async () => {
+describe("Spanner adapter: legacy database refusal", () => {
+  it.each([
+    ["engram_nodes", "graphify_nodes"],
+    ["graphify_nodes", "graphify_edges", "graphify_meta"],
+    ["graphify_edges"],
+    ["GRAPHIFY_META"],
+  ].map((names) => ({ names })))("rejects old table names ($names)", async ({ names }) => {
     const { resolveSpannerTables } = await import("../src/storage/spanner.js");
-    expect(resolveSpannerTables(["engram_nodes", "graphify_nodes"]).legacy).toBe(false);
-    expect(resolveSpannerTables(["engram_nodes", "graphify_nodes"]).node).toBe("engram_nodes");
+    expect(() => resolveSpannerTables(names)).toThrow(/Spanner.*graphify_/i);
   });
 
-  it("resolveSpannerTables binds legacy graphify_* when only they exist", async () => {
-    const { resolveSpannerTables } = await import("../src/storage/spanner.js");
-    const tables = resolveSpannerTables(["graphify_nodes", "graphify_edges", "graphify_meta"]);
-    expect(tables.legacy).toBe(true);
-    expect(tables.node).toBe("graphify_nodes");
-    expect(tables.edge).toBe("graphify_edges");
-    expect(tables.meta).toBe("graphify_meta");
-  });
+  it.each([{ names: [] }, { names: ["engram_nodes", "engram_edges", "engram_meta"] }])(
+    "resolves current names in an empty or current database",
+    async ({ names }) => {
+      const { resolveSpannerTables } = await import("../src/storage/spanner.js");
+      expect(resolveSpannerTables(names)).toEqual({
+        node: "engram_nodes", edge: "engram_edges", meta: "engram_meta",
+        propertyGraph: "engram", legacy: false,
+      });
+    },
+  );
 
-  it("resolveSpannerTables defaults to engram_* on a fresh database", async () => {
-    const { resolveSpannerTables } = await import("../src/storage/spanner.js");
-    const tables = resolveSpannerTables([]);
-    expect(tables.legacy).toBe(false);
-    expect(tables.node).toBe("engram_nodes");
-  });
-
-  it("a legacy-only database binds graphify_* tables with a warning and zero renames", async () => {
-    const state = freshState();
-    state.existingTables = ["graphify_nodes", "graphify_edges", "graphify_meta"];
+  it.each([
+    { existingTables: ["graphify_nodes", "graphify_edges", "graphify_meta"] },
+    { existingTables: ["engram_nodes", "graphify_meta"] },
+    { existingTables: ["graphify_edges"] },
+    { existingTables: [], propertyGraphs: ["graphify"] },
+  ])("refuses legacy objects before an ordinary operation: %j", async (catalog) => {
+    const state = Object.assign(freshState(), catalog);
     const { G, communities } = contractFixture();
-    const warnings: string[] = [];
-    const origWarn = console.warn;
-    console.warn = (msg?: unknown) => { warnings.push(String(msg)); };
+    const store = await makeSpannerStore(state);
     try {
-      const store = await makeSpannerStore(state, { namespace: "legacy_ns" });
-      await store.pushGraph(G, communities);
-      await store.close();
+      await expect(store.verifyConnection()).rejects.toThrow(/Spanner.*graphify/i);
+      await expect(store.readSnapshotMeta()).rejects.toThrow(/Spanner.*graphify/i);
+      await expect(store.pushGraph(G, communities, { mode: "replace" })).rejects.toThrow(/Spanner.*graphify/i);
+      await expect(store.pushGraph(G, communities, { dryRun: true })).rejects.toThrow(/Spanner.*graphify/i);
+      await expect(store.clear({ force: true })).rejects.toThrow(/Spanner.*graphify/i);
+      await expect(store.query!("SELECT 123")).rejects.toThrow(/Spanner.*graphify/i);
+      expect(state.queries.every(({ sql }) => sql.includes("INFORMATION_SCHEMA"))).toBe(true);
+      expect(state.upserts).toEqual([]);
+      expect(state.schemaUpdates).toEqual([]);
+      expect(state.partitionedUpdates).toEqual([]);
     } finally {
-      console.warn = origWarn;
+      await store.close();
     }
+  });
 
-    expect(state.upserts.some((u) => u.table === "graphify_nodes")).toBe(true);
-    expect(state.upserts.some((u) => u.table === "engram_nodes")).toBe(false);
-    expect(warnings.some((w) => w.includes("legacy graphify_* tables"))).toBe(true);
+  it("fails closed on catalog errors and retries after the error clears", async () => {
+    const state = freshState();
+    state.catalogError = new Error("catalog unavailable");
+    const store = await makeSpannerStore(state);
+    try {
+      await expect(store.readSnapshotMeta()).rejects.toThrow("catalog unavailable");
+      delete state.catalogError;
+      await expect(store.verifyConnection()).resolves.toBeUndefined();
+    } finally {
+      await store.close();
+    }
   });
 });
 
@@ -652,9 +676,9 @@ describe("Spanner adapter: capabilities", () => {
 describe.skipIf(!process.env.SPANNER_EMULATOR_HOST)(
   "Spanner adapter: live round-trip (emulator)",
   () => {
-    const project = process.env.GRAPHIFY_SPANNER_PROJECT ?? "test-project";
-    const instance = process.env.GRAPHIFY_SPANNER_INSTANCE ?? "test-instance";
-    const database = process.env.GRAPHIFY_SPANNER_DATABASE ?? "test-database";
+    const project = process.env.ENGRAM_SPANNER_PROJECT ?? "test-project";
+    const instance = process.env.ENGRAM_SPANNER_INSTANCE ?? "test-instance";
+    const database = process.env.ENGRAM_SPANNER_DATABASE ?? "test-database";
     const namespace = `graphify_test_${Date.now()}`;
 
     it("push → readSnapshotMeta → clear round-trip against the emulator", async () => {

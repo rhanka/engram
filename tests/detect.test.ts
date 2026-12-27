@@ -1,3 +1,4 @@
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdirSync, readFileSync, writeFileSync, rmSync, statSync, symlinkSync, utimesSync } from "node:fs";
 import { join } from "node:path";
@@ -92,20 +93,20 @@ describe("classifyFile", () => {
     expect(classifyFile("k8s/service.yml")).toBe(FileType.DOCUMENT);
   });
 
-  it("ignores Google Workspace shortcuts unless GRAPHIFY_GOOGLE_WORKSPACE is set", () => {
-    const previous = process.env.GRAPHIFY_GOOGLE_WORKSPACE;
+  it("ignores Google Workspace shortcuts unless ENGRAM_GOOGLE_WORKSPACE is set", () => {
+    const previous = process.env.ENGRAM_GOOGLE_WORKSPACE;
     try {
-      delete process.env.GRAPHIFY_GOOGLE_WORKSPACE;
+      delete process.env.ENGRAM_GOOGLE_WORKSPACE;
       expect(classifyFile("notes.gdoc")).toBeNull();
       expect(classifyFile("data.gsheet")).toBeNull();
       expect(classifyFile("deck.gslides")).toBeNull();
-      process.env.GRAPHIFY_GOOGLE_WORKSPACE = "1";
+      process.env.ENGRAM_GOOGLE_WORKSPACE = "1";
       expect(classifyFile("notes.gdoc")).toBe(FileType.DOCUMENT);
       expect(classifyFile("data.gsheet")).toBe(FileType.DOCUMENT);
       expect(classifyFile("deck.gslides")).toBe(FileType.DOCUMENT);
     } finally {
-      if (previous === undefined) delete process.env.GRAPHIFY_GOOGLE_WORKSPACE;
-      else process.env.GRAPHIFY_GOOGLE_WORKSPACE = previous;
+      if (previous === undefined) delete process.env.ENGRAM_GOOGLE_WORKSPACE;
+      else process.env.ENGRAM_GOOGLE_WORKSPACE = previous;
     }
   });
 });
@@ -145,16 +146,39 @@ describe("detect", () => {
     expect(result.files.code).toHaveLength(1);
   });
 
-  it("skips current and legacy graphify state directories", () => {
-    mkdirSync(join(tmpDir, ".graphify"), { recursive: true });
-    mkdirSync(join(tmpDir, "graphify-out"), { recursive: true });
+  it("requires conversion and excludes generated state even when both spellings exist", () => {
+    mkdirSync(join(tmpDir, ".graphify"));
     writeFileSync(join(tmpDir, ".graphify", "generated.ts"), "export const hidden = true;");
-    writeFileSync(join(tmpDir, "graphify-out", "generated.ts"), "export const legacy = true;");
     writeFileSync(join(tmpDir, "main.ts"), "export const kept = true;");
+    expect(() => detect(tmpDir)).toThrow(/engram migrate-state/);
+    const migration = migrateLegacyState({ root: tmpDir, apply: true });
 
-    const result = detect(tmpDir);
+    mkdirSync(join(tmpDir, "graphify-out"));
+    const old = join(tmpDir, "graphify-out", "generated.ts");
+    writeFileSync(old, "export const legacy = true;");
+    const kept = join(tmpDir, "main.ts");
+    expect(detect(tmpDir).files.code).toEqual([kept]);
+    const backup = join(migration.backups[0], "originals", ".graphify", "generated.ts");
+    expect(detect(tmpDir, { candidateFiles: [kept, old, backup] }).files.code).toEqual([kept]);
+  });
 
-    expect(result.files.code).toEqual([join(tmpDir, "main.ts")]);
+  it("requires conversion of memory that is missing from current state", () => {
+    mkdirSync(join(tmpDir, ".engram"));
+    mkdirSync(join(tmpDir, ".graphify", "memory"), { recursive: true });
+    writeFileSync(join(tmpDir, ".graphify", "memory", "notes.md"), "legacy notes");
+    expect(() => detect(tmpDir)).toThrow(/memory.*engram migrate-state/);
+  });
+
+  it("does not mistake external or nested candidates for workspace state", () => {
+    mkdirSync(join(tmpDir, ".git"));
+    const root = join(tmpDir, "src");
+    const nested = join(root, "fixtures", "graphify-out");
+    const external = join(tmpDir, "fixtures", ".graphify");
+    mkdirSync(nested, { recursive: true });
+    mkdirSync(external, { recursive: true });
+    const candidates = [join(nested, "nested.ts"), join(external, "external.ts")].sort();
+    for (const file of candidates) writeFileSync(file, "export const example = true;");
+    expect(detect(root, { candidateRoot: tmpDir, candidateFiles: candidates }).files.code).toEqual(candidates);
   });
 
   it("skips sensitive files", () => {
@@ -176,8 +200,8 @@ describe("detect", () => {
     expect(result.skipped_sensitive).toEqual([]);
   });
 
-  it("respects .graphifyignore", () => {
-    writeFileSync(join(tmpDir, ".graphifyignore"), "ignored.py\n");
+  it("respects .engramignore", () => {
+    writeFileSync(join(tmpDir, ".engramignore"), "ignored.py\n");
     writeFileSync(join(tmpDir, "ignored.py"), "# should be ignored");
     writeFileSync(join(tmpDir, "kept.py"), "# should be kept");
     const result = detect(tmpDir);
@@ -197,8 +221,9 @@ describe("detect", () => {
     expect(result.total_files).toBe(1);
   });
 
-  it("does not treat inline hashes as .graphifyignore comments", () => {
-    writeFileSync(join(tmpDir, ".graphifyignore"), "ignored.py # comment\n");
+  it("does not treat inline hashes as .engramignore comments", () => {
+    mkdirSync(join(tmpDir, ".git"));
+    writeFileSync(join(tmpDir, ".engramignore"), "ignored.py # comment\n");
     writeFileSync(join(tmpDir, "ignored.py"), "# should be ignored");
     writeFileSync(join(tmpDir, "kept.py"), "# should be kept");
 
@@ -211,8 +236,8 @@ describe("detect", () => {
     expect(result.engramignore_patterns).toBe(1);
   });
 
-  it("does not inherit parent .graphifyignore rules outside a repo", () => {
-    writeFileSync(join(tmpDir, ".graphifyignore"), "vendor/\n");
+  it("does not inherit parent .engramignore rules outside a repo", () => {
+    writeFileSync(join(tmpDir, ".engramignore"), "vendor/\n");
     const subDir = join(tmpDir, "packages", "mylib");
     mkdirSync(subDir, { recursive: true });
     writeFileSync(join(subDir, "main.py"), "x = 1");
@@ -235,8 +260,8 @@ describe("detect", () => {
     }
   });
 
-  it("stops .graphifyignore discovery at the git boundary", () => {
-    writeFileSync(join(tmpDir, ".graphifyignore"), "main.py\n");
+  it("stops .engramignore discovery at the git boundary", () => {
+    writeFileSync(join(tmpDir, ".engramignore"), "main.py\n");
     const repoDir = join(tmpDir, "repo");
     mkdirSync(join(repoDir, ".git"), { recursive: true });
     const subDir = join(repoDir, "sub");
@@ -250,10 +275,10 @@ describe("detect", () => {
     expect(result.engramignore_patterns).toBe(0);
   });
 
-  it("includes .graphifyignore from the git repo root", () => {
+  it("includes .engramignore from the git repo root", () => {
     const repoDir = join(tmpDir, "repo");
     mkdirSync(join(repoDir, ".git"), { recursive: true });
-    writeFileSync(join(repoDir, ".graphifyignore"), "vendor/\n");
+    writeFileSync(join(repoDir, ".engramignore"), "vendor/\n");
     const subDir = join(repoDir, "packages", "mylib");
     mkdirSync(subDir, { recursive: true });
     writeFileSync(join(subDir, "main.py"), "x = 1");
@@ -265,15 +290,15 @@ describe("detect", () => {
     expect(result.files.code).toHaveLength(1);
     expect(result.files.code[0]).toContain("main.py");
     expect(result.engramignore_patterns).toBe(1);
-    expect(result.graphifyignore_patterns).toBe(1);
+    expect(result).not.toHaveProperty("graphifyignore_patterns");
   });
 
-  it("includes .graphifyignore from ancestor directories inside a repo", () => {
+  it("includes .engramignore from ancestor directories inside a repo", () => {
     const repoDir = join(tmpDir, "repo");
     mkdirSync(join(repoDir, ".git"), { recursive: true });
     const packagesDir = join(repoDir, "packages");
     mkdirSync(packagesDir, { recursive: true });
-    writeFileSync(join(packagesDir, ".graphifyignore"), "vendor/\n");
+    writeFileSync(join(packagesDir, ".engramignore"), "vendor/\n");
     const subDir = join(packagesDir, "mylib");
     mkdirSync(join(subDir, "vendor"), { recursive: true });
     writeFileSync(join(subDir, "main.py"), "x = 1");
@@ -285,12 +310,12 @@ describe("detect", () => {
     expect(result.engramignore_patterns).toBe(1);
   });
 
-  it("treats anchored .graphifyignore patterns as relative to the ignore file directory", () => {
+  it("treats anchored .engramignore patterns as relative to the ignore file directory", () => {
     const repoDir = join(tmpDir, "repo");
     mkdirSync(join(repoDir, ".git"), { recursive: true });
     const subDir = join(repoDir, "app");
     mkdirSync(join(subDir, "nested"), { recursive: true });
-    writeFileSync(join(subDir, ".graphifyignore"), "/generated.py\n");
+    writeFileSync(join(subDir, ".engramignore"), "/generated.py\n");
     writeFileSync(join(subDir, "generated.py"), "x = 1");
     writeFileSync(join(subDir, "nested", "generated.py"), "y = 2");
 
@@ -300,10 +325,10 @@ describe("detect", () => {
     expect(result.engramignore_patterns).toBe(1);
   });
 
-  it("supports .graphifyignore negation patterns", () => {
+  it("supports .engramignore negation patterns", () => {
     const repoDir = join(tmpDir, "repo");
     mkdirSync(join(repoDir, ".git"), { recursive: true });
-    writeFileSync(join(repoDir, ".graphifyignore"), "generated/\n!generated/keep.ts\n");
+    writeFileSync(join(repoDir, ".engramignore"), "generated/\n!generated/keep.ts\n");
     mkdirSync(join(repoDir, "generated"), { recursive: true });
     writeFileSync(join(repoDir, "generated", "drop.ts"), "export const drop = true;\n");
     writeFileSync(join(repoDir, "generated", "keep.ts"), "export const keep = true;\n");
@@ -588,7 +613,7 @@ describe("detect", () => {
 
   it("treats mtime-only file touches as unchanged during incremental detection", () => {
     const filePath = join(tmpDir, "main.py");
-    const manifestPath = join(tmpDir, ".graphify", "manifest.json");
+    const manifestPath = join(tmpDir, ".engram", "manifest.json");
     writeFileSync(filePath, "print('hello')\n");
 
     const initial = detect(tmpDir);
@@ -607,7 +632,7 @@ describe("detect", () => {
 
   it("writes manifest entries with mtime and content hash", () => {
     const filePath = join(tmpDir, "main.py");
-    const manifestPath = join(tmpDir, ".graphify", "manifest.json");
+    const manifestPath = join(tmpDir, ".engram", "manifest.json");
     writeFileSync(filePath, "print('hello')\n");
 
     const initial = detect(tmpDir);
@@ -625,10 +650,10 @@ describe("detect", () => {
 
   it("keeps legacy numeric manifests compatible during incremental detection", () => {
     const filePath = join(tmpDir, "main.py");
-    const manifestPath = join(tmpDir, ".graphify", "manifest.json");
+    const manifestPath = join(tmpDir, ".engram", "manifest.json");
     writeFileSync(filePath, "print('hello')\n");
     const previousMtime = statSync(filePath).mtimeMs;
-    mkdirSync(join(tmpDir, ".graphify"), { recursive: true });
+    mkdirSync(join(tmpDir, ".engram"), { recursive: true });
     writeFileSync(manifestPath, JSON.stringify({ [filePath]: previousMtime }), "utf-8");
 
     writeFileSync(filePath, "print('updated')\n");
@@ -644,7 +669,7 @@ describe("detect", () => {
   it("preserves entries for untouched files when saveManifest is called with a subset", () => {
     const aPath = join(tmpDir, "a.py");
     const bPath = join(tmpDir, "b.py");
-    const manifestPath = join(tmpDir, ".graphify", "manifest.json");
+    const manifestPath = join(tmpDir, ".engram", "manifest.json");
     writeFileSync(aPath, "print('a')\n");
     writeFileSync(bPath, "print('b')\n");
 
@@ -666,7 +691,7 @@ describe("detect", () => {
   it("drops manifest entries whose file no longer exists on disk", () => {
     const aPath = join(tmpDir, "a.py");
     const bPath = join(tmpDir, "b.py");
-    const manifestPath = join(tmpDir, ".graphify", "manifest.json");
+    const manifestPath = join(tmpDir, ".engram", "manifest.json");
     writeFileSync(aPath, "print('a')\n");
     writeFileSync(bPath, "print('b')\n");
     saveManifest(detect(tmpDir).files, manifestPath);

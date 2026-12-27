@@ -21,7 +21,7 @@ afterEach(() => {
 describe("community label persistence", () => {
   it("normalizes persisted labels and ignores empty control-only labels", () => {
     const dir = tempDir();
-    const labelsPath = join(dir, ".graphify_labels.json");
+    const labelsPath = join(dir, ".engram_labels.json");
     writeFileSync(labelsPath, JSON.stringify({
       0: "  Core\r\nRuntime\tServices  ",
       1: "\u0000\u0007",

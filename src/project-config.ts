@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { projectConfigNames, requireMigratedConfig, requireMigratedState, requireMigratedStatePath } from "./legacy-state-guard.js";
+import { DEFAULT_ENGRAM_STATE_DIR } from "./paths.js";
 import { listGraphStoreIds } from "./storage/registry.js";
 
 import type {
@@ -65,27 +67,6 @@ const SECRET_KEY_PATTERNS = [
 ];
 
 const VALID_MIRROR_MODES = new Set(["merge", "replace"]);
-
-const CONFIG_CANDIDATES = [
-  "engram.yaml",
-  "engram.yml",
-  join(".engram", "config.yaml"),
-  join(".engram", "config.yml"),
-] as const;
-
-/** Legacy (pre-rename) config filenames, probed after the Engram names. */
-const LEGACY_CONFIG_CANDIDATES = [
-  "graphify.yaml",
-  "graphify.yml",
-  join(".graphify", "config.yaml"),
-  join(".graphify", "config.yml"),
-] as const;
-
-function isLegacyConfigPath(resolvedPath: string, root: string): boolean {
-  return LEGACY_CONFIG_CANDIDATES.some(
-    (candidate) => join(root, candidate) === resolvedPath,
-  );
-}
 
 const VALID_PDF_OCR_MODES = new Set(["off", "auto", "always", "dry-run"]);
 const VALID_CITATION_MINIMUMS = new Set(["file", "page", "section", "paragraph"]);
@@ -240,20 +221,11 @@ function parseInputScopeMode(value: unknown, fallback: GraphifyInputScopeMode): 
 
 export function discoverProjectConfig(root: string = "."): ProjectConfigDiscoveryResult {
   const resolvedRoot = resolve(root);
-  const searched = [
-    ...CONFIG_CANDIDATES.map((candidate) => join(resolvedRoot, candidate)),
-    ...LEGACY_CONFIG_CANDIDATES.map((candidate) => join(resolvedRoot, candidate)),
-  ];
+  const searched = projectConfigNames.map((candidate) => join(resolvedRoot, candidate));
   for (const candidate of searched) {
-    if (existsSync(candidate)) {
-      if (isLegacyConfigPath(candidate, resolvedRoot)) {
-        console.warn(
-          `[engram] using legacy config ${candidate}; rename it to engram.yaml for new work`,
-        );
-      }
-      return { found: true, path: candidate, searched };
-    }
+    if (existsSync(candidate)) return { found: true, path: candidate, searched };
   }
+  requireMigratedConfig(resolvedRoot);
   return { found: false, path: null, searched };
 }
 
@@ -365,8 +337,10 @@ export function normalizeProjectConfig(
 
   const resolvedSourcePath = resolve(sourcePath);
   const configDir = dirname(resolvedSourcePath);
-  // Both config filenames historically resolve implicit state to this directory.
-  const defaultStateRoot = join(configDir, ".graphify");
+  requireMigratedState(basename(configDir) === DEFAULT_ENGRAM_STATE_DIR ? dirname(configDir) : configDir);
+  const defaultStateRoot = basename(configDir) === DEFAULT_ENGRAM_STATE_DIR
+    ? configDir
+    : join(configDir, DEFAULT_ENGRAM_STATE_DIR);
   const profile = asRecord(config.profile) as GraphifyProjectConfigProfile;
   const inputs = asRecord(config.inputs) as GraphifyProjectInputs;
   const dataprep = asRecord(config.dataprep) as GraphifyDataprepPolicy;
@@ -953,6 +927,7 @@ function normalizeEmbeddingConfig(
 
 export function loadProjectConfig(configPath: string): NormalizedProjectConfig {
   const resolved = resolve(configPath);
+  requireMigratedStatePath(resolved);
   const raw = readFileSync(resolved, "utf-8");
   return normalizeProjectConfig(parseProjectConfig(raw, resolved), resolved);
 }

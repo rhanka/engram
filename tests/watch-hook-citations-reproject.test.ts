@@ -25,7 +25,7 @@ function project(): string {
 describe("hook-rebuild citations re-projection", () => {
   it("preserves a fuller existing citations.json after an LLM-free rebuild", async () => {
     const dir = project();
-    const stateDir = join(dir, ".graphify");
+    const stateDir = join(dir, ".engram");
     mkdirSync(join(stateDir, "ontology"), { recursive: true });
 
     // Seed a graph.json carrying a HUB with a K-trimmed inline set + true count.

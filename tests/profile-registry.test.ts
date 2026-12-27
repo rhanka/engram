@@ -40,7 +40,7 @@ describe("profile registry loader", () => {
           registries: ["references/components.csv", "references/tooling.csv"],
         },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
     const profile = bindOntologyProfile(loadOntologyProfile(config.profile.resolvedPath), config);
 
@@ -223,7 +223,7 @@ describe("profile registry loader", () => {
           registries: ["references/components.csv", "references/tooling.csv"],
         },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
     const profile = bindOntologyProfile(loadOntologyProfile(config.profile.resolvedPath), config);
     const registries = loadProfileRegistries(profile);

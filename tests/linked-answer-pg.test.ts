@@ -28,10 +28,10 @@ it("linked-answer discards PostgreSQL results aborted at final authorization", a
   expect(checks).toBe(2);
 });
 
-it.skipIf(!hasNodeSqlite || !Object.hasOwn(process.env, "GRAPHIFY_TEST_POSTGRES_URL"))(
+it.skipIf(!hasNodeSqlite || !Object.hasOwn(process.env, "ENGRAM_TEST_POSTGRES_URL"))(
   "linked-answer compares real PostgreSQL and SQLite evidence on the same generation", async () => {
     const { Client } = await import("pg");
-    const client = new Client({ connectionString: process.env.GRAPHIFY_TEST_POSTGRES_URL });
+    const client = new Client({ connectionString: process.env.ENGRAM_TEST_POSTGRES_URL });
     const schema = `"linked_answer_${crypto.randomUUID()}"`;
     const db = new DatabaseSync(":memory:");
     try {

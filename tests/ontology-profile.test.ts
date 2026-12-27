@@ -372,7 +372,7 @@ describe("ontology profile loader", () => {
           registries: ["references/components.csv"],
         },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
     const profile = normalizeOntologyProfile(parseOntologyProfile(validProfileYaml(), "ontology-profile.yaml"));
 
@@ -392,7 +392,7 @@ describe("ontology profile loader", () => {
           registries: ["references/tooling.csv"],
         },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
     const profile = normalizeOntologyProfile(parseOntologyProfile(validProfileYaml(), "ontology-profile.yaml"));
 

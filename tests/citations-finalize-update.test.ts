@@ -162,7 +162,7 @@ describe("F1 e2e: merge-update recovers the exhaustive tail via the prior sideca
 
   it("does not lock a stale count and writes the full union to citations.json", async () => {
     const root = tempDir();
-    const stateDir = join(root, ".graphify");
+    const stateDir = join(root, ".engram");
     mkdirSync(stateDir, { recursive: true });
     const graphPath = join(stateDir, "graph.json");
 
@@ -225,7 +225,7 @@ describe("F1 e2e: merge-update recovers the exhaustive tail via the prior sideca
         total_words: 1000,
         needs_graph: false,
         skipped_sensitive: [],
-        graphifyignore_patterns: 0,
+        engramignore_patterns: 0,
       }),
       "utf-8",
     );

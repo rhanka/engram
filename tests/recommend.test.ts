@@ -66,7 +66,7 @@ function lifecycle(overrides: Partial<LifecycleMetadata["branch"]> = {}): Lifecy
 
 describe("commit recommendation", () => {
   it("groups graph-backed changes while staying advisory-only", () => {
-    const recommendation = buildCommitRecommendation(makeGraph(), ["src/alpha.ts", ".graphify/graph.json"], {
+    const recommendation = buildCommitRecommendation(makeGraph(), ["src/alpha.ts", ".engram/graph.json"], {
       lifecycle: lifecycle(),
       graphAvailable: true,
     });
@@ -102,7 +102,7 @@ describe("commit recommendation", () => {
 
     expect(recommendation.staleness.stale).toBe(true);
     expect(recommendation.confidence).toBe("low");
-    expect(recommendation.staleness.reasons).toContain(".graphify/needs_update exists");
+    expect(recommendation.staleness.reasons).toContain(".engram/needs_update exists");
     expect(recommendation.staleness.reasons).toContain("branch history rewrite/rebase signal present");
     expect(recommendation.staleness.reasons).toContain("branch metadata is stale: post-rewrite rebase");
     expect(commitRecommendationToText(recommendation)).toContain("Advisory only: no staging, no commits, no branch mutations performed.");

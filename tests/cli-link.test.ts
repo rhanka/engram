@@ -16,7 +16,7 @@ afterEach(() => {
 function setupProject(): string {
   const root = mkdtempSync(join(tmpdir(), "engram-link-cli-"));
   cleanup.push(root);
-  const profileDir = join(root, ".graphify", "profile");
+  const profileDir = join(root, ".engram", "profile");
   mkdirSync(join(profileDir, "registries"), { recursive: true });
   mkdirSync(join(root, "docs"), { recursive: true });
   const profile = normalizeOntologyProfile({
@@ -62,7 +62,7 @@ function setupProject(): string {
     needs_graph: false,
     warning: null,
     skipped_sensitive: [],
-    graphifyignore_patterns: 0,
+    engramignore_patterns: 0,
   };
   writeFileSync(join(profileDir, "ontology-profile.normalized.json"), JSON.stringify(profile));
   writeFileSync(join(profileDir, "project-config.normalized.json"), JSON.stringify({ configDir: root }));
@@ -72,9 +72,9 @@ function setupProject(): string {
     profile_id: profile.id,
     profile_version: profile.version,
     profile_hash: profile.profile_hash,
-    project_config_path: join(root, "graphify.yaml"),
+    project_config_path: join(root, "engram.yaml"),
     ontology_profile_path: join(root, "graphify", "ontology-profile.yaml"),
-    state_dir: join(root, ".graphify"),
+    state_dir: join(root, ".engram"),
     detect_roots: [join(root, "docs")],
     exclude_roots: [],
     registry_counts: { zones: 1 },
@@ -107,8 +107,8 @@ async function runCli(args: string[], cwd: string): Promise<string[]> {
 describe("engram link CLI", () => {
   it("consumes profile-state dataprep artifacts and writes list + Studio sidecar", async () => {
     const root = setupProject();
-    const logs = await runCli(["link", root, "--profile-state", ".graphify/profile/profile-state.json"], root);
-    const outputDir = join(root, ".graphify", "ontology");
+    const logs = await runCli(["link", root, "--profile-state", ".engram/profile/profile-state.json"], root);
+    const outputDir = join(root, ".engram", "ontology");
     const occurrences = JSON.parse(readFileSync(join(outputDir, "occurrences.json"), "utf-8"));
 
     expect(occurrences).toEqual([expect.objectContaining({ registry_record_id: "compton-c15", source_file: "docs/compton.md" })]);
@@ -124,7 +124,7 @@ describe("engram link CLI", () => {
     const logs = await runCli([
       "link",
       root,
-      "--profile-state", ".graphify/profile/profile-state.json",
+      "--profile-state", ".engram/profile/profile-state.json",
       "--out", "custom/occurrences.json",
       "--dry-run",
     ], root);

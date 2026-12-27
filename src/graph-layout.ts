@@ -382,13 +382,13 @@ export function computeLayout(
 
 
 /**
- * True when the WP1 fast-layout opt-in is enabled (env `GRAPHIFY_FAST_LAYOUT`
+ * True when the WP1 fast-layout opt-in is enabled (env `ENGRAM_FAST_LAYOUT`
  * truthy: "1"/"true"/"on"). OFF by default, so the serve/build scene-layout is
  * byte-identical to today unless an operator opts in. Fully reversible.
  */
 export function fastLayoutEnabled(): boolean {
   const raw =
-    typeof process !== "undefined" && process.env ? engramEnv("ENGRAM_FAST_LAYOUT", "GRAPHIFY_FAST_LAYOUT") : undefined;
+    typeof process !== "undefined" && process.env ? engramEnv("ENGRAM_FAST_LAYOUT") : undefined;
   if (!raw) return false;
   const v = String(raw).trim().toLowerCase();
   return v === "1" || v === "true" || v === "on" || v === "yes";
@@ -399,7 +399,7 @@ export function fastLayoutEnabled(): boolean {
  * each node so the Studio can render pinned positions directly.
  * Mutates and returns the scene.
  *
- * WP1 opt-in (env `GRAPHIFY_FAST_LAYOUT`): when enabled AND the caller did not
+ * WP1 opt-in (env `ENGRAM_FAST_LAYOUT`): when enabled AND the caller did not
  * pin `iterations` explicitly, use the ADAPTIVE (node-count-aware) iteration
  * budget instead of the flat 300. MEASURED: the layout's macro-structure settles
  * within ~60-120 ticks and the per-node drift then plateaus, so the extra ticks

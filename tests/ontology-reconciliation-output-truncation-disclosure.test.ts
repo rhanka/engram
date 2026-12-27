@@ -26,7 +26,7 @@ const generatedAt = "2026-08-01T00:00:00.000Z";
 function context(nodes: OntologyPatchNode[]): OntologyPatchContext {
   return {
     rootDir: "/repo",
-    stateDir: "/repo/.graphify",
+    stateDir: "/repo/.engram",
     graphHash: "output-truncation-graph",
     profile,
     profileState: {} as never,

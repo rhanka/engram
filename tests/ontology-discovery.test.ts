@@ -33,12 +33,12 @@ function semanticDetection(): DetectionResult {
     needs_graph: false,
     warning: null,
     skipped_sensitive: [],
-    graphifyignore_patterns: 0,
+    engramignore_patterns: 0,
   };
 }
 
 function discoveryContext(): OntologyDiscoveryContext {
-  const projectConfig = loadProjectConfig(join(fixtureRoot, "graphify.yaml"));
+  const projectConfig = loadProjectConfig(join(fixtureRoot, "engram.yaml"));
   const profile = loadOntologyProfile(projectConfig.profile.resolvedPath, { projectConfig });
   return {
     profileState: {
@@ -47,7 +47,7 @@ function discoveryContext(): OntologyDiscoveryContext {
       profile_hash: profile.profile_hash,
       project_config_path: projectConfig.sourcePath,
       ontology_profile_path: profile.sourcePath ?? null,
-      state_dir: join(fixtureRoot, ".graphify"),
+      state_dir: join(fixtureRoot, ".engram"),
       detect_roots: projectConfig.inputs.corpus,
       exclude_roots: projectConfig.inputs.exclude,
       registry_counts: {},
@@ -165,7 +165,7 @@ describe("ontology discovery workflow", () => {
         }),
       });
 
-      const context = loadOntologyDiscoveryContext(join(tempRoot, ".graphify", "profile", "profile-state.json"));
+      const context = loadOntologyDiscoveryContext(join(tempRoot, ".engram", "profile", "profile-state.json"));
       const sample = buildOntologyDiscoverySample(context, { maxFiles: 2 });
 
       expect(sample.files.length).toBeGreaterThan(0);

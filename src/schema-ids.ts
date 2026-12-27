@@ -1,26 +1,17 @@
-/**
- * Schema-id compat contract for the graphify → Engram rename.
- *
- * Writers emit `engram_*_vN` ids. Every validator/reader accepts both the
- * `engram_*_vN` id and its legacy `graphify_*_vN` counterpart indefinitely;
- * persisted artifacts are never rewritten. Reads stay quiet (no deprecation
- * warning — artifact re-read must not spam); only explicit generation of a
- * legacy id warns, and no such flag exists.
- */
+import { oldName } from "./legacy-state-names.js";
 
 export const ENGRAM_SCHEMA_PREFIX = "engram_";
-export const LEGACY_SCHEMA_PREFIX = "graphify_";
+export const LEGACY_SCHEMA_PREFIX = `${oldName}_` as const;
 
 /**
  * Versioned IDs use `<prefix>_<name>_v<digits>` or `<prefix>.<name>/v<digits>`.
  * Anything else maps to itself.
  */
-const VERSIONED_SCHEMA_ID = /^(engram|graphify)(_.+_v\d+|\.[\w-]+\/v\d+)$/;
+const VERSIONED_SCHEMA_SUFFIX = /^(?:_.+_v\d+|\.[\w-]+\/v\d+)$/;
 
 function swapSchemaPrefix(schemaId: string, from: string, to: string): string {
-  const match = VERSIONED_SCHEMA_ID.exec(schemaId);
-  if (match?.[1] !== from) return schemaId;
-  return `${to}${match[2]}`;
+  const suffix = schemaId.slice(from.length);
+  return schemaId.startsWith(from) && VERSIONED_SCHEMA_SUFFIX.test(suffix) ? to + suffix : schemaId;
 }
 
 /**
@@ -28,7 +19,7 @@ function swapSchemaPrefix(schemaId: string, from: string, to: string): string {
  * Non-Engram ids (or malformed ones) map to themselves.
  */
 export function legacySchemaId(engramId: string): string {
-  return swapSchemaPrefix(engramId, "engram", "graphify");
+  return swapSchemaPrefix(engramId, "engram", oldName);
 }
 
 /**
@@ -36,13 +27,22 @@ export function legacySchemaId(engramId: string): string {
  * Non-legacy ids map to themselves.
  */
 export function engramSchemaId(schemaId: string): string {
-  return swapSchemaPrefix(schemaId, "graphify", "engram");
+  return swapSchemaPrefix(schemaId, oldName, "engram");
 }
 
 /**
- * True when `actual` equals the expected `engram_*_vN` id or its legacy
- * `graphify_*_vN` counterpart. Use in every schema validator.
+ * Compatibility check for artifacts whose published or digest-bound IDs are
+ * retained. Project-owned convertible artifacts use currentSchemaIdAccepted.
  */
 export function schemaIdAccepted(actual: unknown, expectedEngramId: string): boolean {
   return actual === expectedEngramId || actual === legacySchemaId(expectedEngramId);
+}
+
+/** Validate a local artifact whose legacy spelling can be converted on disk. */
+export function currentSchemaIdAccepted(actual: unknown, expectedEngramId: string): boolean {
+  if (actual === expectedEngramId) return true;
+  if (actual === legacySchemaId(expectedEngramId)) {
+    throw new Error(`Legacy schema ${actual}. Run engram migrate-state to convert the project artifact.`);
+  }
+  return false;
 }

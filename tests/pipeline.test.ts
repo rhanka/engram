@@ -119,7 +119,7 @@ describe("End-to-end pipeline", () => {
       {
         files: { code: ["model.py"], document: ["paper.md"], paper: [], image: [] },
         total_files: 2, total_words: 5000, needs_graph: true, warning: null,
-        skipped_sensitive: [], graphifyignore_patterns: 0,
+        skipped_sensitive: [], engramignore_patterns: 0,
       },
       { input: 1200, output: 340 },
       "fixtures",

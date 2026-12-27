@@ -21,7 +21,7 @@ function makeStub(dir: string, name: string, payload: Record<string, unknown>): 
 describe("google-workspace", () => {
   const tempDirs: string[] = [];
   const googleEnvKeys = [
-    "GRAPHIFY_GOOGLE_WORKSPACE",
+    "ENGRAM_GOOGLE_WORKSPACE",
     "GOOGLE_OAUTH_ACCESS_TOKEN",
     "GOOGLE_OAUTH_REFRESH_TOKEN",
     "GOOGLE_OAUTH_CLIENT_ID",
@@ -55,7 +55,7 @@ describe("google-workspace", () => {
     expect([...GOOGLE_WORKSPACE_EXTENSIONS].sort()).toEqual([".gdoc", ".gsheet", ".gslides"]);
   });
 
-  it("treats the GRAPHIFY_GOOGLE_WORKSPACE env var as an opt-in toggle", () => {
+  it("treats the ENGRAM_GOOGLE_WORKSPACE env var as an opt-in toggle", () => {
     expect(googleWorkspaceEnabled("")).toBe(false);
     expect(googleWorkspaceEnabled("0")).toBe(false);
     expect(googleWorkspaceEnabled("no")).toBe(false);

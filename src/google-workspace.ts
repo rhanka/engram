@@ -3,7 +3,7 @@
  *
  * Google Drive for desktop stores native Docs/Sheets/Slides as small JSON
  * shortcut files (.gdoc/.gsheet/.gslides). Those files are pointers, not the
- * document content. When `GRAPHIFY_GOOGLE_WORKSPACE=1` is set this module
+ * document content. When `ENGRAM_GOOGLE_WORKSPACE=1` is set this module
  * exports them to Markdown sidecars via the Drive v3 REST API so the rest of
  * the Engram pipeline can extract their actual contents.
  *
@@ -46,7 +46,7 @@ export interface ConvertGoogleWorkspaceOptions {
 }
 
 export function googleWorkspaceEnabled(value?: string | null): boolean {
-  const raw = value ?? engramEnv("ENGRAM_GOOGLE_WORKSPACE", "GRAPHIFY_GOOGLE_WORKSPACE") ?? "";
+  const raw = value ?? engramEnv("ENGRAM_GOOGLE_WORKSPACE") ?? "";
   const normalized = raw.trim().toLowerCase();
   return normalized === "1" || normalized === "true" || normalized === "yes" || normalized === "on";
 }
