@@ -290,7 +290,7 @@ function selectedStoreId(
   projectConfig: NormalizedProjectConfig | undefined,
   env: NodeJS.ProcessEnv,
 ): string | undefined {
-  return options.store ?? engramEnv("ENGRAM_STORE", "GRAPHIFY_STORE", env) ?? projectConfig?.storage?.mirrors?.[0]?.backend;
+  return options.store ?? engramEnv("ENGRAM_STORE", undefined, env) ?? projectConfig?.storage?.mirrors?.[0]?.backend;
 }
 
 function readTemporalGraph(path: string, deps: TemporalRecallDeps): TemporalSerializedGraph {

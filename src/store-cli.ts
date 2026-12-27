@@ -40,7 +40,7 @@ export interface StorePushCliOptions {
   graph?: string;
   /** Engram project config path; resolves the graph dir + storage.mirrors. */
   config?: string;
-  /** Store backend id; overrides GRAPHIFY_STORE / storage.mirrors[0]. */
+  /** Store backend id; overrides ENGRAM_STORE / storage.mirrors[0]. */
   store?: string;
   /** Push mode; defaults to `replace` so the aggregate + positions are rebuilt. */
   mode?: string;
@@ -61,7 +61,7 @@ export interface StorePushCliOptions {
 export interface StoreStatusCliOptions {
   /** Engram project config path; resolves storage.mirrors. */
   config?: string;
-  /** Store backend id; overrides GRAPHIFY_STORE / storage.mirrors[0]. */
+  /** Store backend id; overrides ENGRAM_STORE / storage.mirrors[0]. */
   store?: string;
 }
 
@@ -124,7 +124,7 @@ function loadConfig(configPath: string | undefined): NormalizedProjectConfig | u
 
 /**
  * Effective backend id: explicit `--store` > ENGRAM_STORE env (legacy
- * GRAPHIFY_STORE) > storage.mirrors[0].backend. Returns undefined when
+ * ENGRAM_STORE) > storage.mirrors[0].backend. Returns undefined when
  * nothing is configured so the caller can emit a single actionable error.
  */
 export function resolveStoreBackendId(
@@ -134,7 +134,7 @@ export function resolveStoreBackendId(
 ): string | undefined {
   return (
     opts.store ??
-    engramEnv("ENGRAM_STORE", "GRAPHIFY_STORE", env) ??
+    engramEnv("ENGRAM_STORE", undefined, env) ??
     projectConfig?.storage?.mirrors?.[0]?.backend
   );
 }

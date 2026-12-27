@@ -1614,7 +1614,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     )
     .option("--directed", "Build a directed graph (preserves source->target)")
     .action(async (opts) => {
-      const password = opts.password ?? engramEnv("ENGRAM_NEO4J_PASSWORD", "GRAPHIFY_NEO4J_PASSWORD");
+      const password = opts.password ?? engramEnv("ENGRAM_NEO4J_PASSWORD");
       if (!password) {
         console.error(
           "Error: Neo4j password is required. Provide --password <password> or set ENGRAM_NEO4J_PASSWORD",

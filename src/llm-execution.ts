@@ -355,7 +355,7 @@ export function createAssistantVisionJsonClient(options: AssistantLlmClientOptio
 }
 
 /**
- * Use `GRAPHIFY_MAX_OUTPUT_TOKENS` for direct text-JSON requests when
+ * Use `ENGRAM_MAX_OUTPUT_TOKENS` for direct text-JSON requests when
  * the caller leaves the token limit unspecified. An explicit limit wins,
  * and an unset environment override leaves the default to the provider.
  * Invalid / non-positive env values are silently ignored so a typo in
@@ -365,7 +365,7 @@ export function resolveMaxOutputTokens(explicit?: number): number | undefined {
   if (typeof explicit === "number" && Number.isFinite(explicit) && explicit > 0) {
     return explicit;
   }
-  const raw = engramEnv("ENGRAM_MAX_OUTPUT_TOKENS", "GRAPHIFY_MAX_OUTPUT_TOKENS");
+  const raw = engramEnv("ENGRAM_MAX_OUTPUT_TOKENS");
   if (typeof raw !== "string") return undefined;
   const trimmed = raw.trim();
   if (!trimmed) return undefined;

@@ -66,10 +66,10 @@ function todayIso(): string {
  *   (graph has been curated by a human or skill).
  *
  * Returns the backup folder path, or null if no backup was taken.
- * Never throws — best-effort. Set GRAPHIFY_NO_BACKUP=1 to disable.
+ * Never throws — best-effort. Set ENGRAM_NO_BACKUP=1 to disable.
  */
 export function backupIfProtected(outDir: string): string | null {
-  if (engramEnv("ENGRAM_NO_BACKUP", "GRAPHIFY_NO_BACKUP")) return null;
+  if (engramEnv("ENGRAM_NO_BACKUP")) return null;
   const out = resolve(outDir);
   if (!existsSync(join(out, "graph.json"))) return null;
 
