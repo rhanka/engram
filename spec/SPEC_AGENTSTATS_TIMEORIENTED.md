@@ -34,7 +34,7 @@ This spec must remain generic — no real customer/partner/proprietary examples.
 ## 1. The `t` time attribute (normative)
 
 Any node or edge with a temporal anchor MAY carry these fields. The contract is
-**shared** — any engram graph (not only agent-stats) that stamps `t` becomes
+**shared** — any Engram graph (not only agent-stats) that stamps `t` becomes
 renderable by the temporal layouts and sliceable by the window query. This is the
 attribute the graph-display-variants "time-oriented" variant consumes.
 
@@ -357,10 +357,11 @@ consumer-owner approval.
 
 ### 4.4 Read-only h2a coordination evidence (T7)
 
-`engram agent-stats project-graph` MAY project an existing h2a registry
+The agent-stats project graph MAY project an existing h2a registry
 instance as a `CoordinationEvidence` node and an Agent → Evidence
 `registered-in` edge. This is a local graph projection, not an h2a command,
-envelope, knowledge retrieval, or write path.
+envelope, knowledge retrieval, or write path. Agent-stats has moved to the h2a
+package `@sentropic/agent-stats`.
 
 Projection is fail-closed and deterministic:
 

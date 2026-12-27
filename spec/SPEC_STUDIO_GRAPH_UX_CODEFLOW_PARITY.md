@@ -32,7 +32,7 @@
 > exigence. le color by (Folder / Layer / Churn) est aussi top. et surtout y a la
 > dynamique que nous on n'a pas alors qu'en webgl on doit pouvoir faire. »
 
-Two things codeflow does that engram does not yet:
+Two things codeflow does that Engram does not yet:
 
 1. **A rich, fast, parametric layout switcher** with live spacing controls — the
    organisation of the graph is legible and tunable, not a fixed hairball.
@@ -46,7 +46,7 @@ From the principal's captures (codeflow `Graph` view, settings popover + Color-b
 rail):
 
 ### 2.1 LAYOUT (single-select, instant)
-- **Force** — force-directed (what engram has today).
+- **Force** — force-directed (what Engram has today).
 - **Radial** — root/hub-centred concentric rings.
 - **Layers** — layered / hierarchical bands (typed-layer; ~ our Variant A).
 - **Grid** — regular grid placement.
@@ -152,7 +152,7 @@ constraints the implementation MUST honor:
   bar is "super rapide"); layouts run in a worker or as bounded synchronous passes,
   never blocking the frame.
 
-## 4. Mapping to existing engram surfaces
+## 4. Mapping to existing Engram surfaces
 
 | Requirement | Existing surface | Gap |
 |---|---|---|

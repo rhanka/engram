@@ -342,7 +342,7 @@ export async function safeFetchText(
 // ---------------------------------------------------------------------------
 
 /**
- * Resolve path and verify it stays inside base (defaults to engram state dir).
+ * Resolve path and verify it stays inside base (defaults to Engram state dir).
  * Requires the base directory to exist.
  */
 export function validateGraphPath(filePath: string, base?: string): string {

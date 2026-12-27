@@ -265,7 +265,7 @@ Only candidates with primary-source April 2026 activity are retained.
 - CI/release: PyPI package publish verified; repository metadata says `pyproject.toml` version differs from latest PyPI version, so treat package identity carefully.
 - Documented: 4-factor confidence, 5-state lifecycle, 15 lint rules, contradiction checks, claim verification, stale detection, Auto Dream/MEMORY consolidation, Obsidian link.
 - Observed in code: not cloned; docs and PyPI/GitHub metadata were inspected.
-- Inferred: confidence and lifecycle states could become a Engram article metadata layer.
+- Inferred: confidence and lifecycle states could become an Engram article metadata layer.
 - Limits: agent-session knowledge base, not source-code graph; package/repo version mismatch needs follow-up before integration research.
 - Engram relevance: `llms.txt`, JSON-LD, confidence/lifecycle, stale detection, and lint vocabulary are relevant to wiki v2 metadata.
 

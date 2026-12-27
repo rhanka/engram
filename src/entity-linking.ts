@@ -439,7 +439,7 @@ function buildSpanProposalPrompt(request: LlmProposeRequest): string {
 /**
  * Adapt the shared `TextJsonGenerationClient` (llm-execution.ts) — the same
  * profile-LLM execution seam — into a span proposer. The model is constrained
- * to PROPOSE spans; engram still relocates + resolves them. No network is
+ * to PROPOSE spans; Engram still relocates + resolves them. No network is
  * initiated here beyond the injected client's own call, so a fake client makes
  * this fully testable offline.
  */

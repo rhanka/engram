@@ -794,7 +794,7 @@ const SKILL_REGISTRATION =
 /** Legacy (pre-rename) global registration header — still detected/replaced. */
 const SKILL_REGISTRATION_LEGACY_HEADER = "# engram";
 
-const PORTABLE_ENGRAM_RULE =
+const PORTABLE_GRAPH_RULE =
   "- Before proposing or committing .engram artifacts, run `engram portable-check .engram`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, .engram/worktree.json, .engram/needs_update, or .engram/cache/. If a repo already tracks any of them, first add them to .gitignore, then propose `git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update` and `git rm -r --cached .engram/cache`; never mutate git state without asking";
 
 const CLAUDE_MD_SECTION = `## engram
@@ -1350,7 +1350,7 @@ export function getAgentsMdSection(platformName: string): string {
     "- If .engram/graph.json is missing but .engram/graph.json exists, run `engram migrate-state --dry-run` first; if tracked legacy artifacts are reported, ask before using the recommended `git mv -f .engram .engram` and commit message",
     "- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run the engram skill with --update when appropriate",
     "- If the user asks to build, update, query, path, or explain the graph, use the installed `engram` skill instead of ad-hoc file traversal",
-    PORTABLE_ENGRAM_RULE,
+    PORTABLE_GRAPH_RULE,
     "- Before deep graph traversal, prefer `engram summary --graph .engram/graph.json` for compact first-hop orientation",
     "- For review impact on changed files, use `engram review-delta --graph .engram/graph.json` instead of generic traversal",
     "- Read `.engram/GRAPH_REPORT.md` only for broad architecture review or when `query` / `path` / `explain` do not surface enough context",
@@ -4210,19 +4210,19 @@ export async function main(): Promise<void> {
     .description("Fail if commit-safe graph artifacts contain absolute or escaped paths")
     .option("--json", "Print machine-readable JSON")
     .action((checkPath: string | undefined, opts) => {
-      const engramDir = resolvePortableCheckDir(checkPath);
-      if (!existsSync(engramDir)) {
-        console.error(`error: path not found: ${engramDir}`);
+      const graphDir = resolvePortableCheckDir(checkPath);
+      if (!existsSync(graphDir)) {
+        console.error(`error: path not found: ${graphDir}`);
         process.exit(1);
       }
-      const result = scanPortableEngramArtifacts(engramDir);
+      const result = scanPortableEngramArtifacts(graphDir);
       if (opts.json) {
         console.log(JSON.stringify(result, null, 2));
       }
       if (!result.ok) {
         if (!opts.json) {
           console.error(
-            `Portable artifact check failed: ${result.issues.length} issue(s) in ${engramDir}`,
+            `Portable artifact check failed: ${result.issues.length} issue(s) in ${graphDir}`,
           );
           for (const issue of result.issues) {
             const location = issue.jsonPath ? `${issue.path}:${issue.jsonPath}` : issue.path;
@@ -4700,7 +4700,7 @@ export async function main(): Promise<void> {
 
       // Wire the opt-in LLM span proposer ONLY when a linking node_type could
       // use it AND a live `direct` provider is configured AND this is not a
-      // dry-run. The proposer PROPOSES spans; engram still resolves via the
+      // dry-run. The proposer PROPOSES spans; Engram still resolves via the
       // exact/none resolver + verbatim gate. Absent all this ⇒ zero LLM calls
       // (the $0 default is preserved for gazetteer-exact / no linking block).
       let llmProposer: LlmSpanProposer | undefined;

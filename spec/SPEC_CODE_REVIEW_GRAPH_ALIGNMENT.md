@@ -1047,7 +1047,7 @@ Distributed Engram skills must keep existing build/update/query behavior intact,
 engram minimal-context --task "review PR" --graph .engram/graph.json
 ```
 
-Codex-specific skills must spell the user-facing trigger as `$engram`, not `/engram`, while shell examples can still use `engram`.
+Codex uses the `$engram` skill trigger. Shell examples use the `engram` executable.
 
 ### Workflow States
 

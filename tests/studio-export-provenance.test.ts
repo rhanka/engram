@@ -94,7 +94,7 @@ function readProvenance(outDir: string): {
 }
 
 function outDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), ".engram-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-out-"));
   dirs.push(dir);
   return dir;
 }

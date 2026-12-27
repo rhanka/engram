@@ -17,7 +17,7 @@
  *
  * This module is intentionally DEPENDENCY-FREE (no langdetect / franc / CLD):
  * the detector is a small stop-word + diacritic scorer covering the languages
- * engram corpora actually use. It is deterministic (same text → same code),
+ * Engram corpora actually use. It is deterministic (same text → same code),
  * which is the whole point — reproducible language, not a coin flip.
  */
 
