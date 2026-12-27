@@ -35,3 +35,5 @@ export async function verifySplit(plan: VerifySplitInput | string, release?: str
   if (typeof plan === "string") return runVerifySplit({ planPath: plan, manifestPath: typeof release === "string" ? release : text(release?.manifestPath) ?? "" });
   return runVerifySplit(plan);
 }
+export { encodeSessionHandoff } from "./session-handoff.js";
+export type { SessionHandoffCapture } from "./session-handoff.js";
