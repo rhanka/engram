@@ -7,6 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import Graph from "graphology";
+import { resolveWorkingFileInput } from "./paths.js";
 import { engramEnv } from "./env.js";
 import { sanitizeLabel, sanitizeMetadata } from "./security.js";
 import { readerDegree, assertSupportedGraphFormat, isDirectedGraph } from "./graph.js";
@@ -41,10 +42,10 @@ import {
 const BACKUP_ARTIFACTS = [
   "graph.json",
   "GRAPH_REPORT.md",
-  ".graphify_labels.json",
-  ".graphify_analysis.json",
+  ".engram_labels.json",
+  ".engram_analysis.json",
   "manifest.json",
-  ".graphify_semantic_marker",
+  ".engram_semantic_marker",
   "cost.json",
 ];
 
@@ -60,8 +61,8 @@ function todayIso(): string {
  * Snapshot graph artifacts to a dated subfolder before an overwrite.
  *
  * Triggers when graph.json exists AND either:
- * - .graphify_semantic_marker is present (graph cost real LLM tokens), or
- * - .graphify_labels.json contains at least one non-default community label
+ * - .engram_semantic_marker is present (graph cost real LLM tokens), or
+ * - .engram_labels.json contains at least one non-default community label
  *   (graph has been curated by a human or skill).
  *
  * Returns the backup folder path, or null if no backup was taken.
@@ -72,9 +73,9 @@ export function backupIfProtected(outDir: string): string | null {
   const out = resolve(outDir);
   if (!existsSync(join(out, "graph.json"))) return null;
 
-  const isSemantic = existsSync(join(out, ".graphify_semantic_marker"));
+  const isSemantic = existsSync(resolveWorkingFileInput(join(out, ".engram_semantic_marker")));
   let isCurated = false;
-  const labelsFile = join(out, ".graphify_labels.json");
+  const labelsFile = resolveWorkingFileInput(join(out, ".engram_labels.json"));
   if (existsSync(labelsFile)) {
     try {
       const labels = JSON.parse(readFileSync(labelsFile, "utf-8")) as Record<string, string>;
@@ -113,7 +114,7 @@ export function backupIfProtected(outDir: string): string | null {
     mkdirSync(backupDir, { recursive: true });
     let copied = 0;
     for (const name of BACKUP_ARTIFACTS) {
-      const src = join(out, name);
+      const src = resolveWorkingFileInput(join(out, name));
       if (existsSync(src)) {
         try {
           copyFileSync(src, join(backupDir, name));
@@ -1060,7 +1061,7 @@ export function toCanvas(
       canvasNodes.push({
         id: `n_${nodeId}`,
         type: "file",
-        file: `graphify/obsidian/${fname}.md`,
+        file: `${fname}.md`,
         x: nx,
         y: ny,
         width: 180,

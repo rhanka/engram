@@ -617,7 +617,7 @@ export interface GenerateCommunityLabelsOptions {
   mode?: LabelMode;
   /**
    * Directory where assistant-mode instruction + answer files are stored.
-   * Defaults to `.graphify/label-instructions/` (callers that know the project
+   * Defaults to `.engram/label-instructions/` (callers that know the project
    * root pass it here explicitly).
    */
   instructionDir?: string;
@@ -697,7 +697,7 @@ export async function generateCommunityLabels(
   // ASSISTANT MODE — no API key, emit instruction file + ingest answer.
   // ---------------------------------------------------------------------------
   if (resolvedMode === "assistant" && !options.callLlm && !options.textClient) {
-    const instructionDir = options.instructionDir ?? join(".graphify", LABEL_INSTRUCTIONS_DIR);
+    const instructionDir = options.instructionDir ?? join(".engram", LABEL_INSTRUCTIONS_DIR);
 
     // Build prompt lines (needed for both ingest and emit paths).
     const { lines, labeledCids, sampledNames } = buildLabelingPromptLines(

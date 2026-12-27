@@ -12,7 +12,7 @@ const cand = {
 describe("buildPatchFromCandidate (SVELTE-7)", () => {
   it("builds an accept_match patch with target + evidence + hashes", () => {
     const p = buildPatchFromCandidate(cand, "accept", { graphHash: "gh", profileHash: "ph", createdAt: "2026-01-01T00:00:00.000Z" });
-    expect(p.schema).toBe("graphify_ontology_patch_v1");
+    expect(p.schema).toBe("engram_ontology_patch_v1");
     expect(p.operation).toBe("accept_match");
     expect(p.target).toEqual({ candidate_id: "character_king_of_bohemia", canonical_id: "character_king_bohemia" });
     expect(p.evidence_refs.length).toBe(1);

@@ -45,7 +45,7 @@ import { get as namedHttpGet, request as namedHttpRequest } from "node:http";
 import { get as namedHttpsGet, request as namedHttpsRequest } from "node:https";
 
 const STATE_DIR = ".engram";
-const DESCRIBE_PENDING = ".graphify_describe_pending";
+const DESCRIBE_PENDING = ".engram_describe_pending";
 const DESC_INSTRUCTIONS = "description-instructions";
 const LABEL_INSTRUCTIONS = "label-instructions";
 

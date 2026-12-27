@@ -28,7 +28,7 @@ describe("Copilot integration contract", () => {
       await main();
 
       const skillPath = join(home, ".copilot", "skills", "engram", "SKILL.md");
-      const versionPath = join(home, ".copilot", "skills", "engram", ".graphify_version");
+      const versionPath = join(home, ".copilot", "skills", "engram", ".engram_version");
       expect(existsSync(skillPath)).toBe(true);
       expect(existsSync(versionPath)).toBe(true);
       expect(readFileSync(skillPath, "utf-8")).toContain("# /engram");

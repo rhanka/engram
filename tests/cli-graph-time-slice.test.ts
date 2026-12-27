@@ -149,7 +149,7 @@ describe("runGraphTimeSlice", () => {
     ).toThrow(/explicit Z\/UTC offset/);
   });
 
-  it("emits only the graphify.graph-time-slice/v1 report under --json", () => {
+  it("emits only the engram.graph-time-slice/v1 report under --json", () => {
     const dir = tempDir();
     const source = writeGraph(dir);
     const sink = collect();

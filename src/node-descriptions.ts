@@ -24,7 +24,7 @@ import { compareCodeUnits } from "./graph-json-serialization.js";
  *   credential env var is present; mirrors `detectLabelingBackend()`.
  * - NO-KEY DEFAULT — assistant/skill mode: when no API backend is configured
  *   and the user has not forced `--description-mode direct`, graphify emits
- *   per-batch instruction files (`.graphify/description-instructions/`) for the
+ *   per-batch instruction files (`.engram/description-instructions/`) for the
  *   host assistant (Claude Code, Codex, Gemini CLI…) to fill in. A subsequent
  *   `graphify update` call ingests the completed JSON answers and stamps them
  *   onto graph.json. This is the same two-step pattern as `wiki describe
@@ -123,7 +123,7 @@ export function emitDescriptionInstructions(
         "Example answer format:",
         "```json",
         `{`,
-        `  "node_id_1": "Resolves the configured ontology profile from graphify.yaml.",`,
+        `  "node_id_1": "Resolves the configured ontology profile from engram.yaml.",`,
         `  "node_id_2": "Colonel James Barclay, an antagonist in The Crooked Man."`,
         `}`,
         "```",
@@ -717,7 +717,7 @@ export function buildNodeDescriptionPrompt(
     header.push(
       "For a code symbol (kind=code-symbol — a function, class, or constant),",
       "describe what the function/symbol does based on its name, source location",
-      "and neighbors — e.g. \"Resolves the configured ontology profile from graphify.yaml.\".",
+      "and neighbors — e.g. \"Resolves the configured ontology profile from engram.yaml.\".",
     );
   }
   if (hasEntityNode(contexts)) {
@@ -1003,7 +1003,7 @@ export interface GenerateNodeDescriptionsOptions {
   mode?: DescriptionMode;
   /**
    * Directory where assistant-mode instruction files are emitted and ingested.
-   * Defaults to `.graphify/description-instructions/` relative to the graph
+   * Defaults to `.engram/description-instructions/` relative to the graph
    * directory (callers that know the project root pass it here).
    */
   instructionDir?: string;
@@ -1231,7 +1231,7 @@ export async function generateNodeDescriptions(
   // ASSISTANT MODE — no API key, emit instruction files + ingest answers.
   // ---------------------------------------------------------------------------
   if (resolvedMode === "assistant" && !options.callLlm && !options.textClient) {
-    const instructionDir = options.instructionDir ?? join(".graphify", DESCRIPTION_INSTRUCTIONS_DIR);
+    const instructionDir = options.instructionDir ?? join(".engram", DESCRIPTION_INSTRUCTIONS_DIR);
 
     // Step 1: try to ingest already-completed answer files first.
     const maxNodes = options.maxNodes ?? DEFAULT_MAX_NODES;

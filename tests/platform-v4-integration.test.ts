@@ -61,7 +61,7 @@ describe("assistant platform installs", () => {
     expect(existsSync(join(project, ".agents", "workflows", "engram.md"))).toBe(true);
     // M11 (9985940 #1079): global Antigravity skill now lives under ~/.gemini/config/skills/
     expect(existsSync(join(home, ".gemini", "config", "skills", "engram", "SKILL.md"))).toBe(true);
-    expect(existsSync(join(home, ".gemini", "config", "skills", "engram", ".graphify_version"))).toBe(true);
+    expect(existsSync(join(home, ".gemini", "config", "skills", "engram", ".engram_version"))).toBe(true);
     expect(readFileSync(join(project, ".agents", "rules", "engram.md"), "utf-8")).toContain("---");
     expect(readFileSync(join(project, ".agents", "rules", "engram.md"), "utf-8")).toContain("description: engram knowledge graph context");
     expect(readFileSync(join(project, ".agents", "workflows", "engram.md"), "utf-8")).toContain("---");
@@ -92,8 +92,8 @@ describe("assistant platform installs", () => {
     // M11 (9985940 #1079): global Antigravity skill now lives under ~/.gemini/config/skills/
     const skill = readFileSync(join(home, ".gemini", "config", "skills", "engram", "SKILL.md"), "utf-8");
     expect(skill).toContain("```powershell");
-    expect(skill).toContain("Out-File -FilePath .engram/.graphify_detect.json -Encoding utf8");
-    expect(skill).not.toContain("$(cat .engram/.graphify_node)");
+    expect(skill).toContain("Out-File -FilePath .engram/.engram_detect.json -Encoding utf8");
+    expect(skill).not.toContain("$(cat .engram/.engram_node)");
   });
 
   it("installs Kiro skill and always-on steering file in the project", async () => {
@@ -101,7 +101,7 @@ describe("assistant platform installs", () => {
 
     const skillPath = join(project, ".kiro", "skills", "engram", "SKILL.md");
     expect(existsSync(skillPath)).toBe(true);
-    expect(existsSync(join(project, ".kiro", "skills", "engram", ".graphify_version"))).toBe(true);
+    expect(existsSync(join(project, ".kiro", "skills", "engram", ".engram_version"))).toBe(true);
     expect(readFileSync(skillPath, "utf-8")).toContain('description: "');
     expect(readFileSync(join(project, ".kiro", "steering", "engram.md"), "utf-8")).toContain("inclusion: always");
   });
@@ -111,6 +111,6 @@ describe("assistant platform installs", () => {
 
     expect(readFileSync(join(project, ".github", "copilot-instructions.md"), "utf-8")).toContain("## engram");
     expect(existsSync(join(home, ".copilot", "skills", "engram", "SKILL.md"))).toBe(true);
-    expect(existsSync(join(home, ".copilot", "skills", "engram", ".graphify_version"))).toBe(true);
+    expect(existsSync(join(home, ".copilot", "skills", "engram", ".engram_version"))).toBe(true);
   });
 });

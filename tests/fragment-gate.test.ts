@@ -122,7 +122,7 @@ describe("fragment ingestion gate", () => {
 
   it("ingests a validated fragment through graphify build --fragment", async () => {
     const dir = tempProject();
-    const graphifyDir = join(dir, ".graphify");
+    const graphifyDir = join(dir, ".engram");
     const fragmentPath = join(dir, "conversation-fragment.json");
     const graphPath = join(graphifyDir, "graph.json");
     mkdirSync(graphifyDir, { recursive: true });

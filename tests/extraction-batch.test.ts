@@ -1297,7 +1297,7 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
     expect(covMeshAuth.map.size).toBe(0);
 
     const rMeshBridgeConfig = await runRejectingDirect(
-      () => new Error("Graphify mesh: no authResolver configured for provider 'p'. Configure one."),
+      () => new Error("Engram mesh: no authResolver configured for provider 'p'. Configure one."),
       {
         cache: cacheMesh.port,
         coverage: { port: covMeshAuth.port, city: "ville-exemple" },

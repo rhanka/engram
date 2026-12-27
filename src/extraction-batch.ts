@@ -1057,8 +1057,8 @@ function classifyThrownGenerateError(
     };
   }
 
-  // (ii-b) Graphify mesh: -> Row 23
-  if (ruleMsg.startsWith("Graphify mesh: ")) {
+  // (ii-b) Engram mesh: -> Row 23
+  if (ruleMsg.startsWith("Engram mesh: ")) {
     return {
       row: 23,
       status: "refused",

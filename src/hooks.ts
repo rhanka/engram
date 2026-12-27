@@ -11,14 +11,14 @@ import type { Dirent } from "node:fs";
 import { execGit, resolveFromGitCwd, resolveGitContext, safeExecGit } from "./git.js";
 import type { GitContext } from "./git.js";
 
-const POST_COMMIT_MARKER = "# graphify-hook-start";
-const POST_COMMIT_MARKER_END = "# graphify-hook-end";
-const POST_CHECKOUT_MARKER = "# graphify-checkout-hook-start";
-const POST_CHECKOUT_MARKER_END = "# graphify-checkout-hook-end";
-const POST_MERGE_MARKER = "# graphify-post-merge-hook-start";
-const POST_MERGE_MARKER_END = "# graphify-post-merge-hook-end";
-const POST_REWRITE_MARKER = "# graphify-post-rewrite-hook-start";
-const POST_REWRITE_MARKER_END = "# graphify-post-rewrite-hook-end";
+const POST_COMMIT_MARKER = "# engram-hook-start";
+const POST_COMMIT_MARKER_END = "# engram-hook-end";
+const POST_CHECKOUT_MARKER = "# engram-checkout-hook-start";
+const POST_CHECKOUT_MARKER_END = "# engram-checkout-hook-end";
+const POST_MERGE_MARKER = "# engram-post-merge-hook-start";
+const POST_MERGE_MARKER_END = "# engram-post-merge-hook-end";
+const POST_REWRITE_MARKER = "# engram-post-rewrite-hook-start";
+const POST_REWRITE_MARKER_END = "# engram-post-rewrite-hook-end";
 
 interface HookDefinition {
   name: string;
@@ -28,8 +28,8 @@ interface HookDefinition {
 }
 
 const HOOK_HELPERS = `
-# Shared graphify hook helpers. Hooks are advisory and must not block git.
-graphify_should_skip() {
+# Shared Engram hook helpers. Hooks are advisory and must not block git.
+engram_should_skip() {
     GIT_DIR=$(git rev-parse --git-dir 2>/dev/null)
     [ -z "$GIT_DIR" ] && return 1
     [ -d "$GIT_DIR/rebase-merge" ] && return 0
@@ -39,45 +39,49 @@ graphify_should_skip() {
     return 1
 }
 
-graphify_has_state() {
-    [ -f ".graphify/graph.json" ] || [ -f "graphify-out/graph.json" ] || [ -d ".graphify" ] || [ -d "graphify-out" ]
+engram_has_state() {
+    [ -d ".engram" ] || [ -f ".graphify/graph.json" ] || [ -f "graphify-out/graph.json" ] || [ -d ".graphify" ] || [ -d "graphify-out" ]
 }
 
-graphify_mark_stale() {
-    GRAPHIFY_STALE_REASON=\${1:-hook}
-    mkdir -p ".graphify"
-    printf "1\\n" > ".graphify/needs_update"
-    if graphify_detect_cmd; then
-        $GRAPHIFY_CMD hook-mark-stale "$GRAPHIFY_STALE_REASON" >/dev/null 2>&1 || true
+engram_mark_stale() {
+    ENGRAM_STALE_REASON=\${1:-hook}
+    mkdir -p ".engram"
+    printf "1\\n" > ".engram/needs_update"
+    if engram_detect_cmd; then
+        $ENGRAM_CMD hook-mark-stale "$ENGRAM_STALE_REASON" >/dev/null 2>&1 || true
     fi
 }
 
-graphify_detect_cmd() {
-    if command -v graphify >/dev/null 2>&1; then
-        GRAPHIFY_CMD="graphify"
+engram_detect_cmd() {
+    if command -v engram >/dev/null 2>&1; then
+        ENGRAM_CMD="engram"
         return 0
     fi
-    echo "[graphify hook] graphify not found. Install with: npm install -g @sentropic/graphify"
+    if command -v graphify >/dev/null 2>&1; then
+        ENGRAM_CMD="graphify"
+        return 0
+    fi
+    echo "[engram hook] engram not found. Install with: npm install -g @sentropic/engram"
     return 1
 }
 
-graphify_rebuild_code() {
-    graphify_detect_cmd || return 0
+engram_rebuild_code() {
+    engram_detect_cmd || return 0
     if [ -n "\${XDG_CACHE_HOME:-}" ]; then
-        GRAPHIFY_CACHE_DIR="$XDG_CACHE_HOME/graphify"
+        ENGRAM_CACHE_DIR="$XDG_CACHE_HOME/engram"
     elif [ -n "\${LOCALAPPDATA:-}" ]; then
-        GRAPHIFY_CACHE_DIR="$LOCALAPPDATA/graphify"
+        ENGRAM_CACHE_DIR="$LOCALAPPDATA/engram"
     elif [ -n "\${HOME:-}" ]; then
-        GRAPHIFY_CACHE_DIR="$HOME/.cache/graphify"
+        ENGRAM_CACHE_DIR="$HOME/.cache/engram"
     else
-        GRAPHIFY_CACHE_DIR=".graphify"
+        ENGRAM_CACHE_DIR=".engram"
     fi
-    GRAPHIFY_LOG="$GRAPHIFY_CACHE_DIR/rebuild.log"
-    mkdir -p "$GRAPHIFY_CACHE_DIR"
+    ENGRAM_LOG="$ENGRAM_CACHE_DIR/rebuild.log"
+    mkdir -p "$ENGRAM_CACHE_DIR"
     if command -v nohup >/dev/null 2>&1; then
-        nohup sh -c "$GRAPHIFY_CMD hook-rebuild || true" > "$GRAPHIFY_LOG" 2>&1 < /dev/null &
+        nohup sh -c "$ENGRAM_CMD hook-rebuild || true" > "$ENGRAM_LOG" 2>&1 < /dev/null &
     else
-        sh -c "$GRAPHIFY_CMD hook-rebuild || true" > "$GRAPHIFY_LOG" 2>&1 < /dev/null &
+        sh -c "$ENGRAM_CMD hook-rebuild || true" > "$ENGRAM_LOG" 2>&1 < /dev/null &
     fi
     disown 2>/dev/null || true
 }
@@ -85,25 +89,25 @@ graphify_rebuild_code() {
 
 const POST_COMMIT_SCRIPT = `${POST_COMMIT_MARKER}
 # Marks graph state stale and rebuilds code-only graph after each commit.
-# Installed by: graphify hook install
+# Installed by: engram hook install
 
 ${HOOK_HELPERS}
-graphify_should_skip && exit 0
+engram_should_skip && exit 0
 
 CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || git diff --name-only HEAD 2>/dev/null || true)
 if [ -z "$CHANGED" ]; then
     exit 0
 fi
 
-graphify_mark_stale "post-commit"
-export GRAPHIFY_CHANGED="$CHANGED"
-graphify_rebuild_code
+engram_mark_stale "post-commit"
+export ENGRAM_CHANGED="$CHANGED"
+engram_rebuild_code
 ${POST_COMMIT_MARKER_END}
 `;
 
 const POST_CHECKOUT_SCRIPT = `${POST_CHECKOUT_MARKER}
 # Marks graph state stale when switching branches and optionally rebuilds code-only graph.
-# Installed by: graphify hook install
+# Installed by: engram hook install
 
 PREV_HEAD=$1
 NEW_HEAD=$2
@@ -115,41 +119,41 @@ if [ "$BRANCH_SWITCH" != "1" ]; then
 fi
 
 ${HOOK_HELPERS}
-graphify_should_skip && exit 0
-graphify_has_state || exit 0
-graphify_mark_stale "post-checkout"
+engram_should_skip && exit 0
+engram_has_state || exit 0
+engram_mark_stale "post-checkout"
 if [ -n "$PREV_HEAD" ] && [ -n "$NEW_HEAD" ]; then
-    GRAPHIFY_CHANGED=$(git diff --name-only "$PREV_HEAD" "$NEW_HEAD" 2>/dev/null || true)
-    export GRAPHIFY_CHANGED
+    ENGRAM_CHANGED=$(git diff --name-only "$PREV_HEAD" "$NEW_HEAD" 2>/dev/null || true)
+    export ENGRAM_CHANGED
 fi
-graphify_rebuild_code
+engram_rebuild_code
 ${POST_CHECKOUT_MARKER_END}
 `;
 
 const POST_MERGE_SCRIPT = `${POST_MERGE_MARKER}
 # Marks graph state stale after merges and optionally rebuilds code-only graph.
-# Installed by: graphify hook install
+# Installed by: engram hook install
 
 ${HOOK_HELPERS}
-graphify_should_skip && exit 0
-graphify_has_state || exit 0
-graphify_mark_stale "post-merge"
-GRAPHIFY_CHANGED=$(git diff --name-only ORIG_HEAD HEAD 2>/dev/null || true)
-export GRAPHIFY_CHANGED
-graphify_rebuild_code
+engram_should_skip && exit 0
+engram_has_state || exit 0
+engram_mark_stale "post-merge"
+ENGRAM_CHANGED=$(git diff --name-only ORIG_HEAD HEAD 2>/dev/null || true)
+export ENGRAM_CHANGED
+engram_rebuild_code
 ${POST_MERGE_MARKER_END}
 `;
 
 const POST_REWRITE_SCRIPT = `${POST_REWRITE_MARKER}
 # Marks graph state stale after history rewrites and optionally rebuilds code-only graph.
-# Installed by: graphify hook install
+# Installed by: engram hook install
 
 ${HOOK_HELPERS}
-graphify_should_skip && exit 0
-graphify_has_state || exit 0
-graphify_mark_stale "post-rewrite"
-unset GRAPHIFY_CHANGED
-graphify_rebuild_code
+engram_should_skip && exit 0
+engram_has_state || exit 0
+engram_mark_stale "post-rewrite"
+unset ENGRAM_CHANGED
+engram_rebuild_code
 ${POST_REWRITE_MARKER_END}
 `;
 
@@ -180,13 +184,21 @@ const HOOKS: HookDefinition[] = [
   },
 ];
 
-const GRAPH_GITATTR_LINES = [
-  ".graphify/graph.json merge=graphify-json",
-  "graphify-out/graph.json merge=graphify-json",
-];
-const MERGE_DRIVER_NAME = "graphify-json";
-const MERGE_DRIVER_COMMAND = "graphify merge-driver %O %A %B";
-const MERGE_DRIVER_LABEL = "graphify graph.json merge driver";
+const MERGE_DRIVER_NAME = "engram-json";
+const LEGACY_MERGE_DRIVER_NAME = "graphify-json";
+const MERGE_DRIVER_COMMAND = "engram merge-driver %O %A %B";
+const MERGE_DRIVER_LABEL = "Engram graph.json merge driver";
+const GRAPH_GITATTR_LINES = [".engram", ".graphify", "graphify-out"]
+  .map((dir) => `${dir}/graph.json merge=${MERGE_DRIVER_NAME}`);
+const LEGACY_GRAPH_GITATTR_LINES = [".graphify", "graphify-out"]
+  .map((dir) => `${dir}/graph.json merge=${LEGACY_MERGE_DRIVER_NAME}`);
+
+function legacyHookBlockRegex(definition: HookDefinition): RegExp {
+  return hookBlockRegex(
+    definition.marker.replace("# engram-", "# graphify-"),
+    definition.markerEnd.replace("# engram-", "# graphify-"),
+  );
+}
 
 function installHook(hooksDir: string, definition: HookDefinition): string {
   const hookPath = join(hooksDir, definition.name);
@@ -194,9 +206,12 @@ function installHook(hooksDir: string, definition: HookDefinition): string {
 
   if (existsSync(hookPath)) {
     const content = readFileSync(hookPath, "utf-8");
-    if (content.includes(definition.marker)) {
-      const regex = hookBlockRegex(definition.marker, definition.markerEnd);
-      const updated = content.replace(regex, script);
+    const regex = hookBlockRegex(definition.marker, definition.markerEnd);
+    const legacyRegex = legacyHookBlockRegex(definition);
+    if (regex.test(content) || legacyRegex.test(content)) {
+      const updated = regex.test(content)
+        ? content.replace(legacyRegex, "").replace(regex, script)
+        : content.replace(legacyRegex, script);
       if (updated === content) return `already installed at ${hookPath}`;
       writeFileSync(hookPath, updated.trimEnd() + "\n", "utf-8");
       chmodSync(hookPath, 0o755);
@@ -217,11 +232,13 @@ function uninstallHook(hooksDir: string, definition: HookDefinition): string {
   if (!existsSync(hookPath)) return `no ${definition.name} hook found - nothing to remove.`;
 
   const content = readFileSync(hookPath, "utf-8");
-  if (!content.includes(definition.marker)) {
-    return `graphify hook not found in ${definition.name} - nothing to remove.`;
+  const stripped = content
+    .replace(hookBlockRegex(definition.marker, definition.markerEnd), "")
+    .replace(legacyHookBlockRegex(definition), "");
+  if (stripped === content) {
+    return `Engram hook not found in ${definition.name} - nothing to remove.`;
   }
-
-  const newContent = content.replace(hookBlockRegex(definition.marker, definition.markerEnd), "").trim();
+  const newContent = stripped.trim();
 
   if (!newContent || ["#!/bin/bash", "#!/bin/sh"].includes(newContent)) {
     unlinkSync(hookPath);
@@ -229,7 +246,7 @@ function uninstallHook(hooksDir: string, definition: HookDefinition): string {
   }
   writeFileSync(hookPath, newContent + "\n", "utf-8");
   chmodSync(hookPath, 0o755);
-  return `graphify removed from ${definition.name} at ${hookPath} (other hook content preserved)`;
+  return `Engram removed from ${definition.name} at ${hookPath} (other hook content preserved)`;
 }
 
 function hookBlockRegex(marker: string, markerEnd: string): RegExp {
@@ -249,11 +266,12 @@ function installGraphAttributes(worktreeRoot: string): string {
   const existing = readTextFile(attrPath);
   const normalized = existing.replace(/\r\n/g, "\n");
   const lines = normalized.length > 0 ? normalized.trimEnd().split("\n") : [];
-  const missing = GRAPH_GITATTR_LINES.filter((line) => !lines.includes(line));
-  if (missing.length === 0) {
+  const kept = lines.filter((line) => !LEGACY_GRAPH_GITATTR_LINES.includes(line));
+  const missing = GRAPH_GITATTR_LINES.filter((line) => !kept.includes(line));
+  if (missing.length === 0 && kept.length === lines.length) {
     return "already installed";
   }
-  const updatedLines = [...lines, ...missing];
+  const updatedLines = [...kept, ...missing];
   writeFileSync(attrPath, updatedLines.join("\n") + "\n", "utf-8");
   return existing.length > 0 ? "updated" : "installed";
 }
@@ -265,7 +283,9 @@ function uninstallGraphAttributes(worktreeRoot: string): string {
   }
   const existing = readTextFile(attrPath).replace(/\r\n/g, "\n");
   const lines = existing.trimEnd().split("\n");
-  const filtered = lines.filter((line) => !GRAPH_GITATTR_LINES.includes(line));
+  const filtered = lines.filter((line) =>
+    !GRAPH_GITATTR_LINES.includes(line) && !LEGACY_GRAPH_GITATTR_LINES.includes(line),
+  );
   if (filtered.length === lines.length) {
     return "not installed";
   }
@@ -277,9 +297,13 @@ function uninstallGraphAttributes(worktreeRoot: string): string {
   return "removed";
 }
 
-function mergeDriverConfigStatus(path: string): "installed" | "not installed" {
+function mergeDriverConfigStatus(path: string): "installed" | "legacy (run engram hook install)" | "not installed" {
   const driver = safeExecGit(path, ["config", "--local", "--get", `merge.${MERGE_DRIVER_NAME}.driver`]);
-  return driver === MERGE_DRIVER_COMMAND ? "installed" : "not installed";
+  if (driver === MERGE_DRIVER_COMMAND) return "installed";
+  const legacyDriver = safeExecGit(path, ["config", "--local", "--get", `merge.${LEGACY_MERGE_DRIVER_NAME}.driver`]);
+  return legacyDriver === "graphify merge-driver %O %A %B"
+    ? "legacy (run engram hook install)"
+    : "not installed";
 }
 
 function installMergeDriverConfig(path: string): string {
@@ -293,14 +317,14 @@ function installMergeDriverConfig(path: string): string {
   return currentDriver || currentName ? "updated" : "installed";
 }
 
-function uninstallMergeDriverConfig(path: string): string {
-  const currentDriver = safeExecGit(path, ["config", "--local", "--get", `merge.${MERGE_DRIVER_NAME}.driver`]);
-  const currentName = safeExecGit(path, ["config", "--local", "--get", `merge.${MERGE_DRIVER_NAME}.name`]);
+function uninstallMergeDriverConfig(path: string, driverName: string): string {
+  const currentDriver = safeExecGit(path, ["config", "--local", "--get", `merge.${driverName}.driver`]);
+  const currentName = safeExecGit(path, ["config", "--local", "--get", `merge.${driverName}.name`]);
   if (!currentDriver && !currentName) {
     return "not installed";
   }
-  safeExecGit(path, ["config", "--local", "--unset-all", `merge.${MERGE_DRIVER_NAME}.driver`]);
-  safeExecGit(path, ["config", "--local", "--unset-all", `merge.${MERGE_DRIVER_NAME}.name`]);
+  safeExecGit(path, ["config", "--local", "--unset-all", `merge.${driverName}.driver`]);
+  safeExecGit(path, ["config", "--local", "--unset-all", `merge.${driverName}.name`]);
   return "removed";
 }
 
@@ -355,7 +379,7 @@ function validateHooksDir(context: GitContext): void {
     return;
   }
   throw new Error(
-    `Refusing to install graphify hooks outside repository git directories: ${context.hooksDir}`,
+    `Refusing to install Engram hooks outside repository git directories: ${context.hooksDir}`,
   );
 }
 
@@ -386,7 +410,8 @@ export function uninstall(path: string = "."): string {
     `${definition.name}: ${uninstallHook(context.hooksDir, definition)}`
   ));
   hookLines.push(`.gitattributes: ${uninstallGraphAttributes(context.worktreeRoot)}`);
-  hookLines.push(`merge.${MERGE_DRIVER_NAME}.driver: ${uninstallMergeDriverConfig(context.worktreeRoot)}`);
+  hookLines.push(`merge.${MERGE_DRIVER_NAME}.driver: ${uninstallMergeDriverConfig(context.worktreeRoot, MERGE_DRIVER_NAME)}`);
+  uninstallMergeDriverConfig(context.worktreeRoot, LEGACY_MERGE_DRIVER_NAME);
   return hookLines.join("\n");
 }
 
@@ -1003,14 +1028,16 @@ export function status(path: string = "."): string {
     const hookPath = join(context.hooksDir, definition.name);
     if (!existsSync(hookPath)) return `${definition.name}: not installed`;
     const content = readFileSync(hookPath, "utf-8");
-    const hookStatus = content.includes(definition.marker)
+    const hookStatus = (content.includes(definition.marker) || legacyHookBlockRegex(definition).test(content))
       ? "installed"
-      : "not installed (hook exists but graphify not found)";
+      : "not installed (hook exists without an Engram block)";
     return `${definition.name}: ${hookStatus}`;
   });
-  const attrContent = readTextFile(join(context.worktreeRoot, ".gitattributes"));
-  const attrInstalled = GRAPH_GITATTR_LINES.every((line) => attrContent.includes(line));
-  statuses.push(`.gitattributes: ${attrInstalled ? "installed" : "not installed"}`);
+  const attrLines = readTextFile(join(context.worktreeRoot, ".gitattributes")).split(/\r?\n/);
+  const attrStatus = LEGACY_GRAPH_GITATTR_LINES.some((line) => attrLines.includes(line))
+    ? "legacy (run engram hook install)"
+    : GRAPH_GITATTR_LINES.every((line) => attrLines.includes(line)) ? "installed" : "not installed";
+  statuses.push(`.gitattributes: ${attrStatus}`);
   statuses.push(`merge.${MERGE_DRIVER_NAME}.driver: ${mergeDriverConfigStatus(context.worktreeRoot)}`);
   return statuses.join("\n");
 }

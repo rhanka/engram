@@ -208,7 +208,7 @@ describe("detect", () => {
       join(tmpDir, "ignored.py"),
       join(tmpDir, "kept.py"),
     ]));
-    expect(result.graphifyignore_patterns).toBe(1);
+    expect(result.engramignore_patterns).toBe(1);
   });
 
   it("does not inherit parent .graphifyignore rules outside a repo", () => {
@@ -229,7 +229,7 @@ describe("detect", () => {
         join(subDir, "main.py"),
         join(subDir, "vendor", "dep.py"),
       ]));
-      expect(result.graphifyignore_patterns).toBe(0);
+      expect(result.engramignore_patterns).toBe(0);
     } finally {
       process.env.HOME = previousHome;
     }
@@ -247,7 +247,7 @@ describe("detect", () => {
 
     expect(result.files.code).toHaveLength(1);
     expect(result.files.code[0]).toContain("main.py");
-    expect(result.graphifyignore_patterns).toBe(0);
+    expect(result.engramignore_patterns).toBe(0);
   });
 
   it("includes .graphifyignore from the git repo root", () => {
@@ -264,6 +264,7 @@ describe("detect", () => {
 
     expect(result.files.code).toHaveLength(1);
     expect(result.files.code[0]).toContain("main.py");
+    expect(result.engramignore_patterns).toBe(1);
     expect(result.graphifyignore_patterns).toBe(1);
   });
 
@@ -281,7 +282,7 @@ describe("detect", () => {
     const result = detect(subDir);
 
     expect(result.files.code).toEqual([join(subDir, "main.py")]);
-    expect(result.graphifyignore_patterns).toBe(1);
+    expect(result.engramignore_patterns).toBe(1);
   });
 
   it("treats anchored .graphifyignore patterns as relative to the ignore file directory", () => {
@@ -296,7 +297,7 @@ describe("detect", () => {
     const result = detect(subDir);
 
     expect(result.files.code).toEqual([join(subDir, "nested", "generated.py")]);
-    expect(result.graphifyignore_patterns).toBe(1);
+    expect(result.engramignore_patterns).toBe(1);
   });
 
   it("supports .graphifyignore negation patterns", () => {
@@ -315,7 +316,7 @@ describe("detect", () => {
       join(repoDir, "generated", "keep.ts"),
     ]));
     expect(result.files.code).not.toContain(join(repoDir, "generated", "drop.ts"));
-    expect(result.graphifyignore_patterns).toBe(2);
+    expect(result.engramignore_patterns).toBe(2);
   });
 
   it("warns for small corpus", () => {

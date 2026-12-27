@@ -10,6 +10,7 @@ import {
 import { branchId, commitId, prId, repoKey } from "./repo-key.js";
 import type { Extraction, GraphEdge, GraphNode, OntologyProfile } from "./types.js";
 
+// Persisted in extraction provenance.
 export const GH_EXTRACT_ADAPTER_VERSION = "graphify-gh/1";
 export const GH_EXTRACTION_TTL = "PT4H";
 

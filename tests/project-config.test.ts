@@ -190,6 +190,27 @@ describe("project config loader", () => {
     expect(loaded.llm_execution.mode).toBe("assistant");
   });
 
+  it("keeps the historical state directory for engram.yaml without an explicit state_dir", () => {
+    const root = makeTempDir();
+    const configPath = join(root, "engram.yaml");
+    writeFileSync(configPath, [
+      "version: 1",
+      "profile:",
+      "  path: profile.json",
+      "inputs:",
+      "  corpus: [raw]",
+    ].join("\n"));
+    const profileDir = join(root, ".graphify", "profile");
+    mkdirSync(profileDir, { recursive: true });
+    const profileState = join(profileDir, "profile-state.json");
+    writeFileSync(profileState, "{}");
+
+    const loaded = loadProjectConfig(configPath);
+
+    expect(loaded.outputs.state_dir).toBe(join(root, ".graphify"));
+    expect(existsSync(join(loaded.outputs.state_dir, "profile", "profile-state.json"))).toBe(true);
+  });
+
   it("validates required config fields", () => {
     const raw = parseProjectConfig("version: 1\ninputs:\n  corpus: []\n", "graphify.yaml");
     const errors = validateProjectConfig(raw);

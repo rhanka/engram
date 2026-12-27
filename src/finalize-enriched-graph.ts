@@ -58,7 +58,7 @@ export interface FinalizeEnrichedGraphBuildOptions {
   graphPath: string;
   /** `.graphify/` state dir — anchors the label/description instruction dirs. */
   stateDir: string;
-  /** Persisted-labels JSON path (`<stateDir>/.graphify_labels.json`). */
+  /** Persisted-labels JSON path (`<stateDir>/.engram_labels.json`). */
   labelsPath: string;
 
   /** God-node entries (improve salient labeling); empty when clustering is off. */

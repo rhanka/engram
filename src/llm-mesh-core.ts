@@ -104,7 +104,7 @@ export interface GraphifyMesh extends LlmMesh {
  */
 const requireAuthResolver: AuthResolver = (request) => {
   throw new Error(
-    `Graphify mesh: no authResolver configured for provider '${request.providerId}'. ` +
+    `Engram mesh: no authResolver configured for provider '${request.providerId}'. ` +
     `Pass createGraphifyMesh({ authResolver }) before calling generate().`,
   );
 };
@@ -268,7 +268,7 @@ function requestedModel(request: GenerateRequest): string {
     return separator >= 0 ? request.model.slice(separator + 1) : request.model;
   }
   throw new Error(
-    "Graphify mesh: a requested model is required. Pass request.modelId or request.model.",
+    "Engram mesh: a requested model is required. Pass request.modelId or request.model.",
   );
 }
 
@@ -341,7 +341,7 @@ class MeshResponseValidationFailure extends Error {
   readonly usage: RouteAttemptUsage | undefined;
 
   constructor(validationError: unknown, usage: RouteAttemptUsage | undefined) {
-    super("Graphify mesh response validation failed", { cause: validationError });
+    super("Engram mesh response validation failed", { cause: validationError });
     this.name = "MeshResponseValidationFailure";
     this.validationError = validationError;
     this.usage = usage;
@@ -352,7 +352,7 @@ class MeshRequestCancellation extends Error {
   readonly reason: unknown;
 
   constructor(reason: unknown) {
-    super("Graphify mesh request was cancelled", { cause: reason });
+    super("Engram mesh request was cancelled", { cause: reason });
     this.name = "MeshRequestCancellation";
     this.reason = reason;
   }
@@ -691,7 +691,7 @@ export function createGraphifyMeshCore(
         }
       }
 
-      throw new Error("Graphify mesh: route planner returned no candidates");
+      throw new Error("Engram mesh: route planner returned no candidates");
     };
 
     const mesh: GraphifyMesh = {
@@ -702,7 +702,7 @@ export function createGraphifyMeshCore(
         generateRouted(request, validateResponse)
       ),
       async stream(): Promise<never> {
-        throw new Error("Graphify mesh: routed streaming is not supported yet");
+        throw new Error("Engram mesh: routed streaming is not supported yet");
       },
     };
     routedRunner.set(mesh, generateRouted);

@@ -16,7 +16,7 @@ describe("actual shipped skill command syntax", () => {
       expect(detection).toHaveLength(1);
       expect(detection[0].command.trim().split("\n")).toHaveLength(5);
       expect(detection[0].command).not.toContain("### Step 2.5");
-      expect(detection[0].command).toMatch(/^" (?:>|\| Out-File).*\.graphify_detect\.json/m);
+      expect(detection[0].command).toMatch(/^" (?:>|\| Out-File).*\.engram_detect\.json/m);
       expect(blocks.filter(({ command }) => /const \{ prepareSemanticDetection \}/.test(command))).toHaveLength(1);
       const boundary = skill.text.slice(skill.text.indexOf("console.log(JSON.stringify(result));"), skill.text.indexOf("(async () => {"));
       expect(boundary).not.toContain("\\`");

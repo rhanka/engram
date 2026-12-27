@@ -365,7 +365,7 @@ function renderReconciliationActionScript(): string {
     "  if (!result) return;",
     "  const buttons = actionsRoot.querySelectorAll('[data-action][data-operation]');",
     "  const canWrite = actionsRoot.getAttribute('data-write') === 'true';",
-    "  const cacheKey = 'graphify-studio-write-token';",
+    "  const cacheKey = 'engram-studio-write-token';",
     "  function setBusy(state) {",
     "    buttons.forEach((button) => {",
     "      if (canWrite) button.disabled = state;",

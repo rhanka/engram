@@ -32,7 +32,7 @@ interface GitScopeContext {
   head?: string;
 }
 
-const DEFAULT_RECOMMENDATION = "Use --scope all or graphify.yaml inputs.corpus for a knowledge-base folder.";
+const DEFAULT_RECOMMENDATION = "Use --scope all or engram.yaml inputs.corpus for a knowledge-base folder.";
 const VALID_SCOPE_MODES = new Set<GraphifyInputScopeMode>(["auto", "committed", "tracked", "all"]);
 
 function splitGitLines(output: string | null): string[] {

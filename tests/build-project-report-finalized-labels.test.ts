@@ -131,7 +131,7 @@ describe("buildProject GRAPH_REPORT.md reflects FINALIZED community labels", () 
     // The persisted labels JSON also carries the ingested name (the report and
     // the labels store agree).
     const labelsJson = JSON.parse(
-      readFileSync(join(dir, ".engram", ".graphify_labels.json"), "utf-8"),
+      readFileSync(join(dir, ".engram", ".engram_labels.json"), "utf-8"),
     ) as Record<string, string>;
     expect(Object.values(labelsJson)).toContain(INGESTED_NAME);
 

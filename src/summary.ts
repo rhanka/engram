@@ -239,7 +239,7 @@ function hubLine(hub: FirstHopHub): string {
 
 export function firstHopSummaryToText(summary: FirstHopSummary): string {
   const lines = [
-    "Graphify First-Hop Summary",
+    "Engram First-Hop Summary",
     `Graph: ${summary.graph.nodes} nodes, ${summary.graph.edges} edges, ${summary.graph.communities} communities, density ${summary.graph.density}, average degree ${summary.graph.average_degree}, ${summary.graph.directed ? "directed" : "undirected"}`,
     "",
     "Top hubs:",

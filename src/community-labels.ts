@@ -1,12 +1,13 @@
+import { resolveWorkingFileInput } from "./paths.js";
 /**
  * Community label persistence helpers.
  *
- * Community labels live in `.graphify_labels.json` next to graph.json and survive
+ * Community labels live in `.engram_labels.json` next to graph.json and survive
  * cluster-only / hook-rebuild / update flows even when the graph is rebuilt
  * from scratch.
  *
  * Resolution priority for an active label set:
- *   1. `<stateDir>/.graphify_labels.json` (canonical project-owned source)
+ *   1. `<stateDir>/.engram_labels.json` (canonical project-owned source)
  *   2. `community_labels` graph attribute embedded in the loaded graph
  *   3. `Community <id>` defaults
  *
@@ -31,6 +32,7 @@ function normalizeCommunityLabel(value: unknown): string {
 }
 
 function readLabelsJson(filePath: string): Map<number, string> {
+  filePath = resolveWorkingFileInput(filePath);
   if (!existsSync(filePath)) return new Map();
   try {
     const raw = JSON.parse(readFileSync(filePath, "utf-8")) as unknown;
@@ -99,7 +101,7 @@ export function resolveCommunityLabels(
 }
 
 /**
- * Persist the active label set to `.graphify_labels.json` so subsequent
+ * Persist the active label set to `.engram_labels.json` so subsequent
  * cluster-only / hook-rebuild / update runs can reuse user-renamed labels.
  *
  * Always writes (even when only defaults are present) so the file is a

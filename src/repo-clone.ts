@@ -65,7 +65,7 @@ function repoNameFromUrl(url: string): string {
   return basename(url).replace(/\.git$/i, "") || "repo";
 }
 
-export function defaultCloneDestination(url: string, cacheRoot: string = join(homedir(), ".graphify", "repos")): string {
+export function defaultCloneDestination(url: string, cacheRoot: string = join(homedir(), ".engram", "repos")): string {
   const github = maybeGithubRepo(url);
   if (github) {
     return resolve(cacheRoot, github.owner, github.repo);
@@ -77,7 +77,11 @@ export function cloneRepo(options: CloneRepoOptions): CloneRepoResult {
   const github = maybeGithubRepo(options.url);
   const remote = github?.cloneUrl ?? options.url.trim();
   const repo = github?.repo ?? repoNameFromUrl(options.url);
-  const destination = resolve(options.outDir ?? defaultCloneDestination(options.url, options.cacheRoot));
+  let destination = resolve(options.outDir ?? defaultCloneDestination(options.url, options.cacheRoot));
+  if (options.outDir === undefined && options.cacheRoot === undefined && !existsSync(destination)) {
+    const legacy = defaultCloneDestination(options.url, join(homedir(), ".graphify", "repos"));
+    if (existsSync(join(legacy, ".git"))) destination = legacy;
+  }
 
   if (existsSync(destination)) {
     if (!statSync(destination).isDirectory()) {

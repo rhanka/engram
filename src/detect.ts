@@ -574,18 +574,12 @@ function loadGraphifyignore(root: string): GraphifyIgnoreRule[] {
 
   const patterns: GraphifyIgnoreRule[] = [];
   for (const dir of dirs) {
-    // Prefer .graphifyignore; fall back to .gitignore so projects that
-    // already maintain a .gitignore get sensible defaults without
-    // duplicating it.
-    //
-    // Note: an explicit empty .graphifyignore wins over any .gitignore in
-    // the same directory (existsSync() is true), so users keep a way to
-    // opt out of the fallback by `touch .graphifyignore`.
-    let ignoreFile = join(dir, ".graphifyignore");
-    if (!existsSync(ignoreFile)) {
-      ignoreFile = join(dir, ".gitignore");
-    }
-    if (!existsSync(ignoreFile)) continue;
+    // The first file wins even when empty, so a workspace can opt out of
+    // inheriting the local Git ignore rules.
+    const ignoreFile = [".engramignore", ".graphifyignore", ".gitignore"]
+      .map((name) => join(dir, name))
+      .find((candidate) => existsSync(candidate));
+    if (ignoreFile === undefined) continue;
     for (const raw of readFileSync(ignoreFile, "utf-8").split(/\r?\n/)) {
       const parsed = parseGraphifyignoreLine(raw);
       if (!parsed) continue;
@@ -716,7 +710,7 @@ export interface DetectOptions {
   scope?: InputScopeInspection;
   /**
    * Additional ignore patterns appended to the loaded
-   * `.graphifyignore` / `.gitignore` rules. Each pattern uses
+   * `.engramignore`, legacy `.graphifyignore`, or `.gitignore` rules. Each pattern uses
    * gitignore syntax and is anchored at the scan root. Patterns are
    * applied *after* the loaded rules so they override negations.
    *
@@ -866,6 +860,7 @@ export function detect(root: string, options?: DetectOptions): DetectionResult {
     needs_graph: needsGraph,
     warning,
     skipped_sensitive: skippedSensitive,
+    engramignore_patterns: ignorePatterns.length,
     graphifyignore_patterns: ignorePatterns.length,
     ...(gitWindow ? { git: gitWindow } : {}),
     ...(options?.scope

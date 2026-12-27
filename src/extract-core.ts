@@ -6937,7 +6937,7 @@ async function _extractCsprojAsync(filePath: string, rootDir?: string): Promise<
 // `mcpServers` map of `.mcp.json` / `claude_desktop_config.json` / `mcp.json` /
 // `mcp_servers.json` into server / command / package / env-var nodes.
 //
-// Symmetry: graphify exposes itself AS an MCP server (`--mcp`); this indexes
+// Symmetry: Engram exposes itself AS an MCP server (`--mcp`); this indexes
 // MCP servers AS a corpus type, completing the loop.
 //
 // Security constraints:
@@ -7000,7 +7000,7 @@ function _mcpDetectPackageFromArgs(args: unknown[]): string | null {
 }
 
 /**
- * Parse an MCP config file into graphify nodes and edges. Mirrors the other
+ * Parse an MCP config file into Engram nodes and edges. Mirrors the other
  * extractors: `{ nodes, edges }` on success, `{ nodes: [], edges: [], error }`
  * on parse failure / oversize / missing `mcpServers` map (indistinguishable
  * from "no MCP config here" for downstream callers).
@@ -8050,7 +8050,7 @@ export function collectFiles(target: string, options?: { followSymlinks?: boolea
         // MCP config files are dispatched by FILENAME, not extension (a bare
         // `.json` would otherwise be ignored). `.mcp.json` is a hidden file and
         // is intentionally skipped here (the `entry.startsWith(".")` guard
-        // above), consistent with graphify's hidden-file policy — it is still
+        // above), consistent with Engram's hidden-file policy — it is still
         // extracted when passed as an explicit single-file target.
         // Case-insensitive suffix fallback (raw match first so exact entries
         // like `.R`/`.F90` are untouched): the extractor dispatch lowercases

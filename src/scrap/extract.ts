@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createDirectTextJsonClient, directProviderCredentialEnv, parseJsonFromLlmText, type DirectLlmProvider } from "../llm-execution.js";
+import type { TextJsonGenerationInput } from "../llm-json-port.js";
 import { projectHtmlSnapshot } from "./html-snapshot.js";
 import { quoteMatchesPredecoded } from "./quote-match.js";
 import { getMeshErrorAttempts, isRoutePlanError, isSeatAcquisitionError } from "../llm-mesh-errors.js";
@@ -20,7 +21,7 @@ export type ExtractErrorCode = "missing_credentials" | "llm_error" | "parse_erro
 // Minimal structural client: the real TextJsonGenerationClient satisfies it, and
 // stubs mimic the real client by answering through validateResponse in memory.
 export interface ExtractClient {
-  generateJson(input: { schema: string; prompt: string; maxOutputTokens?: number; validateResponse?: (text: string) => void | Promise<void> }): Promise<{ audit?: unknown; text?: unknown }>;
+  generateJson(input: TextJsonGenerationInput): Promise<{ audit?: unknown; text?: unknown }>;
 }
 export interface MeshClientDeps {
   createMeshClient?: (alias: string) => Promise<{ client: ExtractClient; effort?: string; provider?: string; model?: string }>;

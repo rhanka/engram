@@ -758,7 +758,7 @@ describe("P17 headless CLI", () => {
     const ordinary = buildTinyRepo(join(root, "ordinary"));
     const r = runCli(["extract", "--no-cluster", ordinary.dir], ordinary.dir);
     expect(r.status, r.stderr).toBe(0);
-    const output = JSON.parse(readFileSync(join(ordinary.dir, ".engram/.graphify_extract.json"), "utf8"));
+    const output = JSON.parse(readFileSync(join(ordinary.dir, ".engram/.engram_extract.json"), "utf8"));
     expect(Object.keys(output).sort()).toEqual(["edges", "hyperedges", "input_tokens", "nodes", "output_tokens"]);
     expect(output.nodes).toEqual([
       { id: "entry", label: "entry.ts", file_type: "code", source_file: "src/entry.ts", source_location: "L1" },

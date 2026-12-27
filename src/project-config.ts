@@ -365,6 +365,8 @@ export function normalizeProjectConfig(
 
   const resolvedSourcePath = resolve(sourcePath);
   const configDir = dirname(resolvedSourcePath);
+  // Both config filenames historically resolve implicit state to this directory.
+  const defaultStateRoot = join(configDir, ".graphify");
   const profile = asRecord(config.profile) as GraphifyProjectConfigProfile;
   const inputs = asRecord(config.inputs) as GraphifyProjectInputs;
   const dataprep = asRecord(config.dataprep) as GraphifyDataprepPolicy;
@@ -424,7 +426,7 @@ export function normalizeProjectConfig(
         max_markdown_context_chars: asNumber(imageAnalysis.max_markdown_context_chars, 8000),
         batch: {
           completion_window: asString(imageBatch.completion_window) ?? "24h",
-          output_dir: resolvePath(configDir, asString(imageBatch.output_dir) ?? ".graphify/image-dataprep/batch"),
+          output_dir: resolvePath(configDir, asString(imageBatch.output_dir) ?? join(defaultStateRoot, "image-dataprep", "batch")),
         },
       },
     },
@@ -444,7 +446,7 @@ export function normalizeProjectConfig(
       },
     },
     outputs: {
-      state_dir: resolvePath(configDir, outputs.state_dir ?? ".graphify"),
+      state_dir: resolvePath(configDir, outputs.state_dir ?? defaultStateRoot),
       write_wiki: asBoolean(outputs.write_wiki, false),
       write_profile_report: asBoolean(outputs.write_profile_report, true),
       ontology: {

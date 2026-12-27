@@ -53,7 +53,7 @@ describe("install mutation previews", () => {
     const preview = globalSkillInstallPreview("codex");
 
     expect(preview.writes.some((path) => path.endsWith(".agents/skills/engram/SKILL.md"))).toBe(true);
-    expect(preview.writes.some((path) => path.endsWith(".agents/skills/engram/.graphify_version"))).toBe(true);
+    expect(preview.writes.some((path) => path.endsWith(".agents/skills/engram/.engram_version"))).toBe(true);
   });
 
   it("uses CLAUDE_CONFIG_DIR for the Claude global skill destination when set", () => {
@@ -64,7 +64,7 @@ describe("install mutation previews", () => {
       expect(preview.writes).toEqual(
         expect.arrayContaining([
           resolve("/tmp/claude-config/skills/engram/SKILL.md"),
-          resolve("/tmp/claude-config/skills/engram/.graphify_version"),
+          resolve("/tmp/claude-config/skills/engram/.engram_version"),
         ]),
       );
     } finally {
@@ -84,7 +84,7 @@ describe("install mutation previews", () => {
 
     expect(platformInstallPreview("/repo", "kiro").writes).toEqual([
       resolve("/repo/.kiro/skills/engram/SKILL.md"),
-      resolve("/repo/.kiro/skills/engram/.graphify_version"),
+      resolve("/repo/.kiro/skills/engram/.engram_version"),
       resolve("/repo/.kiro/steering/engram.md"),
     ]);
 
@@ -97,7 +97,7 @@ describe("install mutation previews", () => {
     for (const platformName of ["hermes", "antigravity", "vscode-copilot-chat", "kimi"]) {
       const preview = globalSkillInstallPreview(platformName);
       expect(preview.writes.some((path) => path.endsWith("skills/engram/SKILL.md"))).toBe(true);
-      expect(preview.writes.some((path) => path.endsWith("skills/engram/.graphify_version"))).toBe(true);
+      expect(preview.writes.some((path) => path.endsWith("skills/engram/.engram_version"))).toBe(true);
     }
   });
 
@@ -116,7 +116,7 @@ describe("install mutation previews", () => {
     expect(preview.writes).toEqual(
       expect.arrayContaining([
         expect.stringContaining(join(".kimi", "skills", "engram", "SKILL.md")),
-        expect.stringContaining(join(".kimi", "skills", "engram", ".graphify_version")),
+        expect.stringContaining(join(".kimi", "skills", "engram", ".engram_version")),
       ]),
     );
   });

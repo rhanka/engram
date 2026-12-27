@@ -29,6 +29,8 @@ export interface OntologyOutputConfig {
 
 export interface CompileOntologyOutputsOptions {
   outputDir: string;
+  /** Workspace-relative state directory used by exported references. */
+  statePath?: string;
   extraction: Extraction;
   profile: NormalizedOntologyProfile;
   config: OntologyOutputConfig;
@@ -479,6 +481,7 @@ export function compileOntologyOutputs(options: CompileOntologyOutputsOptions): 
   }
   // ---- End hierarchy artefacts ----
 
+  const statePath = options.statePath ?? ".engram";
   const manifest: Record<string, unknown> = {
     schema: "engram_ontology_outputs_v1",
     graph_hash: sha256(JSON.stringify(options.extraction)),
@@ -487,7 +490,7 @@ export function compileOntologyOutputs(options: CompileOntologyOutputsOptions): 
     node_count: nodes.length,
     relation_count: relations.length,
     wiki_page_count: wikiPageCount,
-    source_graph: ".graphify/graph.json",
+    source_graph: `${statePath}/graph.json`,
     provenance_coverage: provenanceCoverage(nodes),
   };
 
@@ -521,7 +524,7 @@ export function compileOntologyOutputs(options: CompileOntologyOutputsOptions): 
       type: node.type,
       label: node.label,
       aliases: node.aliases,
-      wiki_path: options.config.wiki?.enabled ? `.graphify/ontology/wiki/entities/${safeFilename(node.id)}.md` : null,
+      wiki_path: options.config.wiki?.enabled ? `${statePath}/ontology/wiki/entities/${safeFilename(node.id)}.md` : null,
       source_refs: node.source_refs,
       relation_ids: relations.filter((relation) => relation.source_id === node.id || relation.target_id === node.id).map((relation) => relation.id),
     })),

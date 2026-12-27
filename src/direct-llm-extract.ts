@@ -197,7 +197,7 @@ export function createDirectSemanticExtractionClient(
     async extractChunk(input): Promise<Partial<Extraction>> {
       const outputPath = join(
         tmpdir(),
-        `graphify-direct-semantic-${process.pid}-${Date.now()}-${input.chunkIndex}.json`,
+        `engram-direct-semantic-${process.pid}-${Date.now()}-${input.chunkIndex}.json`,
       );
       try {
         const validateResponse = (text: string): void => {

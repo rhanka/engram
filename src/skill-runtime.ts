@@ -8,7 +8,7 @@ import {
   realpathSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { engramEnv } from "./env.js";
@@ -45,7 +45,7 @@ import { assertSupportedGraphFormat, readerDegree, forEachTraversalNeighbor,
   type SerializedGraphData, } from "./graph.js";
 import { ingest, saveQueryResult } from "./ingest.js";
 import { generate } from "./report.js";
-import { defaultManifestPath, resolveGraphifyPaths } from "./paths.js";
+import { defaultManifestPath, resolveGraphifyPaths, resolveWorkingFileInput } from "./paths.js";
 import { buildFirstHopSummary, firstHopSummaryToText } from "./summary.js";
 import { buildReviewDelta, reviewDeltaToText } from "./review.js";
 import { buildReviewAnalysis, reviewAnalysisToText, evaluateReviewAnalysis, reviewEvaluationToText } from "./review-analysis.js";
@@ -141,7 +141,7 @@ interface AnalysisFile {
 }
 
 function readJson<T>(path: string): T {
-  return JSON.parse(readFileSync(resolve(path), "utf-8")) as T;
+  return JSON.parse(readFileSync(resolveWorkingFileInput(resolve(path)), "utf-8")) as T;
 }
 
 function writeJson(path: string, value: unknown): void {
@@ -214,7 +214,7 @@ function getVersion(): string {
 }
 
 function labelsPathForGraphOut(graphOut: string): string {
-  return join(dirname(resolve(graphOut)), ".graphify_labels.json");
+  return join(dirname(resolve(graphOut)), ".engram_labels.json");
 }
 
 /**
@@ -294,7 +294,7 @@ function loadAndSanitizeFragment(
   path: string,
   label: string,
 ): { extraction: Extraction; skipped: boolean; errors: string[] } {
-  const resolved = resolve(path);
+  const resolved = resolveWorkingFileInput(resolve(path));
   if (!existsSync(resolved)) {
     return { extraction: ensureExtractionShape(null), skipped: false, errors: [] };
   }
@@ -540,6 +540,7 @@ function placeholderDetection(root: string = "."): DetectionResult {
     needs_graph: true,
     warning: `Reused existing graph at ${resolve(root)} without re-running corpus detection.`,
     skipped_sensitive: [],
+    engramignore_patterns: 0,
     graphifyignore_patterns: 0,
   };
 }
@@ -687,7 +688,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .command("project-config")
     .description("Load and normalize a configured Engram project profile")
     .option("--root <path>", "Workspace root", ".")
-    .option("--config <path>", "Explicit graphify.yaml path")
+    .option("--config <path>", "Explicit Engram project configuration path")
     .requiredOption("--out <path>", "Path to write normalized project config JSON")
     .option("--profile-out <path>", "Path to write bound ontology profile JSON")
     .action((opts) => {
@@ -709,7 +710,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .command("configured-dataprep")
     .description("Run deterministic local dataprep for a configured profile project")
     .option("--root <path>", "Workspace root", ".")
-    .option("--config <path>", "Explicit graphify.yaml path")
+    .option("--config <path>", "Explicit Engram project configuration path")
     .option("--out-dir <path>", "State output directory relative to root or absolute")
     .option("--scope <mode>", scopeOptionDescription())
     .option("--all", "Alias for --scope all")
@@ -738,7 +739,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
   program
     .command("profile-prompt")
     .description("Write a profile-aware extraction prompt for assistant skills")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--out <path>", "Prompt markdown output path")
     .action((opts) => {
       const context = loadProfileRuntimeContext(opts.profileState);
@@ -749,7 +750,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
   program
     .command("profile-validate-extraction")
     .description("Validate an extraction JSON against a profile state")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--input <path>", "Extraction JSON to validate")
     .option("--json", "Print JSON instead of markdown")
     .action((opts) => {
@@ -767,7 +768,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
   program
     .command("profile-discovery-sample")
     .description("Sample profile inputs and write assistant discovery instructions")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--out <path>", "Discovery sample JSON output path")
     .requiredOption("--prompt-out <path>", "Discovery prompt markdown output path")
     .option("--max-files <n>", "Maximum semantic files to sample")
@@ -795,7 +796,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
   program
     .command("profile-discovery-diff")
     .description("Validate assistant discovery proposals and emit a reviewable profile diff")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--proposals <path>", "Discovery proposals JSON")
     .requiredOption("--out <path>", "Profile diff JSON output path")
     .requiredOption("--report <path>", "Profile diff markdown report path")
@@ -821,7 +822,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
   program
     .command("profile-report")
     .description("Write an additive profile QA report")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--graph <path>", "Graph JSON path")
     .requiredOption("--out <path>", "Report markdown output path")
     .action((opts) => {
@@ -835,7 +836,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
   program
     .command("ontology-output")
     .description("Compile optional profile-declared ontology output artifacts")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--input <path>", "Extraction JSON to compile")
     .requiredOption("--out-dir <path>", "Ontology output directory")
     .action((opts) => {
@@ -843,6 +844,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const extraction = ensureExtractionShape(readJson<Partial<Extraction>>(opts.input));
       const result = compileOntologyOutputs({
         outputDir: resolve(opts.outDir),
+        statePath: basename(dirname(dirname(resolve(opts.profileState)))),
         extraction,
         profile: context.profile,
         config: context.profile.outputs.ontology,
@@ -861,7 +863,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
   program
     .command("ontology-candidates")
     .description("Generate a deterministic ontology reconciliation candidate queue")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--out <path>", "Candidate queue JSON output path")
     .action(async (opts) => {
       const {
@@ -877,7 +879,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
   program
     .command("ontology-decision-log")
     .description("Preview ontology reconciliation decision logs without mutation")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .option("--source <source>", "Decision source: authoritative, audit, or both")
     .option("--status <status>", "Patch status filter: applied, rejected, or all")
     .option("--operation <operation>", "Patch operation filter")
@@ -905,7 +907,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
   program
     .command("ontology-patch-validate")
     .description("Validate a engram_ontology_patch_v1 JSON file without mutation")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--patch <path>", "Ontology patch JSON")
     .action((opts) => {
       const context = loadOntologyPatchContext(opts.profileState);
@@ -917,7 +919,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
   program
     .command("ontology-patch-apply")
     .description("Dry-run or write-apply a engram_ontology_patch_v1 JSON file")
-    .requiredOption("--profile-state <path>", "Path to .graphify/profile/profile-state.json")
+    .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--patch <path>", "Ontology patch JSON")
     .option("--dry-run", "Preview changed files without mutation")
     .option("--write", "Append to configured authoritative decision logs and local audit logs")
@@ -1096,7 +1098,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("--pdf-ocr-model <name>", "Mistral OCR model override")
     .action(async (opts) => {
       const detection = readJson<DetectionResult>(opts.detect);
-      const analysis = opts.analysis && existsSync(resolve(opts.analysis))
+      const analysis = opts.analysis && existsSync(resolveWorkingFileInput(resolve(opts.analysis)))
         ? readJson<AnalysisFile>(opts.analysis)
         : null;
       const stateDir = dirname(resolve(opts.out));
@@ -1597,7 +1599,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const extraction = ensureExtractionShape(readJson<Partial<Extraction>>(opts.extract));
       const G = buildFromJson(extraction, { directed: shouldBuildDirected(opts) });
       toCypher(G, resolve(opts.out));
-      console.log("cypher.txt written - import with: cypher-shell < .graphify/cypher.txt");
+      console.log("cypher.txt written - import with: cypher-shell < .engram/cypher.txt");
     });
 
   program

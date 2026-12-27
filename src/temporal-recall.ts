@@ -32,7 +32,7 @@ import type {
 } from "./storage/types.js";
 import type { NormalizedProjectConfig } from "./types.js";
 
-export const TEMPORAL_RECALL_SCHEMA = "graphify.temporal-recall/v1" as const;
+export const TEMPORAL_RECALL_SCHEMA = "engram.temporal-recall/v1" as const;
 
 interface TemporalSerializedGraph extends SerializedGraphData {
   topology_signature?: unknown;

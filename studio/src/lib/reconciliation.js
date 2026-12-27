@@ -2,11 +2,11 @@
  * SVELTE-7: build an ontology patch payload from a reconciliation candidate.
  *
  * The studio server's POST /api/ontology/patch/{validate,dry-run,apply} expects
- * a `graphify_ontology_patch_v1` document. Accept = accept_match, reject =
+ * a `engram_ontology_patch_v1` document. Accept = accept_match, reject =
  * reject_match. graph_hash/profile_hash come from the candidate queue response
  * so the server can detect drift.
  */
-const PATCH_SCHEMA = "graphify_ontology_patch_v1";
+const PATCH_SCHEMA = "engram_ontology_patch_v1";
 
 /**
  * @param {object} candidate  one queue item ({ id, candidate_id, canonical_id, evidence_refs, ... })

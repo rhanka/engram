@@ -422,7 +422,7 @@ export function toWiki(
   if (communityMap.size === 0) {
     throw new Error(
       "all community node IDs are stale — none exist in the graph. " +
-        "Re-run `engram extract .` to regenerate .graphify_analysis.json.",
+        "Re-run `engram extract .` to regenerate .engram_analysis.json.",
     );
   }
 

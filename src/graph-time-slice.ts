@@ -42,8 +42,8 @@ import { TEMPORAL_INTERVAL_CONVENTION } from "./temporal-interval.js";
 import { overlapsTemporalWindow, parseRecallTimestamp } from "./temporal-recall.js";
 import type { NormalizedProjectConfig, OntologyCitation } from "./types.js";
 
-export const GRAPH_TIME_SLICE_SCHEMA = "graphify.graph-time-slice/v1" as const;
-export const GRAPH_WINDOW_SCHEMA = "graphify.graph-window/v1" as const;
+export const GRAPH_TIME_SLICE_SCHEMA = "engram.graph-time-slice/v1" as const;
+export const GRAPH_WINDOW_SCHEMA = "engram.graph-window/v1" as const;
 
 type GraphRecord = Record<string, unknown>;
 type SerializedNode = GraphRecord & { id: string };

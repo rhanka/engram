@@ -50,28 +50,27 @@ export type ConvertedOriginCarrier = "prep-json" | "ocr-json" | "frontmatter";
 export interface ConvertedOrigin {
   /** Absolute path of the ORIGINAL document the markdown was converted from. */
   original: string;
-  /** How it was converted (`graphify_conversion`), when known. */
+  /** How it was converted (`engram_conversion`), when known. */
   conversion?: string;
   /** Which carrier answered: "prep-json" | "ocr-json" | "frontmatter". */
   via: ConvertedOriginCarrier;
 }
 
 /** The frontmatter key carrying the absolute original path (JSON-quoted). */
-const FRONTMATTER_SOURCE_KEY = "graphify_source_file";
+const FRONTMATTER_SOURCE_KEY = "engram_source_file";
 /** The frontmatter key carrying the conversion provider label. */
-const FRONTMATTER_CONVERSION_KEY = "graphify_conversion";
+const FRONTMATTER_CONVERSION_KEY = "engram_conversion";
 /**
  * Frontmatter keys carrying the WEB address a document was acquired from.
  *
- * Two spellings because two writers exist and neither is going to change:
  * `src/ingest.ts` stamps a bare `source_url` on the markdown it renders from a
  * webpage/tweet/arXiv fetch, and `src/google-workspace.ts` stamps the same key
- * beside a Drive export. A `graphify_`-prefixed spelling is accepted for
+ * beside a Drive export. The `engram_source_url` spelling is accepted for
  * symmetry with the conversion keys. Unlike a path, a URL is unambiguous, so
  * reading the bare key here cannot collide with an unrelated document's
  * metadata the way a bare `source_file` would.
  */
-const FRONTMATTER_URL_KEYS = ["graphify_source_url", "source_url"];
+const LEGACY_FRONTMATTER_URL_KEYS = ["graphify_source_url", "source_url"];
 
 /**
  * How many leading bytes of a converted markdown are scanned for frontmatter.
@@ -126,12 +125,12 @@ function readHead(path: string): string | null {
 }
 
 /**
- * Extract the two `graphify_*` keys from a converted markdown's LEADING YAML
+ * Read conversion metadata from a converted markdown's LEADING YAML
  * frontmatter block (`---` … `---`).
  *
  * Hand-parsed on purpose: the converter writes exactly two flat scalar keys
- * (`graphify_source_file`, JSON-quoted so Windows separators and non-ASCII
- * survive, and `graphify_conversion`), and pulling a YAML dependency into the
+ * (`engram_source_file`, JSON-quoted so Windows separators and non-ASCII
+ * survive, and `engram_conversion`), and pulling a YAML dependency into the
  * core just to read them would be a real cost for no gain. Values are accepted
  * both JSON-quoted and bare; anything else in the block is ignored. Only the
  * FIRST block counts — a `---` further down the document is body content (a
@@ -146,6 +145,9 @@ export function parseConvertedFrontmatter(head: string): {
   const lines = text.split(/\r?\n/);
   if ((lines[0] ?? "").trim() !== "---") return {};
   const out: { source_file?: string; conversion?: string; source_url?: string } = {};
+  let canonicalUrl: string | undefined;
+  let legacySource: string | undefined;
+  let legacyConversion: string | undefined;
   for (let i = 1; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
     if (line.trim() === "---") break;
@@ -156,12 +158,19 @@ export function parseConvertedFrontmatter(head: string): {
     if (!value) continue;
     if (key === FRONTMATTER_SOURCE_KEY) out.source_file = value;
     else if (key === FRONTMATTER_CONVERSION_KEY) out.conversion = value;
-    // First spelling wins, so the graphify_-prefixed key outranks the bare one.
-    else if (FRONTMATTER_URL_KEYS.includes(key) && !out.source_url && isUrl(value)) {
+    else if (key === "graphify_source_file") legacySource = value;
+    else if (key === "graphify_conversion") legacyConversion = value;
+    else if (key === "engram_source_url" && isUrl(value)) canonicalUrl ??= value;
+    else if (LEGACY_FRONTMATTER_URL_KEYS.includes(key) && !out.source_url && isUrl(value)) {
       out.source_url = value;
     }
   }
-  return out;
+  return {
+    ...(legacySource !== undefined ? { source_file: legacySource } : {}),
+    ...(legacyConversion !== undefined ? { conversion: legacyConversion } : {}),
+    ...out,
+    ...(canonicalUrl !== undefined ? { source_url: canonicalUrl } : {}),
+  };
 }
 
 /** True for an absolute `scheme://…` locator — the only shape a web link takes. */
@@ -215,7 +224,7 @@ function sidecarPath(documentPath: string, suffix: string): string {
  * every carrier is tried rather than trusting the canonical one.
  *
  * The conversion LABEL is filled from whichever carrier knows it, falling back
- * to the frontmatter's `graphify_conversion` when the winning carrier does not
+ * to the frontmatter's `engram_conversion` when the winning carrier does not
  * name a provider (the `.ocr.json` sidecar does not). `via` always reports who
  * answered for the PATH — the identity-bearing field — not for the label.
  *
@@ -429,7 +438,7 @@ export interface ProvenanceLink {
 export interface ProvenanceEntry {
   /** Project-relative path of the preferred artifact when it lives under a root, else absolute. */
   original: string;
-  /** Conversion provider label (`graphify_conversion`), when known. */
+  /** Conversion provider label (`engram_conversion`), when known. */
   conversion?: string;
   /** Which carrier answered for the preferred artifact. */
   via: string;

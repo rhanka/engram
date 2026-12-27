@@ -149,7 +149,7 @@ describe("PDF preflight and OCR preparation", () => {
     expect(result.detection.files.paper).toEqual([]);
     expect(result.detection.files.document).toHaveLength(1);
     expect(convertPdfMock).not.toHaveBeenCalled();
-    expect(readFileSync(result.detection.files.document[0]!, "utf-8")).toContain("graphify_conversion: unpdf");
+    expect(readFileSync(result.detection.files.document[0]!, "utf-8")).toContain("engram_conversion: unpdf");
   });
 
   it("uses mistral-ocr for scanned PDFs when preflight detects low text", async () => {
@@ -178,7 +178,7 @@ describe("PDF preflight and OCR preparation", () => {
     expect(result.detection.files.image[0]).toMatch(/page-1\.png$/);
     expect(existsSync(result.detection.files.document[0]!)).toBe(true);
     expect(existsSync(result.detection.files.image[0]!)).toBe(true);
-    expect(readFileSync(result.detection.files.document[0]!, "utf-8")).toContain("graphify_conversion: mistral-ocr");
+    expect(readFileSync(result.detection.files.document[0]!, "utf-8")).toContain("engram_conversion: mistral-ocr");
   });
 
   it("does not call Mistral OCR in dry-run mode", async () => {

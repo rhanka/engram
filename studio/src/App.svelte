@@ -874,7 +874,7 @@
 <div class="app" data-st-theme="entropic">
   <AppChrome
     class="app-header"
-    productName="Graphify"
+    productName="Engram"
   >
     {#snippet identity()}
       <ButtonGroup attached size="sm" label="Studio view" class="app-view-switcher">
