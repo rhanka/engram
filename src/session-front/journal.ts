@@ -17,7 +17,7 @@ import {
 import type { SessionFrontStoreV1 } from "../../engram-memory/dist/session-front-engine.js";
 
 // Internal frame adapter entry point for pre-authorized journal operations.
-export { commitSessionFrontFrameV1 as commitSessionJournalFrameV1 } from "../../engram-memory/dist/session-front-engine.js";
+export { commitSessionFrontFrameForWireV1 as commitSessionJournalFrameV1 } from "../../engram-memory/dist/session-front-engine.js";
 export { createSqliteSessionFrontJournalV1 } from "../../engram-memory/dist/sqlite.js";
 
 const FACTS_SLOT_KEY = "__engram_sj2c_facts_v1__";

@@ -143,6 +143,127 @@ it("returns a wire conflict when an operation ID is retried with a different pay
   await expectCursor(store, "2");
 });
 
+it("refuses a fresh operation with a stale parent", async () => {
+  const { store } = journal();
+  expect(receipt(await advance(request(), store)).status).toBe("committed");
+  const stale = request({ operationId: "stale", expectedParent: null });
+  expectConflict(await advance(stale, store), stale);
+  await expectCursor(store, "2");
+});
+
+it("authorizes an observed event and a cross-scope range again on exact retry", async () => {
+  const { store } = journal();
+  const delta = frame.messages.genesis.envelope.body.delta;
+  const range = delta.artifacts[0];
+  const foreign = "foreign-scope";
+  const input = request({
+    visibleThrough: "5", observedEventIds: ["observed"],
+    delta: { ...delta, bindings: [{ ...delta.bindings[0], scope: foreign, range }] },
+  });
+  const readEvent = vi.fn<FrameEventPort["readEvent"]>(async () => ({
+    eventRecordId: "observed", recordDigest: range.blobDigest, cursor: 4n, journal: binding.journal,
+  }));
+  const readArtifact = vi.fn(port.readArtifact);
+  const events = { ...port, async readVisibleThrough() { return 5n; }, readEvent, readArtifact };
+  const first = receipt(await advance(input, store, events));
+  expect(first.status).toBe("committed");
+  expect(readEvent).toHaveBeenCalledWith(binding, "observed", 5n);
+  expect(readArtifact).toHaveBeenCalledWith(binding, foreign, range, 5n);
+  expect(receipt(await advance(input, store, events)).receiptBytes).toEqual(first.receiptBytes);
+
+  const transact = vi.fn(() => { throw new Error("unexpected journal transaction"); });
+  readEvent.mockResolvedValueOnce(null);
+  await expect(advance(input, { transact }, events)).rejects.toThrow(/event.*unavailable/i);
+  readArtifact.mockImplementation(async (host, scope, artifact, fence) =>
+    scope === foreign ? null : port.readArtifact(host, scope, artifact, fence));
+  await expect(advance(input, { transact }, events)).rejects.toThrow(/artifact.*unavailable/i);
+  expect(transact).not.toHaveBeenCalled();
+  await expectCursor(store, "2");
+});
+
+it.each(Object.keys(binding.journal) as Array<keyof FrameEventBinding["journal"]>)(
+  "isolates exact retry and the head by %s", async (field) => {
+    const { store } = journal();
+    const input = request();
+    const first = receipt(await advance(input, store));
+    const other = { ...binding, journal: { ...binding.journal, [field]: "other" } };
+    const second = receipt(await advanceFrame(validate, input, other, port, store));
+    expect(second.status).toBe("committed");
+    expect(second.body.committedRoot).not.toBe(first.body.committedRoot);
+    expect(receipt(await advance(input, store)).receiptBytes).toEqual(first.receiptBytes);
+  },
+);
+
+it.each([
+  undefined, {}, { ...binding.journal, mandateId: "" }, { ...binding.journal, mandateId: "  " },
+  { ...binding.journal, mandateId: "mandate\n" }, { ...binding.journal, mandateId: "e\u0301" },
+  { ...binding.journal, mandateId: "a".repeat(513) }, { ...binding.journal, tenantId: 1 },
+  { ...binding.journal, workspaceId: "" }, { ...binding.journal, derivedWorktreeId: "" },
+  { ...binding.journal, sessionPseudoId: "" },
+])("refuses malformed journal identity before port access (%j)", async (identity) => {
+  const readVisibleThrough = vi.fn(port.readVisibleThrough);
+  const transact = vi.fn(() => { throw new Error("unexpected journal transaction"); });
+  const host = { ...binding, journal: identity } as FrameEventBinding;
+  await expect(advanceFrame(validate, request(), host, { ...port, readVisibleThrough }, { transact }))
+    .rejects.toThrow(/invalid.*frame.*binding/i);
+  expect(readVisibleThrough).not.toHaveBeenCalled();
+  expect(transact).not.toHaveBeenCalled();
+});
+
+it("passes an immutable snapshot of the binding to the event port", async () => {
+  const { store } = journal();
+  const first = receipt(await advance(request(), store));
+  const events = {
+    ...port,
+    async readVisibleThrough(host: FrameEventBinding) {
+      expect(Reflect.set(host, "task", "redirected")).toBe(false);
+      expect(Reflect.set(host.journal, "sessionPseudoId", "redirected")).toBe(false);
+      return 0n;
+    },
+  };
+  expect(receipt(await advance(request(), store, events)).receiptBytes).toEqual(first.receiptBytes);
+  await expectCursor(store, "2");
+});
+
+it("returns identical bytes to concurrent identical requests", async () => {
+  const { store, open } = journal();
+  const input = request();
+  const [left, right] = (await Promise.all([advance(input, store), advance(input, open())])).map(receipt);
+  expect(left!.status).toBe("committed");
+  expect(right!.status).toBe("committed");
+  expect(right!.receiptBytes).toEqual(left!.receiptBytes);
+  await expectCursor(store, "2");
+});
+
+it("rejects replay bytes that do not match the request", async () => {
+  const { store } = journal();
+  const input = request();
+  const first = receipt(await advance(input, store));
+  const body = { ...first.body, task: "wrong-task" };
+  const substituted = { domain: input.domain, body, bodyDigest: digest(input.domain, body) };
+  const corrupt: Store = {
+    transact: (scope, apply) => store.transact(scope, (tx) => apply({
+      ...tx,
+      frames: {
+        ...tx.frames!,
+        async readReplay(address, id) {
+          const replay = (await tx.frames!.readReplay(address, id))!;
+          return { ...replay, receiptBytes: [...Buffer.from(canonicalBytes(substituted))] };
+        },
+      },
+    })),
+  };
+  await expect(advance(input, corrupt)).resolves.toMatchObject({ ok: false, error: { code: "STORE_UNAVAILABLE" } });
+});
+
+it("preserves a storage digest conflict outside the operation replay check", async () => {
+  const failure = { ok: false, error: {
+    code: "DIGEST_CONFLICT", operation: "capture", message: "Storage commit failed", retryable: false,
+  } } as const;
+  const store: Store = { async transact() { return failure; } };
+  await expect(advance(request(), store)).resolves.toEqual(failure);
+});
+
 it("commits only one of two writers with the same expected parent", async () => {
   const { store, open } = journal();
   const first = receipt(await advance(request(), store));

@@ -300,6 +300,21 @@ export async function commitSessionFrontFrameV1(
   operation: SessionFrontFrameOperationV1,
   prepare: (cursor: Cursor) => { readonly root: Digest; readonly receiptBytes: Uint8Array },
 ): Promise<Result<SessionFrontFrameCommitResultV1>> {
+  return commitSessionFrontFrame(store, scope, operation, prepare);
+}
+
+/** Internal wire adapter: map only an operation replay with a changed digest to a frame conflict. */
+export function commitSessionFrontFrameForWireV1(...args: Parameters<typeof commitSessionFrontFrameV1>) {
+  return commitSessionFrontFrame(...args, true);
+}
+
+async function commitSessionFrontFrame(
+  store: SessionFrontStoreV1,
+  scope: SessionFrontFrameScopeV1,
+  operation: SessionFrontFrameOperationV1,
+  prepare: (cursor: Cursor) => { readonly root: Digest; readonly receiptBytes: Uint8Array },
+  replayMismatchIsConflict = false,
+): Promise<Result<SessionFrontFrameCommitResultV1>> {
   let frame: SessionFrontFrameScopeV1;
   let operationId: string;
   let expectedParent: Digest | null;
@@ -333,6 +348,7 @@ export async function commitSessionFrontFrameV1(
     const replay = await frames.readReplay(frame, operationId);
     if (replay !== undefined) {
       if (replay.inputDigest !== inputDigest) {
+        if (replayMismatchIsConflict) return conflict;
         return refuse("DIGEST_CONFLICT", "The operation ID already identifies a different frame request.");
       }
       const bytes = replay.receiptBytes;
