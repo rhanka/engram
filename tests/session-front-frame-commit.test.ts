@@ -8,10 +8,9 @@ import type {
   SessionFrontFrameCommitV1,
   SessionFrontStoreV1,
 } from "../engram-memory/session-front-engine.js";
-import * as sessionJournal from "../src/session-front/journal.js";
 import { loadSqliteEngine } from "./helpers/multi-links-sqlite.js";
 
-const { commitSessionJournalFrameV1 } = sessionJournal;
+const { commitSessionFrontFrameV1, createSqliteSessionFrontJournalV1 } = memory;
 
 const digest = (hex: string) => `sha256:${hex.repeat(64)}` as const;
 const frame = {
@@ -66,14 +65,14 @@ function journal(supportsFrames = true, commits: SessionFrontFrameCommitV1[] = [
 describe("session-front frame commitment", () => {
   it("looks up replay before comparing the parent and refuses a changed retry", async () => {
     const { store, reads, commits } = journal();
-    const result = await commitSessionJournalFrameV1(store, frame, genesis, (cursor) => {
+    const result = await commitSessionFrontFrameV1(store, frame, genesis, (cursor) => {
       expect(cursor).toBe("1");
       return { root: digest("a"), receiptBytes: genesisBytes };
     });
     expect(result).toEqual({ ok: true, value: { status: "committed", receiptBytes: genesisBytes } });
     expect(reads).toEqual(["replay", "head"]);
     reads.length = 0;
-    const changed = await commitSessionJournalFrameV1(
+    const changed = await commitSessionFrontFrameV1(
       store, frame, { ...genesis, inputDigest: digest("3") }, () => {
         throw new Error("changed retry must not prepare a receipt");
       },
@@ -85,12 +84,12 @@ describe("session-front frame commitment", () => {
 
   it("commits one successor when two writers share the expected parent", async () => {
     const { store, commits } = journal();
-    await commitSessionJournalFrameV1(store, frame, genesis, () =>
+    await commitSessionFrontFrameV1(store, frame, genesis, () =>
       ({ root: digest("a"), receiptBytes: genesisBytes }));
     const other = { ...next, operationId: "other", inputDigest: digest("4") };
     const race = await Promise.all([
-      commitSessionJournalFrameV1(store, frame, next, successor),
-      commitSessionJournalFrameV1(store, frame, other, successor),
+      commitSessionFrontFrameV1(store, frame, next, successor),
+      commitSessionFrontFrameV1(store, frame, other, successor),
     ]);
     expect(race).toEqual([
       { ok: true, value: { status: "committed", receiptBytes: Uint8Array.of(0x42) } },
@@ -105,13 +104,13 @@ describe("session-front frame commitment", () => {
 
   it("returns the original bytes after a head advance using the persisted journal alone", async () => {
     const { store, commits } = journal();
-    const first = await commitSessionJournalFrameV1(store, frame, genesis, () =>
+    const first = await commitSessionFrontFrameV1(store, frame, genesis, () =>
       ({ root: digest("a"), receiptBytes: genesisBytes }));
     if (!first.ok || first.value.status !== "committed") throw new Error("expected genesis");
     first.value.receiptBytes.fill(0);
-    await commitSessionJournalFrameV1(store, frame, next, successor);
+    await commitSessionFrontFrameV1(store, frame, next, successor);
     const reopened = journal(true, structuredClone(commits));
-    const retry = await commitSessionJournalFrameV1(reopened.store, frame, genesis, () => {
+    const retry = await commitSessionFrontFrameV1(reopened.store, frame, genesis, () => {
       throw new Error("exact retry must not prepare a receipt");
     });
     expect(retry).toEqual({ ok: true, value: { status: "committed", receiptBytes: genesisBytes } });
@@ -121,7 +120,7 @@ describe("session-front frame commitment", () => {
 
   it("refuses a journal transaction without the frame capability", async () => {
     const { store, commits } = journal(false);
-    const result = await commitSessionJournalFrameV1(store, frame, genesis, successor);
+    const result = await commitSessionFrontFrameV1(store, frame, genesis, successor);
     expect(result).toMatchObject({ ok: false, error: { code: "CAPABILITY_UNAVAILABLE" } });
     expect(commits).toHaveLength(0);
   });
@@ -141,7 +140,7 @@ function diskJournal() {
   const directory = mkdtempSync(join(tempRoot, "j1-journal-"));
   directories.push(directory);
   const path = join(directory, "journal.sqlite");
-  return { path, store: sessionJournal.createSqliteSessionFrontJournalV1(path) };
+  return { path, store: createSqliteSessionFrontJournalV1(path) };
 }
 
 const firstFrame = () => ({ root: digest("a"), receiptBytes: genesisBytes });
@@ -188,8 +187,7 @@ function writer(path: string, operationId: string, root: string, byte: number, c
 describe("SQLite session-front journal", () => {
   it("serializes distinct successors from independent processes and reopens their exact receipts", async () => {
     const { path, store } = diskJournal();
-    expect(memory.commitSessionFrontFrameV1).toBe(commitSessionJournalFrameV1);
-    expect(await commitSessionJournalFrameV1(store, frame, genesis, firstFrame)).toMatchObject({ ok: true });
+    expect(await commitSessionFrontFrameV1(store, frame, genesis, firstFrame)).toMatchObject({ ok: true });
     const writers = [writer(path, "left", digest("b"), 0x42), writer(path, "right", digest("c"), 0x43)];
     await Promise.all(writers.map(({ ready }) => ready));
     for (const { child } of writers) child.send("go");
@@ -199,17 +197,17 @@ describe("SQLite session-front journal", () => {
     expect(replies).toContainEqual({ ok: true, value: { status: "conflict" } });
     const winner = replies.findIndex((reply) => (reply as { value: { status: string } }).value.status === "committed");
     expect(winner).toBeGreaterThanOrEqual(0);
-    const reopened = sessionJournal.createSqliteSessionFrontJournalV1(path);
+    const reopened = createSqliteSessionFrontJournalV1(path);
     const winningOperation = { ...next, operationId: winner === 0 ? "left" : "right" };
     const winningBytes = Uint8Array.of(winner === 0 ? 0x42 : 0x43);
     expect(replies[winner]).toEqual({ ok: true, value: { status: "committed", receiptBytes: winningBytes } });
-    expect(await commitSessionJournalFrameV1(reopened, frame, winningOperation, unexpectedPrepare)).toEqual(replies[winner]);
-    expect(await commitSessionJournalFrameV1(reopened, frame, genesis, unexpectedPrepare)).toEqual({
+    expect(await commitSessionFrontFrameV1(reopened, frame, winningOperation, unexpectedPrepare)).toEqual(replies[winner]);
+    expect(await commitSessionFrontFrameV1(reopened, frame, genesis, unexpectedPrepare)).toEqual({
       ok: true, value: { status: "committed", receiptBytes: genesisBytes },
     });
-    expect(await commitSessionJournalFrameV1(reopened, frame, { ...winningOperation, expectedParent: null }, unexpectedPrepare))
+    expect(await commitSessionFrontFrameV1(reopened, frame, { ...winningOperation, expectedParent: null }, unexpectedPrepare))
       .toMatchObject({ ok: false, error: { code: "DIGEST_CONFLICT" } });
-    expect(await commitSessionJournalFrameV1(reopened, frame, {
+    expect(await commitSessionFrontFrameV1(reopened, frame, {
       operationId: "after", inputDigest: digest("4"), expectedParent: digest(winner === 0 ? "b" : "c"),
     }, (cursor) => {
       expect(cursor).toBe("3");
@@ -219,14 +217,14 @@ describe("SQLite session-front journal", () => {
 
   it.each(["before", "after"] as const)("recovers after a writer is killed %s publication", async (when) => {
     const { path, store } = diskJournal();
-    await commitSessionJournalFrameV1(store, frame, genesis, firstFrame);
+    await commitSessionFrontFrameV1(store, frame, genesis, firstFrame);
     const { child, ready, exited, replies } = writer(path, next.operationId, digest("b"), 0xaa, when);
     await ready;
     child.send("go");
     expect(await exited).toEqual([null, "SIGKILL"]);
     expect(replies).toEqual([]);
-    const reopened = sessionJournal.createSqliteSessionFrontJournalV1(path);
-    const result = await commitSessionJournalFrameV1(reopened, frame, next, when === "before" ? successor : unexpectedPrepare);
+    const reopened = createSqliteSessionFrontJournalV1(path);
+    const result = await commitSessionFrontFrameV1(reopened, frame, next, when === "before" ? successor : unexpectedPrepare);
     expect(result).toEqual({
       ok: true, value: { status: "committed", receiptBytes: Uint8Array.of(when === "before" ? 0x42 : 0xaa) },
     });
@@ -250,12 +248,12 @@ describe("SQLite session-front journal", () => {
       scope: event.scope, idempotencyKey: genesis.operationId, worktreeId: event.worktreeId, sessionRef: event.sessionRef,
       purposeRef: event.purposeRef, retention: event.retention, sourceEventRecordIds: [eventId], extractor: {}, candidates: [],
     };
-    const reopened = sessionJournal.createSqliteSessionFrontJournalV1(path);
+    const reopened = createSqliteSessionFrontJournalV1(path);
     const engine = memory.createSessionFrontEngineV1(reopened);
     const screen = () => ({ ok: true, value: "allow" } as const);
     expect(await engine.recordExtraction(extraction, screen))
       .toMatchObject({ ok: true, value: { status: "committed", batchCursor: "2", sourceDispositions: { [eventId]: "empty_verified" } } });
-    expect(await commitSessionJournalFrameV1(reopened, frame, genesis, (cursor) => {
+    expect(await commitSessionFrontFrameV1(reopened, frame, genesis, (cursor) => {
       expect(cursor).toBe("3");
       return firstFrame();
     })).toMatchObject({ ok: true, value: { status: "committed" } });
@@ -269,7 +267,7 @@ describe("SQLite session-front journal", () => {
 
   it("refuses corrupt persisted receipt octets on replay", async () => {
     const { path, store } = diskJournal();
-    expect(await commitSessionJournalFrameV1(store, frame, genesis, firstFrame)).toMatchObject({ ok: true });
+    expect(await commitSessionFrontFrameV1(store, frame, genesis, firstFrame)).toMatchObject({ ok: true });
     const Sqlite = await loadSqliteEngine();
     const db = new Sqlite(path);
     try {
@@ -277,33 +275,33 @@ describe("SQLite session-front journal", () => {
     } finally {
       db.close();
     }
-    expect(await commitSessionJournalFrameV1(store, frame, genesis, unexpectedPrepare))
+    expect(await commitSessionFrontFrameV1(store, frame, genesis, unexpectedPrepare))
       .toMatchObject({ ok: false, error: { code: "STORE_UNAVAILABLE" } });
   });
 
   it("rolls back a failed write and isolates frame heads and replays by scope", async () => {
     const { path, store } = diskJournal();
-    await commitSessionJournalFrameV1(store, frame, genesis, firstFrame);
+    await commitSessionFrontFrameV1(store, frame, genesis, firstFrame);
     const Sqlite = await loadSqliteEngine();
     const db = new Sqlite(path);
     try {
       db.exec("CREATE TRIGGER fail_write AFTER INSERT ON session_front_journal_v1 BEGIN SELECT RAISE(ABORT, 'write failure'); END");
-      expect(await commitSessionJournalFrameV1(store, frame, next, successor))
+      expect(await commitSessionFrontFrameV1(store, frame, next, successor))
         .toMatchObject({ ok: false, error: { code: "STORE_UNAVAILABLE", retryable: true } });
       db.exec("DROP TRIGGER fail_write");
     } finally {
       db.close();
     }
-    expect(await commitSessionJournalFrameV1(store, frame, next, (cursor) => {
+    expect(await commitSessionFrontFrameV1(store, frame, next, (cursor) => {
       expect(cursor).toBe("2");
       return successor();
     })).toMatchObject({ ok: true, value: { status: "committed" } });
     for (const key of ["tenantId", "workspaceId", "worktreeId", "sessionRef", "taskId", "branchId", "mandateDigest"] as const) {
       const scope = { ...frame, [key]: key === "mandateDigest" ? null : "other" };
-      expect(await commitSessionJournalFrameV1(store, scope, next, unexpectedPrepare)).toEqual({
+      expect(await commitSessionFrontFrameV1(store, scope, next, unexpectedPrepare)).toEqual({
         ok: true, value: { status: "conflict" },
       });
-      expect(await commitSessionJournalFrameV1(store, scope, genesis, successor)).toEqual({
+      expect(await commitSessionFrontFrameV1(store, scope, genesis, successor)).toEqual({
         ok: true, value: { status: "committed", receiptBytes: Uint8Array.of(0x42) },
       });
     }
@@ -315,32 +313,32 @@ describe("SQLite session-front journal", () => {
       { ...genesis, operationId: "" }, { ...genesis, operationId: "x".repeat(513) },
       { ...genesis, inputDigest: "bad" }, { ...genesis, expectedParent: "bad" },
     ]) {
-      expect(await commitSessionJournalFrameV1(store, frame, operation as typeof genesis, unexpectedPrepare))
+      expect(await commitSessionFrontFrameV1(store, frame, operation as typeof genesis, unexpectedPrepare))
         .toMatchObject({ ok: false, error: { retryable: false } });
     }
-    expect(await commitSessionJournalFrameV1(store, { ...frame, taskId: "\u0000" }, genesis, unexpectedPrepare))
+    expect(await commitSessionFrontFrameV1(store, { ...frame, taskId: "\u0000" }, genesis, unexpectedPrepare))
       .toMatchObject({ ok: false, error: { code: "INVALID_SCHEMA" } });
     const badCursor: SessionFrontStoreV1 = {
       transact: (scope, apply) => store.transact(scope, (tx) => apply({ ...tx, cursor: "01" })),
     };
-    expect(await commitSessionJournalFrameV1(badCursor, frame, genesis, unexpectedPrepare))
+    expect(await commitSessionFrontFrameV1(badCursor, frame, genesis, unexpectedPrepare))
       .toMatchObject({ ok: false, error: { code: "STORE_UNAVAILABLE" } });
-    expect(await commitSessionJournalFrameV1(store, frame, genesis, unexpectedPrepare))
+    expect(await commitSessionFrontFrameV1(store, frame, genesis, unexpectedPrepare))
       .toMatchObject({ ok: false, error: { code: "INVALID_SCHEMA", retryable: false } });
     const disguisedWords = Object.setPrototypeOf(new Uint16Array([256]), Uint8Array.prototype);
     for (const receiptBytes of [[256], new Uint16Array([1]), disguisedWords, new Uint8Array(1_048_577)]) {
-      expect(await commitSessionJournalFrameV1(store, frame, genesis, () => ({
+      expect(await commitSessionFrontFrameV1(store, frame, genesis, () => ({
         ...firstFrame(), receiptBytes: receiptBytes as Uint8Array,
       }))).toMatchObject({ ok: false, error: { code: "INVALID_SCHEMA" } });
     }
-    expect(await commitSessionJournalFrameV1(store, frame, genesis, () => ({
+    expect(await commitSessionFrontFrameV1(store, frame, genesis, () => ({
       ...firstFrame(), root: "bad" as ReturnType<typeof digest>,
     }))).toMatchObject({ ok: false, error: { code: "INVALID_DIGEST" } });
-    expect(await commitSessionJournalFrameV1(store, frame, genesis, (cursor) => {
+    expect(await commitSessionFrontFrameV1(store, frame, genesis, (cursor) => {
       expect(cursor).toBe("1");
       return firstFrame();
     })).toMatchObject({ ok: true });
-    expect(await commitSessionJournalFrameV1(store, frame, next, firstFrame))
+    expect(await commitSessionFrontFrameV1(store, frame, next, firstFrame))
       .toMatchObject({ ok: false, error: { code: "INVALID_DIGEST" } });
   });
 });

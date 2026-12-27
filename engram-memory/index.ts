@@ -37,6 +37,7 @@ export {
   type MemoryJournalTailV1,
 } from "./memory-store.js";
 export {
+  createSqliteSessionFrontJournalV1,
   openFencedSqliteCanonicalMemoryStoreV1,
   type FencedSqliteCanonicalMemoryStoreV1,
   type FencedSqliteMemoryStoreOptionsV1,
@@ -146,7 +147,6 @@ export {
   type SessionFrontStoreV1,
   type SessionFrontTransactionV1,
 } from "./session-front-engine.js";
-export { createSqliteSessionFrontJournalV1 } from "./session-front-journal.js";
 export {
   ACTOR_PSEUDONYM_DOMAIN,
   PSEUDONYM_KEY_BYTES,
