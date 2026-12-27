@@ -69,6 +69,20 @@ describe("parseTopKFlag", () => {
 });
 
 describe("resolveCitationPolicyForRoot", () => {
+  it("reads detect.json from current state after reporting and converting an old copy", () => {
+    const root = projectWithDetect(null);
+    const current = join(root, ".engram");
+    const legacy = join(root, ".engram");
+    writeFileSync(join(current, "config.yml"), "{}");
+    mkdirSync(legacy);
+    writeFileSync(join(legacy, "detect.json"), JSON.stringify(buckets({ code: 30 }, 9_000)));
+    expect(() => resolveCitationPolicyForRoot(root, {})).toThrow(/detect\.json.*engram migrate-state/);
+
+    renameSync(current, join(root, "saved-engram"));
+    migrateLegacyState({ root, apply: true });
+    expect(resolveCitationPolicyForRoot(root, {})).toMatchObject({ describeCap: 3, inlineTopK: 3 });
+  });
+
   it("uses the corpus-type default after converting the detect file (code → cap 3, K 3)", () => {
     const root = projectWithDetect(buckets({ code: 30 }, 9_000));
     renameSync(join(root, ".engram", ".engram_detect.json"), join(root, ".engram", ".engram_detect.json"));
