@@ -395,12 +395,12 @@ describe("Postgres queryWindow SQL", () => {
 
 /**
  * Live Postgres guard (finalization sub-scope 4): runs against
- * GRAPHIFY_TEST_POSTGRES_URL when provided, otherwise against the ephemeral
+ * ENGRAM_TEST_POSTGRES_URL when provided, otherwise against the ephemeral
  * Postgres 16 base started by this same lane. It therefore executes in the
  * `memory-postgres` CI job (required lane over the job's ephemeral base) and
  * skips on machines without Docker instead of passing silently.
  */
-const EXPLICIT_TIME_URL = process.env.GRAPHIFY_TEST_POSTGRES_URL;
+const EXPLICIT_TIME_URL = process.env.ENGRAM_TEST_POSTGRES_URL;
 const timeLane = EXPLICIT_TIME_URL !== undefined && EXPLICIT_TIME_URL.length > 0
   ? { lane: "run" } as const
   : postgresLaneDecision(["16"]);

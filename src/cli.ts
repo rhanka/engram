@@ -52,7 +52,7 @@ import { registerLegacyStateCommand } from "./legacy-state-cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
 import { safeGitRevParse } from "./git.js";
-import { engramEnv } from "./env.js";
+import { engramEnv, requireMigratedEnvironment } from "./env.js";
 import { schemaIdAccepted } from "./schema-ids.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
@@ -2494,6 +2494,7 @@ export async function main(): Promise<void> {
   loadProjectDotEnv();
   if (process.argv[2] !== "migrate-state") {
     try {
+      requireMigratedEnvironment();
       requireMigratedState(process.cwd(), homedir());
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
@@ -2553,7 +2554,7 @@ export async function main(): Promise<void> {
     .version(VERSION)
     .addHelpText(
       "after",
-      "\nCompat: the `graphify` bin, GRAPHIFY_* env vars, .graphify/ state dir, graphify.yaml, graphify_*_v1 schema ids, and graphify_* tables remain accepted as deprecated aliases.",
+      "\nCompat: the `graphify` bin, graphify_*_v1 schema ids, and graphify_* tables remain accepted as deprecated aliases.",
     );
 
   program

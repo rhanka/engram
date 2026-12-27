@@ -56,8 +56,8 @@ describe("PDF preflight and OCR preparation", () => {
     unpdfGetDocMock.mockReset();
     convertPdfMock.mockReset();
     spawnSyncMock.mockReset();
-    delete process.env.GRAPHIFY_PDF_OCR;
-    delete process.env.GRAPHIFY_PDF_OCR_MODEL;
+    delete process.env.ENGRAM_PDF_OCR;
+    delete process.env.ENGRAM_PDF_OCR_MODEL;
     delete process.env.MISTRAL_API_KEY;
     while (tempDirs.length > 0) {
       rmSync(tempDirs.pop()!, { recursive: true, force: true });

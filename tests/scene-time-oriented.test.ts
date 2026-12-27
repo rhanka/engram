@@ -80,31 +80,31 @@ describe("scene layout selection — Variant E time-oriented", () => {
 });
 
 describe("resolveSceneLayoutId — time-oriented opt-in (default stays force)", () => {
-  const prior = process.env.GRAPHIFY_LAYOUT;
+  const prior = process.env.ENGRAM_LAYOUT;
   afterEach(() => {
-    if (prior === undefined) delete process.env.GRAPHIFY_LAYOUT;
-    else process.env.GRAPHIFY_LAYOUT = prior;
+    if (prior === undefined) delete process.env.ENGRAM_LAYOUT;
+    else process.env.ENGRAM_LAYOUT = prior;
   });
 
   it("defaults to 'force' when unset", () => {
-    delete process.env.GRAPHIFY_LAYOUT;
+    delete process.env.ENGRAM_LAYOUT;
     expect(resolveSceneLayoutId()).toBe("force");
   });
 
-  it("reads GRAPHIFY_LAYOUT=time-oriented (case-insensitive)", () => {
-    process.env.GRAPHIFY_LAYOUT = "Time-Oriented";
+  it("reads ENGRAM_LAYOUT=time-oriented (case-insensitive)", () => {
+    process.env.ENGRAM_LAYOUT = "Time-Oriented";
     expect(resolveSceneLayoutId()).toBe("time-oriented");
   });
 
   it("still reads typed-layer + falls back to force for anything else", () => {
-    process.env.GRAPHIFY_LAYOUT = "typed-layer";
+    process.env.ENGRAM_LAYOUT = "typed-layer";
     expect(resolveSceneLayoutId()).toBe("typed-layer");
-    process.env.GRAPHIFY_LAYOUT = "bogus";
+    process.env.ENGRAM_LAYOUT = "bogus";
     expect(resolveSceneLayoutId()).toBe("force");
   });
 
   it("an explicit arg overrides the env", () => {
-    process.env.GRAPHIFY_LAYOUT = "time-oriented";
+    process.env.ENGRAM_LAYOUT = "time-oriented";
     expect(resolveSceneLayoutId("force")).toBe("force");
   });
 });

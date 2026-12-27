@@ -7,7 +7,7 @@
  * (memory-operational-roundtrip:61). The remaining STORAGE gap is:
  *   (1) the `trust` tier survives BOTH write paths — `appendNode` (memory admission) AND
  *       `pushGraph` (agent-stats earned projection), not just the admission path;
- *   (2) an OFFLINE proof (driver-injected) that runs when GRAPHIFY_TEST_POSTGRES_URL is absent,
+ *   (2) an OFFLINE proof (driver-injected) that runs when ENGRAM_TEST_POSTGRES_URL is absent,
  *       the local authority per the branch contract.
  *
  * DIRECT-FIRST (g-arch): assert trust is carried by the WRITE, immune to any future
@@ -141,7 +141,7 @@ describe("storage trust-tier WRITE-PATH preservation (offline, driver-injected)"
 // --- End-to-end behavioural proof (real SQL): the pair is NOT emitted. --------
 // Runs only with a live Postgres. Asserts trust survives BOTH write paths through
 // a real round-trip, THEN that reconciliation refuses the asserted×earned pair.
-describe.skipIf(!process.env.GRAPHIFY_TEST_POSTGRES_URL)(
+describe.skipIf(!process.env.ENGRAM_TEST_POSTGRES_URL)(
   "storage trust-tier round-trip: live end-to-end (asserted × earned coexist → pair refused)",
   () => {
     it("preserves both tiers and the inter-tier guard bites on round-tripped nodes", async () => {
@@ -149,7 +149,7 @@ describe.skipIf(!process.env.GRAPHIFY_TEST_POSTGRES_URL)(
       const { generateOntologyReconciliationCandidates } = await import(
         "../src/ontology-reconciliation.js"
       );
-      const connectionString = process.env.GRAPHIFY_TEST_POSTGRES_URL!;
+      const connectionString = process.env.ENGRAM_TEST_POSTGRES_URL!;
       const pgDriver = await import("pg");
       const store = await createPostgresGraphStore({ connectionString, citySlug: "trusttier_rt" }, { driverModule: pgDriver });
       try {

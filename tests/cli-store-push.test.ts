@@ -172,8 +172,8 @@ function writeSceneFixture(withPositions: boolean): string {
 function deps(state: FakePgState, lines: string[]): StoreCliDeps {
   return {
     env: {
-      GRAPHIFY_STORE: "postgres",
-      GRAPHIFY_POSTGRES_URL: "postgres://user:pass@localhost:5432/testdb",
+      ENGRAM_STORE: "postgres",
+      ENGRAM_POSTGRES_URL: "postgres://user:pass@localhost:5432/testdb",
     } as NodeJS.ProcessEnv,
     log: (line) => lines.push(line),
     resolveStore: async (id: string, cfg: GraphStoreConfig): Promise<GraphStore> => {
@@ -392,7 +392,7 @@ describe("engram store push (no store configured)", () => {
     // No --graph either: resolution must fail on the store, not the graph.
     await expect(
       runStorePush({}, { env: {} as NodeJS.ProcessEnv, log: () => {} }),
-    ).rejects.toThrow(/GRAPHIFY_STORE|storage\.mirrors|--store/);
+    ).rejects.toThrow(/ENGRAM_STORE|storage\.mirrors|--store/);
   });
 });
 
@@ -443,8 +443,8 @@ describe("engram store push (rebuild reporting)", () => {
       { graph, mode: "replace" },
       {
         env: {
-          GRAPHIFY_STORE: "postgres",
-          GRAPHIFY_POSTGRES_URL: "postgres://user:pass@localhost:5432/testdb",
+          ENGRAM_STORE: "postgres",
+          ENGRAM_POSTGRES_URL: "postgres://user:pass@localhost:5432/testdb",
         } as NodeJS.ProcessEnv,
         log: (line) => lines.push(line),
         resolveStore: async () => storeWithNoRebuild(),

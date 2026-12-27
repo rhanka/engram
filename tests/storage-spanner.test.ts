@@ -652,9 +652,9 @@ describe("Spanner adapter: capabilities", () => {
 describe.skipIf(!process.env.SPANNER_EMULATOR_HOST)(
   "Spanner adapter: live round-trip (emulator)",
   () => {
-    const project = process.env.GRAPHIFY_SPANNER_PROJECT ?? "test-project";
-    const instance = process.env.GRAPHIFY_SPANNER_INSTANCE ?? "test-instance";
-    const database = process.env.GRAPHIFY_SPANNER_DATABASE ?? "test-database";
+    const project = process.env.ENGRAM_SPANNER_PROJECT ?? "test-project";
+    const instance = process.env.ENGRAM_SPANNER_INSTANCE ?? "test-instance";
+    const database = process.env.ENGRAM_SPANNER_DATABASE ?? "test-database";
     const namespace = `graphify_test_${Date.now()}`;
 
     it("push → readSnapshotMeta → clear round-trip against the emulator", async () => {
