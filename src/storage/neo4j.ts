@@ -1,3 +1,4 @@
+import { legacyNeo4jMetaLabel } from "../legacy-state-names.js";
 import { assertionIdentityOf, edgeKey } from "../graph.js";
 import { assertSupportedGraphFormat } from "../graph.js";
 import { mirrorObservationWarnings } from "./mirror-diagnostics.js";
@@ -226,6 +227,14 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
   // Internal Cypher helpers
   // ---------------------------------------------------------------------------
 
+  async function assertCurrentMetaLabel(session: Neo4jSession): Promise<void> {
+    const result = await session.run(`MATCH (:${legacyNeo4jMetaLabel}) RETURN 1 LIMIT 1`) as { records: unknown[] };
+    if (!Array.isArray(result?.records)) throw new Error("Neo4j metadata label check returned no result.");
+    if (result.records.length) {
+      throw new Error(`Neo4j has legacy ${legacyNeo4jMetaLabel} metadata. Copy it to EngramMeta first. See docs/operations/storage-name-migration.md.`);
+    }
+  }
+
   async function runStatement(
     session: Neo4jSession,
     text: string,
@@ -330,8 +339,7 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
     await runStatement(
       session,
       `MERGE (current:EngramMeta {namespace: $namespace})
-       MERGE (legacy:GraphifyMeta {namespace: $namespace})
-       SET current += $metadata, legacy += $metadata`,
+       SET current += $metadata`,
       {
         namespace,
         metadata: {
@@ -353,11 +361,10 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
     session: Neo4jSession,
   ): Promise<GraphStoreSnapshotMeta | undefined> {
     const result = await session.run(
-      `MATCH (m {namespace: $namespace})
-       WHERE m:EngramMeta OR m:GraphifyMeta
+      `MATCH (m:EngramMeta {namespace: $namespace})
        RETURN m.topology_signature AS topology_signature, m.pushed_at AS pushed_at,
-              m.tool_version AS tool_version, m:EngramMeta AS current_label
-       ORDER BY current_label DESC LIMIT 1`,
+              m.tool_version AS tool_version
+       LIMIT 1`,
       { namespace },
     ) as { records?: Array<{ get(key: string): unknown }> };
 
@@ -394,6 +401,12 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
 
     async verifyConnection(): Promise<void> {
       await driver.verifyConnectivity();
+      const session = driver.session(config.database ? { database: config.database } : undefined);
+      try {
+        await assertCurrentMetaLabel(session);
+      } finally {
+        await session.close();
+      }
     },
 
     async pushGraph(
@@ -423,6 +436,7 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
       );
 
       try {
+        await assertCurrentMetaLabel(session);
         // Replace mode: wipe the namespace first.
         if (mode === "replace") {
           await runStatement(
@@ -451,17 +465,12 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
     },
 
     async readSnapshotMeta(): Promise<GraphStoreSnapshotMeta | undefined> {
-      // Check local cache first (unit tests use this path since the fake
-      // session.run returns empty records).
-      if (localMeta.has(namespace)) {
-        return localMeta.get(namespace);
-      }
-
       const session = driver.session(
         config.database ? { database: config.database } : undefined,
       );
       try {
-        return await readSnapshotMetaFromBackend(session);
+        await assertCurrentMetaLabel(session);
+        return localMeta.get(namespace) ?? await readSnapshotMetaFromBackend(session);
       } finally {
         await session.close();
       }
@@ -484,6 +493,7 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
         config.database ? { database: config.database } : undefined,
       );
       try {
+        await assertCurrentMetaLabel(session);
         await runStatement(
           session,
           `MATCH (n {namespace: $namespace}) DETACH DELETE n`,
@@ -500,6 +510,7 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
         config.database ? { database: config.database } : undefined,
       );
       try {
+        await assertCurrentMetaLabel(session);
         return await session.run(statement, params ?? {});
       } finally {
         await session.close();
