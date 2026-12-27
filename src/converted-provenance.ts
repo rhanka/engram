@@ -63,15 +63,14 @@ const FRONTMATTER_CONVERSION_KEY = "engram_conversion";
 /**
  * Frontmatter keys carrying the WEB address a document was acquired from.
  *
- * Two spellings because two writers exist and neither is going to change:
  * `src/ingest.ts` stamps a bare `source_url` on the markdown it renders from a
  * webpage/tweet/arXiv fetch, and `src/google-workspace.ts` stamps the same key
- * beside a Drive export. A `engram_`-prefixed spelling is accepted for
+ * beside a Drive export. The `engram_source_url` spelling is accepted for
  * symmetry with the conversion keys. Unlike a path, a URL is unambiguous, so
  * reading the bare key here cannot collide with an unrelated document's
  * metadata the way a bare `source_file` would.
  */
-const FRONTMATTER_URL_KEYS = ["engram_source_url", "source_url"];
+const LEGACY_FRONTMATTER_URL_KEYS = ["engram_source_url", "source_url"];
 
 /**
  * How many leading bytes of a converted markdown are scanned for frontmatter.
@@ -126,7 +125,7 @@ function readHead(path: string): string | null {
 }
 
 /**
- * Extract the two `engram_*` keys from a converted markdown's LEADING YAML
+ * Read conversion metadata from a converted markdown's LEADING YAML
  * frontmatter block (`---` … `---`).
  *
  * Hand-parsed on purpose: the converter writes exactly two flat scalar keys
@@ -146,6 +145,9 @@ export function parseConvertedFrontmatter(head: string): {
   const lines = text.split(/\r?\n/);
   if ((lines[0] ?? "").trim() !== "---") return {};
   const out: { source_file?: string; conversion?: string; source_url?: string } = {};
+  let canonicalUrl: string | undefined;
+  let legacySource: string | undefined;
+  let legacyConversion: string | undefined;
   for (let i = 1; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
     if (line.trim() === "---") break;
@@ -156,12 +158,19 @@ export function parseConvertedFrontmatter(head: string): {
     if (!value) continue;
     if (key === FRONTMATTER_SOURCE_KEY) out.source_file = value;
     else if (key === FRONTMATTER_CONVERSION_KEY) out.conversion = value;
-    // First spelling wins, so the engram_-prefixed key outranks the bare one.
-    else if (FRONTMATTER_URL_KEYS.includes(key) && !out.source_url && isUrl(value)) {
+    else if (key === "engram_source_file") legacySource = value;
+    else if (key === "engram_conversion") legacyConversion = value;
+    else if (key === "engram_source_url" && isUrl(value)) canonicalUrl ??= value;
+    else if (LEGACY_FRONTMATTER_URL_KEYS.includes(key) && !out.source_url && isUrl(value)) {
       out.source_url = value;
     }
   }
-  return out;
+  return {
+    ...(legacySource !== undefined ? { source_file: legacySource } : {}),
+    ...(legacyConversion !== undefined ? { conversion: legacyConversion } : {}),
+    ...out,
+    ...(canonicalUrl !== undefined ? { source_url: canonicalUrl } : {}),
+  };
 }
 
 /** True for an absolute `scheme://…` locator — the only shape a web link takes. */

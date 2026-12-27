@@ -1333,7 +1333,7 @@ describe("public CLI runtime commands", () => {
     const result = await runCli(["cluster-only", dir], dir);
     expect(result.exitCode).toBe(0);
 
-    const persistedLabels = JSON.parse(readFileSync(labelsPath, "utf-8")) as Record<string, string>;
+    const persistedLabels = JSON.parse(readFileSync(join(graphDir, ".engram_labels.json"), "utf-8")) as Record<string, string>;
     const rebuiltGraph = JSON.parse(
       readFileSync(graphPath, "utf-8"),
     ) as { graph?: { community_labels?: Record<string, string> } };

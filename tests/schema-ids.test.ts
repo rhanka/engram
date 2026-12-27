@@ -18,6 +18,11 @@ describe("schema-id prefix compat", () => {
     expect(legacySchemaId("engram_memory_v12")).toBe("engram_memory_v12");
   });
 
+  it("accepts historical dotted schema IDs", () => {
+    expect(engramSchemaId("engram.temporal-recall/v1")).toBe("engram.temporal-recall/v1");
+    expect(schemaIdAccepted("engram.graph-time-slice/v1", "engram.graph-time-slice/v1")).toBe(true);
+  });
+
   it("leaves non-versioned or foreign ids untouched", () => {
     expect(legacySchemaId("engram_memory")).toBe("engram_memory");
     expect(legacySchemaId("engram_memory_v")).toBe("engram_memory_v");

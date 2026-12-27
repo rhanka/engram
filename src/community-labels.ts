@@ -1,3 +1,4 @@
+import { resolveWorkingFileInput } from "./paths.js";
 /**
  * Community label persistence helpers.
  *
@@ -31,6 +32,7 @@ function normalizeCommunityLabel(value: unknown): string {
 }
 
 function readLabelsJson(filePath: string): Map<number, string> {
+  filePath = resolveWorkingFileInput(filePath);
   if (!existsSync(filePath)) return new Map();
   try {
     const raw = JSON.parse(readFileSync(filePath, "utf-8")) as unknown;

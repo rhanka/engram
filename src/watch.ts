@@ -10,6 +10,8 @@ import { resolve as pathResolve, extname, basename, dirname, join } from "node:p
 import {
   ALL_KNOWN_STATE_DIRS,
   resolveEngramPaths,
+  resolveWorkingFileInput,
+  legacyWorkingFilePath,
 } from "./paths.js";
 import {
   CODE_EXTENSIONS,
@@ -561,9 +563,10 @@ export async function rebuildCode(
     // carries citations. Only fires for the git hook (full builds skip this).
     if (options.citationsReproject) {
       const { reprojectCitationsLLMFree } = await import("./citations.js");
+      const extractionPath = resolveWorkingFileInput(paths.scratch.extract);
       reprojectCitationsLLMFree(G, dirname(paths.graph), {
         ...(options.citationsTopK !== undefined ? { topK: options.citationsTopK } : {}),
-        ...(existsSync(paths.scratch.extract) ? { extractionPath: paths.scratch.extract } : {}),
+        ...(existsSync(extractionPath) ? { extractionPath } : {}),
         priorSidecar: priorCitationsSidecar,
       });
     }
@@ -634,7 +637,9 @@ export async function rebuildCode(
 
       if (descriptionsComplete && !hasUnansweredAssistantWork) {
         // Descriptions are complete and no pending assistant instructions remain.
-        if (existsSync(paths.describePending)) unlinkSync(paths.describePending);
+        for (const marker of [paths.describePending, legacyWorkingFilePath(paths.describePending)]) {
+          if (existsSync(marker)) unlinkSync(marker);
+        }
       } else if (hasUnansweredAssistantWork) {
         // C1: assistant emitted instruction files but they have not been answered yet.
         const parts: string[] = [];
@@ -701,7 +706,7 @@ export function checkUpdate(root: string): CheckUpdateResult {
   if (existsSync(paths.needsUpdate)) {
     reasons.push(".engram/needs_update exists");
   }
-  const describePending = existsSync(paths.describePending);
+  const describePending = existsSync(resolveWorkingFileInput(paths.describePending));
   if (describePending) {
     reasons.push(
       "graph was rebuilt by the fast git hook without descriptions/labels (.engram_describe_pending)",
@@ -929,6 +934,7 @@ export async function watch(
     ignored: [
       /node_modules/,
       /\.git/,
+      /\.engram/,
       /\.engram/,
       /.engram/,
     ],

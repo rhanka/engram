@@ -6,8 +6,6 @@ trigger: /engram
 
 # /engram
 
-> Alias: `/engram` still triggers this skill (deprecated alias for `/engram`).
-
 Turn any folder of files into a navigable knowledge graph with community detection, a verifiable audit trail, and three outputs: a static Ontology Studio, GraphRAG-ready JSON, and a plain-language GRAPH_REPORT.md.
 
 ## Usage
@@ -1306,7 +1304,7 @@ If vertical scrolling breaks in PowerShell after running engram, this is caused 
 
 ## Configured Project Profiles
 
-The profile activation rule is explicit: use this branch only when `engram.yaml`, `engram.yaml`, `.engram/config.yaml`, or `.engram/config.yml` exists, or the invocation includes `--config` or `--profile`. If none is active, fallback to the existing non-profile workflow.
+The profile activation rule is explicit: use this branch when Engram discovers a project configuration (such as `engram.yaml` or `.engram/config.yaml`), or the invocation includes `--config` or `--profile`. If none is active, fallback to the existing non-profile workflow.
 
 Configured profile workflow:
 1. Keep the TypeScript runtime proof in `.engram/.engram_runtime.json`; it must contain `"runtime": "typescript"`.

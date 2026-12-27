@@ -624,6 +624,7 @@ describe("MCP stdio server", () => {
       expect(stats).toContain("Edges: 3");
       expect(stats).toContain("Communities: 2");
 
+      expect(resourceText(await client.readResource({ uri: "engram://stats" }))).toBe(stats);
       const godNodes = resourceText(await client.readResource({ uri: "engram://god-nodes" }));
       expect(godNodes).toContain("God nodes (most connected):");
       expect(godNodes).toContain("BetaRepository");

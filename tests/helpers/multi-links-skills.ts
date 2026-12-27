@@ -60,13 +60,13 @@ export function executeSnippet(source: string, raw: Row, fresh: Row) {
   const logs: string[] = [], writes: Row[] = [];
   const fs = {
     readFileSync(path: string) {
-      if (/\/(?:\.engram_extract|\.engram_extract)\.json$/.test(path)) return JSON.stringify(fresh);
+      if (/\/\.(?:engram|engram)_extract\.json$/.test(path)) return JSON.stringify(fresh);
       if (/\/\.engram_incremental\.json$/.test(path)) return JSON.stringify({ deleted_files: [] });
       if (/\/\.engram_analysis\.json$/.test(path)) return JSON.stringify({ communities: {} });
       if (/\/graph\.json$/.test(path)) return JSON.stringify(raw);
       return readFileSync(path, "utf8"); // e.g. an explicitly referenced authored portable module
     },
-    existsSync(path: string) { return /\/(?:graph|\.engram_(?:extract|incremental|analysis))\.json$/.test(path) || existsSync(path); },
+    existsSync(path: string) { return /\/(?:graph|\.(?:engram|engram)_(?:extract|incremental|analysis))\.json$/.test(path) || existsSync(path); },
     writeFileSync(path: string, contents: string) { writes.push({ path, contents }); },
   };
   const require = (name: string) => name === "fs" || name === "node:fs" ? fs : name === "@sentropic/engram" || name === "@sentropic/engram" ? api : localRequire(name);

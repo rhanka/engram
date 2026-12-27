@@ -1,5 +1,6 @@
 import type { Command } from "commander";
 import type Graph from "graphology";
+import { resolveGraphInputPath } from "../paths.js";
 import { blockedBy, criticalPath, readyVsIdle, wsjfRank } from "./index.js";
 
 function table(headings: string[], rows: unknown[][]): string {
@@ -52,18 +53,18 @@ function format(result: Result): string {
 export function registerPlanCommands(program: Command, loadGraph: (path: string) => Graph): void {
   const plan = program.command("plan").description("Query a planning graph");
   const query = (name: string, description: string) => plan.command(name).description(description)
-    .option("--graph <path>", "Graph JSON to query", ".engram/graph.json")
+    .option("--graph <path>", "Graph JSON to query (defaults to .engram/graph.json)")
     .option("--json", "Print the result as JSON");
-  type Flags = { graph: string; json?: boolean };
+  type Flags = { graph?: string; json?: boolean };
   const show = (result: Result, flags: Flags) =>
     console.log(flags.json ? JSON.stringify(result, null, 2) : format(result));
 
   query("blocked-by <id>", "Show the transitive impact of a blocker")
-    .action((id: string, flags: Flags) => show(blockedBy(loadGraph(flags.graph), id), flags));
+    .action((id: string, flags: Flags) => show(blockedBy(loadGraph(resolveGraphInputPath(flags.graph)), id), flags));
   query("critical-path <goal>", "Find the longest dependency path to a goal")
-    .action((goal: string, flags: Flags) => show(criticalPath(loadGraph(flags.graph), goal), flags));
+    .action((goal: string, flags: Flags) => show(criticalPath(loadGraph(resolveGraphInputPath(flags.graph)), goal), flags));
   query("ready", "Show ready work, idle resources, and compatible pairs")
-    .action((flags: Flags) => show(readyVsIdle(loadGraph(flags.graph)), flags));
+    .action((flags: Flags) => show(readyVsIdle(loadGraph(resolveGraphInputPath(flags.graph))), flags));
   query("rank", "Rank ready work by weighted shortest job first (WSJF)")
-    .action((flags: Flags) => show(wsjfRank(loadGraph(flags.graph)), flags));
+    .action((flags: Flags) => show(wsjfRank(loadGraph(resolveGraphInputPath(flags.graph))), flags));
 }
