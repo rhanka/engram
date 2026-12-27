@@ -52,7 +52,7 @@ import { registerLegacyStateCommand } from "./legacy-state-cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
 import { safeGitRevParse } from "./git.js";
-import { engramEnv, requireMigratedEnvironment } from "./env.js";
+import { engramEnv, requireMigratedEnvironment, requireMigratedEnvironmentName } from "./env.js";
 import { schemaIdAccepted } from "./schema-ids.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
@@ -283,12 +283,11 @@ export function resolveCitationPolicyForRoot(
     profileMode?: boolean;
   },
 ): ResolvedCitationPolicy {
+  requireMigratedState(root);
+  const detectPath = resolveWorkingFileInput(resolveEngramPaths({ root }).scratch.detect);
   let detect: { files?: Record<string, unknown>; total_words?: unknown } | null = null;
   try {
-    const detectPath = ALL_KNOWN_STATE_DIRS
-      .map((stateDir) => resolveWorkingFileInput(resolveEngramPaths({ root, stateDir }).scratch.detect))
-      .find((path) => existsSync(path));
-    if (detectPath !== undefined) {
+    if (existsSync(detectPath)) {
       const parsed = readJson<unknown>(detectPath);
       if (isJsonRecord(parsed)) {
         detect = parsed as { files?: Record<string, unknown>; total_words?: unknown };
@@ -2381,7 +2380,8 @@ function legacySkillDestinations(skillDst: string): string[] {
 }
 
 function checkSkillVersion(skillDst: string): void {
-  const versionFile = resolveWorkingFileInput(join(dirname(skillDst), ".engram_version"));
+  const currentVersion = join(dirname(skillDst), ".engram_version");
+  const versionFile = existsSync(currentVersion) ? currentVersion : legacyWorkingFilePath(currentVersion);
   if (!existsSync(versionFile)) return;
   if (!existsSync(skillDst)) {
     console.log("  warning: skill dir exists but SKILL.md is missing. Run 'engram install' to repair.");
@@ -2450,27 +2450,31 @@ export function getPlatformsToCheck(argv: string[]): string[] {
  * the CLI.
  */
 function loadProjectDotEnv(): void {
+  let raw: string;
   try {
-    if (!existsSync(".env")) return;
-    for (const rawLine of readFileSync(".env", "utf-8").split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line || line.startsWith("#")) continue;
-      const eq = line.indexOf("=");
-      if (eq <= 0) continue;
-      const key = line.slice(0, eq).trim();
-      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || process.env[key] !== undefined) continue;
-      let val = line.slice(eq + 1).trim();
-      if (
-        (val.startsWith('"') && val.endsWith('"')) ||
-        (val.startsWith("'") && val.endsWith("'"))
-      ) {
-        val = val.slice(1, -1);
-      }
-      process.env[key] = val;
-    }
+    raw = readFileSync(".env", "utf-8");
   } catch {
-    // best-effort: never fail the CLI on a .env read/parse issue
+    return;
   }
+  const additions = new Map<string, string>();
+  for (const rawLine of raw.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || process.env[key] !== undefined || additions.has(key)) continue;
+    requireMigratedEnvironmentName(key);
+    let val = line.slice(eq + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    additions.set(key, val);
+  }
+  for (const [key, value] of additions) process.env[key] = value;
 }
 
 export async function main(): Promise<void> {
@@ -2490,17 +2494,21 @@ export async function main(): Promise<void> {
     hooks.emitLiveSignalFromHook(process.argv[3] ?? "", process.argv[4]);
     return;
   }
+  const program = new Command().name("engram");
+  registerLegacyStateCommand(program);
   const { ENGRAM_LINKED_LOCKS: locks, ENGRAM_POSTGRES_URL: postgres } = process.env;
-  loadProjectDotEnv();
-  if (process.argv[2] !== "migrate-state") {
-    try {
-      requireMigratedEnvironment();
-      requireMigratedState(process.cwd(), homedir());
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
+  try {
+    if (process.argv[2] === "migrate-state") {
+      await program.parseAsync();
       return;
     }
+    requireMigratedEnvironment();
+    requireMigratedState(process.cwd(), homedir());
+    loadProjectDotEnv();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+    return;
   }
   // Only warn for the platform(s) relevant to the current command.
   for (const platformName of getPlatformsToCheck(process.argv.slice(2))) {
@@ -2509,7 +2517,6 @@ export async function main(): Promise<void> {
     checkSkillVersion(resolveGlobalSkillDestination(platformName));
   }
 
-  const program = new Command();
   registerPlanCommands(program, loadCliGraph);
   registerFragranceAdmissionCommands(program, fileURLToPath(new URL("../profiles/", import.meta.url)));
 
@@ -2755,7 +2762,6 @@ export async function main(): Promise<void> {
       });
   }
 
-  registerLegacyStateCommand(program);
 
   // engram.archi-mermaid/1 gate: strict by default.
   const archiExit = (err: { exitCode: number }) => { process.exit(err.exitCode === 0 ? 0 : 2); };
