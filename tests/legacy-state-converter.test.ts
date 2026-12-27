@@ -153,6 +153,15 @@ it.each([
   ["contract_id", "engram_all_extracted_entity_citations_v1"],
   ["artifact_schema", "engram_ontology_outputs_v1"],
   ["schema", "engram_unclassified_v1"],
+  ["schema", "engram_a.b_v1"],
+  ["schema", "ENGRAM_graph_V1"],
+  ["schema", "ENGRAM_ONTOLOGY_PATCH_V1"],
+  ["store_id", "engram-memory/fenced-store"],
+  ["producer", "engram-git/1"],
+  ["normalizer", "engram_entity_normalizer_v1"],
+  ["id", "engram-gh/1"],
+  ["ref", "engram-memory:capitalise:v1"],
+  ["registry", "registry:engram-assertions"],
 ])("preserves durable or unclassified %s %s without requiring an in-file digest", (key, id) => {
   const root = project();
   const raw = JSON.stringify({ [key]: id, source_file: ".engram/corpus.json" });
@@ -161,6 +170,36 @@ it.each([
   expect(read(root, ".engram/unpinned.json")).toBe(raw);
   expect(result.reports.join("\n")).toMatch(/schema.*retain/i);
 });
+
+it.each([
+  [".engram/routing.YAML", "schema: engram_a.b_v1\n", /unclassified/],
+  ["routing.JSON", '{"schema":"engram_ontology_patch_v1"}', /durable/],
+  ["routing.json", '{"schema":', /invalid/],
+  [".engram/routing.json", '{"schema":', /invalid/],
+  ["routing.yaml", "schema: [engram_image_routing_rules_v1\n", /invalid/],
+  ["routing.yml", "name: &s engram_image_routing_labels_v1\nschema: *s\n", /alias/],
+  [".engram/routing.yaml", "defaults: &d {schema: engram_image_routing_rules_v1}\n<<: *d\n", /alias/],
+  [".engram/config.yaml", "schema: engram_ontology_patch_v1\noutput: .engram/images\n", /durable/],
+  ["routing.yaml", "schema: engram_image_routing_rules_v1\ncontent_digest: pending\n", /integrity/],
+  [".engram/routing.JSON", '{"schema":"engram_image_routing_labels_v1","pinned_digest":"pending"}', /digest-pinned/],
+  ["routing.yaml", "schema: engram_image_routing_rules_v1\nproducer: engram-git/1\n", /identity/],
+] as const)("reports and preserves %s (%s)", (file, raw, diagnostic) => {
+  const root = project();
+  put(root, file, raw);
+  const result = migrateLegacyState({ root, apply: true });
+  expect(result.reports.find((message) => message.includes(file))).toMatch(diagnostic);
+  expect(read(root, file)).toBe(raw);
+});
+
+it.each([".engram/Labels.JSON", ".engram/Labels.YAML", "Labels.JSON", "Labels.YAML", ".engram/config.YAML"])(
+  "converts a routing artifact with an uppercase extension: %s", (file) => {
+    const root = project();
+    const raw = '{"schema":"engram_image_routing_labels_v1"}';
+    put(root, file, raw);
+    migrateLegacyState({ root, apply: true });
+    expect(read(root, file)).toBe(raw.replace("engram_", "engram_"));
+  },
+);
 
 it("plans by default, converts legacy state, backs it up, and applies only once", () => {
   const root = project();
@@ -557,14 +596,17 @@ function crashRunner() {
   const runtime = project();
   put(runtime, "package.json", '{"type":"module"}');
   const yamlUrl = pathToFileURL(createRequire(import.meta.url).resolve("yaml")).href;
-  for (const part of ["converter", "content", "names", "transaction"]) {
-    const filename = `legacy-state-${part}`;
+  const parse5Url = import.meta.resolve("parse5");
+  for (const filename of ["legacy-state-converter", "legacy-state-content", "legacy-state-names",
+    "legacy-state-transaction", "studio-bundle-key"]) {
     const source = readFileSync(new URL(`../src/${filename}.ts`, import.meta.url), "utf8");
     const { outputText } = ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
     });
-    // Resolve the dependency at the checkout before handing the modules to Node.
-    put(runtime, filename + ".js", outputText.replace('from "yaml"', `from ${JSON.stringify(yamlUrl)}`));
+    // Resolve dependencies at the checkout before handing the modules to Node.
+    put(runtime, filename + ".js", outputText
+      .replace('from "yaml"', `from ${JSON.stringify(yamlUrl)}`)
+      .replace('from "parse5"', `from ${JSON.stringify(parse5Url)}`));
   }
   const runner = fileURLToPath(new URL("./fixtures/legacy-state/crash-runner.mjs", import.meta.url));
   return (root: string, step: number | "readonly" = 0, raceTarget?: string,

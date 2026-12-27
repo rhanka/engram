@@ -14,19 +14,37 @@ describe("migrate-state: offline Studio bundle", () => {
     for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   });
 
-  it("removes the old assignment from a dual-key export and preserves the payload and app", () => {
+  it.each(["studio.html", "Studio.HTML"])("converts a dual-key %s and preserves the payload and app", (name) => {
     const root = mkdtempSync(join(tmpdir(), "engram-studio-migrate-"));
     dirs.push(root);
     const studioDir = join(root, ".engram", "studio");
     mkdirSync(studioDir, { recursive: true });
-    const file = join(studioDir, "studio.html");
+    const file = join(studioDir, name);
     const classic = '<script>window.__ENGRAM_BUNDLE__ = window.__ENGRAM_BUNDLE__ = JSON.parse("{}");</script>';
-    const app = '<script type="module">mount(window.__ENGRAM_BUNDLE__);</script>';
+    const app = '<script type="module">const legacy=window.__ENGRAM_BUNDLE__;mount(window.__ENGRAM_BUNDLE__ ?? legacy);</script>';
     const html = `<html><body><!--${classic}-->${classic}${app}</body></html>`;
     writeFileSync(file, html);
     migrateLegacyState({ root, apply: true });
     expect(readFileSync(file, "utf8")).toBe(html.replace(classic + app,
       classic.replace("window.__ENGRAM_BUNDLE__ = ", "") + app));
+  });
+
+  it.each([
+    '<script type="module">window.__ENGRAM_BUNDLE__ = {};</script>',
+    '<script>  window.__ENGRAM_BUNDLE__ = {};</script>',
+    '<script>init(); globalThis["__ENGRAM_BUNDLE__"] = {};</script>',
+    '<script>window.__ENGRAM_BUNDLE__ = {};</script>',
+  ])("reports a second legacy assignment and leaves the full HTML unchanged: %s", (extra) => {
+    const root = mkdtempSync(join(tmpdir(), "engram-studio-migrate-"));
+    dirs.push(root);
+    mkdirSync(join(root, ".engram"));
+    const file = join(root, ".engram", "studio.html");
+    const classic = '<script>window.__ENGRAM_BUNDLE__ = window.__ENGRAM_BUNDLE__ = JSON.parse("{}");</script>';
+    const html = classic + extra;
+    writeFileSync(file, html);
+    const result = migrateLegacyState({ root, apply: true });
+    expect(result.reports.join("\n")).toMatch(/studio\.html.*re-export/);
+    expect(readFileSync(file, "utf8")).toBe(html);
   });
 });
 
