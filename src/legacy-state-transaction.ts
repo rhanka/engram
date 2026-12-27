@@ -4,9 +4,10 @@ import fs, {
   openSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import type { Stats } from "node:fs";
-import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, normalize, parse, relative, resolve, sep } from "node:path";
 
 import { collision } from "./legacy-state-content.js";
+import { slashPath } from "./legacy-state-names.js";
 
 const pendingName = ".engram-migration-pending";
 export const preparingPrefix = ".engram-migration-preparing-";
@@ -43,6 +44,37 @@ export interface Pending {
 }
 
 export class UnsafePath extends Error {}
+
+export function sameEntry(a: Stats, b: Stats): boolean {
+  return a.dev === b.dev && a.ino === b.ino;
+}
+
+export function caseInsensitive(root: string): boolean {
+  // Probe existing names since case sensitivity is a filesystem property.
+  // Use the root's spelling in its parent if the directory has no such name.
+  const names = readdirSync(root);
+  const candidates = names.map((name) => ({ parent: root, name }));
+  candidates.push({ parent: dirname(root), name: basename(root) });
+  for (const { parent, name } of candidates) {
+    const alternate = name.replace(/[a-z]/i, (letter) =>
+      letter === letter.toLowerCase() ? letter.toUpperCase() : letter.toLowerCase());
+    if (alternate === name) continue;
+    if (parent === root && names.includes(alternate)) return false;
+    try {
+      const other = lstatSync(join(parent, alternate), { throwIfNoEntry: false });
+      return !!other && sameEntry(lstatSync(join(parent, name)), other);
+    } catch (error) {
+      if (!["EACCES", "EPERM", "ENOENT", "ELOOP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    }
+  }
+  return process.platform === "win32" || process.platform === "darwin";
+}
+
+export function pathKey(path: string, ignoreCase: boolean): string {
+  if (!path) return path;
+  const key = normalize(path);
+  return ignoreCase ? key.normalize("NFC").toLowerCase() : key;
+}
 
 function checkRelative(path: string) {
   const parts = path.split(/[\\/]/);
@@ -200,13 +232,14 @@ function makePreparationWritable(path: string) {
   }
 }
 
-export function validateChanges(root: string, changes: Change[]) {
+export function validateChanges(root: string, changes: Change[], ignoreCase = caseInsensitive(root)) {
   const endpoints = new Set<string>();
   const device = lstatSync(root).dev;
   for (const change of changes) {
-    for (const path of new Set([change.source, change.target])) {
-      checkRelative(path);
-      const key = process.platform === "win32" ? path.replaceAll("/", sep).toLowerCase() : path;
+    checkRelative(change.source);
+    checkRelative(change.target);
+    for (const path of new Set([normalize(change.source), normalize(change.target)])) {
+      const key = pathKey(path, ignoreCase);
       if (key.startsWith(".engram-migration-")) throw new Error(`Reserved migration path: ${join(root, path)}`);
       if (endpoints.has(key)) collision(join(root, path));
       endpoints.add(key);
@@ -238,7 +271,7 @@ export function readPending(root: string): Pending | undefined {
   }
   if (!journal || (journal.version !== 1 && journal.version !== 2) ||
       typeof journal.backup !== "string" || !journal.backup.startsWith(backupPrefix) ||
-      journal.backup.includes(sep) || !Array.isArray(journal.changes) || !journal.changes.length ||
+      slashPath(journal.backup).includes("/") || !Array.isArray(journal.changes) || !journal.changes.length ||
       !Array.isArray(journal.reports) || journal.reports.some((report) => typeof report !== "string")) {
     throw new Error(`Invalid migration journal in ${root}`);
   }
@@ -256,6 +289,12 @@ export function readPending(root: string): Pending | undefined {
     }
   }
   validateChanges(root, journal.changes);
+  // Keep version 1 and 2 journals readable when Windows paths used both
+  // separator spellings. The checksum above covers the original bytes.
+  for (const change of journal.changes) {
+    change.source = normalize(change.source);
+    change.target = normalize(change.target);
+  }
   return { path: pendingName, journal, dev: info.dev, ino: info.ino };
 }
 
@@ -319,15 +358,27 @@ function changeStatus(root: string, pending: Pending, change: Change) {
   const target = inspect(root, change.target);
   // For a file, publication and removal of the staging link are separate calls.
   const published = saved && target && (!replacement ||
-    (!target.isDirectory() && target.dev === replacement.dev && target.ino === replacement.ino));
+    (target.isFile() && sameEntry(target, replacement)));
+  const modeInfo = saved ?? replacement;
+  const readOnlyMode = process.platform === "win32" && modeInfo?.isFile() && !(modeInfo.mode & 0o222) ?
+    modeInfo.mode & 0o777 : undefined;
   if (published) {
-    requireFingerprint(root, change.target, change.after);
+    if (readOnlyMode !== undefined && target.isFile() && (target.mode & 0o777) === (readOnlyMode | 0o222)) {
+      // Unlink on Windows requires a writable inode. During cleanup the
+      // published bytes still have to match the journal at their final mode.
+      const expected = entryFingerprint([{
+        path: change.target, mode: readOnlyMode, digest: digest(readRegular(root, change.target)),
+      }], change.target);
+      if (expected !== change.after) throw new Error(`Migration verification failed: ${join(root, change.target)}`);
+    } else {
+      requireFingerprint(root, change.target, change.after);
+    }
   } else {
     if (target && (saved || change.source !== change.target)) collision(join(root, change.target));
     requireFingerprint(root, staged, change.after);
   }
   if (saved && change.source !== change.target && inspect(root, change.source)) collision(join(root, change.source));
-  return { original, staged, saved: Boolean(saved), replacement, published: Boolean(published) };
+  return { original, staged, saved: Boolean(saved), replacement, published: Boolean(published), readOnlyMode };
 }
 
 export function verifyPending(root: string, pending: Pending) {
@@ -431,7 +482,7 @@ export function finish(root: string, pending: Pending): string {
 function switchPaths(root: string, pending: Pending): string {
   verifyPending(root, pending);
   for (const change of pending.journal.changes) {
-    const { original, staged, saved, replacement, published } = changeStatus(root, pending, change);
+    const { original, staged, saved, replacement, published, readOnlyMode } = changeStatus(root, pending, change);
     const from = join(root, change.source);
     const to = join(root, original);
     if (!saved) {
@@ -457,9 +508,15 @@ function switchPaths(root: string, pending: Pending): string {
       }
     }
     if (published) syncParents(join(root, staged), join(root, change.target));
+    const target = join(root, change.target);
     if (replacement?.isFile()) {
+      if (readOnlyMode !== undefined && !(replacement.mode & 0o222)) chmodSync(target, readOnlyMode | 0o222);
       unlinkSync(join(root, staged));
       syncDirectory(dirname(join(root, staged)));
+    }
+    if (readOnlyMode !== undefined) {
+      if ((lstatSync(target).mode & 0o777) !== readOnlyMode) chmodSync(target, readOnlyMode);
+      requireFingerprint(root, change.target, change.after);
     }
   }
   verifyPending(root, pending);
