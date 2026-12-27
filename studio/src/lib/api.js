@@ -1,4 +1,4 @@
-import { legacyStudioBundleKey } from "../../../src/legacy-state-names.ts";
+import { legacyStudioBundleKey } from "../../../src/studio-bundle-key.ts";
 
 /**
  * Studio server client.

@@ -31,7 +31,7 @@ export interface LegacyStateResult {
 }
 
 const protectedSuffix = /\.(?:sig|asc|minisig|sha256|sha512|digest|integrity|sigstore)$/i;
-const sealedContent = /-----BEGIN (?:PGP SIGNED MESSAGE|PGP SIGNATURE|SSH SIGNATURE)-----|"(?:signatures?|signed|digest|sha256|sha512|integrity|contentDigest|pinnedDigest)"\s*:\s*(?:"[^"]+"|\{|\[|true)/i;
+const sealedContent = /-----BEGIN (?:PGP SIGNED MESSAGE|PGP SIGNATURE|SSH SIGNATURE)-----|"(?:signatures?|signed|digest|sha256|sha512|integrity|content_?digest|pinned_?digest)"\s*:\s*(?:"[^"]+"|\{|\[|true)/i;
 const shellName = /(?:\.(?:sh|bash|zsh|fish|ksh|ps1|bat|cmd)|^\.(?:bashrc|zshrc|bash_profile|zprofile|profile|envrc))$/i;
 const envName = /^\.env(?:\.|$)|\.(?:env|envrc)$/i;
 const shellHeader = /^#![^\n]*\b(?:sh|bash|zsh|fish|ksh|dash|pwsh)\b/;
@@ -41,7 +41,7 @@ const checksumManifest = /^(?:SHA(?:256|512)SUMS|checksums)(?:\.[\w.-]+)?$/i;
 const artifactManifest = /^(?:bundle|graph)\.json$/i;
 const digestValue = /^(?:[a-f\d]{64}|[a-f\d]{128})$/i;
 const hexJsonValue = /:\s*"(?:[a-f\d]{64}|[a-f\d]{128})"\s*(?=[,}])/i;
-const protectionKey = /^(?:signatures?|signed|digest|sha256|sha512|integrity|contentDigest|pinnedDigest)$/i;
+const protectionKey = /^(?:signatures?|signed|digest|sha256|sha512|integrity|content_?digest|pinned_?digest)$/i;
 const sidecarSuffixes = [".sig", ".asc", ".minisig", ".sha256", ".sha512", ".digest", ".integrity", ".sigstore", ".sigstore.json"];
 const homeTrees = new Set([currentStateName, ...stateNames, ".config", ".aider",
   ...assistantSkillDirs.map((path) => path.split("/")[0]!),
@@ -384,18 +384,19 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     }
     return protectedPath || sidecar || protectedSuffix.test(path) ||
       /\.sigstore\.json$/i.test(path) || sealedContent.test(text) ||
-      (extname(path) === ".json" && hexJsonValue.test(text));
+      (extname(path).toLowerCase() === ".json" && hexJsonValue.test(text));
   }
 
   let movePlugin = false;
   function entryKind(path: string, treeKind: ContentKind): ContentKind {
     if (treeKind === "assistant") return key(basename(path)) === key("SKILL.md") ? "assistant" : "copy";
     if (treeKind !== "state") return treeKind;
-    if (extname(path) === ".json") return "state";
-    if (extname(path) === ".md") return "converted-markdown";
-    if (basename(path) === "studio.html") return "studio-html";
-    if (["config.yaml", "config.yml"].includes(basename(path))) return "yaml";
-    if (/\.ya?ml$/.test(path)) return "routing-schema";
+    const name = basename(path).toLowerCase();
+    if (name.endsWith(".json")) return "state";
+    if (name.endsWith(".md")) return "converted-markdown";
+    if (name === "studio.html") return "studio-html";
+    if (["config.yaml", "config.yml"].includes(name)) return "yaml";
+    if (/\.ya?ml$/.test(name)) return "routing-schema";
     return "copy";
   }
 
@@ -507,13 +508,13 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     }, path);
   }
   planCurrentState(currentStateName);
-  for (const path of rootStateFiles) {
+  for (const path of rootNames.filter((name) => rootStateFiles.includes(name.toLowerCase()))) {
     plan(path, path, "state");
   }
 
   if (!home) {
     for (const path of rootNames) {
-      if (!/\.(?:json|ya?ml)$/.test(path) || rootStateFiles.includes(path) ||
+      if (!/\.(?:json|ya?ml)$/i.test(path) || rootStateFiles.includes(path.toLowerCase()) ||
           configNames.includes(path) || workingName.test(path)) continue;
       safely(() => {
         if (inspect(root, path)?.isFile()) plan(path, path, "routing-schema");

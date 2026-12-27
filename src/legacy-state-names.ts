@@ -37,7 +37,7 @@ export const legacySpannerNames = {
   propertyGraph: "engram",
 } as const;
 export const legacyNeo4jMetaLabel = "EngramMeta";
-export const legacyStudioBundleKey = "__ENGRAM_BUNDLE__";
+export { legacyStudioBundleKey } from "./studio-bundle-key.js";
 export const oldName = "engram";
 export const newName = "engram";
 const legacyEnvPrefix = oldName.toUpperCase() + "_";
@@ -106,7 +106,7 @@ export const jsonKeyNames = new Map([
   ...legacyProvenanceKeys,
   ["engramignore_patterns", "engramignore_patterns"],
 ]);
-const legacySchemaId = /^engram(?:_[\w-]+_v\d+|\.[\w-]+\/v\d+)$/;
+const legacySchemaId = /^engram(?:_.+_v\d+|\.[\w-]+\/v\d+)$/i;
 const convertibleSchemaIds = new Map([
   ["engram_graph_v1", "engram_graph_v1"],
   ["engram_citation_evidence_v1", "engram_citation_evidence_v1"],
@@ -135,7 +135,7 @@ const retainedSchemaSuffixes = [
   "_extraction_v1",
 ];
 const retainedCurrentSchemas = new Set(retainedSchemaSuffixes.map((suffix) => newName + suffix));
-const retainedLegacyIdentity = /^(?:engram-(?:git|gh|conversations)\/|engram-memory(?:[/:]|$)|registry:engram-assertions$)/;
+const retainedLegacyIdentity = /^(?:engram-(?:git|gh|conversations)\/|engram-memory(?:[/:]|$)|registry:engram-assertions$)/i;
 const legacyStatePath = /(^|[\\/])(?:\.engram|.engram)(?=[\\/]|$)/g;
 const legacyConfigPath = /(^|[\\/])(?:engram\.ya?ml|\.engramignore)(?=[\\/]|$)/g;
 
@@ -158,7 +158,7 @@ export function stateReference(value: string): string {
 }
 
 export function requiresSchemaReview(value: string): boolean {
-  return retainedCurrentSchemas.has(value) || retainedLegacyIdentity.test(value) ||
+  return retainedCurrentSchemas.has(value.toLowerCase()) || retainedLegacyIdentity.test(value) ||
     (legacySchemaId.test(value) && !convertibleSchemaIds.has(value));
 }
 
