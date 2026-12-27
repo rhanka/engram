@@ -167,7 +167,7 @@ const sharedEntries = {
   "extraction-batch": "src/extraction-batch.ts",
 };
 
-// Corpus (P18): named corpus in the ESM map and its own CJS block below (commands-shared reads import.meta.url at load).
+// Corpus has separate bundles because its TypeScript compiler needs a custom Node host.
 const corpusEntry = { corpus: "src/corpus/index.ts" };
 // C4d D3 (CI memory): the public codecs entry gets its own DTS-only worker, like corpus.
 const codecsEntry = { codecs: "src/diagram-pivot/codecs.ts" };
@@ -179,14 +179,13 @@ const esmSharedEntries = {
   ...codecsEntry,
   linked: "src/linked.ts",
   "linked-node": "src/linked-node.ts",
-  ...corpusEntry,
   "session-front-contracts": "src/session-front-contracts.ts",
   "lineage-registry": "src/lineage-registry/store.ts",
   "h2a-lineage": "src/h2a-lineage/index.ts",
   dreaming: "src/dreaming/index.ts",
   ...sheetEntry,
 };
-const { corpus: _corpusDts, codecs: _codecsDts, ...declarations } = esmSharedEntries;
+const { codecs: _codecsDts, ...declarations } = esmSharedEntries;
 const { sharedDtsEntries, isolated } = declarationEntries(declarations, optionalRuntimeDeps);
 const cjsOptions: Options = {
   // Root and sheet entries both load BPMN pins relative to the bundle at module initialization.
@@ -205,14 +204,7 @@ const configs: Options[] = [
   {
     entry: esmSharedEntries,
     format: ["esm"],
-    // The bundled TypeScript compiler uses Node's CommonJS host globals.
-    banner: { js: `import { createRequire as __createRequire } from "node:module";
-import { fileURLToPath as __fileURLToPath } from "node:url";
-import { dirname as __pathDirname } from "node:path";
-const require = __createRequire(import.meta.url);
-const __filename = __fileURLToPath(import.meta.url);
-const __dirname = __pathDirname(__filename);` },
-    esbuildPlugins: [jsonPdfjsGlyphs, closedCorpusCompiler, metafileEvidence("esm-shared")],
+    esbuildPlugins: [jsonPdfjsGlyphs, metafileEvidence("esm-shared")],
     // DTS-only self-reference mapping: `src/registry/definitions.ts` lazily
     // imports the public subpath `@sentropic/engram/mcp-memory`, deliberately
     // kept external in the JS bundle (see `external` above). A clean checkout
@@ -221,7 +213,6 @@ const __dirname = __pathDirname(__filename);` },
     // this DTS step: the runtime specifier stays external, no provider copy
     // is inlined. Chosen over ordering the builds because the entries of this
     // block compile in parallel workers, so an order-based fix would be racy.
-    // Corpus and time-reference have separate DTS workers below. JS still shares the split ESM graph.
     dts: {
       entry: sharedDtsEntries,
       compilerOptions: {
@@ -236,6 +227,23 @@ const __dirname = __pathDirname(__filename);` },
     // registry must resolve to ONE module instance. Splitting puts the
     // shared internals in one internal chunk imported by both ESM entries.
     splitting: true,
+    external: optionalRuntimeDeps,
+  },
+  {
+    entry: corpusEntry,
+    format: ["esm"],
+    // The bundled TypeScript compiler uses Node's CommonJS host globals.
+    banner: { js: `import { createRequire as __createRequire } from "node:module";
+import { fileURLToPath as __fileURLToPath } from "node:url";
+import { dirname as __pathDirname } from "node:path";
+const require = __createRequire(import.meta.url);
+const __filename = __fileURLToPath(import.meta.url);
+const __dirname = __pathDirname(__filename);` },
+    esbuildPlugins: [closedCorpusCompiler, metafileEvidence("corpus-esm")],
+    dts: false,
+    sourcemap: true,
+    target: "node20",
+    splitting: false,
     external: optionalRuntimeDeps,
   },
   {
@@ -327,8 +335,7 @@ const __dirname = __pathDirname(__filename);` },
     external: optionalRuntimeDeps,
   },
   {
-    // P18 (CI memory): DTS-only block for the corpus subpath — its own worker and heap. The JavaScript of the corpus
-    // entry is still emitted by the shared ESM block above (splitting) and by its CJS block.
+    // P18 (CI memory): DTS-only block for the corpus subpath — its own worker and heap.
     entry: corpusEntry,
     format: ["esm"],
     dts: { only: true, compilerOptions: { types: ["node"] } },
