@@ -1,11 +1,11 @@
-import { closeSync, openSync } from "node:fs";
-import { resolve } from "node:path";
-import type { Database } from "better-sqlite3";
 import type {
   SessionFrontCommitV1, SessionFrontDispositionV1, SessionFrontFrameCommitV1, SessionFrontFrameScopeV1,
   SessionFrontJournalCommitV1, SessionFrontScopeV1, SessionFrontStoreV1,
 } from "./session-front-engine.js";
+import type { ReferenceSqliteHandleV1 } from "./sqlite.js";
 import { assertDigest } from "./validation.js";
+
+type JournalDatabase = Pick<ReferenceSqliteHandleV1, "exec" | "prepare" | "close">;
 
 function journalAddress(scope: SessionFrontScopeV1): string {
   return JSON.stringify([scope.tenantId, scope.workspaceId]);
@@ -16,7 +16,7 @@ function frameAddress(scope: SessionFrontFrameScopeV1): string {
     scope.mandateDigest, scope.taskId, scope.branchId]);
 }
 
-async function lockJournal(db: Database): Promise<void> {
+async function lockJournal(db: JournalDatabase): Promise<void> {
   // A blocking busy handler would prevent another transaction in this process from finishing.
   const deadline = Date.now() + 5_000;
   for (;;) {
@@ -30,14 +30,11 @@ async function lockJournal(db: Database): Promise<void> {
   }
 }
 
-/** Open the host's SQLite session journal. All three record kinds use the same log. */
-export function createSqliteSessionFrontJournalV1(databasePath: string): SessionFrontStoreV1 {
-  const filename = resolve(databasePath);
+/** All three record kinds use the same log and transaction. */
+export function createSessionFrontJournalV1(openDatabase: () => Promise<JournalDatabase>): SessionFrontStoreV1 {
   return {
     async transact(scope, apply) {
-      const { default: Sqlite } = await import("better-sqlite3");
-      closeSync(openSync(filename, "a", 0o600));
-      const db = new Sqlite(filename, { fileMustExist: true });
+      const db = await openDatabase();
       try {
         db.exec("PRAGMA busy_timeout = 0; PRAGMA temp_store = MEMORY");
         await lockJournal(db);
