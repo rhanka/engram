@@ -15,7 +15,7 @@ node_types:
       request: &optionalLocalized {kind: collection, minItems: 1, item: {kind: record, attributes: {lang: {kind: string, required: true, minLength: 1}, text: {kind: string, required: true, minLength: 1}}}}
       stakes: *optionalLocalized
   Audience:
-    attributes: {localKey: {kind: string, required: true, minLength: 1}, readingWpm: &positive {kind: integer, min: 1}, listeningWpm: *positive}
+    attributes: {localKey: {kind: string, required: true, minLength: 1}, readingWpm: &rate {kind: number, min: 0}, listeningWpm: *rate}
   GlossaryTerm:
     attributes: {localKey: {kind: string, required: true, minLength: 1}, term: *localized, definition: *localized}
   DomainSubjectRef:
@@ -51,7 +51,7 @@ node_types:
       distribution: {kind: enum, required: true, values: [meeting, private-link, public]}
       releaseDate: {kind: string, required: true, minLength: 1}
       budget: *order
-      target: *positive
+      target: {kind: integer, min: 1}
       tolerance: &nonnegative {kind: integer, min: 0}
       questionReserve: *nonnegative
       reviews: {kind: collection, required: true, item: {kind: record, attributes: {kind: {kind: enum, required: true, values: [script-fidelity, sound-off, generated-media]}, status: {kind: enum, required: true, values: [pass, fail, not-applicable]}, reason: *optionalText}}}
