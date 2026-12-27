@@ -269,11 +269,17 @@ export function parseTopKFlag(raw: unknown): number | undefined {
   return n;
 }
 
+function resolveDetectionStateInputPath(stateDir: string): string {
+  const scratch = resolveGraphifyPaths({ stateDir }).scratch.detect;
+  const converted = join(stateDir, "detect.json");
+  return resolveWorkingFileInput(existsSync(scratch) || !existsSync(converted) ? scratch : converted);
+}
+
 /**
  * Resolve the citation policy for a project root: read the corpus type from
- * `.engram_detect.json` (when present), apply the corpus-type default, then
- * layer any explicit CLI flags on top. Never throws and never calls an LLM —
- * a missing/garbage detect file degrades to the global default (cap 10, K 8).
+ * the current detection artifact, apply the corpus-type default, then
+ * layer any explicit CLI flags on top. A missing or malformed current detect
+ * file falls back to the global default (cap 10, K 8).
  */
 export function resolveCitationPolicyForRoot(
   root: string,
@@ -284,7 +290,7 @@ export function resolveCitationPolicyForRoot(
   },
 ): ResolvedCitationPolicy {
   requireMigratedState(root);
-  const detectPath = resolveWorkingFileInput(resolveGraphifyPaths({ root }).scratch.detect);
+  const detectPath = resolveDetectionStateInputPath(resolveGraphifyPaths({ root }).stateDir);
   let detect: { files?: Record<string, unknown>; total_words?: unknown } | null = null;
   try {
     if (existsSync(detectPath)) {
@@ -293,7 +299,8 @@ export function resolveCitationPolicyForRoot(
         detect = parsed as { files?: Record<string, unknown>; total_words?: unknown };
       }
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof StateMigrationRequired) throw error;
     /* missing / unreadable / malformed detect → global default */
   }
   const corpusType = resolveCorpusType(detect, { profileMode: flags.profileMode ?? false });
@@ -310,8 +317,8 @@ export function resolveCitationPolicyForRoot(
  * Best-effort corpus-level default language (field report ia-aero) read from
  * the project's ontology profile `default_language` when an engram.yaml is
  * present. Used as the LAST fallback for per-source language resolution when a
- * node has no detectable signal and no `--description-lang` was forced. Never
- * throws and never calls an LLM — any missing/garbage config degrades to null.
+ * node has no detectable signal and no `--description-lang` was forced.
+ * A missing or malformed config yields null.
  */
 function resolveCorpusDefaultLanguage(root: string): string | null {
   try {
@@ -323,7 +330,8 @@ function resolveCorpusDefaultLanguage(root: string): string | null {
     const profile = loadOntologyProfile(profilePath, { projectConfig });
     const lang = profile.default_language?.trim().toLowerCase();
     return lang && lang !== "auto" ? lang : null;
-  } catch {
+  } catch (error) {
+    if (error instanceof StateMigrationRequired) throw error;
     /* missing / unreadable / malformed config → no corpus default */
   }
   return null;
@@ -6224,11 +6232,12 @@ export async function main(): Promise<void> {
       const { runBenchmark, printBenchmark } = await import("./benchmark.js");
       const gp = resolveGraphInputPath(graphPath);
       let corpusWords: number | undefined;
-      const paths = resolveGraphifyPaths();
-      const currentDetectPath = resolveWorkingFileInput(resolveGraphifyPaths({ stateDir: dirname(gp) }).scratch.detect);
+      const stateDir = dirname(gp);
+      const root = stateWorkspaceForPath(stateDir) ?? stateDir;
+      const currentDetectPath = resolveDetectionStateInputPath(stateDir);
       const detectPath = existsSync(currentDetectPath)
         ? currentDetectPath
-        : resolveWorkingFileInput(join(paths.root, basename(paths.scratch.detect)));
+        : resolveWorkingFileInput(join(root, basename(resolveGraphifyPaths({ stateDir }).scratch.detect)));
       if (existsSync(detectPath)) {
         try {
           const data = JSON.parse(readFileSync(detectPath, "utf-8"));
