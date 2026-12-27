@@ -476,6 +476,7 @@ describe("Spanner adapter: legacy database refusal", () => {
       await expect(store.verifyConnection()).rejects.toThrow(/Spanner.*graphify/i);
       await expect(store.readSnapshotMeta()).rejects.toThrow(/Spanner.*graphify/i);
       await expect(store.pushGraph(G, communities, { mode: "replace" })).rejects.toThrow(/Spanner.*graphify/i);
+      await expect(store.pushGraph(G, communities, { dryRun: true })).rejects.toThrow(/Spanner.*graphify/i);
       await expect(store.clear({ force: true })).rejects.toThrow(/Spanner.*graphify/i);
       await expect(store.query!("SELECT 123")).rejects.toThrow(/Spanner.*graphify/i);
       expect(state.queries.every(({ sql }) => sql.includes("INFORMATION_SCHEMA"))).toBe(true);
