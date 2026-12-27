@@ -44,9 +44,10 @@ const hexJsonValue = /:\s*"(?:[a-f\d]{64}|[a-f\d]{128})"\s*(?=[,}])/i;
 const protectionKey = /^(?:signatures?|signed|digest|sha256|sha512|integrity|contentDigest|pinnedDigest)$/i;
 const sidecarSuffixes = [".sig", ".asc", ".minisig", ".sha256", ".sha512", ".digest", ".integrity", ".sigstore", ".sigstore.json"];
 const homeTrees = new Set([currentStateName, ...stateNames, ".config", ".aider",
-  ...[...assistantSkillDirs, ...assistantFiles, ...assistantJsonFiles, ...assistantTomlFiles, ...markdownFiles]
+  ...assistantSkillDirs.map((path) => path.split("/")[0]!),
+  ...[...assistantFiles, ...assistantJsonFiles, ...assistantTomlFiles, ...markdownFiles]
     .filter((path) => path.includes("/")).map((path) => path.split("/")[0]!)]);
-const homeFiles = new Set([...configNames, ...rootStateFiles, ...markdownFiles, ...assistantJsonFiles, ".gitconfig"]);
+const homeFiles = [...configNames, ...rootStateFiles, ...markdownFiles, ...assistantJsonFiles, ".gitconfig"];
 
 function isInside(parent: string, child: string, ignoreCase: boolean): boolean {
   const path = relative(pathKey(parent, ignoreCase), pathKey(child, ignoreCase));
@@ -222,6 +223,7 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
   const rootNames = readdirSync(root).sort();
   const location = (path: string) => join(root, path);
   const key = (path: string) => pathKey(path, ignoreCase);
+  const selectedHomeFiles = new Set(homeFiles.map(key));
 
   let uncertainPins = false;
   let scanning = true;
@@ -360,7 +362,7 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     if (path.startsWith(preparingPrefix)) report(`${location(path)}: abandoned or active preparation; originals are untouched by this preparation`);
     const name = key(path);
     if (name === ".git" || name.startsWith(".engram-migration-")) continue;
-    const selectedUserEntry = homeTrees.has(name) || homeFiles.has(name) || workingName.test(name) || name.startsWith(workingTarget);
+    const selectedUserEntry = homeTrees.has(name) || selectedHomeFiles.has(name) || workingName.test(name) || name.startsWith(workingTarget);
     scan(path, !home || selectedUserEntry);
   }
 
