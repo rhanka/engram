@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import type Graph from "graphology";
 
 import type { DetectionResult, Extraction } from "./types.js";
-import { requireMigratedStatePath, requireMigratedWorkingFiles } from "./legacy-state-guard.js";
+import { requireMigratedDetection, requireMigratedStatePath, requireMigratedWorkingFiles } from "./legacy-state-guard.js";
 import { prepareFreshExtraction } from "./graph.js";
 
 export type PortablePathIssueKind =
@@ -150,14 +150,13 @@ function normalizeFileMap(root: string, files?: Record<string, string[]>): Recor
 }
 
 export function makeDetectionPortable(
-  detection: Omit<DetectionResult, "graphifyignore_patterns"> & { graphifyignore_patterns?: number },
+  detection: DetectionResult,
   root: string,
 ): DetectionResult {
-  const ignoreCount = detection.engramignore_patterns ?? detection.graphifyignore_patterns ?? 0;
+  requireMigratedDetection(detection, root, root);
   return {
     ...detection,
-    engramignore_patterns: ignoreCount,
-    graphifyignore_patterns: ignoreCount,
+    engramignore_patterns: detection.engramignore_patterns ?? 0,
     files: normalizeFileMap(root, detection.files),
     skipped_sensitive: detection.skipped_sensitive.map((value) => toProjectRelativePath(root, value)),
     ...(detection.new_files ? { new_files: normalizeFileMap(root, detection.new_files) } : {}),

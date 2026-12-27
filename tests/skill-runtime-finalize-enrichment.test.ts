@@ -118,7 +118,7 @@ function writeDetect(stateDir: string, file: string): string {
       total_words: 100,
       needs_graph: false,
       skipped_sensitive: [],
-      graphifyignore_patterns: 0,
+      engramignore_patterns: 0,
     }),
     "utf-8",
   );

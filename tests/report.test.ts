@@ -22,7 +22,7 @@ describe("generate report", () => {
       needs_graph: true,
       warning: null,
       skipped_sensitive: [],
-      graphifyignore_patterns: 0,
+      engramignore_patterns: 0,
     };
 
     const report = generate(
@@ -48,7 +48,7 @@ describe("generate report", () => {
         files: { code: [], document: [], paper: [], image: [] },
         total_files: 0, total_words: 100, needs_graph: false,
         warning: "Corpus too small",
-        skipped_sensitive: [], graphifyignore_patterns: 0,
+        skipped_sensitive: [], engramignore_patterns: 0,
       },
       { input: 0, output: 0 }, ".",
     );
@@ -72,7 +72,7 @@ describe("generate report", () => {
         needs_graph: true,
         warning: null,
         skipped_sensitive: [],
-        graphifyignore_patterns: 0,
+        engramignore_patterns: 0,
       },
       { input: 0, output: 0 },
       ".",
@@ -158,7 +158,7 @@ describe("generate report", () => {
         needs_graph: true,
         warning: null,
         skipped_sensitive: [],
-        graphifyignore_patterns: 0,
+        engramignore_patterns: 0,
       },
       { input: 0, output: 0 },
       ".",
@@ -213,7 +213,7 @@ describe("generate report", () => {
         needs_graph: true,
         warning: null,
         skipped_sensitive: [],
-        graphifyignore_patterns: 0,
+        engramignore_patterns: 0,
       },
       { input: 0, output: 0 },
       ".",
@@ -266,7 +266,7 @@ describe("generate report", () => {
         needs_graph: true,
         warning: null,
         skipped_sensitive: [],
-        graphifyignore_patterns: 0,
+        engramignore_patterns: 0,
       },
       { input: 0, output: 0 },
       ".",

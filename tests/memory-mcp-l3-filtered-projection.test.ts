@@ -80,7 +80,7 @@ function assembleInput(candidates: MemoryGraphCandidateV1[]) {
 }
 
 function detectionFixture() {
-  return { files: {}, total_files: 1, total_words: 100, needs_graph: true, warning: null, skipped_sensitive: [], graphifyignore_patterns: 0 };
+  return { files: {}, total_files: 1, total_words: 100, needs_graph: true, warning: null, skipped_sensitive: [], engramignore_patterns: 0 };
 }
 
 const cleanupDirs: string[] = [];

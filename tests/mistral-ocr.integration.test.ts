@@ -47,7 +47,7 @@ describeIf("Mistral OCR real integration", () => {
         total_words: 0,
         needs_graph: false,
         warning: null,
-        graphifyignore_patterns: 0,
+        engramignore_patterns: 0,
       }, {
         outputDir,
         mode: "auto",

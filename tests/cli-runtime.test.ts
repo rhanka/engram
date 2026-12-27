@@ -1576,7 +1576,7 @@ describe("skill runtime artifact parity", () => {
         needs_graph: false,
         warning: null,
         skipped_sensitive: [],
-        graphifyignore_patterns: 0,
+        engramignore_patterns: 0,
       }),
       "utf-8",
     );

@@ -225,7 +225,7 @@ describe("F1 e2e: merge-update recovers the exhaustive tail via the prior sideca
         total_words: 1000,
         needs_graph: false,
         skipped_sensitive: [],
-        graphifyignore_patterns: 0,
+        engramignore_patterns: 0,
       }),
       "utf-8",
     );

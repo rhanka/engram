@@ -47,7 +47,7 @@ import {
 import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromData } from "./graph.js";
 import { registerFragranceAdmissionCommands } from "./fragrance/proposal-admission-cli.js";
 import { registerPlanCommands } from "./plan-graph/cli.js";
-import { migrationRequired, requireMigratedState, requireMigratedStatePath, stateWorkspaceForPath, StateMigrationRequired } from "./legacy-state-guard.js";
+import { migrationRequired, requireMigratedDetection, requireMigratedState, requireMigratedStatePath, stateWorkspaceForPath, StateMigrationRequired } from "./legacy-state-guard.js";
 import { registerLegacyStateCommand } from "./legacy-state-cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
@@ -224,9 +224,11 @@ function loadLinkRuntimeContext(profileStatePath: string): LinkRuntimeContext {
       registries[file.slice(0, -".json".length)] = readJson<RegistryRecord[]>(join(registriesDir, file));
     }
   }
-  const detection = readJson<DetectionResult>(join(profileDir, "semantic-detection.json"));
+  const root = projectConfig?.configDir ?? dirname(resolve(state.project_config_path));
+  const detectionPath = join(profileDir, "semantic-detection.json");
+  const detection = requireMigratedDetection(readJson<DetectionResult>(detectionPath), detectionPath, root);
   return {
-    root: projectConfig?.configDir ?? dirname(resolve(state.project_config_path)),
+    root,
     stateDir: state.state_dir,
     profile,
     registries,
@@ -4364,7 +4366,6 @@ export async function main(): Promise<void> {
         warning: "cluster-only mode - file stats not available",
         skipped_sensitive: [],
         engramignore_patterns: 0,
-        graphifyignore_patterns: 0,
       };
       const report = generate(
         G,
@@ -4493,7 +4494,6 @@ export async function main(): Promise<void> {
         warning: "label mode - file stats not available",
         skipped_sensitive: [],
         engramignore_patterns: 0,
-        graphifyignore_patterns: 0,
       };
       const report = generate(
         G,

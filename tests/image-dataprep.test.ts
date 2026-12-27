@@ -24,7 +24,7 @@ function detection(root: string, images: string[]): DetectionResult {
     needs_graph: images.length > 0,
     warning: null,
     skipped_sensitive: [],
-    graphifyignore_patterns: 0,
+    engramignore_patterns: 0,
     root,
   };
 }

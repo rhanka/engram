@@ -62,7 +62,7 @@ function setupProject(): string {
     needs_graph: false,
     warning: null,
     skipped_sensitive: [],
-    graphifyignore_patterns: 0,
+    engramignore_patterns: 0,
   };
   writeFileSync(join(profileDir, "ontology-profile.normalized.json"), JSON.stringify(profile));
   writeFileSync(join(profileDir, "project-config.normalized.json"), JSON.stringify({ configDir: root }));

@@ -38,7 +38,7 @@ function detection(pdfPath: string, root: string): DetectionResult {
     total_words: 0,
     needs_graph: false,
     warning: null,
-    graphifyignore_patterns: 0,
+    engramignore_patterns: 0,
   } as DetectionResult;
 }
 

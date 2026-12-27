@@ -12,7 +12,7 @@ export function isMigrationDirectory(name: string): boolean {
 }
 export const rootStateFiles = ["graph.json", "flows.json", "scene.json", "bundle.json", "detect.json"];
 export const legacyWorkingPrefix = ".graphify_";
-export const workingName = new RegExp("^\\." + legacyWorkingPrefix.slice(1));
+export const workingName = new RegExp("^\\." + legacyWorkingPrefix.slice(1), "i");
 export const workingTarget = ".engram_";
 export const legacyRootConfigNames = ["graphify.yaml", "graphify.yml"] as const;
 export const legacyIgnoreName = ".graphifyignore";
@@ -88,10 +88,12 @@ export const legacyEnvironmentNames = new Set([
   "RUN_MISTRAL_OCR_UAT", "RUN_DIRECT_LLM_UAT", "DIRECT_LLM_PROVIDER", "PACKED_SKIP_BUILD",
 ]);
 export const legacyShell = /\bgraphify\b/i;
+export const legacyIgnoreCountKey = "graphifyignore_patterns";
+export const ignoreCountKey = "engramignore_patterns";
 export const statePathKeys = new Set([
   "path", "paths", "file", "files", "dir", "root", "source", "output", "state_dir", "output_dir",
   "source_file", "graphify_source_file", "engram_source_file", "graph_path", "graph_file",
-  "engramignore_patterns", "graphifyignore_patterns", "rules_path", "labels_path",
+  ignoreCountKey, legacyIgnoreCountKey, "rules_path", "labels_path",
 ]);
 export const legacyImageRoutingSchemas = new Map([
   ["graphify_image_routing_rules_v1", "engram_image_routing_rules_v1"],
@@ -104,7 +106,7 @@ export const legacyProvenanceKeys = new Map([
 ]);
 export const jsonKeyNames = new Map([
   ...legacyProvenanceKeys,
-  ["graphifyignore_patterns", "engramignore_patterns"],
+  [legacyIgnoreCountKey, ignoreCountKey],
 ]);
 const legacySchemaId = /^graphify(?:_.+_v\d+|\.[\w-]+\/v\d+)$/i;
 const convertibleSchemaIds = new Map([
@@ -137,7 +139,7 @@ const retainedSchemaSuffixes = [
 const retainedCurrentSchemas = new Set(retainedSchemaSuffixes.map((suffix) => newName + suffix));
 const retainedLegacyIdentity = /^(?:graphify-(?:git|gh|conversations)\/|graphify-memory(?:[/:]|$)|registry:graphify-assertions$)/i;
 const legacyStatePath = /(^|[\\/])(?:\.graphify|graphify-out)(?=[\\/]|$)/g;
-const legacyConfigPath = /(^|[\\/])(?:graphify\.ya?ml|\.graphifyignore)(?=[\\/]|$)/g;
+const legacyConfigPath = /(^|[\\/])(?:graphify\.ya?ml|\.graphifyignore)(?=[\\/]|$)/gi;
 
 export const slashPath = (value: string): string => value.replaceAll("\\", "/");
 
@@ -153,12 +155,13 @@ function isLocalStateReference(value: string): boolean {
 export function stateReference(value: string): string {
   if (!isLocalStateReference(value)) return value;
   return value.replace(legacyStatePath, "$1.engram")
-    .replace(legacyConfigPath, (match) => match.replace(oldName, newName))
-    .replace(/(^|[\\/])\.graphify_/g, "$1.engram_");
+    .replace(legacyConfigPath, (match) => match.toLowerCase().replace(oldName, newName))
+    .replace(/(^|[\\/])\.graphify_/gi, "$1.engram_");
 }
 
-export function requiresSchemaReview(value: string): boolean {
-  return retainedCurrentSchemas.has(value.toLowerCase()) || retainedLegacyIdentity.test(value) ||
+export function requiresSchemaReview(value: string, hasLegacyReference: boolean): boolean {
+  return (retainedCurrentSchemas.has(value.toLowerCase()) &&
+    (hasLegacyReference || !retainedCurrentSchemas.has(value))) || retainedLegacyIdentity.test(value) ||
     (legacySchemaId.test(value) && !convertibleSchemaIds.has(value));
 }
 

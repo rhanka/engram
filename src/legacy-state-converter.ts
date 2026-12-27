@@ -1,12 +1,12 @@
 import { isUtf8 } from "node:buffer";
 import { lstatSync, readdirSync } from "node:fs";
-import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
-import { collision, generatedSkill, migrateText } from "./legacy-state-content.js";
+import { collision, generatedSkill, hasLegacyReference, migrateText } from "./legacy-state-content.js";
 import type { ContentKind } from "./legacy-state-content.js";
 import {
   assistantFiles, assistantJsonFiles, assistantSkillDirs, assistantTomlFiles, configNames, currentStateName,
-  currentMergeConfigPrefix, databaseNotes, extraHookFiles, hookFiles, legacyMergeConfigPrefix, legacyEnvironmentNames, legacyShell, markdownFiles, newName, oldName,
+  currentMergeConfigPrefix, databaseNotes, extraHookFiles, hookFiles, legacyMergeConfigPrefix, legacyEnvironmentNames, legacyShell, legacyWorkingPrefix, markdownFiles, newName, oldName,
   generatedSkillVersion, openCodeConfig, openCodePlugin, openCodePluginTarget, rootStateFiles, skillVersionFile, slashPath,
   stateNames, stateReference, workingName, workingTarget,
 } from "./legacy-state-names.js";
@@ -221,6 +221,13 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
   const pinnedPaths = new Set<string>();
   const handledTargets = new Set<string>();
   const rootNames = readdirSync(root).sort();
+  const classifiedRoot = rootNames.map((path) => {
+    const name = path.toLowerCase();
+    const kind = configNames.includes(name) ? "config" :
+      workingName.test(name) ? "legacy-working" :
+      rootStateFiles.includes(name) || name.startsWith(workingTarget) ? "state" : "other";
+    return { path, name, kind };
+  });
   const location = (path: string) => join(root, path);
   const key = (path: string) => pathKey(path, ignoreCase);
   const selectedHomeFiles = new Set(homeFiles.map(key));
@@ -359,11 +366,11 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     }, path, couldHidePin);
   }
 
-  for (const path of rootNames) {
+  for (const { path, kind } of classifiedRoot) {
     if (path.startsWith(preparingPrefix)) report(`${location(path)}: abandoned or active preparation; originals are untouched by this preparation`);
     const name = key(path);
     if (name === ".git" || name.startsWith(".engram-migration-")) continue;
-    const selectedUserEntry = homeTrees.has(name) || selectedHomeFiles.has(name) || workingName.test(name) || name.startsWith(workingTarget);
+    const selectedUserEntry = homeTrees.has(name) || selectedHomeFiles.has(name) || kind !== "other";
     scan(path, !home || selectedUserEntry);
   }
 
@@ -401,6 +408,8 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
   }
 
   function plan(source: string, target: string, kind: ContentKind, directory = false, projectConfig = false) {
+    source = normalize(source);
+    target = normalize(target);
     safely(() => {
       const info = inspect(root, source, true);
       if (!info) return;
@@ -442,7 +451,9 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
         if (original && !validText && contentKind !== "copy") report(`${location(item.path)}: invalid UTF-8; preserve bytes`);
         if ((shell || environment) && validText) reportReferences(item.path, text, shell);
         const protectedFile = !item.directory && isProtected(item.path, text || original!.subarray(0, 512).toString("utf8"));
-        if (protectedFile) report(`${location(item.path)}: signed or digest-pinned artifact; preserve bytes and verify external references`);
+        if (protectedFile && (source !== target || (validText && hasLegacyReference(text, contentKind)))) {
+          report(`${location(item.path)}: signed or digest-pinned artifact; preserve bytes and verify external references`);
+        }
         const manualFile = protectedFile || environment || (shell && kind !== "hook");
         if (manualFile && item.path === source) return;
 
@@ -454,8 +465,13 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
         destinations.add(key(destination));
         renamed.set(key(item.path), destination);
         const integrationPath = kind === "assistant" && directory ? join(source, "SKILL.md") : item.path;
+        let needsReview = false;
         const modified = manualFile || !validText || uncertainPins || contentKind === "copy" ?
-          text : migrateText(text, contentKind, location(item.path), report, projectConfig ? currentStateName : undefined, integrationPath, movePlugin);
+          text : migrateText(text, contentKind, location(item.path), (message) => {
+            needsReview = true;
+            report(message);
+          }, projectConfig ? currentStateName : undefined, integrationPath, movePlugin);
+        if (projectConfig && needsReview && modified === text) return;
         if (kind === "assistant" && directory && contentKind === "assistant" && modified === text) {
           report(`${location(source)}: review custom or unverified assistant skill directory`);
           return;
@@ -483,14 +499,19 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
 
   if (stateNames.filter((path) => inspect(root, path, true)).length > 1) collision(location(currentStateName));
   for (const source of stateNames) plan(source, currentStateName, "state", true);
-  if (configNames.some((path) => /\.ya?ml$/.test(path) && inspect(root, path, true)) &&
-      ["engram.yaml", "engram.yml"].some((path) => inspect(root, path, true))) {
-    collision(location("engram.yaml / engram.yml"));
+  const currentConfigs = classifiedRoot.filter(({ name }) => name === "engram.yaml" || name === "engram.yml");
+  if (classifiedRoot.some(({ kind, name }) => kind === "config" && /\.ya?ml$/.test(name)) && currentConfigs.length) {
+    collision(location(currentConfigs[0]!.path));
   }
-  for (const name of configNames) plan(name, name.replace(oldName, newName), name.endsWith("ignore") ? "ignore" : "yaml", false, /\.ya?ml$/.test(name));
-  for (const working of rootNames.filter((name) => workingName.test(name))) {
-    const directory = inspect(root, working, true)?.isDirectory();
-    plan(working, working.replace(workingName, workingTarget), directory ? "state" : entryKind(working, "state"), directory);
+  for (const { path, name, kind } of classifiedRoot) {
+    if (kind === "config") {
+      const yaml = /\.ya?ml$/.test(name);
+      plan(path, name.replace(oldName, newName), yaml ? "yaml" : "ignore", false, yaml);
+    } else if (kind === "legacy-working") {
+      const directory = inspect(root, path, true)?.isDirectory();
+      plan(path, workingTarget + path.slice(legacyWorkingPrefix.length),
+        directory ? "state" : entryKind(path, "state"), directory);
+    }
   }
   function planCurrentState(path: string) {
     safely(() => {
@@ -508,14 +529,15 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     }, path);
   }
   planCurrentState(currentStateName);
-  for (const path of rootNames.filter((name) => rootStateFiles.includes(name.toLowerCase()))) {
-    plan(path, path, "state");
+  for (const { path, name, kind } of classifiedRoot) {
+    if (kind !== "state") continue;
+    if (rootStateFiles.includes(name)) plan(path, path, "state");
+    else planCurrentState(path);
   }
 
   if (!home) {
-    for (const path of rootNames) {
-      if (!/\.(?:json|ya?ml)$/i.test(path) || rootStateFiles.includes(path.toLowerCase()) ||
-          configNames.includes(path) || workingName.test(path)) continue;
+    for (const { path, kind } of classifiedRoot) {
+      if (kind !== "other" || !/\.(?:json|ya?ml)$/i.test(path)) continue;
       safely(() => {
         if (inspect(root, path)?.isFile()) plan(path, path, "routing-schema");
       }, path);
@@ -612,7 +634,7 @@ function runMigration(options: LegacyStateOptions): LegacyStateResult {
   const user = options.userDirectory === undefined ? undefined : checkedRoot(options.userDirectory);
   const sharedRoot = user !== undefined && sameEntry(lstatSync(root), lstatSync(user));
   const home = sharedRoot ? root : user;
-  const reports = new Set(databaseNotes);
+  const reports = new Set<string>();
   const report = (message: string) => reports.add(message);
   const envNames = Object.keys(options.env ?? process.env).filter((name) => legacyEnvironmentNames.has(name)).sort();
   if (envNames.length) report(`Process environment: migrate ${envNames.join(", ")} manually`);
@@ -633,8 +655,11 @@ function runMigration(options: LegacyStateOptions): LegacyStateResult {
     return { root: directory, pending, plan, ignoreCase, reports: [...scopeReports] };
   });
   const changes = scopes.flatMap((scope) => (scope.pending?.journal.changes ?? scope.plan).map(
-    ({ source, target }) => ({ root: scope.root, source, target }),
+    ({ source, target }) => ({ root: scope.root, source: normalize(source), target: normalize(target) }),
   ));
+  if (changes.length || envNames.includes("GRAPHIFY_STORE")) {
+    for (const note of databaseNotes) report(note);
+  }
   const projectPaths = changes.filter((change) => change.root === root)
     .flatMap(({ source, target }) => [join(root, source), join(root, target)]);
   const userPaths = home && home !== root ? changes.filter((change) => change.root === home)
@@ -691,7 +716,9 @@ export function legacyMigrationToText(result: LegacyStateResult): string {
   return [
     result.dryRun ? "Engram migration plan (use --apply to write)" : "Engram migration",
     ...(result.changes.length ? result.changes.map(({ root, source, target }) =>
-      `- ${root}: ${source === target ? `update ${source}` : `${source} -> ${target}`}`) : ["No automatic changes to apply. See the reported locations below."]),
+      `- ${root}: ${source === target ? `update ${source}` : `${source} -> ${target}`}`) : [
+      result.reports.length ? "No automatic changes to apply. See the reported locations below." : "No automatic changes to apply.",
+    ]),
     ...result.backups.map((backup) => `Backup: ${backup}`),
     ...result.reports.map((report) => `- ${report}`),
   ].join("\n");

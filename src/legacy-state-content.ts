@@ -8,7 +8,7 @@ import {
   earlyGeminiMcpEntry, geminiMcpEntry, generatedAssistantFiles, generatedClaudeCommands, generatedGitHooks, generatedMarkdown,
   generatedReplacement, generatedSkills, gitAttribute, gitDriverCommand, gitDriverHeader, gitDriverLabel,
   hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyImageRoutingSchemas, legacyProvenanceKeys, legacyStudioBundleKey, legacyMarkdownHeading, legacyOutputName, markdownSection,
-  newName, oldGitAttribute, oldName,
+  ignoreCountKey, legacyIgnoreCountKey, newName, oldGitAttribute, oldName,
   openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, requiresSchemaReview, slashPath, stateDirectoryReference, statePathKeys, stateReference,
 } from "./legacy-state-names.js";
 
@@ -73,7 +73,35 @@ function planLinkPathRenames(rows: YAMLSeq, location: string, report: (message: 
   return safe;
 }
 
+function hasLegacyArtifactReference(document: ReturnType<typeof parseDocument>): boolean {
+  let hasLegacyReference = false;
+  visit(document, {
+    Pair(_, { key, value }) {
+      if (!isScalar(key) || typeof key.value !== "string") return;
+      if (jsonKeyNames.has(key.value) || stateReference(key.value) !== key.value) hasLegacyReference = true;
+      if (statePathKeys.has(key.value)) {
+        const values = isSeq(value) ? value.items : [value];
+        if (values.some((item) => isScalar(item) && typeof item.value === "string" &&
+            stateReference(item.value) !== item.value)) hasLegacyReference = true;
+      }
+      if (durableIdKeys.has(key.value) && isScalar(value) && typeof value.value === "string" &&
+          value.value.toLowerCase().includes(oldName)) hasLegacyReference = true;
+      if (hasLegacyReference) return visit.BREAK;
+    },
+  });
+  return hasLegacyReference;
+}
+
+export function hasLegacyReference(text: string, kind: ContentKind): boolean {
+  if (kind === "state" || kind === "yaml" || kind === "routing-schema") {
+    const document = parseDocument(text);
+    if (!document.errors.length) return hasLegacyArtifactReference(document);
+  }
+  return text.toLowerCase().includes(oldName);
+}
+
 function artifactReview(document: ReturnType<typeof parseDocument>): string | undefined {
+  const hasLegacyReference = hasLegacyArtifactReference(document);
   let reason: string | undefined;
   visit(document, {
     Pair(_, { key, value }) {
@@ -82,7 +110,7 @@ function artifactReview(document: ReturnType<typeof parseDocument>): string | un
           (key.value === "<<" && (isAlias(value) || isSeq(value)))) {
         reason = "aliased schema or identity";
       } else if (durableIdKeys.has(key.value) && isScalar(value) &&
-                 typeof value.value === "string" && requiresSchemaReview(value.value)) {
+                 typeof value.value === "string" && requiresSchemaReview(value.value, hasLegacyReference)) {
         reason = "durable or unclassified schema or identity";
       }
       if (reason) return visit.BREAK;
@@ -131,11 +159,30 @@ export function migrateJson(
     }
     if (!safe || review) return text;
 
+    // Releases that wrote both detection count keys stored the same number in each.
+    const map = document.contents;
+    const legacyCount = document.get(legacyIgnoreCountKey);
+    const currentCount = document.get(ignoreCountKey);
+    if (isMap(map) && map.has(legacyIgnoreCountKey) && map.has(ignoreCountKey)) {
+      if (typeof legacyCount !== "number" || legacyCount !== currentCount) collision(`${location}:${ignoreCountKey}`);
+      const index = map.items.findIndex(({ key }) => isScalar(key) && key.value === legacyIgnoreCountKey);
+      const { key, value } = map.items[index]!;
+      const next = map.items[index + 1]?.key;
+      const previous = map.items[index - 1]?.value;
+      if (!isScalar(key) || !key.range || !isScalar(value) || !value.range) collision(`${location}:${ignoreCountKey}`);
+      if (isScalar(next) && next.range) {
+        edits.set(key.range[0], { end: next.range[0], replacement: "" });
+      } else if ((isScalar(previous) || isMap(previous) || isSeq(previous)) && previous.range) {
+        edits.set(previous.range[1], { end: value.range[1], replacement: "" });
+      } else collision(`${location}:${ignoreCountKey}`);
+    }
+
     visit(document, {
       Pair(_, pair, ancestors) {
         if (isSeq(pair.value) && linkRows.has(pair.value)) return visit.SKIP;
         if (!isScalar(pair.key) || typeof pair.key.value !== "string") return;
         const key = pair.key.value;
+        if (key === legacyIgnoreCountKey && ancestors.at(-1) === map && currentCount !== undefined) return;
         if (ancestors.some((node) => "key" in node && isScalar(node.key) && privateKeys.test(String(node.key.value)))) return;
         const replacement = jsonKeyNames.get(key);
         if (replacement) {
@@ -219,20 +266,24 @@ export function migrateJson(
   return output;
 }
 
-function migrateYaml(text: string, location: string, report: (message: string) => void, stateDir?: string): string {
-  const source = parseDocument(text);
+function migrateYaml(text: string, location: string, report: (message: string) => void, stateDir?: string, routingOnly = false): string {
+  let input = text;
+  let source = parseDocument(input);
   if (source.errors.length) {
     report(`${location}: invalid YAML; verify state and batch output paths manually`);
     return text;
   }
   const schema = source.get("schema");
-  if (typeof schema === "string" && schema.toLowerCase().startsWith(oldName)) {
-    return migrateRoutingSchema(text, location, report);
-  }
-  const review = artifactReview(source);
-  if (review) {
-    report(`${location}: ${review}; retain artifact bytes and review references`);
-    return text;
+  if (routingOnly || (typeof schema === "string" && schema.toLowerCase().startsWith(oldName))) {
+    input = migrateRoutingSchema(text, location, report);
+    if (input === text) return text;
+    source = parseDocument(input);
+  } else {
+    const review = artifactReview(source);
+    if (review) {
+      report(`${location}: ${review}; retain artifact bytes and review references`);
+      return text;
+    }
   }
   const edits: Array<{ start: number; end: number; replacement: string }> = [];
   visit(source, {
@@ -246,21 +297,21 @@ function migrateYaml(text: string, location: string, report: (message: string) =
       const renamed = stateReference(node.value);
       if (renamed === node.value) return;
       const [start, end] = node.range;
-      const raw = text.slice(start, end);
-      const replacement = stateReference(raw);
+      const raw = input.slice(start, end);
+      const replacement = raw.replace(node.value, () => renamed);
       edits.push({ start, end, replacement: replacement === raw ? JSON.stringify(renamed) : replacement });
     },
   });
-  let output = text;
+  let output = input;
   for (const { start, end, replacement } of edits.sort((a, b) => b.start - a.start)) {
     output = output.slice(0, start) + replacement + output.slice(end);
   }
-  if (stateDir === undefined) return output;
   const document = parseDocument(output);
   if (document.errors.length) {
     report(`${location}: verify encoded YAML paths manually`);
     return text;
   }
+  if (stateDir === undefined) return output;
   if (typeof document.getIn(["profile", "path"]) !== "string") return output;
 
   if (!isMap(document.contents)) return output;
@@ -339,19 +390,24 @@ function migrateStudioHtml(text: string, location: string, report: (message: str
   if (!text.includes(legacyStudioBundleKey)) return text;
   const legacyAssignment = `window.${legacyStudioBundleKey} = `;
   const currentPrefix = "<script>window.__ENGRAM_BUNDLE__ = ";
+  const currentBundlePrefix = currentPrefix + "JSON.parse(";
   const dualPrefix = currentPrefix + legacyAssignment + "JSON.parse(";
   const legacyReader = new RegExp(`\\b(?:const|let|var)\\s+[$\\w]+\\s*=\\s*window\\.${legacyStudioBundleKey}(?=\\s*[,;])`, "g");
+  const legacyWrite = new RegExp(`(?:\\.\\s*${legacyStudioBundleKey}\\b|\\[\\s*["']${legacyStudioBundleKey}["']\\s*\\])\\s*=(?!=|>)`);
   const scripts: number[] = [];
   let additionalReference = false;
+  let otherAssignment = false;
   function inspect(node: DefaultTreeAdapterTypes.Node): void {
     const range = node.sourceCodeLocation;
     if (node.nodeName === "script" && range) {
       const script = text.slice(range.startOffset, range.endOffset);
       const suffix = ");</script>";
-      if (script.startsWith(dualPrefix) && script.endsWith(suffix)) {
+      const dual = script.startsWith(dualPrefix);
+      const prefix = dual ? dualPrefix : currentBundlePrefix;
+      if (script.startsWith(prefix) && script.endsWith(suffix)) {
         try {
-          if (typeof JSON.parse(script.slice(dualPrefix.length, -suffix.length)) === "string") {
-            scripts.push(range.startOffset);
+          if (typeof JSON.parse(script.slice(prefix.length, -suffix.length)) === "string") {
+            if (dual) scripts.push(range.startOffset);
             return;
           }
         } catch {
@@ -361,10 +417,12 @@ function migrateStudioHtml(text: string, location: string, report: (message: str
       // Older embedded apps read the fallback into a local variable.
       // Any other use may write the global through custom integration code.
       if (script.replace(legacyReader, "").includes(legacyStudioBundleKey)) additionalReference = true;
+      if (legacyWrite.test(script)) otherAssignment = true;
     }
     if ("childNodes" in node) node.childNodes.forEach(inspect);
   }
   inspect(parse(text, { sourceCodeLocationInfo: true }));
+  if (scripts.length === 0 && !otherAssignment) return text;
   if (additionalReference || scripts.length !== 1) {
     report(`${location}: re-export the Studio HTML with the current Engram version`);
     return text;
@@ -376,7 +434,9 @@ function migrateStudioHtml(text: string, location: string, report: (message: str
 export function migrateText(text: string, kind: ContentKind, location: string, report: (message: string) => void, stateDir?: string, integrationPath?: string, movePlugin?: boolean): string {
   switch (kind) {
     case "copy": return text;
-    case "routing-schema": return migrateRoutingSchema(text, location, report);
+    case "routing-schema": return /\.ya?ml$/i.test(location)
+      ? migrateYaml(text, location, report, undefined, true)
+      : migrateRoutingSchema(text, location, report);
     case "studio-html": return migrateStudioHtml(text, location, report);
     case "converted-markdown": {
       const opening = /^\uFEFF?[^\S\r\n]*---[^\S\r\n]*\r?\n/.exec(text);

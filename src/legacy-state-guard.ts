@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import os from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { currentStateName, legacyIgnoreName, legacyRootConfigNames, legacyStateName, legacyWorkingPrefix, pendingMigrationName, stateNames, workingName, workingTarget } from "./legacy-state-names.js";
+import { currentStateName, legacyIgnoreCountKey, legacyIgnoreName, legacyRootConfigNames, legacyStateName, legacyWorkingPrefix, pendingMigrationName, stateNames, workingName, workingTarget } from "./legacy-state-names.js";
+import type { DetectionResult } from "./types.js";
 
 export class StateMigrationRequired extends Error {}
 
@@ -13,6 +14,13 @@ export function migrationRequired(path: string, user = false, root?: string, con
     ? ` First move ${conflicts.join(", ")} aside to avoid a migration collision. After conversion, merge back the current data you want to keep.`
     : "";
   return new StateMigrationRequired(`Legacy Engram state at ${path}. Run ${command}${from} to preview conversion, then rerun with --apply.${move}`);
+}
+
+export function requireMigratedDetection(detection: DetectionResult, path: string, root?: string): DetectionResult {
+  if (Object.hasOwn(detection, legacyIgnoreCountKey)) {
+    throw migrationRequired(`${path} (detection field ${legacyIgnoreCountKey})`, false, root);
+  }
+  return detection;
 }
 
 function workspaceMigrationRequired(path: string, root: string, user = false, keepLegacyDir?: string, extras: string[] = []) {

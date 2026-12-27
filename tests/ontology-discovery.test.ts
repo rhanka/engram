@@ -33,7 +33,7 @@ function semanticDetection(): DetectionResult {
     needs_graph: false,
     warning: null,
     skipped_sensitive: [],
-    graphifyignore_patterns: 0,
+    engramignore_patterns: 0,
   };
 }
 

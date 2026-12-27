@@ -143,7 +143,7 @@ describe("PDF preflight and OCR preparation", () => {
       total_words: 0,
       needs_graph: false,
       warning: null,
-      graphifyignore_patterns: 0,
+      engramignore_patterns: 0,
     }, { outputDir, mode: "auto" });
 
     expect(result.detection.files.paper).toEqual([]);
@@ -164,7 +164,7 @@ describe("PDF preflight and OCR preparation", () => {
       total_words: 0,
       needs_graph: false,
       warning: null,
-      graphifyignore_patterns: 0,
+      engramignore_patterns: 0,
     }, { outputDir, mode: "auto" });
 
     expect(convertPdfMock).toHaveBeenCalledWith(pdfPath, expect.objectContaining({
@@ -192,7 +192,7 @@ describe("PDF preflight and OCR preparation", () => {
       total_words: 0,
       needs_graph: false,
       warning: null,
-      graphifyignore_patterns: 0,
+      engramignore_patterns: 0,
     }, { outputDir: join(tmpDir, "converted"), mode: "dry-run" });
 
     expect(convertPdfMock).not.toHaveBeenCalled();
@@ -209,7 +209,7 @@ describe("PDF preflight and OCR preparation", () => {
       total_words: 0,
       needs_graph: false,
       warning: null,
-      graphifyignore_patterns: 0,
+      engramignore_patterns: 0,
     }, { outputDir: join(tmpDir, "converted"), mode: "auto" });
 
     expect(convertPdfMock).not.toHaveBeenCalled();
@@ -227,7 +227,7 @@ describe("PDF preflight and OCR preparation", () => {
       total_words: 0,
       needs_graph: false,
       warning: null,
-      graphifyignore_patterns: 0,
+      engramignore_patterns: 0,
     }, { outputDir: join(tmpDir, "converted"), mode: "always" })).rejects.toThrow(/MISTRAL_API_KEY/);
   });
 
@@ -243,7 +243,7 @@ describe("PDF preflight and OCR preparation", () => {
       total_words: 0,
       needs_graph: false,
       warning: null,
-      graphifyignore_patterns: 0,
+      engramignore_patterns: 0,
     }, {
       pdfOutputDir: join(tmpDir, "semantic", "pdf"),
       transcriptOutputDir: join(tmpDir, "semantic", "transcripts"),
