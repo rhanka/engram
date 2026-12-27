@@ -552,7 +552,7 @@ deepStrictEqual(await extraction.runSessionExtraction(null, {}), {
 console.log("ESM session extraction and Track review verified");
 
 const corpusNamespace = await import("@sentropic/engram/corpus");
-for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit"]) {
+for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "encodeSessionHandoff", "encodeDreamHandoff"]) {
   if (typeof corpusNamespace[name] !== "function") {
     throw new Error(`Missing ESM corpus export: ${name}`);
   }
@@ -562,4 +562,8 @@ for (const forbidden of ["advanceFrame", "latentQuery", "learningReceipt"]) {
     throw new Error(`Forbidden corpus export leaked onto packed surface: ${forbidden}`);
   }
 }
-console.log("ESM corpus runtime exports verified");
+for (const file of ["LICENSE-CONTRACTS", "schemas/session-handoff-v1.json", "schemas/latent-query-v1.json",
+  "schemas/learning-receipt-v1.json"]) {
+  readFileSync(new URL(`dist/corpus-wire/${file}`, installedRoot));
+}
+console.log("ESM corpus runtime exports and wire assets verified");

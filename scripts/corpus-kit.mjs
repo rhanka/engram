@@ -82,6 +82,14 @@ export function packKit({ root: ROOT, kit: KIT, work: WORK, npm: NPM, run, versi
   rmSync(WORK, { recursive: true, force: true });
   mkdirSync(join(WORK, "tmp"), { recursive: true });
   const { bytes: tarball, provenance } = packEngramTarball({ run, npm: NPM, root: ROOT, work: WORK, version });
+  if (version === undefined) {
+    const members = new Set(execFileSync("tar", ["-tzf", "-"], { input: tarball, encoding: "utf8" }).split("\n"));
+    for (const file of ["LICENSE-CONTRACTS", "schemas/session-handoff-v1.json", "schemas/latent-query-v1.json",
+      "schemas/learning-receipt-v1.json"]) {
+      const path = `package/dist/corpus-wire/${file}`;
+      if (!members.has(path)) throw new Error(`corpus kit: missing ${path} from the local Engram tarball`);
+    }
+  }
   mkdirSync(KIT);
   mkdirSync(join(KIT, "tarballs"));
   writeFileSync(join(KIT, "tarballs/engram.tgz"), tarball);
