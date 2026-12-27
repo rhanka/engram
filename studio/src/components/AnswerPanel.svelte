@@ -5,7 +5,7 @@
    *
    * On a query it runs the offline answer-pack IN THE BROWSER over the bundled
    * search-index.json (the SAME BM25 → RRF → PPR → specificity / structural-
-   * demotion pipeline as `graphify answer`), then renders:
+   * demotion pipeline as `engram answer`), then renders:
    *
    *   - a "Most relevant" hero — the single top-ranked entity with its grounding
    *     quote, HONESTLY labeled as RETRIEVAL (no synthesized prose); and

@@ -1,7 +1,7 @@
 /**
  * Studio server client.
  *
- * The SPA is served BY `graphify ontology studio`; it fetches the live
+ * The SPA is served BY `engram ontology studio`; it fetches the live
  * graph.json and per-entity sidecar data (wiki description + occurrences) from
  * the same origin. These routes are added to `src/ontology-studio.ts`:
  *
@@ -323,7 +323,7 @@ export async function fetchSearchIndex() {
 /**
  * Storage LOT 2: fetch the precomputed group-by counts for an axis from a
  * configured GraphStore mirror via `GET /api/ontology/groups?axis=<axis>`. The
- * payload is a `graphify` group-counts document `{ axis, groups: [{ key, label,
+ * payload is a `Engram` group-counts document `{ axis, groups: [{ key, label,
  * count, parent_key? }] }`. The studio PREFERS these over recomputing the rail
  * counts across the full in-memory graph; whenever the route is unavailable —
  * the default flat-JSON studio (no store), an offline bundle, a 404, or any
@@ -354,7 +354,7 @@ export async function fetchGroupCounts(axis) {
  * Storage LOT 3: fetch a BOUNDED windowed scene slice from a configured,
  * window-capable GraphStore mirror via
  * `GET /api/ontology/window?strategy=&layout=&limit=`. The payload is a
- * `graphify` window document `{ strategy, layout?, limit, nodes: [{ id, label,
+ * `Engram` window document `{ strategy, layout?, limit, nodes: [{ id, label,
  * node_type?, x?, y?, degree }], edges: [{ source, target, relation }] }` — the
  * N highest-degree nodes (degree-top-n) + the edges induced among them, with the
  * active layout's precomputed positions. The studio PREFERS this for first paint

@@ -8,9 +8,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 // Root aliases shared by every project: the studio lib files (e.g.
 // graphAdapter.js) imported by root tests need the source alias the studio vite
 // build defines, otherwise tests/studio-scene.test.ts cannot import
-// graphAdapter.js → @graphify/graph-layout. `@sentropic/graph` is NOT aliased:
+// graphAdapter.js → @engram/graph-layout. `@sentropic/graph` is NOT aliased:
 // it resolves to the published package from node_modules.
-const sharedAlias = [{ find: "@graphify/graph-layout", replacement: resolve(here, "src/graph-layout.ts") }];
+const sharedAlias = [{ find: "@engram/graph-layout", replacement: resolve(here, "src/graph-layout.ts") }];
 
 // The optional peer `@sentropic/llm-mesh` is installed at the pinned version by
 // CI. A stale local install (0.1.0) publishes no `./facade` or `./node` export
