@@ -259,7 +259,7 @@ export function dashForRelation(relation) {
 
 /**
  * Shape-per-type fallback ring for types NOT in the curated {@link TYPE_SHAPE}
- * map. A non-profile graph (engram's own corpus, the aero contribution pack,
+ * map. A non-profile graph (Engram's own corpus, the aero contribution pack,
  * any `file_type`-typed graph) carries types like `code` / `concept` / `Commit`
  * that the narrative TYPE_SHAPE map never anticipated — they previously ALL fell
  * back to the constant `dot`, so the canvas showed one glyph for every type and

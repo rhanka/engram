@@ -21,7 +21,7 @@ import { looksLikeHtml } from "./htmlSource.js";
  * Convert a node's citations to viewer refs.
  *
  * Adapter enrichment (consumer-owned, does NOT touch the frozen converter):
- *   - locator: engram citations usually carry only `source_file` (not the
+ *   - locator: Engram citations usually carry only `source_file` (not the
  *     Radar `rawRef`/`sourceUrl`), which the projection intentionally leaves to
  *     the consumer. Fill `rawRef` from `source_file` (else the panel-level
  *     fallback) so every ref resolves against the bundle's `sources/` dir.
@@ -353,7 +353,7 @@ export async function resolveBundleSource(ref) {
     );
   }
   // A missing file must FAIL, never render as a document. Most static servers
-  // (and engram's own studio route) SPA-fall-back an unknown deep path to
+  // (and Engram's own studio route) SPA-fall-back an unknown deep path to
   // index.html with HTTP 200, so `res.ok` alone is not evidence that we got the
   // cited file — it is exactly how the viewer ended up displaying the studio's
   // own shell as the "cited source". An HTML content-type for a locator that is
