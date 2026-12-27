@@ -5,7 +5,8 @@ import { FRAGRANCE_ASSERTION_PREFIX, FRAGRANCE_ENTITY_PREFIX, FRAGRANCE_TERM_PRE
 /** Exact canonical bundle format (semver F4); no historical spelling is accepted here. */
 export const FRAGRANCE_BUNDLE_FORMAT = PROFILE_BUNDLE_SCHEMA_0_1_0;
 const REQUIRED_ARTEFACTS = ["profile.yaml", "context.jsonld", "bundle.json", "semantics.json"] as const;
-export type FragranceArtefactPath = typeof REQUIRED_ARTEFACTS[number];
+const ADMISSION_ARTEFACTS = ["admission/head.json", "admission/reviewers.json"] as const;
+export type FragranceArtefactPath = typeof REQUIRED_ARTEFACTS[number] | typeof ADMISSION_ARTEFACTS[number];
 
 export interface FragranceArtefactBinding {
   readonly path: FragranceArtefactPath;
@@ -47,19 +48,20 @@ function isDigest(value: unknown): value is Digest {
   return typeof value === "string" && DIGEST.test(value);
 }
 
-function artefacts(value: unknown): FragranceArtefactBinding[] | string {
+function artefacts(value: unknown, release: string): FragranceArtefactBinding[] | string {
   if (!Array.isArray(value)) return "manifest must declare artefacts [{path, sha256}]";
+  const required = release === "fragrance@0.2.0" ? [...REQUIRED_ARTEFACTS, ...ADMISSION_ARTEFACTS] : REQUIRED_ARTEFACTS;
   const bindings: FragranceArtefactBinding[] = [];
   const seen = new Set<FragranceArtefactPath>();
   for (const item of value) {
     if (!isRecord(item) || !isText(item.path) || !isDigest(item.sha256)) return "invalid artefact binding";
-    const path = REQUIRED_ARTEFACTS.find((candidate) => candidate === item.path);
+    const path = required.find((candidate) => candidate === item.path);
     if (path === undefined) return `unknown artefact ${item.path}`;
     if (seen.has(path)) return `duplicate artefact binding for ${path}`;
     seen.add(path);
     bindings.push({ path, sha256: item.sha256 });
   }
-  const missing = REQUIRED_ARTEFACTS.find((path) => !seen.has(path));
+  const missing = required.find((path) => !seen.has(path));
   return missing === undefined ? bindings : `missing artefact binding for ${missing}`;
 }
 
@@ -90,7 +92,7 @@ export function parseFragranceManifest(raw: string | Uint8Array): FragranceManif
     !isText(namespaces.assertion)) {
     return { ok: false, detail: "manifest must declare namespaces {term, entity, assertion}" };
   }
-  const bindings = artefacts(parsed.artefacts);
+  const bindings = artefacts(parsed.artefacts, release);
   if (typeof bindings === "string") return { ok: false, detail: bindings };
   return {
     ok: true,
@@ -117,9 +119,9 @@ export function parseFragranceManifest(raw: string | Uint8Array): FragranceManif
   };
 }
 
-/** Semver F01: the domain release is the native version — explicit 0.m.p → 0.m.p identity. */
+/** The 0.2.0 domain release uses the exact version required by its canonical native format. */
 export function nativeVersionOfDomainRelease(domainVersion: string): string {
-  return domainVersion;
+  return domainVersion === "0.2.0" ? "0.1.0" : domainVersion;
 }
 
 /** Explicit release identity check: the manifest must describe exactly this release. */

@@ -109,6 +109,7 @@ export function verifyFragranceContext(
   profile: NormalizedOntologyProfile,
   source: string | Uint8Array | FragranceContextDocument,
   expectedDigest?: Digest,
+  vocabularyTermIds: readonly string[] = [],
 ): FragranceContextVerification {
   const isText = typeof source === "string" || source instanceof Uint8Array;
   const parsed = isText ? parseFragranceContext(source) : validateFragranceContext(source);
@@ -124,7 +125,7 @@ export function verifyFragranceContext(
     if (key === "@version") continue;
     if (!isFragranceTermId(key)) return refuse("invalid_term_id", `context key ${JSON.stringify(key)} is not a term id`);
   }
-  const declared = Object.keys(profile.node_types).sort();
+  const declared = [...new Set([...Object.keys(profile.node_types), ...vocabularyTermIds])].sort();
   for (const term of declared) {
     if (!Object.hasOwn(mapping, term)) return refuse("missing_term", `declared type ${term} has no context term`);
   }

@@ -124,12 +124,12 @@ describe("fragrance release resolution", () => {
   });
 
   it("refuses a 0.x version without its own release directory", () => {
-    const resolved = resolveFragranceRelease("fragrance@0.2.0");
+    const resolved = resolveFragranceRelease("fragrance@0.3.0");
 
     expect(resolved.ok).toBe(false);
     if (resolved.ok) return;
     expect(resolved.refusal).toBe("unknown_release");
-    expect(resolved.detail).toContain(join("fragrance", "0.2.0", "manifest.json"));
+    expect(resolved.detail).toContain(join("fragrance", "0.3.0", "manifest.json"));
   });
 
   it("refuses a profiles root without the release directory", () => {
