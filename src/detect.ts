@@ -861,6 +861,7 @@ export function detect(root: string, options?: DetectOptions): DetectionResult {
     warning,
     skipped_sensitive: skippedSensitive,
     engramignore_patterns: ignorePatterns.length,
+    engramignore_patterns: ignorePatterns.length,
     ...(gitWindow ? { git: gitWindow } : {}),
     ...(options?.scope
       ? {

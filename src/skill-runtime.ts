@@ -541,6 +541,7 @@ function placeholderDetection(root: string = "."): DetectionResult {
     warning: `Reused existing graph at ${resolve(root)} without re-running corpus detection.`,
     skipped_sensitive: [],
     engramignore_patterns: 0,
+    engramignore_patterns: 0,
   };
 }
 

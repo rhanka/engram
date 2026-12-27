@@ -101,7 +101,7 @@ describe("portable engram artifacts", () => {
       needs_graph: true,
       warning: null,
       skipped_sensitive: [join(root, ".env")],
-      engramignore_patterns: 0,
+      engramignore_patterns: 2,
       scope: {
         requested_mode: "auto",
         resolved_mode: "committed",
@@ -127,7 +127,26 @@ describe("portable engram artifacts", () => {
     expect(portable.skipped_sensitive).toEqual([".env"]);
     expect(portable.scope?.root).toBe(".");
     expect(portable.scope?.git_root).toBe(".");
+    expect(portable).toMatchObject({ engramignore_patterns: 2, engramignore_patterns: 2 });
     expect(JSON.stringify(portable)).not.toContain(root);
+  });
+
+  it("emits the legacy alias when the detection only has the Engram count", () => {
+    const root = tempProject();
+    const portable = makeDetectionPortable({
+      files: {},
+      total_files: 0,
+      total_words: 0,
+      needs_graph: false,
+      warning: null,
+      skipped_sensitive: [],
+      engramignore_patterns: 3,
+    }, root);
+
+    expect(JSON.parse(JSON.stringify(portable))).toMatchObject({
+      engramignore_patterns: 3,
+      engramignore_patterns: 3,
+    });
   });
 
   it("fails when commit-safe artifacts contain absolute paths", () => {

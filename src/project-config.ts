@@ -365,10 +365,8 @@ export function normalizeProjectConfig(
 
   const resolvedSourcePath = resolve(sourcePath);
   const configDir = dirname(resolvedSourcePath);
-  const usesLegacyConfig = /^engram\.(ya?ml|json)$/.test(basename(resolvedSourcePath))
-    || basename(configDir) === ".engram";
-  const defaultStateDir = usesLegacyConfig ? ".engram" : ".engram";
-  const defaultStateRoot = basename(configDir) === ".engram" ? configDir : join(configDir, defaultStateDir);
+  // Both config filenames historically resolve implicit state to this directory.
+  const defaultStateRoot = join(configDir, ".engram");
   const profile = asRecord(config.profile) as EngramProjectConfigProfile;
   const inputs = asRecord(config.inputs) as EngramProjectInputs;
   const dataprep = asRecord(config.dataprep) as EngramDataprepPolicy;
