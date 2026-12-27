@@ -1,13 +1,12 @@
-import { createHash } from "node:crypto";
+import frameSchema from "../../tests/fixtures/corpus/l04/schemas/session-handoff-v1.json" with { type: "json" };
+import querySchema from "../../tests/fixtures/corpus/l04/schemas/latent-query-v1.json" with { type: "json" };
+import learningSchema from "../../tests/fixtures/corpus/l04/schemas/learning-receipt-v1.json" with { type: "json" };
 import { canonicalBytes } from "../ontology-guardian/canonical-core.js";
-import type { FrameArtifactRange } from "./frame-events.js";
 import { digestFor } from "./identity.js";
-import type { CheckedWire, createWireValidator, WireEnvelope, WireFamily } from "./wire.js";
+import { checkSessionFrame, framePairs } from "./session-handoff-frame.js";
+import { isDigest, matchFields, requireMatch, same, sessionHeader, sha256 } from "./session-handoff-wire.js";
+import { createWireValidator, type CheckedWire, type WireEnvelope } from "./wire.js";
 
-const framePairs = [
-  ["genesis", "genesisReply"], ["successor", "successorReply"],
-  ["racingWriter", "racingConflict"], ["conflictingRetry", "retryConflict"],
-] as const;
 const queryPairs = [
   ["read", "readReply", "ok", null], ["read", "withdrawnReply", "ok", null], ["read", "emptyReply", "empty", null],
   ["byteCapped", "truncatedReply", "truncated", null], ["wrongScorer", "wrongScorerReply", "error", "wrong-scorer"],
@@ -15,10 +14,13 @@ const queryPairs = [
   ["read", "revokedReply", "error", "revoked-lease"],
 ] as const;
 
+type Selection = { logicalId: string; score: number };
+
+/** A producer's claim. The receiver verifies the capture and pin independently. */
 export interface SessionHandoffCapture {
   readonly provenance: "fixture" | "host-capture";
   readonly frame: {
-    readonly artifact: Buffer;
+    readonly artifact: Uint8Array;
     readonly replay: Uint8Array;
     readonly messages: Readonly<Record<(typeof framePairs)[number][0 | 1], WireEnvelope>>;
   };
@@ -28,80 +30,31 @@ export interface SessionHandoffCapture {
     readonly withheldLogicalId: string;
     readonly messages: Readonly<Record<(typeof queryPairs)[number][0 | 1], WireEnvelope>>;
   };
-  /** Roots known to the caller from L04 and the consumer's local stores. */
+  /** Additional roots known to the receiver, such as roots from its local stores. */
   readonly excludedFrameRoots: readonly string[];
   readonly attestation: { readonly engramCommit: string; readonly releaseManifestDigest: string; readonly transportDigest: string };
 }
 
-type Selection = { logicalId: string; score: number };
-type Delta = { artifacts: FrameArtifactRange[]; lastTool: { receiptDigest: string | null } | null };
-const sha256 = (bytes: string | Uint8Array) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
-const same = (a: unknown, b: unknown) => canonicalBytes(a) === canonicalBytes(b);
-function requireMatch(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(`Session handoff: ${message}`);
-}
+const schemas: Readonly<Record<string, unknown>> = {
+  "schemas/session-handoff-v1.json": frameSchema,
+  "schemas/latent-query-v1.json": querySchema,
+  "schemas/learning-receipt-v1.json": learningSchema,
+};
+// The L04 schema files use two-space JSON and a final newline. W01 checks the exact byte pins.
+let pinnedValidator: ReturnType<typeof createWireValidator>;
 
-/** Encode captured receipts and return the exact bytes and SHA-256 for consumer pinning. */
-export function encodeSessionHandoff(validate: ReturnType<typeof createWireValidator>, capture: SessionHandoffCapture) {
-  const { frame, query, provenance } = capture;
-  const producer = frame.messages.genesis.body.producer;
-  requireMatch(typeof producer === "string" && producer.length && !/^graphlm/i.test(producer), "invalid producer");
+/** Encode a capture claim and return canonical bytes and their SHA-256 for receiver verification. */
+export function encodeSessionHandoff(capture: SessionHandoffCapture) {
+  requireMatch(capture?.frame?.messages && capture?.query?.messages && capture?.attestation, "missing capture fields");
+  const { frame, query, provenance, excludedFrameRoots, attestation } = capture;
+  const validate = pinnedValidator ??= createWireValidator((path) => Buffer.from(JSON.stringify(schemas[path], null, 2) + "\n"));
+  const { messages, artifact, roots } = checkSessionFrame(validate, frame, excludedFrameRoots);
+  const { body: header } = messages.genesis.envelope;
+  const producer = header.producer as string;
   requireMatch(provenance === "fixture" || (provenance === "host-capture" && !/fixture/i.test(producer)),
     "fixture producer requires fixture provenance");
-
-  function checkPair(family: WireFamily, request: WireEnvelope, reply: WireEnvelope, fields: readonly string[]) {
-    const req = validate(family, "request", request);
-    const rep = validate(family, "receipt", reply);
-    requireMatch(req.envelope.body.producer === producer && rep.envelope.body.producer === producer &&
-      fields.every((field) => same(req.envelope.body[field], rep.envelope.body[field])), "receipt header mismatch");
-    return [req, rep] as const;
-  }
-
-  const frameMessages: Record<string, CheckedWire> = {};
-  const roots: string[] = [];
-  let toolReceipts = 0;
-  const operations = new Map<unknown, string>();
-  const { artifact } = frame;
-  requireMatch(artifact.length > 0, "missing artifact bytes");
-  const blobDigest = sha256(artifact);
-  for (const [request, reply] of framePairs) {
-    const [req, rep] = checkPair("frame", frame.messages[request], frame.messages[reply],
-      ["scope", "purpose", "policyDigest", "task", "branch", "operationId"]);
-    frameMessages[request] = req;
-    frameMessages[reply] = rep;
-    const { body, bodyDigest } = req.envelope;
-    const receipt = rep.envelope.body;
-    const prior = operations.get(body.operationId);
-    const parent = roots.at(-1) ?? null;
-    requireMatch(receipt.payloadDigest === bodyDigest, `${reply} payload digest mismatch`);
-    if (request === "genesis" || request === "successor") {
-      const { artifacts, lastTool } = body.delta as Delta;
-      const root = receipt.committedRoot;
-      requireMatch(!prior && body.expectedParent === parent && receipt.status === "committed" &&
-        receipt.committedParent === parent && typeof root === "string" && !roots.includes(root) &&
-        !capture.excludedFrameRoots.includes(root), `${reply} has an invalid or reused frame root`);
-      requireMatch(BigInt(receipt.eventCursor as string) > BigInt(body.visibleThrough as string) &&
-        same(receipt.artifacts, artifacts) && receipt.toolReceiptDigest === (lastTool?.receiptDigest ?? null),
-      `${reply} cursor, artifact or tool receipt mismatch`);
-      for (const { begin, end, sliceDigest, blobDigest: rangeBlob } of artifacts) {
-        requireMatch(BigInt(end) <= BigInt(artifact.length) && rangeBlob === blobDigest &&
-          sha256(artifact.subarray(Number(begin), Number(end))) === sliceDigest, "artifact range digest mismatch");
-      }
-      roots.push(root);
-      operations.set(body.operationId, bodyDigest);
-      toolReceipts += Number(lastTool?.receiptDigest != null);
-    } else {
-      requireMatch((request === "racingWriter" ? !prior && body.expectedParent === roots[0] : prior && prior !== bodyDigest) &&
-        receipt.status === "conflict" && receipt.committedRoot === null && receipt.committedParent === null &&
-        receipt.eventCursor === null && receipt.toolReceiptDigest === null && same(receipt.artifacts, []), `${reply} is not a conflict`);
-    }
-  }
-  requireMatch(toolReceipts === 1, "expected one acknowledged tool effect");
-  requireMatch(Buffer.from(frame.replay).equals(Buffer.from(canonicalBytes(frameMessages.genesisReply!.envelope))),
-    "genesis replay bytes differ");
-
   const { prefix, suffixes, withheldLogicalId } = query;
-  const { prefixFence, scorerDigest } = query.messages.read.body;
+  const { prefixFence, scorerDigest } = validate("query", "request", query.messages.read).envelope.body;
   requireMatch(typeof prefixFence === "string" && typeof scorerDigest === "string" && /^(0|[1-9][0-9]*)$/.test(prefixFence) && BigInt(prefixFence) <= BigInt(prefix.length) &&
     prefix.every((value) => Number.isSafeInteger(value) && value >= 0) &&
     suffixes.length >= 2 && suffixes.every((suffix) => typeof suffix === "string") && suffixes[0] !== suffixes[1], "invalid query prefix or suffixes");
@@ -113,10 +66,12 @@ export function encodeSessionHandoff(validate: ReturnType<typeof createWireValid
 
   const queryMessages: Record<string, CheckedWire> = {};
   for (const [request, reply, status, error] of queryPairs) {
-    const [req, rep] = checkPair("query", query.messages[request], query.messages[reply], [
-      "scope", "purpose", "policyDigest", "release", "frameRoot", "validTimeMs", "systemCursors",
-      "fieldViewDigest", "prefixFence", "depth", "scorerDigest", "encoderDigest",
-    ]);
+    const req = validate("query", "request", query.messages[request]);
+    const rep = validate("query", "receipt", query.messages[reply]);
+    requireMatch(typeof req.envelope.body.frameRoot === "string" && roots.includes(req.envelope.body.frameRoot), "invalid query frame root");
+    requireMatch(matchFields(req.envelope.body, header, sessionHeader) && matchFields(req.envelope.body, rep.envelope.body, [
+      ...sessionHeader, "release", "frameRoot", "validTimeMs", "systemCursors", "fieldViewDigest", "prefixFence", "depth", "scorerDigest", "encoderDigest",
+    ]), "query header mismatch");
     queryMessages[request] = req;
     queryMessages[reply] = rep;
     const receipt = rep.envelope.body;
@@ -134,16 +89,19 @@ export function encodeSessionHandoff(validate: ReturnType<typeof createWireValid
       receipt.bindingLimit === (status === "truncated" ? "bytes" : null), `${reply} does not match its query scenario`);
   }
 
-  const { engramCommit, releaseManifestDigest, transportDigest } = capture.attestation;
-  requireMatch(/^[a-f0-9]{7,40}$/i.test(engramCommit) &&
-    [releaseManifestDigest, transportDigest].every((digest) => /^sha256:[a-f0-9]{64}$/.test(digest)), "invalid attestation metadata");
-  const attestation = { producerId: producer, engramCommit, releaseManifestDigest, transportDigest, evolMilestones: ["EVOL-13", "EVOL-14"] };
-  const externalAttestation = { ...attestation, attestationDigest: digestFor("graphlm/external-session-attestation/v1", attestation) };
   const prefixDigest = sha256(canonicalBytes(prefix.slice(0, Number(prefixFence))));
-  const bytes = Buffer.from(canonicalBytes({
-    schema: "graphlm_session_handoff_v1", producer, provenance, externalAttestation,
-    frame: { messages: frameMessages, artifactBytesBase64url: artifact.toString("base64url") },
+  const payload = {
+    schema: "graphlm_session_handoff_v1", producer, provenance,
+    frame: { messages, artifactBytesBase64url: artifact.toString("base64url") },
     query: { messages: queryMessages, context: { prefixFence, scorerDigest, expectedSelection, withheldLogicalId, prefix, prefixDigest, suffixes } },
-  }));
+  };
+  const { engramCommit, releaseManifestDigest, transportDigest } = attestation;
+  requireMatch(typeof engramCommit === "string" && engramCommit.length === 40 && /^[a-f0-9]{40}$/.test(engramCommit) &&
+    isDigest(releaseManifestDigest) && isDigest(transportDigest), "invalid attestation metadata");
+  const metadata = { producerId: producer, engramCommit, releaseManifestDigest, transportDigest, evolMilestones: ["EVOL-13", "EVOL-14"] };
+  const externalAttestation = { ...metadata, attestationDigest: digestFor("graphlm/external-session-attestation/v1", {
+    ...metadata, provenance, payloadDigest: sha256(canonicalBytes(payload)), roots,
+  }) };
+  const bytes = Buffer.from(canonicalBytes({ ...payload, externalAttestation }));
   return { bytes, digest: sha256(bytes) };
 }

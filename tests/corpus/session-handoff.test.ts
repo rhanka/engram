@@ -160,9 +160,9 @@ it("emits a labelled GraphLM session fixture from Engram journal and managed-rea
     const vectors = JSON.parse(asset("fixtures/memory/wire-vectors.json").toString("utf8"));
     const excludedFrameRoots = [vectors.frame.messages.genesisReply, vectors.frame.messages.successorReply]
       .map((entry) => entry.envelope.body.committedRoot as string);
-    const attestation = { engramCommit: "0123456", releaseManifestDigest: digest("fixture-release"), transportDigest: digest("fixture-transport") };
+    const attestation = { engramCommit: "d7db503895956cc65a3a5ba2ca2d98913a3aeb2f", releaseManifestDigest: digest("fixture-release"), transportDigest: digest("fixture-transport") };
     const input = { provenance: "fixture" as const, frame, query, attestation, excludedFrameRoots };
-    const result = encodeSessionHandoff(validate, input);
+    const result = encodeSessionHandoff(input);
     const path = join(root, "handoff.json");
     writeFileSync(path, result.bytes);
     const raw = readFileSync(path);
@@ -201,13 +201,15 @@ it("emits a labelled GraphLM session fixture from Engram journal and managed-rea
       expect(bundle.query.messages[name!].envelope.body).toMatchObject({ status, error, bytes });
     }
     const attestationBody = { producerId: producer, ...attestation, evolMilestones: ["EVOL-13", "EVOL-14"] };
-    expect(bundle.externalAttestation).toEqual({ ...attestationBody,
+    const { externalAttestation, ...payload } = bundle;
+    expect(externalAttestation).toEqual({ ...attestationBody,
       attestationDigest: `sha256:${createHash("sha256").update("graphlm/external-session-attestation/v1\0")
-        .update(canonicalBytes(attestationBody)).digest("hex")}` });
-    expect(() => encodeSessionHandoff(validate, { ...input, excludedFrameRoots: [String(genesisRoot)] })).toThrow(/root/i);
-    expect(() => encodeSessionHandoff(validate, { ...input, frame: { ...frame, replay: frame.artifact } })).toThrow(/replay/i);
-    expect(() => encodeSessionHandoff(validate, { ...input, provenance: "host-capture" })).toThrow(/fixture/i);
-    expect(() => encodeSessionHandoff(validate, { ...input, query: { ...query,
+        .update(canonicalBytes({ ...attestationBody, provenance: "fixture",
+          payloadDigest: sha256(canonicalBytes(payload)), roots: [genesisRoot, successorRoot] })).digest("hex")}` });
+    expect(() => encodeSessionHandoff({ ...input, excludedFrameRoots: [String(genesisRoot)] })).toThrow(/root/i);
+    expect(() => encodeSessionHandoff({ ...input, frame: { ...frame, replay: frame.artifact } })).toThrow(/replay/i);
+    expect(() => encodeSessionHandoff({ ...input, provenance: "host-capture" })).toThrow(/fixture/i);
+    expect(() => encodeSessionHandoff({ ...input, query: { ...query,
       messages: { ...query.messages, readReply: query.messages.emptyReply } } })).toThrow(/readReply/);
   } finally {
     rmSync(root, { force: true, recursive: true });
