@@ -267,6 +267,7 @@ it.each([
   [".engram/config.yaml", "schema: graphify_ontology_patch_v1\noutput: .graphify/images\n", /durable/],
   ["routing.yaml", "schema: graphify_image_routing_rules_v1\ncontent_digest: pending\n", /integrity/],
   [".engram/routing.JSON", '{"schema":"graphify_image_routing_labels_v1","pinned_digest":"pending"}', /digest-pinned/],
+  [join(".engram", "routing.yaml"), 'name: &s graphify_graph_v1\nschema: *s\n"signature": "example"\n', /digest-pinned/],
   ["routing.yaml", "schema: graphify_image_routing_rules_v1\nproducer: graphify-git/1\n", /identity/],
 ] as const)("reports and preserves %s (%s)", (file, raw, diagnostic) => {
   const root = project();
@@ -597,7 +598,7 @@ it("reports only exact known variable identifiers in declarations and shell expa
   put(root, ".engram/manual.sh", '#!/bin/sh\necho "$GRAPHIFY_LAYOUT" GRAPHIFY_POSTGRES_URL\n');
   const { reports } = migrateLegacyState({ root, env: { NOT_GRAPHIFY_STORE: "secret", GRAPHIFY_GATE: "secret" } });
   const output = reports.join("\n");
-  for (const name of ["GRAPHIFY_STORE", "GRAPHIFY_LAYOUT", "GRAPHIFY_GATE", ".engram/.env", ".engram/manual.sh"]) {
+  for (const name of ["GRAPHIFY_STORE", "GRAPHIFY_LAYOUT", "GRAPHIFY_GATE", join(".engram", ".env"), join(".engram", "manual.sh")]) {
     expect(output).toContain(name);
   }
   for (const name of ["GRAPHIFY_NEO4J_PASSWORD", "GRAPHIFY_SPANNER_DATABASE", "GRAPHIFY_POSTGRES_URL", "GRAPHIFY_LAYOUT_CUSTOM", "secret"]) {
@@ -956,6 +957,36 @@ it("keeps local state YAML defaults local and preserves CRLF when adding root de
   expect(config).toContain("  state_dir: .engram\r\n");
   expect(config).toContain("      output_dir: .engram/image-dataprep/batch\r\n");
   expect(config).not.toMatch(/\r\r\n|(?<!\r)\n/);
+});
+
+it.each([
+  "---\nprofile:\n  path: profile.yaml\n...\n",
+  "profile:\n  path: profile.yaml\noutputs: {}\ndataprep: {}\n",
+])("renames a valid project config when implicit path defaults require review", (raw) => {
+  const root = project();
+  put(root, "graphify.yaml", raw);
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result.changes).toEqual([{ root, source: "graphify.yaml", target: "engram.yaml" }]);
+  expect(result.reports.filter(message => message.startsWith(`${join(root, "graphify.yaml")}:`))).toEqual([
+    expect.stringContaining("verify the implicit outputs.state_dir path manually"),
+    expect.stringContaining("verify the implicit dataprep.image_analysis.batch.output_dir path manually"),
+  ]);
+  expect(existsSync(join(root, "graphify.yaml"))).toBe(false);
+  expect(read(root, "engram.yaml")).toBe(raw);
+  expect(migrateLegacyState({ root, env: {} })).toMatchObject({ changes: [], reports: [], backups: [] });
+});
+
+it.each([
+  ["profile: [\n", /invalid YAML/],
+  ["output: .graphify/images\nsignature: example\n", /integrity fields/],
+  ['output: .graphify/images\n"signature": "example"\n', /signed or digest-pinned/],
+])("reports and retains an unsafe project config at its original path", (raw, diagnostic) => {
+  const root = project();
+  put(root, "graphify.yaml", raw);
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result).toMatchObject({ changes: [], backups: [], reports: [expect.stringMatching(diagnostic)] });
+  expect(read(root, "graphify.yaml")).toBe(raw);
+  expect(existsSync(join(root, "engram.yaml"))).toBe(false);
 });
 
 it("preserves a JSON pin map and its target as well as a sigstore sidecar", () => {

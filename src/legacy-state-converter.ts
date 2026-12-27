@@ -455,6 +455,10 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
           report(`${location(item.path)}: signed or digest-pinned artifact; preserve bytes and verify external references`);
         }
         const manualFile = protectedFile || environment || (shell && kind !== "hook");
+        if (projectConfig && (manualFile || !validText)) {
+          if (!protectedFile && validText) report(`${location(item.path)}: shell content; retain the configuration path`);
+          return;
+        }
         if (manualFile && item.path === source) return;
 
         const versionMarker = kind === "assistant" && directory && key(name) === key(skillVersionFile);
@@ -465,13 +469,13 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
         destinations.add(key(destination));
         renamed.set(key(item.path), destination);
         const integrationPath = kind === "assistant" && directory ? join(source, "SKILL.md") : item.path;
-        let needsReview = false;
+        let blocked = false;
         const modified = manualFile || !validText || uncertainPins || contentKind === "copy" ?
-          text : migrateText(text, contentKind, location(item.path), (message) => {
-            needsReview = true;
+          text : migrateText(text, contentKind, location(item.path), (message, disposition) => {
+            if (disposition !== "advisory") blocked = true;
             report(message);
           }, projectConfig ? currentStateName : undefined, integrationPath, movePlugin);
-        if (projectConfig && needsReview && modified === text) return;
+        if (projectConfig && blocked) return;
         if (kind === "assistant" && directory && contentKind === "assistant" && modified === text) {
           report(`${location(source)}: review custom or unverified assistant skill directory`);
           return;
