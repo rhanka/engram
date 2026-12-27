@@ -10,6 +10,14 @@ export { runVerify } from "./commands-verify.js";
 export { runVerifySplit } from "./commands-verify-split.js";
 export function registerCorpusCommands(program: Command): void {
   const proj = program.command("projection").description("Corpus projection verification (plan/11 P17; receipts on stdout, diagnostics on stderr)");
+  proj.command("pair-assemble").description("Assemble the C08 conformance pair from this repository")
+    .requiredOption("--spec <path>", "Path to the pair-set JSON")
+    .requiredOption("--pin <path>", "Path to the authored backend template JSON")
+    .requiredOption("--out <path>", "New output directory")
+    .action(async (opts: { spec: string; pin: string; out: string }) => {
+      const { assemblePair } = await import("./pair-assembly.js");
+      await assemblePair({ root: process.cwd(), ...opts });
+    });
   proj.command("verify").description("Verify a sealed corpus release against its build receipt and source plan")
     .argument("<manifest>", "Path to release/manifest.json")
     .option("--source-plan <path>", "Path to the committed source plan JSON")
@@ -23,10 +31,12 @@ export function registerCorpusCommands(program: Command): void {
     .argument("<a>", "Path to side A JSON {manifest,tables}")
     .argument("<b>", "Path to side B JSON, same shape")
     .option("--pin <path>", "Path to the backend template pin JSON").option("--kit <path>", "Path to the corpus kit (defaults to ENGRAM_CORPUS_KIT)")
+    .option("--entry-subject <id>", "Subject of the entry calls assertion")
+    .option("--entry-object <id>", "Object of the entry calls assertion")
     .option("--withdraw-side <side>", "Side whose backend support is withdrawn (a|b)")
     .option("--withdraw-assertion <id>", "Assertion ID withdrawn on that side")
-    .action(async (a: string, b: string, opts: { pin?: string; kit?: string; withdrawSide?: string; withdrawAssertion?: string }) => {
-      const r = await runPairedHandoff({ aPath: a, bPath: b, pinPath: opts.pin, kitPath: opts.kit, withdrawSide: opts.withdrawSide, withdrawAssertion: opts.withdrawAssertion });
+    .action(async (a: string, b: string, opts: { pin?: string; kit?: string; entrySubject?: string; entryObject?: string; withdrawSide?: string; withdrawAssertion?: string }) => {
+      const r = await runPairedHandoff({ ...opts, aPath: a, bPath: b, pinPath: opts.pin, kitPath: opts.kit });
       process.stdout.write(`${JSON.stringify(r)}\n`);
       const diagnostics = r.body["diagnostics"]; if (Array.isArray(diagnostics)) for (const d of diagnostics) console.error(String(d));
       if (r.exitCode !== 0) process.exitCode = r.exitCode;
