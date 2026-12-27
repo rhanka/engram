@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -8,9 +9,95 @@ import { getPlatformsToCheck, main } from "../src/cli.js";
 const tempDirs: string[] = [];
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   while (tempDirs.length > 0) {
     rmSync(tempDirs.pop()!, { recursive: true, force: true });
   }
+});
+
+describe("command-scoped state migration", () => {
+  function legacyProject(): string {
+    const dir = mkdtempSync(join(tmpdir(), "engram-legacy-cli-"));
+    tempDirs.push(dir);
+    mkdirSync(join(dir, ".graphify"));
+    writeFileSync(join(dir, ".graphify", "graph.json"), "{}");
+    return dir;
+  }
+
+  it.each([["--help"], ["--version"], ["help", "migrate-state"], ["query", "--help"]])(
+    "supports %j in an unconverted directory",
+    async (...args) => {
+      vi.stubEnv("GRAPHIFY_STORE", "unused");
+      const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+      try {
+        const result = await runCli(args, legacyProject(), { interceptExit: true });
+        expect(result.exitCode).toBe(0);
+        expect(result.errors).toEqual([]);
+        expect(stdout).toHaveBeenCalledWith(expect.stringMatching(args[0] === "--version" ? /^\d+\.\d+\.\d+/ : /Usage: engram/));
+      } finally {
+        stdout.mockRestore();
+      }
+    },
+  );
+
+  it.each(["hook-check", "hook-check --git-rebuild", "hook-rebuild", "hook-mark-stale", "hook-signal"])(
+    "lets %s exit successfully with one migration diagnostic and no writes",
+    async (command) => {
+      const dir = legacyProject();
+      const result = await runCli(command.split(" "), dir, { interceptExit: true });
+      expect(result.exitCode).toBe(0);
+      expect(result.errors).toEqual([expect.stringContaining("engram migrate-state")]);
+      expect(existsSync(join(dir, ".engram"))).toBe(false);
+    },
+  );
+
+  it("permits Git rebuild preflight in a converted repository with the old gate variable", async () => {
+    const dir = legacyProject();
+    writeGraph(dir);
+    vi.stubEnv("GRAPHIFY_GATE", "still supported");
+    const result = await runCli(["hook-check", "--git-rebuild"], dir, { interceptExit: true });
+    expect(result.exitCode).toBe(0);
+    expect(result.logs).toEqual(["engram-hook-ready"]);
+    expect(result.errors).toEqual([]);
+  });
+
+  it("reports a legacy dotenv setting used by the rebuild hook without running it", async () => {
+    const dir = legacyProject();
+    const graph = writeGraph(dir);
+    const before = readFileSync(graph, "utf8");
+    writeFileSync(join(dir, ".env"), "GRAPHIFY_CHANGED=private-value\n");
+    const result = await runCli(["hook-rebuild"], dir, { interceptExit: true });
+    expect(result.exitCode).toBe(0);
+    expect(result.errors).toEqual(["GRAPHIFY_CHANGED is set. Use ENGRAM_CHANGED instead."]);
+    expect(process.env.GRAPHIFY_CHANGED).toBeUndefined();
+    expect(readFileSync(graph, "utf8")).toBe(before);
+  });
+
+  it("checks an explicit converted path from an unconverted cwd", async () => {
+    const dir = legacyProject();
+    const converted = join(dir, "converted");
+    const graph = writeGraph(converted);
+    vi.stubEnv("GRAPHIFY_STORE", "unused");
+    vi.stubEnv("GRAPHIFY_GATE", "unused");
+    const result = await runCli(["portable-check", join(converted, ".engram")], dir, { interceptExit: true });
+    expect(result.exitCode).toBe(0);
+    expect(result.logs).toContainEqual(expect.stringContaining("Portable artifacts OK"));
+    expect(result.errors).toEqual([]);
+    const explained = await runCli(["explain", "Manual", "--graph", graph], dir, { interceptExit: true });
+    expect(explained.exitCode).toBe(0);
+    expect(explained.logs).toContain("Node: Manual");
+  });
+
+  it("scans a converted repository that still tracks its old directory", async () => {
+    const dir = legacyProject();
+    execFileSync("git", ["init", "-q", dir]);
+    execFileSync("git", ["-C", dir, "add", "-f", ".graphify/graph.json"]);
+    mkdirSync(join(dir, ".engram"));
+    writeFileSync(join(dir, ".engram", "config.yml"), "{}");
+    const result = await runCli(["portable-check"], dir, { interceptExit: true });
+    expect(result.exitCode).toBe(0);
+    expect(result.errors).toEqual([]);
+  });
 });
 
 function tempProfileProject(): string {
@@ -29,7 +116,7 @@ function writeGraph(dir: string): string {
     JSON.stringify({
       directed: false,
       graph: {},
-      nodes: [{ id: "a", label: "A", source_file: "manual.md", file_type: "document" }],
+      nodes: [{ id: "manual", label: "Manual", source_file: "manual.md", file_type: "document" }],
       links: [],
     }),
     "utf-8",
@@ -131,10 +218,17 @@ describe("CLI platform-scoped version checks", () => {
     try {
       const skillDir = join(dir, ".agents", "skills", "engram");
       mkdirSync(skillDir, { recursive: true });
-      writeFileSync(join(skillDir, ".graphify_version"), "0.0.1", "utf-8");
+      const oldMarker = join(skillDir, ".graphify_version");
+      writeFileSync(oldMarker, "0.0.1", "utf-8");
 
-      const result = await runCli(["install", "--platform", "codex"], dir);
+      const args = ["install", "--platform", "codex"];
+      const refused = await runCli(args, dir, { interceptExit: true });
+      expect(refused.exitCode).toBe(1);
+      expect(refused.errors).toEqual([expect.stringContaining("engram migrate-state --user")]);
+      expect(existsSync(join(skillDir, "SKILL.md"))).toBe(false);
 
+      renameSync(oldMarker, join(skillDir, ".engram_version"));
+      const result = await runCli(args, dir);
       expect(result.logs.join("\n")).toContain("SKILL.md is missing");
       expect(existsSync(join(skillDir, "SKILL.md"))).toBe(true);
     } finally {
