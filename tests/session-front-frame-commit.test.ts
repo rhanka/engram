@@ -146,7 +146,11 @@ function diskJournal() {
 const firstFrame = () => ({ root: digest("a"), receiptBytes: genesisBytes });
 const unexpectedPrepare = () => { throw new Error("must not prepare"); };
 
-function writer(path: string, operationId: string, root: string, byte: number, crash?: "before" | "after") {
+type FrameReply = Awaited<ReturnType<typeof commitSessionFrontFrameV1>>;
+
+function writer(path: string, operationId: string, root: ReturnType<typeof digest>, byte: number, crash?: "before" | "after") {
+  const operation = { ...next, operationId };
+  const prepare = () => ({ root, receiptBytes: Uint8Array.of(byte) });
   const engineUrl = new URL("../engram-memory/dist/index.js", import.meta.url).href;
   const script = `
     const { createSqliteSessionFrontJournalV1, commitSessionFrontFrameV1 } = await import(process.argv[1]);
@@ -169,7 +173,7 @@ function writer(path: string, operationId: string, root: string, byte: number, c
     process.send("ready");
   `;
   const child = spawn(process.execPath, ["--input-type=module", "-e", script, engineUrl, JSON.stringify({
-    path, frame, operation: { ...next, operationId }, root, byte, crash,
+    path, frame, operation, root, byte, crash,
   })], { stdio: ["ignore", "ignore", "inherit", "ipc"], serialization: "advanced" });
   children.add(child);
   child.once("exit", () => children.delete(child));
@@ -179,36 +183,61 @@ function writer(path: string, operationId: string, root: string, byte: number, c
     child.once("message", (message) => message === "ready" ? resolve() : reject(new Error("Missing ready")));
   });
   const exited = once(child, "exit");
-  const replies: unknown[] = [];
-  child.on("message", (message) => { if (message !== "ready") replies.push(message); });
-  return { child, ready, exited, replies };
+  const replies: FrameReply[] = [];
+  child.on("message", (message) => { if (message !== "ready") replies.push(message as FrameReply); });
+  return { child, ready, exited, replies, operation, prepare };
 }
 
 describe("SQLite session-front journal", () => {
-  it("serializes distinct successors from independent processes and reopens their exact receipts", async () => {
+  it.each([
+    ["serializes distinct successors from independent processes and reopens their exact receipts", false],
+    ["retries the exact losing successor after a reader blocks its commit", true],
+  ])("%s", async (_name, blockCommit) => {
     const { path, store } = diskJournal();
     expect(await commitSessionFrontFrameV1(store, frame, genesis, firstFrame)).toMatchObject({ ok: true });
-    const writers = [writer(path, "left", digest("b"), 0x42), writer(path, "right", digest("c"), 0x43)];
+    const left = writer(path, "left", digest("b"), 0x42);
+    const right = writer(path, "right", digest("c"), 0x43);
+    const writers = [left, right];
     await Promise.all(writers.map(({ ready }) => ready));
-    for (const { child } of writers) child.send("go");
+    if (blockCommit) {
+      const Sqlite = await loadSqliteEngine();
+      const reader = new Sqlite(path);
+      try {
+        reader.exec("PRAGMA journal_mode = DELETE; BEGIN");
+        reader.prepare("SELECT sequence FROM session_front_journal_v1").get();
+        // The read lock allows BEGIN IMMEDIATE and staging the successor, but blocks COMMIT.
+        left.child.send("go");
+        expect(await left.exited).toEqual([0, null]);
+        expect(left.replies).toMatchObject([{ ok: false, error: { code: "STORE_UNAVAILABLE", retryable: true } }]);
+      } finally {
+        reader.close();
+      }
+      right.child.send("go");
+    } else {
+      for (const { child } of writers) child.send("go");
+    }
     expect(await Promise.all(writers.map(({ exited }) => exited))).toEqual([[0, null], [0, null]]);
-    const replies = writers.flatMap(({ replies }) => replies);
-    expect(replies).toHaveLength(2);
-    expect(replies).toContainEqual({ ok: true, value: { status: "conflict" } });
-    const winner = replies.findIndex((reply) => (reply as { value: { status: string } }).value.status === "committed");
-    expect(winner).toBeGreaterThanOrEqual(0);
+    expect(left.replies).toHaveLength(1);
+    expect(right.replies).toHaveLength(1);
+    const leftReply = left.replies[0]!;
+    const [winner, loser] = leftReply.ok && leftReply.value.status === "committed" ? [left, right] : [right, left];
+    const winningReply = winner.replies[0]!;
+    const losingReply = loser.replies[0]!;
     const reopened = createSqliteSessionFrontJournalV1(path);
-    const winningOperation = { ...next, operationId: winner === 0 ? "left" : "right" };
-    const winningBytes = Uint8Array.of(winner === 0 ? 0x42 : 0x43);
-    expect(replies[winner]).toEqual({ ok: true, value: { status: "committed", receiptBytes: winningBytes } });
-    expect(await commitSessionFrontFrameV1(reopened, frame, winningOperation, unexpectedPrepare)).toEqual(replies[winner]);
+    const { root, receiptBytes } = winner.prepare();
+    expect(winningReply).toEqual({ ok: true, value: { status: "committed", receiptBytes } });
+    const conflict = losingReply.ok === false && losingReply.error.code === "STORE_UNAVAILABLE" && losingReply.error.retryable === true
+      ? await commitSessionFrontFrameV1(reopened, frame, loser.operation, loser.prepare)
+      : losingReply;
+    expect(conflict).toEqual({ ok: true, value: { status: "conflict" } });
+    expect(await commitSessionFrontFrameV1(reopened, frame, winner.operation, unexpectedPrepare)).toEqual(winningReply);
     expect(await commitSessionFrontFrameV1(reopened, frame, genesis, unexpectedPrepare)).toEqual({
       ok: true, value: { status: "committed", receiptBytes: genesisBytes },
     });
-    expect(await commitSessionFrontFrameV1(reopened, frame, { ...winningOperation, expectedParent: null }, unexpectedPrepare))
+    expect(await commitSessionFrontFrameV1(reopened, frame, { ...winner.operation, expectedParent: null }, unexpectedPrepare))
       .toMatchObject({ ok: false, error: { code: "DIGEST_CONFLICT" } });
     expect(await commitSessionFrontFrameV1(reopened, frame, {
-      operationId: "after", inputDigest: digest("4"), expectedParent: digest(winner === 0 ? "b" : "c"),
+      operationId: "after", inputDigest: digest("4"), expectedParent: root,
     }, (cursor) => {
       expect(cursor).toBe("3");
       return { root: digest("d"), receiptBytes: Uint8Array.of(0x44) };
