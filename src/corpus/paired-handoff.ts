@@ -16,14 +16,15 @@ export interface PairEntryRef { subject_id: string; object_entity_id: string }
 export interface PairWithdrawal { side: "a" | "b"; assertion_id: string }
 export interface VerifyPairedInput { pin: BackendTemplatePin; profile: BoundArrowProfile; entry: PairEntryRef; a: PairSide; b: PairSide; withdraw?: PairWithdrawal }
 export interface PairSideSummary { release_id: string; source_plan_digest: string; group: PairGroup; object_entity_id: string; fact_key: string; slot_key: string; assertion_ids: string[]; evidence_ids: string[]; slice_sha256s: string[] }
+interface PairPath { hops: string[]; leaf_object: string; leaf_literal?: string }
 export interface PairedHandoff {
   schema: typeof PAIR_SCHEMA; template_pin: string; entry: { assertion_id: string; evidence_id: string; fact_key: string; evidence_slice_sha256: string };
   a: PairSideSummary & { calls_assertion_id: string }; b: PairSideSummary & { calls_assertion_id: string };
-  paths: { a: { hops: string[]; leaf_object: string }; b: { hops: string[]; leaf_object: string } };
+  paths: { a: PairPath; b: PairPath };
   index: { train: { group: PairGroup; release_id: string; source_plan_digest: string }[]; dev: { group: PairGroup; release_id: string; source_plan_digest: string }[] };
   mixed_pins: 0; withdrawn: ({ side: "a" | "b"; assertion_id: string; surviving_assertion_ids: string[] } | null); digest: string;
 }
-interface SideFacts { summary: PairSideSummary; assertions: SlotAssertionRow[]; entryId: string; entryEvidence: string; entryFact: string; entrySlice: string; callsIds: string[] }
+interface SideFacts { summary: PairSideSummary; parent: unknown; assertions: SlotAssertionRow[]; entryId: string; entryEvidence: string; entryFact: string; entrySlice: string; callsIds: string[] }
 const pick = (rows: Record<string, unknown>[], predicate: string, subject: string, object?: string): Record<string, unknown>[] =>
   rows.filter((r) => r["predicate"] === predicate && r["subject_id"] === subject && (object === undefined || r["object_entity_id"] === object));
 const str = (row: Record<string, unknown>, key: string): string => text(row[key]) ? row[key] as string : refuse("bad-side", `an assertion row lacks its ${key}`);
@@ -63,10 +64,10 @@ function derived(side: PairSide, label: string, pin: BackendTemplatePin, profile
   } catch (e) { refuse(e instanceof EditError ? e.code.replace("corpus-edit-", "") : "bad-side", `side ${label}: ${msgOf(e)}`); }
   verifyTemplate(assertions, side.tables["fragments"], pin, label);
   const split: PairSplit = plan["split"] === "train" ? "train" : plan["split"] === "validation" ? "dev" : refuse("bad-side", `side ${label} sealed split ${String(plan["split"])} is neither train nor validation (dev)`);
-  return { release_id: manifest["release_id"], source_plan_digest: body["source_plan"], assertions, group: { family_id: plan["family_id"], split, cutoff_ref: plan["cutoff_ref"], permitted_use: policies["permitted_use"], exclusions: plan["exclusions"] } };
+  return { release_id: manifest["release_id"], source_plan_digest: body["source_plan"], parent: body["parent"], assertions, group: { family_id: plan["family_id"], split, cutoff_ref: plan["cutoff_ref"], permitted_use: policies["permitted_use"], exclusions: plan["exclusions"] } };
 }
 function facts(side: PairSide, entry: PairEntryRef, label: string, pin: BackendTemplatePin, profile: BoundArrowProfile): SideFacts {
-  const { assertions, ...sealed } = derived(side, label, pin, profile);
+  const { assertions, parent, ...sealed } = derived(side, label, pin, profile);
   const evidenceRows = Array.isArray(side.tables.evidence) ? side.tables.evidence : refuse("bad-side", `side ${label} carries no assertion and evidence tables`);
   const evidence = new Map<string, Record<string, unknown>>();
   for (const row of evidenceRows) { const id = str(row, "evidence_id"), held = evidence.get(id); if (held !== undefined && JSON.stringify(held) !== JSON.stringify(row)) refuse("bad-side", `side ${label} evidence ${id} carries two contents`); evidence.set(id, row); }
@@ -78,10 +79,25 @@ function facts(side: PairSide, entry: PairEntryRef, label: string, pin: BackendT
   const evidenceIds = [...new Set(backend.map((r) => str(r, "evidence_version")))].sort();
   const slices = evidenceIds.map((id) => str(evidence.get(id) ?? refuse("backend-evidence", `side ${label} backend evidence ${id} is not projected`), "slice_sha256")).sort();
   const entryRow = entryRows[0]!, entryEvidence = evidence.get(str(entryRow, "evidence_version")) ?? refuse("entry-moved", `side ${label} entry evidence is not projected`);
-  return { assertions, summary: { ...sealed, object_entity_id: one("object_entity_id"), fact_key: one("fact_key"), slot_key: one("slot_key"), assertion_ids: backend.map((r) => str(r, "assertion_id")).sort(), evidence_ids: evidenceIds, slice_sha256s: slices },
+  return { assertions, parent, summary: { ...sealed, object_entity_id: one("object_entity_id"), fact_key: one("fact_key"), slot_key: one("slot_key"), assertion_ids: backend.map((r) => str(r, "assertion_id")).sort(), evidence_ids: evidenceIds, slice_sha256s: slices },
     entryId: str(entryRow, "assertion_id"), entryEvidence: str(entryRow, "evidence_version"), entryFact: str(entryRow, "fact_key"), entrySlice: str(entryEvidence, "slice_sha256"), callsIds: pick(assertions, "calls", dispatch, one("object_entity_id")).map((r) => str(r, "assertion_id")) };
 }
-/** Verify the pair and bind the train/dev index: every refusal names its side and field first. */
+
+function pathFor(side: SideFacts, withdrawnId?: string): PairPath {
+  const leaf_object = side.summary.object_entity_id;
+  const literals = pick(side.assertions, "returns_literal", leaf_object)
+    .sort((a, b) => str(a, "assertion_id").localeCompare(str(b, "assertion_id")));
+  if (literals.length === 0) return { hops: [side.entryId, side.callsIds[0]!], leaf_object };
+  const encoded = literals[0]!.literal_bytes;
+  if (typeof encoded !== "string" || literals.some((row) =>
+    row.object_kind !== "literal" || row.literal_datatype !== "xsd:string" || row.literal_bytes !== encoded))
+    return refuse("path-literal", "backend returns do not anchor one string literal");
+  const backend = side.summary.assertion_ids.find((id) => id !== withdrawnId)!;
+  const leaf_literal = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(encoded, "base64url"));
+  return { hops: [side.entryId, backend, str(literals[0]!, "assertion_id")], leaf_object, leaf_literal };
+}
+
+/** Verify one A/B lineage and bind its sealed releases to their common split. */
 export function verifyPairedHandoff(input: VerifyPairedInput): PairedHandoff {
   let pin!: BackendTemplatePin;
   try { pin = validateBackendPin(input.pin); } catch (e) { refuse("bad-pin", msgOf(e)); }
@@ -89,6 +105,9 @@ export function verifyPairedHandoff(input: VerifyPairedInput): PairedHandoff {
   if (!record(input.entry) || !text(input.entry.subject_id) || !text(input.entry.object_entity_id)) refuse("bad-side", "the entry hop names no subject and object");
   const fa = facts(input.a, input.entry, "a", pin, input.profile), fb = facts(input.b, input.entry, "b", pin, input.profile);
   if (fa.summary.release_id === fb.summary.release_id) refuse("bad-side", "both sides name the same sealed release_id");
+  if (fb.parent !== fa.summary.release_id) refuse("parent", "side b parent must be side a release_id");
+  if (fa.summary.group.family_id !== fb.summary.group.family_id) refuse("index-family", "a lineage must stay in one family");
+  if (fa.summary.group.split !== fb.summary.group.split) refuse("index-split", "a family must stay in one split");
   if (fa.entryId !== fb.entryId || fa.entryEvidence !== fb.entryEvidence || fa.entryFact !== fb.entryFact || fa.entrySlice !== fb.entrySlice) refuse("entry-moved", "the entry --calls--> dispatch assertion, evidence, fact or slice differs across the pair");
   if (fa.summary.slot_key !== fb.summary.slot_key) refuse("slot-moved", "the default_backend slot does not persist across the pair");
   if (fa.summary.fact_key === fb.summary.fact_key || fa.summary.object_entity_id === fb.summary.object_entity_id) refuse("backend-fact", "the backend fact and callee persist unchanged: the pair carries no retarget");
@@ -97,7 +116,6 @@ export function verifyPairedHandoff(input: VerifyPairedInput): PairedHandoff {
   for (const [label, side] of [["a", fa], ["b", fb]] as const) if (side.callsIds.length !== 1) refuse("path-missing", `side ${label} carries ${side.callsIds.length} dispatch --calls--> backend hops`);
   const index: PairedHandoff["index"] = { train: [], dev: [] };
   for (const f of [fa, fb]) index[f.summary.group.split].push({ group: f.summary.group, release_id: f.summary.release_id, source_plan_digest: f.summary.source_plan_digest });
-  if (index.train.length === 0 || index.dev.length === 0) refuse("index-split", "the paired handoff delivers one train and one dev manifest");
   let withdrawn: PairedHandoff["withdrawn"] = null;
   if (input.withdraw !== undefined) {
     const w = input.withdraw;
@@ -111,14 +129,29 @@ export function verifyPairedHandoff(input: VerifyPairedInput): PairedHandoff {
     if (surviving.length === 0) refuse("withdrawal-survivor", `withdrawing ${w.assertion_id} leaves no surviving support of its subject, fact and slot on side ${w.side}`);
     withdrawn = { side: w.side, assertion_id: w.assertion_id, surviving_assertion_ids: surviving };
   }
+  const paths = { a: pathFor(fa, withdrawn?.side === "a" ? withdrawn.assertion_id : undefined),
+    b: pathFor(fb, withdrawn?.side === "b" ? withdrawn.assertion_id : undefined) };
+  if ((paths.a.leaf_literal !== undefined || paths.b.leaf_literal !== undefined) &&
+      (paths.a.leaf_literal === undefined || paths.b.leaf_literal === undefined || paths.a.leaf_literal === paths.b.leaf_literal))
+    refuse("path-literal", "both sides must reach different literal answers");
   const body: Omit<PairedHandoff, "digest"> = {
     schema: PAIR_SCHEMA, template_pin: pin.templateDigestSha256,
     entry: { assertion_id: fa.entryId, evidence_id: fa.entryEvidence, fact_key: fa.entryFact, evidence_slice_sha256: fa.entrySlice },
     a: { ...fa.summary, calls_assertion_id: fa.callsIds[0]! }, b: { ...fb.summary, calls_assertion_id: fb.callsIds[0]! },
-    paths: { a: { hops: [fa.entryId, fa.callsIds[0]!], leaf_object: fa.summary.object_entity_id }, b: { hops: [fb.entryId, fb.callsIds[0]!], leaf_object: fb.summary.object_entity_id } },
+    paths,
     index, mixed_pins: 0, withdrawn,
   };
   return { ...body, digest: digestFor(PAIR_DOMAIN, body) };
+}
+export function verifyPairDelivery(inputs: readonly VerifyPairedInput[]) {
+  const lineages = inputs.map(verifyPairedHandoff);
+  const train = lineages.find((lineage) => lineage.a.group.split === "train");
+  const dev = lineages.find((lineage) => lineage.a.group.split === "dev");
+  if (lineages.length !== 2 || !train || !dev) return refuse("delivery-splits", "delivery needs one train and one dev lineage");
+  if (train.a.group.family_id === dev.a.group.family_id) refuse("index-split", "a family must stay in one split");
+  if (lineages.some(({ paths }) => paths.a.leaf_literal === undefined || paths.b.leaf_literal === undefined))
+    refuse("path-literal", "each delivery path must end in a literal");
+  return { train, dev };
 }
 export interface PairedRunInput { aPath: string; bPath: string; pinPath?: string; kitPath?: string; entrySubject?: string; entryObject?: string; withdrawSide?: string; withdrawAssertion?: string } export interface PairedRunResult { exitCode: number; body: Record<string, unknown>; receipt_digest: string }
 /** The CLI runner over two sealed-side JSON documents and the pin document: one JSON envelope, exit 1 on refusal. */
