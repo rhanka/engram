@@ -5,6 +5,7 @@ import { digestFor } from "./identity.js";
 import type { ResolvedGrammar } from "./pilot-grammar.js";
 import { literalReturns, stringLiteral, type LiteralSpan } from "./pilot-literals.js";
 import { refuse, sha, type Language } from "./pilot-plan.js";
+import { emitPilotSignatures, signaturePredicates } from "./pilot-signatures.js";
 import type { PilotAdmission, PilotSourceView } from "./source-profiles.js";
 import { utf16RangeToUtf8 } from "./spans.js";
 
@@ -154,6 +155,7 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
     const children = excluded ? [] : root.namedChildren.filter((node) => !rust || !rustTest(node))
       .map((n) => n.type === "export_statement" ? field(n, "declaration") ?? n : n);
     const functions: Callable[] = [];
+    const signatureSubjects = new Map<number, string>();
     const declarations = new Map<string, number>();
     const otherNames = new Set<string>();
     if (!root.hasError) for (const node of children) {
@@ -189,7 +191,7 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
       nodes.push({ id, label, file_type: "code", source_file: sourceRef });
       return id;
     }
-    function emitLiteral(predicate: "const_value" | "returns_literal", subject: string, value: LiteralSpan) {
+    function emitLiteral(predicate: "const_value" | "returns_literal" | typeof signaturePredicates[number], subject: string, value: LiteralSpan) {
       emitSupport(predicate, subject, { kind: "literal", bytes: Buffer.from(value.text).toString("base64url"),
         datatype: "xsd:string", unit: null, language: null }, value, "literal");
     }
@@ -199,7 +201,11 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
       if (initializer?.type !== "arrow_function") return;
       const body = field(initializer, "body");
       if (body && body.type !== "statement_block") {
-        for (const returned of literalReturns(body, false)) emitLiteral("returns_literal", subject(), returned);
+        for (const returned of literalReturns(body, false)) {
+          const id = subject();
+          signatureSubjects.set(initializer.id, id);
+          emitLiteral("returns_literal", id, returned);
+        }
       }
     }
     if (!root.hasError) {
@@ -221,6 +227,7 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
     const methodTargets = new Map(methods.map((method) => [JSON.stringify([method.owner, method.name.text]), method]));
     for (const { name, body, id, owner } of [...functions, ...methods]) {
       if (!owner && declarations.get(name.text) !== 1) continue;
+      if (body.parent) signatureSubjects.set(body.parent.id, id);
       for (const value of literalReturns(body, rust)) emitLiteral("returns_literal", id, value);
       if ([...descendants(body)].some((n) => n.type === "macro_invocation" || n.type === "with_statement" ||
           (n.type === "call_expression" && n.childForFieldName("function")?.text === "eval"))) continue;
@@ -242,6 +249,8 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
       }
     }
     const covered = root.hasError ? children.filter((node) => !node.hasError) : excluded ? [] : [root];
+    if (!excluded) emitPilotSignatures(covered.flatMap((node) => [...descendants(node, rust ? rustTest : undefined)]),
+      rust, signatureSubjects, emitNode, emitLiteral);
     for (const node of covered) {
       const range = utf16RangeToUtf8(source.bytes, node.startIndex, node.endIndex);
       if (range.endUtf8 > range.startUtf8) coveredRanges.push({ sourceRef, ...range });
