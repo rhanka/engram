@@ -1,6 +1,8 @@
+import childProcess from "node:child_process";
+import { constants as osConstants } from "node:os";
 import { createHash, randomUUID } from "node:crypto";
 import fs, {
-  chmodSync, closeSync, constants, fstatSync, lstatSync, linkSync, mkdirSync, mkdtempSync,
+  chmodSync, closeSync, constants, fchmodSync, fstatSync, fsyncSync, lstatSync, linkSync, mkdirSync, mkdtempSync,
   openSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import type { Stats } from "node:fs";
@@ -30,7 +32,7 @@ export interface PlannedChange extends Change {
   entries: Entry[];
 }
 interface Journal {
-  version: 1;
+  version: 1 | 2;
   backup: string;
   changes: Change[];
   reports: string[];
@@ -38,6 +40,8 @@ interface Journal {
 export interface Pending {
   path: string;
   journal: Journal;
+  dev: number;
+  ino: number;
 }
 
 export class UnsafePath extends Error {}
@@ -70,6 +74,7 @@ export function inspect(root: string, path: string, leafOnly = false): Stats | u
     }
     if (index === parts.length - 1) return info;
   }
+  return undefined;
 }
 
 export function checkedRoot(path: string): string {
@@ -127,28 +132,134 @@ function ensureParent(root: string, path: string) {
   if (info) collision(join(root, parent));
   ensureParent(root, parent);
   mkdirSync(join(root, parent));
+  syncPath(dirname(join(root, parent)));
+}
+
+function syncPath(path: string) {
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function syncParents(from: string, to: string) {
+  syncPath(dirname(to));
+  if (dirname(from) !== dirname(to)) syncPath(dirname(from));
+}
+
+function writeDurable(path: string, data: Buffer | string, mode = 0o600) {
+  const fd = openSync(path, "wx", mode);
+  try {
+    writeFileSync(fd, data);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+// Node's rename() can destroy a concurrently created empty directory. On
+// Linux use the exclusive kernel rename with no check-and-rename fallback.
+// Perl's syscall.ph supplies the number for the host architecture.
+const exclusiveRename = String.raw`
+  require "syscall.ph";
+  my $rename = &SYS_renameat2;
+  my ($from, $to) = @ARGV;
+  if (syscall($rename, -100, $from, -100, $to, 1) == -1) {
+    print 0 + $!;
+    exit 1;
+  }
+`;
+
+function exclusiveMove(from: string, to: string) {
+  const result = childProcess.spawnSync("perl", ["-e", exclusiveRename, "--", from, to], {
+    encoding: "utf8", env: { PATH: process.env.PATH },
+  });
+  if (!result.error && result.status === 0) {
+    syncParents(from, to);
+    return;
+  }
+  if (result.stdout === String(osConstants.errno.EEXIST)) collision(to);
+  throw new Error(`Exclusive migration rename failed at ${to}`);
+}
+
+export function checkApplySupport() {
+  if (process.platform !== "linux") throw new Error("Applying migration requires Linux exclusive directory rename.");
+  // Probe the syscall without path lookups or writes. EBADF confirms the
+  // kernel understood it. Publication then fails closed on unsupported mounts.
+  const probe = 'require "syscall.ph"; my $path = "probe"; syscall(&SYS_renameat2, -1, $path, -1, $path, 1); print 0 + $!;';
+  const result = childProcess.spawnSync("perl", ["-e", probe], { encoding: "utf8", env: { PATH: process.env.PATH } });
+  if (result.status !== 0 || result.stdout !== String(osConstants.errno.EBADF)) {
+    throw new Error("Applying migration requires Linux renameat2 and Perl with syscall.ph.");
+  }
+}
+
+function makePreparationWritable(path: string) {
+  if (!lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) return;
+  chmodSync(path, 0o700);
+  for (const name of readdirSync(path)) {
+    const child = join(path, name);
+    if (lstatSync(child).isDirectory()) makePreparationWritable(child);
+  }
+}
+
+export function validateChanges(root: string, changes: Change[]) {
+  const endpoints = new Set<string>();
+  const device = lstatSync(root).dev;
+  for (const change of changes) {
+    for (const path of new Set([change.source, change.target])) {
+      checkRelative(path);
+      if (path.startsWith(".engram-migration-")) throw new Error(`Reserved migration path: ${join(root, path)}`);
+      if (endpoints.has(path)) collision(join(root, path));
+      endpoints.add(path);
+      const destination = inspect(root, path, true);
+      const parent = dirname(path);
+      const parentInfo = parent === "." ? undefined : inspect(root, parent);
+      if ((destination && destination.dev !== device) || (parentInfo && parentInfo.dev !== device)) {
+        throw new Error(`Migration across filesystems is unsupported at ${join(root, path)}`);
+      }
+    }
+  }
+  for (const path of endpoints) {
+    for (let parent = dirname(path); parent !== "."; parent = dirname(parent)) {
+      if (endpoints.has(parent)) collision(join(root, parent));
+    }
+  }
 }
 
 export function readPending(root: string): Pending | undefined {
   const info = inspect(root, pendingName);
   if (!info) return undefined;
   if (!info.isDirectory()) collision(join(root, pendingName));
-  const journal = JSON.parse(readRegular(root, join(pendingName, "plan.json")).toString("utf8")) as Journal;
-  if (journal.version !== 1 || typeof journal.backup !== "string" || !journal.backup.startsWith(backupPrefix) ||
+  const data = readRegular(root, join(pendingName, "plan.json"));
+  let journal: Journal;
+  try {
+    journal = JSON.parse(data.toString("utf8")) as Journal;
+  } catch {
+    throw new Error(`Invalid migration journal in ${root}`);
+  }
+  if (!journal || (journal.version !== 1 && journal.version !== 2) ||
+      typeof journal.backup !== "string" || !journal.backup.startsWith(backupPrefix) ||
       journal.backup.includes(sep) || !Array.isArray(journal.changes) || !journal.changes.length ||
       !Array.isArray(journal.reports) || journal.reports.some((report) => typeof report !== "string")) {
     throw new Error(`Invalid migration journal in ${root}`);
   }
   checkRelative(journal.backup);
+  const checksum = join(pendingName, "plan.sha256");
+  if ((journal.version === 2 || inspect(root, checksum)) &&
+      readRegular(root, checksum).toString("utf8").trim() !== digest(data)) {
+    throw new Error(`Migration journal verification failed in ${root}`);
+  }
   for (const change of journal.changes) {
-    checkRelative(change.source);
-    checkRelative(change.target);
-    if ([change.source, change.target].some((path) => path.startsWith(".engram-migration-")) ||
+    if (!change || typeof change.source !== "string" || typeof change.target !== "string" ||
+        typeof change.before !== "string" || typeof change.after !== "string" ||
         !/^[a-f0-9]{64}$/.test(change.before) || !/^[a-f0-9]{64}$/.test(change.after)) {
       throw new Error(`Invalid migration journal entry in ${root}`);
     }
   }
-  return { path: pendingName, journal };
+  validateChanges(root, journal.changes);
+  return { path: pendingName, journal, dev: info.dev, ino: info.ino };
 }
 
 export function prepare(root: string, changes: PlannedChange[], reports: string[]): Pending {
@@ -156,7 +267,7 @@ export function prepare(root: string, changes: PlannedChange[], reports: string[
   const name = relative(root, temporary);
   const backup = backupPrefix + new Date().toISOString().replaceAll(":", "-") + "-" + name.slice(preparingPrefix.length);
   const journal: Journal = {
-    version: 1, backup, reports,
+    version: 2, backup, reports,
     changes: changes.map(({ source, target, before, after }) => ({ source, target, before, after })),
   };
   try {
@@ -166,25 +277,40 @@ export function prepare(root: string, changes: PlannedChange[], reports: string[
         ensureParent(root, destination);
         if (entry.directory) {
           mkdirSync(join(root, destination));
-        } else if (entry.data) {
-          writeFileSync(join(root, destination), entry.data, { flag: "wx" });
         } else {
-          const original = readRegular(root, entry.source);
-          writeFileSync(join(root, destination), original, { flag: "wx" });
+          writeDurable(join(root, destination), entry.data ?? readRegular(root, entry.source));
         }
       }
+      // Sync each directory after its entries, and persist file modes as well.
       for (const entry of [...change.entries].reverse()) {
-        chmodSync(join(temporary, "staged", entry.target), entry.mode);
+        const target = join(temporary, "staged", entry.target);
+        const fd = openSync(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+        try {
+          fchmodSync(fd, entry.mode);
+          fsyncSync(fd);
+        } finally {
+          closeSync(fd);
+        }
       }
+      syncPath(dirname(join(temporary, "staged", change.target)));
       requireFingerprint(root, join(name, "staged", change.target), change.after);
       requireFingerprint(root, change.source, change.before);
     }
-    writeFileSync(join(temporary, "plan.json"), JSON.stringify(journal, null, 2) + "\n", { flag: "wx", mode: 0o600 });
-    if (inspect(root, pendingName)) collision(join(root, pendingName));
-    fs.renameSync(temporary, join(root, pendingName));
-    return { path: pendingName, journal };
+    const data = JSON.stringify(journal, null, 2) + "\n";
+    writeDurable(join(temporary, "plan.json"), data);
+    writeDurable(join(temporary, "plan.sha256"), digest(data) + "\n");
+    syncPath(temporary);
+    exclusiveMove(temporary, join(root, pendingName));
+    return readPending(root)!;
   } catch (error) {
-    rmSync(temporary, { recursive: true, force: true });
+    try {
+      makePreparationWritable(temporary);
+      rmSync(temporary, { recursive: true, force: true });
+    } catch (cleanup) {
+      throw new Error(`${(error as Error).message}\nCould not remove preparation at ${temporary}.`, {
+        cause: new AggregateError([error, cleanup]),
+      });
+    }
     throw error;
   }
 }
@@ -216,40 +342,75 @@ export function verifyPending(root: string, pending: Pending) {
   for (const change of pending.journal.changes) changeStatus(root, pending, change);
 }
 
-function running(pid: number): boolean {
+function processIdentity(pid: number): string | undefined {
   try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ESRCH") return false;
-    throw error;
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    // comm can contain spaces and parentheses. Field 22 is starttime.
+    const start = stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19];
+    const boot = readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
+    return start && boot ? `${boot}:${start}` : undefined;
+  } catch {
+    return undefined;
   }
 }
 
-function claim(root: string, pending: Pending): string {
-  // Each dead or released owner has a single successor slot. Publishing with
-  // an exclusive link lets concurrent resumptions compete without unlinking
-  // a lock that another process may have already acquired.
+function running(pid: number, identity?: string): boolean {
+  try {
+    process.kill(pid, 0);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ESRCH") return false;
+    if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+  }
+  const current = processIdentity(pid);
+  return !identity || !current || current === identity;
+}
+
+function assertPending(root: string, pending: Pending) {
+  const info = inspect(root, pending.path);
+  if (!info || info.dev !== pending.dev || info.ino !== pending.ino) {
+    throw new Error(`Migration journal changed in ${root}; rerun the plan.`);
+  }
+}
+
+export function verifyClaimAvailable(root: string, pending: Pending): string {
+  assertPending(root, pending);
+  // The exclusive link gives each dead or released owner one successor, even
+  // if two processes resume at the same time.
   let previous = "initial";
-  let pid: number | undefined;
+  let owner: { token: string; pid: number; identity?: string } | undefined;
+  const visited = new Set<string>();
   let successor = join(pending.path, "claim-" + previous);
   while (inspect(root, successor)) {
-    const owner = JSON.parse(readRegular(root, successor).toString("utf8")) as { token: string; pid: number };
-    if (!/^[a-f\d-]{36}$/.test(owner.token) || !Number.isSafeInteger(owner.pid) || owner.pid <= 0) {
+    try {
+      owner = JSON.parse(readRegular(root, successor).toString("utf8")) as NonNullable<typeof owner>;
+    } catch {
+      throw new Error("Invalid migration claim: " + join(root, successor));
+    }
+    if (!owner || !/^[a-f\d-]{36}$/.test(owner.token) || !Number.isSafeInteger(owner.pid) || owner.pid <= 0 ||
+        owner.pid > 0x7fffffff || (owner.identity !== undefined && typeof owner.identity !== "string") || visited.has(owner.token)) {
       throw new Error(`Invalid migration claim: ${join(root, successor)}`);
     }
+    visited.add(owner.token);
     previous = owner.token;
-    pid = owner.pid;
     successor = join(pending.path, "claim-" + previous);
   }
-  if (pid !== undefined && !inspect(root, join(pending.path, "released-" + previous)) && running(pid)) {
-    throw new Error(`A migration is already applying in ${root} (PID ${pid})`);
+  if (owner && !inspect(root, join(pending.path, "released-" + previous)) && running(owner.pid, owner.identity)) {
+    const release = join(root, pending.path, "released-" + previous);
+    throw new Error(`A migration is active or its owner cannot be verified (PID ${owner.pid}) in ${root}. ` +
+      `After independently confirming the owner has stopped, create an empty file at ${release} and retry.`);
   }
+  return successor;
+}
+
+function claim(root: string, pending: Pending): string {
+  const successor = verifyClaimAvailable(root, pending);
   const token = randomUUID();
   const candidate = join(root, pending.path, "candidate-" + token);
-  writeFileSync(candidate, JSON.stringify({ token, pid: process.pid }), { flag: "wx", mode: 0o600 });
+  writeDurable(candidate, JSON.stringify({ token, pid: process.pid, identity: processIdentity(process.pid) }));
   try {
+    assertPending(root, pending);
     linkSync(candidate, join(root, successor));
+    syncPath(dirname(candidate));
   } finally {
     unlinkSync(candidate);
   }
@@ -259,10 +420,15 @@ function claim(root: string, pending: Pending): string {
 export function finish(root: string, pending: Pending): string {
   const token = claim(root, pending);
   try {
+    assertPending(root, pending);
     return switchPaths(root, pending);
   } catch (error) {
-    if (inspect(root, pending.path)) {
-      writeFileSync(join(root, pending.path, "released-" + token), "", { flag: "wx", mode: 0o600 });
+    try {
+      assertPending(root, pending);
+      writeDurable(join(root, pending.path, "released-" + token), "");
+      syncPath(join(root, pending.path));
+    } catch {
+      // The directory may already be the dated backup. Preserve the failure.
     }
     throw error;
   }
@@ -272,22 +438,31 @@ function switchPaths(root: string, pending: Pending): string {
   verifyPending(root, pending);
   for (const change of pending.journal.changes) {
     const { original, staged, saved, replacement, published } = changeStatus(root, pending, change);
+    const from = join(root, change.source);
+    const to = join(root, original);
     if (!saved) {
       ensureParent(root, original);
-      fs.renameSync(join(root, change.source), join(root, original));
+      if (inspect(root, change.source)?.isDirectory()) exclusiveMove(from, to);
+      else fs.renameSync(from, to);
     }
+    syncParents(from, to);
     if (!published) {
       ensureParent(root, change.target);
       if (inspect(root, change.target)) collision(join(root, change.target));
       if (replacement?.isDirectory()) {
-        fs.renameSync(join(root, staged), join(root, change.target));
+        exclusiveMove(join(root, staged), join(root, change.target));
       } else {
         linkSync(join(root, staged), join(root, change.target));
+        syncPath(dirname(join(root, change.target)));
       }
     }
-    if (replacement?.isFile()) unlinkSync(join(root, staged));
+    if (published) syncParents(join(root, staged), join(root, change.target));
+    if (replacement?.isFile()) {
+      unlinkSync(join(root, staged));
+      syncPath(dirname(join(root, staged)));
+    }
   }
   const backup = join(root, pending.journal.backup);
-  fs.renameSync(join(root, pending.path), backup);
+  exclusiveMove(join(root, pending.path), backup);
   return backup;
 }

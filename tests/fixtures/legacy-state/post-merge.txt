@@ -1,0 +1,66 @@
+# engram-post-merge-hook-start
+# Marks graph state stale after merges and optionally rebuilds code-only graph.
+# Installed by: engram hook install
+
+
+# Shared engram hook helpers. Hooks are advisory and must not block git.
+engram_should_skip() {
+    GIT_DIR=$(git rev-parse --git-dir 2>/dev/null)
+    [ -z "$GIT_DIR" ] && return 1
+    [ -d "$GIT_DIR/rebase-merge" ] && return 0
+    [ -d "$GIT_DIR/rebase-apply" ] && return 0
+    [ -f "$GIT_DIR/MERGE_HEAD" ] && return 0
+    [ -f "$GIT_DIR/CHERRY_PICK_HEAD" ] && return 0
+    return 1
+}
+
+engram_has_state() {
+    [ -f ".engram/graph.json" ] || [ -f ".engram/graph.json" ] || [ -d ".engram" ] || [ -d ".engram" ]
+}
+
+engram_mark_stale() {
+    ENGRAM_STALE_REASON=${1:-hook}
+    mkdir -p ".engram"
+    printf "1\n" > ".engram/needs_update"
+    if engram_detect_cmd; then
+        $ENGRAM_CMD hook-mark-stale "$ENGRAM_STALE_REASON" >/dev/null 2>&1 || true
+    fi
+}
+
+engram_detect_cmd() {
+    if command -v engram >/dev/null 2>&1; then
+        ENGRAM_CMD="engram"
+        return 0
+    fi
+    echo "[engram hook] engram not found. Install with: npm install -g @sentropic/engram"
+    return 1
+}
+
+engram_rebuild_code() {
+    engram_detect_cmd || return 0
+    if [ -n "${XDG_CACHE_HOME:-}" ]; then
+        ENGRAM_CACHE_DIR="$XDG_CACHE_HOME/engram"
+    elif [ -n "${LOCALAPPDATA:-}" ]; then
+        ENGRAM_CACHE_DIR="$LOCALAPPDATA/engram"
+    elif [ -n "${HOME:-}" ]; then
+        ENGRAM_CACHE_DIR="$HOME/.cache/engram"
+    else
+        ENGRAM_CACHE_DIR=".engram"
+    fi
+    ENGRAM_LOG="$ENGRAM_CACHE_DIR/rebuild.log"
+    mkdir -p "$ENGRAM_CACHE_DIR"
+    if command -v nohup >/dev/null 2>&1; then
+        nohup sh -c "$ENGRAM_CMD hook-rebuild || true" > "$ENGRAM_LOG" 2>&1 < /dev/null &
+    else
+        sh -c "$ENGRAM_CMD hook-rebuild || true" > "$ENGRAM_LOG" 2>&1 < /dev/null &
+    fi
+    disown 2>/dev/null || true
+}
+
+engram_should_skip && exit 0
+engram_has_state || exit 0
+engram_mark_stale "post-merge"
+ENGRAM_CHANGED=$(git diff --name-only ORIG_HEAD HEAD 2>/dev/null || true)
+export ENGRAM_CHANGED
+engram_rebuild_code
+# engram-post-merge-hook-end
