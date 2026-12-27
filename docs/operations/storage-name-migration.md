@@ -23,6 +23,16 @@ RETURN old.namespace AS namespace, properties(old) AS legacy,
 
 Resolve null namespaces, duplicate records, any populated archive keys and any disagreement between the legacy and current properties before proceeding. Check that `EngramArchivedMeta` is available for these snapshots and that the legacy metadata nodes have no application relationships.
 
+```cypher
+MATCH (archived:EngramArchivedMeta)
+RETURN archived.archived_namespace AS archiveKey, properties(archived) AS metadata;
+```
+
+```cypher
+MATCH (old:EngramMeta)-[r]-(neighbor)
+RETURN old.namespace AS namespace, type(r) AS relationship, labels(neighbor) AS neighborLabels;
+```
+
 Run the following two statements in a single write transaction. A node that already has both labels keeps its properties. For separate nodes the copy preserves the current record when the preflight confirmed it is identical, and archives the legacy node under an archive key outside the active namespace.
 
 ```cypher
@@ -88,6 +98,8 @@ VALUES (@namespace, @topology_signature, @pushed_at, @tool_version);
 ```
 
 Create the destination graph with namespace-scoped vertex and edge keys.
+
+Compare the source graph's labels and projected properties to the definition below. Carry over any additional properties, including their expressions and aliases, and any backing columns the expressions use. Compare representative source and destination graph queries for these properties before switching databases.
 
 ```sql
 CREATE PROPERTY GRAPH engram
