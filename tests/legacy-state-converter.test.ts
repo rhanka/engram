@@ -195,7 +195,15 @@ it("converts old output and updates mixed installations without touching unrelat
   expect(read(root, ".git/hooks/post-merge")).toContain('ENGRAM_CMD="engram"');
   expect(read(root, ".git/hooks/post-merge")).toContain("$ENGRAM_CMD hook-rebuild");
   expect(read(root, ".git/hooks/post-merge")).toContain("export ENGRAM_CHANGED");
-  expect(statSync(join(root, ".git/hooks/post-merge")).mode & 0o111).toBeTruthy();
+  if (process.platform === "win32") {
+    // Make the generated block exit before it can start a graph rebuild.
+    mkdirSync(join(root, ".git/rebase-merge"));
+    const hook = spawnSync("git", ["-C", root, "-c", "core.hooksPath=.git/hooks", "hook", "run", "post-merge", "--", "0"], { encoding: "utf8" });
+    expect(hook.status, hook.stderr).toBe(0);
+    expect((hook.stdout + hook.stderr).trim()).toBe("custom");
+  } else {
+    expect(statSync(join(root, ".git/hooks/post-merge")).mode & 0o111).toBeTruthy();
+  }
   expect(read(root, "AGENTS.md")).toContain("## engram\n");
   expect(read(root, "AGENTS.md")).toContain("$engram");
   expect(read(root, "AGENTS.md")).toContain("## Other\nMention engram.");
@@ -479,6 +487,20 @@ function crashRunner() {
     spawnSync(process.execPath, [runner, join(runtime, "legacy-state-converter.js"), root, String(step),
       raceTarget ?? "", platform ?? "", raceKind ?? "", userDirectory ?? ""], { encoding: "utf8", env: { ...process.env, PATH: "" } });
 }
+
+it("reports an extensionless shell script without POSIX execute bits on Windows", () => {
+  const root = project();
+  const script = "#!/bin/sh\r\nengram query\r\n";
+  put(root, "scripts/example", script, 0o644);
+
+  const applied = crashRunner()(root, 0, undefined, "win32");
+
+  expect(applied.stderr).toBe("");
+  expect(applied.status).toBe(0);
+  const { result } = JSON.parse(applied.stdout) as { result: ReturnType<typeof migrateLegacyState> };
+  expect(portable(result.reports.join("\n"))).toContain("scripts/example: legacy shell script reference");
+  expect(read(root, "scripts/example")).toBe(script);
+});
 
 it.each(["skills", "AGENTS.md"])("preserves home artifact contents around unreadable entries under %s", (directory) => {
   const root = project();
@@ -839,22 +861,24 @@ it("does not rewrite a pinned artifact on a second pass after moving its state t
 it("keeps scanning siblings after an unreadable entry and leaves moved data stable", () => {
   const root = project();
   const artifact = '{"schema":"engram_graph_v1"}';
-  put(root, "skills/00-unreadable", "unknown pin metadata", 0o000);
+  const windows = process.platform === "win32";
+  put(root, "skills/00-unreadable", "unknown pin metadata", windows ? 0o644 : 0o000);
   put(root, "skills/pins.json", JSON.stringify({ ".engram/pinned.json": "a".repeat(64) }));
   put(root, ".engram/.engram_cache.json", artifact);
   put(root, ".engram/pinned.json", artifact);
-  let result;
-  if (process.platform === "win32") {
-    const applied = crashRunner()(root, 0, undefined, "unreadable");
+  const run = windows ? crashRunner() : undefined;
+  const apply = (): ReturnType<typeof migrateLegacyState> => {
+    if (!run) return migrateLegacyState({ root, apply: true });
+    const applied = run(root, 0, undefined, "unreadable");
     expect(applied.stderr).toBe("");
-    result = JSON.parse(applied.stdout).result as ReturnType<typeof migrateLegacyState>;
-  } else {
-    result = migrateLegacyState({ root, apply: true });
-  }
+    expect(applied.status).toBe(0);
+    return JSON.parse(applied.stdout).result;
+  };
+  const result = apply();
   expect(result.reports.join("\n")).toMatch(/00-unreadable.*pin coverage uncertain/);
   expect(result.reports.join("\n")).toMatch(/pinned\.json.*digest-pinned/);
   expect(read(root, ".engram/.engram_cache.json")).toBe(artifact);
-  expect(migrateLegacyState({ root, apply: true }).changes).toEqual([]);
+  expect(apply().changes).toEqual([]);
 });
 
 it("moves a known skill and version marker while reporting custom skill directories", () => {
