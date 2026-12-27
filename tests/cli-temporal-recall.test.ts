@@ -263,27 +263,13 @@ describe("temporal recall configured store", () => {
     expect(result.source).toMatchObject({ kind: "store", storeId: "fake-time" });
   });
 
-  it("keeps ENGRAM_STORE as a deprecated fallback for store selection", async () => {
-    clearEngramEnvWarningsForTests();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      const resolveStore = vi.fn(async () => fakeStore());
-      const result = await recallAsOf(
-        { asOf: 100 },
-        {
-          env: { ENGRAM_STORE: "fake-time" } as NodeJS.ProcessEnv,
-          resolveStore,
-        },
-      );
-      expect(resolveStore).toHaveBeenCalledOnce();
-      expect(resolveStore.mock.calls[0][0]).toBe("fake-time");
-      expect(result.source).toMatchObject({ kind: "store", storeId: "fake-time" });
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining("ENGRAM_STORE is deprecated"),
-      );
-    } finally {
-      warn.mockRestore();
-    }
+  it("refuses ENGRAM_STORE before opening a backend", async () => {
+    const resolveStore = vi.fn(async () => fakeStore());
+    await expect(recallAsOf(
+      { asOf: 100 },
+      { env: { ENGRAM_STORE: "private-store-setting" }, resolveStore },
+    )).rejects.toThrow(/^ENGRAM_STORE is set\. Use ENGRAM_STORE instead\.$/);
+    expect(resolveStore).not.toHaveBeenCalled();
   });
 
   it("surfaces capability misses and query failures without file fallback", async () => {

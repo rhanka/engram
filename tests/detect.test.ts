@@ -1,3 +1,4 @@
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdirSync, readFileSync, writeFileSync, rmSync, statSync, symlinkSync, utimesSync } from "node:fs";
 import { join } from "node:path";
@@ -145,16 +146,20 @@ describe("detect", () => {
     expect(result.files.code).toHaveLength(1);
   });
 
-  it("skips current and legacy engram state directories", () => {
-    mkdirSync(join(tmpDir, ".engram"), { recursive: true });
-    mkdirSync(join(tmpDir, ".engram"), { recursive: true });
+  it("requires conversion and excludes generated state even when both spellings exist", () => {
+    mkdirSync(join(tmpDir, ".engram"));
     writeFileSync(join(tmpDir, ".engram", "generated.ts"), "export const hidden = true;");
-    writeFileSync(join(tmpDir, ".engram", "generated.ts"), "export const legacy = true;");
     writeFileSync(join(tmpDir, "main.ts"), "export const kept = true;");
+    expect(() => detect(tmpDir)).toThrow(/engram migrate-state/);
+    const migration = migrateLegacyState({ root: tmpDir, apply: true });
 
-    const result = detect(tmpDir);
-
-    expect(result.files.code).toEqual([join(tmpDir, "main.ts")]);
+    mkdirSync(join(tmpDir, ".engram"));
+    const old = join(tmpDir, ".engram", "generated.ts");
+    writeFileSync(old, "export const legacy = true;");
+    const kept = join(tmpDir, "main.ts");
+    expect(detect(tmpDir).files.code).toEqual([kept]);
+    const backup = join(migration.backups[0], "originals", ".engram", "generated.ts");
+    expect(detect(tmpDir, { candidateFiles: [kept, old, backup] }).files.code).toEqual([kept]);
   });
 
   it("skips sensitive files", () => {
@@ -198,6 +203,7 @@ describe("detect", () => {
   });
 
   it("does not treat inline hashes as .engramignore comments", () => {
+    mkdirSync(join(tmpDir, ".git"));
     writeFileSync(join(tmpDir, ".engramignore"), "ignored.py # comment\n");
     writeFileSync(join(tmpDir, "ignored.py"), "# should be ignored");
     writeFileSync(join(tmpDir, "kept.py"), "# should be kept");

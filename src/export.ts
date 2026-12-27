@@ -243,7 +243,7 @@ function buildFreshnessMetadata(outputPath: string): { built_from_commit?: strin
   const resolved = resolve(outputPath);
   if (basename(resolved) !== "graph.json") return {};
   const stateDir = basename(dirname(resolved));
-  if (stateDir !== ".engram" && stateDir !== ".engram" && stateDir !== ".engram") return {};
+  if (stateDir !== ".engram") return {};
   const root = dirname(dirname(resolved));
   const head = safeGitRevParse(root, ["HEAD"]);
   return head ? { built_from_commit: head } : {};

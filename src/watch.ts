@@ -11,7 +11,6 @@ import {
   ALL_KNOWN_STATE_DIRS,
   resolveEngramPaths,
   resolveWorkingFileInput,
-  legacyWorkingFilePath,
 } from "./paths.js";
 import {
   CODE_EXTENSIONS,
@@ -23,6 +22,7 @@ import {
 } from "./detect.js";
 import { inspectInputScope } from "./input-scope.js";
 import { markLifecycleAnalyzed, markLifecycleStale, readLifecycleMetadata } from "./lifecycle.js";
+import { requireMigratedState } from "./legacy-state-guard.js";
 import { engramEnv } from "./env.js";
 import { safeGitRevParse } from "./git.js";
 import {
@@ -213,6 +213,7 @@ export async function rebuildCode(
     enrichment?: RebuildEnrichmentOptions;
   } = {},
 ): Promise<boolean> {
+  requireMigratedState(watchPath);
   try {
     const paths = resolveEngramPaths({ root: watchPath });
     let previousProvenance: ExtractionProvenance | undefined;
@@ -637,9 +638,7 @@ export async function rebuildCode(
 
       if (descriptionsComplete && !hasUnansweredAssistantWork) {
         // Descriptions are complete and no pending assistant instructions remain.
-        for (const marker of [paths.describePending, legacyWorkingFilePath(paths.describePending)]) {
-          if (existsSync(marker)) unlinkSync(marker);
-        }
+        if (existsSync(paths.describePending)) unlinkSync(paths.describePending);
       } else if (hasUnansweredAssistantWork) {
         // C1: assistant emitted instruction files but they have not been answered yet.
         const parts: string[] = [];
@@ -699,6 +698,7 @@ export interface CheckUpdateResult {
 }
 
 export function checkUpdate(root: string): CheckUpdateResult {
+  requireMigratedState(root);
   const paths = resolveEngramPaths({ root });
   const metadata = readLifecycleMetadata(root);
   const reasons: string[] = [];
@@ -840,6 +840,7 @@ export async function rebuildWatchBatch(
   changedPaths: string[],
   options: WatchBatchOptions = {},
 ): Promise<WatchBatchOutcome> {
+  requireMigratedState(watchPath);
   const codeChanged = changedPaths.some((p) =>
     CODE_EXTENSIONS.has(extname(p).toLowerCase()),
   );
@@ -914,6 +915,7 @@ export async function watch(
     citationsTopK?: number;
   } = {},
 ): Promise<void> {
+  requireMigratedState(watchPath);
   let chokidar: typeof import("chokidar");
   try {
     chokidar = await import("chokidar");
@@ -934,9 +936,7 @@ export async function watch(
     ignored: [
       /node_modules/,
       /\.git/,
-      /\.engram/,
-      /\.engram/,
-      /.engram/,
+      (path) => ALL_KNOWN_STATE_DIRS.some((stateDir) => path.includes(stateDir)),
     ],
   });
 

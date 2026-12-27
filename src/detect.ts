@@ -1,4 +1,3 @@
-import { requireMigratedIgnore } from "./legacy-state-guard.js";
 /**
  * File discovery, type classification, and corpus health checks.
  */
@@ -9,9 +8,12 @@ import { join, resolve, extname, basename, relative, sep, dirname, isAbsolute } 
 import { createHash } from "node:crypto";
 import {
   ALL_KNOWN_STATE_DIRS,
+  DEFAULT_ENGRAM_STATE_DIR,
   defaultManifestPath,
   resolveEngramPaths,
 } from "./paths.js";
+import { isMigrationDirectory, stateNames } from "./legacy-state-names.js";
+import { requireMigratedIgnore, requireMigratedState } from "./legacy-state-guard.js";
 import { FileType } from "./types.js";
 import { googleWorkspaceEnabled } from "./google-workspace.js";
 import { fileWithinSizeCap, zipWithinCaps } from "./office-guard.js";
@@ -761,6 +763,7 @@ function resolveCandidateFiles(
 export function detect(root: string, options?: DetectOptions): DetectionResult {
   const followSymlinks = options?.followSymlinks ?? false;
   const rootResolved = resolve(root);
+  requireMigratedState(rootResolved);
   const paths = resolveEngramPaths({ root: rootResolved });
   const ignorePatterns = loadEngramignore(rootResolved);
   // CLI --exclude patterns are anchored at the scan root and appended last
@@ -802,6 +805,9 @@ export function detect(root: string, options?: DetectOptions): DetectionResult {
   for (const p of allFiles) {
     if (seen.has(p)) continue;
     seen.add(p);
+
+    const directories = relative(rootResolved, p).split(sep).slice(0, -1);
+    if (directories.some((name) => isMigrationDirectory(name) || stateNames.includes(name))) continue;
 
     const inMemory = existsSync(memoryDir) && p.startsWith(memoryDir);
     if (!inMemory) {
@@ -921,7 +927,7 @@ function manifestProjectRoot(manifestPath: string, options?: SaveManifestOptions
 
   const manifestDir = resolve(dirname(manifestPath));
   const stateDirName = basename(manifestDir);
-  if ((ALL_KNOWN_STATE_DIRS as readonly string[]).includes(stateDirName)) {
+  if (stateDirName === DEFAULT_ENGRAM_STATE_DIR) {
     return dirname(manifestDir);
   }
   return process.cwd();

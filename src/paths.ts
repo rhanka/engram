@@ -259,20 +259,11 @@ export function defaultTranscriptsDir(root?: string): string {
   return resolveEngramPaths({ root }).transcriptsDir;
 }
 
-/** Worktree state dir kind, `.engram/` first. Pure existence probe. */
+/** Historical state kinds are retained in this type for API compatibility. */
 export type WorktreeStateKind = "engram" | "engram" | ".engram" | null;
 
-/**
- * H0 (LIVE §7): recognize engram/legacy state without granting any write
- * permission. Read-only: never creates, warns through, or writes back to any
- * state directory.
- */
 export function detectWorktreeStateKind(root: string): WorktreeStateKind {
-  const resolved = resolve(root);
-  if (existsSync(join(resolved, DEFAULT_ENGRAM_STATE_DIR))) return "engram";
-  if (existsSync(join(resolved, DEFAULT_ENGRAM_STATE_DIR))) return "engram";
-  if (existsSync(join(resolved, LEGACY_ENGRAM_STATE_DIR))) return ".engram";
-  return null;
+  return hasEngramState(root) ? "engram" : null;
 }
 
 /** Read-only `.engram/` recognition for the live-signal path. Never writes. */
