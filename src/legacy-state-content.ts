@@ -7,13 +7,13 @@ import {
   codexHookCommand, currentGitAttribute, currentGitDriverHeader, currentMarkdownSection,
   earlyGeminiMcpEntry, geminiMcpEntry, generatedAssistantFiles, generatedClaudeCommands, generatedGitHooks, generatedMarkdown,
   generatedReplacement, generatedSkills, gitAttribute, gitDriverCommand, gitDriverHeader, gitDriverLabel,
-  hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyProvenanceKeys, legacyStudioBundleKey, legacyMarkdownHeading, legacyOutputName, markdownSection,
+  hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyImageRoutingSchemas, legacyProvenanceKeys, legacyStudioBundleKey, legacyMarkdownHeading, legacyOutputName, markdownSection,
   newName, oldGitAttribute, oldName,
   openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, slashPath, stateDirectoryReference, statePathKeys, stateReference,
 } from "./legacy-state-names.js";
 
 export type ContentKind = "state" | "yaml" | "ignore" | "assistant" | "markdown" |
-  "converted-markdown" | "studio-html" | "client-json" | "client-toml" | "attributes" | "git-config" | "hook" | "copy";
+  "converted-markdown" | "routing-schema" | "studio-html" | "client-json" | "client-toml" | "attributes" | "git-config" | "hook" | "copy";
 
 export function collision(location: string): never {
   throw new Error(`Migration collision at ${location}. Resolve the old and new entries before applying.`);
@@ -247,6 +247,39 @@ function migrateYaml(text: string, location: string, report: (message: string) =
   return additions.length ? output + (output.endsWith("\n") ? "" : newline) + additions.join(newline) + newline : output;
 }
 
+function migrateRoutingSchema(text: string, location: string, report: (message: string) => void): string {
+  if (![...legacyImageRoutingSchemas.keys()].some((schema) => text.includes(schema))) return text;
+  if (location.endsWith(".json")) {
+    try { JSON.parse(text); } catch { return text; }
+  }
+  const document = parseDocument(text);
+  const schema = document.get("schema", true);
+  if (!isScalar(schema) || !schema.range || typeof schema.value !== "string") return text;
+  const replacement = legacyImageRoutingSchemas.get(schema.value);
+  if (!replacement) return text;
+  if (document.errors.length) {
+    report(`${location}: invalid routing artifact; review manually`);
+    return text;
+  }
+  let sealed = false;
+  visit(document, {
+    Pair(_, pair) {
+      if (isScalar(pair.key) && /^(?:signatures?|signed|digest|sha256|sha512|integrity|contentDigest|pinnedDigest)$/i.test(String(pair.key.value))) sealed = true;
+    },
+    Scalar(_, scalar) {
+      if (/^(?:[a-f\d]{64}|[a-f\d]{128})$/i.test(String(scalar.value))) sealed = true;
+    },
+  });
+  if (sealed) {
+    report(`${location}: routing artifact contains integrity fields; retain its bytes`);
+    return text;
+  }
+  const [start, end] = schema.range;
+  const raw = text.slice(start, end);
+  const converted = raw.replace(schema.value, replacement);
+  return text.slice(0, start) + (converted === raw ? JSON.stringify(replacement) : converted) + text.slice(end);
+}
+
 function migrateStudioHtml(text: string, location: string, report: (message: string) => void): string {
   if (!text.includes(legacyStudioBundleKey)) return text;
   const legacyAssignment = `window.${legacyStudioBundleKey} = `;
@@ -275,6 +308,7 @@ function migrateStudioHtml(text: string, location: string, report: (message: str
 export function migrateText(text: string, kind: ContentKind, location: string, report: (message: string) => void, stateDir?: string, integrationPath?: string, movePlugin?: boolean): string {
   switch (kind) {
     case "copy": return text;
+    case "routing-schema": return migrateRoutingSchema(text, location, report);
     case "studio-html": return migrateStudioHtml(text, location, report);
     case "converted-markdown": {
       const header = /^\uFEFF?---[^\S\r\n]*\r?\n([\s\S]*?)^---[^\S\r\n]*(?=\r?$)/m.exec(text);

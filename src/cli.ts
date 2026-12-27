@@ -2616,7 +2616,7 @@ export async function main(): Promise<void> {
     .version(VERSION)
     .addHelpText(
       "after",
-      "\nCompat: the `engram` bin, engram_*_v1 schema ids, and engram_* tables remain accepted as deprecated aliases.",
+      "\nCompat: the `engram` bin remains a deprecated alias. Use `engram migrate-state` for legacy project files. For database mirrors, see docs/operations/storage-name-migration.md.",
     );
 
   program
