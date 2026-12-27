@@ -1,5 +1,5 @@
 /**
- * `engram time-slice` runner: source selection, strict timestamp parsing,
+ * `Engram time-slice` runner: source selection, strict timestamp parsing,
  * write safety (never the source, no silent overwrite), dry-run default, and
  * JSON report purity.
  */

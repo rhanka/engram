@@ -93,7 +93,7 @@ describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
     tempDirs.push(projectDir);
     mkdirSync(join(projectDir, ".claude"), { recursive: true });
 
-    // Set up a settings.json with a engram hook + an unrelated hook.
+    // Set up a settings.json with a Engram hook + an unrelated hook.
     writeFileSync(
       join(projectDir, ".claude", "settings.json"),
       JSON.stringify({
@@ -116,7 +116,7 @@ describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
       }, null, 2),
       "utf-8",
     );
-    // Create a CLAUDE.md with engram section.
+    // Create a CLAUDE.md with Engram section.
     writeFileSync(
       join(projectDir, "CLAUDE.md"),
       "# Project\n\n## engram\nSome engram content\n",
@@ -132,7 +132,7 @@ describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
       (e.hooks ?? []).map((h) => h.command ?? ""),
     );
 
-    // engram hooks removed.
+    // Engram hooks removed.
     expect(commands.some((c) => c.includes("engram"))).toBe(false);
     // unrelated hook preserved.
     expect(commands.some((c) => c.includes("some-other-tool"))).toBe(true);
@@ -179,7 +179,7 @@ describe("Antigravity registers the Read/Glob PreToolUse hook", () => {
     const cmd = (readHook?.hooks ?? [])[0]?.command ?? "";
     // The command should check for the graph file before nudging.
     expect(cmd).toContain(".engram/graph.json");
-    // The additionalContext must include engram guidance.
+    // The additionalContext must include Engram guidance.
     expect(cmd).toContain("engram");
   });
 
