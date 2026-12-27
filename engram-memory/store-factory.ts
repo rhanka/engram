@@ -104,12 +104,12 @@ export function verifyStoreProvenance(
 export type FencedStoreOpenerV1 = (input: FencedStoreConstructionV1) => Promise<Result<CanonicalMemoryStorePort>>;
 
 export interface CanonicalMemoryStoreFactoryOptionsV1 {
-  /** Engram wires its own sqlite/postgres openers here; the factory never re-implements the broker (§5.7). */
+  /** Graphify wires its own sqlite/postgres openers here; the factory never re-implements the broker (§5.7). */
   readonly open: FencedStoreOpenerV1;
 }
 
 /**
- * Engram-owned fenced-store factory (§5.7). Enforces the single-broker-instance rule (a second live holder is
+ * Graphify-owned fenced-store factory (§5.7). Enforces the single-broker-instance rule (a second live holder is
  * refused STORE_UNAVAILABLE, never queued; released on graceful close()). It PROPAGATES the opener's §5.9 fence
  * mark to the wrapper it returns (the opener stamps only after a real kernel fence) and makes readiness() declare
  * this module's compiled adapter identity; the underlying sqlite/postgres opener owns the fence and the stamp.
