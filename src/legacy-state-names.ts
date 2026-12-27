@@ -7,7 +7,9 @@ export const rootStateFiles = ["graph.json", "flows.json", "scene.json", "bundle
 export const legacyWorkingPrefix = ".graphify_";
 export const workingName = new RegExp("^\\." + legacyWorkingPrefix.slice(1));
 export const workingTarget = ".engram_";
-export const configNames = ["graphify.yaml", "graphify.yml", ".graphifyignore"];
+export const legacyRootConfigNames = ["graphify.yaml", "graphify.yml"] as const;
+export const legacyIgnoreName = ".graphifyignore";
+export const configNames = [...legacyRootConfigNames, legacyIgnoreName];
 export const assistantFiles = [
   ".cursor/rules/graphify.mdc",
   ".agents/rules/graphify.md",

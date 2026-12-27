@@ -1,3 +1,4 @@
+import { requireMigratedIgnore } from "./legacy-state-guard.js";
 /**
  * File discovery, type classification, and corpus health checks.
  */
@@ -576,7 +577,8 @@ function loadGraphifyignore(root: string): GraphifyIgnoreRule[] {
   for (const dir of dirs) {
     // The first file wins even when empty, so a workspace can opt out of
     // inheriting the local Git ignore rules.
-    const ignoreFile = [".engramignore", ".graphifyignore", ".gitignore"]
+    requireMigratedIgnore(dir);
+    const ignoreFile = [".engramignore", ".gitignore"]
       .map((name) => join(dir, name))
       .find((candidate) => existsSync(candidate));
     if (ignoreFile === undefined) continue;
@@ -710,7 +712,7 @@ export interface DetectOptions {
   scope?: InputScopeInspection;
   /**
    * Additional ignore patterns appended to the loaded
-   * `.engramignore`, legacy `.graphifyignore`, or `.gitignore` rules. Each pattern uses
+   * `.engramignore` or `.gitignore` rules. Each pattern uses
    * gitignore syntax and is anchored at the scan root. Patterns are
    * applied *after* the loaded rules so they override negations.
    *
@@ -762,7 +764,7 @@ export function detect(root: string, options?: DetectOptions): DetectionResult {
   const paths = resolveGraphifyPaths({ root: rootResolved });
   const ignorePatterns = loadGraphifyignore(rootResolved);
   // CLI --exclude patterns are anchored at the scan root and appended last
-  // so they win over any .graphifyignore / .gitignore rules. Empty or whitespace-only
+  // so they win over any .engramignore / .gitignore rules. Empty or whitespace-only
   // entries are dropped via parseGraphifyignoreLine().
   if (options?.extraExcludes && options.extraExcludes.length > 0) {
     for (const raw of options.extraExcludes) {

@@ -1,3 +1,4 @@
+import { migrateLegacyState } from "../src/migrate-state.js";
 /** Detection falls back to .gitignore and skips sibling worktrees. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -17,7 +18,7 @@ describe("detect .gitignore fallback", () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("honors .gitignore when no .graphifyignore exists", () => {
+  it("honors .gitignore when no .engramignore exists", () => {
     // Mark this as a repo root so loadGraphifyignore walks stop here
     mkdirSync(join(tmpDir, ".git"));
     writeFileSync(join(tmpDir, ".gitignore"), "vendor/\n*.generated.py\n");
@@ -34,20 +35,21 @@ describe("detect .gitignore fallback", () => {
     expect(code.some((f) => f.includes("generated"))).toBe(false);
   });
 
-  it("prefers .graphifyignore over .gitignore when both exist", () => {
+  it("requires conversion of ignore rules and gives the converted rules precedence", () => {
     mkdirSync(join(tmpDir, ".git"));
     // .gitignore would exclude main.py; .graphifyignore excludes only other.py
     writeFileSync(join(tmpDir, ".gitignore"), "main.py\n");
     writeFileSync(join(tmpDir, ".graphifyignore"), "other.py\n");
     writeFileSync(join(tmpDir, "main.py"), "x = 1");
     writeFileSync(join(tmpDir, "other.py"), "x = 2");
+    expect(() => detect(tmpDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root: tmpDir, apply: true });
 
     const result = detect(tmpDir);
     const code = result.files.code;
 
-    // .gitignore must NOT be applied because .graphifyignore exists
+    // The converted ignore file takes precedence over .gitignore.
     expect(code.some((f) => f.endsWith("main.py"))).toBe(true);
-    // .graphifyignore IS applied
     expect(code.some((f) => f.endsWith("other.py"))).toBe(false);
   });
 
@@ -62,13 +64,15 @@ describe("detect .gitignore fallback", () => {
     expect(result.engramignore_patterns).toBe(0);
   });
 
-  it("treats an explicit empty .graphifyignore as no patterns (no fallback)", () => {
+  it("requires conversion of empty ignore rules and preserves their precedence", () => {
     // User intent: empty .graphifyignore explicitly disables fallback.
     mkdirSync(join(tmpDir, ".git"));
     writeFileSync(join(tmpDir, ".graphifyignore"), "");
     writeFileSync(join(tmpDir, ".gitignore"), "main.py\n");
     writeFileSync(join(tmpDir, "main.py"), "x = 1");
 
+    expect(() => detect(tmpDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root: tmpDir, apply: true });
     const result = detect(tmpDir);
 
     expect(result.files.code.some((f) => f.endsWith("main.py"))).toBe(true);
