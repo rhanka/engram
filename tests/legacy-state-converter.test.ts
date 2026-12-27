@@ -144,6 +144,24 @@ it("does nothing on a new project", () => {
   expect(readdirSync(root)).toEqual([".engram"]);
 });
 
+it.each([
+  ["contract", "engram_entity_normalizer_v1"],
+  ["schema", "engram_ontology_discovery_proposals_v1"],
+  ["schema", "engram_wiki_description_v1"],
+  ["schema", "engram_ontology_patch_v1"],
+  ["schema", "engram_ontology_patch_v1"],
+  ["contract_id", "engram_all_extracted_entity_citations_v1"],
+  ["artifact_schema", "engram_ontology_outputs_v1"],
+  ["schema", "engram_unclassified_v1"],
+])("preserves durable or unclassified %s %s without requiring an in-file digest", (key, id) => {
+  const root = project();
+  const raw = JSON.stringify({ [key]: id, source_file: ".engram/corpus.json" });
+  put(root, ".engram/unpinned.json", raw);
+  const result = migrateLegacyState({ root, apply: true });
+  expect(read(root, ".engram/unpinned.json")).toBe(raw);
+  expect(result.reports.join("\n")).toMatch(/schema.*retain/i);
+});
+
 it("plans by default, converts legacy state, backs it up, and applies only once", () => {
   const root = project();
   const original = '{"schema":"engram_graph_v1","engram_source_url":"https://example.test","label":"engram"}';

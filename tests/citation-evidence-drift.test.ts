@@ -17,6 +17,10 @@
  * SCOPE: local artifact. Publishing `engram_citation_evidence_v1` as a shared
  * cross-repo contract is parked with the principal and is NOT what this lands.
  */
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { describe, expect, it } from "vitest";
 import {
   CITATION_EVIDENCE_OPTIONAL_FIELDS,
@@ -95,6 +99,25 @@ describe("engram_citation_evidence_v1 — the drift guard bites both ways", () =
 });
 
 describe("validateCitationEvidenceStore — rejects every drift it is meant to catch", () => {
+  it("refuses the old schema until migration preserves the evidence and graph signature", () => {
+    const root = mkdtempSync(join(tmpdir(), "engram-evidence-"));
+    try {
+      const path = join(root, ".engram", CITATION_EVIDENCE_RELPATH);
+      mkdirSync(dirname(path), { recursive: true });
+      const old = { ...storeOf(), schema: "engram_citation_evidence_v1" };
+      writeFileSync(path, JSON.stringify(old));
+      expect(validateCitationEvidenceStore(old)).toMatchObject({
+        ok: false, problems: [expect.stringContaining("engram migrate-state")],
+      });
+      migrateLegacyState({ root, apply: true });
+      const migrated: unknown = JSON.parse(readFileSync(path, "utf8"));
+      expect(migrated).toEqual(storeOf());
+      expect(validateCitationEvidenceStore(migrated)).toEqual({ ok: true, problems: [] });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("accepts a well-formed store", () => {
     expect(validateCitationEvidenceStore(storeOf())).toEqual({ ok: true, problems: [] });
   });
