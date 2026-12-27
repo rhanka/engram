@@ -2,7 +2,7 @@ import { compareCodeUnits } from "./graph-json-serialization.js";
 /**
  * LLM-backed node descriptions for the standalone CLI (WP11).
  *
- * WP11 flips engram descriptions from opt-in to on-by-default and extends
+ * WP11 flips Engram descriptions from opt-in to on-by-default and extends
  * them from "entity" nodes (the wiki-sidecar god-node path) to *every* graph
  * node — including CODE symbols (functions / classes / constants), which
  * previously had no `description` at all.
@@ -23,7 +23,7 @@ import { compareCodeUnits } from "./graph-json-serialization.js";
  * - Auto-detect walks `DIRECT_LLM_PROVIDERS` and returns the first whose
  *   credential env var is present; mirrors `detectLabelingBackend()`.
  * - NO-KEY DEFAULT — assistant/skill mode: when no API backend is configured
- *   and the user has not forced `--description-mode direct`, engram emits
+ *   and the user has not forced `--description-mode direct`, Engram emits
  *   per-batch instruction files (`.engram/description-instructions/`) for the
  *   host assistant (Claude Code, Codex, Gemini CLI…) to fill in. A subsequent
  *   `engram update` call ingests the completed JSON answers and stamps them
@@ -984,7 +984,7 @@ export interface GenerateNodeDescriptionsOptions {
    * Inject an already-constructed TextJsonGenerationClient (the mesh client, in
    * radar's live wiring). Like an injected `callLlm`, its presence is a
    * programmatic opt-in to the direct path; the client carries the per-call
-   * `maxOutputTokens` budget and engram never sees its transport.
+   * `maxOutputTokens` budget and Engram never sees its transport.
    */
   textClient?: TextJsonGenerationClient;
   /** Suppress stderr messages about missing backend / errors. */

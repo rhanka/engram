@@ -57,7 +57,7 @@ export interface DirectSemanticClientOptions {
    * client radar adapts via `meshTextJsonClient`) — the same instance-injection
    * shape as `wiki-description-generation` `clients.mesh`. When present it is
    * used verbatim; otherwise the direct-backend client is built from
-   * provider/model. engram never sees the underlying transport.
+   * provider/model. Engram never sees the underlying transport.
    */
   textClient?: TextJsonGenerationClient;
 }

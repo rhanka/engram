@@ -81,7 +81,7 @@ export class StudioSpaNotBuiltError extends Error {
 }
 
 export interface BuildStaticStudioOptions {
-  /** engram state dir (must contain graph.json). */
+  /** Engram state dir (must contain graph.json). */
   stateDir: string;
   /** Target export dir (created if missing). */
   outDir: string;

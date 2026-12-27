@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
 /**
- * Mesh-free core factory for engram's routed LLM mesh bridge. Parameterised
+ * Mesh-free core factory for Engram's routed LLM mesh bridge. Parameterised
  * on the four runtime primitives of `@sentropic/llm-mesh` and restricted to
  * type-only imports from that package so mesh-free bundles (such as the CLI)
  * can share the exact routing loop, adapter merge, fail-closed auth, error
@@ -45,7 +45,7 @@ import {
 } from "./llm-mesh-errors.js";
 
 /** Runtime primitives of `@sentropic/llm-mesh` injected by the caller. */
-export interface EngramMeshRuntimePrimitives {
+export interface MeshRuntimePrimitives {
   readonly createDefaultProviderAdapters: typeof CreateDefaultProviderAdaptersFn;
   readonly createLlmMesh: typeof CreateLlmMeshFn;
   readonly normalizeProviderError: typeof NormalizeProviderErrorFn;
@@ -95,7 +95,7 @@ export interface EngramMesh extends LlmMesh {
 }
 
 /**
- * Default auth resolver that throws a clear error. The engram host
+ * Default auth resolver that throws a clear error. The Engram host
  * MUST inject its own resolver (env-var lookup, secret manager,
  * Codex transport, etc.) when calling `createEngramMesh`. We do
  * not invent a "null" auth because llm-mesh requires AuthResolution
@@ -139,7 +139,7 @@ function hasAbortShape(value: unknown, seen = new Set<unknown>()): boolean {
  * Abort identity is checked first because llm-mesh normalization otherwise
  * gives an AbortError the same fields as an arbitrary unknown error. Unknown
  * and absent retry reasons both fail closed as a non-retryable invalid request:
- * without evidence of a provider/transport fault, engram must not create a
+ * without evidence of a provider/transport fault, Engram must not create a
  * fallback storm or penalize a broader provider health scope.
  */
 function classifyRouteFailure(
@@ -381,10 +381,10 @@ export interface MeshTextJsonClientOptions {
    */
   mode?: "mesh";
   /**
-   * Provider id the mesh routes to. REQUIRED — engram embeds no default
+   * Provider id the mesh routes to. REQUIRED — Engram embeds no default
    * provider: a silent "anthropic" fallback would misroute the request (wrong
    * keyring entry, wrong audit trail) and hide a caller misconfiguration. The
-   * radar-side assembler that owns the keyring picks the provider; engram only
+   * radar-side assembler that owns the keyring picks the provider; Engram only
    * carries it through.
    */
   provider: ProviderId;
@@ -423,7 +423,7 @@ export function scrapExtractBrowserMessage(schema: string, prompt: string): stri
  *
  * The body builds a minimal GenerateRequest from the
  * TextJsonGenerationInput (system prompt + user prompt = the schema
- * description and prompt engram already crafts). The mesh routes to
+ * description and prompt Engram already crafts). The mesh routes to
  * the configured provider/model and returns the JSON text in the
  * `outputPath` file when one is provided, mirroring the
  * direct-backend client behaviour so callers do not need a separate
@@ -439,7 +439,7 @@ function meshTextJsonClient(
   mesh: LlmMesh,
   options: MeshTextJsonClientOptions,
 ): TextJsonGenerationClient {
-  // Fail loud, never default: engram must not invent a provider or model. A
+  // Fail loud, never default: Engram must not invent a provider or model. A
   // silent "anthropic"/"" fallback would misroute to the wrong keyring entry and
   // lie in the audit trail about what actually ran. The radar-side assembler
   // that owns the keyring is the one that picks these.
@@ -530,7 +530,7 @@ function meshTextJsonClient(
   };
 }
 
-export interface EngramMeshCore {
+export interface MeshCore {
   /**
    * Map a normalized provider failure into the route planner's health taxonomy.
    */
@@ -540,12 +540,12 @@ export interface EngramMeshCore {
   ) => RouteFailureClassification;
   /**
    * Build one routed mesh bound to exactly one routing subject. A consumer with N
-   * subjects constructs N instances; engram performs no hidden multiplexing.
+   * subjects constructs N instances; Engram performs no hidden multiplexing.
    *
    * A standalone host can create a façade with `createLlmMeshFacade({ mode: "cli",
    * configResolver })`, then pass `createRoutePlanner: (runtime) =>
    * facade.createRoutePlanner(runtime)` together with the enrolled account's
-   * `ownerScopeRef`. The host likewise supplies its auth resolver; engram never
+   * `ownerScopeRef`. The host likewise supplies its auth resolver; Engram never
    * opens or locates the host's vault.
    */
   createEngramMesh: (options: CreateEngramMeshOptions) => EngramMesh;
@@ -565,9 +565,9 @@ export interface EngramMeshCore {
  * runtime primitives. Both `src/llm-mesh-bridge.ts` (static public entry) and
  * `src/scrap/mesh-host.ts` (lazy CLI host) call this single factory.
  */
-export function createEngramMeshCore(
-  primitives: EngramMeshRuntimePrimitives,
-): EngramMeshCore {
+export function createMeshCore(
+  primitives: MeshRuntimePrimitives,
+): MeshCore {
   const {
     createDefaultProviderAdapters,
     createLlmMesh,

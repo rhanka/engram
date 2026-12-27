@@ -1,9 +1,9 @@
 /// <reference types="node" />
 
 /**
- * Bridge between engram's TextJsonGenerationClient contract and a routed
+ * Bridge between Engram's TextJsonGenerationClient contract and a routed
  * @sentropic/llm-mesh runtime. The host supplies routing identity, planner,
- * adapters, and auth; engram only executes the resulting capabilities.
+ * adapters, and auth; Engram only executes the resulting capabilities.
  */
 
 import {
@@ -14,7 +14,7 @@ import {
 } from "@sentropic/llm-mesh";
 
 import {
-  createEngramMeshCore,
+  createMeshCore,
   type CreateEngramMeshOptions,
   type EngramMesh,
   type EngramMeshResponseValidator,
@@ -31,7 +31,7 @@ const {
   classifyRouteFailure,
   createEngramMesh,
   meshTextJsonClient,
-} = createEngramMeshCore({
+} = createMeshCore({
   createDefaultProviderAdapters,
   createLlmMesh,
   normalizeProviderError,
