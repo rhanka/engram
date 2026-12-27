@@ -1,0 +1,134 @@
+metamodel_version: engram.metamodel/v1
+lineage: engram
+id: communication
+version: "0.1.0"
+citation_policy: {minimum_granularity: file, require_source_file: false}
+
+node_types:
+  CommunicationArtifact:
+    attributes:
+      localKey: {kind: string, required: true, minLength: 1}
+      namespace: {kind: string, required: true, minLength: 1}
+      title: &localized {kind: collection, required: true, minItems: 1, item: {kind: record, attributes: {lang: {kind: string, required: true, minLength: 1}, text: {kind: string, required: true, minLength: 1}}}}
+      purpose: *localized
+      languages: &keys {kind: collection, required: true, minItems: 1, item: {kind: string, required: true, minLength: 1}}
+      request: &optionalLocalized {kind: collection, minItems: 1, item: {kind: record, attributes: {lang: {kind: string, required: true, minLength: 1}, text: {kind: string, required: true, minLength: 1}}}}
+      stakes: *optionalLocalized
+  Audience:
+    attributes: {localKey: {kind: string, required: true, minLength: 1}, readingWpm: &positive {kind: integer, min: 1}, listeningWpm: *positive}
+  GlossaryTerm:
+    attributes: {localKey: {kind: string, required: true, minLength: 1}, term: *localized, definition: *localized}
+  DomainSubjectRef:
+    attributes:
+      localKey: {kind: string, required: true, minLength: 1}
+      profilePin: {kind: record, required: true, attributes: {id: {kind: string, required: true, minLength: 1}, version: {kind: string, required: true, minLength: 1}, contentDigest: &digest {kind: digest, required: true}}}
+      documentId: {kind: string, required: true, minLength: 1}
+      snapshotDigest: *digest
+      targetKind: {kind: enum, required: true, values: [entity, document, view]}
+      targetId: {kind: string, required: true, minLength: 1}
+      targetType: &optionalText {kind: string, minLength: 1}
+  Message:
+    attributes: {localKey: {kind: string, required: true, minLength: 1}, statement: *localized, order: &order {kind: integer, min: 1, required: true}, priority: {kind: enum, required: true, values: [core, supporting]}}
+  Claim:
+    attributes:
+      localKey: {kind: string, required: true, minLength: 1}
+      statement: *localized
+      subjectKey: {kind: string, required: true, minLength: 1}
+      predicate: {kind: string, required: true, minLength: 1}
+      scope: {kind: string, required: true, minLength: 1}
+      period: {kind: string, required: true, minLength: 1}
+      epistemicStatus: {kind: enum, required: true, values: [reported, derived, hypothesis, illustrative]}
+      truthValue: &flag {kind: boolean}
+      quantity: {kind: record, attributes: {value: &decimal {kind: string, required: true, pattern: '^-?[0-9]+$|^-?[0-9]+[.][0-9]+$'}, unit: {kind: string, required: true, minLength: 1}}}
+  EvidenceBinding:
+    attributes: {localKey: {kind: string, required: true, minLength: 1}, sourceUri: {kind: string, required: true, minLength: 1}, locator: {kind: string, required: true, minLength: 1}, digest: *digest}
+  Scenario:
+    attributes:
+      localKey: {kind: string, required: true, minLength: 1}
+      mode: {kind: enum, required: true, values: [live-talk, recorded-video]}
+      support: {kind: enum, required: true, values: [live-screen, browser, video-file]}
+      language: {kind: string, required: true, minLength: 1}
+      distribution: {kind: enum, required: true, values: [meeting, private-link, public]}
+      releaseDate: {kind: string, required: true, minLength: 1}
+      budget: *order
+      target: *positive
+      tolerance: &nonnegative {kind: integer, min: 0}
+      questionReserve: *nonnegative
+      reviews: {kind: collection, required: true, item: {kind: record, attributes: {kind: {kind: enum, required: true, values: [script-fidelity, sound-off, generated-media]}, status: {kind: enum, required: true, values: [pass, fail, not-applicable]}, reason: *optionalText}}}
+  DiscourseUnit:
+    attributes: {localKey: {kind: string, required: true, minLength: 1}, title: *localized}
+  DeliveryStep:
+    attributes:
+      localKey: {kind: string, required: true, minLength: 1}
+      sequence: *order
+      duration: *order
+      advance: {kind: enum, required: true, values: [user, clock]}
+      text: *localized
+      speech: *optionalLocalized
+      captions: *optionalLocalized
+      creditLines: &optionalKeys {kind: collection, minItems: 1, item: {kind: string, required: true, minLength: 1}}
+      borrowed: *optionalKeys
+  Shot:
+    attributes: {localKey: {kind: string, required: true, minLength: 1}, sequence: *order, duration: *order, creditLines: *optionalKeys}
+  PresentationObject:
+    attributes:
+      localKey: {kind: string, required: true, minLength: 1}
+      version: {kind: string, required: true, minLength: 1}
+      kind: {kind: enum, required: true, values: [chart, table, diagram, object-2d, object-3d, image, video-clip, audio, interactive]}
+      language: {kind: string, required: true, minLength: 1}
+      alternative: *localized
+      source: {kind: record, required: true, attributes: &file {uri: {kind: string, required: true, minLength: 1}, mediaType: {kind: string, required: true, minLength: 1}, digest: *digest, originRef: {kind: string, required: true, minLength: 1}, origin: {kind: enum, required: true, values: [own-data, own-model, recorded, supplied, licensed, generated]}, capture: *optionalText, generation: {kind: record, attributes: {service: {kind: string, required: true, minLength: 1}, termsRef: {kind: string, required: true, minLength: 1}, prompt: {kind: string, required: true, minLength: 1}}}}}
+      fallback: {kind: record, attributes: *file}
+      sourceAnimated: *flag
+      components: *keys
+      parts: *optionalKeys
+      form: {kind: enum, values: [plot, callout]}
+      role: {kind: enum, values: [voice, music, effect]}
+      scale: *optionalText
+      orientation: *optionalText
+      layers: {kind: collection, minItems: 1, item: {kind: record, attributes: {source: {kind: string, required: true, minLength: 1}, date: {kind: string, required: true, minLength: 1}, credit: {kind: string, required: true, minLength: 1}}}}
+      action: *optionalLocalized
+      staticResult: *optionalLocalized
+  RightsRecord:
+    attributes:
+      localKey: {kind: string, required: true, minLength: 1}
+      holder: {kind: string, required: true, minLength: 1}
+      status: {kind: enum, required: true, values: [owned, licensed, consent-given, freely-reusable, consent-needed, refused, unknown]}
+      allowedDistributions: {kind: collection, required: true, item: {kind: enum, values: [meeting, private-link, public]}}
+      creditRequired: {kind: boolean, required: true}
+      creditLine: *optionalText
+      expiry: *optionalText
+      proofRef: *optionalText
+      licenceId: *optionalText
+
+relation_types:
+  addressesAudience: {source_types: [CommunicationArtifact], target_types: [Audience], cardinality: {out: &plus {min: 1, max: many}, in: &one {min: 1, max: 1}}}
+  definesTerm: {source_types: [CommunicationArtifact], target_types: [GlossaryTerm], cardinality: {out: &any {min: 0, max: many}, in: *one}}
+  representsStakeholder: {source_types: [Audience], target_types: [DomainSubjectRef], cardinality: {out: *any, in: *any}}
+  belongsToArtifact: {source_types: [Message], target_types: [CommunicationArtifact], cardinality: {out: *one, in: *plus}}
+  backedByClaim: {source_types: [Message], target_types: [Claim], cardinality: {out: *plus, in: *plus}}
+  groundedIn: {source_types: [Claim], target_types: [EvidenceBinding], cardinality: {out: *plus, in: *plus}}
+  presupposes: {source_types: [Message, Claim], target_types: [Message, Claim], cardinality: {out: *any, in: *any}}
+  qualifies: {source_types: [Message], target_types: [Message, Claim], cardinality: {out: *any, in: *any}}
+  usesTerm: {source_types: [Message, Claim], target_types: [GlossaryTerm], cardinality: {out: *any, in: *any}}
+  aboutSubject: {source_types: [Message, Claim], target_types: [DomainSubjectRef], cardinality: {out: *any, in: *any}, attributes: {role: {kind: enum, required: true, values: [topic, answers-driver, serves-goal, shows-outcome, offers-value, respects-constraint]}}}
+  forArtifact: {source_types: [Scenario], target_types: [CommunicationArtifact], cardinality: {out: *one, in: *plus}}
+  targetsAudience: {source_types: [Scenario], target_types: [Audience], cardinality: {out: *one, in: *any}}
+  omits: {source_types: [Scenario], target_types: [Message], cardinality: {out: *any, in: *any}, attributes: {reason: {kind: string, required: true, minLength: 1}}}
+  hasStep: {source_types: [Scenario], target_types: [DeliveryStep], cardinality: {out: *plus, in: *one}}
+  usesUnit: {source_types: [DeliveryStep], target_types: [DiscourseUnit], cardinality: {out: *one, in: *plus}}
+  conveys: {source_types: [DeliveryStep], target_types: [Message, Claim, GlossaryTerm, EvidenceBinding], cardinality: {out: *plus, in: *any}, attributes: {shotIds: {kind: collection, minItems: 1, item: {kind: ref, targetTypes: [Shot]}}, asQuestion: *flag}}
+  hasShot: {source_types: [DeliveryStep], target_types: [Shot], cardinality: {out: *any, in: *one}}
+  shows:
+    source_types: [DeliveryStep, Shot]
+    target_types: [PresentationObject]
+    cardinality: {out: *any, in: *any}
+    attributes: {version: {kind: string, required: true, minLength: 1}, digest: *digest, selection: *optionalKeys, highlight: *optionalKeys, crop: *optionalText, view: *optionalText, intent: {kind: enum, values: [static, animated]}}
+  illustrates: {source_types: [PresentationObject], target_types: [Message, Claim], cardinality: {out: *plus, in: *any}}
+  fedBy:
+    source_types: [PresentationObject]
+    target_types: [EvidenceBinding]
+    cardinality: {out: *any, in: *any}
+    attributes: {points: {kind: collection, required: true, minItems: 1, item: {kind: record, attributes: {part: {kind: string, required: true, minLength: 1}, claimId: {kind: ref, required: true, targetTypes: [Claim]}, measure: {kind: string, required: true, minLength: 1}, scope: {kind: string, required: true, minLength: 1}, period: {kind: string, required: true, minLength: 1}, unit: {kind: string, required: true, minLength: 1}, value: *decimal}}}}
+  targetsSubject: {source_types: [PresentationObject], target_types: [DomainSubjectRef], cardinality: {out: *any, in: *any}, attributes: {parts: *optionalKeys}}
+  coveredBy: {source_types: [PresentationObject, DeliveryStep], target_types: [RightsRecord], cardinality: {out: *any, in: *plus}, attributes: {covers: *keys}}

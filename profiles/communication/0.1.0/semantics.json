@@ -1,0 +1,14 @@
+{
+  "schema": "engram.communication-semantics/0.1.0",
+  "status": "draft",
+  "profilePin": {
+    "id": "communication",
+    "version": "0.1.0",
+    "contentDigest": "5ba66a497f16f02680fdf0dd78bba8f4980fbd0ca7fa776511e7e0733872a6f7"
+  },
+  "partitions": {
+    "framing": { "rank": 1, "types": ["CommunicationArtifact", "Audience", "GlossaryTerm", "DomainSubjectRef"] },
+    "argument": { "rank": 2, "types": ["Message", "Claim", "EvidenceBinding"] },
+    "delivery": { "rank": 4, "types": ["Scenario", "DiscourseUnit", "DeliveryStep", "Shot", "PresentationObject", "RightsRecord"] }
+  }
+}
