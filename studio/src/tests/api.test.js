@@ -219,7 +219,7 @@ describe("fetchGroupCounts (storage LOT 2)", () => {
   });
 
   it("returns null in an offline bundle WITHOUT issuing any fetch", async () => {
-    window.__GRAPHIFY_BUNDLE__ = { "scene.json": { nodes: [], edges: [] } };
+    window.__ENGRAM_BUNDLE__ = { "scene.json": { nodes: [], edges: [] } };
     const fetchMock = vi.fn(() => {
       throw new Error("fetch must not be called in an offline bundle");
     });
@@ -276,7 +276,7 @@ describe("fetchWindow (storage LOT 3)", () => {
   });
 
   it("returns null in an offline bundle WITHOUT issuing any fetch", async () => {
-    window.__GRAPHIFY_BUNDLE__ = { "scene.json": { nodes: [], edges: [] } };
+    window.__ENGRAM_BUNDLE__ = { "scene.json": { nodes: [], edges: [] } };
     const fetchMock = vi.fn(() => {
       throw new Error("fetch must not be called in an offline bundle");
     });
@@ -323,13 +323,11 @@ describe("fetchReconciliationCandidates (standalone fallback)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// T2 — inlined offline-bundle short-circuit (window.__ENGRAM_BUNDLE__,
-// legacy window.__GRAPHIFY_BUNDLE__).
+// Inlined offline-bundle short-circuit (window.__ENGRAM_BUNDLE__).
 // The single-file `studio.html` cannot fetch() over file://; the data is inlined
-// and api.js must serve it from memory WITHOUT issuing any fetch. The tests
-// below use the LEGACY key, proving old exports still load.
+// and api.js must serve it from memory WITHOUT issuing any fetch.
 // ---------------------------------------------------------------------------
-describe("offline bundle short-circuit (window.__GRAPHIFY_BUNDLE__ legacy key)", () => {
+describe("offline bundle short-circuit", () => {
   // A fetch that EXPLODES if ever called, so the no-fetch invariant is proven.
   function throwingFetch() {
     return vi.fn(() => {
@@ -339,7 +337,7 @@ describe("offline bundle short-circuit (window.__GRAPHIFY_BUNDLE__ legacy key)",
 
   it("scene-only: fetchScene resolves from the bundle and fetch is NEVER called", async () => {
     const scene = { nodes: [{ id: "a", x: 1, y: 2 }], edges: [], stats: { nodeCount: 1 } };
-    window.__GRAPHIFY_BUNDLE__ = { "scene.json": scene };
+    window.__ENGRAM_BUNDLE__ = { "scene.json": scene };
     const fetchMock = throwingFetch();
     vi.stubGlobal("fetch", fetchMock);
 
@@ -348,7 +346,7 @@ describe("offline bundle short-circuit (window.__GRAPHIFY_BUNDLE__ legacy key)",
   });
 
   it("scene-only: fetchGraph resolves null (no doomed file:// fetch)", async () => {
-    window.__GRAPHIFY_BUNDLE__ = { "scene.json": { nodes: [], edges: [] } };
+    window.__ENGRAM_BUNDLE__ = { "scene.json": { nodes: [], edges: [] } };
     const fetchMock = throwingFetch();
     vi.stubGlobal("fetch", fetchMock);
 
@@ -357,7 +355,7 @@ describe("offline bundle short-circuit (window.__GRAPHIFY_BUNDLE__ legacy key)",
   });
 
   it("scene-only: fetchEntity/candidates/classHierarchies/models stay off the network", async () => {
-    window.__GRAPHIFY_BUNDLE__ = { "scene.json": { nodes: [], edges: [] } };
+    window.__ENGRAM_BUNDLE__ = { "scene.json": { nodes: [], edges: [] } };
     const fetchMock = throwingFetch();
     vi.stubGlobal("fetch", fetchMock);
 
@@ -372,7 +370,7 @@ describe("offline bundle short-circuit (window.__GRAPHIFY_BUNDLE__ legacy key)",
     const scene = { nodes: [{ id: "a" }], edges: [], stats: { nodeCount: 1 } };
     const graph = { nodes: [{ id: "a", description: "x" }], links: [] };
     const entities = { a: { id: "a", description: { status: "generated", description: "x" }, occurrences: null } };
-    window.__GRAPHIFY_BUNDLE__ = { "scene.json": scene, "graph.json": graph, "entities.json": entities };
+    window.__ENGRAM_BUNDLE__ = { "scene.json": scene, "graph.json": graph, "entities.json": entities };
     const fetchMock = throwingFetch();
     vi.stubGlobal("fetch", fetchMock);
 
@@ -384,7 +382,7 @@ describe("offline bundle short-circuit (window.__GRAPHIFY_BUNDLE__ legacy key)",
   });
 
   it("is invisible with no bundle: accessors still fetch as before", async () => {
-    // No window.__GRAPHIFY_BUNDLE__ → the seam must not intercept.
+    // No window.__ENGRAM_BUNDLE__ → the seam must not intercept.
     const scene = { nodes: [], edges: [], stats: { nodeCount: 0 } };
     const fetchMock = vi.fn(async (url) => {
       if (url === "/api/ontology/scene.json") return jsonResponse(scene);
@@ -397,8 +395,7 @@ describe("offline bundle short-circuit (window.__GRAPHIFY_BUNDLE__ legacy key)",
   });
 });
 
-// T2b — the new `window.__ENGRAM_BUNDLE__` key is preferred; the legacy key
-// still loads when it is the only one present.
+
 describe("offline bundle short-circuit (window.__ENGRAM_BUNDLE__)", () => {
   function throwingFetch() {
     return vi.fn(() => {
@@ -416,15 +413,14 @@ describe("offline bundle short-circuit (window.__ENGRAM_BUNDLE__)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("prefers the new key when both keys are present", async () => {
-    const fresh = { nodes: [{ id: "new" }], edges: [], stats: { nodeCount: 1 } };
-    const legacy = { nodes: [{ id: "old" }], edges: [], stats: { nodeCount: 1 } };
-    window.__ENGRAM_BUNDLE__ = { "scene.json": fresh };
-    window.__GRAPHIFY_BUNDLE__ = { "scene.json": legacy };
+  it.each([false, true])("refuses legacy data with canonical bundle present = %s", async (both) => {
+    const scene = { nodes: [], edges: [] };
+    if (both) window.__ENGRAM_BUNDLE__ = { "scene.json": scene };
+    window.__GRAPHIFY_BUNDLE__ = { "scene.json": scene };
     const fetchMock = throwingFetch();
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(fetchScene()).resolves.toEqual(fresh);
+    await expect(fetchScene()).rejects.toThrow(/engram migrate-state/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

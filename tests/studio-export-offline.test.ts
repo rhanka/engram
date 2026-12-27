@@ -76,9 +76,9 @@ function makeStateDir(extraNodes: Array<Record<string, unknown>> = []): string {
   return stateDir;
 }
 
-/** Parse the inlined bundle (dual `__ENGRAM_BUNDLE__`/`__GRAPHIFY_BUNDLE__` assignment) out of an emitted studio.html (no eval of app). */
+/** Parse the inlined bundle (`__ENGRAM_BUNDLE__` assignment) out of an emitted studio.html (no eval of app). */
 function readInlinedBundle(html: string): Record<string, unknown> {
-  const m = html.match(/window\.__GRAPHIFY_BUNDLE__ = JSON\.parse\((".*?")\);<\/script>/s);
+  const m = html.match(/window\.__ENGRAM_BUNDLE__ = JSON\.parse\((".*?")\);<\/script>/s);
   expect(m, "studio.html must carry the bundle script").not.toBeNull();
   // The captured group is a JS/JSON string literal; JSON.parse it twice (the
   // exporter double-encodes), exactly as the browser would.
@@ -107,25 +107,25 @@ describe("escapeBundleJsonLiteral + injectBundleScript (T4 building blocks)", ()
   it("injects the bundle script BEFORE the first module script (C4 ordering)", () => {
     const template =
       '<html><body><div id="app"></div><script type="module">boot()</script></body></html>';
-    const script = `<script>window.__GRAPHIFY_BUNDLE__ = JSON.parse("{}");</script>`;
+    const script = `<script>window.__ENGRAM_BUNDLE__ = JSON.parse("{}");</script>`;
     const out = injectBundleScript(template, script);
-    expect(out.indexOf("__GRAPHIFY_BUNDLE__")).toBeLessThan(out.indexOf("boot()"));
-    expect(out.indexOf('type="module"')).toBeGreaterThan(out.indexOf("__GRAPHIFY_BUNDLE__"));
+    expect(out.indexOf("__ENGRAM_BUNDLE__")).toBeLessThan(out.indexOf("boot()"));
+    expect(out.indexOf('type="module"')).toBeGreaterThan(out.indexOf("__ENGRAM_BUNDLE__"));
   });
 
   it("buildBundleScript yields a parseable classic <script>", () => {
     const script = buildBundleScript({ "scene.json": { nodes: [], edges: [] } });
-    expect(script.startsWith("<script>window.__ENGRAM_BUNDLE__ = window.__GRAPHIFY_BUNDLE__ = JSON.parse(")).toBe(true);
+    expect(script.startsWith("<script>window.__ENGRAM_BUNDLE__ = JSON.parse(")).toBe(true);
     expect(script.endsWith(");</script>")).toBe(true);
   });
 
-  it("buildBundleScript binds both keys to the same object", () => {
+  it("buildBundleScript binds only the Engram key", () => {
     const script = buildBundleScript({ "scene.json": { nodes: [], edges: [] } });
-    const fn = new Function("window", `${script.replace(/<\/?script>/g, "")}; return [window.__ENGRAM_BUNDLE__, window.__GRAPHIFY_BUNDLE__];`);
+    const fn = new Function("window", `${script.replace(/<\/?script>/g, "")}; return window.__ENGRAM_BUNDLE__;`);
     const sandbox: Record<string, unknown> = {};
-    const [fresh, legacy] = fn(sandbox) as [unknown, unknown];
+    const fresh: unknown = fn(sandbox);
     expect(fresh).toEqual({ "scene.json": { nodes: [], edges: [] } });
-    expect(legacy).toBe(fresh);
+    expect(sandbox).not.toHaveProperty("__GRAPHIFY_BUNDLE__");
   });
 });
 
@@ -256,7 +256,7 @@ describe("T4 — escaping correctness end-to-end (hostile scene values)", () => 
 
     // The host <script> is NOT closed early: only ONE </script> follows the
     // bundle assignment (the script's own close), none injected by the value.
-    const bundleAssign = html.indexOf("window.__GRAPHIFY_BUNDLE__");
+    const bundleAssign = html.indexOf("window.__ENGRAM_BUNDLE__");
     const afterAssign = html.slice(bundleAssign);
     const firstClose = afterAssign.indexOf("</script>");
     // Everything between the assignment and the first </script> is the JSON.parse
