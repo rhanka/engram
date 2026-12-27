@@ -117,8 +117,7 @@
     }
   },
   "bin": {
-    "engram": "./dist/cli.js",
-    "graphify": "./dist/cli-compat.js"
+    "engram": "./dist/cli.js"
   },
   "files": [
     "LICENSE",

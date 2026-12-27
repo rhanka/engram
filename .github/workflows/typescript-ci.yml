@@ -221,8 +221,7 @@ jobs:
           cd /tmp/smoke-test
           npx engram --help | grep -q "Usage:"
           npx engram --version | grep -qE '^[0-9]+\.[0-9]+'
-          npx graphify --version 2>/dev/null | grep -qE '^[0-9]+\.[0-9]+'
-          echo "CLI works from installed package (engram, and the legacy graphify alias)"
+          echo "CLI works from installed package"
 
       - name: Verify CommonJS root and ESM-only mesh subpath
         run: |

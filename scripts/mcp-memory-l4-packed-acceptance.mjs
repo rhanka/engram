@@ -1127,7 +1127,7 @@ await import('@sentropic/engram');
 // machinery: no entry-specifier import, bundling-agnostic. (The bundles do
 // embed the package exports map as static data, which names the optional
 // files without loading them; the load trace above is the load proof.)
-for (const bundle of ['dist/index.js', 'dist/index.cjs', 'dist/cli.js', 'dist/cli-compat.js']) {
+for (const bundle of ['dist/index.js', 'dist/index.cjs', 'dist/cli.js']) {
   const text = fs.readFileSync(path.join(pkgDir, bundle), 'utf8');
   assert.ok(!text.includes('@sentropic/engram/mcp-memory'), bundle);
   assert.ok(!text.includes('@sentropic/engram/memory-tools'), bundle);
