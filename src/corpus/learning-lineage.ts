@@ -2,9 +2,52 @@ import { digestFor } from "./identity.js";
 import { learningReceipt, type LearningBinding } from "./learning.js";
 import type { CheckedWire } from "./wire.js";
 
-// The authenticated host supplies the current withdrawals and their dependent
-// training manifest digests for the authorized scope and purpose.
-export type LearningLineage = ReadonlyMap<string, readonly string[]>;
+const contextFields = ["producer", "scope", "purpose", "policyDigest", "trainingPurpose", "split"] as const;
+const digestPattern = /^sha256:[0-9a-f]{64}$/;
+
+interface RootEdges {
+  readonly derivedRoots: readonly string[];
+  readonly manifests: readonly string[];
+}
+
+// The authenticated host attests a current and complete snapshot for this context.
+// An absent adjacency or an empty list attests zero direct dependants of that kind.
+export interface LearningLineage {
+  readonly context: Pick<LearningBinding, (typeof contextFields)[number]>;
+  readonly withdrawnRoots: ReadonlySet<string>;
+  // Each edge points from a source root to a derived root or a committed manifest.
+  readonly rootEdges: ReadonlyMap<string, RootEdges>;
+  // Each edge points from a base manifest to a manifest that depends on it.
+  readonly manifestEdges: ReadonlyMap<string, readonly string[]>;
+}
+
+function addDigests(target: Set<string>, values: unknown, kind: "root" | "manifest"): void {
+  if (!Array.isArray(values)) throw new Error(`Invalid learning lineage ${kind} edges`);
+  for (const value of values) {
+    if (typeof value !== "string" || !digestPattern.test(value)) {
+      throw new Error(`Invalid learning lineage ${kind} digest`);
+    }
+    target.add(value);
+  }
+}
+
+function dependants(withdrawnRoot: string, lineage: LearningLineage) {
+  const roots = new Set<string>();
+  const manifests = new Set<string>();
+  addDigests(roots, [withdrawnRoot], "root");
+  // Set iteration visits newly added digests once, even when edges form a cycle.
+  for (const root of roots) {
+    if (!lineage.rootEdges.has(root)) continue;
+    const edges = lineage.rootEdges.get(root);
+    addDigests(roots, edges?.derivedRoots, "root");
+    addDigests(manifests, edges?.manifests, "manifest");
+  }
+  for (const manifest of manifests) {
+    if (!lineage.manifestEdges.has(manifest)) continue;
+    addDigests(manifests, lineage.manifestEdges.get(manifest), "manifest");
+  }
+  return { roots, manifests };
+}
 
 export function learningReceiptWithLineage(
   validate: Parameters<typeof learningReceipt>[0],
@@ -14,14 +57,19 @@ export function learningReceiptWithLineage(
   lineage: LearningLineage,
 ): CheckedWire {
   const receipt = learningReceipt(validate, input, binding, nowMs);
+  for (const field of contextFields) {
+    if (lineage.context[field] !== binding[field]) throw new Error(`Learning lineage context mismatch for ${field}`);
+  }
+
   const { domain, body } = receipt.envelope;
+  const roots = body.roots as string[];
   let revoked = false;
   const affectedManifests = new Set<string>();
-  for (const root of body.roots as string[]) {
-    const manifests = lineage.get(root);
-    if (manifests === undefined) continue;
+  for (const withdrawnRoot of lineage.withdrawnRoots) {
+    const affected = dependants(withdrawnRoot, lineage);
+    if (!affected.manifests.has(body.baseDigest as string) && !roots.some((root) => affected.roots.has(root))) continue;
     revoked = true;
-    for (const manifest of manifests) affectedManifests.add(manifest);
+    for (const manifest of affected.manifests) affectedManifests.add(manifest);
   }
   if (!revoked) return receipt;
 
