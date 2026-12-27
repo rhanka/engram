@@ -1,8 +1,9 @@
 import { Language as Grammar, Parser, type Node } from "web-tree-sitter";
-import type { SupportInput } from "./assertion-rows.js";
+import type { SupportInput, TypedObject } from "./assertion-rows.js";
 import { configurationPins, snapshotFragment, type FragmentCoveredRange, type FragmentPins, type VersionedFragment } from "./fragment-input.js";
 import { digestFor } from "./identity.js";
 import type { ResolvedGrammar } from "./pilot-grammar.js";
+import { literalReturns, stringLiteral, type LiteralSpan } from "./pilot-literals.js";
 import { refuse, sha, type Language } from "./pilot-plan.js";
 import type { PilotAdmission, PilotSourceView } from "./source-profiles.js";
 import { utf16RangeToUtf8 } from "./spans.js";
@@ -87,7 +88,8 @@ function receiverKey(node: Node): Node | null {
 
 interface Callable { name: Node; body: Node; id: string; owner?: string; receiver?: boolean }
 function ownedCallables(owners: Owner[], emitNode: (label: string, key: string | string[]) => string,
-  emitMember: (subject: string, object: string, token: Node) => void): { methods: Callable[]; blocked: Set<string> } {
+  emitMember: (subject: string, object: string, token: Node) => void,
+  emitInitializer: (subject: string, value: Node | null) => void): { methods: Callable[]; blocked: Set<string> } {
   const methods: Callable[] = [], blocked = new Set<string>();
   const candidates = new Map<string, { owner: Owner; key: Node; member: Node; group: string }[]>();
   for (const owner of owners) {
@@ -120,6 +122,9 @@ function ownedCallables(owners: Owner[], emitNode: (label: string, key: string |
       const object = objects.get(owner) ?? emitNode(owner.name, ["object", owner.name]);
       objects.set(owner, object);
       emitMember(object, id, key);
+      if (member.type === "pair" && owner.declaration.parent?.childForFieldName("kind")?.type === "const") {
+        emitInitializer(id, field(member, "value"));
+      }
     }
     if (!callable) continue;
     methods.push({ name: key, body, id, owner: group,
@@ -172,22 +177,51 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
       nodes.push({ id, label: name.text, file_type: "code", source_file: sourceRef });
       if (!otherNames.has(name.text)) targets.set(name.text, id);
     }
-    function emitSupport(predicate: "calls" | "has_member", subject_id: string, object: string, token: Node) {
+    function emitSupport(predicate: string, subject_id: string, object: TypedObject, token: LiteralSpan, role: string) {
       const { startUtf8, endUtf8 } = utf16RangeToUtf8(source.bytes, token.startIndex, token.endIndex);
       if (source.bytes.subarray(startUtf8, endUtf8).toString("utf8") !== token.text) refuse("grammar", sourceRef, "evidence range did not round-trip");
       supports.push({ fragment_id, source_ref: sourceRef, occurrence: `${predicate}@${startUtf8}-${endUtf8}`, predicate,
-        subject_id, object: { kind: "entity", id: object }, evidence: [{ source_ref: sourceRef,
-          role: predicate === "calls" ? "callee" : "member", start: startUtf8, end: endUtf8 }],
+        subject_id, object, evidence: [{ source_ref: sourceRef, role, start: startUtf8, end: endUtf8 }],
         basis_label: "EXTRACTED", raw_score: null, score_origin: "unknown", review_status: "unreviewed" });
     }
-    const { methods, blocked } = ownedCallables(root.hasError ? [] : pilotOwners(children, rust), (label, key) => {
+    function emitNode(label: string, key: string | string[]) {
       const id = digestFor("engram-corpus/pilot-symbol/v1", [scope, sourceRef, key]);
       nodes.push({ id, label, file_type: "code", source_file: sourceRef });
       return id;
-    }, (subject, object, token) => emitSupport("has_member", subject, object, token));
+    }
+    function emitLiteral(predicate: "const_value" | "returns_literal", subject: string, value: LiteralSpan) {
+      emitSupport(predicate, subject, { kind: "literal", bytes: Buffer.from(value.text).toString("base64url"),
+        datatype: "xsd:string", unit: null, language: null }, value, "literal");
+    }
+    function emitInitializer(subject: () => string, initializer: Node | null) {
+      const value = stringLiteral(initializer);
+      if (value) emitLiteral("const_value", subject(), value);
+      if (initializer?.type !== "arrow_function") return;
+      const body = field(initializer, "body");
+      if (body && body.type !== "statement_block") {
+        for (const returned of literalReturns(body, false)) emitLiteral("returns_literal", subject(), returned);
+      }
+    }
+    if (!root.hasError) {
+      const constants = children.flatMap((node) => rust
+        ? node.type === "const_item" ? [node] : []
+        : node.type === "lexical_declaration" && field(node, "kind")?.type === "const" ? node.namedChildren : []);
+      const constantValues = new Map<string, Node | null>();
+      for (const node of constants) {
+        const name = field(node, "name");
+        if (name?.type === "identifier") constantValues.set(name.text, constantValues.has(name.text) ? null : field(node, "value"));
+      }
+      for (const [name, node] of constantValues) {
+        emitInitializer(() => emitNode(name, ["const", name]), node);
+      }
+    }
+    const { methods, blocked } = ownedCallables(root.hasError ? [] : pilotOwners(children, rust), emitNode,
+      (subject, object, token) => emitSupport("has_member", subject, { kind: "entity", id: object }, token, "member"),
+      (subject, node) => emitInitializer(() => subject, node));
     const methodTargets = new Map(methods.map((method) => [JSON.stringify([method.owner, method.name.text]), method]));
     for (const { name, body, id, owner } of [...functions, ...methods]) {
       if (!owner && declarations.get(name.text) !== 1) continue;
+      for (const value of literalReturns(body, rust)) emitLiteral("returns_literal", id, value);
       if ([...descendants(body)].some((n) => n.type === "macro_invocation" || n.type === "with_statement" ||
           (n.type === "call_expression" && n.childForFieldName("function")?.text === "eval"))) continue;
       for (const node of descendants(body)) {
@@ -204,7 +238,7 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
         if (!target) continue;
         let enclosing = node.parent;
         while (enclosing && enclosing.id !== body.id && !/function|closure|arrow|method|macro/.test(enclosing.type)) enclosing = enclosing.parent;
-        if (enclosing?.id === body.id) emitSupport("calls", id, target, token);
+        if (enclosing?.id === body.id) emitSupport("calls", id, { kind: "entity", id: target }, token, "callee");
       }
     }
     const covered = root.hasError ? children.filter((node) => !node.hasError) : excluded ? [] : [root];
