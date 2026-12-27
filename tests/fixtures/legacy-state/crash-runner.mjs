@@ -3,7 +3,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const [modulePath, root, stopAt = "0", raceTarget, platform, raceKind] = process.argv.slice(2);
+const [modulePath, root, stopAt = "0", raceTarget, platform, raceKind, userDirectory] = process.argv.slice(2);
 const nativePlatform = process.platform;
 if (platform === "darwin" || platform.startsWith("win32")) {
   Object.defineProperty(process, "platform", { value: platform.startsWith("win32") ? "win32" : platform });
@@ -66,7 +66,7 @@ syncBuiltinESMExports();
 
 try {
   const { migrateLegacyState } = await import(pathToFileURL(modulePath).href);
-  const result = migrateLegacyState({ root, apply: true });
+  const result = migrateLegacyState({ root, apply: true, userDirectory: userDirectory || undefined });
   console.log(JSON.stringify({ steps, result }));
 } catch (error) {
   console.error(error.message);
