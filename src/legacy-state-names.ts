@@ -90,7 +90,11 @@ export const legacyShell = /\bgraphify\b/i;
 export const statePathKeys = new Set([
   "path", "paths", "file", "files", "dir", "root", "source", "output", "state_dir", "output_dir",
   "source_file", "graphify_source_file", "engram_source_file", "graph_path", "graph_file",
-  "engramignore_patterns", "graphifyignore_patterns",
+  "engramignore_patterns", "graphifyignore_patterns", "rules_path", "labels_path",
+]);
+export const legacyImageRoutingSchemas = new Map([
+  ["graphify_image_routing_rules_v1", "engram_image_routing_rules_v1"],
+  ["graphify_image_routing_labels_v1", "engram_image_routing_labels_v1"],
 ]);
 export const legacyProvenanceKeys = new Map([
   ["graphify_source_url", "engram_source_url"],

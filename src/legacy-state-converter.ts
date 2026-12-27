@@ -395,6 +395,7 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     if (extname(path) === ".md") return "converted-markdown";
     if (basename(path) === "studio.html") return "studio-html";
     if (["config.yaml", "config.yml"].includes(basename(path))) return "yaml";
+    if (/\.ya?ml$/.test(path)) return "routing-schema";
     return "copy";
   }
 
@@ -508,6 +509,16 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
   planCurrentState(currentStateName);
   for (const path of rootStateFiles) {
     plan(path, path, "state");
+  }
+
+  if (!home) {
+    for (const path of rootNames) {
+      if (!/\.(?:json|ya?ml)$/.test(path) || rootStateFiles.includes(path) ||
+          configNames.includes(path) || workingName.test(path)) continue;
+      safely(() => {
+        if (inspect(root, path)?.isFile()) plan(path, path, "routing-schema");
+      }, path);
+    }
   }
 
   for (const path of assistantFiles) {

@@ -1660,7 +1660,7 @@ describe("skill runtime artifact parity", () => {
       provenance: { source_file: "manual.pdf", image_path: "a.png" },
     }), "utf-8");
     writeFileSync(rulesPath, [
-      "schema: graphify_image_routing_rules_v1",
+      "schema: engram_image_routing_rules_v1",
       "decision: accept_matrix",
       "routes:",
       "  deep:",
