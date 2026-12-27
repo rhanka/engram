@@ -63,6 +63,23 @@ it("keeps home conversion enabled around unrelated links, but refuses uncertain 
   expect(read(userDirectory, ".engram/other.json")).toBe(artifact);
 });
 
+it.each([
+  ["pins.json", JSON.stringify({ ".engram/pinned.json": "a".repeat(64) })],
+  ["SHA256SUMS.txt", "a".repeat(64) + "  .engram/pinned.json\n"],
+])("preserves home artifacts pinned by skills/%s", (name, manifest) => {
+  const root = project();
+  const userDirectory = project();
+  const artifact = '{"schema":"engram_graph_v1"}';
+  put(userDirectory, `skills/${name}`, manifest);
+  put(userDirectory, ".engram/pinned.json", artifact);
+  put(userDirectory, ".engram/unpinned.json", artifact);
+
+  migrateLegacyState({ root, userDirectory, apply: true });
+
+  expect(read(userDirectory, ".engram/pinned.json")).toBe(artifact);
+  expect(json(userDirectory, ".engram/unpinned.json").schema).toBe("engram_graph_v1");
+});
+
 it("converts drive-absolute path fields and preserves URI and drive-relative strings", () => {
   const root = project();
   const paths = ["C:\\.engram\\graph.json", "D:/.engram/graph.json", "file:///C:/.engram/graph.json", "C:.engram/graph.json"];
@@ -458,10 +475,24 @@ function crashRunner() {
   const runner = fileURLToPath(new URL("./fixtures/legacy-state/crash-runner.mjs", import.meta.url));
   return (root: string, step: number | "readonly" = 0, raceTarget?: string,
     platform?: "darwin" | "win32" | "directory-eio" | "win32-file-eio" | "win32-readonly" | "unreadable" | "unreadable-opencode",
-    raceKind?: "nonempty" | "file") =>
+    raceKind?: "nonempty" | "file", userDirectory?: string) =>
     spawnSync(process.execPath, [runner, join(runtime, "legacy-state-converter.js"), root, String(step),
-      raceTarget ?? "", platform ?? "", raceKind ?? ""], { encoding: "utf8", env: { ...process.env, PATH: "" } });
+      raceTarget ?? "", platform ?? "", raceKind ?? "", userDirectory ?? ""], { encoding: "utf8", env: { ...process.env, PATH: "" } });
 }
+
+it.each(["skills", "AGENTS.md"])("preserves home artifact contents around unreadable entries under %s", (directory) => {
+  const root = project();
+  const userDirectory = project();
+  const artifact = '{"schema":"engram_graph_v1"}';
+  put(userDirectory, `${directory}/00-unreadable`, "unknown pin metadata", 0o000);
+  put(userDirectory, ".engram/graph.json", artifact);
+
+  const applied = crashRunner()(root, 0, undefined, "unreadable", undefined, userDirectory);
+
+  expect(applied.stderr).toBe("");
+  expect(JSON.parse(applied.stdout).result.reports.join("\n")).toMatch(/00-unreadable.*pin coverage uncertain/);
+  expect(read(userDirectory, ".engram/graph.json")).toBe(artifact);
+});
 
 it("resumes a published read-only file with a leftover staging link", () => {
   const run = crashRunner();
