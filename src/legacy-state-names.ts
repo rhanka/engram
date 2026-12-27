@@ -77,9 +77,17 @@ const legacyConfigPath = /(^|[\\/])(?:graphify\.ya?ml|\.graphifyignore)(?=[\\/]|
 
 export const slashPath = (value: string): string => value.replaceAll("\\", "/");
 
-export function stateReference(value: string): string {
+export function stateDirectoryReference(value: string): string {
+  return isLocalStateReference(value) ? value.replace(legacyStatePath, "$1.engram") : value;
+}
+
+function isLocalStateReference(value: string): boolean {
   const driveAbsolute = /^[a-z]:[/\\](?![/\\])/i.test(value);
-  if (/[$%]/.test(value) || (!driveAbsolute && /^(?:[a-z][a-z\d+.-]*:|[/\\]{2})/i.test(value))) return value;
+  return !/[$%]/.test(value) && (driveAbsolute || !/^(?:[a-z][a-z\d+.-]*:|[/\\]{2})/i.test(value));
+}
+
+export function stateReference(value: string): string {
+  if (!isLocalStateReference(value)) return value;
   return value.replace(legacyStatePath, "$1.engram")
     .replace(legacyConfigPath, (match) => match.replace(oldName, newName))
     .replace(/(^|[\\/])\.graphify_/g, "$1.engram_");

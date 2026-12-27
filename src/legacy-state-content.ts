@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { isMap, isScalar, isSeq, parseDocument, visit } from "yaml";
+import { isMap, isScalar, isSeq, parseDocument, visit, type YAMLSeq } from "yaml";
 
 import {
   codexHookCommand, currentGitAttribute, currentGitDriverHeader, currentMarkdownSection,
@@ -8,7 +8,7 @@ import {
   generatedReplacement, generatedSkills, gitAttribute, gitDriverCommand, gitDriverHeader, gitDriverLabel,
   hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyMarkdownHeading, legacyOutputName, markdownSection,
   newName, oldGitAttribute, oldName,
-  openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, slashPath, statePathKeys, stateReference,
+  openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, slashPath, stateDirectoryReference, statePathKeys, stateReference,
 } from "./legacy-state-names.js";
 
 export type ContentKind = "state" | "yaml" | "ignore" | "assistant" | "markdown" |
@@ -24,6 +24,48 @@ export const generatedSkill = (text: string) => matchesTemplate(text, generatedS
 
 const schemaKeys = new Set(["schema", "$schema", "schema_id", "schemaId", "contract"]);
 const privateKeys = /^(?:auth|credentials|env|environment|headers|providers|secrets|tokens?)$/i;
+
+// A custom identity may bind the path. The merger's own assertion key is
+// derived from the endpoints and relation, and is not stored in link rows.
+function hasStoredIdentity(value: unknown): boolean {
+  if (value === null || typeof value !== "object") return false;
+  return Object.entries(value).some(([key, member]) =>
+    /(?:^|[_-])(?:id|key|digest|hash|checksum|fingerprint|signature)(?:$|[_-])/i.test(key.replace(/([a-z])([A-Z])/g, "$1_$2")) ||
+    hasStoredIdentity(member));
+}
+
+function planLinkPathRenames(rows: YAMLSeq, location: string, report: (message: string) => void,
+  edit: (node: unknown, value: string) => void): boolean {
+  const paths = rows.items.flatMap((row, index) => {
+    if (!isMap(row)) return [];
+    const node = row.get("source_file", true);
+    if (!isScalar(node) || typeof node.value !== "string") return [];
+    return [{ row, index, node, original: node.value, target: stateDirectoryReference(node.value) }];
+  });
+  const targets = new Set(paths.filter(path => path.target !== path.original).map(path => path.target));
+  const seen = new Map<string, { index: number; original: string }>();
+  let safe = true;
+  for (const { row, index, node, original, target } of paths) {
+    if (!targets.has(target)) continue;
+    const fields = row.toJSON();
+    const renamed = JSON.stringify({ ...fields, source_file: target }, (_, value) =>
+      value !== null && typeof value === "object" && !Array.isArray(value)
+        ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
+    const prior = seen.get(renamed);
+    if (prior && prior.original !== original) {
+      collision(`${location}[${prior.index}] (${JSON.stringify(prior.original)}) and ${location}[${index}] (${JSON.stringify(original)})`);
+    }
+    seen.set(renamed, { index, original });
+    if (original === target) continue;
+    if ((Array.isArray(fields.evidence_observations) && fields.evidence_observations.length > 0) || hasStoredIdentity(fields)) {
+      report(`${location}[${index}]: verify captured evidence or stored identity before renaming source_file; preserve bytes`);
+      safe = false;
+    } else {
+      edit(node, target);
+    }
+  }
+  return safe;
+}
 
 export function migrateJson(
   text: string, kind: "state" | "client-json", location: string, report: (message: string) => void,
@@ -52,8 +94,18 @@ export function migrateJson(
   }
 
   if (kind === "state") {
+    const linkRows = new Set<YAMLSeq>();
+    let safe = true;
+    for (const name of ["links", "edges"]) {
+      const rows = document.get(name, true);
+      if (!isSeq(rows)) continue;
+      if (!planLinkPathRenames(rows, `${location}:${name}`, report, edit)) safe = false;
+      linkRows.add(rows);
+    }
+    if (!safe) return text;
     visit(document, {
       Pair(_, pair, ancestors) {
+        if (isSeq(pair.value) && linkRows.has(pair.value)) return visit.SKIP;
         if (!isScalar(pair.key) || typeof pair.key.value !== "string") return;
         const key = pair.key.value;
         if (ancestors.some((node) => "key" in node && isScalar(node.key) && privateKeys.test(String(node.key.value)))) return;
