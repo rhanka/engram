@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { materialize, openManaged, revokeLease, withdraw } from "../../src/corpus/eligibility.js";
 import { digestFor } from "../../src/corpus/identity.js";
@@ -19,7 +19,9 @@ afterEach(() => {
 });
 
 function fixture() {
-  const root = mkdtempSync(".tmp/tmpdir/w06-");
+  const tempRoot = join(".tmp", "tmpdir");
+  mkdirSync(tempRoot, { recursive: true });
+  const root = mkdtempSync(join(tempRoot, "w06-"));
   scratch.push(root);
   const { domain, body } = query.messages.read.envelope;
   const { kind, prefixFence, depth, scorerDigest, encoderDigest, addressF32Le, relationBiases, frontier, limits, ...rawView } = body;
