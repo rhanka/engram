@@ -1,7 +1,7 @@
 import type { Cursor, Digest, Instant, MemoryErrorCode, Result, RetentionV1 } from "./contracts/index.js";
-import { CanonicalJsonError } from "./canonical-json.js";
+import { CanonicalJsonError, normalizeCanonicalJson } from "./canonical-json.js";
 import { receiptDigest, recordIdFromDigest } from "./digests.js";
-import { isCanonicalCursor } from "./validation.js";
+import { assertDigest, assertString, isCanonicalCursor } from "./validation.js";
 
 export interface SessionFrontScopeV1 {
   readonly tenantId: string;
@@ -147,11 +147,16 @@ export interface SessionFrontFrameOperationV1 {
 export interface SessionFrontFrameCommitV1 extends SessionFrontFrameOperationV1 {
   readonly kind: "frame";
   readonly scope: SessionFrontFrameScopeV1;
+  /** Journal digest binding the verified request digest to its address, operation ID and parent. */
+  readonly inputDigest: Digest;
   readonly root: Digest;
   readonly cursor: Cursor;
   /** Original wire bytes as a JSON-compatible array of octets. */
   readonly receiptBytes: readonly number[];
 }
+
+/** All durable session journal records, including frames introduced in J1. */
+export type SessionFrontJournalCommitV1 = SessionFrontCommitV1 | SessionFrontFrameCommitV1;
 
 export type SessionFrontFrameCommitResultV1 =
   | { readonly status: "committed"; readonly receiptBytes: Uint8Array }
@@ -265,19 +270,57 @@ function checkCursor(tx: SessionFrontTransactionV1): Result<never> | undefined {
   return undefined;
 }
 
-/**
- * Commit a pre-authorized operation. The caller supplies the verified request digest
- * and a pure builder that derives a fresh root and the wire receipt at the write cursor.
- */
-export function commitSessionFrontFrameV1(
+const MAX_FRAME_RECEIPT_BYTES = 1_048_576;
+const typedArrayLength = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), "length")!.get!;
+
+function readFrameFields<const Key extends string>(value: unknown, keys: readonly Key[]): Record<Key, unknown> {
+  if (!isPlainRecord(value) || Reflect.ownKeys(value).length !== keys.length) throw new Error("Invalid frame fields");
+  return Object.fromEntries(keys.map((key) => {
+    const field = Reflect.getOwnPropertyDescriptor(value, key);
+    if (!field?.enumerable || !("value" in field)) throw new Error("Invalid frame field");
+    return [key, field.value];
+  })) as Record<Key, unknown>;
+}
+
+function frameId(value: unknown): string {
+  if (typeof value !== "string" || value.length > 512) throw new Error("Invalid frame identifier");
+  assertString(value, "frame identifier");
+  if (!value.trim() || /[\x00-\x1f\x7f]/u.test(value) || normalizeCanonicalJson(value) !== value) {
+    throw new Error("Invalid frame identifier");
+  }
+  return value;
+}
+
+/** Commit a pre-authorized request. The caller verifies its wire digest and supplies a pure receipt builder. */
+export async function commitSessionFrontFrameV1(
   store: SessionFrontStoreV1,
   scope: SessionFrontFrameScopeV1,
   operation: SessionFrontFrameOperationV1,
   prepare: (cursor: Cursor) => { readonly root: Digest; readonly receiptBytes: Uint8Array },
 ): Promise<Result<SessionFrontFrameCommitResultV1>> {
-  const frame = { ...scope };
+  let frame: SessionFrontFrameScopeV1;
+  let operationId: string;
+  let expectedParent: Digest | null;
+  let inputDigest: Digest;
+  try {
+    const address = readFrameFields(scope, ["tenantId", "workspaceId", "worktreeId", "sessionRef", "mandateDigest", "taskId", "branchId"]);
+    const mandate = address.mandateDigest;
+    if (mandate !== null) assertDigest(mandate, "mandateDigest");
+    frame = {
+      tenantId: frameId(address.tenantId), workspaceId: frameId(address.workspaceId), worktreeId: frameId(address.worktreeId),
+      sessionRef: frameId(address.sessionRef), mandateDigest: mandate, taskId: frameId(address.taskId), branchId: frameId(address.branchId),
+    };
+    const request = readFrameFields(operation, ["operationId", "inputDigest", "expectedParent"]);
+    operationId = frameId(request.operationId);
+    assertDigest(request.inputDigest, "inputDigest");
+    if (request.expectedParent !== null) assertDigest(request.expectedParent, "expectedParent");
+    expectedParent = request.expectedParent;
+    if (typeof prepare !== "function") throw new Error("Invalid frame builder");
+    inputDigest = receiptDigest("session-frame-input", { scope: frame, operationId, inputDigest: request.inputDigest, expectedParent });
+  } catch {
+    return refuse("INVALID_SCHEMA", "The frame address or operation is invalid.");
+  }
   const { tenantId, workspaceId } = frame;
-  const { operationId, inputDigest, expectedParent } = operation;
   const conflict = { ok: true, value: { status: "conflict" } } as const;
   return transact<SessionFrontFrameCommitResultV1>(store, { tenantId, workspaceId }, async (tx) => {
     const frames = tx.frames;
@@ -287,24 +330,50 @@ export function commitSessionFrontFrameV1(
 
     const replay = await frames.readReplay(frame, operationId);
     if (replay !== undefined) {
-      if (replay.inputDigest !== inputDigest) return conflict;
-      const receiptBytes = Uint8Array.from(replay.receiptBytes);
-      return { ok: true, value: { status: "committed", receiptBytes } };
+      if (replay.inputDigest !== inputDigest) {
+        return refuse("DIGEST_CONFLICT", "The operation ID already identifies a different frame request.");
+      }
+      const bytes = replay.receiptBytes;
+      if (Array.isArray(bytes) && bytes.length > 0 && bytes.length <= MAX_FRAME_RECEIPT_BYTES) {
+        const copy = new Uint8Array(bytes.length);
+        for (let index = 0; index < copy.length; index += 1) {
+          const byte = Object.getOwnPropertyDescriptor(bytes, index)?.value;
+          if (!Number.isInteger(byte) || byte < 0 || byte > 255) {
+            return refuse("STORE_UNAVAILABLE", "The journal contains an invalid frame receipt.");
+          }
+          copy[index] = byte;
+        }
+        return { ok: true, value: { status: "committed", receiptBytes: copy } };
+      }
+      return refuse("STORE_UNAVAILABLE", "The journal contains an invalid frame receipt.");
     }
     if (await frames.readHead(frame) !== expectedParent) return conflict;
 
     const invalidCursor = checkCursor(tx);
     if (invalidCursor !== undefined) return invalidCursor;
-    const { root, receiptBytes } = prepare(tx.cursor);
-    if (root === expectedParent) {
-      return refuse("INVALID_DIGEST", "A committed frame must advance its root.");
+    let root: Digest;
+    let bytes: Uint8Array;
+    try {
+      const prepared = prepare(tx.cursor);
+      root = prepared.root;
+      const receipt = prepared.receiptBytes;
+      const length = receipt instanceof Uint8Array ? typedArrayLength.call(receipt) : 0;
+      if (!length || length > MAX_FRAME_RECEIPT_BYTES) throw new Error("Invalid receipt bytes");
+      bytes = new Uint8Array(receipt);
+    } catch {
+      return refuse("INVALID_SCHEMA", "Frame preparation failed or returned invalid receipt bytes.");
     }
-    const bytes = Array.from(receiptBytes);
+    try {
+      assertDigest(root, "root");
+      if (root === expectedParent) throw new Error("Root did not advance");
+    } catch {
+      return refuse("INVALID_DIGEST", "A committed frame must have a valid successor root.");
+    }
     await frames.write({
       kind: "frame", scope: frame, operationId, inputDigest, expectedParent,
-      root, cursor: tx.cursor, receiptBytes: bytes,
+      root, cursor: tx.cursor, receiptBytes: Array.from(bytes),
     });
-    return { ok: true, value: { status: "committed", receiptBytes: Uint8Array.from(bytes) } };
+    return { ok: true, value: { status: "committed", receiptBytes: bytes } };
   });
 }
 
