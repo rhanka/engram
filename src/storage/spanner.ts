@@ -376,8 +376,8 @@ export async function createSpannerGraphStorePrepared(config: SpannerGraphStoreC
 }
 
 async function createSpannerGraphStoreBody(config: SpannerGraphStoreConfig, deps: StoreTestDeps | undefined, emitWarnings: boolean): Promise<SpannerGraphStore> {
-  const instanceId = config.instance ?? engramEnv("ENGRAM_SPANNER_INSTANCE", "ENGRAM_SPANNER_INSTANCE");
-  const databaseId = config.database ?? engramEnv("ENGRAM_SPANNER_DATABASE", "ENGRAM_SPANNER_DATABASE");
+  const instanceId = config.instance ?? engramEnv("ENGRAM_SPANNER_INSTANCE");
+  const databaseId = config.database ?? engramEnv("ENGRAM_SPANNER_DATABASE");
   if (!instanceId) {
     throw new Error(
       "spanner store requires an instance id (config.instance or ENGRAM_SPANNER_INSTANCE)",
@@ -400,7 +400,7 @@ async function createSpannerGraphStoreBody(config: SpannerGraphStoreConfig, deps
     );
   }
 
-  const projectId = config.project ?? engramEnv("ENGRAM_SPANNER_PROJECT", "ENGRAM_SPANNER_PROJECT");
+  const projectId = config.project ?? engramEnv("ENGRAM_SPANNER_PROJECT");
   const client: SpannerClient = new SpannerCtor(
     projectId ? { projectId } : undefined,
   );

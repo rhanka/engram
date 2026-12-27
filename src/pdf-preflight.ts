@@ -39,7 +39,7 @@ const DEFAULT_MIN_WORDS_PER_PAGE = 25;
 const DEFAULT_MIN_TOTAL_WORDS = 40;
 const IMAGE_MARKER_PATTERN = /\/(?:Image|XObject)\b/g;
 
-export function parsePdfOcrMode(value = engramEnv("ENGRAM_PDF_OCR", "ENGRAM_PDF_OCR")): PdfOcrMode {
+export function parsePdfOcrMode(value = engramEnv("ENGRAM_PDF_OCR")): PdfOcrMode {
   const normalized = String(value ?? "auto").trim().toLowerCase();
   if (normalized === "" || normalized === "1" || normalized === "true" || normalized === "yes") return "auto";
   if (normalized === "0" || normalized === "false" || normalized === "no") return "off";
@@ -47,7 +47,7 @@ export function parsePdfOcrMode(value = engramEnv("ENGRAM_PDF_OCR", "ENGRAM_PDF_
     return normalized;
   }
   throw new Error(
-    "Unsupported PDF OCR mode \"" + value + "\" (ENGRAM_PDF_OCR, legacy ENGRAM_PDF_OCR). Use off, auto, always, or dry-run.",
+    "Unsupported PDF OCR mode \"" + value + "\" (ENGRAM_PDF_OCR). Use off, auto, always, or dry-run.",
   );
 }
 

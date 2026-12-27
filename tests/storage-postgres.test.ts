@@ -427,7 +427,7 @@ describe("Postgres adapter: queryNeighbors single JOIN", () => {
 // ---------------------------------------------------------------------------
 
 describe("Postgres adapter: latest.json artifact (S3 replay)", () => {
-  it("refreshes the historical .engram mirror when no target is configured", async () => {
+  it("refreshes the .engram mirror when no target is configured", async () => {
     const base = freshArtifactBase();
     const cwd = vi.spyOn(process, "cwd").mockReturnValue(base);
     const store = await makePostgresStore(freshState()).finally(() => cwd.mockRestore());

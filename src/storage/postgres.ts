@@ -676,7 +676,7 @@ export async function createPostgresGraphStorePrepared(config: PostgresGraphStor
 
 async function createPostgresGraphStoreBody(config: PostgresGraphStoreConfig, deps: StoreTestDeps | undefined, unionEvidence: boolean): Promise<PostgresGraphStore> {
   const connectionString =
-    config.connectionString ?? engramEnv("ENGRAM_POSTGRES_URL", "ENGRAM_POSTGRES_URL");
+    config.connectionString ?? engramEnv("ENGRAM_POSTGRES_URL");
   if (!connectionString) {
     throw new Error(
       "postgres store requires a DSN (config.connectionString or ENGRAM_POSTGRES_URL)",

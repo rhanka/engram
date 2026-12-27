@@ -204,7 +204,7 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
 
   const password =
     config.password ??
-    engramEnv("ENGRAM_NEO4J_PASSWORD", "ENGRAM_NEO4J_PASSWORD") ??
+    engramEnv("ENGRAM_NEO4J_PASSWORD") ??
     "";
   const user = config.user ?? "neo4j";
   const namespace =

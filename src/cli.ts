@@ -3424,7 +3424,7 @@ export async function main(): Promise<void> {
       // full scene). Never blocks the default studio.
       let studioStore: import("./ontology-studio.js").StudioStore | undefined;
       const storeBackendId =
-        opts.store ?? engramEnv("ENGRAM_STORE", "ENGRAM_STORE") ?? projectConfig.storage?.mirrors?.[0]?.backend;
+        opts.store ?? engramEnv("ENGRAM_STORE") ?? projectConfig.storage?.mirrors?.[0]?.backend;
       if (storeBackendId) {
         try {
           const { resolveStoreConfig } = await import("./storage/config.js");
@@ -6185,7 +6185,7 @@ export async function main(): Promise<void> {
     .option("--all", "Alias for --scope all")
     .action(async (opts) => {
       const { rebuildCode } = await import("./watch.js");
-      const changedFiles = (engramEnv("ENGRAM_CHANGED", "ENGRAM_CHANGED") ?? "")
+      const changedFiles = (engramEnv("ENGRAM_CHANGED") ?? "")
         .split(/\r?\n/)
         .map((p) => p.trim())
         .filter(Boolean);
