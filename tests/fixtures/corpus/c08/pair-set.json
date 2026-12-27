@@ -1,0 +1,84 @@
+{
+  "permitted_use": "conformance",
+  "cutoffRef": "2026-12-26T00:00:00Z",
+  "lineages": [
+    {
+      "split": "train",
+      "familyId": "c08-train",
+      "scopeRef": "c08-train",
+      "entry": {
+        "subject_id": "entry_entry",
+        "object_entity_id": "route_dispatch"
+      },
+      "a": [
+        {
+          "path": "entry.ts",
+          "fixture": "train/a/entry.ts"
+        },
+        {
+          "path": "route.ts",
+          "fixture": "train/a/route.ts"
+        },
+        {
+          "path": "mirror/route.ts",
+          "fixture": "train/a/mirror/route.ts",
+          "entityPath": "route.ts"
+        }
+      ],
+      "b": [
+        {
+          "path": "entry.ts",
+          "fixture": "train/a/entry.ts"
+        },
+        {
+          "path": "route.ts",
+          "fixture": "train/b/route.ts"
+        },
+        {
+          "path": "mirror/route.ts",
+          "fixture": "train/b/route.ts",
+          "entityPath": "route.ts"
+        }
+      ]
+    },
+    {
+      "split": "validation",
+      "familyId": "c08-dev",
+      "scopeRef": "c08-dev",
+      "entry": {
+        "subject_id": "entry_launch",
+        "object_entity_id": "route_choose"
+      },
+      "a": [
+        {
+          "path": "entry.ts",
+          "fixture": "dev/a/entry.ts"
+        },
+        {
+          "path": "route.ts",
+          "fixture": "dev/a/route.ts"
+        },
+        {
+          "path": "mirror/route.ts",
+          "fixture": "dev/a/mirror/route.ts",
+          "entityPath": "route.ts"
+        }
+      ],
+      "b": [
+        {
+          "path": "entry.ts",
+          "fixture": "dev/a/entry.ts"
+        },
+        {
+          "path": "route.ts",
+          "fixture": "dev/b/route.ts"
+        },
+        {
+          "path": "mirror/route.ts",
+          "fixture": "dev/b/route.ts",
+          "entityPath": "route.ts"
+        }
+      ]
+    }
+  ]
+}
