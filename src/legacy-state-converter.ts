@@ -392,6 +392,7 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     if (treeKind === "assistant") return key(basename(path)) === key("SKILL.md") ? "assistant" : "copy";
     if (treeKind !== "state") return treeKind;
     if (extname(path) === ".json") return "state";
+    if (extname(path) === ".md") return "converted-markdown";
     if (["config.yaml", "config.yml"].includes(basename(path))) return "yaml";
     return "copy";
   }
