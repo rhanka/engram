@@ -89,7 +89,7 @@ function receiverKey(node: Node): Node | null {
 interface Callable { name: Node; body: Node; id: string; owner?: string; receiver?: boolean }
 function ownedCallables(owners: Owner[], emitNode: (label: string, key: string | string[]) => string,
   emitMember: (subject: string, object: string, token: Node) => void,
-  emitConstant: (subject: string, value: Node | null) => void): { methods: Callable[]; blocked: Set<string> } {
+  emitInitializer: (subject: string, value: Node | null) => void): { methods: Callable[]; blocked: Set<string> } {
   const methods: Callable[] = [], blocked = new Set<string>();
   const candidates = new Map<string, { owner: Owner; key: Node; member: Node; group: string }[]>();
   for (const owner of owners) {
@@ -123,7 +123,7 @@ function ownedCallables(owners: Owner[], emitNode: (label: string, key: string |
       objects.set(owner, object);
       emitMember(object, id, key);
       if (member.type === "pair" && owner.declaration.parent?.childForFieldName("kind")?.type === "const") {
-        emitConstant(id, field(member, "value"));
+        emitInitializer(id, field(member, "value"));
       }
     }
     if (!callable) continue;
@@ -193,6 +193,15 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
       emitSupport(predicate, subject, { kind: "literal", bytes: Buffer.from(value.text).toString("base64url"),
         datatype: "xsd:string", unit: null, language: null }, value, "literal");
     }
+    function emitInitializer(subject: () => string, initializer: Node | null) {
+      const value = stringLiteral(initializer);
+      if (value) emitLiteral("const_value", subject(), value);
+      if (initializer?.type !== "arrow_function") return;
+      const body = field(initializer, "body");
+      if (body && body.type !== "statement_block") {
+        for (const returned of literalReturns(body, false)) emitLiteral("returns_literal", subject(), returned);
+      }
+    }
     if (!root.hasError) {
       const constants = children.flatMap((node) => rust
         ? node.type === "const_item" ? [node] : []
@@ -203,16 +212,12 @@ export function capturePilotAst(source: PilotSourceView, scope: string, { parser
         if (name?.type === "identifier") constantValues.set(name.text, constantValues.has(name.text) ? null : field(node, "value"));
       }
       for (const [name, node] of constantValues) {
-        const value = stringLiteral(node);
-        if (value) emitLiteral("const_value", emitNode(name, ["const", name]), value);
+        emitInitializer(() => emitNode(name, ["const", name]), node);
       }
     }
     const { methods, blocked } = ownedCallables(root.hasError ? [] : pilotOwners(children, rust), emitNode,
       (subject, object, token) => emitSupport("has_member", subject, { kind: "entity", id: object }, token, "member"),
-      (subject, node) => {
-        const value = stringLiteral(node);
-        if (value) emitLiteral("const_value", subject, value);
-      });
+      (subject, node) => emitInitializer(() => subject, node));
     const methodTargets = new Map(methods.map((method) => [JSON.stringify([method.owner, method.name.text]), method]));
     for (const { name, body, id, owner } of [...functions, ...methods]) {
       if (!owner && declarations.get(name.text) !== 1) continue;

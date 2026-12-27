@@ -120,6 +120,48 @@ test("distinct or non-literal own returns suppress supports, including a conflic
   `)).toEqual([]);
 });
 
+test("TypeScript fallthrough suppresses literal returns from functions and methods", () => {
+  expect(literals("typescript", `
+    function partial(flag: boolean) { if (flag) return "partial"; }
+    function loop(flag: boolean) { while (flag) { return "loop"; } }
+    function labelled(flag: boolean) {
+      exit: { if (flag) break exit; return "labelled"; }
+    }
+    function overridden(flag: boolean) {
+      exit: { try { return "overridden"; } finally { if (flag) break exit; } }
+    }
+    class Example { read(flag: boolean) { if (flag) return "method"; } }
+    const settings = { read(flag: boolean) { if (flag) return "object"; } };
+  `)).toEqual([]);
+});
+
+test("TypeScript matching returns in both branches carry literal evidence", () => {
+  expect(literals("typescript", `
+    function greet(flag: boolean) {
+      if (flag) { return "bonjour"; }
+      else return 'bonjour';
+    }
+  `)).toEqual([
+    ["returns_literal", "greet", "bonjour"],
+    ["returns_literal", "greet", "bonjour"],
+  ]);
+});
+
+test("TypeScript named synchronous arrow expressions carry literal evidence", () => {
+  const rows = literals("typescript", `
+    export const greet = (): string => /* 🦊 */ "été";
+    const settings = { greet: () => "salut" };
+    const asyncGreet = async () => "async";
+    const dynamic = () => make();
+    let mutable = () => "mutable";
+  `);
+  expect(rows).toHaveLength(2);
+  expect(rows).toEqual(expect.arrayContaining([
+    ["returns_literal", "greet", "été"],
+    ["returns_literal", "settings.greet", "salut"],
+  ]));
+});
+
 test("verifyCorpusRows accepts the sealed release with calls and literal rows", async () => {
   const root = mkdtempSync(join(tmpdir(), "pilot-literals-"));
   try {
