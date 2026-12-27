@@ -521,7 +521,6 @@ export function escapeBundleJsonLiteral(jsonText: string): string {
 }
 
 export const ENGRAM_BUNDLE_KEY = "__ENGRAM_BUNDLE__";
-export { legacyStudioBundleKey as LEGACY_BUNDLE_KEY } from "./legacy-state-names.js";
 
 /**
  * Build the inline classic `<script>` that sets `window.__ENGRAM_BUNDLE__`

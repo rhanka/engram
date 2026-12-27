@@ -7,14 +7,9 @@ import {
   clearPathWarningsForTests,
   detectWorktreeStateKind,
   DEFAULT_ENGRAM_STATE_DIR,
-  DEFAULT_ENGRAM_STATE_DIR,
-  LEGACY_ENGRAM_STATE_DIR,
-  NEXT_ENGRAM_STATE_DIR,
   defaultGraphPath,
   defaultManifestPath,
   defaultTranscriptsDir,
-  engramCompatGraphPath,
-  legacyGraphPath,
   resolveGraphInputPath,
   resolveEngramPaths,
   resolveWorkingFileInput,
@@ -29,9 +24,6 @@ describe("engram path contract", () => {
     const paths = resolveEngramPaths({ root });
 
     expect(DEFAULT_ENGRAM_STATE_DIR).toBe(".engram");
-    expect(DEFAULT_ENGRAM_STATE_DIR).toBe(".engram");
-    expect(LEGACY_ENGRAM_STATE_DIR).toBe(".engram");
-    expect(NEXT_ENGRAM_STATE_DIR).toBe(".engram");
     expect(ALL_KNOWN_STATE_DIRS).toEqual([".engram", ".engram", ".engram"]);
     expect(paths.stateDir).toBe(join(root, ".engram"));
     expect(paths.graph).toBe(join(root, ".engram", "graph.json"));
@@ -102,8 +94,6 @@ describe("engram path contract", () => {
     const root = resolve("/tmp/engram-path-contract");
 
     expect(defaultGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
-    expect(engramCompatGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
-    expect(legacyGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
     expect(defaultManifestPath(root)).toBe(join(root, ".engram", "manifest.json"));
     expect(defaultTranscriptsDir(root)).toBe(join(root, ".engram", "transcripts"));
   });

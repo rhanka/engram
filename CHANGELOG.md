@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Use Engram names in TypeScript imports.** Update imports to `resolveEngramPaths`, `scanPortableEngramArtifacts`, `planLegacyOutputMigration`, `migrateLegacyOutput`, `createEngramMesh` and the corresponding Engram types. Run `npx tsc --noEmit` in the consuming project after updating the imports.
 - **Preserve protected project files during conversion.** Run `engram migrate-state --dry-run` to preview the migration. The converter recognizes current minified Studio refusal guards, preserves YAML with integrity fields, and keeps the original configuration path when pin coverage is uncertain.
 
 - **Use the Engram package and command.** The deprecated CLI alias and the two forwarding packages have been retired from this repository. Install with `npm install @sentropic/engram`, run `engram --help`, and preview legacy project conversion with `engram migrate-state --dry-run`.
