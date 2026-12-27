@@ -346,7 +346,7 @@ function migrateYaml(text: string, location: string, report: MigrationReport, st
   return additions.length ? output + (output.endsWith("\n") ? "" : newline) + additions.join(newline) + newline : output;
 }
 
-function hasYamlIntegrityFields(document: ReturnType<typeof parseDocument>): boolean {
+export function hasYamlIntegrityFields(document: ReturnType<typeof parseDocument>): boolean {
   let sealed = false;
   visit(document, {
     Pair(_, pair) {
@@ -403,12 +403,13 @@ function migrateRoutingSchema(text: string, location: string, report: (message: 
 }
 
 function isStudioRefusalGuard(script: string): boolean {
-  const keyLiteral = `["']${legacyStudioBundleKey}["']`;
+  const keyLiteral = `["'\x60]${legacyStudioBundleKey}["'\x60]`;
   const declaration = new RegExp(`(?:\\b(?:const|let|var)\\s+|,\\s*)([$\\w]+)\\s*=\\s*${keyLiteral}(?=\\s*[,;])`);
   const alias = declaration.exec(script)?.[1];
   const identifier = alias?.replaceAll("$", "\\$");
   const key = identifier ? `(?:${keyLiteral}|${identifier})` : keyLiteral;
-  const refusal = new RegExp(`\\bif\\s*\\(\\s*Object\\.hasOwn\\(\\s*window\\s*,\\s*${key}\\s*\\)\\s*\\)\\s*(?:\\{\\s*)?throw\\b`, "g");
+  const browserCheck = '(?:typeof\\s+window\\s*(?:(?:!==?|!=)\\s*["\']undefined["\']|<\\s*["\']u["\'])\\s*&&\\s*)?';
+  const refusal = new RegExp(`\\bif\\s*\\(\\s*${browserCheck}Object\\.hasOwn\\(\\s*window\\s*,\\s*${key}\\s*\\)\\s*\\)\\s*(?:\\{\\s*)?throw\\b`, "g");
   if (!script.match(refusal)) return false;
   const cleanup = new RegExp(`\\bdelete\\s+window\\[\\s*${key}\\s*\\]`, "g");
   const rest = script.replace(declaration, "").replace(refusal, "").replace(cleanup, "");

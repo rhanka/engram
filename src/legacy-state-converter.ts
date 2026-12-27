@@ -1,8 +1,9 @@
 import { isUtf8 } from "node:buffer";
 import { lstatSync, readdirSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
+import { parseDocument } from "yaml";
 
-import { collision, generatedSkill, hasLegacyReference, migrateText } from "./legacy-state-content.js";
+import { collision, generatedSkill, hasLegacyReference, hasYamlIntegrityFields, migrateText } from "./legacy-state-content.js";
 import type { ContentKind } from "./legacy-state-content.js";
 import {
   assistantFiles, assistantJsonFiles, assistantSkillDirs, assistantTomlFiles, configNames, currentStateName,
@@ -413,6 +414,10 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     safely(() => {
       const info = inspect(root, source, true);
       if (!info) return;
+      if (projectConfig && uncertainPins) {
+        report(`${location(source)}: pin coverage uncertain; retain the configuration path`);
+        return;
+      }
       if (source !== target && kind !== "assistant" && inspect(root, target, true)) collision(location(target));
       if (info.isSymbolicLink()) throw new UnsafePath(`Skipped symlink: ${location(source)}`);
       if (directory ? !info.isDirectory() : !info.isFile()) {
@@ -450,9 +455,13 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
           artifactManifest.test(name)) ? original.toString("utf8") : "";
         if (original && !validText && contentKind !== "copy") report(`${location(item.path)}: invalid UTF-8; preserve bytes`);
         if ((shell || environment) && validText) reportReferences(item.path, text, shell);
-        const protectedFile = !item.directory && isProtected(item.path, text || original!.subarray(0, 512).toString("utf8"));
+        const protectedByPin = !item.directory && isProtected(item.path, text || original!.subarray(0, 512).toString("utf8"));
+        const yamlIntegrity = !protectedByPin && validText && /\.ya?ml$/i.test(name) &&
+          hasYamlIntegrityFields(parseDocument(original!.toString("utf8")));
+        const protectedFile = protectedByPin || yamlIntegrity;
         if (protectedFile && (source !== target || (validText && hasLegacyReference(text, contentKind)))) {
-          report(`${location(item.path)}: signed or digest-pinned artifact; preserve bytes and verify external references`);
+          const reason = yamlIntegrity ? "YAML integrity fields" : "signed or digest-pinned artifact";
+          report(`${location(item.path)}: ${reason}; preserve bytes and verify external references`);
         }
         const manualFile = protectedFile || environment || (shell && kind !== "hook");
         if (projectConfig && (manualFile || !validText)) {
