@@ -365,7 +365,7 @@ export function resolveMaxOutputTokens(explicit?: number): number | undefined {
   if (typeof explicit === "number" && Number.isFinite(explicit) && explicit > 0) {
     return explicit;
   }
-  const raw = engramEnv("ENGRAM_MAX_OUTPUT_TOKENS", "ENGRAM_MAX_OUTPUT_TOKENS");
+  const raw = engramEnv("ENGRAM_MAX_OUTPUT_TOKENS");
   if (typeof raw !== "string") return undefined;
   const trimmed = raw.trim();
   if (!trimmed) return undefined;

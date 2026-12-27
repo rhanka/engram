@@ -202,7 +202,7 @@ async function preparePdf(
 
   try {
     const mistralOcr = await loadMistralOcrModule();
-    const ocrModel = options.model ?? engramEnv("ENGRAM_PDF_OCR_MODEL", "ENGRAM_PDF_OCR_MODEL") ?? DEFAULT_OCR_MODEL;
+    const ocrModel = options.model ?? engramEnv("ENGRAM_PDF_OCR_MODEL") ?? DEFAULT_OCR_MODEL;
     const conversion = await mistralOcr.convertPdf(resolve(filePath), {
       apiKey,
       model: ocrModel,

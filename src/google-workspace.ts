@@ -46,7 +46,7 @@ export interface ConvertGoogleWorkspaceOptions {
 }
 
 export function googleWorkspaceEnabled(value?: string | null): boolean {
-  const raw = value ?? engramEnv("ENGRAM_GOOGLE_WORKSPACE", "ENGRAM_GOOGLE_WORKSPACE") ?? "";
+  const raw = value ?? engramEnv("ENGRAM_GOOGLE_WORKSPACE") ?? "";
   const normalized = raw.trim().toLowerCase();
   return normalized === "1" || normalized === "true" || normalized === "yes" || normalized === "on";
 }

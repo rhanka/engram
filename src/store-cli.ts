@@ -134,7 +134,7 @@ export function resolveStoreBackendId(
 ): string | undefined {
   return (
     opts.store ??
-    engramEnv("ENGRAM_STORE", "ENGRAM_STORE", env) ??
+    engramEnv("ENGRAM_STORE", undefined, env) ??
     projectConfig?.storage?.mirrors?.[0]?.backend
   );
 }

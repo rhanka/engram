@@ -69,7 +69,7 @@ function todayIso(): string {
  * Never throws — best-effort. Set ENGRAM_NO_BACKUP=1 to disable.
  */
 export function backupIfProtected(outDir: string): string | null {
-  if (engramEnv("ENGRAM_NO_BACKUP", "ENGRAM_NO_BACKUP")) return null;
+  if (engramEnv("ENGRAM_NO_BACKUP")) return null;
   const out = resolve(outDir);
   if (!existsSync(join(out, "graph.json"))) return null;
 
