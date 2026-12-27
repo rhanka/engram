@@ -1,0 +1,3803 @@
+id: fragrance
+version: 0.1.0
+default_language: en
+data_model:
+  format: engram.data-model/0.1.0
+node_types:
+  Substance:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Material:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Formula:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  PhysicochemicalObservation:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  MixtureInteractionObservation:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  MaterialMarketObservation:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  PerceiverProfile:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Descriptor:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Percept:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  StimulusContext:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  PerceptualObservation:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  FragranceObservation:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  ProductObservation:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  SensoryInteractionObservation:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  ReceptorVariant:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Fragrance:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Judgement:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  EvaluationPanel:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  CulturalContext:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  CulturalEntity:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  CulturalAssociation:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Perfume:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  PerfumeVersion:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Launch:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Person:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  ProfessionalRole:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Authorship:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  House:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  PublishedReview:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Accord:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  DeclaredNote:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  CompositionClaim:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Family:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Taxonomy:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  RegulatoryRule:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  RegulatoryTarget:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  EvidenceSource:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  Assertion:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  SensoryQualificationProtocolRevision:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  SensoryQualificationRecord:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  SpecificAnosmiaAssociation:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  ReceptorAssociationEvidence:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  FragranceReceptorEvidence:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  EvaluationContext:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  EvaluationProtocolRevision:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  EvaluationPresentationConditions:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  EvaluationCriterionInstructions:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  EvaluationComparisonConditions:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  TemporalSpan:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  HouseOwnershipPeriod:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+  HouseAffiliation:
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+relation_types:
+  representsSubstance:
+    source_types:
+      - Material
+    target_types:
+      - Substance
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  containsConstituent:
+    source_types:
+      - Material
+    target_types:
+      - Substance
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  hasComponent:
+    source_types:
+      - Formula
+    target_types:
+      - Material
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  realisesFormula:
+    source_types:
+      - Material
+    target_types:
+      - Formula
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  hasMarketObservation:
+    source_types:
+      - Material
+    target_types:
+      - MaterialMarketObservation
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  supersedes:
+    source_types:
+      - Formula
+    target_types:
+      - Formula
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  hasCompositionClaim:
+    source_types:
+      - PerfumeVersion
+    target_types:
+      - CompositionClaim
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  claimsMaterial:
+    source_types:
+      - CompositionClaim
+    target_types:
+      - Material
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  usesFormula:
+    source_types:
+      - PerfumeVersion
+    target_types:
+      - Formula
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  realisedAs:
+    source_types:
+      - PerfumeVersion
+    target_types:
+      - Material
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  realisesAccord:
+    source_types:
+      - Formula
+    target_types:
+      - Accord
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  appliesTo:
+    source_types:
+      - RegulatoryRule
+    target_types:
+      - RegulatoryTarget
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  hasTemporalAssertion:
+    source_types:
+      - TemporalSpan
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+      - - targetId
+  assertionScopedByTemporalSpan:
+    source_types:
+      - Assertion
+    target_types:
+      - TemporalSpan
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  qualifiesPerceiverProfile:
+    source_types:
+      - SensoryQualificationRecord
+    target_types:
+      - PerceiverProfile
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  usesQualificationProtocol:
+    source_types:
+      - SensoryQualificationRecord
+    target_types:
+      - SensoryQualificationProtocolRevision
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasQualificationTemporalSpan:
+    source_types:
+      - SensoryQualificationRecord
+    target_types:
+      - TemporalSpan
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasQualificationAssertion:
+    source_types:
+      - SensoryQualificationRecord
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+      - - targetId
+  hasSpecificAnosmiaAssociation:
+    source_types:
+      - PerceiverProfile
+    target_types:
+      - SpecificAnosmiaAssociation
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 1
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - targetId
+  affectsSpecificAnosmiaSubstance:
+    source_types:
+      - SpecificAnosmiaAssociation
+    target_types:
+      - Substance
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  affectsSpecificAnosmiaMaterial:
+    source_types:
+      - SpecificAnosmiaAssociation
+    target_types:
+      - Material
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasSpecificAnosmiaAssertion:
+    source_types:
+      - SpecificAnosmiaAssociation
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasReceptorAssociation:
+    source_types:
+      - PerceiverProfile
+    target_types:
+      - ReceptorAssociationEvidence
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 1
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - targetId
+  associatesReceptorVariant:
+    source_types:
+      - ReceptorAssociationEvidence
+    target_types:
+      - ReceptorVariant
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasReceptorAssociationAssertion:
+    source_types:
+      - ReceptorAssociationEvidence
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  qualifiesSpecificAnosmia:
+    source_types:
+      - SensoryQualificationRecord
+    target_types:
+      - SpecificAnosmiaAssociation
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  hasDescriptor:
+    source_types:
+      - Percept
+    target_types:
+      - Descriptor
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  observesFragrance:
+    source_types:
+      - FragranceObservation
+    target_types:
+      - Fragrance
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  observesProduct:
+    source_types:
+      - ProductObservation
+    target_types:
+      - PerfumeVersion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasFragranceReceptorEvidence:
+    source_types:
+      - Fragrance
+    target_types:
+      - FragranceReceptorEvidence
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 1
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - targetId
+  implicatesReceptorVariant:
+    source_types:
+      - FragranceReceptorEvidence
+    target_types:
+      - ReceptorVariant
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasFragranceReceptorAssertion:
+    source_types:
+      - FragranceReceptorEvidence
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+      - - targetId
+  referencesSpecificAnosmia:
+    source_types:
+      - Fragrance
+    target_types:
+      - SpecificAnosmiaAssociation
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  hasInteractionAssertion:
+    source_types:
+      - SensoryInteractionObservation
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasIndependentSensoryQualification:
+    source_types:
+      - EvaluationPanel
+    target_types:
+      - SensoryQualificationRecord
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  hasEvaluationPanel:
+    source_types:
+      - Judgement
+    target_types:
+      - EvaluationPanel
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasEvaluationContext:
+    source_types:
+      - Judgement
+    target_types:
+      - EvaluationContext
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasEvaluationProtocolRevision:
+    source_types:
+      - EvaluationContext
+    target_types:
+      - EvaluationProtocolRevision
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasEvaluationPresentationConditions:
+    source_types:
+      - EvaluationContext
+    target_types:
+      - EvaluationPresentationConditions
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasCriterionInstructions:
+    source_types:
+      - EvaluationContext
+    target_types:
+      - EvaluationCriterionInstructions
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasEvaluationComparisonConditions:
+    source_types:
+      - EvaluationContext
+    target_types:
+      - EvaluationComparisonConditions
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasJudgementAssertion:
+    source_types:
+      - Judgement
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+      - - targetId
+  ownershipSubsidiary:
+    source_types:
+      - HouseOwnershipPeriod
+    target_types:
+      - House
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  ownershipParent:
+    source_types:
+      - HouseOwnershipPeriod
+    target_types:
+      - House
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasOwnershipTemporalSpan:
+    source_types:
+      - HouseOwnershipPeriod
+    target_types:
+      - TemporalSpan
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasOwnershipAssertion:
+    source_types:
+      - HouseOwnershipPeriod
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+      - - targetId
+  supersedesOwnershipPeriod:
+    source_types:
+      - HouseOwnershipPeriod
+    target_types:
+      - HouseOwnershipPeriod
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+      - - targetId
+  ownedByParentHouse:
+    source_types:
+      - House
+    target_types:
+      - House
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  succeededHouse:
+    source_types:
+      - House
+    target_types:
+      - House
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  holdsProfessionalRole:
+    source_types:
+      - Person
+    target_types:
+      - ProfessionalRole
+    cardinality:
+      out:
+        min: 1
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  hasAuthorPerson:
+    source_types:
+      - Authorship
+    target_types:
+      - Person
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasAuthorRole:
+    source_types:
+      - Authorship
+    target_types:
+      - ProfessionalRole
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasAuthoringHouse:
+    source_types:
+      - Authorship
+    target_types:
+      - House
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasAuthorshipAssertion:
+    source_types:
+      - Authorship
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+      - - targetId
+  affiliatedPerson:
+    source_types:
+      - HouseAffiliation
+    target_types:
+      - Person
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  affiliatedHouse:
+    source_types:
+      - HouseAffiliation
+    target_types:
+      - House
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  affiliationRole:
+    source_types:
+      - HouseAffiliation
+    target_types:
+      - ProfessionalRole
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasAffiliationTemporalSpan:
+    source_types:
+      - HouseAffiliation
+    target_types:
+      - TemporalSpan
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasAffiliationAssertion:
+    source_types:
+      - HouseAffiliation
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+      - - targetId
+  hasPerfumeVersion:
+    source_types:
+      - Perfume
+    target_types:
+      - PerfumeVersion
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 1
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - targetId
+  reformulatesVersion:
+    source_types:
+      - PerfumeVersion
+    target_types:
+      - PerfumeVersion
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  flankerOf:
+    source_types:
+      - Perfume
+    target_types:
+      - Perfume
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  releasedByHouse:
+    source_types:
+      - Perfume
+    target_types:
+      - House
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  launchesPerfume:
+    source_types:
+      - Launch
+    target_types:
+      - Perfume
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  launchesVersion:
+    source_types:
+      - Launch
+    target_types:
+      - PerfumeVersion
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  launchedByHouse:
+    source_types:
+      - Launch
+    target_types:
+      - House
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  hasLaunchTemporalSpan:
+    source_types:
+      - Launch
+    target_types:
+      - TemporalSpan
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasLaunchAssertion:
+    source_types:
+      - Launch
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+      - - targetId
+  hasReviewAuthorship:
+    source_types:
+      - PublishedReview
+    target_types:
+      - Authorship
+    cardinality:
+      out:
+        min: 1
+        max: many
+      in:
+        min: 0
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - targetId
+  publishedInSource:
+    source_types:
+      - PublishedReview
+    target_types:
+      - EvidenceSource
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasReviewTemporalSpan:
+    source_types:
+      - PublishedReview
+    target_types:
+      - TemporalSpan
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasReviewAssertion:
+    source_types:
+      - PublishedReview
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: 1
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+      - - targetId
+  hasContextTemporalSpan:
+    source_types:
+      - CulturalContext
+    target_types:
+      - TemporalSpan
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasAssociationTemporalSpan:
+    source_types:
+      - CulturalAssociation
+    target_types:
+      - TemporalSpan
+    cardinality:
+      out:
+        min: 1
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasEntityTemporalSpan:
+    source_types:
+      - CulturalEntity
+    target_types:
+      - TemporalSpan
+    cardinality:
+      out:
+        min: 0
+        max: 1
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+    unique:
+      - - sourceId
+  hasCulturalEntityAssertion:
+    source_types:
+      - CulturalEntity
+    target_types:
+      - Assertion
+    cardinality:
+      out:
+        min: 1
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  subContextOf:
+    source_types:
+      - CulturalContext
+    target_types:
+      - CulturalContext
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  precedesContext:
+    source_types:
+      - CulturalContext
+    target_types:
+      - CulturalContext
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  partOfHistoricalEntity:
+    source_types:
+      - CulturalEntity
+    target_types:
+      - CulturalEntity
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  precedesHistoricalEntity:
+    source_types:
+      - CulturalEntity
+    target_types:
+      - CulturalEntity
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  contemporaryWithEntity:
+    source_types:
+      - CulturalEntity
+    target_types:
+      - CulturalEntity
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  entitySituatedInContext:
+    source_types:
+      - CulturalEntity
+    target_types:
+      - CulturalContext
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  associatedWith:
+    source_types:
+      - CulturalAssociation
+    target_types:
+      - CulturalEntity
+    cardinality:
+      out:
+        min: 1
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  situatedIn:
+    source_types:
+      - CulturalAssociation
+    target_types:
+      - CulturalContext
+    cardinality:
+      out:
+        min: 1
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  documentedIn:
+    source_types:
+      - CulturalAssociation
+    target_types:
+      - EvidenceSource
+    cardinality:
+      out:
+        min: 1
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
+  expressedIn:
+    source_types:
+      - Judgement
+    target_types:
+      - PublishedReview
+    cardinality:
+      out:
+        min: 0
+        max: many
+      in:
+        min: 0
+        max: many
+    key:
+      - id
+    attributes:
+      - name: id
+        type:
+          kind: string
+        nullable: false
+      - name: sourceId
+        type:
+          kind: string
+        nullable: false
+      - name: targetId
+        type:
+          kind: string
+        nullable: false
+    endpoints:
+      source:
+        fields:
+          - sourceId
+        targetFields:
+          - id
+      target:
+        fields:
+          - targetId
+        targetFields:
+          - id
