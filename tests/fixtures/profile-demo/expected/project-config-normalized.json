@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sourcePath": "__FIXTURE_ROOT__/graphify.yaml",
+  "sourcePath": "__FIXTURE_ROOT__/engram.yaml",
   "configDir": "__FIXTURE_ROOT__",
   "profile": {
     "path": "graphify/ontology-profile.yaml",
@@ -36,7 +36,7 @@
     "preserve_source_structure": true
   },
   "outputs": {
-    "state_dir": "__FIXTURE_ROOT__/.graphify",
+    "state_dir": "__FIXTURE_ROOT__/.engram",
     "write_wiki": true,
     "write_profile_report": true
   }

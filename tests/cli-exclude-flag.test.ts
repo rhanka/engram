@@ -66,9 +66,9 @@ describe("detect --exclude / extraExcludes", () => {
     expect(code.some((f) => f.includes("generated"))).toBe(false);
   });
 
-  it("--exclude wins over .graphifyignore negations (appended last)", () => {
-    // .graphifyignore would re-include negated.py; --exclude must still ban it.
-    writeFileSync(join(tmpDir, ".graphifyignore"), "*.py\n!negated.py\n");
+  it("--exclude wins over .engramignore negations (appended last)", () => {
+    // .engramignore would re-include negated.py; --exclude must still ban it.
+    writeFileSync(join(tmpDir, ".engramignore"), "*.py\n!negated.py\n");
     writeFileSync(join(tmpDir, "negated.py"), "x = 1");
     writeFileSync(join(tmpDir, "main.py"), "x = 2");
 

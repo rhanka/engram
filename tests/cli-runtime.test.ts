@@ -296,7 +296,7 @@ describe("public CLI runtime commands", () => {
 
   it("prefers exact path and explain matches over higher-degree substring matches", async () => {
     const dir = tempProject();
-    const graphDir = join(dir, ".graphify");
+    const graphDir = join(dir, ".engram");
     mkdirSync(graphDir, { recursive: true });
     const graphPath = join(graphDir, "graph.json");
     writeFileSync(
@@ -378,8 +378,8 @@ describe("public CLI runtime commands", () => {
 
   it("supports a silent hook-check command for Codex PreToolUse hooks", async () => {
     const dir = tempProject();
-    mkdirSync(join(dir, ".graphify"), { recursive: true });
-    writeFileSync(join(dir, ".graphify", "graph.json"), "{}", "utf-8");
+    mkdirSync(join(dir, ".engram"), { recursive: true });
+    writeFileSync(join(dir, ".engram", "graph.json"), "{}", "utf-8");
 
     const result = await runCli(["hook-check"], dir, { interceptExit: true });
 
@@ -638,10 +638,10 @@ describe("public CLI runtime commands", () => {
     const root = tempProject();
     const repoA = join(root, "repo-a");
     const repoB = join(root, "repo-b");
-    mkdirSync(join(repoA, ".graphify"), { recursive: true });
-    mkdirSync(join(repoB, ".graphify"), { recursive: true });
+    mkdirSync(join(repoA, ".engram"), { recursive: true });
+    mkdirSync(join(repoB, ".engram"), { recursive: true });
 
-    const graphA = join(repoA, ".graphify", "graph.json");
+    const graphA = join(repoA, ".engram", "graph.json");
     writeFileSync(
       graphA,
       JSON.stringify({
@@ -652,7 +652,7 @@ describe("public CLI runtime commands", () => {
       }, null, 2),
       "utf-8",
     );
-    const graphB = join(repoB, ".graphify", "graph.json");
+    const graphB = join(repoB, ".engram", "graph.json");
     writeFileSync(
       graphB,
       JSON.stringify({
@@ -664,7 +664,7 @@ describe("public CLI runtime commands", () => {
       "utf-8",
     );
 
-    const mergedPath = join(root, ".graphify", "merged-graph.json");
+    const mergedPath = join(root, ".engram", "merged-graph.json");
     const result = await runCli(["merge-graphs", graphA, graphB, "--out", mergedPath], root);
     const merged = JSON.parse(readFileSync(mergedPath, "utf-8")) as {
       nodes: Array<{ id: string; repo?: string }>;
@@ -901,7 +901,7 @@ describe("public CLI runtime commands", () => {
               id: "notes_doc",
               label: "Notes",
               file_type: "document",
-              source_file: ".graphify/converted/notes_sidecar.md",
+              source_file: ".engram/converted/notes_sidecar.md",
               source_location: null,
             },
           ],
@@ -1211,9 +1211,9 @@ describe("public CLI runtime commands", () => {
     expect(portable.exitCode).toBe(0);
   });
 
-  it("checks portable .graphify artifacts while ignoring local lifecycle metadata", async () => {
+  it("checks portable .engram artifacts while ignoring local lifecycle metadata", async () => {
     const dir = tempProject();
-    const graphifyDir = join(dir, ".graphify");
+    const graphifyDir = join(dir, ".engram");
     mkdirSync(graphifyDir, { recursive: true });
     writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
@@ -1227,7 +1227,7 @@ describe("public CLI runtime commands", () => {
       "utf-8",
     );
 
-    const ok = await runCli(["portable-check", ".graphify"], dir, { interceptExit: true });
+    const ok = await runCli(["portable-check", ".engram"], dir, { interceptExit: true });
 
     expect(ok.exitCode).toBe(0);
     expect(ok.logs.join("\n")).toContain("Portable artifacts OK");
@@ -1239,7 +1239,7 @@ describe("public CLI runtime commands", () => {
       "utf-8",
     );
 
-    const failed = await runCli(["portable-check", ".graphify"], dir, { interceptExit: true });
+    const failed = await runCli(["portable-check", ".engram"], dir, { interceptExit: true });
 
     expect(failed.exitCode).toBe(1);
     expect(failed.errors.join("\n")).toContain("absolute_path");
@@ -1375,7 +1375,7 @@ describe("public CLI runtime commands", () => {
       }, null, 2),
       "utf-8",
     );
-    const labelsPath = join(graphDir, ".graphify_labels.json");
+    const labelsPath = join(graphDir, ".engram_labels.json");
     writeFileSync(labelsPath, JSON.stringify({ "0": "AuthCore", "1": "DocsLayer" }, null, 2), "utf-8");
 
     const result = await runCli(["cluster-only", dir], dir);
@@ -1403,7 +1403,7 @@ describe("public CLI runtime commands", () => {
   it("supports execution flow build, list, and get commands", async () => {
     const dir = tempProject();
     const graphPath = writeFlowGraph(dir);
-    const flowsPath = join(dir, ".graphify", "flows.json");
+    const flowsPath = join(dir, ".engram", "flows.json");
 
     const build = await runCli(["flows", "build", "--graph", graphPath, "--out", flowsPath], dir);
     const artifact = JSON.parse(readFileSync(flowsPath, "utf-8")) as { flows: Array<{ id: string }> };
@@ -1447,7 +1447,7 @@ describe("public CLI runtime commands", () => {
   it("supports risk-scored detect changes commands", async () => {
     const dir = tempProject();
     const graphPath = writeFlowGraph(dir);
-    const flowsPath = join(dir, ".graphify", "flows.json");
+    const flowsPath = join(dir, ".engram", "flows.json");
     await runCli(["flows", "build", "--graph", graphPath, "--out", flowsPath], dir);
 
     const cli = await runCli([
@@ -1473,7 +1473,7 @@ describe("public CLI runtime commands", () => {
   it("supports compact minimal context commands", async () => {
     const dir = tempProject();
     const graphPath = writeFlowGraph(dir);
-    const flowsPath = join(dir, ".graphify", "flows.json");
+    const flowsPath = join(dir, ".engram", "flows.json");
     await runCli(["flows", "build", "--graph", graphPath, "--out", flowsPath], dir);
 
     const cli = await runCli([
@@ -1501,9 +1501,9 @@ describe("skill runtime artifact parity", () => {
   it("cluster-only re-clusters and emits no graph.html", async () => {
     const dir = tempProject();
     const graphPath = writeGraph(dir);
-    const reportPath = join(dir, ".graphify", "GRAPH_REPORT.md");
-    const analysisPath = join(dir, ".graphify", ".graphify_analysis.json");
-    const htmlPath = join(dir, ".graphify", "graph.html");
+    const reportPath = join(dir, ".engram", "GRAPH_REPORT.md");
+    const analysisPath = join(dir, ".engram", ".engram_analysis.json");
+    const htmlPath = join(dir, ".engram", "graph.html");
 
     const result = await runSkillRuntime([
       "cluster-only",
@@ -1517,7 +1517,7 @@ describe("skill runtime artifact parity", () => {
     expect(result.exitCode).toBe(0);
     expect(result.logs.join("\n")).toContain("Re-clustered");
     // The legacy vis-network graph.html is gone; the visual output is the
-    // static Ontology Studio bundle (emitted best-effort into .graphify/studio).
+    // static Ontology Studio bundle (emitted best-effort into .engram/studio).
     expect(existsSync(htmlPath)).toBe(false);
   });
 
@@ -1534,13 +1534,13 @@ describe("skill runtime artifact parity", () => {
     mkdirSync(join(dir, "docs"), { recursive: true });
     const docPath = join(dir, "docs", "manual.md");
     writeFileSync(docPath, "# Synthetic manual\n", "utf-8");
-    const detectionPath = join(dir, ".graphify", "detect.json");
-    const semanticPath = join(dir, ".graphify", "semantic.json");
-    const profileCachedPath = join(dir, ".graphify", "cached-profile.json");
-    const profileUncachedPath = join(dir, ".graphify", "uncached-profile.txt");
-    const genericCachedPath = join(dir, ".graphify", "cached-generic.json");
-    const genericUncachedPath = join(dir, ".graphify", "uncached-generic.txt");
-    mkdirSync(join(dir, ".graphify"), { recursive: true });
+    const detectionPath = join(dir, ".engram", "detect.json");
+    const semanticPath = join(dir, ".engram", "semantic.json");
+    const profileCachedPath = join(dir, ".engram", "cached-profile.json");
+    const profileUncachedPath = join(dir, ".engram", "uncached-profile.txt");
+    const genericCachedPath = join(dir, ".engram", "cached-generic.json");
+    const genericUncachedPath = join(dir, ".engram", "uncached-generic.txt");
+    mkdirSync(join(dir, ".engram"), { recursive: true });
     writeFileSync(
       detectionPath,
       JSON.stringify({
@@ -1597,12 +1597,12 @@ describe("skill runtime artifact parity", () => {
 
   it("supports image calibration samples and deep batch export runtime commands", async () => {
     const dir = tempProject();
-    const imageDir = join(dir, ".graphify", "image-dataprep");
+    const imageDir = join(dir, ".engram", "image-dataprep");
     const captionsDir = join(imageDir, "captions");
     mkdirSync(captionsDir, { recursive: true });
     const manifestPath = join(imageDir, "manifest.json");
     const rulesPath = join(dir, "image-routing-rules.yaml");
-    const samplesRoot = join(dir, ".graphify", "calibration");
+    const samplesRoot = join(dir, ".engram", "calibration");
     const deepJsonl = join(imageDir, "batch", "deep.jsonl");
     writeFileSync(manifestPath, JSON.stringify({
       schema: "graphify_image_dataprep_manifest_v1",
@@ -1669,8 +1669,8 @@ describe("skill runtime artifact parity", () => {
 
   it("writes normalized project config and profile artifacts", async () => {
     const dir = tempProfileProject();
-    const configOut = join(dir, ".graphify", "profile", "project-config.normalized.json");
-    const profileOut = join(dir, ".graphify", "profile", "ontology-profile.normalized.json");
+    const configOut = join(dir, ".engram", "profile", "project-config.normalized.json");
+    const profileOut = join(dir, ".engram", "profile", "ontology-profile.normalized.json");
 
     const result = await runSkillRuntime([
       "project-config",
@@ -1687,23 +1687,23 @@ describe("skill runtime artifact parity", () => {
 
   it("runs configured profile dataprep and downstream profile runtime commands", async () => {
     const dir = tempProfileProject();
-    const statePath = join(dir, ".graphify", "profile", "profile-state.json");
-    const promptPath = join(dir, ".graphify", "profile", "prompt.md");
-    const discoverySamplePath = join(dir, ".graphify", "ontology", "discovery", "sample.json");
-    const discoveryPromptPath = join(dir, ".graphify", "ontology", "discovery", "prompt.md");
-    const discoveryProposalsPath = join(dir, ".graphify", "ontology", "discovery", "proposals.json");
-    const discoveryDiffPath = join(dir, ".graphify", "ontology", "discovery", "profile-diff.json");
-    const discoveryReportPath = join(dir, ".graphify", "ontology", "discovery", "report.md");
-    const validationInput = join(dir, ".graphify", "profile", "registry-extraction.json");
-    const reportPath = join(dir, ".graphify", "profile", "profile-report.md");
-    const ontologyDir = join(dir, ".graphify", "ontology");
+    const statePath = join(dir, ".engram", "profile", "profile-state.json");
+    const promptPath = join(dir, ".engram", "profile", "prompt.md");
+    const discoverySamplePath = join(dir, ".engram", "ontology", "discovery", "sample.json");
+    const discoveryPromptPath = join(dir, ".engram", "ontology", "discovery", "prompt.md");
+    const discoveryProposalsPath = join(dir, ".engram", "ontology", "discovery", "proposals.json");
+    const discoveryDiffPath = join(dir, ".engram", "ontology", "discovery", "profile-diff.json");
+    const discoveryReportPath = join(dir, ".engram", "ontology", "discovery", "report.md");
+    const validationInput = join(dir, ".engram", "profile", "registry-extraction.json");
+    const reportPath = join(dir, ".engram", "profile", "profile-report.md");
+    const ontologyDir = join(dir, ".engram", "ontology");
     const graphPath = writeGraph(dir);
 
     const dataprep = await runSkillRuntime([
       "configured-dataprep",
       "--root", dir,
-      "--config", join(dir, "graphify.yaml"),
-      "--out-dir", ".graphify",
+      "--config", join(dir, "engram.yaml"),
+      "--out-dir", ".engram",
     ], dir);
     const prompt = await runSkillRuntime([
       "profile-prompt",

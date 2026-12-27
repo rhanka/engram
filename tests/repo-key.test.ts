@@ -175,11 +175,11 @@ describe("merge-graphs — homonym repo collision prevention", () => {
     // Both repos are named "Engram" but belong to different GitHub owners
     const repoA = join(dir, "user-a", "graphify");
     const repoB = join(dir, "user-b", "graphify");
-    mkdirSync(join(repoA, ".graphify"), { recursive: true });
-    mkdirSync(join(repoB, ".graphify"), { recursive: true });
+    mkdirSync(join(repoA, ".engram"), { recursive: true });
+    mkdirSync(join(repoB, ".engram"), { recursive: true });
 
-    const graphA = join(repoA, ".graphify", "graph.json");
-    const graphB = join(repoB, ".graphify", "graph.json");
+    const graphA = join(repoA, ".engram", "graph.json");
+    const graphB = join(repoB, ".engram", "graph.json");
     writeFileSync(graphA, makeGraphJson([{ id: "NodeA", label: "Node A" }]), "utf-8");
     writeFileSync(graphB, makeGraphJson([{ id: "NodeB", label: "Node B" }]), "utf-8");
 
@@ -209,11 +209,11 @@ describe("merge-graphs — homonym repo collision prevention", () => {
 
     const repoA = join(dir, "team-x", "graphify");
     const repoB = join(dir, "team-y", "graphify");
-    mkdirSync(join(repoA, ".graphify"), { recursive: true });
-    mkdirSync(join(repoB, ".graphify"), { recursive: true });
+    mkdirSync(join(repoA, ".engram"), { recursive: true });
+    mkdirSync(join(repoB, ".engram"), { recursive: true });
 
-    const graphA = join(repoA, ".graphify", "graph.json");
-    const graphB = join(repoB, ".graphify", "graph.json");
+    const graphA = join(repoA, ".engram", "graph.json");
+    const graphB = join(repoB, ".engram", "graph.json");
     writeFileSync(graphA, makeGraphJson([{ id: "NodeX", label: "Node X" }]), "utf-8");
     writeFileSync(graphB, makeGraphJson([{ id: "NodeY", label: "Node Y" }]), "utf-8");
 
@@ -244,9 +244,9 @@ describe("merge-graphs — homonym repo collision prevention", () => {
     const dir = tempDir();
 
     const repoA = join(dir, "org", "graphify");
-    mkdirSync(join(repoA, ".graphify"), { recursive: true });
+    mkdirSync(join(repoA, ".engram"), { recursive: true });
 
-    const graphPath = join(repoA, ".graphify", "graph.json");
+    const graphPath = join(repoA, ".engram", "graph.json");
     // Node already has a repo attribute set
     writeFileSync(
       graphPath,
@@ -262,8 +262,8 @@ describe("merge-graphs — homonym repo collision prevention", () => {
     );
 
     const otherRepo = join(dir, "other", "repo");
-    mkdirSync(join(otherRepo, ".graphify"), { recursive: true });
-    const graphB = join(otherRepo, ".graphify", "graph.json");
+    mkdirSync(join(otherRepo, ".engram"), { recursive: true });
+    const graphB = join(otherRepo, ".engram", "graph.json");
     writeFileSync(graphB, makeGraphJson([{ id: "FreshNode", label: "Fresh" }]), "utf-8");
 
     const out = join(dir, "merged-pinned.json");

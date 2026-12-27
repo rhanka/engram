@@ -1,3 +1,4 @@
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -67,13 +68,14 @@ describe("input scope inventory", () => {
     expect(inventory.scope.recommendation).toContain("--scope all");
   });
 
-  it("recognises both .engram/memory and legacy .graphify/memory paths, but not near-miss dirs", () => {
+  it("requires conversion of memory state and recognises the converted memory path", () => {
     initRepo();
     write("src/a.ts", "export const a = 1;\n");
     commit("src/a.ts");
     write("scratch.ts", "export const scratch = true;\n");
-    write(".engram/memory/question.md", "# Memory\n");
-    write(".graphify/memory/legacy.md", "# Legacy\n");
+    write(".graphify/memory/question.md", "# Memory\n");
+    expect(() => inspectInputScope(tmpDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root: tmpDir, apply: true });
     write(".engram/memoryX/evil.md", "# Not memory\n");
 
     const inventory = inspectInputScope(tmpDir, {
@@ -81,9 +83,8 @@ describe("input scope inventory", () => {
       source: "default-auto",
     });
 
-    // The new memory dir is appended as a candidate; both memory dirs stay
-    // out of the untracked count (excluded from input scope); the near-miss
-    // dir is ordinary untracked input.
+    // Converted memory is a candidate without counting as an untracked input.
+    // The near-miss directory is ordinary untracked input.
     expect(inventory.candidateFiles).toEqual([
       "src/a.ts",
       ".engram/memory/question.md",
@@ -192,12 +193,12 @@ describe("input scope inventory", () => {
 
   it("counts large ignored inventories without overflowing the git stdout buffer", () => {
     initRepo();
-    write(".gitignore", ".graphify/\n");
+    write(".gitignore", ".engram/\n");
     commit(".gitignore");
     write("src/a.ts", "export const a = 1;\n");
     commit("src/a.ts");
 
-    const ignoredDir = join(tmpDir, ".graphify", "cache", "a".repeat(100), "b".repeat(100));
+    const ignoredDir = join(tmpDir, ".engram", "cache", "a".repeat(100), "b".repeat(100));
     mkdirSync(ignoredDir, { recursive: true });
     for (let index = 0; index < 5000; index += 1) {
       writeFileSync(join(ignoredDir, `file-${String(index).padStart(4, "0")}.json`), "{}\n", "utf-8");
