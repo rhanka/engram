@@ -9,7 +9,7 @@ import {
   generatedReplacement, generatedSkills, gitAttribute, gitDriverCommand, gitDriverHeader, gitDriverLabel,
   hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyImageRoutingSchemas, legacyProvenanceKeys, legacyStudioBundleKey, legacyMarkdownHeading, legacyOutputName, markdownSection,
   newName, oldGitAttribute, oldName,
-  openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, slashPath, stateDirectoryReference, statePathKeys, stateReference,
+  openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, requiresSchemaReview, slashPath, stateDirectoryReference, statePathKeys, stateReference,
 } from "./legacy-state-names.js";
 
 export type ContentKind = "state" | "yaml" | "ignore" | "assistant" | "markdown" |
@@ -24,6 +24,10 @@ const matchesTemplate = (text: string, digests: readonly string[]) => digests.in
 export const generatedSkill = (text: string) => matchesTemplate(text, generatedSkills);
 
 const schemaKeys = new Set(["schema", "$schema", "schema_id", "schemaId", "contract"]);
+const durableIdKeys = new Set([
+  ...schemaKeys, "artifact_schema", "contract_id", "adapter_id", "adapter_version",
+  "registry_id", "formula_ref", "tokenizer_version", "verifier_id", "transform_ref",
+]);
 const privateKeys = /^(?:auth|credentials|env|environment|headers|providers|secrets|tokens?)$/i;
 
 // A custom identity may bind the path. The merger's own assertion key is
@@ -103,7 +107,22 @@ export function migrateJson(
       if (!planLinkPathRenames(rows, `${location}:${name}`, report, edit)) safe = false;
       linkRows.add(rows);
     }
-    if (!safe) return text;
+    let review = false;
+    visit(document, {
+      Pair(_, pair) {
+        if (isScalar(pair.key) && typeof pair.key.value === "string" && durableIdKeys.has(pair.key.value) &&
+            isScalar(pair.value) && typeof pair.value.value === "string" && requiresSchemaReview(pair.value.value)) {
+          review = true;
+          return visit.BREAK;
+        }
+        return undefined;
+      },
+    });
+    if (review) {
+      report(`${location}: durable or unclassified schema or identity; retain artifact bytes and review references`);
+    }
+    if (!safe || review) return text;
+
     visit(document, {
       Pair(_, pair, ancestors) {
         if (isSeq(pair.value) && linkRows.has(pair.value)) return visit.SKIP;
