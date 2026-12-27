@@ -38,6 +38,7 @@ describe("migrate-state: offline Studio bundle", () => {
       delete window[legacyStudioBundleKey];`,
     'const version=1,$e="__GRAPHIFY_BUNDLE__";if(Object.hasOwn(window,$e))throw new Error("Re-export with Engram");delete window[$e];',
     'if(Object.hasOwn(window,"__GRAPHIFY_BUNDLE__"))throw new Error("Re-export with Engram");delete window["__GRAPHIFY_BUNDLE__"];',
+    'if(typeof window<"u"&&Object.hasOwn(window,`__GRAPHIFY_BUNDLE__`))throw Error("Re-export with Engram");',
   ])("leaves a current Studio export with the legacy refusal guard untouched (%#)", (guard) => {
     const root = mkdtempSync(join(tmpdir(), "engram-studio-current-"));
     dirs.push(root);

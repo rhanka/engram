@@ -989,6 +989,29 @@ it.each([
   expect(existsSync(join(root, "engram.yaml"))).toBe(false);
 });
 
+it("retains the project config path when pin coverage is uncertain", () => {
+  const root = project();
+  const raw = "profile:\n  path: profile.yaml\n";
+  put(root, "graphify.yaml", raw);
+  put(root, "pins.json", "{");
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result).toMatchObject({ changes: [], backups: [] });
+  expect(result.reports.join("\n")).toMatch(/graphify\.yaml: pin coverage uncertain/);
+  expect(read(root, "graphify.yaml")).toBe(raw);
+  expect(existsSync(join(root, "engram.yaml"))).toBe(false);
+});
+
+it("preserves the name and bytes of state YAML with an unquoted signature", () => {
+  const root = project();
+  const file = ".engram/.graphify_rules.yaml";
+  const raw = "schema: graphify_image_routing_rules_v1\nsignature: example\n";
+  put(root, file, raw);
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result).toMatchObject({ changes: [], backups: [] });
+  expect(result.reports.join("\n")).toMatch(/YAML integrity fields/);
+  expect(read(root, file)).toBe(raw);
+});
+
 it("preserves a JSON pin map and its target as well as a sigstore sidecar", () => {
   const root = project();
   const artifact = '{"schema":"graphify_graph_v1"}';
