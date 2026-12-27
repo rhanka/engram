@@ -43,7 +43,7 @@ One more change since the opening correction in r2 affects reuse. M5's static ci
 
 | Current file under `studio/src/` | Lines | Local responsibility | Direct DS Svelte imports |
 |---|---:|---|---|
-| `App.svelte` | 1,151 | Header, Graphify brand, three buttons, optional model switch, loading/error, state, sidecars and source overlay | 4 · AppChrome, ButtonGroup, Button, Select |
+| `App.svelte` | 1,151 | Header, Engram brand, three buttons, optional model switch, loading/error, state, sidecars and source overlay | 4 · AppChrome, ButtonGroup, Button, Select |
 | `components/WorkspaceShell.svelte` | 34 | Three-column CSS grid for graph and reconciliation, stacks at 1080px. Search bypasses it | 0 |
 | `components/GraphCanvas.svelte` | 3,063 | Shared main and reconciliation canvas, camera, drag, picking, tooltips, label overlay, settings and transitions | 5 · Button, ButtonGroup, IconButton, Popover, Switch |
 | `components/LeftRail.svelte` | 869 | Local entity filter, summary/window counts, Ontology, Communities, Entities, Options, bulk fold/reset, native weak-link checkbox | 6 · Search, Badge, Button, Collapsible, SelectableList, SelectableRow |
@@ -78,7 +78,7 @@ Paths below are relative to `studio/src/lib/`. The counts partition the files by
 | 2 | `htmlSource.js`, `citedSources.js` | Citation package gets body, thread ordering, grouping and navigation. Engram retains citation projection, provenance discovery, bytes and permitted links |
 | 5 | `api.js`, `sceneLoader.js`, `modelStore.svelte.js`, `retrieval.js`, `reconciliation.js` | Engram adapters. Decode and normalize here. Supply neutral data to the docs host. Match policy, ranking and patch translation stay in Engram |
 
-`studio/vite.config.js` aliases `@graphify/graph-layout`, `@graphify/retrieval` and `@graphify/cited-source-refs`. Also remove direct DS-bound imports of `src/studio-edge-lanes.ts` and `src/temporal-interval.ts`. Port their pure behavior with vectors. Keep retrieval and ref aliases confined to Engram. The SPA tests total 11,005 physical lines. Another 20 root files match `tests/{ontology-studio-*,studio-*}.test.ts`. Several tests inspect source strings or old imports. Replace those assertions with behavioral equivalents before retiring a component.
+`studio/vite.config.js` aliases `@engram/graph-layout`, `@engram/retrieval` and `@engram/cited-source-refs`. Also remove direct DS-bound imports of `src/studio-edge-lanes.ts` and `src/temporal-interval.ts`. Port their pure behavior with vectors. Keep retrieval and ref aliases confined to Engram. The SPA tests total 11,005 physical lines. Another 20 root files match `tests/{ontology-studio-*,studio-*}.test.ts`. Several tests inspect source strings or old imports. Replace those assertions with behavioral equivalents before retiring a component.
 
 ## 2. Package boundaries and one controlled view
 

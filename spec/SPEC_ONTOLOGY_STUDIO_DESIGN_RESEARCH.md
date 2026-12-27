@@ -2,9 +2,9 @@
 
 Status: draft research baseline
 
-Scope: future local ontology reconciliation studio for generic Graphify ontology profiles.
+Scope: future local ontology reconciliation studio for generic Engram ontology profiles.
 
-Activation: explicit ontology profile workflow only. No behavior changes for normal Graphify runs.
+Activation: explicit ontology profile workflow only. No behavior changes for normal Engram runs.
 
 ## Non-Goals
 
@@ -20,7 +20,7 @@ WebProtégé
 
 - Source: https://protegewiki.stanford.edu/wiki/WebProtege
 - Relevant patterns: simplified editing over OWL constructs, change tracking, revision history, permissions, discussions, watches, notifications, customizable forms.
-- Graphify adaptation: keep edits as patch proposals with audit logs; use notes/reason fields and evidence panes instead of free-form ontology mutation.
+- Engram adaptation: keep edits as patch proposals with audit logs; use notes/reason fields and evidence panes instead of free-form ontology mutation.
 
 VocBench
 
@@ -29,7 +29,7 @@ VocBench
 - https://journals.sagepub.com/doi/10.3233/SW-200370
 - https://vocbench.uniroma2.it/doc/user/data_view.jsf
 - Relevant patterns: multilingual collaborative vocabulary management, role-oriented workflows, validation/publication workflow, left structure tree plus right resource detail, metadata/namespace management.
-- Graphify adaptation: provide structure browsing for profile node types, registries and candidates; make validation state explicit; defer roles/collaboration to consuming projects.
+- Engram adaptation: provide structure browsing for profile node types, registries and candidates; make validation state explicit; defer roles/collaboration to consuming projects.
 
 OpenRefine Reconciliation
 
@@ -38,7 +38,7 @@ OpenRefine Reconciliation
 - https://openrefine.org/docs/technical-reference/reconciliation-api
 - https://openrefine.org/docs/technical-reference/clustering-in-depth
 - Relevant patterns: candidate ranking, score facets, judgment facets, match/create/reject actions, bulk actions over filtered records, iterative reconciliation batches, preview-on-hover.
-- Graphify adaptation: candidate queue with facets by status, score, type, evidence coverage and operation; every action exports or applies a `graphify_ontology_patch_v1`.
+- Engram adaptation: candidate queue with facets by status, score, type, evidence coverage and operation; every action exports or applies a `graphify_ontology_patch_v1`.
 
 WebVOWL / VOWL
 
@@ -46,13 +46,13 @@ WebVOWL / VOWL
 - https://www.semantic-web-journal.net/content/visualizing-ontologies-vowl
 - https://journals.sagepub.com/doi/abs/10.3233/SW-150200
 - Relevant patterns: intuitive OWL graph notation, force-directed layout, visual class/property distinction, usable by non-experts.
-- Graphify adaptation: use graph visualization as context only; keep reconciliation controls in structured panels so dense graph layout does not become the edit surface.
+- Engram adaptation: use graph visualization as context only; keep reconciliation controls in structured panels so dense graph layout does not become the edit surface.
 
 Karma Semantic Mapping
 
 - Source: https://www.isi.edu/results/publications/19538/semi-automatic-data-integration-using-karma
 - Relevant patterns: source-to-ontology mapping, target ontology as input, recommendation-assisted mapping, user feedback loop for difficult mappings.
-- Graphify adaptation: use profile declarations as the target ontology contract; assistant proposals remain recommendations that must become deterministic patches before apply.
+- Engram adaptation: use profile declarations as the target ontology contract; assistant proposals remain recommendations that must become deterministic patches before apply.
 
 ## Design Principles
 
@@ -95,7 +95,7 @@ Karma Semantic Mapping
 
 ## Token Requirements
 
-Graphify should not hard-code a visual system in this lot. Future Svelte studio should consume a token adapter compatible with `../sent-tech-design-system` once available.
+Engram should not hard-code a visual system in this lot. Future Svelte studio should consume a token adapter compatible with `../sent-tech-design-system` once available.
 
 Minimum tokens:
 
@@ -133,7 +133,7 @@ Fallback adapter:
 Implement MVP studio after patch core and MCP write mode are stable:
 
 - Svelte local package or module, not the existing HTML viewer.
-- Read-only launch first: `graphify ontology studio --config graphify.yaml`.
+- Read-only launch first: `engram ontology studio --config graphify.yaml`.
 - Write launch only with `--write`, localhost binding and local token.
 - Candidate queue, evidence panel, canonical entity panel, patch preview and audit trail.
 - Patch export always available.

@@ -4,7 +4,7 @@
 
 Use the external `public-domaine-mystery-sagas-pack` repository as a real open corpus for ontology lifecycle UATs and UI mockups.
 
-This is not a Graphify fixture package. Graphify must not vendor the real corpus. The corpus remains external so Graphify can stay generic, small, and license-isolated while still testing against realistic text.
+This is not an Engram fixture package. Engram must not vendor the real corpus. The corpus remains external so Engram can stay generic, small, and license-isolated while still testing against realistic text.
 
 External corpus repository:
 
@@ -20,7 +20,7 @@ This UAT supports the mergeable ontology infrastructure branch:
 - MCP write tools remain explicit and local;
 - the Svelte reconciliation studio is not implemented in this merge;
 - the corpus is used to shape studio requirements and future screens.
-- the public pack may commit a standard `.graphify/` demo state, but Graphify itself must not vendor the corpus.
+- the public pack may commit a standard `.graphify/` demo state, but Engram itself must not vendor the corpus.
 
 Current public demo location:
 
@@ -59,7 +59,7 @@ Rationale:
 
 ## Candidate Ontology Profile Concepts
 
-These are UAT concepts only, not Graphify built-ins. Graphify must implement generic profile, policy, candidate and patch mechanisms; the mystery profile supplies these concrete values.
+These are UAT concepts only, not Engram built-ins. Engram must implement generic profile, policy, candidate and patch mechanisms; the mystery profile supplies these concrete values.
 
 Node types:
 
@@ -174,7 +174,7 @@ The snippet is intentionally short. A production profile may require exact offse
 
 ## Skill-Assisted Policy Configuration
 
-The Graphify skills should support a configuration workflow for reconciliation policy:
+The Engram skills should support a configuration workflow for reconciliation policy:
 
 1. sample a small set of candidates from the active graph/profile;
 2. show which candidates are accepted, rejected or ambiguous under current rules;
@@ -217,17 +217,17 @@ Inspect the demo:
 
 ```bash
 cd ../public-domaine-mystery-sagas-pack
-graphify summary --graph .graphify/graph.json
+engram summary --graph .graphify/graph.json
 ```
 
-Regenerate the graph in the pack when the corpus or Graphify behavior changes:
+Regenerate the graph in the pack when the corpus or Engram behavior changes:
 
 ```bash
 cd ../public-domaine-mystery-sagas-pack
-graphify . --all
+Engram . --all
 ```
 
-For isolated experiments, prepare a disposable Graphify UAT folder outside the Graphify repository:
+For isolated experiments, prepare a disposable Engram UAT folder outside the Engram repository:
 
 ```bash
 mkdir -p /tmp/graphify-mystery-uat/corpus
@@ -239,10 +239,10 @@ cp ../public-domaine-mystery-sagas-pack/corpus/arsene-lupin/the-extraordinary-ad
 Run a normal knowledge-base graph first:
 
 ```bash
-graphify /tmp/graphify-mystery-uat --all
+Engram /tmp/graphify-mystery-uat --all
 ```
 
-Then add a project-owned `graphify.yaml`, ontology profile and optional registries in the UAT folder, run configured dataprep, profile extraction, validation, ontology output and patch dry-runs. The exact profile files should live in the UAT repo or temporary folder, not in Graphify package fixtures.
+Then add a project-owned `graphify.yaml`, ontology profile and optional registries in the UAT folder, run configured dataprep, profile extraction, validation, ontology output and patch dry-runs. The exact profile files should live in the UAT repo or temporary folder, not in Engram package fixtures.
 
 ## Executed Isolated UAT On 2026-05-12
 
@@ -323,7 +323,7 @@ Open follow-up: decide whether to commit the standard UAT `graphify.yaml`, ontol
 ## Acceptance Criteria
 
 - The UAT can run without adding proprietary or non-public-domain content.
-- Graphify docs and skills direct users to the external corpus rather than bundling it.
+- Engram docs and skills direct users to the external corpus rather than bundling it.
 - Candidate decisions can be represented as `graphify_ontology_patch_v1`.
 - Patch validation catches unknown evidence refs, invalid status transitions and invalid relation endpoints.
 - Patch dry-run reports changed files without mutating the UAT folder.

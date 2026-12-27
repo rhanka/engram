@@ -7,13 +7,13 @@
 - Target: additive feature; no behavior change without a project config, profile flag, or config flag
 - State root: `.graphify/`
 
-This document defines how Graphify runs ontology-aware dataprep through project configuration while preserving the normal one-command assistant experience:
+This document defines how Engram runs ontology-aware dataprep through project configuration while preserving the normal one-command assistant experience:
 
 ```bash
-$graphify
+$engram
 ```
 
-The consuming project should define what to parse, which ontology profile to apply, and which dataprep policies to use. Graphify should orchestrate the rest.
+The consuming project should define what to parse, which ontology profile to apply, and which dataprep policies to use. Engram should orchestrate the rest.
 
 This spec must not include customer-specific, partner-specific, project-specific, or proprietary ontology examples. Examples use a synthetic equipment-maintenance domain only.
 
@@ -21,7 +21,7 @@ Ontology lifecycle, reconciliation, patching, MCP write tools and local studio b
 
 ## Problem
 
-Graphify already performs substantial dataprep:
+Engram already performs substantial dataprep:
 
 - corpus detection and file classification
 - PDF preflight and optional OCR sidecars
@@ -31,7 +31,7 @@ Graphify already performs substantial dataprep:
 - AST extraction for code
 - assistant-driven semantic extraction for documents, papers and images
 - extraction validation
-- graph build, clustering, reports, wiki and exports (the INTENDED finalization stack adds default-on node descriptions + citation projection per `SPEC_GRAPHIFY.md` § Enrichment Stages — not yet wired into the corpus `extract` path)
+- graph build, clustering, reports, wiki and exports (the INTENDED finalization stack adds default-on node descriptions + citation projection per `SPEC_ENGRAM.md` § Enrichment Stages — not yet wired into the corpus `extract` path)
 
 The missing layer is not a separate dataprep product. The missing layer is a generic way for a project to declare:
 
@@ -46,20 +46,20 @@ Without that layer, users must manually pass paths and manually explain the doma
 
 ## Goal
 
-Make `$graphify` convention-driven.
+Make `$engram` convention-driven.
 
-When Graphify runs in a project root, it should look for a project config file, load it, then run the configured dataprep and ontology extraction pipeline.
+When Engram runs in a project root, it should look for a project config file, load it, then run the configured dataprep and ontology extraction pipeline.
 
 Nominal assistant command:
 
 ```bash
-$graphify
+$engram
 ```
 
 Equivalent local deterministic CLI entrypoint:
 
 ```bash
-graphify profile dataprep . --config graphify.yaml
+engram profile dataprep . --config graphify.yaml
 ```
 
 The project config points to an ontology profile. The ontology profile defines semantic constraints. The project config defines physical inputs and dataprep behavior.
@@ -68,7 +68,7 @@ Compatibility clarification:
 
 - Profile behavior is activated only by a discovered project config, an explicit `--config`, or an explicit `--profile`.
 - A committed `graphify.yaml` is an intentional project opt-in, equivalent to passing `--config graphify.yaml`.
-- If no project config, `--config`, or `--profile` is present, Graphify behavior must remain unchanged.
+- If no project config, `--config`, or `--profile` is present, Engram behavior must remain unchanged.
 - The full semantic extraction path remains assistant/skill orchestrated in this lot. CLI/runtime commands expose deterministic local steps for discovery, dataprep, prompt generation, validation and reporting; they fail clearly rather than pretending to run assistant semantic extraction without an assistant or configured provider.
 
 ## Non-Goals
@@ -80,13 +80,13 @@ Compatibility clarification:
 - Do not require a database.
 - Do not manage remote backups, object storage buckets or external artifact retention.
 - Do not fork the existing PDF/OCR/transcript preparation pipeline.
-- Do not change existing Graphify behavior when no config or profile is supplied.
+- Do not change existing Engram behavior when no config or profile is supplied.
 - Do not force users to pass `--profile` for the normal configured-project workflow.
 - Do not edit derived graph or ontology artifacts directly as part of profile dataprep.
 
 ## Project Config
 
-Graphify should auto-detect a root-level project config in this order:
+Engram should auto-detect a root-level project config in this order:
 
 ```text
 graphify.yaml
@@ -219,7 +219,7 @@ Rules:
 
 - `registries.*.source` refers to a named registry source discovered from `graphify.yaml`.
 - The profile can be reused across projects with different physical paths.
-- Graphify must not ship real business registries in its package or tests.
+- Engram must not ship real business registries in its package or tests.
 
 ## User Experience
 
@@ -228,10 +228,10 @@ Rules:
 In a configured project:
 
 ```bash
-$graphify
+$engram
 ```
 
-Graphify should:
+Engram should:
 
 1. Resolve the TypeScript runtime as it does today.
 2. Discover `graphify.yaml`.
@@ -254,10 +254,10 @@ Graphify should:
 These deterministic local commands are available:
 
 ```bash
-graphify profile validate --config graphify.yaml
-graphify profile dataprep . --config graphify.yaml
-graphify profile validate-extraction --profile-state .graphify/profile/profile-state.json --input extraction.json
-graphify profile report --profile-state .graphify/profile/profile-state.json --graph .graphify/graph.json --out .graphify/profile/profile-report.md
+engram profile validate --config graphify.yaml
+engram profile dataprep . --config graphify.yaml
+engram profile validate-extraction --profile-state .graphify/profile/profile-state.json --input extraction.json
+engram profile report --profile-state .graphify/profile/profile-state.json --graph .graphify/graph.json --out .graphify/profile/profile-report.md
 ```
 
 The assistant skill runtime exposes the same mechanics through `dist/skill-runtime.js` as:
@@ -270,11 +270,11 @@ node dist/skill-runtime.js profile-validate-extraction --profile-state .graphify
 node dist/skill-runtime.js profile-report --profile-state .graphify/profile/profile-state.json --graph .graphify/graph.json --out .graphify/profile/profile-report.md
 ```
 
-`--config` loads both physical inputs and the referenced profile. `--profile` remains an activation concept for explicit profile-aware assistant flows, but the current public local CLI exposes profile behavior through the `graphify profile ...` namespace rather than pretending `graphify . --profile` can perform assistant extraction by itself.
+`--config` loads both physical inputs and the referenced profile. `--profile` remains an activation concept for explicit profile-aware assistant flows, but the current public local CLI exposes profile behavior through the `engram profile ...` namespace rather than pretending `Engram . --profile` can perform assistant extraction by itself.
 
 ### No Config
 
-If no config and no profile are supplied, Graphify behaves exactly as it does today.
+If no config and no profile are supplied, Engram behaves exactly as it does today.
 
 ## Architecture
 
@@ -318,7 +318,7 @@ Responsibilities:
 - map configured columns to canonical registry records
 - generate stable node IDs
 - preserve aliases, raw fields and source provenance
-- emit registry nodes as Graphify `Extraction` fragments
+- emit registry nodes as Engram `Extraction` fragments
 
 Canonical record:
 
@@ -454,7 +454,7 @@ export interface Citation {
 
 ## Skill Evolution
 
-Graphify assistant skills should gain a configured-project branch:
+Engram assistant skills should gain a configured-project branch:
 
 1. If no explicit path is given, use `.` as today.
 2. Before detection, check whether a supported project config exists.
@@ -462,12 +462,12 @@ Graphify assistant skills should gain a configured-project branch:
 4. Resolve configured inputs and exclusions.
 5. Run configured dataprep.
 6. Generate extraction prompts from the profile.
-7. Ask semantic extraction agents to output Graphify `Extraction` JSON with profile attributes.
+7. Ask semantic extraction agents to output Engram `Extraction` JSON with profile attributes.
 8. Run base validation and profile validation.
 9. Finalize graph build through existing runtime commands.
 10. Generate the profile QA report.
 
-This preserves `$graphify` as the primary UX.
+This preserves `$engram` as the primary UX.
 
 The domain-specific behavior comes from the consuming project's config and profile files, not from hardcoded prompt text in Graphify.
 
@@ -483,14 +483,14 @@ Required tests:
 - ontology profile loader accepts valid YAML and JSON
 - ontology profile loader rejects missing `id`, invalid node types and invalid relation definitions
 - registry loader maps a synthetic CSV to canonical records
-- registry extraction emits valid base Graphify extraction
+- registry extraction emits valid base Engram extraction
 - configured dataprep excludes configured artifact folders
 - profile validation rejects unknown node types
 - profile validation rejects unknown relation types
 - profile validation rejects incompatible source and target node types
 - profile validation enforces required citation fields
 - CLI config validation exits non-zero for invalid configs
-- existing non-config Graphify tests remain unchanged
+- existing non-config Engram tests remain unchanged
 
 Synthetic fixture structure:
 
@@ -519,13 +519,13 @@ tests/fixtures/profile-demo/
 9. Add profile prompt builder.
 10. Add CLI/runtime commands and skill-template flow for config/profile.
 11. Add profile QA report.
-12. Update README and `spec/SPEC_GRAPHIFY.md`.
+12. Update README and `spec/SPEC_ENGRAM.md`.
 
 ## Acceptance Criteria
 
-- `$graphify` in a configured project auto-loads `graphify.yaml`.
+- `$engram` in a configured project auto-loads `graphify.yaml`.
 - No customer-specific or project-specific example appears in Graphify.
-- Existing Graphify commands behave the same without config or `--profile`.
+- Existing Engram commands behave the same without config or `--profile`.
 - A synthetic config can declare corpus, generated inputs, registries and exclusions.
 - A synthetic profile can constrain node and relation types.
 - Synthetic registry records can become graph nodes with stable IDs.
@@ -539,6 +539,6 @@ tests/fixtures/profile-demo/
 
 Implement ontology dataprep profiles as a generic configured-project capability.
 
-Graphify should own reusable mechanics: config discovery, profile loading, registry normalization, configured dataprep, profile-aware prompts, profile validation, graph analysis and QA reports.
+Engram should own reusable mechanics: config discovery, profile loading, registry normalization, configured dataprep, profile-aware prompts, profile validation, graph analysis and QA reports.
 
 Consuming projects should own their real configs, real profiles, proprietary registries, review workflows and final domain-specific wiki pages.

@@ -14,7 +14,7 @@ Ontology lifecycle, reconciliation and write surfaces are specified in `SPEC_ONT
 
 ## Problem
 
-Graphify can already build a graph and validate profile-aware extraction. Some downstream dataprep workflows need a second output shape:
+Engram can already build a graph and validate profile-aware extraction. Some downstream dataprep workflows need a second output shape:
 
 - canonical entity tables
 - alias indexes
@@ -27,7 +27,7 @@ The existing `.graphify/wiki/` is organized around graph communities. That is us
 
 ## Goals
 
-- Compile optional ontology artifacts from Graphify extraction, profile registries and validated graph data.
+- Compile optional ontology artifacts from Engram extraction, profile registries and validated graph data.
 - Keep all ontology semantics profile-declared.
 - Produce generic JSON artifacts that consuming projects can map into their own retrieval systems.
 - Produce optional entity-centric Markdown pages suitable for LLM retrieval.
@@ -104,9 +104,9 @@ outputs:
 Rules:
 
 - All listed node and relation types must exist in `node_types` and `relation_types`.
-- The names above are synthetic examples, not built-in Graphify types.
+- The names above are synthetic examples, not built-in Engram types.
 - Consuming projects own their real profile files.
-- Graphify package tests must use only synthetic fixtures.
+- Engram package tests must use only synthetic fixtures.
 
 ## Output Layout
 
@@ -129,11 +129,11 @@ Generated artifacts live under `.graphify/ontology/`:
       <entity-id>.md
 ```
 
-These artifacts are local runtime outputs by default. Whether a consuming project commits them is a project decision, not a Graphify default.
+These artifacts are local runtime outputs by default. Whether a consuming project commits them is a project decision, not an Engram default.
 
 Implemented command surface:
 
-- `graphify profile ontology-output --profile-state .graphify/profile/profile-state.json --input extraction.json --out-dir .graphify/ontology` is the public CLI wrapper.
+- `engram profile ontology-output --profile-state .graphify/profile/profile-state.json --input extraction.json --out-dir .graphify/ontology` is the public CLI wrapper.
 - `ontology-output --profile-state <path> --input <path> --out-dir <dir>` is the skill runtime command.
 
 Both commands are inert unless the loaded ontology profile declares `outputs.ontology.enabled: true`. They compile deterministic artifacts from already-produced extraction/profile evidence and do not initialize an LLM port.
@@ -275,7 +275,7 @@ Rules:
 
 The profile decides which node types are occurrence-like. `raw_span` is verbatim source text; offsets are 0-based,
 half-open UTF-16 offsets in that raw source file. A linked occurrence has exactly one `registry_record_id`; unlinked
-and ambiguous occurrences have none. Graphify must not ship a built-in domain concept for occurrences.
+and ambiguous occurrences have none. Engram must not ship a built-in domain concept for occurrences.
 
 ## Entity Wiki
 
@@ -349,7 +349,7 @@ Rules:
 }
 ```
 
-Graphify may call this an ontology retrieval index, but it must not prescribe a consuming application's retrieval channel names.
+Engram may call this an ontology retrieval index, but it must not prescribe a consuming application's retrieval channel names.
 
 ## Canonicalization
 
@@ -419,7 +419,7 @@ Automated tests should cover:
 
 ## UAT
 
-- Run a normal graphify build without ontology outputs and verify no `.graphify/ontology/` directory exists.
+- Run a normal engram build without ontology outputs and verify no `.graphify/ontology/` directory exists.
 - Run a synthetic profile with ontology outputs enabled and verify JSON artifacts are generated.
 - Open generated entity wiki pages and verify every statement traces back to evidence or registry data.
 - Introduce an invalid relation type in synthetic extraction and verify validation fails or warns according to policy.

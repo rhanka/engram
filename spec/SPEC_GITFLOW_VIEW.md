@@ -36,7 +36,7 @@ Implementation surfaces:
 | Flow-port edge routing + tessellation | `packages/graph/src/render-geometry.ts:529-689` |
 | Route-style codes / string mapping | `packages/graph/src/types.ts:72-77,142`, `packages/graph/src/styles.ts:91-99` |
 | Branch-label legibility policy | `packages/graph/src/gitflow-labels.ts` (spec: SPEC_GITFLOW_LABELS.md) |
-| Data producer | `src/agent-stats/project-graph.ts` via `graphify agent-stats project-graph` (`src/cli.ts:2641`) |
+| Data producer | `src/agent-stats/project-graph.ts` via `engram agent-stats project-graph` (`src/cli.ts:2641`) |
 | All-repos build script | `.graphify/scratch/build-multi-gitflow.mjs` |
 | Live UAT page | `.graphify/uat/gitflow-live/index.html` |
 
@@ -246,15 +246,15 @@ Two sizing knobs live on this view's boundary and are worth naming:
 ## 6. Data pipeline
 
 ```
-graphify agent-stats sync                          # parse transcripts → facts
-graphify agent-stats project-graph \
+Engram agent-stats sync                          # parse transcripts → facts
+Engram agent-stats project-graph \
   --config cfg.json --out graph.json \
   --git-since all --git-max-count 3000             # per-repo Commit/Branch/Session DAG
-graphify merge-graphs a.json b.json … --out m.json # multi-repo union
+Engram merge-graphs a.json b.json … --out m.json # multi-repo union
 node .graphify/scratch/build-multi-gitflow.mjs     # the all-repos orchestration of the above
 ```
 
-- **Producer** — `graphify agent-stats project-graph` (`src/cli.ts:2641-2698`): builds
+- **Producer** — `engram agent-stats project-graph` (`src/cli.ts:2641-2698`): builds
   the rename-aware project graph of #257. Relevant options: `--config` (ProjectIdentity
   JSON), `--out`, `--no-commits`, `--no-branches`, `--git-since <date>` (hybrid git
   skeleton window, default `"6 months ago"`, `all` = full history) and
@@ -263,7 +263,7 @@ node .graphify/scratch/build-multi-gitflow.mjs     # the all-repos orchestration
   `touched-branch`, `produced`, `commit-parent`, `branch-head`, `derived-from`
   (`src/agent-stats/project-graph.ts:519,559,625,666,683`) — plus `t` = committer-date
   on dated Commit nodes. It does **not** yet emit `merged-as` (§8).
-- **Merge** — `graphify merge-graphs <graphs…>` (`src/cli.ts:3335`) unions per-repo
+- **Merge** — `engram merge-graphs <graphs…>` (`src/cli.ts:3335`) unions per-repo
   graphs into one multi-band scene.
 - **All-repos script** — `.graphify/scratch/build-multi-gitflow.mjs`: for every
   `~/src/<dir>` with a `.git` (mechanical rule, `:52-57`), writes a per-repo

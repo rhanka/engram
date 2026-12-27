@@ -151,7 +151,7 @@ The effect of each operation is defined in SPEC_ONTOLOGY_LIFECYCLE_PATCH_AMENDME
 **Before**
 
 ~~~text
-graphify ontology rebuild --config graphify.yaml
+engram ontology rebuild --config graphify.yaml
 ~~~
 
 **After**
@@ -165,7 +165,7 @@ engram ontology rebuild --config <path>   # materializes the projection; never r
 **Before**
 
 ~~~text
-- After any write, Graphify should mark derived artifacts stale or run an explicit rebuild when requested.
+- After any write, Engram should mark derived artifacts stale or run an explicit rebuild when requested.
 ~~~
 
 **After**

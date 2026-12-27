@@ -457,7 +457,7 @@ function analyzeGraph(
 }
 
 /**
- * SPEC_GRAPHIFY § "Enrichment Stages" — route a RUNTIME finalization path
+ * SPEC_ENGRAM § "Enrichment Stages" — route a RUNTIME finalization path
  * through the shared `finalizeEnrichedGraphBuild` chokepoint.
  *
  * The runtime `finalize-build` / `finalize-update` / `analyze-build` paths
@@ -1335,7 +1335,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
         { labelsPath },
       );
 
-      // SPEC_GRAPHIFY § Enrichment Stages: route through the SHARED finalizer
+      // SPEC_ENGRAM § Enrichment Stages: route through the SHARED finalizer
       // (salient labels → descriptions → citation projection writer) so a no-key
       // runtime build emits BOTH label- and description-instructions/, not just
       // existing-label resolution. The finalizer writes graph.json + persists
@@ -1428,7 +1428,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const finalizePriorSidecar: CitationAggregateMap | null = readCitationsSidecar(
         dirname(resolve(opts.graphOut)),
       );
-      // SPEC_GRAPHIFY § Enrichment Stages: route the update finalization through
+      // SPEC_ENGRAM § Enrichment Stages: route the update finalization through
       // the SHARED finalizer (salient labels → descriptions → citation writer),
       // forwarding the prior FULL citation sidecar so the union/count stay
       // correct. Re-derive report/analysis from the finalized labels (FIX 2).
@@ -1483,7 +1483,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       );
 
       mkdirSync(dirname(resolve(opts.graphOut)), { recursive: true });
-      // SPEC_GRAPHIFY § Enrichment Stages: route through the SHARED finalizer so
+      // SPEC_ENGRAM § Enrichment Stages: route through the SHARED finalizer so
       // a no-key analyze-build emits BOTH label- and description-instructions/
       // (was existing-label resolution + citations only). Report/analysis derive
       // from the finalized labels (FIX 2).
@@ -1723,7 +1723,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const mergeUpdatePriorSidecar: CitationAggregateMap | null = readCitationsSidecar(
         dirname(resolve(opts.graphOut)),
       );
-      // SPEC_GRAPHIFY § Enrichment Stages: mirrors finalize-update — route the
+      // SPEC_ENGRAM § Enrichment Stages: mirrors finalize-update — route the
       // re-extraction merge through the SHARED finalizer (salient labels →
       // descriptions → citation writer with the prior sidecar). Report/analysis
       // derive from the finalized labels (FIX 2).

@@ -10,7 +10,7 @@
 - Delivery: PR1 is this spec; implementation follows the roadmap below
 - CLI and config surfaces in this document are PROPOSED; they freeze at PR5
 
-This spec defines an opt-in storage mirror layer for the Graphify knowledge graph. `.graphify/graph.json` remains the single source of truth and the absolute default. External graph backends — Neo4j first, Spanner Graph second, with the door open for SQLite and Memgraph — are mirrors: pushed projections of the file graph, never a source. The design mirrors the LLM execution ports (`SPEC_LLM_EXECUTION_PORTS.md`): a narrow port, optional adapters, explicit activation, and a strict no-op default.
+This spec defines an opt-in storage mirror layer for the Engram knowledge graph. `.graphify/graph.json` remains the single source of truth and the absolute default. External graph backends — Neo4j first, Spanner Graph second, with the door open for SQLite and Memgraph — are mirrors: pushed projections of the file graph, never a source. The design mirrors the LLM execution ports (`SPEC_LLM_EXECUTION_PORTS.md`): a narrow port, optional adapters, explicit activation, and a strict no-op default.
 
 ## Problem
 
@@ -18,7 +18,7 @@ Graphify already serializes a complete graph to `.graphify/graph.json` and can e
 
 - The live push issues one Cypher statement per node and per edge. It is unusable beyond a few thousand elements.
 - There is no staleness model: nothing records what was pushed, when, or whether the backend still matches the current `graph.json`.
-- `SPEC_GRAPHIFY.md` documented `--neo4j` / `--neo4j-push` build flags that were never implemented; the doc/code gap must be resolved.
+- `SPEC_ENGRAM.md` documented `--neo4j` / `--neo4j-push` build flags that were never implemented; the doc/code gap must be resolved.
 - Users who want to query the graph at scale (Cypher, GQL, BI tooling) have no supported, contract-tested path, and each new backend would currently grow ad-hoc code in `src/export.ts`.
 
 Without an explicit port, backend logic will leak into export, watch, skill-runtime and CLI code, and every backend will reimplement batching, sanitization, staleness and error handling differently.
@@ -39,11 +39,11 @@ Without an explicit port, backend logic will leak into export, watch, skill-runt
 This section is the architecture boundary. These exclusions are deliberate.
 
 - **No artifact-store abstraction.** The `.graphify/` artifact store is NOT abstracted. There is no VFS or `ArtifactStore` interface; `resolveGraphifyPaths()` (`src/paths.ts`) stays intact. Reasons: the portable-artifacts contract assumes a real directory tree, roughly 150 call sites perform direct file I/O against `.graphify/`. Mirrors sit beside the file store; they do not replace it.
-- **No pull or bidirectional sync in v1.** `graphify store pull` is reserved as a possible v2 surface and is NOT promised. Mutations follow the existing product rule (`SPEC_GRAPHIFY.md:111`): review decisions are expressed as validated patches against project-owned sources, Graphify rebuilds `graph.json`, and the mirror is re-pushed. A backend is never read back into the graph.
-- **No resident backend.** Graphify does not gain a daemon, a server dependency, or a managed database.
+- **No pull or bidirectional sync in v1.** `engram store pull` is reserved as a possible v2 surface and is NOT promised. Mutations follow the existing product rule (`SPEC_ENGRAM.md:111`): review decisions are expressed as validated patches against project-owned sources, Engram rebuilds `graph.json`, and the mirror is re-pushed. A backend is never read back into the graph.
+- **No resident backend.** Engram does not gain a daemon, a server dependency, or a managed database.
 - **No automatic push without explicit config.** `autoPush` defaults to `false` and only an explicit config block can enable it.
 - **No secrets in YAML or in `.graphify/`.** Credentials are environment-only.
-- **No default-path behavior change.** `$graphify`, builds, updates, hooks, watch, exports and queries are byte-identical when no store is configured.
+- **No default-path behavior change.** `$engram`, builds, updates, hooks, watch, exports and queries are byte-identical when no store is configured.
 
 ## Compatibility Contract
 
@@ -187,7 +187,7 @@ export interface GraphStoreFactory {
 Mirrors drift. The product must detect drift cheaply, from both sides:
 
 - **Backend side.** Every push writes a `GraphifyMeta` record into the backend (a node in Neo4j, a row in tabular backends) carrying `{namespace, topology_signature, pushed_at, tool_version}`. `readSnapshotMeta()` returns it.
-- **File side.** `graph.json` already embeds `topology_signature` (computed in `src/export.ts:411` and written at serialization, `src/export.ts:490`). `graphify store status` compares the file signature with the backend `GraphifyMeta` and reports `in-sync`, `stale`, or `never-pushed`.
+- **File side.** `graph.json` already embeds `topology_signature` (computed in `src/export.ts:411` and written at serialization, `src/export.ts:490`). `engram store status` compares the file signature with the backend `GraphifyMeta` and reports `in-sync`, `stale`, or `never-pushed`.
 - **Local state.** Push bookkeeping is cached in `.graphify/store-state.json` — store id, namespace, last pushed signature and timestamp. It never contains a URI, user, password or any secret. The file is added to the `LOCAL_LIFECYCLE_FILES` contract in `src/portable-artifacts.ts` (line 25) so it is treated as local lifecycle state, exactly like `branch.json` and `worktree.json`, and never flagged as a portability issue nor committed.
 
 Staleness is advisory: a stale mirror never blocks builds, queries or exports.
@@ -199,15 +199,15 @@ This entire section is PROPOSED. The surface freezes at PR5, not before, and the
 Commands:
 
 ```
-graphify store push   [--store neo4j] [--uri bolt://...] [--mode merge|replace]
+engram store push   [--store neo4j] [--uri bolt://...] [--mode merge|replace]
                       [--namespace my-project] [--batch-size 500] [--dry-run]
-graphify store status [--store neo4j] [--namespace my-project]
-graphify store clear  [--store neo4j] [--namespace my-project]
-graphify store query  "<statement>"   # optional, capability-gated
+engram store status [--store neo4j] [--namespace my-project]
+engram store clear  [--store neo4j] [--namespace my-project]
+engram store query  "<statement>"   # optional, capability-gated
 ```
 
 - `store query` exists only for backends whose `capabilities.query` is `true`; otherwise the command fails with a capability message, no connection attempted.
-- Build integration: `graphify <path> --push-store [neo4j]` pushes after a successful build. It is a per-invocation explicit opt-in, never a remembered default.
+- Build integration: `engram <path> --push-store [neo4j]` pushes after a successful build. It is a per-invocation explicit opt-in, never a remembered default.
 
 Environment variables:
 
@@ -230,7 +230,7 @@ storage:
 
 Config rules:
 
-- Secrets in YAML are a validation error. A `password`, `token` or credential-looking key inside `storage:` fails `graphify profile validate` and any store command. Credentials are environment-only.
+- Secrets in YAML are a validation error. A `password`, `token` or credential-looking key inside `storage:` fails `engram profile validate` and any store command. Credentials are environment-only.
 - `autoPush` defaults to `false`. Automatic push after builds happens only when a mirror explicitly sets `autoPush: true`; no flag, env var or installer may enable it implicitly.
 - CLI flags override env vars, which override YAML values.
 - A configured mirror with an unreachable backend degrades to a warning on `autoPush` and a hard error on explicit `store push`.
@@ -253,14 +253,14 @@ Spanner Graph is schema-first; the adapter design is staged accordingly.
 - **Schema.** Two tables, `graphify_nodes` and `graphify_edges` (interleaved or foreign-keyed on node ids, namespaced), plus a `CREATE PROPERTY GRAPH` statement projecting them as a queryable graph.
 - **Writes.** Batched `insertOrUpdate` mutations map directly onto the `merge` mode; `replace` deletes the namespace rows first.
 - **Reads.** GQL statements run through `database.run()`; `capabilities.query` is `true` once the live adapter lands.
-- **v1 scope: export artifacts only.** `graphify export spanner` writes pure-file DDL/DML artifacts (schema statements plus batched mutation files) under `.graphify/`. Zero driver, zero network, zero credentials — same product shape as `graphify export neo4j` producing `cypher.txt`.
+- **v1 scope: export artifacts only.** `engram export spanner` writes pure-file DDL/DML artifacts (schema statements plus batched mutation files) under `.graphify/`. Zero driver, zero network, zero credentials — same product shape as `engram export neo4j` producing `cypher.txt`.
 - **v2 scope: live adapter.** A `spanner` `GraphStore` using `@google-cloud/spanner` as an optionalDependency, ADC auth, validated against the Spanner emulator first. Building it is a separate decision taken after PR7 (see Roadmap).
 
 ## Future Backends (Door Open)
 
 The port is designed so additional mirrors are adapters, not architecture changes:
 
-- **SQLite.** A local, dependency-light mirror for SQL tooling over the graph. It remains a *mirror* under this spec; the long-deferred "SQLite backend" idea from `SPEC_GRAPHIFY.md` (SQLite as a primary store) stays deferred and is not revived here.
+- **SQLite.** A local, dependency-light mirror for SQL tooling over the graph. It remains a *mirror* under this spec; the long-deferred "SQLite backend" idea from `SPEC_ENGRAM.md` (SQLite as a primary store) stays deferred and is not revived here.
 - **Memgraph.** Speaks Bolt and Cypher; expected to reuse most of the Neo4j adapter with a distinct store id and its own contract-test run.
 
 Neither backend is scheduled. Each requires only: a `GraphStoreFactory`, an optionalDependency, passing `describeGraphStoreContract()`, and a gated live suite.
@@ -271,7 +271,7 @@ Credentials can be supplied by:
 
 - environment variables (`GRAPHIFY_NEO4J_*`; ADC for Spanner)
 - shell session exports
-- an uncommitted local `.env` loaded by the user's shell, not by Graphify
+- an uncommitted local `.env` loaded by the user's shell, not by Engram
 
 Secrets must not be:
 
@@ -301,35 +301,35 @@ Secrets must not be:
 
 ## UAT
 
-- Run baseline `$graphify .` with no storage config and verify no driver loading, no credential reads, and an unchanged `.graphify/` tree (modulo normal build outputs).
-- Run `graphify store push --store neo4j --dry-run` without `neo4j-driver` installed and verify the actionable install message.
+- Run baseline `$engram .` with no storage config and verify no driver loading, no credential reads, and an unchanged `.graphify/` tree (modulo normal build outputs).
+- Run `engram store push --store neo4j --dry-run` without `neo4j-driver` installed and verify the actionable install message.
 - Push a real graph to a local Neo4j, re-push in `merge` mode, and verify node/edge counts are stable (idempotency).
-- Mutate the corpus, rebuild, run `graphify store status`, and verify the mirror is reported `stale`; re-push and verify `in-sync`.
-- Verify `.graphify/store-state.json` contains no URI, user or password, and that `graphify portable-check .graphify` treats it as local lifecycle state.
+- Mutate the corpus, rebuild, run `engram store status`, and verify the mirror is reported `stale`; re-push and verify `in-sync`.
+- Verify `.graphify/store-state.json` contains no URI, user or password, and that `engram portable-check .graphify` treats it as local lifecycle state.
 - Put a `password:` key in the `storage:` YAML block and verify validation fails before any connection.
 
 ## Delivery Roadmap
 
 Small PRs, one concern each:
 
-1. **PR1 — this spec.** Docs only: `SPEC_STORAGE_BACKENDS.md`, `SPEC_GRAPHIFY.md` amendments.
+1. **PR1 — this spec.** Docs only: `SPEC_STORAGE_BACKENDS.md`, `SPEC_ENGRAM.md` amendments.
 2. **PR2 — core port and contract.** `GraphStore` types, registry, `FileGraphStore`, `InMemoryGraphStore`, `describeGraphStoreContract()`, import guard.
 3. **PR3 — Neo4j adapter.** `src/storage/neo4j.ts` extraction, batch UNWIND, sanitization, compat wrapper, driver-injected tests.
 4. **PR4 — config.** `storage:` YAML block, env resolution, secret-in-YAML validation error, `store-state.json` plus `LOCAL_LIFECYCLE_FILES` entry.
-5. **PR5 — CLI.** `graphify store push|status|clear` (+ capability-gated `query`), `--push-store`. **The CLI and config surface freezes here.**
+5. **PR5 — CLI.** `engram store push|status|clear` (+ capability-gated `query`), `--push-store`. **The CLI and config surface freezes here.**
 6. **PR6 — build integration.** Post-build push wiring, `autoPush` honoring, staleness reporting in build output.
-7. **PR7 — Spanner export.** `graphify export spanner` DDL/DML artifacts, file-only. **[DELIVERED]** — `toSpanner()` in `src/export.ts`, CLI `export spanner` in `src/cli.ts`, public export from `src/index.ts`, tests in `tests/export-spanner.test.ts`.
+7. **PR7 — Spanner export.** `engram export spanner` DDL/DML artifacts, file-only. **[DELIVERED]** — `toSpanner()` in `src/export.ts`, CLI `export spanner` in `src/cli.ts`, public export from `src/index.ts`, tests in `tests/export-spanner.test.ts`.
 8. **PR8 — Spanner live adapter.** Decision taken post-PR7 after emulator validation; not committed in advance.
 
 ## Open Decisions (Pending User Ack)
 
 Five points are PROPOSED, not frozen. The freeze happens at PR5 only; until then each default below can be reversed without breaking shipped surface.
 
-1. **CLI group naming.** PROPOSED: a new `graphify store` command group. Alternative: extend the existing `graphify export` group (e.g. `export neo4j --push`). Default rationale: export produces artifacts, store talks to live backends; conflating them blurs the no-network contract of `export`.
-2. **Mirror positioning.** PROPOSED: push-only mirrors in v1, `store pull` reserved and unpromised for v2. Alternative: commit to a pull surface now. Default rationale: pull contradicts the patch-and-rebuild mutation rule (`SPEC_GRAPHIFY.md:111`) and would need its own reconciliation spec.
+1. **CLI group naming.** PROPOSED: a new `engram store` command group. Alternative: extend the existing `engram export` group (e.g. `export neo4j --push`). Default rationale: export produces artifacts, store talks to live backends; conflating them blurs the no-network contract of `export`.
+2. **Mirror positioning.** PROPOSED: push-only mirrors in v1, `store pull` reserved and unpromised for v2. Alternative: commit to a pull surface now. Default rationale: pull contradicts the patch-and-rebuild mutation rule (`SPEC_ENGRAM.md:111`) and would need its own reconciliation spec.
 3. **Config schema and secret policy.** PROPOSED: `storage.mirrors[]` YAML block with env-only secrets and a validation error on YAML credentials. Alternative: allow `env:NAME` indirection inside the block, as `llm_execution` does. Default rationale: start stricter; relaxing later is compatible, tightening later is not.
 4. **CI for live Neo4j.** PROPOSED: live Neo4j suites are manual-only (developer-run with `GRAPHIFY_TEST_NEO4J_URI`). Alternative: a GitHub Actions service container running Neo4j on a nightly or labeled workflow. Default rationale: keep CI hermetic until the adapter stabilizes.
-5. **Spanner v1 scope.** DECIDED (PR7): v1 ships `graphify export spanner` artifacts only (DDL + DML files, no driver). Live adapter remains a post-PR7 decision (PR8).
+5. **Spanner v1 scope.** DECIDED (PR7): v1 ships `engram export spanner` artifacts only (DDL + DML files, no driver). Live adapter remains a post-PR7 decision (PR8).
 
 ## 2026-10-11 Amendment: Live Code/Git Only (Q5 A)
 

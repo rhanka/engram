@@ -10,12 +10,12 @@
 
 ## Goal
 
-Graphify should not ask an assistant to reason directly over opaque binary PDFs when a better text representation can be prepared locally. Every PDF in the semantic path is preflighted first. If a text layer is usable, Graphify creates a Markdown sidecar locally through `pdf-parse`, falling back to the system `pdftotext` CLI when available. If the PDF is scanned or has too little extractable text, Graphify may call `mistral-ocr` to produce Markdown plus extracted image assets.
+Engram should not ask an assistant to reason directly over opaque binary PDFs when a better text representation can be prepared locally. Every PDF in the semantic path is preflighted first. If a text layer is usable, Engram creates a Markdown sidecar locally through `pdf-parse`, falling back to the system `pdftotext` CLI when available. If the PDF is scanned or has too little extractable text, Engram may call `mistral-ocr` to produce Markdown plus extracted image assets.
 
 ## Non-Goals
 
 - Do not implement a full OCRmyPDF clone in Graphify.
-- Do not introduce a resident backend or remote Graphify service.
+- Do not introduce a resident backend or remote Engram service.
 - Do not call Mistral OCR for every PDF blindly.
 - Do not make OCR output committed state by default; sidecars remain local `.graphify/` runtime artifacts.
 - Do not bypass upstream OCR package licenses by copying non-permissive code.
@@ -33,7 +33,7 @@ Graphify should not ask an assistant to reason directly over opaque binary PDFs 
 
 ## Preflight Heuristic
 
-For each PDF, Graphify computes:
+For each PDF, Engram computes:
 
 - SHA-256 hash, used for stable sidecar naming
 - page count from `pdf-parse`, falling back to `pdfinfo` when `pdftotext` is used
@@ -92,7 +92,7 @@ Automated tests cover:
 
 Manual UATs:
 
-- text PDF: run `$graphify ./raw --pdf-ocr auto`; verify `.graphify/converted/pdf/*.md` is created through `pdf-parse`/`pdftotext` without a Mistral API call.
-- scanned PDF with `MISTRAL_API_KEY`: run `$graphify ./raw --pdf-ocr auto`; verify Markdown and image artifacts are created.
-- scanned PDF without `MISTRAL_API_KEY`: run `$graphify ./raw --pdf-ocr auto`; verify a warning and no hard failure.
-- forced OCR: run `$graphify ./raw --pdf-ocr always`; verify missing key fails clearly.
+- text PDF: run `$engram ./raw --pdf-ocr auto`; verify `.graphify/converted/pdf/*.md` is created through `pdf-parse`/`pdftotext` without a Mistral API call.
+- scanned PDF with `MISTRAL_API_KEY`: run `$engram ./raw --pdf-ocr auto`; verify Markdown and image artifacts are created.
+- scanned PDF without `MISTRAL_API_KEY`: run `$engram ./raw --pdf-ocr auto`; verify a warning and no hard failure.
+- forced OCR: run `$engram ./raw --pdf-ocr always`; verify missing key fails clearly.

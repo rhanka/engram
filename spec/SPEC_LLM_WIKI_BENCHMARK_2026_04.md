@@ -5,7 +5,7 @@ Date: 2026-04-21
 This benchmark surveys public open-source projects and packages around LLM wiki,
 repo-to-wiki, codebase wiki, knowledge-graph documentation, agentic documentation,
 DeepWiki-like systems, context engineering repo maps, and semantic codebase maps.
-It is scoped to features that could inform Graphify without copying proprietary
+It is scoped to features that could inform Engram without copying proprietary
 examples or customer-specific workflows.
 
 ## Methodology
@@ -53,11 +53,11 @@ Search terms included: `LLM wiki`, `repo to wiki`, `codebase wiki`,
 
 ## Executive Summary
 
-Graphify already has a deterministic code/doc graph, community wiki output,
+Engram already has a deterministic code/doc graph, community wiki output,
 `summary`, `review-delta`, `review-analysis`, MCP-oriented workflows, and an
 agent-readable `.graphify/wiki/` surface. The strongest opportunities from this
 benchmark are therefore not full web-app clones. They are small, agent-facing
-upgrades that make Graphify wiki artifacts easier to retrieve, cite, review,
+upgrades that make Engram wiki artifacts easier to retrieve, cite, review,
 budget, and keep fresh.
 
 Top feature bets for Graphify:
@@ -80,7 +80,7 @@ Top feature bets for Graphify:
 
 Only candidates with primary-source April 2026 activity are retained.
 
-| Project | April 2026 proof | Popularity snapshot | License | Runtime | Inputs | Outputs | Index/search | Graph/wiki | Agent UX | CI/release | Graphify relevance |
+| Project | April 2026 proof | Popularity snapshot | License | Runtime | Inputs | Outputs | Index/search | Graph/wiki | Agent UX | CI/release | Engram relevance |
 |---|---:|---:|---|---|---|---|---|---|---|---|---|
 | [deepwiki-open](https://github.com/AsyncFuncAI/deepwiki-open) | Commit `05591ee`, 2026-04-10 | 15,784 stars, 1,768 forks, downloads: non publié | MIT | Python, TypeScript, Next.js | GitHub/GitLab/Bitbucket repos, local clone, private token | Wiki pages, Mermaid, Markdown/JSON export, RAG answers | FAISS RAG and embeddings | Wiki generation, diagrams, DeepResearch | Web chat, Ask, DeepResearch | GitHub repo, Docker docs | Strong reference for repo wiki UX, RAG, Mermaid, exports |
 | [OpenDeepWiki](https://github.com/AIDotNet/OpenDeepWiki) | Commit `e104940`, 2026-04-11 | 3,104 stars, 404 forks, downloads: non publié | MIT | C#/.NET 9, TypeScript | Git repos, repo DB, code docs | Wiki/docs, README updates, Mermaid | Semantic Kernel and repo analysis | Knowledge graph documented, diagrams | MCP, repo-scoped MCP server, Feishu bot | DB migrations, workers | Strong reference for incremental update and MCP governance |
@@ -114,8 +114,8 @@ Only candidates with primary-source April 2026 activity are retained.
 - Documented: private repository support, multi-provider LLM/embedding support, Mermaid diagrams, Ask/RAG, DeepResearch, export to Markdown and JSON, wiki cache.
 - Observed in code: `api/data_pipeline.py` performs shallow clones, token-safe URL handling, file filtering, and repository cleanup; `api/rag.py` builds and filters embeddings for FAISS retrieval; `api/prompts.py` contains RAG and DeepResearch prompt stages; frontend components implement Mermaid rendering and Ask UI.
 - Inferred: the architecture optimizes for interactive wiki generation more than deterministic graph auditability.
-- Limits: heavy app stack; generated wiki quality depends on LLM providers; provenance is weaker than Graphify source-file/community audit; README indicates active development focus is moving toward a related product.
-- Graphify relevance: adopt UI-independent ideas: export manifest, richer wiki article prompts, Ask/RAG optional adapter, and Mermaid repair/validation.
+- Limits: heavy app stack; generated wiki quality depends on LLM providers; provenance is weaker than Engram source-file/community audit; README indicates active development focus is moving toward a related product.
+- Engram relevance: adopt UI-independent ideas: export manifest, richer wiki article prompts, Ask/RAG optional adapter, and Mermaid repair/validation.
 
 ### AIDotNet/OpenDeepWiki
 
@@ -133,8 +133,8 @@ Only candidates with primary-source April 2026 activity are retained.
 - Documented: code analysis, documentation generation, knowledge graph construction, Mermaid diagrams, smart directory filtering, incremental updates, MCP, Feishu bot, README update.
 - Observed in code: `IncrementalUpdateService`, `RepositoryProcessingWorker`, `RepositoryAnalyzer`, MCP service folders, admin MCP provider service, EF migrations for incremental tasks and MCP tables, Mermaid prompts in wiki generation.
 - Inferred: the system treats repository analysis as an ongoing server-side workflow with persisted tasks and governance.
-- Limits: server/database-heavy; broad product scope; graph export semantics are less clear than Graphify's `graph.json`.
-- Graphify relevance: incremental update queue, repository-scoped MCP permissions, and admin/config boundaries are useful patterns for a future Graphify daemon, but should remain out of the current docs-only branch.
+- Limits: server/database-heavy; broad product scope; graph export semantics are less clear than Engram's `graph.json`.
+- Engram relevance: incremental update queue, repository-scoped MCP permissions, and admin/config boundaries are useful patterns for a future Engram daemon, but should remain out of the current docs-only branch.
 
 ### sopaco/deepwiki-rs / Litho
 
@@ -151,9 +151,9 @@ Only candidates with primary-source April 2026 activity are retained.
 - CI/release: GitHub release and crates publish verified.
 - Documented: high-performance AI-driven wiki, comments/structure/relationship extraction, multi-language support, templates, external knowledge, database docs, git history, cross-references, CI/CD integration, Mermaid Fixer.
 - Observed in code: not cloned in this pass; code-level claims were not verified beyond public release/package metadata and repository docs.
-- Inferred: C4 hierarchy can map well onto Graphify communities, modules, god nodes, and files.
-- Limits: architecture-doc focus may not preserve low-level graph audit trails; runtime differs from Graphify's Node tooling.
-- Graphify relevance: borrow the C4 article taxonomy and Mermaid repair concept for wiki v2.
+- Inferred: C4 hierarchy can map well onto Engram communities, modules, god nodes, and files.
+- Limits: architecture-doc focus may not preserve low-level graph audit trails; runtime differs from Engram's Node tooling.
+- Engram relevance: borrow the C4 article taxonomy and Mermaid repair concept for wiki v2.
 
 ### he-yufeng/RepoWiki
 
@@ -172,7 +172,7 @@ Only candidates with primary-source April 2026 activity are retained.
 - Observed in code: not cloned in this pass; package publish and docs were verified.
 - Inferred: PageRank/guided path is a lightweight way to convert graph centrality into reading order.
 - Limits: young project; chat capability not complete per README; small adoption.
-- Graphify relevance: guided reading paths from community centrality could improve `wiki/index.md` and `summary`.
+- Engram relevance: guided reading paths from community centrality could improve `wiki/index.md` and `summary`.
 
 ### lucasastorian/llmwiki
 
@@ -191,7 +191,7 @@ Only candidates with primary-source April 2026 activity are retained.
 - Observed in code: not cloned in this pass; docs and commit metadata were inspected.
 - Inferred: separating raw sources from generated wiki and agent tools reduces accidental source loss.
 - Limits: personal knowledge wiki, not codebase-specific; service dependencies are heavy.
-- Graphify relevance: raw/wiki/tools layering and contradiction surfacing could inform wiki provenance and lint.
+- Engram relevance: raw/wiki/tools layering and contradiction surfacing could inform wiki provenance and lint.
 
 ### Astro-Han/karpathy-llm-wiki
 
@@ -210,7 +210,7 @@ Only candidates with primary-source April 2026 activity are retained.
 - Observed in code: not cloned; this is primarily a skill/workflow repository.
 - Inferred: the value is a contract between agent and files, not an engine.
 - Limits: depends on host-agent discipline; no deterministic analyzer.
-- Graphify relevance: convert Graphify wiki conventions into a formal AGENTS/skill contract for agent traversal.
+- Engram relevance: convert Engram wiki conventions into a formal AGENTS/skill contract for agent traversal.
 
 ### swarmclawai/swarmvault
 
@@ -228,8 +228,8 @@ Only candidates with primary-source April 2026 activity are retained.
 - Documented: raw/wiki/schema layers, interactive graph viewer, review automation, local Whisper, graph diff, `compile --approve`, candidates, lint/conflicts, Obsidian graph export, token budgets.
 - Observed in code: `packages/engine/src/mcp.ts` exposes graph path/explain, approvals, watch status, and resources; `vault.ts` handles approval bundles, contradiction edges, hybrid search/rerank, token-budget trim, and schema hashes; `watch.ts` handles file watching; workflow files include CI and live smoke.
 - Inferred: SwarmVault's "approval bundle" is the cleanest observed lifecycle pattern for regenerated knowledge artifacts.
-- Limits: broad multimodal product; more stateful than Graphify; some features go beyond repo analysis.
-- Graphify relevance: strongest candidate for reviewable wiki updates, approval/rejection loop, graph path MCP tools, and export formats.
+- Limits: broad multimodal product; more stateful than Engram; some features go beyond repo analysis.
+- Engram relevance: strongest candidate for reviewable wiki updates, approval/rejection loop, graph path MCP tools, and export formats.
 
 ### kytmanov/obsidian-llm-wiki-local
 
@@ -248,7 +248,7 @@ Only candidates with primary-source April 2026 activity are retained.
 - Observed in code: not cloned; docs and package metadata were inspected.
 - Inferred: the manual-edit protection model can prevent generated wiki from erasing curated notes.
 - Limits: notes/wiki domain, not repo graph domain; no vector/graph database.
-- Graphify relevance: review UI and manual-edit protection are directly applicable to generated wiki article regeneration.
+- Engram relevance: review UI and manual-edit protection are directly applicable to generated wiki article regeneration.
 
 ### Pratiyush/llm-wiki
 
@@ -265,9 +265,9 @@ Only candidates with primary-source April 2026 activity are retained.
 - CI/release: PyPI package publish verified; repository metadata says `pyproject.toml` version differs from latest PyPI version, so treat package identity carefully.
 - Documented: 4-factor confidence, 5-state lifecycle, 15 lint rules, contradiction checks, claim verification, stale detection, Auto Dream/MEMORY consolidation, Obsidian link.
 - Observed in code: not cloned; docs and PyPI/GitHub metadata were inspected.
-- Inferred: confidence and lifecycle states could become a Graphify article metadata layer.
+- Inferred: confidence and lifecycle states could become an Engram article metadata layer.
 - Limits: agent-session knowledge base, not source-code graph; package/repo version mismatch needs follow-up before integration research.
-- Graphify relevance: `llms.txt`, JSON-LD, confidence/lifecycle, stale detection, and lint vocabulary are relevant to wiki v2 metadata.
+- Engram relevance: `llms.txt`, JSON-LD, confidence/lifecycle, stale detection, and lint vocabulary are relevant to wiki v2 metadata.
 
 ### yamadashy/repomix
 
@@ -286,7 +286,7 @@ Only candidates with primary-source April 2026 activity are retained.
 - Observed in code: MCP server tools `pack_codebase`, `pack_remote_repository`, `read_repomix_output`, `grep_repomix_output`, and `generate_skill`; tree-sitter compression, security scanning, and metrics modules.
 - Inferred: token accounting and split-output ergonomics explain much of agent adoption.
 - Limits: not a wiki, no graph provenance, no persistent community model.
-- Graphify relevance: high-priority reference for token-aware context packs, MCP read/grep ergonomics, and generated skill packaging.
+- Engram relevance: high-priority reference for token-aware context packs, MCP read/grep ergonomics, and generated skill packaging.
 
 ### ahmedkhaleel2004/GitDiagram
 
@@ -305,7 +305,7 @@ Only candidates with primary-source April 2026 activity are retained.
 - Observed in code: not cloned; README and commit metadata were inspected.
 - Inferred: validating generated diagram nodes against the actual repository tree reduces hallucinated architecture.
 - Limits: visualization-only; graph is generated by LLM rather than extracted deterministically.
-- Graphify relevance: Graphify can combine deterministic graph facts with validated Mermaid/PNG exports and click-to-source links.
+- Engram relevance: Engram can combine deterministic graph facts with validated Mermaid/PNG exports and click-to-source links.
 
 ### Houseofmvps/codesight
 
@@ -322,9 +322,9 @@ Only candidates with primary-source April 2026 activity are retained.
 - CI/release: npm package publish verified.
 - Documented: zero-dependency Node CLI, 30+ framework detectors, 13 ORM parsers, `--wiki`, `--mode knowledge`, benchmarks/token reduction claims.
 - Observed in code: not cloned; README and package metadata were inspected.
-- Inferred: targeted wiki retrieval is a close competitor to Graphify's `.graphify/wiki/`.
+- Inferred: targeted wiki retrieval is a close competitor to Engram's `.graphify/wiki/`.
 - Limits: less multimodal; README benchmark claims were not independently reproduced.
-- Graphify relevance: closest reference for wiki retrieval contract, MCP wiki tools, and hook/watch ergonomics.
+- Engram relevance: closest reference for wiki retrieval contract, MCP wiki tools, and hook/watch ergonomics.
 
 ### cocoindex-io/cocoindex-code
 
@@ -341,9 +341,9 @@ Only candidates with primary-source April 2026 activity are retained.
 - CI/release: Docker BuildKit cache workflow and PyPI publish verified.
 - Documented: `ccc init`, `index`, `search`, `status`, `mcp`, `doctor`, `reset`; skill auto-init/update; MCP search returns file path, language, line, and similarity.
 - Observed in code: not cloned; README and package metadata were inspected.
-- Inferred: semantic search can complement Graphify's structural graph instead of replacing it.
-- Limits: search layer only; embedding dependency path can be heavier than deterministic Graphify graphing.
-- Graphify relevance: defer as optional semantic adapter after wiki/MCP/token work.
+- Inferred: semantic search can complement Engram's structural graph instead of replacing it.
+- Limits: search layer only; embedding dependency path can be heavier than deterministic Engram graphing.
+- Engram relevance: defer as optional semantic adapter after wiki/MCP/token work.
 
 ## Feature Matrix
 
@@ -374,11 +374,11 @@ Legend: `Y` = supported, `P` = partial or documented but not code-verified here,
 | Source citations/provenance | P | P | P | P | Y | Y | Y | Y | Y | P | P | P | Y |
 | CI/release proof | Commit | Commit | Release/package | Package | Commit | Commit | Commit/package | Package | Package | Commit | Commit | Package | Package |
 
-## Recommended Shortlist for Graphify
+## Recommended Shortlist for Engram
 
 ### 1. Wiki retrieval contract v2
 
-Graphify should make `.graphify/wiki/` a stable contract for coding agents:
+Engram should make `.graphify/wiki/` a stable contract for coding agents:
 
 - Stable `wiki/index.md` sections: overview, top communities, god nodes,
   changed files, recommended reading paths, and stale status.
@@ -419,7 +419,7 @@ Primary references: SwarmVault and obsidian-llm-wiki-local.
 
 ### 4. Token-aware context packs
 
-Graphify can turn structural graph knowledge into agent-sized context:
+Engram can turn structural graph knowledge into agent-sized context:
 
 - Token counts by article, community, file, and graph path.
 - `--max-tokens` packing for `summary`, `review-delta`, and wiki reads.
@@ -430,7 +430,7 @@ Primary references: Repomix, Codesight, SwarmVault.
 
 ### 5. Provenance, confidence, and stale lifecycle
 
-Graphify should explicitly separate deterministic graph facts from generated
+Engram should explicitly separate deterministic graph facts from generated
 narrative:
 
 - Mark facts as `observed`, `documented`, or `inferred`.
@@ -444,7 +444,7 @@ SwarmVault.
 
 ### 6. Diagram validation and repair
 
-Graphify already has extracted graph structure that can constrain Mermaid output:
+Engram already has extracted graph structure that can constrain Mermaid output:
 
 - Generate Mermaid diagrams from graph facts, not only from LLM narrative.
 - Validate Mermaid syntax and node references.
@@ -458,30 +458,30 @@ Primary references: GitDiagram, deepwiki-open, OpenDeepWiki, Litho.
 Embedding search is valuable, but it should remain optional until the wiki/MCP
 contract is stronger:
 
-- Keep Graphify deterministic by default.
+- Keep Engram deterministic by default.
 - Add optional semantic chunk search that returns source paths and graph node IDs.
 - Prefer local embeddings or pluggable provider configuration.
 
 Primary references: CocoIndex Code, deepwiki-open, SwarmVault.
 
-## Potential Graphify Integration Lots
+## Potential Engram Integration Lots
 
 These are docs/spec follow-up lots only. They are not product implementation
 tasks for this branch.
 
-- [ ] Lot 1: Write `SPEC_GRAPHIFY_WIKI_V2_CONTRACT.md` for index/article
+- [ ] Lot 1: Write `SPEC_ENGRAM_WIKI_V2_CONTRACT.md` for index/article
   manifests, stable article IDs, stale metadata, and source citations.
-- [ ] Lot 2: Write `SPEC_GRAPHIFY_AGENT_WIKI_MCP.md` for wiki-read,
+- [ ] Lot 2: Write `SPEC_ENGRAM_AGENT_WIKI_MCP.md` for wiki-read,
   wiki-search, graph-path-explain, and wiki-lint tool contracts.
-- [ ] Lot 3: Write `SPEC_GRAPHIFY_TOKEN_CONTEXT_PACKS.md` for token counting,
+- [ ] Lot 3: Write `SPEC_ENGRAM_TOKEN_CONTEXT_PACKS.md` for token counting,
   max-token packing, split output, and security filtering.
-- [ ] Lot 4: Write `SPEC_GRAPHIFY_REVIEWABLE_WIKI_REBUILD.md` for approval
+- [ ] Lot 4: Write `SPEC_ENGRAM_REVIEWABLE_WIKI_REBUILD.md` for approval
   bundles, manual edit protection, and reject/retry loops.
-- [ ] Lot 5: Write `SPEC_GRAPHIFY_PROVENANCE_LIFECYCLE.md` for observed vs
+- [ ] Lot 5: Write `SPEC_ENGRAM_PROVENANCE_LIFECYCLE.md` for observed vs
   documented vs inferred labels, stale states, and confidence metadata.
-- [ ] Lot 6: Write `SPEC_GRAPHIFY_DIAGRAM_VALIDATION.md` for Mermaid generation,
+- [ ] Lot 6: Write `SPEC_ENGRAM_DIAGRAM_VALIDATION.md` for Mermaid generation,
   validation, repair, and click-to-source metadata.
-- [ ] Lot 7: Write `SPEC_GRAPHIFY_SEMANTIC_SEARCH_ADAPTER.md` as a deferred,
+- [ ] Lot 7: Write `SPEC_ENGRAM_SEMANTIC_SEARCH_ADAPTER.md` as a deferred,
   optional design that maps semantic hits back to deterministic graph IDs.
 - [ ] Lot 8: Add a benchmark refresh checklist for future date-bound surveys so
   package/stars/activity claims are repeatable and auditable.
@@ -517,7 +517,7 @@ benchmark scope.
   projects were inspected through primary docs, package metadata, and commit
   metadata.
 - Some projects use product language around "knowledge graph" for generated
-  wiki structures. Graphify should preserve its stronger deterministic graph
+  wiki structures. Engram should preserve its stronger deterministic graph
   provenance instead of copying weaker graph semantics.
 - Follow-up specs should re-check activity and package metadata before making
   roadmap or marketing claims from this benchmark.

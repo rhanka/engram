@@ -30,7 +30,7 @@ The v0.1.3 replay compared `15eab662f5dbcc6dd80cd0cd1fe65b24fed8b262` with the i
 | Metamodel, Diagrams | `spec/SPEC_ENGRAM_METAMODEL_AND_LINEAGE_REGISTRY.md` and `graphify/.graphify/scratch/design/simple-diagrams/SPEC_ENGRAM_GRAPH_METAMODEL_AND_DIAGRAMS.md` respectively |
 | SQL | `openerp/apps/api/src/db/migrations/0001_foundation.sql` at `d06d5ece64772482c97411eb5191ae1bb3cb80cb`. This commit supplies the example DDL. The 773-column extraction is pinned separately by its file hash. Its formal linkage to that commit remains `unverified` under OQ-OP-03. (OpenERP:18–25. `spec/SPEC_ONTOLOGY_OPENERP_ADDENDUM_1.md:57–63`.) |
 
-The sibling repository paths start at `/home/antoinefa/src/`. The scratch sources belong to the main Graphify checkout. (Brief:3–15.)
+The sibling repository paths start at `/home/antoinefa/src/`. The scratch sources belong to the main Engram checkout. (Brief:3–15.)
 
 ## 2. Exact changes to G0
 

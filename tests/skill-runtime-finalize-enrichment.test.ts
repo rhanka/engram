@@ -1,5 +1,5 @@
 /**
- * SPEC_GRAPHIFY § "Enrichment Stages" — PHASE 1, RUNTIME finalization.
+ * SPEC_ENGRAM § "Enrichment Stages" — PHASE 1, RUNTIME finalization.
  *
  * REGRESSION (FIX 1): the runtime `analyze-build` / `finalize-build` paths
  * resolved EXISTING community labels and projected citations, but never ran the

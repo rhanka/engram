@@ -2,18 +2,18 @@
 
 ## Status
 
-This document records what was adopted, adapted, rejected, and deferred from the cloned code-review-graph project after Graphify TypeScript evolution. It is no longer an opportunity brainstorm.
+This document records what was adopted, adapted, rejected, and deferred from the cloned code-review-graph project after Engram TypeScript evolution. It is no longer an opportunity brainstorm.
 
-- Baseline product: Graphify TypeScript on main
+- Baseline product: Engram TypeScript on main
 - Comparison target: code-review-graph clone
-- Outcome: selected review ideas were incorporated without turning Graphify into a code-review-only product
+- Outcome: selected review ideas were incorporated without turning Engram into a code-review-only product
 - Current post-0.7.10 state: CRG `v2.3.3` is recorded as additive input; keyboard/ARIA, node-shape, help-overlay and review-precision buckets still need a row-level implementation plan before any port.
 
 ## Product Boundary
 
-Graphify remains a multimodal knowledge-graph product. code-review-graph is code-review-first. The adopted work is therefore a review projection over Graphify's existing graph, not a replacement product identity.
+Engram remains a multimodal knowledge-graph product. code-review-graph is code-review-first. The adopted work is therefore a review projection over Engram's existing graph, not a replacement product identity.
 
-Graphify keeps:
+Engram keeps:
 
 - file-based graph artifacts
 - multimodal inputs
@@ -22,7 +22,7 @@ Graphify keeps:
 - assistant skill workflows
 - npm TypeScript runtime
 
-Graphify does not adopt:
+Engram does not adopt:
 
 - Python runtime
 - SQLite as default storage
@@ -36,7 +36,7 @@ Graphify does not adopt:
 Adopted as:
 
 - buildFirstHopSummary / firstHopSummaryToText
-- CLI: graphify summary --graph .graphify/graph.json
+- CLI: engram summary --graph .graphify/graph.json
 - MCP: first_hop_summary
 - skill guidance to use summary before deep traversal
 
@@ -51,7 +51,7 @@ Reason:
 Adopted as:
 
 - buildReviewDelta / reviewDeltaToText
-- CLI: graphify review-delta
+- CLI: engram review-delta
 - skill runtime: review-delta
 - MCP: review_delta
 
@@ -70,14 +70,14 @@ Implemented output:
 Reason:
 
 - code-review-graph showed that changed-file-first graph traversal is more actionable than generic traversal for review
-- Graphify already had graph data and git helpers
+- Engram already had graph data and git helpers
 
 ### Review Analysis Views
 
 Adopted as a separate surface:
 
 - buildReviewAnalysis / reviewAnalysisToText
-- CLI: graphify review-analysis
+- CLI: engram review-analysis
 - MCP: review_analysis
 - skill runtime: review-analysis
 
@@ -99,7 +99,7 @@ Reason:
 Adopted as:
 
 - evaluateReviewAnalysis / reviewEvaluationToText
-- CLI: graphify review-eval --cases <json>
+- CLI: engram review-eval --cases <json>
 - skill runtime: review-eval
 
 Implemented metrics:
@@ -133,7 +133,7 @@ Implemented previews include:
 Reason:
 
 - code-review-graph's tighter install story was worth borrowing
-- Graphify has more platform targets, so previews reduce surprise
+- Engram has more platform targets, so previews reduce surprise
 
 ## Adapted Opportunities
 
@@ -141,12 +141,12 @@ Reason:
 
 Adaptation:
 
-- code-review-graph review language is used as a projection over Graphify's graph
-- Graphify still supports docs, papers, images, URL ingestion, transcripts, exports, and wiki
+- code-review-graph review language is used as a projection over Engram's graph
+- Engram still supports docs, papers, images, URL ingestion, transcripts, exports, and wiki
 
 Why adapted:
 
-- wholesale review-only repositioning would conflict with Graphify's broader product
+- wholesale review-only repositioning would conflict with Engram's broader product
 
 ### File-Based Derived Views Instead Of SQLite
 
@@ -169,7 +169,7 @@ Adaptation:
 
 Why adapted:
 
-- Graphify supports Codex, Claude, Gemini, Copilot CLI, Aider, OpenCode, Cursor, and others
+- Engram supports Codex, Claude, Gemini, Copilot CLI, Aider, OpenCode, Cursor, and others
 - not every platform has the same MCP UX
 
 ### Commit Recommendation As Advisory-Only
@@ -182,7 +182,7 @@ Adaptation:
 
 Why adapted:
 
-- Graphify can suggest commit boundaries, but Git actions must remain user-controlled
+- Engram can suggest commit boundaries, but Git actions must remain user-controlled
 
 ### Multimodal Safety In Review
 
@@ -193,7 +193,7 @@ Adaptation:
 
 Why adapted:
 
-- Graphify's advantage over code-review-graph is that docs, images, and transcripts live in the same graph
+- Engram's advantage over code-review-graph is that docs, images, and transcripts live in the same graph
 
 ## Rejected Or Deferred Opportunities
 
@@ -256,11 +256,11 @@ Reason:
 
 User-facing commands:
 
-- graphify summary
-- graphify review-delta
-- graphify review-analysis
-- graphify review-eval
-- graphify recommend-commits
+- engram summary
+- engram review-delta
+- engram review-analysis
+- engram review-eval
+- engram recommend-commits
 
 MCP tools:
 

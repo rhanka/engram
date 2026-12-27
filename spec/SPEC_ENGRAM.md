@@ -1,19 +1,19 @@
-# SPEC_GRAPHIFY
+# SPEC_ENGRAM
 
 ## Status
 
 - Product: Engram
-- Target npm package: graphifyy@0.4.23
+- npm package: `@sentropic/engram`
 - Maintained product branch: main
 - Runtime state root: .graphify/
 - Legacy read fallback: graphify-out/graph.json is still accepted for compatibility, but new writes target .graphify/
-- Legacy migration: graphify migrate-state plans/copies graphify-out/ into .graphify/ and advises git mv for tracked artifacts
+- Legacy migration: engram migrate-state plans/copies graphify-out/ into .graphify/ and advises git mv for tracked artifacts
 
 This document describes the implemented TypeScript product.
 
 ## Product Identity
 
-Graphify turns a workspace or corpus folder into a durable knowledge graph for assistants and humans. It remains a general multimodal knowledge-graph product, not a code-review-only product.
+Engram turns a workspace or corpus folder into a durable knowledge graph for assistants and humans. It remains a general multimodal knowledge-graph product, not a code-review-only product.
 
 Engram turns a folder into a graph with explicit provenance, communities, reports, exports, and assistant-facing traversal. The TypeScript branch adds npm distribution, TypeScript-native runtime commands, local .graphify state, branch/worktree lifecycle metadata, MCP tools, review projections, and broader assistant installers.
 
@@ -22,14 +22,14 @@ Engram turns a folder into a graph with explicit provenance, communities, report
 - New runtime artifacts are written under .graphify/.
 - .graphify/ is local state and is gitignored by default.
 - Assistants must prefer .graphify/GRAPH_REPORT.md and .graphify/wiki/index.md before broad raw-file traversal.
-- Codex explicit invocation is $graphify, not /graphify.
+- Codex explicit invocation is `$engram`.
 - The TypeScript skill runtime must prove runtime: typescript in .graphify/.graphify_runtime.json.
 - Review and commit recommendation features are advisory. They do not stage files, create commits, or mutate branches.
 - The graph remains file-based by default. Optional external graph mirrors are opt-in pushed projections specified in SPEC_STORAGE_BACKENDS.md; they are never the source of truth and never the default. SQLite-as-primary-store and embeddings are deferred, not default architecture.
 
 ## Supported Inputs
 
-Graphify supports one graph across code and non-code inputs:
+Engram supports one graph across code and non-code inputs:
 
 - code: Tree-sitter AST extraction for supported languages
 - code fallback surface: Vue, Svelte, Blade, Dart, Verilog/SystemVerilog, MJS, and EJS are classified and extracted through fallback extractors when full grammar support is unavailable
@@ -63,8 +63,8 @@ Legacy compatibility:
 
 - graphify-out/graph.json remains a read fallback for implicit graph consumers during the compatibility window.
 - graphify-out/ is not the current write target.
-- graphify migrate-state --dry-run prints a non-destructive migration plan and git advice.
-- graphify migrate-state copies legacy local state into .graphify/ without deleting graphify-out/.
+- engram migrate-state --dry-run prints a non-destructive migration plan and git advice.
+- engram migrate-state copies legacy local state into .graphify/ without deleting graphify-out/.
 - If graphify-out/ is tracked in a committed repo, the migration advice recommends reviewing git mv -f graphify-out .graphify and a commit message before mutating Git history.
 
 ## Core Build Pipeline
@@ -82,7 +82,7 @@ Legacy compatibility:
 11. Project citations — deterministic union / true-count / tiering of the per-node citation locators emitted by step 4 (default-on, no LLM; `--no-citations` to skip).
 12. Export graph.json, GRAPH_REPORT.md, the static Ontology Studio, optional wiki and export formats.
 
-Steps 9–11 are **enrichment stages** governed by the shared policy in *Enrichment Stages* below; they run in EVERY graph-finalization path, not only `graphify update`.
+Steps 9–11 are **enrichment stages** governed by the shared policy in *Enrichment Stages* below; they run in EVERY graph-finalization path, not only `engram update`.
 
 Every edge keeps provenance confidence: EXTRACTED, INFERRED, or AMBIGUOUS, with scores where available.
 
@@ -98,7 +98,7 @@ Between step 6 (merge AST + semantic) and step 7 (build the graph), an optional,
 
 Three pipeline stages enrich the clustered graph before export (steps 9–11). They share one policy resolver but split into two mechanics.
 
-**Target contract — NOT yet fully implemented.** These stages MUST run by default in every graph-finalization path — `graphify <path>` (first run), `graphify extract` (after semantic input is available), `graphify update` (code), and profile post-semantic finalization — through ONE shared finalization step. Today only `graphify update` (code) describes; `graphify extract` and `profile build` run labels/citations but never call `generateNodeDescriptions` (`src/cli.ts:3481-3528`, `src/cli.ts:2934`), and `buildProject` describes but only resolves existing community labels (`src/pipeline.ts:215-254`). Bringing `extract` / profile / `buildProject` / runtime onto the shared finalization step is the core change this spec mandates.
+**Target contract — NOT yet fully implemented.** These stages MUST run by default in every graph-finalization path — `engram <path>` (first run), `engram extract` (after semantic input is available), `engram update` (code), and profile post-semantic finalization — through ONE shared finalization step. Today only `engram update` (code) describes; `engram extract` and `profile build` run labels/citations but never call `generateNodeDescriptions` (`src/cli.ts:3481-3528`, `src/cli.ts:2934`), and `buildProject` describes but only resolves existing community labels (`src/pipeline.ts:215-254`). Bringing `extract` / profile / `buildProject` / runtime onto the shared finalization step is the core change this spec mandates.
 
 ### LLM/assistant stages — community labels + node descriptions
 
@@ -129,9 +129,9 @@ On finalization paths that run the description stage, a graph with zero descript
 
 ## Configured Ontology Dataprep Profiles
 
-Configured ontology dataprep profiles are an additive layer over the existing pipeline. They activate only through a discovered project config (`graphify.yaml`, `graphify.yml`, `.graphify/config.yaml`, `.graphify/config.yml`) or an explicit `--config`/`--profile` option. Without that activation, the normal non-profile graphify behavior and base `validateExtraction()` contract remain unchanged.
+Configured ontology dataprep profiles are an additive layer over the existing pipeline. They activate only through a discovered project config (`graphify.yaml`, `graphify.yml`, `.graphify/config.yaml`, `.graphify/config.yml`) or an explicit `--config`/`--profile` option. Without that activation, the normal non-profile Engram behavior and base `validateExtraction()` contract remain unchanged.
 
-Project config owns physical inputs: corpus paths, generated semantic sidecars, registry files, exclusions, PDF/OCR policy, and `.graphify/` output state. Ontology profiles own semantic constraints: allowed node types, relation types, citation policy, hardening statuses, and named registry bindings. CSV, JSON, and YAML registries are normalized into ordinary Graphify extraction fragments.
+Project config owns physical inputs: corpus paths, generated semantic sidecars, registry files, exclusions, PDF/OCR policy, and `.graphify/` output state. Ontology profiles own semantic constraints: allowed node types, relation types, citation policy, hardening statuses, and named registry bindings. CSV, JSON, and YAML registries are normalized into ordinary Engram extraction fragments.
 
 Profile artifacts live under `.graphify/profile/`:
 
@@ -146,15 +146,15 @@ Profile artifacts live under `.graphify/profile/`:
 
 Semantic cache entries can be namespace-isolated by profile hash, so a generic cache hit cannot satisfy profile-aware extraction. Full semantic extraction remains assistant/skill orchestrated: runtime and CLI commands expose deterministic project config loading, configured dataprep, profile prompt generation, profile validation, and profile QA reporting.
 
-Optional profile-declared ontology outputs compile under `.graphify/ontology/` through `graphify profile ontology-output` or the runtime `ontology-output` command. They are inert unless `outputs.ontology.enabled: true` is present in the ontology profile.
+Optional profile-declared ontology outputs compile under `.graphify/ontology/` through `engram profile ontology-output` or the runtime `ontology-output` command. They are inert unless `outputs.ontology.enabled: true` is present in the ontology profile.
 
 Optional image dataprep artifacts live under `.graphify/image-dataprep/` and calibration proposals under `.graphify/calibration/`. Runtime commands cover deterministic sample writing, calibration replay, provider-neutral batch export/import, and accepted-matrix deep-pass export. Production cascade routing is blocked unless project-owned rules declare `decision: accept_matrix`.
 
 The LLM Wiki remains `.graphify/wiki/index.md`. Profile mode does not add embeddings, databases, remote registry fetching, or a resident LLM backend. The opt-in graph mirrors in SPEC_STORAGE_BACKENDS.md do not change this principle: profile and ontology artifacts remain file-based, and a configured mirror only receives pushed projections of `graph.json`.
 
-Ontology lifecycle and reconciliation are specified separately in `SPEC_ONTOLOGY_LIFECYCLE_RECONCILIATION.md`. The product rule is that `graph.json` and compiled ontology JSON remain derived artifacts. Review decisions must be expressed as validated patches against project-owned sources such as profiles, registries or reconciliation decision logs, then Graphify rebuilds the graph and ontology outputs. The existing MCP server stays read-only by default; any mutation surface must be explicit, local, dry-run first and audit-backed.
+Ontology lifecycle and reconciliation are specified separately in `SPEC_ONTOLOGY_LIFECYCLE_RECONCILIATION.md`. The product rule is that `graph.json` and compiled ontology JSON remain derived artifacts. Review decisions must be expressed as validated patches against project-owned sources such as profiles, registries or reconciliation decision logs, then Engram rebuilds the graph and ontology outputs. The existing MCP server stays read-only by default; any mutation surface must be explicit, local, dry-run first and audit-backed.
 
-The current HTML graph viewer is not the target for professional ontology reconciliation. A future UI should be a separate Svelte-based local studio that consumes Graphify ontology artifacts and patch APIs. It should consume `../sent-tech-design-system` once available through a token adapter, with explicit token requirements before implementation. The external `public-domaine-mystery-sagas-pack` corpus is the preferred real UAT for studio mockups because it exercises canonical characters, aliases, narrator/person splits, relations, evidence and audit flows without adding proprietary examples to Graphify.
+The current HTML graph viewer is not the target for professional ontology reconciliation. A future UI should be a separate Svelte-based local studio that consumes Engram ontology artifacts and patch APIs. It should consume `../sent-tech-design-system` once available through a token adapter, with explicit token requirements before implementation. The external `public-domaine-mystery-sagas-pack` corpus is the preferred real UAT for studio mockups because it exercises canonical characters, aliases, narrator/person splits, relations, evidence and audit flows without adding proprietary examples to Graphify.
 
 ## PDF Preflight And OCR
 
@@ -176,50 +176,50 @@ The original detection remains the manifest/report source of truth. The augmente
 
 Build and maintain:
 
-- graphify <path>
-- graphify <path> --directed
-- graphify <path> --mode deep
-- graphify <path> --pdf-ocr off|auto|always|dry-run
-- graphify <path> --update
-- graphify <path> --cluster-only
-- graphify update <path>
-- graphify cluster-only <path>
-- graphify add <url>
-- graphify <path> --watch
-- graphify hook install/status/uninstall
-- graphify state status/prune
-- graphify migrate-state --dry-run/--force
+- engram <path>
+- engram <path> --directed
+- engram <path> --mode deep
+- engram <path> --pdf-ocr off|auto|always|dry-run
+- engram <path> --update
+- engram <path> --cluster-only
+- engram update <path>
+- engram cluster-only <path>
+- engram add <url>
+- engram <path> --watch
+- engram hook install/status/uninstall
+- engram state status/prune
+- engram migrate-state --dry-run/--force
 
 Query and inspect:
 
-- graphify summary --graph .graphify/graph.json
-- graphify query "question" --graph .graphify/graph.json
-- graphify path "A" "B" --graph .graphify/graph.json
-- graphify explain "Node" --graph .graphify/graph.json
+- engram summary --graph .graphify/graph.json
+- engram query "question" --graph .graphify/graph.json
+- engram path "A" "B" --graph .graphify/graph.json
+- engram explain "Node" --graph .graphify/graph.json
 
 Review projections:
 
-- graphify review-delta --files src/a.ts --graph .graphify/graph.json
-- graphify review-analysis --files src/a.ts --graph .graphify/graph.json
-- graphify review-eval --cases .graphify/review-cases.json --graph .graphify/graph.json
-- graphify recommend-commits --graph .graphify/graph.json
+- engram review-delta --files src/a.ts --graph .graphify/graph.json
+- engram review-analysis --files src/a.ts --graph .graphify/graph.json
+- engram review-eval --cases .graphify/review-cases.json --graph .graphify/graph.json
+- engram recommend-commits --graph .graphify/graph.json
 
 Configured profiles:
 
-- graphify profile validate --config graphify.yaml
-- graphify profile dataprep . --config graphify.yaml
-- graphify profile validate-extraction --profile-state .graphify/profile/profile-state.json --input extraction.json
-- graphify profile report --profile-state .graphify/profile/profile-state.json --graph .graphify/graph.json --out .graphify/profile/profile-report.md
-- graphify profile ontology-output --profile-state .graphify/profile/profile-state.json --input extraction.json --out-dir .graphify/ontology
+- engram profile validate --config graphify.yaml
+- engram profile dataprep . --config graphify.yaml
+- engram profile validate-extraction --profile-state .graphify/profile/profile-state.json --input extraction.json
+- engram profile report --profile-state .graphify/profile/profile-state.json --graph .graphify/graph.json --out .graphify/profile/profile-report.md
+- engram profile ontology-output --profile-state .graphify/profile/profile-state.json --input extraction.json --out-dir .graphify/ontology
 
 Exports and services:
 
-- graphify <path> --wiki
-- graphify <path> --svg
-- graphify <path> --graphml
-- graphify export neo4j (Cypher file artifact, src/cli.ts:3663)
-- graphify store push (PROPOSED, SPEC_STORAGE_BACKENDS.md)
-- graphify serve .graphify/graph.json
+- engram <path> --wiki
+- engram <path> --svg
+- engram <path> --graphml
+- engram export neo4j (Cypher file artifact, src/cli.ts:3663)
+- engram store push (PROPOSED, SPEC_STORAGE_BACKENDS.md)
+- engram serve .graphify/graph.json
 
 Doc/code gap resolution: earlier revisions of this spec documented `graphify <path> --neo4j` and `graphify <path> --neo4j-push <uri>` build flags. Those flags were never implemented; only `graphify export neo4j` (src/cli.ts:3663) exists. They are removed in favor of the opt-in `graphify store push` surface specified in SPEC_STORAGE_BACKENDS.md.
 
@@ -227,19 +227,19 @@ Doc/code gap resolution: earlier revisions of this spec documented `graphify <pa
 
 Project-scoped installers:
 
-- graphify claude install writes CLAUDE.md and .claude/settings.json PreToolUse hook.
-- graphify codex install writes AGENTS.md and .codex/hooks.json PreToolUse hook.
-- graphify gemini install writes GEMINI.md and .gemini/settings.json MCP config.
-- graphify opencode install writes AGENTS.md, .opencode/plugins/graphify.js, and opencode.json.
-- graphify cursor install writes .cursor/rules/graphify.mdc.
-- graphify vscode install writes .github/copilot-instructions.md and the global Copilot skill.
-- graphify kiro install writes .kiro/skills/graphify/SKILL.md, .graphify_version, and .kiro/steering/graphify.md.
-- graphify antigravity install writes .agent/rules/graphify.md, .agent/workflows/graphify.md, and the global Antigravity skill.
+- engram claude install writes CLAUDE.md and .claude/settings.json PreToolUse hook.
+- engram codex install writes AGENTS.md and .codex/hooks.json PreToolUse hook.
+- engram gemini install writes GEMINI.md and .gemini/settings.json MCP config.
+- engram opencode install writes AGENTS.md, .opencode/plugins/engram.js, and opencode.json.
+- engram cursor install writes .cursor/rules/engram.mdc.
+- engram vscode install writes .github/copilot-instructions.md and the global Copilot skill.
+- engram kiro install writes .kiro/skills/engram/SKILL.md, .engram_version, and .kiro/steering/engram.md.
+- engram antigravity install writes .agents/rules/engram.md, .agents/workflows/engram.md, and the global Antigravity skill.
 - Aider, OpenClaw, Droid, Trae, Trae CN, and related AGENTS.md platforms write AGENTS.md instructions.
 
 Global skill installers:
 
-- graphify install --platform <platform> writes the platform skill file and .graphify_version marker.
+- engram install --platform <platform> writes the platform skill file and .engram_version marker.
 - Supported global skill targets include Claude, Windows Claude, Codex, Gemini, Copilot CLI, VS Code Copilot Chat, Aider, OpenCode, OpenClaw, Factory Droid, Trae, Trae CN, Cursor, Hermes, Kiro, and Google Antigravity.
 
 All install commands now print mutation previews before writing, including exact files and hook/MCP/plugin configuration that will be touched.
@@ -303,7 +303,7 @@ Commit recommendation:
 
 ## Lifecycle Model
 
-Graphify tracks local git lifecycle state under .graphify/:
+Engram tracks local git lifecycle state under .graphify/:
 
 - worktree.json records worktree path, git dir, common git dir, first/last seen HEAD, and last analyzed HEAD
 - branch.json records branch name, upstream, merge-base, first/last seen HEAD, last analyzed HEAD, stale flag, stale reason, stale timestamp, and lifecycle event
@@ -331,7 +331,7 @@ The implemented product is considered aligned with this spec when:
 
 - npm build succeeds
 - full test suite succeeds
-- .graphify hook rebuild succeeds, allowing known optional fixture grammar warnings
+- engram hook-rebuild succeeds, allowing known optional fixture grammar warnings
 - README and multilingual READMEs describe .graphify, review features, assistant platform installers, release guards, install previews, and configured ontology dataprep profiles consistently
 - assistant skills reference .graphify and TypeScript runtime proof
 - review and commit recommendation outputs remain advisory

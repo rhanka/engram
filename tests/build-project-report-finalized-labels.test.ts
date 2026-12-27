@@ -1,5 +1,5 @@
 /**
- * SPEC_GRAPHIFY § "Enrichment Stages" — PHASE 1, ordering invariant.
+ * SPEC_ENGRAM § "Enrichment Stages" — PHASE 1, ordering invariant.
  *
  * REGRESSION (FIX 2): `buildProject` generated GRAPH_REPORT.md + suggested
  * questions BEFORE the shared finalizer mutated the community labels, so when

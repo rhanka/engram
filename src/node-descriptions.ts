@@ -1217,7 +1217,7 @@ export async function generateNodeDescriptions(
       ? "direct"
       : options.mode === "assistant"
         ? "assistant"
-        : // Auto (SPEC_GRAPHIFY § Enrichment Stages): resolve to ASSISTANT/emit
+        : // Auto (SPEC_ENGRAM § Enrichment Stages): resolve to ASSISTANT/emit
           // unless `--description-mode direct` is EXPLICITLY requested. The mere
           // presence of a detected backend / API key (incl. a discovered `.env`)
           // must NOT silently switch to direct. An INJECTED `callLlm` is a

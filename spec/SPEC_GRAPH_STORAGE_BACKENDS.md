@@ -2,7 +2,7 @@
 
 ## Status
 
-- Product: Graphify graph storage target clarification
+- Product: Engram graph storage target clarification
 - Scope: `.graphify` portable graph storage, live/query mirrors, backend roadmap
 - Source of truth decision: `.graphify/graph.json` remains canonical
 - Mirror decision: Neo4j, Spanner Graph, SQLite, Memgraph and future stores are opt-in mirrors
@@ -11,7 +11,7 @@
 
 This document clarifies the target architecture for graph storage backends. It is not a second implementation spec that replaces `SPEC_STORAGE_BACKENDS.md`; it is the decision matrix and UAT risk register for choosing what "storage backend" means in Graphify.
 
-The core decision is conservative: Graphify is file-first. The portable `.graphify/` directory is the source of truth, the interchange format, and the default query substrate. External databases are mirrors and query accelerators. They receive pushed projections of `.graphify/graph.json`; they do not own the graph, and they are not pulled back into Graphify in v1.
+The core decision is conservative: Engram is file-first. The portable `.graphify/` directory is the source of truth, the interchange format, and the default query substrate. External databases are mirrors and query accelerators. They receive pushed projections of `.graphify/graph.json`; they do not own the graph, and they are not pulled back into Engram in v1.
 
 ## Current Observed Baseline
 
@@ -22,7 +22,7 @@ The core decision is conservative: Graphify is file-first. The portable `.graphi
 - `src/storage/config.ts` resolves non-secret config from CLI/env/YAML and reads secrets from env only.
 - `tests/helpers/graph-store-contract.ts` defines shared backend contract behavior.
 - `tests/storage-import-guard.test.ts` guards against static/eager driver imports.
-- `graphify export neo4j` exists as a file artifact command; an official `graphify store ...` CLI group is still a productization step.
+- `engram export neo4j` exists as a file artifact command; an official `engram store ...` CLI group is still a productization step.
 
 ## Architecture Matrix
 
@@ -258,7 +258,7 @@ Expected outcome: safe, documented, file-first architecture with no default beha
 
 Acceptance:
 
-- Existing no-storage Graphify workflows do not load backend drivers or read credentials.
+- Existing no-storage Engram workflows do not load backend drivers or read credentials.
 - Contract tests pass for `file` and fake-driver Neo4j.
 - Missing-driver errors are actionable.
 - Secret-looking YAML keys fail validation.
@@ -268,7 +268,7 @@ Acceptance:
 
 Expected outcome: users can operate mirrors through official commands and status.
 
-- Add/freeze `graphify store push|status|clear|query`.
+- Add/freeze `engram store push|status|clear|query`.
 - Write `.graphify/store-state.json` as local lifecycle state with no secrets.
 - Compare file `topology_signature` against backend metadata.
 - Add explicit schema/projection/adapter version fields where compatible.
@@ -288,7 +288,7 @@ Acceptance:
 
 Expected outcome: backend ecosystem expands without changing core architecture.
 
-- Ship `graphify export spanner` DDL/DML artifacts first.
+- Ship `engram export spanner` DDL/DML artifacts first.
 - Validate Spanner schema in emulator before live adapter.
 - Add live Spanner adapter only after schema, generation swap, and mutation-limit behavior are proven.
 - Evaluate SQLite as local analytics mirror, not primary storage.
@@ -306,7 +306,7 @@ Acceptance:
 | Risk | Failure mode | Mitigation | UAT check |
 | --- | --- | --- | --- |
 | Default behavior regression | Users without storage config see network/driver/credential side effects | Import guard, explicit activation only | Run baseline build/query with no storage config; assert no driver evaluation and no credential read |
-| Canonical source confusion | Users expect Neo4j/Spanner to become primary graph store | CLI wording: "mirror", docs, no pull command | Push, mutate backend manually, rebuild/query from file; Graphify ignores backend mutation |
+| Canonical source confusion | Users expect Neo4j/Spanner to become primary graph store | CLI wording: "mirror", docs, no pull command | Push, mutate backend manually, rebuild/query from file; Engram ignores backend mutation |
 | Partial live push | Backend has some rows but stale/incomplete metadata | Metadata stamped last; status compares signatures; generation swap in P1 | Kill/fail push mid-run; `store status` is not `in-sync` |
 | Namespace collision | Two repos/branches overwrite each other's mirror | Deterministic namespace plus explicit override; warn for shared backend docs | Push two namespaces to same backend; clear one; other remains |
 | Credential leak | Password appears in YAML, `.graphify/`, metadata, or logs | Env/ADC only, validation errors, redaction | Add `password:` under `storage`; validation fails before connection |
@@ -321,7 +321,7 @@ Acceptance:
 
 - Whether `schema_version` should be top-level or inside the `graph` metadata block when first emitted.
 - Whether Neo4j `replace` should use one managed transaction, temp namespace/generation swap, or current clear-then-load for P1.
-- Whether `store query` should accept raw backend language only, or later expose a small Graphify query abstraction.
+- Whether `store query` should accept raw backend language only, or later expose a small Engram query abstraction.
 - Whether Spanner v1 stops at export artifacts or includes an emulator-only experimental live adapter.
 - Whether SQLite earns a scheduled milestone or remains an unscheduled local analytics mirror.
 

@@ -10,7 +10,7 @@
   already emitted by agent-stats (T0/T2). T5 defines the provider-neutral store
   port and its first Postgres implementation. T6 defines a read-only temporal
   graph recall contract. §3(a) now also ships the file-backend build-time window
-  (`graphify time-slice`) on that same predicate; the §2 `timeline` scene block
+  (`engram time-slice`) on that same predicate; the §2 `timeline` scene block
   and the non-Postgres store adapters remain unimplemented. T7 projects strictly local h2a *coordination evidence*
   into the agent-stats graph; authored-memory and h2a persona/knowledge semantics
   remain unapproved and out of scope.
@@ -34,7 +34,7 @@ This spec must remain generic — no real customer/partner/proprietary examples.
 ## 1. The `t` time attribute (normative)
 
 Any node or edge with a temporal anchor MAY carry these fields. The contract is
-**shared** — any graphify graph (not only agent-stats) that stamps `t` becomes
+**shared** — any Engram graph (not only agent-stats) that stamps `t` becomes
 renderable by the temporal layouts and sliceable by the window query. This is the
 attribute the graph-display-variants "time-oriented" variant consumes.
 
@@ -148,7 +148,7 @@ consumer has to guess:
 ```
 
 ```text
-graphify time-slice [--since <epoch-ms|ISO-8601>] [--until <epoch-ms|ISO-8601>]
+Engram time-slice [--since <epoch-ms|ISO-8601>] [--until <epoch-ms|ISO-8601>]
                     [--graph <path>] [--config <path>] [--out <path>] [--force] [--json]
 ```
 
@@ -168,7 +168,7 @@ is recomputed because the slice is a different topology. The source document is 
 mutated.
 
 Because the output is an ordinary `graph.json`, every existing file surface consumes a
-temporal slice with no new reader (`graphify summary --graph`, `graphify recall --graph`,
+temporal slice with no new reader (`engram summary --graph`, `engram recall --graph`,
 the studio export). Two limits are deliberate and remain **pending**: no `citations.json`
 sidecar is co-emitted for a slice, and the flag is *not* wired into the build/watch/merge
 writers — slicing runs as an explicit pass over an already-emitted graph, so the
@@ -333,7 +333,7 @@ contract.
 ### 4.2 CLI
 
 ```text
-graphify recall --as-of <epoch-ms|ISO-8601> [--graph <path>]
+Engram recall --as-of <epoch-ms|ISO-8601> [--graph <path>]
                 [--config <path>] [--store <id>] [--json]
 ```
 
@@ -357,7 +357,7 @@ consumer-owner approval.
 
 ### 4.4 Read-only h2a coordination evidence (T7)
 
-`graphify agent-stats project-graph` MAY project an existing h2a registry
+`engram agent-stats project-graph` MAY project an existing h2a registry
 instance as a `CoordinationEvidence` node and an Agent → Evidence
 `registered-in` edge. This is a local graph projection, not an h2a command,
 envelope, knowledge retrieval, or write path.
@@ -414,7 +414,7 @@ contracts.
    stamp, and is not a knowledge/persona/envelope contract.
 8. **D8 — file-backend window rules (§3(a), shipped).** The build-time window
    ships as an explicit, deterministic pass over an emitted `graph.json`
-   (`graphify time-slice`), not as a flag on the LLM build path: temporal
+   (`engram time-slice`), not as a flag on the LLM build path: temporal
    membership reuses the single shared predicate, edges/hyperedges are
    additionally endpoint-induced so the output stays loadable, a graph with no
    `t` anywhere is rejected rather than emptied, and bounds reuse the strict T6

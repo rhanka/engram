@@ -34,11 +34,11 @@
   projection hook (§3.6). **These carriers are what the principal RATIFIED
   (D1).** The remainder of §9 (full promotion-rule detail) stays **co-spec**
   with the h2a `memory` lane; the producer wire-shape has since converged (§9.4).
-- Scope of graphify ownership: the **schema fields, the capability gating, and
+- Scope of Engram ownership: the **schema fields, the capability gating, and
   the code predicates** are graphify-side. The **projector/executive role** that
   would pick a view over cross-principal capitalisation/contradiction is an
   **h2a concept and a PARKED owner decision** (condition absent — single human
-  today; §3.6); graphify provides only a **neutral reversible hook point**, no
+  today; §3.6); Engram provides only a **neutral reversible hook point**, no
   arbitration semantic.
   The **reconciliation application point** is the **ontology lot** (D9), not
   this spec's code (§3.4).
@@ -50,11 +50,11 @@
 
 ## 0. The decision this closure records
 
-The principal decided: **graphify ACCEPTS being the agent-memory substrate, WITH
+The principal decided: **Engram ACCEPTS being the agent-memory substrate, WITH
 a written scope closure.** IN scope: agent memory — **context / decision /
 evidence**. OUT (hard gate holds): persona / authored h2a identity semantics.
-Anti-cycle invariant: graphify **never imports h2a**; h2a only DISPATCHES into a
-contract graphify defines. This lifts the T6 out-of-scope boundary **only for
+Anti-cycle invariant: Engram **never imports h2a**; h2a only DISPATCHES into a
+contract Engram defines. This lifts the T6 out-of-scope boundary **only for
 the in-scope kinds**; everything else stays OUT.
 
 ## 1. Trust tiers — carried forward unchanged, do not collapse
@@ -212,10 +212,10 @@ distinction:
    contradictory `capitalised` notes COEXIST (D12); nothing is destroyed.
    Promotion to `capitalised`, and the handling of a cross-principal
    CONTRADICTION, is therefore a **PROJECTION** decision (which view to present),
-   never a destructive resolution. graphify exposes only a **neutral, reversible
+   never a destructive resolution. Engram exposes only a **neutral, reversible
    hook point**; it wires no arbitration/resolution semantic.
    The ROLE that would make that projection decision (an executive/projector
-   above the principal) is a **PARKED owner decision**, not a role graphify+h2a
+   above the principal) is a **PARKED owner decision**, not a role Engram+h2a
    co-specify: (a) instituting an executive above the principal AMENDS the
    already-ratified RACI actor model (escalation AGENTS←CONDUCTOR←PRINCIPAL; the
    owner is terminal); (b) the triggering condition — 2+ principals actually
@@ -238,7 +238,7 @@ checks the **citation only** — that the cited string exists in the named sourc
 It does **NOT** check that the note is event-shaped, nor that it is not a
 persona/trait. The FORM/persona boundary is a **separate code predicate**
 (§3.3, `event_shaped` + `subject`), NOT `verifyVerbatim`. And neither checks
-that the lesson is TRUE. graphify guarantees FORM (via §3.3) and citation
+that the lesson is TRUE. Engram guarantees FORM (via §3.3) and citation
 integrity (via `verifyVerbatim`), never TRUTH.
 
 ## 5. Write path — versioned append CAPABILITY (M4), not a whole-graph push
@@ -254,7 +254,7 @@ port additions (`src/storage/types.ts`):
 - **Data-pure inputs (anti-cycle).** `GraphNodeInput` / `GraphEdgeInput` /
   `GraphTombstoneInput` are plain data (no graphology, no storage internals):
   h2a imports only the SIGNATURE (types + method shapes), never an
-  implementation, and graphify never imports h2a.
+  implementation, and Engram never imports h2a.
 - **Three optional methods** — `appendNode`, `appendEdge`, `appendTombstone`
   (each `Promise` returning a `created`/`applied` outcome).
 - **M4 — a VERSIONED capability, OMITTED ENTIRELY when incapable** (mirrors
@@ -279,13 +279,13 @@ principal gate):
    (defensive erasure is allowed).
 3. **Unit, not batch:** the v1 contract is element-by-element; a batch variant
    is a forward-compatible later addition.
-4. **Anti-cycle placement:** the types are exported from graphify's published
+4. **Anti-cycle placement:** the types are exported from Engram's published
    port surface; h2a imports ONLY the types.
 5. **`created`/`applied` booleans:** insert-vs-update / new-vs-already at low
    cost (e.g. Postgres `ON CONFLICT … RETURNING`); an incapable backend simply
    omits the capability (M4).
 
-The surface is **co-owned with storage** (who consents to it); graphify defines
+The surface is **co-owned with storage** (who consents to it); Engram defines
 the contract signature, storage implements it after the principal gate, and the
 dependency stays one-way. **The impl of this surface is AUTHORIZED by the
 principal (in-session/worktree, Track `01KYYVM09TRWT1BA43S0ZBHPWW`); the MERGE
@@ -295,7 +295,7 @@ stays gated (train). Nothing is implemented or published in this spec.**
 
 Order = a coordinate on `t`; `t_src` names which (`authored-at` | `turn-count`).
 Neither is globally sound alone; a cross-agent reader treats the coordinate as
-declared, not trusted. graphify guarantees FORM (which coordinate), not TRUTH.
+declared, not trusted. Engram guarantees FORM (which coordinate), not TRUTH.
 
 ## 7. Interval convention — prerequisite (unchanged)
 
@@ -306,10 +306,10 @@ ambiguous first axis multiplies the boundary error.
 
 ## 8. Anti-cycle — verified
 
-graphify defines the producer contract; h2a dispatches into it; graphify never
+Engram defines the producer contract; h2a dispatches into it; Engram never
 imports h2a. Measured on origin/main: no h2a dependency in `package.json`, no
 `import` from h2a in `src/`. This closure adds no h2a import. The executive role
-(§3.6) is h2a-side; graphify exposes only a hook, preserving the one-way edge.
+(§3.6) is h2a-side; Engram exposes only a hook, preserving the one-way edge.
 
 ## 9. What is NORMATIVE now vs. co-spec after ratification (D1)
 
@@ -342,13 +342,13 @@ mechanism (code), §3.4 reconciliation opt-out + cross-tier reject, §3.5 retent
 
 ### 9.4 Producer wire-shape — CO-SPEC CONVERGED with the memory peer
 
-graphify DEFINES three entry points; h2a imports ONLY the signature (types +
-method shapes) and never graphify internals; graphify never imports h2a
-(anti-cycle). h2a authors ALL content — graphify validates and admits, it
+Engram DEFINES three entry points; h2a imports ONLY the signature (types +
+method shapes) and never Engram internals; Engram never imports h2a
+(anti-cycle). h2a authors ALL content — Engram validates and admits, it
 authors no memory (hard gate).
 
 - **`admitMemoryNote(note, ctx) → {admitted:true, id} | {admitted:false,
-  reason}`.** h2a builds the COMPLETE note (§3.1 fields). graphify runs the
+  reason}`.** h2a builds the COMPLETE note (§3.1 fields). Engram runs the
   admission checks IN ORDER, all must pass: (1) `memory_kind` enum; (2)
   `subject` predicate (§3.3.1); (3) `event_shaped` STRUCTURAL predicate
   (§3.3.2, the anchor below); (4) `verifyVerbatim` citation (§4); (5) tenancy
@@ -360,13 +360,13 @@ authors no memory (hard gate).
   admission (separation of powers; the trigger is never the note's author). The
   double-consensus is scheduled by the conductor; two independent high-grade
   legs emit verdict ARTEFACTS; verdicts travel by REFERENCE (a locator to the
-  file), never a self-report; graphify appends the two refs + the independence
+  file), never a self-report; Engram appends the two refs + the independence
   attestation + provenance to the journal (D12).
-- **`requestTombstone(target, auth, ctx) → outcome`** — h2a REQUESTS, graphify
+- **`requestTombstone(target, auth, ctx) → outcome`** — h2a REQUESTS, Engram
   KEEPS the `principal_owner` authority check (§3.5). For a subject-human fact
   `auth` is a SIGNED authorization (Ed25519 of `principal_owner` or a signed
   mandate), NOT an asserted requester field — authority never rests on a
-  fabricable `by`. graphify checks, then `appendTombstone` (§5).
+  fabricable `by`. Engram checks, then `appendTombstone` (§5).
 
 **The event anchor (the crux — what makes `event_shaped` structural, not
 prose).** The note carries `event: { at: <typed REQUIRED instant>, kind:

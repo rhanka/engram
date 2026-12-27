@@ -27,7 +27,7 @@ no imports, re-exports, or dynamic imports. The normalized profile fingerprints
 the bytes of that one file; allowing local transitive imports would require
 fingerprinting their complete closure and is intentionally deferred.
 
-At registry load, before corpus scanning, Graphify evaluates every registry
+At registry load, before corpus scanning, Engram evaluates every registry
 label and alias to verify synchronous string results, determinism, idempotence,
 and no empty result for a non-empty key. It rejects a
 `normalizer_collision` only when two distinct record IDs produce the same key

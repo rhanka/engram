@@ -1,5 +1,5 @@
 /**
- * Shared enrichment-stage finalization (SPEC_GRAPHIFY § "Enrichment Stages").
+ * Shared enrichment-stage finalization (SPEC_ENGRAM § "Enrichment Stages").
  *
  * Steps 9–11 of the pipeline — community labels, node descriptions, citation
  * projection — are enrichment stages that MUST run in EVERY graph-finalization

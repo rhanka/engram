@@ -1,5 +1,5 @@
 /**
- * SPEC_GRAPHIFY § "Enrichment Stages" — PHASE 1.
+ * SPEC_ENGRAM § "Enrichment Stages" — PHASE 1.
  *
  * The shared `finalizeEnrichedGraphBuild(...)` is the single chokepoint every
  * graph-finalization path routes through. These tests pin its contract:

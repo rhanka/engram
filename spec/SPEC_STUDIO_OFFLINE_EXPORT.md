@@ -10,7 +10,7 @@ this time on the real DS-native ForceGraph studio.
 
 The architecture study (`.graphify/scratch/STUDY_offline_studio.md`) **already decided the approach**.
 This spec is the implementable contract derived from that decision and verified against the current
-code. It is framed current-vs-target the way `SPEC_GRAPHIFY.md`'s *Enrichment Stages* section is:
+code. It is framed current-vs-target the way `SPEC_ENGRAM.md`'s *Enrichment Stages* section is:
 every clause states what exists today (with `file:line` evidence) versus what must be built.
 
 This spec goes through a **double-consensus review before any implementation**.
@@ -19,9 +19,9 @@ This spec goes through a **double-consensus review before any implementation**.
 
 ## Product Identity
 
-`graphify studio export <out>` already produces a **multi-file static bundle** (`index.html` +
+`engram studio export <out>` already produces a **multi-file static bundle** (`index.html` +
 `assets/*.js,*.css` + `scene.json` + `graph.json` + `entities.json` + sidecars). That bundle works
-over **HTTP** (a static file server, GitHub Pages, the live `graphify studio` server). It **does not**
+over **HTTP** (a static file server, GitHub Pages, the live `engram studio` server). It **does not**
 work over `file://` — a user who double-clicks `index.html` gets a blank page.
 
 The target adds, **alongside** the unchanged multi-file bundle, **one extra artifact**: a fully
@@ -103,11 +103,11 @@ has nothing to return. **Both halves are mandatory.**
 
 ## The Contract
 
-### C1 — `graphify studio export <out>` and the default emit
+### C1 — `engram studio export <out>` and the default emit
 
 | Surface | Today | Target |
 | --- | --- | --- |
-| `graphify studio export <out>` | Emits the multi-file bundle (`src/cli.ts:4457-4486`, `src/studio-export.ts:159-330`). | **Also** emits `<out>/studio.html` (single-file, scene-inlined) by default. Multi-file bundle unchanged. |
+| `engram studio export <out>` | Emits the multi-file bundle (`src/cli.ts:4457-4486`, `src/studio-export.ts:159-330`). | **Also** emits `<out>/studio.html` (single-file, scene-inlined) by default. Multi-file bundle unchanged. |
 | Default emit (`emitDefaultStaticStudio`) | Writes `<stateDir>/studio/` multi-file (`src/cli.ts:257-288`). | **Also** writes `<stateDir>/studio/studio.html`. Restores the double-click affordance. |
 | `--full-offline` | n/a | Inline `graph.json` + `entities.json` into the bundle too (not just `scene.json`). |
 | `--no-single-file` | n/a | Skip `studio.html`; emit only the multi-file bundle (escape hatch / smaller output). |
@@ -238,7 +238,7 @@ Measured from real exports in this repo:
   scene-only mode must not emit a failed `file://` fetch — see C4.)
 - **INV-2 — Server/Pages mode byte-unchanged.** The multi-file bundle (`index.html` + `assets/` + the
   `GENERATED_DATA_FILES` of `src/studio-export.ts:89-102`) is **byte-identical** to today. The live
-  `graphify studio` server and the GitHub Pages flow consume the multi-file bundle and are untouched. The
+  `engram studio` server and the GitHub Pages flow consume the multi-file bundle and are untouched. The
   single-file output is purely additive.
 - **INV-3 — Default-on, best-effort.** The single-file emit runs by default and is **best-effort**: a
   missing single-file template (or any single-file-only failure) warns and is a no-op, exactly like the
@@ -257,7 +257,7 @@ Measured from real exports in this repo:
   multi-file `index.html`.
 - `buildStaticStudio` emit of `<out>/studio.html`: inline the position-bearing scene (and, with
   `--full-offline`, graph + entities) as an escaped `window.__GRAPHIFY_BUNDLE__`, default-on.
-- `--full-offline` and `--no-single-file` flags on `graphify studio export`; option plumbing through
+- `--full-offline` and `--no-single-file` flags on `engram studio export`; option plumbing through
   `BuildStaticStudioOptions` / `BuildStaticStudioResult` and the default emit path
   (`emitDefaultStaticStudio`).
 - The `api.js` bundle short-circuit seam (`bundleGet` + per-accessor pre-fetch check) and the scene-only

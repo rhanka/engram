@@ -65,13 +65,13 @@ These changes address oversized MCP responses and ambiguous evidence locations.
 The current boundary remains:
 
 ```text
-VectorStore -> Graphify EmbeddingProvider <- future MeshEmbeddingProvider
+VectorStore -> Engram EmbeddingProvider <- future MeshEmbeddingProvider
                                              <- @sentropic/llm-mesh.embed()
                                              <- optional gateway transport
 ```
 
-Graphify storage/vector code must not import Cohere, Ollama, OpenAI, or another
-provider SDK. Graphify must not import `@sentropic/llm-gateway` from storage.
+Engram storage/vector code must not import Cohere, Ollama, OpenAI, or another
+provider SDK. Engram must not import `@sentropic/llm-gateway` from storage.
 The existing injected `EmbeddingProvider` is the source-of-truth boundary until
 the mesh contract exists. The current `@sentropic/llm-mesh` dependency remains
 generation-only; bumping it solely to imply embedding support is rejected.
@@ -86,7 +86,7 @@ The external gate is a published mesh tarball that exports:
 - explicit usage and error semantics where available.
 
 If remote egress is required, gateway must publish a pooled/metered embedding
-route consumed by mesh. Graphify remains unaware of the gateway wire protocol.
+route consumed by mesh. Engram remains unaware of the gateway wire protocol.
 Source-branch promises do not close this gate; a published tarball integration
 test does.
 
@@ -127,7 +127,7 @@ excluded from commits.
 | --- | --- |
 | Adopt as design only | Refusal-over-fabrication and bounded agent-response principles; No Repowise code, templates, constants, or translated structures are used. |
 | Defer | SCC/import cycles, per-test test-to-code maps, curated responses, deterministic no-LLM wiki expansion, code health/dead code, git-risk/provenance, tours, savings, and generated context blocks to separate specs. |
-| Reject | Copying/translating AGPL implementation; resident server/database/provider-key architecture; in-product provider routing; uncalibrated health scores; a dollar/pricing ledger in Graphify core. |
+| Reject | Copying/translating AGPL implementation; resident server/database/provider-key architecture; in-product provider routing; uncalibrated health scores; a dollar/pricing ledger in Engram core. |
 
 ## 5. Acceptance
 
@@ -138,8 +138,8 @@ The coordinated slice is release-ready when:
 2. A guard test proves `src/storage/vector/**` has no direct provider SDK or
    gateway import.
 3. Unit/integration, lint, build, package/tarball, and relevant smoke gates pass.
-4. `graphify review-delta`, `graphify portable-check`, Track validation, and
-   `npx graphify hook-rebuild` complete against the intended changes.
+4. `engram review-delta`, `engram portable-check`, Track validation, and
+   `npx engram hook-rebuild` complete against the intended changes.
 5. Two independent completion reviewers reconcile blocking findings.
 6. Track records the intake specification, h2a evidence, completed acceptance,
    and the external embedding dependency without marking blocked work done.

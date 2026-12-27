@@ -3969,7 +3969,7 @@ export async function main(): Promise<void> {
         const extractCitationPolicy = resolveCitationPolicyForRoot(outputRoot, {
           topKFlag: parseTopKFlag(opts.citationsTopK),
         });
-        // SPEC_GRAPHIFY § Enrichment Stages: the corpus first-run path now routes
+        // SPEC_ENGRAM § Enrichment Stages: the corpus first-run path now routes
         // through the SHARED finalization step. Previously it clustered, resolved
         // existing labels and projected citations but NEVER described or generated
         // salient labels — so a no-key corpus build emitted `label-instructions/`

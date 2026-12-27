@@ -238,7 +238,7 @@ export async function buildProject(
   // the previous graph cost real LLM tokens or has been human-curated.
   backupIfProtected(paths.stateDir);
 
-  // SPEC_GRAPHIFY § Enrichment Stages: run the shared finalization step
+  // SPEC_ENGRAM § Enrichment Stages: run the shared finalization step
   // (salient labels → node descriptions → citation projection writer) so this
   // path converges with `graphify update` / `extract`. Previously buildProject
   // described but only resolved existing labels and never applied salient names.
