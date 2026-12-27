@@ -1,14 +1,9 @@
-import { readFileSync } from "node:fs";
 import { canonicalBytes } from "../ontology-guardian/canonical-core.js";
 import { digestFor } from "./identity.js";
 import { learningReceipt, type LearningBinding } from "./learning.js";
 import { learningReceiptWithLineage, type LearningLineage } from "./learning-lineage.js";
 import { isDigest, same } from "./session-handoff-wire.js";
-import { createWireValidator, type CheckedWire, type WireEnvelope } from "./wire.js";
-
-const schemaRoot = new URL(import.meta.url.endsWith("/dream-handoff-learning.ts")
-  ? "../../tests/fixtures/corpus/l04/" : "./corpus-wire/", import.meta.url);
-let validate: ReturnType<typeof createWireValidator>;
+import type { CheckedWire, WireEnvelope, createWireValidator } from "./wire.js";
 
 const scenarios = [
   ["observed", "observedReply", "eligible"], ["changedOutcome", "changedOutcomeReply", "eligible"],
@@ -38,7 +33,10 @@ export function requireDream(condition: unknown, message: string): asserts condi
   if (!condition) throw new Error(`Dream handoff: ${message}`);
 }
 
-export function checkDreamLearning({ messages: supplied, binding, nowMs, lineage }: DreamLearningCapture) {
+export function checkDreamLearning(
+  { messages: supplied, binding, nowMs, lineage }: DreamLearningCapture,
+  validate: ReturnType<typeof createWireValidator>,
+) {
   requireDream(supplied && binding && lineage, "missing learning capture data");
   requireDream(typeof nowMs === "string" && /^[0-9]{1,20}$/.test(nowMs) &&
     BigInt(nowMs).toString() === nowMs && BigInt(nowMs) < 2n ** 64n, "invalid nowMs");
@@ -49,7 +47,6 @@ export function checkDreamLearning({ messages: supplied, binding, nowMs, lineage
   const { cutoff, tokens, selected } = binding.features;
   requireDream(Array.isArray(tokens) && tokens.every((t) => Number.isInteger(t) && t >= 0 && t <= 0xFFFFFFFF) &&
     Array.isArray(selected) && selected.every(isDigest), "invalid pre-cutoff features");
-  validate ??= createWireValidator((path) => readFileSync(new URL(path, schemaRoot)));
   const observed = validate("learning", "request", supplied.observed);
   const { envelope: { body: base, domain, bodyDigest } } = observed;
   requireDream(bodyDigest !== "sha256:25032cc1167932049ab71f88c087f7575c585c41b6875b983493adb1dc5f7c5c",

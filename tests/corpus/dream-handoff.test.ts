@@ -5,16 +5,20 @@ import { sha256 } from "../../src/corpus/session-handoff-wire.js";
 import type { WireEnvelope } from "../../src/corpus/wire.js";
 import { fixture, l04, seal, sealAdmission, validate } from "./dream-handoff-fixture.js";
 
+import { expectSchemaRefusals, fixtureDigests, schemas } from "./handoff-schemas.js";
+
+const encode = (capture: DreamHandoffCapture) => encodeDreamHandoff(capture, schemas);
+
 type Cycle = DreamHandoffCapture["cycles"][number];
 type Receipt = Cycle["receipt"];
 
 test("refuses a dream handoff without capture data", () => {
-  expect(() => encodeDreamHandoff(undefined!)).toThrow(/capture/i);
+  expect(() => encode(undefined!)).toThrow(/capture/i);
 });
 
 test("encodes canonical fixture bytes and preserves applied, rejected and empty dispositions", () => {
   const capture = fixture();
-  const { bytes, digest } = encodeDreamHandoff(capture);
+  const { bytes, digest } = encode(capture);
   const wire = JSON.parse(bytes.toString());
   expect(wire).toMatchObject({
     schema: "graphlm_dream_learning_handoff_v1", producer: capture.binding.producer, provenance: "fixture",
@@ -25,6 +29,7 @@ test("encodes canonical fixture bytes and preserves applied, rejected and empty 
   });
   expect(bytes.toString()).toBe(canonicalBytes(wire));
   expect(digest).toBe(sha256(bytes));
+  expect(sha256(bytes)).toBe(`sha256:${fixtureDigests.dream}`);
   expect(wire.cycles).toEqual(capture.cycles.map((c) => c.input));
   expect(wire.admissionReceiptDigests).toEqual(capture.cycles.map((c) => c.receipt.receiptDigest));
   expect(wire.admissionReceipts).toEqual(capture.cycles.map((c) => ({
@@ -40,13 +45,18 @@ test("encodes canonical fixture bytes and preserves applied, rejected and empty 
 
 });
 
+test("checks every caller-supplied schema pin on each dream handoff", () => {
+  const capture = fixture();
+  expectSchemaRefusals((provided) => encodeDreamHandoff(capture, provided));
+});
+
 test.each([
   ["producer", l04.learning.messages.observed.envelope.body.producer],
   ["scope", l04.learning.messages.observed.envelope.body.scope],
   ["policyDigest", l04.learning.messages.observed.envelope.body.policyDigest],
 ] as const)("refuses the published L04 %s on its own", (field, value) => {
   const capture = fixture();
-  expect(() => encodeDreamHandoff({ ...capture, binding: { ...capture.binding, [field]: value } })).toThrow(/L04/);
+  expect(() => encode({ ...capture, binding: { ...capture.binding, [field]: value } })).toThrow(/L04/);
 });
 
 const badRequest = [
@@ -56,7 +66,7 @@ const badRequest = [
 test.each(badRequest)("refuses a wrong learning %s", (_name, change, error) => {
   const capture = fixture();
   Object.assign(capture.messages.observed, change);
-  expect(() => encodeDreamHandoff(capture)).toThrow(error);
+  expect(() => encode(capture)).toThrow(error);
 });
 
 test.each([
@@ -69,7 +79,7 @@ test.each([
 ] as const)("refuses validly hashed learning input with %s", (_name, change) => {
   const capture = fixture();
   capture.messages.observed = seal({ ...capture.messages.observed.body, ...change });
-  expect(() => encodeDreamHandoff(capture)).toThrow();
+  expect(() => encode(capture)).toThrow();
 });
 
 test("refuses a schema-valid receipt with a substituted outcome", () => {
@@ -77,7 +87,7 @@ test("refuses a schema-valid receipt with a substituted outcome", () => {
   capture.messages.observedReply = seal({
     ...capture.messages.observedReply.body, outcome: capture.messages.changedOutcome.body.outcome,
   });
-  expect(() => encodeDreamHandoff(capture)).toThrow(/observedReply/);
+  expect(() => encode(capture)).toThrow(/observedReply/);
 });
 
 test.each([
@@ -97,7 +107,7 @@ test.each([
 ] as const)("refuses %s", (_name, mutate, error) => {
   const capture = fixture();
   mutate(capture);
-  expect(() => encodeDreamHandoff(capture)).toThrow(error);
+  expect(() => encode(capture)).toThrow(error);
 });
 
 test.each([
@@ -114,16 +124,16 @@ test.each([
   const capture = fixture();
   const original = capture.cycles[index]!;
   capture.cycles[index] = { ...original, receipt: sealAdmission({ ...original.receipt, ...change }) };
-  expect(() => encodeDreamHandoff(capture)).toThrow(error);
+  expect(() => encode(capture)).toThrow(error);
 });
 
 test("refuses a missing or copied zero-change receipt", () => {
   const capture = fixture();
   const original = capture.cycles[2]!;
   capture.cycles[2] = { ...original, receipt: undefined! };
-  expect(() => encodeDreamHandoff(capture)).toThrow(/missing admission receipt/);
+  expect(() => encode(capture)).toThrow(/missing admission receipt/);
   capture.cycles[2] = { ...original, receipt: capture.cycles[3]!.receipt };
-  expect(() => encodeDreamHandoff(capture)).toThrow(/operation mismatch/);
+  expect(() => encode(capture)).toThrow(/operation mismatch/);
 });
 
 test("refuses changes to cycle inputs that break the learning binding", () => {
@@ -131,16 +141,16 @@ test("refuses changes to cycle inputs that break the learning binding", () => {
   const original = capture.cycles[0]!;
   const [group] = original.input.candidateGroups;
   capture.cycles[0] = { ...original, input: { ...original.input, candidateGroups: [{ ...group!, prefixTokens: [77] }] } };
-  expect(() => encodeDreamHandoff(capture)).toThrow(/candidate/);
+  expect(() => encode(capture)).toThrow(/candidate/);
   capture.cycles[0] = { ...original, input: { ...original.input, nowMs: 1001 } };
-  expect(() => encodeDreamHandoff(capture)).toThrow(/time or revocation/);
+  expect(() => encode(capture)).toThrow(/time or revocation/);
 });
 
 test("refuses a mismatched admission digest", () => {
   const capture = fixture();
   const original = capture.cycles[0]!;
   capture.cycles[0] = { ...original, receipt: { ...original.receipt, receiptDigest: sha256("wrong receipt") } };
-  expect(() => encodeDreamHandoff(capture)).toThrow(/admission receipt digest/);
+  expect(() => encode(capture)).toThrow(/admission receipt digest/);
 });
 
 test.each(["unsupportedAdmissions", "privateInputsInTraining", "futureLabelExposures"] as const)(
@@ -150,14 +160,14 @@ test.each(["unsupportedAdmissions", "privateInputsInTraining", "futureLabelExpos
     const original = capture.cycles[0]!;
     Object.assign(original.receipt, { [field]: 1 });
     capture.cycles[0] = { ...original, receipt: sealAdmission(original.receipt) };
-    expect(() => encodeDreamHandoff(capture)).toThrow(field);
+    expect(() => encode(capture)).toThrow(field);
   },
 );
 
 test.each<string>(l04.learning.messages.observed.envelope.body.roots)("refuses L04 learning root %s under a fresh header", (root) => {
   const capture = fixture();
   capture.messages.observed = seal({ ...capture.messages.observed.body, roots: [root, capture.rawGraph[1]!.rootDigest] });
-  expect(() => encodeDreamHandoff(capture)).toThrow(/L04 learning root/);
+  expect(() => encode(capture)).toThrow(/L04 learning root/);
 });
 
 test("refuses a resealed receipt that repeats a group under a different proposal ID", () => {
@@ -169,20 +179,20 @@ test("refuses a resealed receipt that repeats a group under a different proposal
     decisions: [decision!, { ...decision!, proposalId: "another-proposal" }],
   });
   capture.cycles[0] = { ...original, receipt };
-  expect(() => encodeDreamHandoff(capture)).toThrow(/duplicate/);
+  expect(() => encode(capture)).toThrow(/duplicate/);
 });
 
 test("requires the changed-outcome scenario to change the outcome", () => {
   const capture = fixture();
   capture.messages.changedOutcome = capture.messages.observed;
   capture.messages.changedOutcomeReply = capture.messages.observedReply;
-  expect(() => encodeDreamHandoff(capture)).toThrow(/outcome did not change/);
+  expect(() => encode(capture)).toThrow(/outcome did not change/);
 });
 
 test.each(["derivedFromRoots", "openObligation"] as const)("requires raw graph %s", (field) => {
   const capture = fixture();
   Reflect.deleteProperty(capture.rawGraph[0]!, field);
-  expect(() => encodeDreamHandoff(capture)).toThrow(field);
+  expect(() => encode(capture)).toThrow(field);
 });
 
 test.each([0, 5])("an unapplied accept cannot use the patch stage or add %i roots", (independentRootsAdded) => {
@@ -197,7 +207,7 @@ test.each([0, 5])("an unapplied accept cannot use the patch stage or add %i root
       ontologyPatchStage: "propose->validate->dry-run->authorized-apply",
     }),
   };
-  expect(() => encodeDreamHandoff(capture)).toThrow(independentRootsAdded === 0 ? /disposition/ : /ineligible/);
+  expect(() => encode(capture)).toThrow(independentRootsAdded === 0 ? /disposition/ : /ineligible/);
 });
 
 test("refuses a resealed withdrawal receipt and suffix anchored to a foreign graph", () => {
@@ -206,7 +216,7 @@ test("refuses a resealed withdrawal receipt and suffix anchored to a foreign gra
   for (const entry of capture.cycles.slice(4)) {
     entry.receipt = sealAdmission({ ...entry.receipt, rawGraphDigest: foreign, consolidatedGraphDigest: foreign });
   }
-  expect(() => encodeDreamHandoff(capture)).toThrow(/continue the graph/);
+  expect(() => encode(capture)).toThrow(/continue the graph/);
 });
 
 test("refuses a resealed applied graph digest and matching zero-change suffix", () => {
@@ -217,12 +227,12 @@ test("refuses a resealed applied graph digest and matching zero-change suffix", 
   for (const entry of capture.cycles.slice(1, 4)) {
     entry.receipt = sealAdmission({ ...entry.receipt, rawGraphDigest: foreign, consolidatedGraphDigest: foreign });
   }
-  expect(() => encodeDreamHandoff(capture)).toThrow(/consolidated graph/);
+  expect(() => encode(capture)).toThrow(/consolidated graph/);
 });
 
 test.each(["merge", "abstract", "supersede", "forget"] as const)("replays an applied %s across withdrawal", (operator) => {
   const capture = fixture(operator);
-  const { bytes } = encodeDreamHandoff(capture);
+  const { bytes } = encode(capture);
   const wire = JSON.parse(bytes.toString());
   expect(wire.admissionReceipts[0].receipt).toEqual(capture.cycles[0]!.receipt);
   expect(wire.admissionReceipts[4].receipt).toEqual(capture.cycles[4]!.receipt);
@@ -236,9 +246,9 @@ test.each(["merge", "abstract"] as const)("refuses the capture stage on unapplie
     canonicalCaptureStage: "validate->capture-encrypted-pending->request-admission",
     decisions: [{ ...receipt.decisions[0]!, decision: { verdict: "accept" } }],
   });
-  expect(() => encodeDreamHandoff(capture)).toThrow(/disposition/);
+  expect(() => encode(capture)).toThrow(/disposition/);
   entry.receipt = sealAdmission({ ...entry.receipt, canonicalCaptureStage: "none" });
-  expect(() => encodeDreamHandoff(capture)).not.toThrow();
+  expect(() => encode(capture)).not.toThrow();
 });
 
 test("preserves an adjudication without graph changes and checks its count", () => {
@@ -248,10 +258,10 @@ test("preserves an adjudication without graph changes and checks its count", () 
   entry.receipt = sealAdmission({ ...receipt, rejectedCount: 0, adjudicationCount: 1,
     decisions: [{ ...receipt.decisions[0]!, decision: { verdict: "adjudication_required", reason: "conflict" } }],
   });
-  const { bytes } = encodeDreamHandoff(capture);
+  const { bytes } = encode(capture);
   expect(JSON.parse(bytes.toString()).admissionReceipts[1].receipt).toEqual(entry.receipt);
   entry.receipt = sealAdmission({ ...entry.receipt, adjudicationCount: 0 });
-  expect(() => encodeDreamHandoff(capture)).toThrow(/disposition/);
+  expect(() => encode(capture)).toThrow(/disposition/);
 });
 
 test.each([
@@ -266,13 +276,13 @@ test.each([
     groupId: group.groupId, proposalId: "ineligible-proposal", operator, appliedToGraph: false,
     independentRootsAdded: 0, decision: { verdict: "accept" },
   }] });
-  expect(() => encodeDreamHandoff(capture)).toThrow(/ineligible admission decision/);
+  expect(() => encode(capture)).toThrow(/ineligible admission decision/);
 });
 
 test.each(["revokedManifests", "withdrawnRoots"] as const)("checks %s against the revoked reply", (field) => {
   const capture = fixture();
   capture.cycles[4]!.input[field] = [];
-  expect(() => encodeDreamHandoff(capture)).toThrow(/time or revocation/);
+  expect(() => encode(capture)).toThrow(/time or revocation/);
 });
 
 test.each(["cycleId", "operationId"] as const)("refuses a duplicate %s", (field) => {
@@ -280,52 +290,52 @@ test.each(["cycleId", "operationId"] as const)("refuses a duplicate %s", (field)
   const entry = capture.cycles[1]!;
   entry.input[field] = capture.cycles[0]!.input[field];
   entry.receipt = sealAdmission({ ...entry.receipt, [field]: entry.input[field] });
-  expect(() => encodeDreamHandoff(capture)).toThrow(/operation mismatch/);
+  expect(() => encode(capture)).toThrow(/operation mismatch/);
 });
 
 test("refuses absent cycle replies and decreasing cycle times", () => {
   const capture = fixture();
   const entry = capture.cycles[1]!;
   capture.cycles[1] = { ...entry, learningReplies: undefined! };
-  expect(() => encodeDreamHandoff(capture)).toThrow(/missing cycle learning replies/);
+  expect(() => encode(capture)).toThrow(/missing cycle learning replies/);
   capture.cycles[1] = { ...entry, input: { ...entry.input, nowMs: entry.input.nowMs - 1 } };
-  expect(() => encodeDreamHandoff(capture)).toThrow(/operation mismatch/);
+  expect(() => encode(capture)).toThrow(/operation mismatch/);
 });
 
 test("refuses duplicate graph assertions", () => {
   const capture = fixture();
   capture.rawGraph.push({ ...capture.rawGraph[0]! });
-  expect(() => encodeDreamHandoff(capture)).toThrow(/scope and roots/);
+  expect(() => encode(capture)).toThrow(/scope and roots/);
 });
 
 test("refuses a published L04 root in a non-candidate graph record", () => {
   const capture = fixture();
   capture.rawGraph[2]!.rootDigest = l04.learning.messages.observed.envelope.body.roots[1];
-  expect(() => encodeDreamHandoff(capture)).toThrow(/L04 learning root in raw graph/);
+  expect(() => encode(capture)).toThrow(/L04 learning root in raw graph/);
 });
 
 test("refuses a GraphLM producer with leading whitespace", () => {
   const capture = fixture();
   capture.binding.producer = "  graphlm-local-fixture";
-  expect(() => encodeDreamHandoff(capture)).toThrow(/L04 identity/);
+  expect(() => encode(capture)).toThrow(/L04 identity/);
 });
 
 test("refuses omitted learning features and withdrawal roots", () => {
   const capture = fixture();
-  expect(() => encodeDreamHandoff({ ...capture, binding: { ...capture.binding, features: undefined! } }))
+  expect(() => encode({ ...capture, binding: { ...capture.binding, features: undefined! } }))
     .toThrow(/missing learning features/);
-  expect(() => encodeDreamHandoff({ ...capture, lineage: { ...capture.lineage, withdrawnRoots: undefined! } }))
+  expect(() => encode({ ...capture, lineage: { ...capture.lineage, withdrawnRoots: undefined! } }))
     .toThrow(/missing learning lineage roots/);
 });
 
 test("refuses a non-finite candidate score during validation", () => {
   const capture = fixture();
   capture.cycles[0]!.input.candidateGroups[0]!.operatorActionScore = Infinity;
-  expect(() => encodeDreamHandoff(capture)).toThrow(/operatorActionScore/);
+  expect(() => encode(capture)).toThrow(/operatorActionScore/);
 });
 
 test("refuses an applied decision without graph target IDs", () => {
   const capture = fixture();
   delete capture.cycles[0]!.input.candidateGroups[0]!.targetAssertionIds;
-  expect(() => encodeDreamHandoff(capture)).toThrow(/lacks graph target IDs/);
+  expect(() => encode(capture)).toThrow(/lacks graph target IDs/);
 });

@@ -5,6 +5,7 @@ import { checkDreamLearning, isPublishedLearningRoot, requireDream, type DreamLe
 import { admission, cycle, evidence } from "./dream-handoff-shapes.js";
 import { digestFor } from "./identity.js";
 import { same, sha256 } from "./session-handoff-wire.js";
+import { createHandoffValidator, type HandoffSchemas } from "./wire.js";
 
 export interface DreamHandoffCapture extends DreamLearningCapture {
   readonly rawGraph: readonly z.input<typeof evidence>[];
@@ -16,9 +17,9 @@ export interface DreamHandoffCapture extends DreamLearningCapture {
 }
 
 /** Encode an injected EVOL-15 capture for conformance. Its digest identifies fixture bytes. */
-export function encodeDreamHandoff(capture: DreamHandoffCapture) {
+export function encodeDreamHandoff(capture: DreamHandoffCapture, schemas: HandoffSchemas) {
   requireDream(capture && Array.isArray(capture.cycles), "missing capture cycles");
-  const { learning, negatives, ...header } = checkDreamLearning(capture);
+  const { learning, negatives, ...header } = checkDreamLearning(capture, createHandoffValidator(schemas));
   const rawGraph = z.array(evidence).min(1).parse(capture.rawGraph);
   requireDream(rawGraph.every((r) => r.scope === header.scope && r.purpose === header.purpose) &&
     new Set(rawGraph.map((r) => r.assertionId)).size === rawGraph.length &&

@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
 import { canonicalBytes } from "../ontology-guardian/canonical-core.js";
 import { digestFor } from "./identity.js";
 import { checkSessionFrame, framePairs } from "./session-handoff-frame.js";
 import { checkSessionQuery, queryPairs } from "./session-handoff-query.js";
 import { isDigest, requireMatch, sha256 } from "./session-handoff-wire.js";
-import { createWireValidator, type WireEnvelope } from "./wire.js";
+import { createHandoffValidator, type HandoffSchemas, type WireEnvelope } from "./wire.js";
 
 /** A producer's claim. The receiver verifies the capture and pin independently. */
 export interface SessionHandoffCapture {
@@ -29,15 +28,11 @@ export interface SessionHandoffCapture {
   readonly attestation: { readonly engramCommit: string; readonly releaseManifestDigest: string; readonly transportDigest: string };
 }
 
-const schemaRoot = new URL(import.meta.url.endsWith("/session-handoff.ts")
-  ? "../../tests/fixtures/corpus/l04/" : "./corpus-wire/", import.meta.url);
-let validate: ReturnType<typeof createWireValidator>;
-
 /** Encode a capture claim and return canonical bytes and their raw SHA-256 to send separately to the receiver. */
-export function encodeSessionHandoff(capture: SessionHandoffCapture) {
+export function encodeSessionHandoff(capture: SessionHandoffCapture, schemas: HandoffSchemas) {
   requireMatch(capture?.frame?.messages && capture?.query?.messages && capture?.attestation, "missing capture fields");
   const { frame, query, provenance, excludedFrameRoots, attestation } = capture;
-  validate ??= createWireValidator((path) => readFileSync(new URL(path, schemaRoot)));
+  const validate = createHandoffValidator(schemas);
   const { messages, artifact, roots } = checkSessionFrame(validate, frame, excludedFrameRoots);
   const { body: header } = messages.genesis.envelope;
   const producer = header.producer as string;
