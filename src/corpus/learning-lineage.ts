@@ -11,7 +11,8 @@ interface RootEdges {
 }
 
 // The authenticated host attests a current and complete snapshot for this context.
-// An absent adjacency or an empty list attests zero direct dependants of that kind.
+// Every withdrawn or reachable root and every reachable manifest needs an explicit entry.
+// Empty lists attest zero direct dependants of that kind.
 export interface LearningLineage {
   readonly context: Pick<LearningBinding, (typeof contextFields)[number]>;
   readonly withdrawnRoots: ReadonlySet<string>;
@@ -19,6 +20,15 @@ export interface LearningLineage {
   readonly rootEdges: ReadonlyMap<string, RootEdges>;
   // Each edge points from a base manifest to a manifest that depends on it.
   readonly manifestEdges: ReadonlyMap<string, readonly string[]>;
+}
+
+export class LearningLineageRefusal extends Error {
+  readonly code = "missing-adjacency";
+
+  constructor(readonly kind: "root" | "manifest", readonly digest: string) {
+    super(`Missing learning lineage ${kind} adjacency for ${digest}`);
+    this.name = "LearningLineageRefusal";
+  }
 }
 
 function addDigests(target: Set<string>, values: unknown, kind: "root" | "manifest"): void {
@@ -37,13 +47,13 @@ function dependants(withdrawnRoot: string, lineage: LearningLineage) {
   addDigests(roots, [withdrawnRoot], "root");
   // Set iteration visits newly added digests once, even when edges form a cycle.
   for (const root of roots) {
-    if (!lineage.rootEdges.has(root)) continue;
+    if (!lineage.rootEdges.has(root)) throw new LearningLineageRefusal("root", root);
     const edges = lineage.rootEdges.get(root);
     addDigests(roots, edges?.derivedRoots, "root");
     addDigests(manifests, edges?.manifests, "manifest");
   }
   for (const manifest of manifests) {
-    if (!lineage.manifestEdges.has(manifest)) continue;
+    if (!lineage.manifestEdges.has(manifest)) throw new LearningLineageRefusal("manifest", manifest);
     addDigests(manifests, lineage.manifestEdges.get(manifest), "manifest");
   }
   return { roots, manifests };
@@ -69,6 +79,7 @@ export function learningReceiptWithLineage(
     const affected = dependants(withdrawnRoot, lineage);
     if (!affected.manifests.has(body.baseDigest as string) && !roots.some((root) => affected.roots.has(root))) continue;
     revoked = true;
+    // A match reports the full set of manifests affected by this withdrawal.
     for (const manifest of affected.manifests) affectedManifests.add(manifest);
   }
   if (!revoked) return receipt;
