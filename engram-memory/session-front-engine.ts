@@ -130,9 +130,51 @@ type ExtractionCommit = CommitIdentity & {
 export type SessionFrontCommitV1 = EventCommit | ExtractionCommit;
 type Replay = Pick<EventCommit, "kind" | "inputDigest" | "receipt"> | Pick<ExtractionCommit, "kind" | "inputDigest" | "receipt">;
 
+export interface SessionFrontFrameScopeV1 extends SessionFrontScopeV1 {
+  readonly worktreeId: string;
+  readonly sessionRef: string;
+  readonly mandateDigest: Digest | null;
+  readonly taskId: string;
+  readonly branchId: string;
+}
+
+export interface SessionFrontFrameOperationV1 {
+  readonly operationId: string;
+  readonly inputDigest: Digest;
+  readonly expectedParent: Digest | null;
+}
+
+export interface SessionFrontFrameCommitV1 extends SessionFrontFrameOperationV1 {
+  readonly kind: "frame";
+  readonly scope: SessionFrontFrameScopeV1;
+  readonly root: Digest;
+  readonly cursor: Cursor;
+  /** Original wire bytes as a JSON-compatible array of octets. */
+  readonly receiptBytes: readonly number[];
+}
+
+export type SessionFrontFrameCommitResultV1 =
+  | { readonly status: "committed"; readonly receiptBytes: Uint8Array }
+  | { readonly status: "conflict" };
+
+export interface SessionFrontFrameTransactionV1 {
+  readReplay(
+    scope: SessionFrontFrameScopeV1,
+    operationId: string,
+  ): Promise<Pick<SessionFrontFrameCommitV1, "inputDigest" | "receiptBytes"> | undefined>;
+  readHead(scope: SessionFrontFrameScopeV1): Promise<Digest | null>;
+  /**
+   * Stage one record in the enclosing journal transaction. The frame head and replay
+   * lookup must reflect the same committed records and be rebuildable from them.
+   */
+  write(commit: SessionFrontFrameCommitV1): Promise<void>;
+}
+
 export interface SessionFrontTransactionV1 {
   /** Next write cursor in this transaction. Read-only transactions do not advance it. */
   readonly cursor: Cursor;
+  /** Optional frame capability at the same durable serialization point as ordinary writes. */
+  readonly frames?: SessionFrontFrameTransactionV1;
   readReplay(kind: Replay["kind"], idempotencyKey: string): Promise<Replay | undefined>;
   /** Return only the scope and disposition of an already-committed event, including other scopes. */
   readEvent(eventRecordId: string): Promise<{
@@ -221,6 +263,49 @@ function checkCursor(tx: SessionFrontTransactionV1): Result<never> | undefined {
     return refuse("STORE_UNAVAILABLE", "Session storage returned a non-canonical cursor.");
   }
   return undefined;
+}
+
+/**
+ * Commit a pre-authorized operation. The caller supplies the verified request digest
+ * and a pure builder that derives a fresh root and the wire receipt at the write cursor.
+ */
+export function commitSessionFrontFrameV1(
+  store: SessionFrontStoreV1,
+  scope: SessionFrontFrameScopeV1,
+  operation: SessionFrontFrameOperationV1,
+  prepare: (cursor: Cursor) => { readonly root: Digest; readonly receiptBytes: Uint8Array },
+): Promise<Result<SessionFrontFrameCommitResultV1>> {
+  const frame = { ...scope };
+  const { tenantId, workspaceId } = frame;
+  const { operationId, inputDigest, expectedParent } = operation;
+  const conflict = { ok: true, value: { status: "conflict" } } as const;
+  return transact<SessionFrontFrameCommitResultV1>(store, { tenantId, workspaceId }, async (tx) => {
+    const frames = tx.frames;
+    if (frames === undefined) {
+      return refuse("CAPABILITY_UNAVAILABLE", "Session storage does not support atomic frame commits.");
+    }
+
+    const replay = await frames.readReplay(frame, operationId);
+    if (replay !== undefined) {
+      if (replay.inputDigest !== inputDigest) return conflict;
+      const receiptBytes = Uint8Array.from(replay.receiptBytes);
+      return { ok: true, value: { status: "committed", receiptBytes } };
+    }
+    if (await frames.readHead(frame) !== expectedParent) return conflict;
+
+    const invalidCursor = checkCursor(tx);
+    if (invalidCursor !== undefined) return invalidCursor;
+    const { root, receiptBytes } = prepare(tx.cursor);
+    if (root === expectedParent) {
+      return refuse("INVALID_DIGEST", "A committed frame must advance its root.");
+    }
+    const bytes = Array.from(receiptBytes);
+    await frames.write({
+      kind: "frame", scope: frame, operationId, inputDigest, expectedParent,
+      root, cursor: tx.cursor, receiptBytes: bytes,
+    });
+    return { ok: true, value: { status: "committed", receiptBytes: Uint8Array.from(bytes) } };
+  });
 }
 
 function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>> {
