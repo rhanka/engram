@@ -1,7 +1,7 @@
 /**
  * Track G Lot 1 / G4 — focus subgraph selection.
  *
- * Pure-data slicing of a Graphify graph.json payload driven by the
+ * Pure-data slicing of a Engram graph.json payload driven by the
  * workspace viewer state. No rendering library, no DOM; this module is
  * the server-side bridge that decides what the graph panel renders.
  *
@@ -41,7 +41,7 @@ export interface GraphLike {
   directed?: boolean;
   multigraph?: boolean;
   nodes: GraphNodeLike[];
-  /** Graphify's persisted graph.json uses `links`; tests/adapters may pass `edges`. */
+  /** Engram's persisted graph.json uses `links`; tests/adapters may pass `edges`. */
   links?: GraphEdgeLike[];
   edges?: GraphEdgeLike[];
 }

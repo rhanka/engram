@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 function tempProfileProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-cli-profile-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-cli-profile-"));
   tempDirs.push(dir);
   cpSync(resolve(process.cwd(), "tests", "fixtures", "profile-demo"), dir, { recursive: true });
   return dir;
@@ -121,7 +121,7 @@ describe("CLI platform-scoped version checks", () => {
   });
 
   it("warns and repairs when a version marker exists but SKILL.md is missing", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cli-missing-skill-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cli-missing-skill-"));
     tempDirs.push(dir);
     const previousHome = process.env.HOME;
     process.env.HOME = dir;
@@ -144,7 +144,7 @@ describe("CLI platform-scoped version checks", () => {
   });
 
   it("supports positional install platform syntax", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cli-install-positional-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cli-install-positional-"));
     tempDirs.push(dir);
     const previousHome = process.env.HOME;
     process.env.HOME = dir;
@@ -164,7 +164,7 @@ describe("CLI platform-scoped version checks", () => {
   });
 
   it("rejects conflicting install platform selectors", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cli-install-conflict-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cli-install-conflict-"));
     tempDirs.push(dir);
     const previousHome = process.env.HOME;
     process.env.HOME = dir;
@@ -187,7 +187,7 @@ describe("CLI platform-scoped version checks", () => {
   });
 
   it("supports Kimi Code as an install platform", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cli-install-kimi-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cli-install-kimi-"));
     tempDirs.push(dir);
     const previousHome = process.env.HOME;
     process.env.HOME = dir;
@@ -206,7 +206,7 @@ describe("CLI platform-scoped version checks", () => {
   });
 
   it("removes project integrations and graph state with top-level uninstall --purge", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cli-uninstall-all-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cli-uninstall-all-"));
     tempDirs.push(dir);
     const previousHome = process.env.HOME;
     const previousClaudeConfigDir = process.env.CLAUDE_CONFIG_DIR;
@@ -423,7 +423,7 @@ describe("profile CLI commands", () => {
 
 describe("check-update CLI", () => {
   it("reports pending semantic updates from .engram/needs_update", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cli-check-update-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cli-check-update-"));
     tempDirs.push(dir);
     mkdirSync(join(dir, ".engram"), { recursive: true });
     writeFileSync(join(dir, ".engram", "needs_update"), "1\n", "utf-8");
@@ -436,7 +436,7 @@ describe("check-update CLI", () => {
   });
 
   it("reports when graph state is current", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cli-check-update-clean-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cli-check-update-clean-"));
     tempDirs.push(dir);
     mkdirSync(join(dir, ".graphify"), { recursive: true });
 
@@ -449,7 +449,7 @@ describe("check-update CLI", () => {
 
 describe("query CLI", () => {
   it("prefers exact node label matches over longer substring matches", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cli-query-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cli-query-"));
     tempDirs.push(dir);
     const graphDir = join(dir, ".graphify");
     mkdirSync(graphDir, { recursive: true });

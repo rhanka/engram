@@ -1,5 +1,5 @@
 /**
- * WP4 — the LIVE `sources/` route (`graphify ontology studio`).
+ * WP4 — the LIVE `sources/` route (`engram ontology studio`).
  *
  * The static export bundles cited documents at `sources/<rel>` next to a
  * `sources/provenance.json` chain, and the SPA's cited-source adapter fetches
@@ -37,7 +37,7 @@ import {
  * exact shape of the PROCESS_STD corpus (which has no `.prep.json`).
  */
 function makeProject(): { root: string; stateDir: string } {
-  const root = mkdtempSync(join(tmpdir(), "graphify-live-sources-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-live-sources-"));
   const stateDir = join(root, ".graphify");
   const convertedDir = join(stateDir, "converted", "pdf");
   mkdirSync(convertedDir, { recursive: true });
@@ -181,7 +181,7 @@ describe("buildLiveProvenance", () => {
   });
 
   it("never claims `bundled` for an original this route cannot serve", () => {
-    const root = mkdtempSync(join(tmpdir(), "graphify-live-sources-outside-"));
+    const root = mkdtempSync(join(tmpdir(), "engram-live-sources-outside-"));
     const stateDir = join(root, ".graphify");
     const convertedDir = join(stateDir, "converted", "pdf");
     mkdirSync(convertedDir, { recursive: true });
@@ -238,7 +238,7 @@ describe("serveStudioSource", () => {
   it("honours an explicit sourcesRoot", () => {
     const { root, stateDir } = makeProject();
     // A root that does not contain the corpus cannot serve it.
-    const elsewhere = mkdtempSync(join(tmpdir(), "graphify-live-sources-alt-"));
+    const elsewhere = mkdtempSync(join(tmpdir(), "engram-live-sources-alt-"));
     expect(serveStudioSource("corpus/report one.pdf", stateDir, elsewhere).status).toBe(404);
     expect(serveStudioSource("corpus/report one.pdf", stateDir, root).status).toBe(200);
   });

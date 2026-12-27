@@ -70,7 +70,7 @@ Table `answer_cache` (`models.py:1063-1087`):
 
 ---
 
-## 2. Adoption target (a) — graphify code corpora (query/answer surfaces)
+## 2. Adoption target (a) — Engram code corpora (query/answer surfaces)
 
 **Join point (exists today):** the offline GraphRAG answer-pack (#192, MERGED): `graphify_answer_pack_v1` (`src/retrieval/answer-pack.ts:33`, `assembleAnswerPack` at `:235`), wired to CLI `answer` (`src/cli.ts:5601`), MCP `answer_graph` (`src/serve.ts:905`) and the Studio `AnswerPanel` (`studio/src/components/AnswerPanel.svelte`, view-model `studio/src/lib/retrieval.js`). The pack carries an explicit **`answer: string | null` slot, always `null` offline** — the online seam was designed for prose to be filled in later *without fabricating anything offline*. A curated response is precisely a **legitimate, provenance-stamped filler for that slot**. Citation plumbing to reuse for the serving gate: `src/citations.ts`, `src/cite-grounding.ts`, `src/citation-policy.ts`.
 
@@ -91,21 +91,21 @@ Table `answer_cache` (`models.py:1063-1087`):
 - **Serving gate**: before serving, every citation is re-resolved against the current graph (node ids + `source_hash` of cited files). All-resolve → serve with `curated` badge; partial → downgrade to excerpts (repowise's low-confidence path); none → suppress, keep the record for re-curation. This is the repowise `exact/fuzzy/unverified` ladder applied at read time.
 - The offline invariant stays intact: the Studio offline mode may render a curated answer **only** because it is citation-backed content read from disk — never synthesized prose.
 
-**Cost: M** (ledger + read-through in `answer` CLI/MCP + serving gate + Studio badge). The curation *authoring* CLI (`graphify curate "<question>"` promoting a live answer-pack result into the ledger) is another **S** on top.
+**Cost: M** (ledger + read-through in `answer` CLI/MCP + serving gate + Studio badge). The curation *authoring* CLI (`engram curate "<question>"` promoting a live answer-pack result into the ledger) is another **S** on top.
 
 ## 3. Adoption target (b) — process-std-am (ontology/hierarchy domain)
 
 Curated answers over **lots / features / orgs** — questions like "why is lot X split from Y", "which org owns feature Z", "what is the validated hierarchy for domain D".
 
 - **What a curated response is here:** a ratified statement about the ontology, citing (i) source documents/chunks and (ii) **hierarchy-sidecar entries**. process-std-am already has the exact lifecycle primitive: the WP4 G2 hierarchy sidecar (`graphify_scene_hierarchies_v1`) is **two-lane — `validé` / `proposé`**. Curated responses generalize the two-lane model from *hierarchy edges* to *answers*: machine writes into the `proposé` lane; a human (or a mandated review agent) promotes to `validé`; only `validé` records serve with the curated badge.
-- **Where it lives:** a sidecar lane file next to the hierarchy sidecar (same bundle, graphify-side, not engine-side — consistent with the signed WP4 contract that the bundle lives in graphify). NOT graph nodes, for the same overlay reason as §2. A track-like append-only ledger fits the ratification trail (who promoted, when, superseding which record) — repowise's `decision_records` accretion model (`evidence rows accrete rather than overwrite`, `superseded_by`) is the schema to emulate.
+- **Where it lives:** a sidecar lane file next to the hierarchy sidecar (same bundle, on the Engram side, outside the engine — consistent with the signed WP4 contract that the bundle lives in Engram). NOT graph nodes, for the same overlay reason as §2. A track-like append-only ledger fits the ratification trail (who promoted, when, superseding which record) — repowise's `decision_records` accretion model (`evidence rows accrete rather than overwrite`, `superseded_by`) is the schema to emulate.
 - **Invariants:** promotion to `validé` requires every citation to resolve at promotion time; any later reconciliation run that invalidates a cited hierarchy edge flips the record to `stale` (change-driven decay, repowise §1.5) and it drops out of the serving set until re-ratified.
 
 **Cost: M** once target (a)'s record schema exists (reuse schema + lanes; the promotion workflow is the new part). Requires a contract addendum with the process-std-am peer — **do not start before target (a) stabilizes the record schema.**
 
 ## 4. Adoption target (c) — nc-fullstack (retrieval client)
 
-nc-fullstack-style retrieval is "a particular application of graphify" (#192). Adoption here is **client-side plumbing, not a new store**:
+nc-fullstack-style retrieval is "a particular application of Engram" (#192). Adoption here is **client-side plumbing, not a new store**:
 
 - **What a curated response is here:** a cache-hit path — the client hashes the normalized user question (repowise keying, §1.4), checks the curated ledger shipped inside the answer-pack/search-index bundle, and on hit renders the curated answer + citations + `curated` badge without running retrieval; on miss it runs the normal offline pipeline.
 - **Where it lives:** inside the published pack — the ledger (§2 option A) is bundled next to `search-index.json` at publish time, so the client stays offline/no-key. The serving gate (citation re-resolution) runs at **pack build time** (the pack is immutable, so validate once at assembly, stamp the pack id into each served record).
@@ -121,11 +121,11 @@ nc-fullstack-style retrieval is "a particular application of graphify" (#192). A
 - **Schema** (one record): `{question, question_hash, answer, citations[], confidence, origin, curator, model?, created_at, graph_stamp, status: proposé|validé|stale|superseded, superseded_by?}` — single-JSON-payload for shape stability (repowise trick), two-lane status for the process-std-am lifecycle.
 - **Serving gate** at read time (files path) / pack-assembly time (published packs): full-resolve → serve; partial → excerpts; none → suppress.
 - **Sequencing**: (a) first (schema + ledger + gate on the existing #192 seam), then (c) (cheap client consumption), then (b) (needs peer contract).
-- **Adopt separately, any time**: the **counterfactual savings accounting** idea (§1.5) — log what a `graphify query`/`answer` response replaced; independent of curation and cheap to prototype on the MCP serve path.
+- **Adopt separately, any time**: the **counterfactual savings accounting** idea (§1.5) — log what a `engram query`/`answer` response replaced; independent of curation and cheap to prototype on the MCP serve path.
 
 ## 6. Open decisions for the principal
 
-1. **Go/no-go on the sidecar ledger** (`.graphify/curated/answers.jsonl`) as a graphify feature at all — it adds a second knowledge artifact class next to the graph (we said "stockage = TOUTES les options / additif", this fits, but it is a product-surface decision).
+1. **Go/no-go on the sidecar ledger** (`.graphify/curated/answers.jsonl`) as an Engram feature at all — it adds a second knowledge artifact class next to the graph (we said "stockage = TOUTES les options / additif", this fits, but it is a product-surface decision).
 2. **Who may curate**: humans only, or also an LLM curation pass whose records stay in `proposé` until human promotion (repowise is machine-first with human notes; our anti-hallucination posture argues human-promotion-only for `validé`).
 3. **Invalidation policy**: repowise-style brutal (drop all curated records on every graph rebuild — cheap, safe, but destroys human curation work) vs. our proposed citation re-resolution gate (keeps records alive across rebuilds when citations still resolve). **Reco: re-resolution gate** — human curation is too expensive to drop wholesale; but this is the riskiest invariant and deserves an explicit call.
 4. **process-std-am contract**: extend the WP4 G2 sidecar contract with a curated-answers lane, or a separate sidecar? (Peer negotiation either way.)

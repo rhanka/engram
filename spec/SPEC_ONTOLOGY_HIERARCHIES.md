@@ -12,7 +12,7 @@
 - Activation: explicit ontology profile `hierarchies` block only
 - Default behavior: unchanged and artifact-free
 
-This spec defines how Graphify should compile hierarchy artifacts from a declared
+This spec defines how Engram should compile hierarchy artifacts from a declared
 `hierarchies` block in the ontology profile. It covers the `hierarchies.json` and
 `hierarchy-index.json` sidecar, integration with the existing compile step in
 `src/ontology-output.ts`, studio passthrough (already wired), and two product
@@ -28,7 +28,7 @@ project, regulated-domain, or proprietary ontology examples.
 
 ## Problem
 
-Graphify already accepts a `hierarchies` block in its ontology profile YAML/JSON.
+Engram already accepts a `hierarchies` block in its ontology profile YAML/JSON.
 The type system, normalizer, and validator for that block are fully implemented.
 
 **`OntologyHierarchySpec`** (`src/types.ts:674-718`) declares six fields:

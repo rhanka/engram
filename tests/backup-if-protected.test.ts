@@ -14,7 +14,7 @@ describe("backupIfProtected", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "graphify-backup-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "engram-backup-"));
     delete process.env.GRAPHIFY_NO_BACKUP;
   });
 

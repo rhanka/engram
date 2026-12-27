@@ -8,7 +8,7 @@ describe("supported language surface", () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-language-surface-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-language-surface-"));
   });
 
   afterEach(() => {

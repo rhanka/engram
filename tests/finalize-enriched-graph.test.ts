@@ -1,5 +1,5 @@
 /**
- * SPEC_GRAPHIFY § "Enrichment Stages" — PHASE 1.
+ * SPEC_ENGRAM § "Enrichment Stages" — PHASE 1.
  *
  * The shared `finalizeEnrichedGraphBuild(...)` is the single chokepoint every
  * graph-finalization path routes through. These tests pin its contract:
@@ -82,7 +82,7 @@ function genericLabels(communities: Map<number, string[]>): Map<number, string> 
 }
 
 function mkStateDir(): string {
-  return mkdtempSync(join(tmpdir(), "graphify-finalize-test-"));
+  return mkdtempSync(join(tmpdir(), "engram-finalize-test-"));
 }
 
 /** mockCallLlm: echoes a deterministic description per node id in the prompt. */

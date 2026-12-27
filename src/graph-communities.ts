@@ -3,7 +3,7 @@
  *
  * Previously private to `cli.ts`; lifted here so the ontology studio can
  * regenerate a profile-aware graph HTML sub-view (Track G D1/D2/D5/D8) using
- * the same community + label derivation as `graphify export html`.
+ * the same community + label derivation as `engram export html`.
  */
 import type Graph from "graphology";
 

@@ -141,7 +141,7 @@ describe("resolveBundleSource — opens the original PDF, never the SPA shell", 
     stubFetch({
       "./sources/provenance.json": { body: "{}" },
       "./sources/corpus/missing.md": {
-        body: "<!doctype html><title>Graphify Ontology Studio</title>",
+        body: "<!doctype html><title>Engram Ontology Studio</title>",
         headers: { "content-type": "text/html; charset=utf-8" },
       },
     });

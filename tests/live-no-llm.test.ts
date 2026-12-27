@@ -84,7 +84,7 @@ function restoreProviderKeys(): void {
 }
 
 function makeProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-live-no-llm-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-live-no-llm-"));
   cleanupDirs.push(dir);
   mkdirSync(join(dir, "src"), { recursive: true });
   mkdirSync(join(dir, "docs"), { recursive: true });

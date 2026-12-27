@@ -8,7 +8,7 @@ import { acquireRebuildLock, releaseRebuildLock } from "../src/watch.js";
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-rebuild-lock-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-rebuild-lock-"));
   tempDirs.push(dir);
   return dir;
 }

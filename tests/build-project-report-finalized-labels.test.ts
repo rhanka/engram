@@ -1,5 +1,5 @@
 /**
- * SPEC_GRAPHIFY § "Enrichment Stages" — PHASE 1, ordering invariant.
+ * SPEC_ENGRAM § "Enrichment Stages" — PHASE 1, ordering invariant.
  *
  * REGRESSION (FIX 2): `buildProject` generated GRAPH_REPORT.md + suggested
  * questions BEFORE the shared finalizer mutated the community labels, so when
@@ -25,7 +25,7 @@ import { tmpdir } from "node:os";
 const cleanupDirs: string[] = [];
 
 function makeProjectDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-report-labels-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-report-labels-"));
   cleanupDirs.push(dir);
   mkdirSync(join(dir, "src"), { recursive: true });
   writeFileSync(join(dir, "src", "sample.ts"), "export function demo() { return 1; }\n", "utf-8");

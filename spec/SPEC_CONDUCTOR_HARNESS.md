@@ -2,11 +2,11 @@
 
 ## Status
 
-- Product: Graphify conductor workflow
+- Product: Engram conductor workflow
 - Scope: operational harness for WP0-WP8 coordination
 - Source of truth: `track`, workspace `graphify-conductor`
 - Current trigger: WP8, "Harness migration out of superpowers rituals"
-- Non-goal: changing Graphify runtime code, CI config, or agent skills
+- Non-goal: changing Engram runtime code, CI config, or agent skills
 
 This document replaces implicit superpowers rituals with explicit conductor gates. It is a short runbook: a conductor should be able to resume a session, verify delegated work, decide whether to integrate, and know when a human decision is required.
 
@@ -121,7 +121,7 @@ Run this sequence at the start of any conductor session or after context loss:
 
    ```sh
    test -f .graphify/needs_update && echo stale
-   graphify summary --graph .graphify/graph.json
+   engram summary --graph .graphify/graph.json
    ```
 
 4. Inventory live coordination:
@@ -162,7 +162,7 @@ Every WP that can affect the product must clear these gates before conductor acc
 - Source changes: run the targeted tests first, then the repo gate expected for the touched surface.
 - Shared/runtime changes: include `npm test`, `npm run lint`, and `npm run build` unless a narrower gate is explicitly justified.
 - Docs-only changes: run a Markdown/self-review pass and confirm no forbidden paths changed.
-- After code changes, run `npx graphify hook-rebuild` and verify graph freshness.
+- After code changes, run `npx engram hook-rebuild` and verify graph freshness.
 
 ### Gate 4: CI
 

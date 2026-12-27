@@ -379,7 +379,7 @@ describe("generateCommunityLabels", () => {
     const { mkdtempSync } = await import("node:fs");
     const { join: pathJoin } = await import("node:path");
     const { tmpdir } = await import("node:os");
-    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "graphify-label-test-"));
+    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "engram-label-test-"));
     const result = await generateCommunityLabels(G, communities, {
       provider: null,
       quiet: true,
@@ -493,7 +493,7 @@ describe("generateCommunityLabels", () => {
     const { mkdtempSync, writeFileSync: writeFs } = await import("node:fs");
     const { join: pathJoin } = await import("node:path");
     const { tmpdir } = await import("node:os");
-    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "graphify-label-ingest-"));
+    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "engram-label-ingest-"));
 
     // Write a pre-filled answer file simulating the assistant's response.
     writeFs(
@@ -517,7 +517,7 @@ describe("generateCommunityLabels", () => {
     const { mkdtempSync } = await import("node:fs");
     const { join: pathJoin } = await import("node:path");
     const { tmpdir } = await import("node:os");
-    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "graphify-label-direct-"));
+    const instructionDir = mkdtempSync(pathJoin(tmpdir(), "engram-label-direct-"));
     const result = await generateCommunityLabels(G, communities, {
       provider: null,
       mode: "direct",

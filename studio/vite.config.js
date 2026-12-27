@@ -26,7 +26,7 @@ async function singleFilePlugins() {
   return [viteSingleFile()];
 }
 
-// The built SPA is served by `graphify ontology studio` from a static route.
+// The built SPA is served by `engram ontology studio` from a static route.
 // `base: "./"` keeps asset URLs relative so the bundle works regardless of the
 // mount path the studio server picks.
 export default defineConfig(async ({ mode }) => ({
@@ -46,7 +46,7 @@ export default defineConfig(async ({ mode }) => ({
       // Pure, DOM-free deterministic force layout (honors fx/fy pins). Reused by
       // the reconciliation view to arrange the local subgraph around the pinned
       // twins. Same module the server build/export uses for scene.json.
-      "@graphify/graph-layout": resolve(here, "../src/graph-layout.ts"),
+      "@engram/graph-layout": resolve(here, "../src/graph-layout.ts"),
       // Work-stream C offline retrieval. The answer-pack assembler runs the SAME
       // BM25 + RRF + PPR + specificity/structural-demotion pipeline the CLI/MCP
       // `answer` does, in-browser, over the bundled search-index.json (zero
@@ -54,13 +54,13 @@ export default defineConfig(async ({ mode }) => ({
       // bm25/rrf → search) is dependency-free pure TS (INV-5), so it bundles into
       // the SPA byte-for-byte with the Node build. search-index.ts is imported
       // type-only by the assembler, so its node:crypto value import is erased.
-      "@graphify/retrieval": resolve(here, "../src/retrieval/answer-pack.ts"),
+      "@engram/retrieval": resolve(here, "../src/retrieval/answer-pack.ts"),
       // Frozen cited-source seam (PR #260): OntologyCitation -> CitedSourceRef
       // converters. Pure TS, type-only imports of types.ts — bundles clean.
       // Consumed ONLY by the studio glue (lib/citedSources.js), NEVER by the
       // CitedSourceViewer component itself (purity contract for the rebase
       // into @sentropic/cited-source-viewer).
-      "@graphify/cited-source-refs": resolve(here, "../src/cited-source-refs.ts"),
+      "@engram/cited-source-refs": resolve(here, "../src/cited-source-refs.ts"),
     },
   },
   build: {

@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 function makeRoot(): string {
-  const root = mkdtempSync(join(tmpdir(), "graphify-multilevel-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-multilevel-"));
   dirs.push(root);
   mkdirSync(join(root, "corpus"), { recursive: true });
   mkdirSync(join(root, ".graphify", "converted", "pdf"), { recursive: true });

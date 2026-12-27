@@ -6,9 +6,9 @@ import { assertSupportedGraphFormat } from "./graph.js";
  * SPA (resolved via {@link resolveStudioAppDir}) plus the data artifacts the
  * SPA's static-fallback data layer fetches next to index.html. The result is
  * openable from any static file server (or GitHub Pages) WITHOUT the
- * `graphify ontology studio` server.
+ * `engram ontology studio` server.
  *
- * This is the engine behind `graphify studio export <out>` and the default
+ * This is the engine behind `engram studio export <out>` and the default
  * pipeline's visual output (the replacement for the former HTML graph export). It
  * reuses the SAME server-side builders the live studio server uses (no
  * duplicated scene/sidecar/reconciliation logic) — generalised out of the
@@ -81,7 +81,7 @@ export class StudioSpaNotBuiltError extends Error {
 }
 
 export interface BuildStaticStudioOptions {
-  /** graphify state dir (must contain graph.json). */
+  /** Engram state dir (must contain graph.json). */
   stateDir: string;
   /** Target export dir (created if missing). */
   outDir: string;
@@ -651,7 +651,7 @@ export function buildStaticStudio(
 
   // Low-description-coverage hint (field report ia-aero): a ~0%-description
   // graph almost always means `describe` never ran. Emit a non-fatal warning
-  // pointing the user to `graphify describe` — provisional rationale fallbacks
+  // pointing the user to `engram describe` — provisional rationale fallbacks
   // do NOT count as described, so the signal survives even when the studio is
   // visually populated from rationales.
   const coverageWarning = lowDescriptionCoverageWarning(coverage);

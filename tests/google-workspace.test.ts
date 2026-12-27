@@ -46,7 +46,7 @@ describe("google-workspace", () => {
   });
 
   function tempDir(): string {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-gws-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-gws-"));
     tempDirs.push(dir);
     return dir;
   }

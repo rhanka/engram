@@ -1,7 +1,7 @@
 /**
  * Resource caps for parsing untrusted office/PDF files (Track F-0831-P1, F2).
  *
- * A corpus is attacker-controllable (graphify runs on cloned/shared folders),
+ * A corpus is attacker-controllable (Engram runs on cloned/shared folders),
  * and .docx/.xlsx are zip+XML containers: a few-KB zip-bomb can decompress to
  * gigabytes and OOM-kill the process at parse time. We screen every office/PDF
  * file before officeparser / unpdf touch it.

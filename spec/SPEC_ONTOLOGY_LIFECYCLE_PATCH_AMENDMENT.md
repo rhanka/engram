@@ -165,7 +165,7 @@ engram ontology rebuild --config <path>   # materializes the projection; never r
 **Before**
 
 ~~~text
-- After any write, Graphify should mark derived artifacts stale or run an explicit rebuild when requested.
+- After any write, Engram should mark derived artifacts stale or run an explicit rebuild when requested.
 ~~~
 
 **After**

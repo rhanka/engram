@@ -2,7 +2,7 @@
  * In-browser GraphRAG retrieval view-model (work-stream C, Phase A).
  *
  * This is the thin studio-side adapter over the SAME offline answer-pack the
- * `graphify answer` CLI / `answer_graph` MCP tool produce. It runs
+ * `engram answer` CLI / `answer_graph` MCP tool produce. It runs
  * `assembleAnswerPack` (BM25 seeds → RRF fuse → personalized PPR → specificity
  * lift-over-background re-rank → structural-type demotion) entirely IN THE
  * BROWSER over the bundled `search-index.json`. NO LLM, NO key, NO network, NO
@@ -24,12 +24,12 @@
  * markdown primitive, the ONLINE channel fills this same field and the panel
  * mounts the prose renderer into its empty answer slot — no shape change here.
  *
- * The assembler is imported through the `@graphify/retrieval` vite alias (→
+ * The assembler is imported through the `@engram/retrieval` vite alias (→
  * `src/retrieval/answer-pack.ts`). The whole chain is dependency-free pure TS, so
  * it bundles into the SPA byte-for-byte with the Node build.
  */
 
-import { assembleAnswerPack } from "@graphify/retrieval";
+import { assembleAnswerPack } from "@engram/retrieval";
 
 /**
  * Build the Answer-view model for a question over a parsed search index.

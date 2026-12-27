@@ -227,7 +227,7 @@ async function runCli(args: string[]): Promise<{ logs: string[]; errors: string[
 describe("graphify profile evaluate CLI", () => {
   // Acceptance criterion 10: a generic NON-geo fixture passes the runner.
   it("criterion 10: a generic registry-bound fixture passes the runner with no domain code", async () => {
-    const out = mkdtempSync(join(tmpdir(), "graphify-eval-"));
+    const out = mkdtempSync(join(tmpdir(), "engram-eval-"));
     cleanup.push(out);
     const evaluation = join(out, "evaluation.json");
     const { logs, exitCode } = await runCli([
@@ -263,7 +263,7 @@ describe("graphify profile evaluate CLI", () => {
 
   // Acceptance criterion 9 through the CLI: gate fail → non-zero exit code.
   it("criterion 9: a nothing-linked run with a positive precision floor exits non-zero", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-eval-nolink-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-eval-nolink-"));
     cleanup.push(dir);
     const runPath = join(dir, "run.json");
     const goldPath = join(dir, "gold.json");
@@ -289,7 +289,7 @@ describe("graphify profile evaluate CLI", () => {
   });
 
   it("exits non-zero on a structurally invalid gold", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-eval-bad-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-eval-bad-"));
     cleanup.push(dir);
     const runPath = join(dir, "run.json");
     const goldPath = join(dir, "gold.json");

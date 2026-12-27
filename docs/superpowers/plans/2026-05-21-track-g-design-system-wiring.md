@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make the Track G workspace consume the real `@sentropic/design-system` token library instead of silently staying on Graphify fallback tokens.
+**Goal:** Make the Track G workspace consume the real `@sentropic/design-system` token library instead of silently staying on Engram fallback tokens.
 
-**Architecture:** Keep the existing adapter boundary: Graphify UI components consume `WorkspaceTokens`, while `tokens-ds.ts` maps external design-system exports into that local contract. The package remains usable without the DS dependency; fallback tokens stay as an explicit degraded mode with tests proving which source was used.
+**Architecture:** Keep the existing adapter boundary: Engram UI components consume `WorkspaceTokens`, while `tokens-ds.ts` maps external design-system exports into that local contract. The package remains usable without the DS dependency; fallback tokens stay as an explicit degraded mode with tests proving which source was used.
 
 **Tech Stack:** TypeScript, Vitest, dynamic ESM import, optional dependency typing, existing `src/workspace/*` renderer stack.
 
@@ -157,7 +157,7 @@ tokenSource?: WorkspaceTokenSource;
 ```
 
 ```ts
-`<div class="ws-root" role="application" aria-label="Graphify ontology workspace" data-token-source="${escapeHtml(opts.tokenSource ?? "fallback")}">`,
+`<div class="ws-root" role="application" aria-label="Engram ontology workspace" data-token-source="${escapeHtml(opts.tokenSource ?? "fallback")}">`,
 ```
 
 - [ ] **Step 4: Replace direct fallback call at the workspace entrypoint**
@@ -212,9 +212,9 @@ npm test
 ```
 Expected: all pass. If sandbox blocks localhost tests, rerun the same command outside sandbox.
 
-- [ ] **Step 2: Rebuild Graphify graph**
+- [ ] **Step 2: Rebuild Engram graph**
 
-Run: `npx graphify hook-rebuild --scope tracked`
+Run: `npx engram hook-rebuild --scope tracked`
 Expected: graph rebuild completes; optional fixture grammar warnings are acceptable.
 
 - [ ] **Step 3: Commit**

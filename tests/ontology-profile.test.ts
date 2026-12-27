@@ -16,7 +16,7 @@ import {
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-ontology-profile-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-ontology-profile-"));
   cleanupDirs.push(dir);
   return dir;
 }

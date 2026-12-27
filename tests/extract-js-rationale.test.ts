@@ -15,7 +15,7 @@ function docRefNodes(result: ExtractionResult) {
 
 describe("JS/TS rationale + doc references", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-js-rationale-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-js-rationale-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("extracts a line rationale comment with a rationale_for edge to the file node", async () => {

@@ -47,7 +47,7 @@ describe("Mistral OCR v4 structured sidecar capture", () => {
   let pdfPath: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "graphify-ocr-sidecar-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "engram-ocr-sidecar-"));
     tempDirs.push(tmpDir);
     pdfPath = join(tmpDir, "scan.pdf");
     writeFileSync(pdfPath, Buffer.from("%PDF-1.7\n/Image /XObject\n"));

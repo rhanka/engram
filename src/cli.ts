@@ -730,7 +730,7 @@ function resolveGlobalSkillDestination(platformName: string): string {
   return join(homedir(), cfg.skill_dst);
 }
 
-function isGraphifyClaudeHook(hook: Record<string, unknown>): boolean {
+function isEngramClaudeHook(hook: Record<string, unknown>): boolean {
   const matcher = typeof hook.matcher === "string" ? hook.matcher : "";
   if (matcher !== "Glob|Grep" && matcher !== "Bash" && matcher !== "Read|Glob") {
     return false;
@@ -794,7 +794,7 @@ const SKILL_REGISTRATION =
 /** Legacy (pre-rename) global registration header — still detected/replaced. */
 const SKILL_REGISTRATION_LEGACY_HEADER = "# graphify";
 
-const PORTABLE_GRAPHIFY_RULE =
+const PORTABLE_GRAPH_RULE =
   "- Before proposing or committing .engram artifacts, run `engram portable-check .engram`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, .engram/worktree.json, .engram/needs_update, or .engram/cache/. If a repo already tracks any of them, first add them to .gitignore, then propose `git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update` and `git rm -r --cached .engram/cache`; never mutate git state without asking";
 
 const CLAUDE_MD_SECTION = `## engram
@@ -1350,7 +1350,7 @@ export function getAgentsMdSection(platformName: string): string {
     "- If .engram/graph.json is missing but graphify-out/graph.json exists, run `engram migrate-state --dry-run` first; if tracked legacy artifacts are reported, ask before using the recommended `git mv -f graphify-out .engram` and commit message",
     "- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run the engram skill with --update when appropriate",
     "- If the user asks to build, update, query, path, or explain the graph, use the installed `engram` skill instead of ad-hoc file traversal",
-    PORTABLE_GRAPHIFY_RULE,
+    PORTABLE_GRAPH_RULE,
     "- Before deep graph traversal, prefer `engram summary --graph .engram/graph.json` for compact first-hop orientation",
     "- For review impact on changed files, use `engram review-delta --graph .engram/graph.json` instead of generic traversal",
     "- Read `.engram/GRAPH_REPORT.md` only for broad architecture review or when `query` / `path` / `explain` do not surface enough context",
@@ -2108,7 +2108,7 @@ export function installClaudeHook(projectDir: string): void {
 
   const hooks = (settings.hooks ?? {}) as Record<string, unknown>;
   const preTool = (hooks.PreToolUse ?? []) as Array<Record<string, unknown>>;
-  const filtered = preTool.filter((h) => !isGraphifyClaudeHook(h));
+  const filtered = preTool.filter((h) => !isEngramClaudeHook(h));
 
   // Register both hooks idempotently: Bash (grep/find/rg bypass) and
   // Read|Glob so the graph is suggested before direct source reads.
@@ -2129,7 +2129,7 @@ function uninstallClaudeHook(projectDir: string): void {
   } catch { return; }
   const hooks = (settings.hooks ?? {}) as Record<string, unknown>;
   const preTool = (hooks.PreToolUse ?? []) as Array<Record<string, unknown>>;
-  const filtered = preTool.filter((h) => !isGraphifyClaudeHook(h));
+  const filtered = preTool.filter((h) => !isEngramClaudeHook(h));
   if (filtered.length === preTool.length) return;
   (hooks as Record<string, unknown>).PreToolUse = filtered;
   settings.hooks = hooks;
@@ -2940,8 +2940,8 @@ export async function main(): Promise<void> {
       if (!result.valid) process.exit(1);
     });
 
-  // graphify profile evaluate  (L5)
-  // Deterministic, $0 (no LLM) measurement of a `graphify link` run against a
+  // engram profile evaluate  (L5)
+  // Deterministic, $0 (no LLM) measurement of a `engram link` run against a
   // hand-labelled gold in the SAME occurrence schema. Emits evaluation.json and
   // a CI gate: exit 0 iff validation + floors + ceilings pass, non-zero
   // otherwise. Precision and unresolved-rate are always reported together.
@@ -3969,7 +3969,7 @@ export async function main(): Promise<void> {
         const extractCitationPolicy = resolveCitationPolicyForRoot(outputRoot, {
           topKFlag: parseTopKFlag(opts.citationsTopK),
         });
-        // SPEC_GRAPHIFY § Enrichment Stages: the corpus first-run path now routes
+        // SPEC_ENGRAM § Enrichment Stages: the corpus first-run path now routes
         // through the SHARED finalization step. Previously it clustered, resolved
         // existing labels and projected citations but NEVER described or generated
         // salient labels — so a no-key corpus build emitted `label-instructions/`
@@ -4210,19 +4210,19 @@ export async function main(): Promise<void> {
     .description("Fail if commit-safe graph artifacts contain absolute or escaped paths")
     .option("--json", "Print machine-readable JSON")
     .action((checkPath: string | undefined, opts) => {
-      const graphifyDir = resolvePortableCheckDir(checkPath);
-      if (!existsSync(graphifyDir)) {
-        console.error(`error: path not found: ${graphifyDir}`);
+      const graphDir = resolvePortableCheckDir(checkPath);
+      if (!existsSync(graphDir)) {
+        console.error(`error: path not found: ${graphDir}`);
         process.exit(1);
       }
-      const result = scanPortableGraphifyArtifacts(graphifyDir);
+      const result = scanPortableGraphifyArtifacts(graphDir);
       if (opts.json) {
         console.log(JSON.stringify(result, null, 2));
       }
       if (!result.ok) {
         if (!opts.json) {
           console.error(
-            `Portable artifact check failed: ${result.issues.length} issue(s) in ${graphifyDir}`,
+            `Portable artifact check failed: ${result.issues.length} issue(s) in ${graphDir}`,
           );
           for (const issue of result.issues) {
             const location = issue.jsonPath ? `${issue.path}:${issue.jsonPath}` : issue.path;
@@ -4334,7 +4334,7 @@ export async function main(): Promise<void> {
     });
 
   // ---------------------------------------------------------------------------
-  // graphify label <path>
+  // engram label <path>
   // Force-regenerate community names with the configured LLM backend and
   // refresh the report and HTML.
   // ---------------------------------------------------------------------------
@@ -4469,7 +4469,7 @@ export async function main(): Promise<void> {
     });
 
   // ---------------------------------------------------------------------------
-  // graphify describe [path]
+  // engram describe [path]
   // Stamp node.description onto an EXISTING graph.json NON-DESTRUCTIVELY.
   // No re-extraction, no source reading — loads graph.json, calls
   // generateNodeDescriptions, writes back via toJson.  Mirrors label [path].
@@ -4592,7 +4592,7 @@ export async function main(): Promise<void> {
     });
 
   // ---------------------------------------------------------------------------
-  // graphify backfill-citations [path]
+  // engram backfill-citations [path]
   // Lossy backward-compat projection of a pre-feature graph: for each node with
   // a legacy citations[] but no citation_count, set citation_count, trim the
   // inline set to top-K, and co-emit citations.json. NO LLM / network — purely
@@ -4656,7 +4656,7 @@ export async function main(): Promise<void> {
     });
 
   // ---------------------------------------------------------------------------
-  // graphify link [path]
+  // engram link [path]
   // Deterministic document-centric typed entity linking. It consumes the
   // configured dataprep corpus (or an existing profile-state) and is explicitly
   // opt-in: profiles without a linking block leave artifacts untouched.
@@ -4700,7 +4700,7 @@ export async function main(): Promise<void> {
 
       // Wire the opt-in LLM span proposer ONLY when a linking node_type could
       // use it AND a live `direct` provider is configured AND this is not a
-      // dry-run. The proposer PROPOSES spans; graphify still resolves via the
+      // dry-run. The proposer PROPOSES spans; Engram still resolves via the
       // exact/none resolver + verbatim gate. Absent all this ⇒ zero LLM calls
       // (the $0 default is preserved for gazetteer-exact / no linking block).
       let llmProposer: LlmSpanProposer | undefined;
@@ -4753,7 +4753,7 @@ export async function main(): Promise<void> {
     });
 
   // ---------------------------------------------------------------------------
-  // graphify cite [path]   (a.k.a. ground-citations)
+  // engram cite [path]   (a.k.a. ground-citations)
   // GROUND new citations into an EXISTING graph.json by SCANNING the corpus.
   // Symmetric to `describe`/`label`: loads graph.json, walks nodes, grounds
   // type-aware VERBATIM citations from each node's source_file, UNIONS them with

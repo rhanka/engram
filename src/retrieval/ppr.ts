@@ -1,5 +1,5 @@
 /**
- * graphify-owned Personalized PageRank (HippoRAG, Piece 3 / C6-C7).
+ * Engram-owned Personalized PageRank (HippoRAG, Piece 3 / C6-C7).
  *
  * graphology ships ordinary PageRank (uniform teleport), NOT personalized — its
  * options have no personalization vector (verified, consensus §2). So Phase A

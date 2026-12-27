@@ -26,7 +26,7 @@ function makeTempDir(): string {
 }
 
 function makeExternalTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-serve-external-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-serve-external-"));
   tempDirs.push(dir);
   return dir;
 }

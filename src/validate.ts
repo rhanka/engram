@@ -1,5 +1,5 @@
 /**
- * Validate extraction JSON against the graphify schema before graph assembly.
+ * Validate extraction JSON against the Engram schema before graph assembly.
  */
 
 export const VALID_FILE_TYPES = new Set(["code", "document", "paper", "image", "concept", "rationale", "memory"]);
@@ -28,7 +28,7 @@ export function isExternalReferenceId(value: unknown): boolean {
 }
 
 /**
- * Validate an extraction JSON dict against the graphify schema.
+ * Validate an extraction JSON dict against the Engram schema.
  * Returns a list of error strings - empty list means valid.
  */
 export function validateExtraction(data: unknown): string[] {

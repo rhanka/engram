@@ -3,22 +3,22 @@
 **Status:** Draft, locked for Lot 1 implementation.
 **Owner:** Track G.
 **Source pattern:** `~/src/process-std-am/viewer/` (Svelte 5, internal client-org PROCESS_STD tool — production reference, not vendored).
-**Target host:** Graphify TypeScript runtime + `src/ontology-studio.ts` write surface (Track B successor).
+**Target host:** Engram TypeScript runtime + `src/ontology-studio.ts` write surface (Track B successor).
 **Companion tracks:** Track A (descriptions sidecars) and Track C (HTML a11y / visual encoding). Track G inherits, never duplicates.
 
 ## Why this spec exists
 
-Track B's first reconciliation studio reached "ergonomically inadequate for real UAT" status and was parked (PR #40, draft + `parked` label). The pattern process-std-am has converged on (workbench + central display + graph panel + accordion detail) is a more honest match for the "humans review evidence, accept/reject candidates, see graph context" job. This spec ports that pattern into Graphify primitives while keeping Graphify generic.
+Track B's first reconciliation studio reached "ergonomically inadequate for real UAT" status and was parked (PR #40, draft + `parked` label). The pattern process-std-am has converged on (workbench + central display + graph panel + accordion detail) is a more honest match for the "humans review evidence, accept/reject candidates, see graph context" job. This spec ports that pattern into Engram primitives while keeping Engram generic.
 
 Three rules govern the import:
 
-1. **Pattern, not corpus.** `Process`, `Org`, `Tool`, `ABPProcess`, `DigitalApplicationTool`, etc. are process-std-am domain concepts. They MUST NOT leak into Graphify core. Their generalisation in Graphify is: any ontology profile declares its own node types and they render through the same display surfaces.
-2. **Evidence and Audit are core.** Reconciliation evidence (source ref + snippet + confidence) and patch audit logs are generic enough to live in Graphify core. Anything beyond that (process trees, hierarchies, taxonomy bubbles) is profile-driven view configuration.
-3. **No regression.** Existing Graphify surfaces (`graph.html` export, wiki, `GRAPH_REPORT.md`, MCP, CLI/skill runtime) keep their contracts. The workspace is an additive opt-in studio surface, not the default product facade.
+1. **Pattern, not corpus.** `Process`, `Org`, `Tool`, `ABPProcess`, `DigitalApplicationTool`, etc. are process-std-am domain concepts. They MUST NOT leak into Engram core. Their generalisation in Engram is: any ontology profile declares its own node types and they render through the same display surfaces.
+2. **Evidence and Audit are core.** Reconciliation evidence (source ref + snippet + confidence) and patch audit logs are generic enough to live in Engram core. Anything beyond that (process trees, hierarchies, taxonomy bubbles) is profile-driven view configuration.
+3. **No regression.** Existing Engram surfaces (`graph.html` export, wiki, `GRAPH_REPORT.md`, MCP, CLI/skill runtime) keep their contracts. The workspace is an additive opt-in studio surface, not the default product facade.
 
 ## Contract: generic viewer state
 
-Source reference: `~/src/process-std-am/viewer/src/lib/viewerState.js`. The Graphify equivalent strips client-org-specific defaults (no `framework`, no `processes.activeTree="abp"`, no `Process` taxonomy bias) and exposes:
+Source reference: `~/src/process-std-am/viewer/src/lib/viewerState.js`. The Engram equivalent strips client-org-specific defaults (no `framework`, no `processes.activeTree="abp"`, no `Process` taxonomy bias) and exposes:
 
 ```ts
 // src/workspace/viewer-state.ts (Lot 1 target)
@@ -68,13 +68,13 @@ export interface WorkspaceViewerState {
 }
 ```
 
-**Generalisation rule:** any profile-specific sub-state (e.g. `processes.activeTree` in process-std-am) is allowed only as a profile-declared extension key under `viewState`. Graphify core does not know what `processes.activeTree` means; the workspace component reads it through a registered profile adapter or ignores it.
+**Generalisation rule:** any profile-specific sub-state (e.g. `processes.activeTree` in process-std-am) is allowed only as a profile-declared extension key under `viewState`. Engram core does not know what `processes.activeTree` means; the workspace component reads it through a registered profile adapter or ignores it.
 
 ## Contract: display model resolver
 
 Source reference: `~/src/process-std-am/viewer/src/lib/displayModel.js > resolveDisplayModel`.
 
-Graphify equivalent:
+Engram equivalent:
 
 ```ts
 // src/workspace/display-model.ts (Lot 1 target)
@@ -106,7 +106,7 @@ export interface DisplayModel {
 
 Source reference: `~/src/process-std-am/viewer/src/App.svelte` + `WorkspaceShell.svelte`.
 
-Graphify shell (Lot 1):
+Engram shell (Lot 1):
 
 ```
 +-------------------------------------------------------------+
@@ -141,7 +141,7 @@ A11y / Track C inheritance is mandatory: keyboard tab order, ARIA labels, focus 
 | Lot | Outcome | Files (target) | Tests |
 | --- | --- | --- | --- |
 | **G1 Token adapter** | `@sentropic/design-system` consumed via narrow adapter; local fallback adapter so studio runs without the DS installed. | `src/workspace/tokens.ts`, `src/workspace/tokens-fallback.ts` | `tests/workspace-tokens.test.ts` (DS available → DS path; DS absent → fallback path emits valid CSS variables). |
-| **G2 Workspace shell** | Layout primitives (Header / LeftWorkbench / CentralDisplay / GraphPanel / RightDrawer) as inert HTML scaffold first; Svelte studio later. Mobile breakpoint at 768 px. | `src/workspace/shell.ts` (static HTML for `graphify ontology studio`), `src/workspace/shell.css` | `tests/workspace-shell.test.ts` (render, breakpoint, no scroll horizontal at 390 px). |
+| **G2 Workspace shell** | Layout primitives (Header / LeftWorkbench / CentralDisplay / GraphPanel / RightDrawer) as inert HTML scaffold first; Svelte studio later. Mobile breakpoint at 768 px. | `src/workspace/shell.ts` (static HTML for `engram ontology studio`), `src/workspace/shell.css` | `tests/workspace-shell.test.ts` (render, breakpoint, no scroll horizontal at 390 px). |
 | **G3 Viewer state model** | `WorkspaceViewerState` + reducer + URL serialisation (parity with process-std-am `viewerStateToQuery`). | `src/workspace/viewer-state.ts` | `tests/workspace-viewer-state.test.ts` (defaults, normalise partial, serialise round-trip). |
 | **G4 Display model + Track A integration** | `resolveDisplayModel` with entity / type / taxonomy / candidate / overview branches; Track A sidecar inlined. | `src/workspace/display-model.ts` | `tests/workspace-display-model.test.ts` (overview, entity, candidate; Track A sidecar present vs absent; insufficient_evidence handled). |
 | **G5 Reconciliation rebind** | Existing Track B endpoints (`ontology studio` queue, candidates, audit, patch validate/dry-run/apply) consumed through the new shell + state model, no behavioural regression. | `src/ontology-studio.ts` (refit to G2-G4) | `tests/ontology-studio-write.test.ts` re-run; new `tests/workspace-reconciliation.test.ts` covering: filter→pick candidate→render evidence/canonical/patch preview→audit trail dedup. |
@@ -161,7 +161,7 @@ These are the asks for `@sentropic/design-system`. They are blockers for G1 fini
 2. **Light + dark palette parity** for all colour roles. Track C contrast levels must be reachable in both themes (WCAG AA min for text, AAA for `text` on `surface`).
 3. **`prefers-reduced-motion` neutral defaults.** Animations limited to focus rings and overlay transitions; never tied to content layout shifts.
 4. **Focus-ring token** (`outline`, `outline-offset`, `outline-color`) independent of accent colour, contrast verified against `surface` and `surface-2`.
-5. **Distribution form.** `@sentropic/design-system` MUST publish as ESM (`exports` map) with a stable subpath for tokens-only consumption (`@sentropic/design-system/tokens`) so the adapter does not pull in Svelte components when running in the Node CLI build of `graphify ontology studio`.
+5. **Distribution form.** `@sentropic/design-system` MUST publish as ESM (`exports` map) with a stable subpath for tokens-only consumption (`@sentropic/design-system/tokens`) so the adapter does not pull in Svelte components when running in the Node CLI build of `engram ontology studio`.
 
 Until the DS ships these, the workspace runs on the local fallback adapter (`tokens-fallback.ts`), which emits a deterministic CSS-variable set covering the same roles with Graphify-only defaults (slate-neutral, no client-org / no PROCESS_STD look-and-feel).
 
@@ -170,22 +170,22 @@ Until the DS ships these, the workspace runs on the local fallback adapter (`tok
 - [ ] `npm test` green (existing + new workspace tests).
 - [ ] `npm run lint` clean.
 - [ ] `npm run build` clean.
-- [ ] `graphify export wiki` unchanged on the public-pack corpus (Track A descriptions still inlined).
+- [ ] `engram export wiki` unchanged on the public-pack corpus (Track A descriptions still inlined).
 - [ ] `graph.html` export unchanged on the repo's own `.graphify/` (Track C shapes / edges / legend untouched).
 - [ ] `GRAPH_REPORT.md` content unchanged on the public-pack corpus.
-- [ ] `graphify ontology studio --config ../public-domaine-mystery-sagas-pack/graphify.yaml` boots, the workbench shows the reconciliation queue from the public-pack, and at least one accept/reject/dry-run/apply path works end-to-end through the new shell.
+- [ ] `engram ontology studio --config ../public-domaine-mystery-sagas-pack/graphify.yaml` boots, the workbench shows the reconciliation queue from the public-pack, and at least one accept/reject/dry-run/apply path works end-to-end through the new shell.
 - [ ] Mobile (390 × 844) renders without horizontal scroll, workbench reachable via top sheet.
 - [ ] No hard-coded `Process` / `Org` / `Tool` / `ABPProcess` strings in `src/workspace/*`.
 
 ## What this spec is NOT
 
 - It is **not** a process tree or organisation hierarchy view. Those are process-std-am specifics. If a profile wants them, it declares them and a profile adapter renders them — the spec only mandates a slot for profile-declared view extensions.
-- It is **not** a Svelte studio in Lot 1. Lot 1 ships the static-HTML shell consumed by `graphify ontology studio` (server-rendered, no client framework). The Svelte studio package is a follow-up lot once the shell + state model + reconciliation rebind have proven the contract.
+- It is **not** a Svelte studio in Lot 1. Lot 1 ships the static-HTML shell consumed by `engram ontology studio` (server-rendered, no client framework). The Svelte studio package is a follow-up lot once the shell + state model + reconciliation rebind have proven the contract.
 - It is **not** a Track A or Track C replacement. Both tracks are dependencies, not subsumed.
 
 ## Resolved decisions (2026-05-19)
 
-1. **Profile view extensions slot** — locked at `outputs.workspace.view_state` in `ontology-profile.yaml`. Convention parity with the already-shipping `outputs.html.*` and `outputs.wiki.*` blocks. Profile declares its own sub-keys (e.g. `processes`, `evidence_modes`) and a profile adapter under `src/workspace/profile-adapters/` resolves them. Graphify core does not interpret these sub-keys; an unknown adapter falls through to the generic display.
+1. **Profile view extensions slot** — locked at `outputs.workspace.view_state` in `ontology-profile.yaml`. Convention parity with the already-shipping `outputs.html.*` and `outputs.wiki.*` blocks. Profile declares its own sub-keys (e.g. `processes`, `evidence_modes`) and a profile adapter under `src/workspace/profile-adapters/` resolves them. Engram core does not interpret these sub-keys; an unknown adapter falls through to the generic display.
 2. **`displayRef` candidate scheme** — locked at `candidate:<id>` where `<id>` is the reconciliation candidate identifier from `graphify_ontology_reconciliation_candidates_v1`. Stale-fallback policy: when the referenced entity is absent from the current graph (refresh between candidate generation and display), the candidate stays visible with a `entity absente du graphe courant — rebuild requis` banner; queue navigation is not auto-skipped, so drift is loud, not hidden.
 3. **Track A `insufficient_evidence` rendering** — hide the description block entirely, parity with the current wiki rendering (`SPEC_WIKI_ENTITY_DESCRIPTIONS.md > insufficient-evidence behavior`). The rest of the entity central view (graph context, evidence list, audit trail) stays rendered. No placeholder, no status badge: zero visual noise for profiles that have not generated descriptions yet.
 
@@ -204,15 +204,15 @@ All Lot 1 open questions are now closed. Implementation may proceed.
 
 ## Studio UI target — process-std-AM alignment (recorded 2026-05-27, user UAT on the public pack)
 
-Live references: process-std-am viewer (`cd ~/src/process-std-am/viewer && npm run dev`) ; Graphify studio (`graphify ontology studio --config <project>/graphify.yaml`).
+Live references: process-std-am viewer (`cd ~/src/process-std-am/viewer && npm run dev`) ; Engram studio (`engram ontology studio --config <project>/graphify.yaml`).
 
 ### Architecture principle (binding)
-The studio is the **single, full model**. `graph.html` (`graphify export html`) must become a **lighter sub-view of that same model**, not a separate export. Today the studio merely **iframes** `graph.html` (`src/workspace/graph-panel.ts > renderViewerSurface`) — that crude embedding is exactly what the unification must replace.
+The studio is the **single, full model**. `graph.html` (`engram export html`) must become a **lighter sub-view of that same model**, not a separate export. Today the studio merely **iframes** `graph.html` (`src/workspace/graph-panel.ts > renderViewerSurface`) — that crude embedding is exactly what the unification must replace.
 
 ### Facets vs Type vs Communities vs Processes (clarified from the process-std-am source)
 - **Type** — filter by entity *type* (Process/Org/Tool in process-std-am ; Character/Work/Case/… in the mystery pack). Ref: `TypeFilterBar.svelte`.
 - **Facets** — filter by entity *attributes*. process-std-am: `framework, hasMedia, hasDocuments, reviewStatus, assertionBasis`. Generic: profile-declared filterable attributes (incl. reconciliation `review_status` / `assertion_basis`). Ref: `FacetPanel.svelte`.
-- **Communities** — Graphify Louvain clustering. **Not an process-std-am concept** — a Graphify-specific addition.
+- **Communities** — Engram Louvain clustering. **Not an process-std-am concept** — a Graphify-specific addition.
 - **Processes** — process-std-am domain taxonomy tree (`processes.activeTree`); generically a profile-declared view extension (e.g. Work→Chapter), not core.
 
 ### Target layout — 8 points (process-std-AM aligned)

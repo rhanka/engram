@@ -10,13 +10,13 @@
 - Default behavior: unchanged and read-only
 
 This spec complements `SPEC_ONTOLOGY_DATAPREP_PROFILES.md` and `SPEC_ONTOLOGY_OUTPUT_ARTIFACTS.md`.
-It defines how Graphify should support reviewable ontology changes without turning `graph.json` into the source of truth.
+It defines how Engram should support reviewable ontology changes without turning `graph.json` into the source of truth.
 
 This spec must remain generic. It must not introduce real customer, partner, project, regulated-domain, or proprietary ontology examples.
 
 ## Problem
 
-Graphify can already load project ontology profiles, validate profile-aware extraction, compile ontology artifacts, and expose a read-only MCP graph server.
+Engram can already load project ontology profiles, validate profile-aware extraction, compile ontology artifacts, and expose a read-only MCP graph server.
 
 That is not enough for serious ontology lifecycle work. Users need to:
 
@@ -33,7 +33,7 @@ A static viewer cannot safely do this by itself. A browser page loaded from disk
 
 ## Core Contract
 
-Graphify ontology writes follow this flow:
+Engram ontology writes follow this flow:
 
 ```text
 viewer or agent -> propose patch -> validate patch -> apply to authoritative project state -> rebuild derived graph and ontology artifacts
@@ -101,7 +101,7 @@ reconciliation_policy:
 
 ## Authoritative State
 
-Graphify should distinguish generated state from authoritative state.
+Engram should distinguish generated state from authoritative state.
 
 Generated state under `.graphify/`:
 
@@ -133,7 +133,7 @@ Default generated paths:
     rejected-patches.jsonl
 ```
 
-When a project wants decisions to be versioned, Graphify should support explicit export paths such as:
+When a project wants decisions to be versioned, Engram should support explicit export paths such as:
 
 ```yaml
 outputs:
@@ -143,7 +143,7 @@ outputs:
       patches_path: graphify/reconciliation/patches.jsonl
 ```
 
-Graphify must not assume those paths by default.
+Engram must not assume those paths by default.
 
 ## Patch Model
 
@@ -198,12 +198,12 @@ Patch validation checks:
 Proposed deterministic commands:
 
 ```bash
-graphify ontology candidates --profile-state .graphify/profile/profile-state.json --out .graphify/ontology/reconciliation/candidates.json
-graphify ontology patch validate --profile-state .graphify/profile/profile-state.json --patch patch.json
-graphify ontology patch apply --profile-state .graphify/profile/profile-state.json --patch patch.json --dry-run
-graphify ontology patch apply --profile-state .graphify/profile/profile-state.json --patch patch.json --write
-graphify ontology patch export --profile-state .graphify/profile/profile-state.json --out graphify/reconciliation/patches.jsonl
-graphify ontology rebuild --config graphify.yaml
+engram ontology candidates --profile-state .graphify/profile/profile-state.json --out .graphify/ontology/reconciliation/candidates.json
+engram ontology patch validate --profile-state .graphify/profile/profile-state.json --patch patch.json
+engram ontology patch apply --profile-state .graphify/profile/profile-state.json --patch patch.json --dry-run
+engram ontology patch apply --profile-state .graphify/profile/profile-state.json --patch patch.json --write
+engram ontology patch export --profile-state .graphify/profile/profile-state.json --out graphify/reconciliation/patches.jsonl
+engram ontology rebuild --config graphify.yaml
 ```
 
 Rules:
@@ -213,16 +213,16 @@ Rules:
 - `apply --write` requires an explicit flag.
 - Commands must warn if the Git worktree is dirty before applying patches.
 - Commands must never stage, commit, or push.
-- After any write, Graphify should mark derived artifacts stale or run an explicit rebuild when requested.
+- After any write, Engram should mark derived artifacts stale or run an explicit rebuild when requested.
 
 ## MCP Write Surface
 
-The existing `graphify serve` MCP server remains read-only by default.
+The existing `engram serve` MCP server remains read-only by default.
 
 Mutation tools are exposed only through an explicit write mode:
 
 ```bash
-graphify ontology serve --write --config graphify.yaml
+engram ontology serve --write --config graphify.yaml
 ```
 
 Proposed MCP tools:
@@ -343,7 +343,7 @@ A browser UI needs a local HTTP API. A static `graph.html` cannot write safely.
 Proposed command:
 
 ```bash
-graphify ontology studio --config graphify.yaml
+engram ontology studio --config graphify.yaml
 ```
 
 Read-only studio mode:
@@ -355,7 +355,7 @@ Read-only studio mode:
 Write-enabled studio mode:
 
 ```bash
-graphify ontology studio --config graphify.yaml --write
+engram ontology studio --config graphify.yaml --write
 ```
 
 Write mode:
@@ -371,18 +371,18 @@ Write mode:
 
 The current HTML graph viewer should not be stretched into an ontology reconciliation product.
 
-If Graphify adds a professional reconciliation UI, it should be a separate Svelte application or package that consumes Graphify ontology artifacts and patch APIs.
+If Engram adds a professional reconciliation UI, it should be a separate Svelte application or package that consumes Engram ontology artifacts and patch APIs.
 
 Design constraints:
 
 - use Svelte for the UI implementation
 - consume `../sent-tech-design-system` once it exists
-- keep a small adapter layer so Graphify can build without that design system during open-source development
+- keep a small adapter layer so Engram can build without that design system during open-source development
 - make required design tokens explicit before implementation
 - avoid hardcoding domain colors, labels, icons, or taxonomy names
 - keep the static-export fallback: users can still export a patch JSON without a live write server
 
-The public-domain mystery saga corpus is the preferred real UAT for this design phase. It stays external to Graphify under `public-domaine-mystery-sagas-pack`; Graphify must not vendor the real corpus. Use it to mock concrete UI flows for character canonicalization, aliases, narrator/person splits, relations, evidence review, patch preview and audit trail. See `spec/SPEC_PUBLIC_DOMAIN_MYSTERY_UAT.md`.
+The public-domain mystery saga corpus is the preferred real UAT for this design phase. It stays external to Engram under `public-domaine-mystery-sagas-pack`; Engram must not vendor the real corpus. Use it to mock concrete UI flows for character canonicalization, aliases, narrator/person splits, relations, evidence review, patch preview and audit trail. See `spec/SPEC_PUBLIC_DOMAIN_MYSTERY_UAT.md`.
 
 Required token categories before implementation:
 
@@ -507,7 +507,7 @@ Scene node `id` field — see `StudioSceneNode` in `src/studio-scene.ts`.
 - Validate a patch that accepts a candidate match.
 - Dry-run apply the patch and verify changed-file preview.
 - Apply the patch in a disposable repo and verify only authoritative project-owned files change.
-- Rebuild Graphify and verify derived ontology artifacts reflect the applied decision.
+- Rebuild Engram and verify derived ontology artifacts reflect the applied decision.
 - Start read-only MCP and verify mutation tools are absent.
 - Start write-enabled MCP and verify mutation tools require dry-run or confirmation.
 - Start read-only studio and export a patch JSON.

@@ -34,7 +34,7 @@ import {
 const tempDirs: string[] = [];
 
 function makeTempRoot(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-c1-check-update-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-c1-check-update-"));
   tempDirs.push(dir);
   mkdirSync(join(dir, ".engram"), { recursive: true });
   return dir;
@@ -175,7 +175,7 @@ describe("C1: checkUpdate detects unanswered label instructions", () => {
 
 describe("C1: --no-description regression — opted-out update does NOT create false pending marker", () => {
   it("no instruction files emitted → checkUpdate stays current (no false pending)", () => {
-    // This simulates: user ran `graphify update --no-description --no-label`.
+    // This simulates: user ran `engram update --no-description --no-label`.
     // No instruction files are emitted → checkUpdate must NOT report pending.
     const root = makeTempRoot();
     // Directories exist but are empty (or don't exist at all).

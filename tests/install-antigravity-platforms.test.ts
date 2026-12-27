@@ -37,7 +37,7 @@ describe("M11 — antigravity global skill path (9985940 #1079)", () => {
 // ---------------------------------------------------------------------------
 describe("Antigravity project install writes rules and workflows", () => {
   it("projectInstall('antigravity') writes .agents/rules/engram.md", () => {
-    const projectDir = mkdtempSync(join(tmpdir(), "graphify-m12-antigrav-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "engram-m12-antigrav-"));
     tempDirs.push(projectDir);
 
     // Intercept the global skill write by providing a fake home skill dir.
@@ -55,7 +55,7 @@ describe("Antigravity project install writes rules and workflows", () => {
   });
 
   it("projectInstall('antigravity') writes .agents/workflows/engram.md", () => {
-    const projectDir = mkdtempSync(join(tmpdir(), "graphify-m12-wf-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "engram-m12-wf-"));
     tempDirs.push(projectDir);
 
     try {
@@ -70,7 +70,7 @@ describe("Antigravity project install writes rules and workflows", () => {
   });
 
   it("projectInstall('antigravity') writes project-local SKILL.md under .agents/", () => {
-    const projectDir = mkdtempSync(join(tmpdir(), "graphify-m12-skill-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "engram-m12-skill-"));
     tempDirs.push(projectDir);
 
     try {
@@ -89,11 +89,11 @@ describe("Antigravity project install writes rules and workflows", () => {
 // ---------------------------------------------------------------------------
 describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
   it("uninstallAll removes the .claude/settings.json hook and keeps other hooks", () => {
-    const projectDir = mkdtempSync(join(tmpdir(), "graphify-m23-uninstall-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "engram-m23-uninstall-"));
     tempDirs.push(projectDir);
     mkdirSync(join(projectDir, ".claude"), { recursive: true });
 
-    // Set up a settings.json with a graphify hook + an unrelated hook.
+    // Set up a settings.json with a Engram hook + an unrelated hook.
     writeFileSync(
       join(projectDir, ".claude", "settings.json"),
       JSON.stringify({
@@ -116,7 +116,7 @@ describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
       }, null, 2),
       "utf-8",
     );
-    // Create a CLAUDE.md with graphify section.
+    // Create a CLAUDE.md with Engram section.
     writeFileSync(
       join(projectDir, "CLAUDE.md"),
       "# Project\n\n## graphify\nSome graphify content\n",
@@ -132,7 +132,7 @@ describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
       (e.hooks ?? []).map((h) => h.command ?? ""),
     );
 
-    // graphify hooks removed.
+    // Engram hooks removed.
     expect(commands.some((c) => c.includes("graphify"))).toBe(false);
     // unrelated hook preserved.
     expect(commands.some((c) => c.includes("some-other-tool"))).toBe(true);
@@ -144,7 +144,7 @@ describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
 // ---------------------------------------------------------------------------
 describe("Antigravity registers the Read/Glob PreToolUse hook", () => {
   it("installClaudeHook registers a Read|Glob matcher hook", () => {
-    const projectDir = mkdtempSync(join(tmpdir(), "graphify-m24-readhook-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "engram-m24-readhook-"));
     tempDirs.push(projectDir);
 
     installClaudeHook(projectDir);
@@ -159,7 +159,7 @@ describe("Antigravity registers the Read/Glob PreToolUse hook", () => {
   });
 
   it("Read|Glob hook command references .graphify/graph.json", () => {
-    const projectDir = mkdtempSync(join(tmpdir(), "graphify-m24-readhook-cmd-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "engram-m24-readhook-cmd-"));
     tempDirs.push(projectDir);
 
     installClaudeHook(projectDir);
@@ -179,12 +179,12 @@ describe("Antigravity registers the Read/Glob PreToolUse hook", () => {
     const cmd = (readHook?.hooks ?? [])[0]?.command ?? "";
     // The command should check for the graph file before nudging.
     expect(cmd).toContain(".graphify/graph.json");
-    // The additionalContext must include graphify guidance.
+    // The additionalContext must include Engram guidance.
     expect(cmd).toContain("graphify");
   });
 
   it("installClaudeHook idempotently deduplicates both hooks on re-install", () => {
-    const projectDir = mkdtempSync(join(tmpdir(), "graphify-m24-dedup-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "engram-m24-dedup-"));
     tempDirs.push(projectDir);
 
     installClaudeHook(projectDir);

@@ -7,27 +7,27 @@
 - Activation: explicit config or assistant skill flow only
 - Default behavior: no direct LLM provider calls
 
-This spec defines narrow execution ports for optional Graphify features that need text or vision reasoning. It separates Graphify core from provider SDKs, API keys, batch APIs and external LLM mesh runtimes. The current direct-provider implementation uses Vercel AI SDK as a temporary adapter layer; the port is intentionally narrow so it can be replaced by the future Entropic SDK.
+This spec defines narrow execution ports for optional Engram features that need text or vision reasoning. It separates Engram core from provider SDKs, API keys, batch APIs and external LLM mesh runtimes. The current direct-provider implementation uses Vercel AI SDK as a temporary adapter layer; the port is intentionally narrow so it can be replaced by the future Entropic SDK.
 
 ## Problem
 
-Graphify's core architecture is assistant-first:
+Engram's core architecture is assistant-first:
 
 - deterministic local commands prepare inputs
 - assistant skills perform semantic extraction
-- Graphify validates, builds, clusters, reports and exports
+- Engram validates, builds, clusters, reports and exports
 
 New optional dataprep features need a clean way to choose between:
 
 - the current assistant path, where Codex/Claude/Gemini does the work
-- batch provider calls, where Graphify writes requests and imports results
+- batch provider calls, where Engram writes requests and imports results
 - a custom mesh/runtime, such as a separately published internal provider layer
 
 Without explicit ports, provider logic will leak into PDF/OCR preparation, image routing, profile validation and ontology compilation.
 
 ## Goals
 
-- Keep Graphify core provider-neutral.
+- Keep Engram core provider-neutral.
 - Make direct LLM execution opt-in.
 - Support assistant, direct, batch and mesh/custom modes with the same logical contracts.
 - Keep secrets outside committed config and generated artifacts.
@@ -36,11 +36,11 @@ Without explicit ports, provider logic will leak into PDF/OCR preparation, image
 
 ## Non-Goals
 
-- Do not add a resident Graphify backend.
+- Do not add a resident Engram backend.
 - Do not make Vercel AI SDK a permanent product abstraction. It is allowed as a temporary direct-provider adapter until the Entropic SDK replaces it.
-- Do not make Graphify responsible for organization-wide model governance.
+- Do not make Engram responsible for organization-wide model governance.
 - Do not add embeddings or vector stores.
-- Do not make provider calls during default `$graphify`.
+- Do not make provider calls during default `$engram`.
 - Do not store raw API keys in `.graphify/`.
 
 ## Compatibility Contract
@@ -60,35 +60,35 @@ Existing commands that use assistant skills remain valid. Optional LLM ports onl
 `assistant`
 
 - Default for advanced semantic work.
-- Graphify writes manifests, prompts and validation contracts.
+- Engram writes manifests, prompts and validation contracts.
 - The active assistant performs reasoning and writes sidecars.
-- No API key is required by Graphify runtime.
+- No API key is required by Engram runtime.
 
 `batch`
 
-- Graphify writes provider-neutral or adapter-specific batch requests.
+- Engram writes provider-neutral or adapter-specific batch requests.
 - A provider adapter handles upload/submission/status/download/import.
-- Batch outputs are normalized into Graphify sidecars.
+- Batch outputs are normalized into Engram sidecars.
 - Provider credentials are required through environment variables or local uncommitted config.
 
 `direct`
 
-- Graphify calls a configured provider directly through the temporary Vercel AI SDK adapter.
+- Engram calls a configured provider directly through the temporary Vercel AI SDK adapter.
 - Supported providers are OpenAI, Anthropic, Google Gemini, Mistral and Cohere.
 - This mode is explicit only: command flag or `llm_execution.mode: direct`.
 - Provider credentials are read from environment variables only.
 - The implementation keeps upstream-style token-aware chunking, bounded parallelism and retry/merge outside the provider SDK.
-- This mode must be removable without changing Graphify extraction, validation, build, report or export contracts.
+- This mode must be removable without changing Engram extraction, validation, build, report or export contracts.
 
 `mesh`
 
-- Graphify calls a local or package-provided LLM mesh adapter.
+- Engram calls a local or package-provided LLM mesh adapter.
 - The mesh owns provider selection, retries, quotas and policy.
-- Graphify still validates normalized responses against its schemas.
+- Engram still validates normalized responses against its schemas.
 
 `off`
 
-- Graphify prepares deterministic artifacts only.
+- Engram prepares deterministic artifacts only.
 - No assistant prompt, provider request or mesh call is produced.
 
 ## Human Review And Ambiguity Policy
@@ -101,7 +101,7 @@ Rules:
 - Provider outputs that pass schema validation but carry uncertain semantics are marked `needs_review`.
 - `needs_review` records remain auditable and can feed reports.
 - `needs_review` records cannot be promoted into hardened ontology outputs or accepted routing matrices.
-- Human or assistant review can create labels, proposed rules, or review decisions, but deterministic Graphify replay and validation own acceptance.
+- Human or assistant review can create labels, proposed rules, or review decisions, but deterministic Engram replay and validation own acceptance.
 
 ## Config Shape
 
@@ -129,7 +129,7 @@ Rules:
 - `mode: mesh` requires an explicitly injected `TextJsonGenerationClient`; config does not resolve an adapter package or module. `llm_execution.mesh.adapter` is rejected. Construct the runtime with `createGraphifyMesh`, wrap it with `meshTextJsonClient` from the ESM-only `@sentropic/graphify/llm-mesh` subpath, and inject it into the intended stage.
 - Response validation belongs to the consumer and runs before routed completion. Validation-bearing calls require a mesh exposing `generateValidated`, as returned by `createGraphifyMesh`; a plain `LlmMesh` is rejected before generation for those calls.
 - `env:NAME` references are resolved at runtime and never written back with secret values.
-- Model names are never implied by Graphify core.
+- Model names are never implied by Engram core.
 
 ## Core Ports
 
@@ -167,7 +167,7 @@ These are logical ports. Concrete file names and class names can change during i
 - core passes normalized inputs
 - adapters handle provider mechanics
 - adapters return JSON values plus audit metadata
-- core validates returned JSON against Graphify schemas
+- core validates returned JSON against Engram schemas
 
 ## Provider Boundary
 
@@ -180,7 +180,7 @@ Provider adapters may know about:
 - retry semantics
 - provider response metadata
 
-Graphify core may know only:
+Engram core may know only:
 
 - requested capability: text JSON, vision JSON, batch vision JSON
 - configured model aliases
@@ -200,7 +200,7 @@ Secrets can be supplied by:
 
 Secrets must not be:
 
-- committed to Graphify examples
+- committed to Engram examples
 - written to `.graphify/`
 - embedded in manifests
 - included in reports
@@ -229,9 +229,9 @@ This preserves the current skill flow and keeps Codex/Claude/Gemini as valid pro
 
 Assistant-as-calibration-analyst is a supported role:
 
-- Graphify prepares samples, primary outputs, reports and proposed output paths.
+- Engram prepares samples, primary outputs, reports and proposed output paths.
 - The assistant reviews evidence and proposes machine-readable labels or rule changes.
-- Graphify replays proposed rules deterministically before accepting them.
+- Engram replays proposed rules deterministically before accepting them.
 - The assistant must not make production route decisions at runtime.
 
 ## Batch Adapter
@@ -255,7 +255,7 @@ Batch requests must include enough context for reproducibility:
 
 ## Mesh Adapter
 
-The mesh adapter is for a separately managed LLM runtime. Graphify should treat it as a black box with a stable local API:
+The mesh adapter is for a separately managed LLM runtime. Engram should treat it as a black box with a stable local API:
 
 ```ts
 export interface LlmMeshAdapter {
@@ -266,7 +266,7 @@ export interface LlmMeshAdapter {
 }
 ```
 
-This is the preferred integration point for an external multi-provider runtime. Vercel AI SDK or any other SDK can exist behind this adapter, but should not become a Graphify core dependency unless there is a separate product decision.
+This is the preferred integration point for an external multi-provider runtime. Vercel AI SDK or any other SDK can exist behind this adapter, but should not become an Engram core dependency unless there is a separate product decision.
 
 ## Error Behavior
 
@@ -292,7 +292,7 @@ Automated tests should cover:
 
 ## UAT
 
-- Run baseline `$graphify .` and verify no provider initialization logs appear.
+- Run baseline `$engram .` and verify no provider initialization logs appear.
 - Run image dataprep in `assistant` mode and verify only manifest/prompt artifacts are written.
 - Run batch export with mocked provider config and verify JSONL is created without submitting.
 - Import synthetic batch results and verify normalized sidecars pass schema validation.

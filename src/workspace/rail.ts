@@ -3,7 +3,7 @@
  * results). Pure-string HTML helper used by `renderWorkspaceShell`. The
  * rendered DOM carries `data-action` / `data-rail-section` attributes so
  * a client-side controller can dispatch the matching reducer action
- * (SET_ACTIVE_TYPE, SET_FACET, PIN_ENTITY, …) without Graphify core
+ * (SET_ACTIVE_TYPE, SET_FACET, PIN_ENTITY, …) without Engram core
  * shipping a JS bundle.
  *
  * Hard constraint: this module is corpus-neutral. The only strings it

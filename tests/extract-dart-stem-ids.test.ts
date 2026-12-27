@@ -8,7 +8,7 @@ import { extractWithDiagnostics } from "../src/extract.js";
 describe("Dart child node IDs are stem-based", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-dart-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-dart-"));
   });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 

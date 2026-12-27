@@ -52,7 +52,7 @@ projection. A publishable target must therefore prove both:
   or another explicitly configured full store.
 
 This is not only a bad artifact choice. It exposes a product gap: once a target
-configuration is decided, Graphify does not persist that decision as an
+configuration is decided, Engram does not persist that decision as an
 auditable target, does not stamp the resolved policy into a run manifest, and
 does not run deterministic QA against the final bundle.
 
@@ -115,21 +115,21 @@ metrics.
   session that made them.
 - Stamp every producing run with the resolved target and resolved policy so
   actual outputs can be compared with what was intended.
-- Provide a deterministic `graphify qa` command that evaluates the final bundle,
+- Provide a deterministic `engram qa` command that evaluates the final bundle,
   not only the intermediate `.graphify/graph.json`.
 - Make QA generic and project-configured; no Sherlock or mystery constants in
-  Graphify core.
+  Engram core.
 - Make publication/export commands able to fail closed when the target says QA
   is blocking.
 - Keep the QA engine offline: no LLM, no network, no hidden sampling.
 
 ## Non-Goals
 
-- Do not decide global Graphify citation defaults in this spec. The target layer
+- Do not decide global Engram citation defaults in this spec. The target layer
   can override them per project/publication.
 - Do not add mention-level citation extraction. QA can detect an insufficient
   count but cannot invent missing citations.
-- Do not hardcode mystery pack UAT thresholds in Graphify core.
+- Do not hardcode mystery pack UAT thresholds in Engram core.
 - Do not require every local experimental graph to pass publication QA. Blocking
   applies only when a target is selected or a publication command opts into it.
 - Do not require semantic community labels unless the target config asks for
@@ -189,7 +189,7 @@ quality:
           edges:
             max_drop: 0
         max_missing_descriptions: 0
-        max_orphan_nodes: 0     # target-specific, not a global Graphify default
+        max_orphan_nodes: 0     # target-specific, not a global Engram default
       reconciliation:
         min_candidates: 31
         shrink_guard:
@@ -239,11 +239,11 @@ Rules:
 - `--target <id>` selects `quality.targets.<id>`.
 - `--bundle <path>` overrides the target `bundle_path` only for the QA input
   under evaluation; it does not mutate the target or the resolved manifest.
-- If `publication.blocking: true`, `graphify qa --target <id>` exits non-zero
+- If `publication.blocking: true`, `engram qa --target <id>` exits non-zero
   on any error even without `--fail-on-error`; `--fail-on-error` exists for
   advisory targets and CI scripts that want strictness.
 - A QA-only target may omit producer fields, but a publication target may not.
-- `graphify qa` must not require the full normalized project config when the
+- `engram qa` must not require the full normalized project config when the
   file is used only as a target contract. The current project config loader
   requires `profile.path` and `inputs.corpus`; QA therefore uses a tolerant
   target loader that parses and validates only `quality.targets`. Producer
@@ -277,7 +277,7 @@ QA computes the sha256 over canonical JSON: sorted object keys, no insignificant
 whitespace, stable array order. A blocking target that sets
 `require_producer_proof: true` passes only when:
 
-- the manifest embeds this structured contract or references a Graphify built-in
+- the manifest embeds this structured contract or references an Engram built-in
   contract ID known to the installed version;
 - the computed contract hash is present in
   `citations.extraction.allowed_contract_hashes`;
@@ -304,7 +304,7 @@ omit it, but then they cannot pass a blocking publication target.
   "target_hash": "sha256:...",
   "graphify_version": "0.14.x",
   "producer": {
-    "command": "graphify studio bundle",
+    "command": "engram studio bundle",
     "cwd": "/path/to/project",
     "git_head": "..."
   },
@@ -399,7 +399,7 @@ blocking publication target, the manifest is mandatory and these are errors:
 - source path matching `publication.deny_source_path_patterns`
 - artifact hash mismatch
 - stale or mismatched precomputed QA report for the bundle being served, copied,
-  or pushed. A standalone `graphify qa` run produces the report and does not
+  or pushed. A standalone `engram qa` run produces the report and does not
   require one to exist beforehand.
 
 The manifest must not claim exhaustive citations merely because
@@ -411,9 +411,9 @@ are separate facts and are validated separately.
 Add:
 
 ```bash
-graphify qa --target mystery_public_studio --bundle .graphify/studio
-graphify qa --target mystery_public_studio --bundle .graphify/studio --write-report
-graphify qa --target mystery_public_studio --bundle .graphify/studio --fail-on-error
+engram qa --target mystery_public_studio --bundle .graphify/studio
+engram qa --target mystery_public_studio --bundle .graphify/studio --write-report
+engram qa --target mystery_public_studio --bundle .graphify/studio --fail-on-error
 ```
 
 Output:
@@ -560,11 +560,12 @@ candidate set.
 ## Publication Integration
 
 Publication-like commands must take a target and run QA on the final staged
-bundle before serving, copying, or pushing it.
+bundle before serving, copying, or pushing it. The following example uses the
+proposed `engram studio bundle` command, which the CLI does not yet provide.
 
 ```bash
-graphify studio bundle --target mystery_public_studio --out .graphify/studio-next
-graphify qa --target mystery_public_studio --bundle .graphify/studio-next --fail-on-error
+engram studio bundle --target mystery_public_studio --out .graphify/studio-next
+engram qa --target mystery_public_studio --bundle .graphify/studio-next --fail-on-error
 ```
 
 If `quality.targets.<id>.publication.blocking` is true, the publication command
@@ -595,7 +596,7 @@ ignored or overwritten.
 ### D2 - Citation inline surface
 
 Recommendation: target config separates user-facing citation display from
-storage. Graphify defaults may remain bounded, but a publication target can
+storage. Engram defaults may remain bounded, but a publication target can
 require full display via `ontology/citations.json` and still keep
 `graph.json` lean with `inline.mode: top_k`. `inline.mode: full` remains
 available only as an explicit small-bundle choice.
@@ -612,15 +613,15 @@ contract, not a UI convention.
 
 ### D3 - QA blocking semantics
 
-Recommendation: `graphify qa` is advisory for non-publication targets, blocking
+Recommendation: `engram qa` is advisory for non-publication targets, blocking
 with `--fail-on-error`, and always blocking for targets whose
 `publication.blocking` is true. This keeps experiments cheap while making
 publish flows safe.
 
 ### D4 - Domain thresholds
 
-Recommendation: thresholds live in the project target, not in Graphify code.
-Graphify provides generic predicates; the mystery pack supplies values like
+Recommendation: thresholds live in the project target, not in Engram code.
+Engram provides generic predicates; the mystery pack supplies values like
 `character_sherlock_holmes >= 89` and `reconciliation >= 31`.
 
 ### D5 - Evaluation surface
@@ -638,7 +639,7 @@ silently regressing from the last accepted bundle.
 
 ### D7 - QA config loader
 
-Recommendation: implement a target-only config parser for `graphify qa` and keep
+Recommendation: implement a target-only config parser for `engram qa` and keep
 the existing strict project config loader for producer commands. This allows a
 repo to commit a minimal QA target without also declaring an ontology profile or
 corpus, while still letting full project builds validate their richer config.
@@ -690,7 +691,7 @@ not a substitute for full-store coverage.
 
 - Extend `GraphifyProjectConfig` / `NormalizedProjectConfig` with
   `quality.targets`.
-- Add a target-only loader so `graphify qa` can read `quality.targets` without
+- Add a target-only loader so `engram qa` can read `quality.targets` without
   requiring `profile.path` / `inputs.corpus`.
 - Wire target-selected citation knobs into `resolveCitationPolicyForRoot` only
   for implementation fields that already exist (`describeCap`, numeric
@@ -701,7 +702,7 @@ not a substitute for full-store coverage.
   contracts; do not hash raw prompt text as the only proof.
 - Extend target manifests so artifacts are structured provenance records.
 - Bind QA reports to target, manifest, and artifact hashes.
-- Add CLI command `graphify qa`.
+- Add CLI command `engram qa`.
 - Keep QA report writing deterministic and sorted.
 - Add fixture tests for:
   - target config validation

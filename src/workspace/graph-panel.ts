@@ -3,7 +3,7 @@
  *
  * Server-rendered metrics header for the legacy ontology-studio workspace. The
  * interactive visual surface is now the static Ontology Studio export (see
- * `graphify studio export`); this panel only renders the focus-subgraph metrics
+ * `engram studio export`); this panel only renders the focus-subgraph metrics
  * header, which reflects the viewer state (focus / hops / showWeakLinks /
  * selection) and gives an immediate read on how a state change reshapes the
  * slice.

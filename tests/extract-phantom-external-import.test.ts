@@ -20,7 +20,7 @@ describe("phantom external import", () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-phantom-import-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-phantom-import-"));
   });
 
   afterEach(() => {

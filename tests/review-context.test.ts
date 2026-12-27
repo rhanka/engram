@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 function tempProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-review-context-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-review-context-"));
   tempDirs.push(dir);
   return dir;
 }

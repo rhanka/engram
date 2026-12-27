@@ -12,7 +12,7 @@ This spec defines a generic image dataprep layer for PDF/OCR outputs, standalone
 
 ## Problem
 
-Graphify already prepares PDFs before semantic extraction:
+Engram already prepares PDFs before semantic extraction:
 
 - text-layer PDFs become Markdown sidecars
 - scanned or low-text PDFs can use Mistral OCR
@@ -27,7 +27,7 @@ The missing layer is structured image dataprep:
 - support offline batch processing and result import
 - preserve provenance from image crop back to source document and page
 
-This must not turn Graphify into a domain-specific document parser. The image routing vocabulary, target node types, relation types and model choices must come from project config and ontology profile extensions.
+This must not turn Engram into a domain-specific document parser. The image routing vocabulary, target node types, relation types and model choices must come from project config and ontology profile extensions.
 
 ## Goals
 
@@ -37,11 +37,11 @@ This must not turn Graphify into a domain-specific document parser. The image ro
 - Support deterministic routing decisions from structured caption output.
 - Support three execution styles through the LLM execution ports spec: assistant, batch, and mesh/custom.
 - Preserve exact provenance to original file, page, crop artifact and OCR sidecar.
-- Keep Graphify generic: no built-in customer, regulated-domain, or proprietary ontology terms.
+- Keep Engram generic: no built-in customer, regulated-domain, or proprietary ontology terms.
 
 ## Non-Goals
 
-- Do not change normal `$graphify` behavior without explicit config.
+- Do not change normal `$engram` behavior without explicit config.
 - Do not hardcode model names as product defaults.
 - Do not hardcode domain-specific visual classes, node types or relation types.
 - Do not send rendered full-page PDF screenshots to vision models by default.
@@ -71,11 +71,11 @@ Default ambiguity policy is `review-required non-blocking`.
 
 Rules:
 
-- Graphify continues the local build when an image caption, routing signal or imported provider result is ambiguous.
+- Engram continues the local build when an image caption, routing signal or imported provider result is ambiguous.
 - Ambiguous records are marked `needs_review`.
 - Ambiguous records remain auditable sidecars, but they are excluded from hardened ontology outputs and accepted routing matrices.
 - Ambiguous records are reported in dataprep/profile reports.
-- Graphify must not silently promote an ambiguous image finding into an authoritative extraction, accepted routing rule or hardened ontology output.
+- Engram must not silently promote an ambiguous image finding into an authoritative extraction, accepted routing rule or hardened ontology output.
 
 ## Pipeline Position
 
@@ -125,8 +125,8 @@ Rules:
 
 - `mode` is defined in `SPEC_LLM_EXECUTION_PORTS.md`.
 - `artifact_source: ocr_crops` means use OCR-extracted image assets, not full-page screenshots.
-- `primary_model` and `deep_model` are symbolic config values. Graphify must not choose vendor-specific defaults in core.
-- `caption_schema` and `routing_profile` name versioned Graphify schemas.
+- `primary_model` and `deep_model` are symbolic config values. Engram must not choose vendor-specific defaults in core.
+- `caption_schema` and `routing_profile` name versioned Engram schemas.
 - Missing model/provider config in `assistant` mode is valid because the assistant performs the work.
 - Missing model/provider config in `batch` or `mesh` mode fails before any partial provider call.
 - `calibration.rules_path` and `calibration.labels_path` are project-owned, versionable files resolved relative to the config file.
@@ -252,16 +252,16 @@ The routing engine must be deterministic TypeScript. It must not ask a model whi
 
 ## Calibration-First Routing
 
-Graphify must not ship magic default cascade rules. Deterministic rules are calibrated per project or profile.
+Engram must not ship magic default cascade rules. Deterministic rules are calibrated per project or profile.
 
 The calibration workflow is:
 
-1. `sample`: Graphify selects a deterministic, stratified set of image artifacts and writes `.graphify/calibration/<run-id>/samples.json`.
+1. `sample`: Engram selects a deterministic, stratified set of image artifacts and writes `.graphify/calibration/<run-id>/samples.json`.
 2. `primary`: the configured primary model or assistant flow produces `generic_image_caption_v1` plus `generic_image_routing_v1` for every sample.
 3. `label`: an assistant acting as calibration analyst reviews samples, captions, and optional paired model outputs, then proposes labels in the project-owned labels file.
-4. `propose`: Graphify or the assistant proposes a deterministic routing matrix in `.graphify/calibration/<run-id>/proposed-rules.yaml`.
-5. `replay`: Graphify applies the proposed rules without provider calls and compares routes against labels.
-6. `decide`: Graphify writes a calibration report with one decision: `accept_matrix`, `revise_matrix`, `reject_cascade`, or `pending_labels`.
+4. `propose`: Engram or the assistant proposes a deterministic routing matrix in `.graphify/calibration/<run-id>/proposed-rules.yaml`.
+5. `replay`: Engram applies the proposed rules without provider calls and compares routes against labels.
+6. `decide`: Engram writes a calibration report with one decision: `accept_matrix`, `revise_matrix`, `reject_cascade`, or `pending_labels`.
 7. `promote`: only an accepted matrix can be copied into the project-owned `calibration.rules_path`.
 
 Assistant role:
@@ -331,7 +331,7 @@ Rules:
 - Rules are project behavior and should be committed by consuming projects when used in production.
 - `.graphify/calibration/` proposals are not accepted rules.
 - A production cascade must require `decision: accept_matrix`.
-- If the matrix is not accepted, Graphify must block automatic cascade routing and require `assistant`, `primary-only`, or `off`.
+- If the matrix is not accepted, Engram must block automatic cascade routing and require `assistant`, `primary-only`, or `off`.
 
 ## Calibration Gate
 
@@ -373,7 +373,7 @@ These commands are runtime building blocks for skills and adapters. They do not 
 
 ## Assistant Flow
 
-Assistant mode does not call a provider from Graphify runtime. Instead, Graphify writes a compact manifest and prompt instructions so Codex, Claude, Gemini, or another assistant can:
+Assistant mode does not call a provider from Engram runtime. Instead, Engram writes a compact manifest and prompt instructions so Codex, Claude, Gemini, or another assistant can:
 
 - inspect listed crops
 - write caption JSON sidecars
@@ -417,7 +417,7 @@ Automated tests should cover:
 
 ## UAT
 
-- Run baseline `$graphify .` in a repo without config and verify no `.graphify/image-dataprep/` is created.
+- Run baseline `$engram .` in a repo without config and verify no `.graphify/image-dataprep/` is created.
 - Run configured assistant mode on synthetic OCR crops and verify a manifest is created without provider calls.
 - Import synthetic caption outputs and verify routing sidecars are generated.
 - Run profile validation and verify invalid type hints are warnings or errors according to profile policy.

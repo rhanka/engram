@@ -9,7 +9,7 @@ import type { OntologyCitation } from "../src/types.js";
 
 const cleanupDirs: string[] = [];
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-citations-persist-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-citations-persist-"));
   cleanupDirs.push(dir);
   return dir;
 }

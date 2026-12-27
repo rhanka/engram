@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 function tempProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-cluster-only-missing-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-cluster-only-missing-"));
   tempDirs.push(dir);
   return dir;
 }

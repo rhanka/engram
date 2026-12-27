@@ -1,10 +1,10 @@
 /**
  * LLM-backed community naming for the standalone CLI.
  *
- * When graphify runs inside an orchestrating agent (Claude Code / Gemini CLI), the
+ * When Engram runs inside an orchestrating agent (Claude Code / Gemini CLI), the
  * agent names communities itself per skill.md Step 5 — it reads the analysis file
- * and writes 2-5 word names with its own reasoning, no API call. When graphify is
- * run as a bare CLI (`graphify cluster-only .`), there is no agent to do that step,
+ * and writes 2-5 word names with its own reasoning, no API call. When Engram is
+ * run as a bare CLI (`engram cluster-only .`), there is no agent to do that step,
  * so community labels stay "Community 0/1/2..." unless this module is invoked.
  *
  * This module fills that gap: given the graph and its communities, it asks the
@@ -604,7 +604,7 @@ export interface GenerateCommunityLabelsOptions {
    * Inject an already-constructed TextJsonGenerationClient (the mesh client, in
    * radar's live wiring). Like an injected `callLlm`, its presence is a
    * programmatic opt-in to the direct path; the client carries the per-call
-   * `maxOutputTokens` budget and graphify never sees its transport.
+   * `maxOutputTokens` budget and Engram never sees its transport.
    */
   textClient?: TextJsonGenerationClient;
   /** Suppress stderr messages about missing backend / errors. */
@@ -684,7 +684,7 @@ export async function generateCommunityLabels(
       ? "direct"
       : options.mode === "assistant"
         ? "assistant"
-        : // Auto (SPEC_GRAPHIFY § Enrichment Stages): resolve to ASSISTANT/emit
+        : // Auto (SPEC_ENGRAM § Enrichment Stages): resolve to ASSISTANT/emit
           // unless `--label-mode direct` is EXPLICITLY requested. A detected
           // backend / API key (incl. a discovered `.env`) must NOT silently
           // switch to direct. An INJECTED `callLlm` is a programmatic direct

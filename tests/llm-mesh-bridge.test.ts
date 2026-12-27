@@ -42,7 +42,7 @@ const generateResponse: GenerateResponse = {
 };
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-mesh-bridge-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-mesh-bridge-"));
   tempDirs.push(dir);
   return dir;
 }

@@ -43,7 +43,7 @@ export interface TemporalRecallOptions {
   asOf: string | number;
   /** Explicit graph.json source. Selecting it forces the file path. */
   graph?: string;
-  /** Graphify project config (state dir plus optional storage mirror). */
+  /** Engram project config (state dir plus optional storage mirror). */
   config?: string;
   /** Explicit GraphStore id. Otherwise env/config may select a store. */
   store?: string;

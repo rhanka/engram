@@ -7,7 +7,7 @@
  * synchronous solve when no Worker is available (SSR / jsdom tests), so this file
  * is only ever loaded in a real browser.
  */
-import { computeLayout } from "@graphify/graph-layout";
+import { computeLayout } from "@engram/graph-layout";
 
 self.onmessage = (event) => {
   const { id, nodes, edges, options } = event.data ?? {};

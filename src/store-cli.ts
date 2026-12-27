@@ -1,5 +1,5 @@
 /**
- * `graphify store push` / `graphify store status` — CLI glue that productionizes
+ * `engram store push` / `engram store status` — CLI glue that productionizes
  * the DB instant-grouping path (storage LOTs 1/2/3, PRs #235/#239/#247).
  *
  * `store push` loads a `.graphify` graph and pushes it to the configured
@@ -34,11 +34,11 @@ import type {
 } from "./storage/types.js";
 import type { NormalizedProjectConfig } from "./types.js";
 
-/** Options accepted by `graphify store push`. */
+/** Options accepted by `engram store push`. */
 export interface StorePushCliOptions {
   /** Explicit graph.json path; overrides the config-derived path. */
   graph?: string;
-  /** Graphify project config path; resolves the graph dir + storage.mirrors. */
+  /** Engram project config path; resolves the graph dir + storage.mirrors. */
   config?: string;
   /** Store backend id; overrides GRAPHIFY_STORE / storage.mirrors[0]. */
   store?: string;
@@ -57,9 +57,9 @@ export interface StorePushCliOptions {
   scene?: string;
 }
 
-/** Options accepted by `graphify store status`. */
+/** Options accepted by `engram store status`. */
 export interface StoreStatusCliOptions {
-  /** Graphify project config path; resolves storage.mirrors. */
+  /** Engram project config path; resolves storage.mirrors. */
   config?: string;
   /** Store backend id; overrides GRAPHIFY_STORE / storage.mirrors[0]. */
   store?: string;

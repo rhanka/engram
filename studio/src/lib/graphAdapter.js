@@ -2,7 +2,7 @@ const compareCodeUnits = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 /**
  * GraphLike -> Studio scene adapter.
  *
- * Pure-data mapping from a Graphify `graph.json` payload to the scene shape
+ * Pure-data mapping from a Engram `graph.json` payload to the scene shape
  * consumed by GraphCanvas and then converted to `@sentropic/graph` buffers. No
  * DOM, no d3. This module is the single source of truth the workspace state and
  * the vitest suite both build on.
@@ -21,7 +21,7 @@ const compareCodeUnits = (a, b) => a < b ? -1 : a > b ? 1 : 0;
  *     assertion/review/evidence fields are preserved for profile adapters
  */
 
-import { computeLayout } from "@graphify/graph-layout";
+import { computeLayout } from "@engram/graph-layout";
 import {
   closedTemporalBounds,
   closedTemporalProjectionMetadata,
@@ -35,7 +35,7 @@ import {
 // from @sentropic/graph, so this back-reference creates no import cycle.
 import { colorForGroup } from "./graphRendererPayload.js";
 
-/** Graphify persists `links`; some adapters/tests pass `edges`. Accept both. */
+/** Engram persists `links`; some adapters/tests pass `edges`. Accept both. */
 export function graphEdges(graph) {
   if (!graph) return [];
   return graph.edges ?? graph.links ?? [];
@@ -259,7 +259,7 @@ export function dashForRelation(relation) {
 
 /**
  * Shape-per-type fallback ring for types NOT in the curated {@link TYPE_SHAPE}
- * map. A non-profile graph (graphify's own corpus, the aero contribution pack,
+ * map. A non-profile graph (Engram's own corpus, the aero contribution pack,
  * any `file_type`-typed graph) carries types like `code` / `concept` / `Commit`
  * that the narrative TYPE_SHAPE map never anticipated — they previously ALL fell
  * back to the constant `dot`, so the canvas showed one glyph for every type and

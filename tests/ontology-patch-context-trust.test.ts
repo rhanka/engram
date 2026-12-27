@@ -29,7 +29,7 @@ import { writeOntologyWriteFixture } from "./helpers/ontology-write-fixture.js";
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-trust-roundtrip-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-trust-roundtrip-"));
   cleanupDirs.push(dir);
   return dir;
 }

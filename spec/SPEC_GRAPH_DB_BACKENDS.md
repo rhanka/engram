@@ -85,7 +85,7 @@ paths dominate.
 
 ## Lot sequence (smallest first)
 
-LOT 0 `graphify store push` CLI wiring (registry exists, command missing) →
+LOT 0 `engram store push` CLI wiring (registry exists, command missing) →
 LOT 1 Postgres group aggregates + `/groups` + rail counts (the instant-regroupement win) →
 LOT 2 subtree + k-hop (recursive CTE) →
 LOT 3 windowed scene loader + `graph_positions` (kills the 33 MB transfer) →

@@ -21,7 +21,7 @@ import type { BatchTextJsonClient, BatchTextJsonExportInput, BatchTextJsonExport
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-wiki-batch-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-wiki-batch-"));
   tempDirs.push(dir);
   return dir;
 }

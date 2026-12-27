@@ -7,7 +7,7 @@ import { persistCommunityLabels, resolveCommunityLabels } from "../src/community
 const cleanupDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-community-labels-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-community-labels-"));
   cleanupDirs.push(dir);
   return dir;
 }

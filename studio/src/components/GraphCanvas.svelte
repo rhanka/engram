@@ -261,7 +261,7 @@
   let colorMode = $state(COLOR_BY_FOLDER);
   // The Color-by options exposed by the segmented control.
   const COLOR_MODES = [
-    // graphify terms (not codeflow's code-graph vocabulary): community/container,
+    // Engram terms (not codeflow's code-graph vocabulary): community/container,
     // typed layer / node_type = ontology, degree heat. English UI — i18n later.
     { id: COLOR_BY_FOLDER, label: "Community" },
     { id: COLOR_BY_LAYER, label: "Ontology" },

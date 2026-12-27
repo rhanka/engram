@@ -18,7 +18,7 @@ function edgeLabels(result: ExtractionResult, relation: string): Array<[string, 
 
 describe("Ruby module/factory containers", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-ruby-containers-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-ruby-containers-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits a container node for `module Foo` with attached methods", async () => {
@@ -81,7 +81,7 @@ describe("Ruby module/factory containers", () => {
 
 describe("Ruby mixes_in edges", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-ruby-mixins-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-ruby-mixins-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits mixes_in for include/extend/prepend with constant args", async () => {

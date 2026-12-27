@@ -590,7 +590,7 @@ export interface OntologyCitation {
   region?: [number, number, number, number];
   /** Explicit source modality for viewer routing; otherwise consumers derive it from the source. */
   modality?: CitationModality;
-  /** Optional excerpt alias for Radar/text-match consumers; quote remains the graphify canonical text. */
+  /** Optional excerpt alias for Radar/text-match consumers; quote remains the Engram canonical text. */
   excerpt?: string;
   /** Optional source-text span for consumers that can map quote offsets back to layout. */
   quoteSpan?: [number, number];
@@ -795,7 +795,7 @@ export type OntologyLinkLlmTrigger =
 
 /**
  * Declarative configuration for the `llm` detector. The model PROPOSES typed
- * spans only; resolution stays with graphify's exact/none resolver + the
+ * spans only; resolution stays with Engram's exact/none resolver + the
  * verbatim gate. Budget/dry_run are honored before any provider call is made.
  */
 export interface OntologyLinkLlmConfig {

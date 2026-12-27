@@ -18,7 +18,7 @@ import type { NormalizedOntologyProfile, OntologyProfile, RegistryRecord } from 
 const cleanup: string[] = [];
 
 function tempRoot(): string {
-  const root = mkdtempSync(join(tmpdir(), "graphify-link-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-link-"));
   cleanup.push(root);
   return root;
 }
@@ -67,7 +67,7 @@ afterEach(() => {
   while (cleanup.length > 0) rmSync(cleanup.pop()!, { recursive: true, force: true });
 });
 
-describe("graphify link deterministic core", () => {
+describe("engram link deterministic core", () => {
   it("links a lexicon mention only within its frontmatter partition with raw-file offsets", async () => {
     const root = tempRoot();
     const source = writeDoc(root, "compton.md", "---\nmunicipality: compton\n---\n\nLe code C-15 est applicable.\n");

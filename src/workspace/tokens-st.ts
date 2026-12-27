@@ -5,7 +5,7 @@
  * + `@sentropic/design-system-themes` (compileTheme + sentTechTheme), which emit
  * the canonical `--st-*` CSS custom properties.
  *
- * `@sentropic/design-system-themes` is ESM-only (no CJS export), and graphify
+ * `@sentropic/design-system-themes` is ESM-only (no CJS export), and Engram
  * ships a CJS bundle too, so importing it at RUNTIME breaks `require()`. The
  * token CSS is deterministic, so it is pre-compiled at BUILD time by
  * `scripts/gen-st-tokens.mjs` into `tokens-st-css.generated.ts` (a bundled

@@ -6,7 +6,7 @@
  * namespace-blind clear or a shared key); 3 terminal tombstones never reappear at any replay
  * or recovery cut (breaks if an add bypasses the tombstone set or last-touch order); 4 state
  * persists across reopen (breaks if the manifest/snapshot write is not atomic or not re-read);
- * 5 existing graphify uses of FileGraphStore/pgvector stay unchanged (breaks on any edit to them).
+ * 5 existing Engram uses of FileGraphStore/pgvector stay unchanged (breaks on any edit to them).
  */
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";

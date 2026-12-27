@@ -45,15 +45,15 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 **Ordering constraint**: Track C MUST land before Track B's Svelte reconciliation studio. The studio inherits the HTML accessibility + visual encoding patterns shipped by C2/C3, otherwise it ships with the same gaps and we re-do them in the studio layer.
 
 **Plan (1/3)** — lots scoped, sizing per drumbeat audit:
-- [x] **Lot C1 — Review-precision** (S/M, ~5 days). Ports GraphStore adapter, flow tracing, affected-flows, review context, unified-diff/risk scoring, criticality weights, security keywords, test-gap detection. Builds on existing `graphify review-*` and `src/flows.ts`. Lot scope is captured; implementation not started.
-- [ ] **Lot C2 — HTML a11y** (S/M, ~3–4 days). Tab order, ARIA labels, focus management, live regions, help overlay, labelled search, status announcements, contrast / colour-blind palette. Lands in `graphify export html` first; CI gate via `axe-core` or `pa11y` on an HTML fixture.
+- [x] **Lot C1 — Review-precision** (S/M, ~5 days). Ports GraphStore adapter, flow tracing, affected-flows, review context, unified-diff/risk scoring, criticality weights, security keywords, test-gap detection. Builds on existing `engram review-*` and `src/flows.ts`. Lot scope is captured; implementation not started.
+- [ ] **Lot C2 — HTML a11y** (S/M, ~3–4 days). Tab order, ARIA labels, focus management, live regions, help overlay, labelled search, status announcements, contrast / colour-blind palette. Lands in `engram export html` first; CI gate via `axe-core` or `pa11y` on an HTML fixture.
 - [ ] **Lot C3 — Node-shape + edge encoding + legend** (S, ~2–3 days). Sources: rows 11–15, 18 in the HTML a11y / visual matrix. Non-colour-only file_type cue, edge direction clarification, edge style by relation, legend panel, inline SVG icons. Depends on C2 styling layer.
 
 **Mapping policy (C3 prerequisite)** — Domain mappings MUST be configurable, NOT hard-coded:
 
 - File-type → shape mapping (e.g. `code → dot`, `test → square`, `config → triangle`, `doc → house`) defaults to a code-corpus profile, but the configured-profile mode (`graphify.yaml`) can override it per ontology node type so non-code corpora (papers, mystery characters, ontology entities) get domain-appropriate shapes.
 - Relation → edge style mapping (e.g. `calls → solid`, `imports_from → dashed`, `tested_by → dotted`) defaults to common code relations, but profiles can declare their own relation styles. The mystery profile, for example, could map `alias_of → dashed`, `appears_in → solid`, `same_as → double-line`.
-- Skills must propose mappings from sampled candidates (e.g. for a fresh corpus, run a calibration that suggests reasonable defaults) and emit them as profile patches — never silently inject mystery- or code-specific defaults into Graphify built-ins.
+- Skills must propose mappings from sampled candidates (e.g. for a fresh corpus, run a calibration that suggests reasonable defaults) and emit them as profile patches — never silently inject mystery- or code-specific defaults into Engram built-ins.
 - Open question to resolve before C3 starts: where the mapping lives in the profile schema (`outputs.html.shape_map` and `outputs.html.edge_style_map`? `ontology.node_types.<Type>.html_shape`? a new `visualization` block?). Decide and lock in the spec before any vis.js rewrite.
 
 **Infra (0/3)**
@@ -83,7 +83,7 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 - Add: `spec/SPEC_ONTOLOGY_LIFECYCLE_RECONCILIATION.md`
 - Modify: `spec/SPEC_ONTOLOGY_DATAPREP_PROFILES.md`
 - Modify: `spec/SPEC_ONTOLOGY_OUTPUT_ARTIFACTS.md`
-- Modify: `spec/SPEC_GRAPHIFY.md`
+- Modify: `spec/SPEC_ENGRAM.md`
 - Modify: `PLAN.md`
 
 - [x] Specify that derived `graph.json` and `.graphify/ontology/*.json` must not be edited directly.
@@ -122,7 +122,7 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 - [x] Generate candidate node types, relation types, registry bindings and hardening rules as reviewable proposals.
 - [x] Emit profile diffs rather than overwriting ontology profiles.
 - [x] Teach skills to run discovery, present proposals and wait for user approval before applying changes.
-- [x] Ensure assistants never invent project-specific ontology content in Graphify package docs, fixtures or tests.
+- [x] Ensure assistants never invent project-specific ontology content in Engram package docs, fixtures or tests.
 
 ## Task D: Patch Core And Deterministic Apply
 
@@ -149,8 +149,8 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 - Modify: README and skills
 - Modify/Add: tests
 
-- [x] Keep `graphify serve` read-only by default.
-- [x] Add explicit `graphify ontology serve --write --config graphify.yaml`.
+- [x] Keep `engram serve` read-only by default.
+- [x] Add explicit `engram ontology serve --write --config graphify.yaml`.
 - [x] Expose mutation tools only in write mode.
 - [x] Require dry-run or explicit confirmation for non-dry-run apply.
 - [x] Reuse the same patch core as CLI and future studio.
@@ -185,7 +185,7 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 - [x] Generate deterministic entity-match candidates from ontology output nodes and evidence refs.
 - [x] Expose candidate generation through CLI and skill runtime.
 - [x] Expose read-only candidate APIs before any browser write UI.
-- [x] Implement read-only studio served by `graphify ontology studio --config graphify.yaml`.
+- [x] Implement read-only studio served by `engram ontology studio --config graphify.yaml`.
 - [ ] Implement write-enabled studio only with `--write`, localhost binding and local token.
 - [ ] Route every write through patch validate/dry-run/apply APIs.
 - [ ] Add UI for accept/reject/create/merge/status/relation patch operations.
@@ -198,14 +198,14 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 - Modify: `README.md`
 - Modify: translated READMEs when present
 - Modify: `src/skills/*`
-- Modify: `spec/SPEC_GRAPHIFY.md`
+- Modify: `spec/SPEC_ENGRAM.md`
 - Modify: `PLAN.md`
 
 - [x] Update README with generic ontology lifecycle explanation and clear opt-in behavior.
 - [x] Update skills to propose patches, validate first, ask before write apply, warn on dirty worktrees and never edit `graph.json`.
 - [x] Add UAT instructions for CLI patch workflow, MCP read-only/write modes and public-domain mystery studio mock scenarios.
 - [x] Run `npm run lint`, `npm run build`, `npm test`, `npm run test:smoke` when runtime behavior changes.
-- [x] Run `npx graphify hook-rebuild` after code changes and `graphify portable-check .graphify` before committing graph artifacts.
+- [x] Run `npx engram hook-rebuild` after code changes and `engram portable-check .graphify` before committing graph artifacts.
 
 ## Task I: Direct LLM Backends Through Vercel AI SDK
 
@@ -223,20 +223,20 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 - Modify: `spec/SPEC_LLM_EXECUTION_PORTS.md`
 - Modify: `PLAN.md`
 
-**Boundary:** This is a temporary provider abstraction. Keep the Graphify contract narrow so it can be replaced by the future Entropic SDK without rewriting extraction, validation or reporting.
+**Boundary:** This is a temporary provider abstraction. Keep the Engram contract narrow so it can be replaced by the future Entropic SDK without rewriting extraction, validation or reporting.
 
 - [x] Extend `llm_execution.mode` with explicit opt-in `direct`; default behavior remains assistant mode.
 - [x] Use Vercel AI SDK packages for direct providers: OpenAI, Anthropic, Google Gemini, Mistral and Cohere.
 - [x] Keep default models: `claude-sonnet-4-6`, `gpt-5.5`, `gemini-3.1-pro-preview-customtools`, `mistral-small-2603`, and a configurable Cohere default.
 - [x] Implement credential preflight through environment variables only; never persist API keys in config, `.graphify`, logs or reports.
 - [x] Implement token-aware chunking, bounded parallelism and merge for direct semantic extraction.
-- [x] Wire `graphify extract --backend <provider>` to direct semantic extraction when no `--semantic` file is provided.
+- [x] Wire `engram extract --backend <provider>` to direct semantic extraction when no `--semantic` file is provided.
 - [x] Keep CI on mocked provider calls by default, with real-provider UAT gated by explicit environment flags.
 - [x] Add CI real-provider direct LLM UAT on `main` pushes and same-repository PRs only; no `workflow_dispatch`, no fork PR secret exposure.
 - [x] Provision GitHub secrets: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `COHERE_API_KEY`.
 - [x] Add optional local UAT instructions for `../matchID/deces-ui/` and a small synthetic text corpus using keys from local `.env`.
 - [x] Update README translations for the new direct-backend contract; skills remain assistant-orchestration-first and do not need a command-flow change in this lot.
-- [x] Run `npm run build`, targeted Vitest tests, full `npm test`, `npx graphify hook-rebuild`, and `portable-check` before final commit.
+- [x] Run `npm run build`, targeted Vitest tests, full `npm test`, `npx engram hook-rebuild`, and `portable-check` before final commit.
 - [x] Publish direct-backend release as `graphifyy@0.7.5` after merge to `main` and tag CI pass.
 
 **Optional local UAT after build:**
@@ -245,13 +245,13 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 set -a
 . ../entropic/.env
 set +a
-graphify extract ../matchID/deces-ui --backend anthropic --model claude-sonnet-4-6 --no-cluster --out /tmp/graphify-direct-anthropic
-graphify extract ./tmp/direct-uat-corpus --backend openai --model gpt-5.5 --no-cluster --out /tmp/graphify-direct-openai
+engram extract ../matchID/deces-ui --backend anthropic --model claude-sonnet-4-6 --no-cluster --out /tmp/graphify-direct-anthropic
+engram extract ./tmp/direct-uat-corpus --backend openai --model gpt-5.5 --no-cluster --out /tmp/graphify-direct-openai
 ```
 
 **Executed UAT:**
 - [x] Real Anthropic direct backend on synthetic `/tmp` Markdown corpus: `5` nodes, `4` edges, `198` input tokens, `312` output tokens; no API key printed or persisted.
-- [x] Real direct provider integration test on all providers from local `../entropic/.env`: Anthropic, OpenAI, Gemini, Mistral and Cohere all returned valid Graphify JSON.
+- [x] Real direct provider integration test on all providers from local `../entropic/.env`: Anthropic, OpenAI, Gemini, Mistral and Cohere all returned valid Engram JSON.
 
 **Current temporary backend table:**
 
@@ -276,11 +276,11 @@ graphify extract ./tmp/direct-uat-corpus --backend openai --model gpt-5.5 --no-c
 - Later modify: platform skills and skill runtime profile commands
 - Later modify/add: UAT profile files in `../public-domaine-mystery-sagas-pack`
 
-**Boundary:** The public mystery corpus is an external UAT and UI mockup dataset. Graphify must not vendor the corpus and must not hard-code mystery-specific ontology concepts. The product feature is generic configurable evidence/reconciliation policy plus assistant-guided calibration.
+**Boundary:** The public mystery corpus is an external UAT and UI mockup dataset. Engram must not vendor the corpus and must not hard-code mystery-specific ontology concepts. The product feature is generic configurable evidence/reconciliation policy plus assistant-guided calibration.
 
 - [x] Move the public UAT illustration to the standard pack state at `../public-domaine-mystery-sagas-pack/.graphify/`.
 - [x] Keep source selection and regeneration notes in `../public-domaine-mystery-sagas-pack/examples/graphify-three-works/`.
-- [x] Define the UAT ontology as project profile content, not Graphify built-ins.
+- [x] Define the UAT ontology as project profile content, not Engram built-ins.
 - [x] Expand the public UAT to the richer MVP scope: `Character`, `Alias`, `Work`, `ChapterOrStory`, `Case`, `Event`, `Location`, `Object`, `Evidence`, `Organization`, `NarrativeRole`.
 - [x] Specify source-grounded evidence policy with required source ref, required snippet, required confidence, recommended section ref and optional offsets.
 - [x] Specify that evidence/reconciliation policy must be profile-configurable and deterministically validated.
@@ -294,7 +294,7 @@ graphify extract ./tmp/direct-uat-corpus --backend openai --model gpt-5.5 --no-c
 - [x] Ensure every accepted UAT decision cites source evidence and does not require exact offsets yet.
 - [ ] Update README and skills to point to the public pack as the ontology studio/mockup UAT.
 - [ ] Run `npm run lint`, `npm run build`, `npm test`, `npm run test:smoke` after runtime/skill changes.
-- [ ] Regenerate Graphify state and run `node dist/cli.js portable-check .graphify` before committing any Graphify repo `.graphify` artifacts.
+- [ ] Regenerate Engram state and run `node dist/cli.js portable-check .graphify` before committing any Engram repo `.graphify` artifacts.
 
 ## Task K: Source-Grounded Wiki Entity Descriptions
 
@@ -321,7 +321,7 @@ graphify extract ./tmp/direct-uat-corpus --backend openai --model gpt-5.5 --no-c
 - [x] Add description sidecar schema and validation.
 - [x] Render existing validated sidecars in wiki pages without calling any provider.
 - [x] Add deterministic no-provider-call tests for node and community description rendering.
-- [x] Add CLI render opt-in through `graphify export wiki|obsidian --descriptions` for existing sidecar indexes.
+- [x] Add CLI render opt-in through `engram export wiki|obsidian --descriptions` for existing sidecar indexes.
 - [x] Add wiki description generation command/runtime path for assistant/direct, with batch/mesh kept as an explicit follow-up.
 - [ ] Add generation-time `--wiki-descriptions` and `--wiki-community-descriptions` or equivalent config options.
 - [x] Render validated descriptions in community wiki pages and god-node wiki pages.

@@ -1,5 +1,5 @@
 /**
- * `graphify cite` — heuristic GROUNDING engine (WP #24).
+ * `engram cite` — heuristic GROUNDING engine (WP #24).
  *
  * Golden-oracle coverage (the brief's required tests):
  *  (1) a representative OCR-markdown fixture + entities → near-100% grounding
@@ -309,7 +309,7 @@ describe("citeGraph — image nodes ground against the containing document", () 
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs") as typeof import("node:fs");
     const { join } = require("node:path") as typeof import("node:path");
     const { tmpdir } = require("node:os") as typeof import("node:os");
-    const root = mkdtempSync(join(tmpdir(), "graphify-cite-img-"));
+    const root = mkdtempSync(join(tmpdir(), "engram-cite-img-"));
     mkdirSync(join(root, "doc_images"), { recursive: true });
     writeFileSync(join(root, "doc.md"), OCR_MARKDOWN, "utf-8");
 
@@ -338,7 +338,7 @@ describe("citeGraph — image nodes ground against the containing document", () 
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs") as typeof import("node:fs");
     const { join } = require("node:path") as typeof import("node:path");
     const { tmpdir } = require("node:os") as typeof import("node:os");
-    const root = mkdtempSync(join(tmpdir(), "graphify-cite-img-exists-"));
+    const root = mkdtempSync(join(tmpdir(), "engram-cite-img-exists-"));
     mkdirSync(join(root, "doc_images"), { recursive: true });
     writeFileSync(join(root, "doc.md"), OCR_MARKDOWN, "utf-8");
     // The image file ACTUALLY EXISTS — a few bytes of (binary-ish) content that
@@ -510,7 +510,7 @@ describe("citeGraph — near-100% grounding (ia-aero 876/876 analogue)", () => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs") as typeof import("node:fs");
     const { join } = require("node:path") as typeof import("node:path");
     const { tmpdir } = require("node:os") as typeof import("node:os");
-    const root = mkdtempSync(join(tmpdir(), "graphify-cite-"));
+    const root = mkdtempSync(join(tmpdir(), "engram-cite-"));
     mkdirSync(join(root, "src"), { recursive: true });
     writeFileSync(join(root, "src", "paper.md"), OCR_MARKDOWN, "utf-8");
 
@@ -543,7 +543,7 @@ describe("citeGraph — near-100% grounding (ia-aero 876/876 analogue)", () => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs") as typeof import("node:fs");
     const { join } = require("node:path") as typeof import("node:path");
     const { tmpdir } = require("node:os") as typeof import("node:os");
-    const root = mkdtempSync(join(tmpdir(), "graphify-cite-"));
+    const root = mkdtempSync(join(tmpdir(), "engram-cite-"));
     mkdirSync(join(root, "src"), { recursive: true });
     writeFileSync(join(root, "src", "paper.md"), OCR_MARKDOWN, "utf-8");
 
@@ -568,7 +568,7 @@ describe("citeGraph — near-100% grounding (ia-aero 876/876 analogue)", () => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs") as typeof import("node:fs");
     const { join } = require("node:path") as typeof import("node:path");
     const { tmpdir } = require("node:os") as typeof import("node:os");
-    const root = mkdtempSync(join(tmpdir(), "graphify-cite-"));
+    const root = mkdtempSync(join(tmpdir(), "engram-cite-"));
     mkdirSync(join(root, "src"), { recursive: true });
     writeFileSync(join(root, "src", "paper.md"), OCR_MARKDOWN, "utf-8");
 
@@ -592,7 +592,7 @@ describe("citeGraph — union-not-clobber", () => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs") as typeof import("node:fs");
     const { join } = require("node:path") as typeof import("node:path");
     const { tmpdir } = require("node:os") as typeof import("node:os");
-    const root = mkdtempSync(join(tmpdir(), "graphify-cite-"));
+    const root = mkdtempSync(join(tmpdir(), "engram-cite-"));
     mkdirSync(join(root, "src"), { recursive: true });
     writeFileSync(join(root, "src", "paper.md"), OCR_MARKDOWN, "utf-8");
 

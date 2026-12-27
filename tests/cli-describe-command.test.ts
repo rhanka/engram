@@ -1,6 +1,6 @@
 /**
- * Tests for `graphify describe [path]` — the non-destructive node-description
- * command that mirrors `graphify label [path]`.
+ * Tests for `engram describe [path]` — the non-destructive node-description
+ * command that mirrors `engram label [path]`.
  *
  * These tests do NOT invoke the real CLI binary; they exercise the command
  * action logic via the same in-process pattern as other cli tests in this repo.
@@ -150,7 +150,7 @@ async function runDescribeCommand(
 // Tests
 // ---------------------------------------------------------------------------
 
-describe("graphify describe [path]", () => {
+describe("engram describe [path]", () => {
   let root: string;
 
   afterEach(() => {

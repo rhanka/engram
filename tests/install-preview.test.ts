@@ -122,7 +122,7 @@ describe("install mutation previews", () => {
   });
 
   it("prints the preview before mutating project install files", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-install-preview-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-install-preview-"));
     tempDirs.push(dir);
     const logs: string[] = [];
     const originalLog = console.log;

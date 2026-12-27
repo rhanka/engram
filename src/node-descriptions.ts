@@ -2,7 +2,7 @@ import { compareCodeUnits } from "./graph-json-serialization.js";
 /**
  * LLM-backed node descriptions for the standalone CLI (WP11).
  *
- * WP11 flips graphify descriptions from opt-in to on-by-default and extends
+ * WP11 flips Engram descriptions from opt-in to on-by-default and extends
  * them from "entity" nodes (the wiki-sidecar god-node path) to *every* graph
  * node — including CODE symbols (functions / classes / constants), which
  * previously had no `description` at all.
@@ -11,7 +11,7 @@ import { compareCodeUnits } from "./graph-json-serialization.js";
  * `.graphify/wiki/descriptions/` and never mutates `graph.json`), this module
  * writes a short natural-language `description` attribute *directly onto the
  * graph node* so it round-trips through `toJson` into `graph.json`. That is the
- * field reviewers, the Studio node-info panel, and `graphify query` read.
+ * field reviewers, the Studio node-info panel, and `engram query` read.
  *
  * Design choices (mirrors `community-labeling.ts` deliberately):
  * - Reuses `DIRECT_LLM_PROVIDERS` / `directProviderCredentialEnv` /
@@ -23,10 +23,10 @@ import { compareCodeUnits } from "./graph-json-serialization.js";
  * - Auto-detect walks `DIRECT_LLM_PROVIDERS` and returns the first whose
  *   credential env var is present; mirrors `detectLabelingBackend()`.
  * - NO-KEY DEFAULT — assistant/skill mode: when no API backend is configured
- *   and the user has not forced `--description-mode direct`, graphify emits
+ *   and the user has not forced `--description-mode direct`, Engram emits
  *   per-batch instruction files (`.engram/description-instructions/`) for the
  *   host assistant (Claude Code, Codex, Gemini CLI…) to fill in. A subsequent
- *   `graphify update` call ingests the completed JSON answers and stamps them
+ *   `engram update` call ingests the completed JSON answers and stamps them
  *   onto graph.json. This is the same two-step pattern as `wiki describe
  *   --mode assistant` (`createAssistantTextJsonClient`); no parallel mechanism.
  * - Graceful degradation: no backend / API error / malformed reply skips
@@ -984,14 +984,14 @@ export interface GenerateNodeDescriptionsOptions {
    * Inject an already-constructed TextJsonGenerationClient (the mesh client, in
    * radar's live wiring). Like an injected `callLlm`, its presence is a
    * programmatic opt-in to the direct path; the client carries the per-call
-   * `maxOutputTokens` budget and graphify never sees its transport.
+   * `maxOutputTokens` budget and Engram never sees its transport.
    */
   textClient?: TextJsonGenerationClient;
   /** Suppress stderr messages about missing backend / errors. */
   quiet?: boolean;
   /**
    * Only (re)describe nodes whose `description` attr is empty/absent. Powers
-   * `graphify update --fill-missing` — an idempotent re-run that fills gaps
+   * `engram update --fill-missing` — an idempotent re-run that fills gaps
    * without re-spending tokens on already-described nodes.
    */
   onlyMissing?: boolean;
@@ -1217,7 +1217,7 @@ export async function generateNodeDescriptions(
       ? "direct"
       : options.mode === "assistant"
         ? "assistant"
-        : // Auto (SPEC_GRAPHIFY § Enrichment Stages): resolve to ASSISTANT/emit
+        : // Auto (SPEC_ENGRAM § Enrichment Stages): resolve to ASSISTANT/emit
           // unless `--description-mode direct` is EXPLICITLY requested. The mere
           // presence of a detected backend / API key (incl. a discovered `.env`)
           // must NOT silently switch to direct. An INJECTED `callLlm` is a

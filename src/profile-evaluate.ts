@@ -1,7 +1,7 @@
 /**
- * L5 — `graphify profile evaluate`.
+ * L5 — `engram profile evaluate`.
  *
- * Deterministic, $0 (no LLM) measurement of a `graphify link` run against a
+ * Deterministic, $0 (no LLM) measurement of a `engram link` run against a
  * hand-labelled gold set expressed in the SAME occurrence schema as L1
  * (`TypedEntityOccurrenceV1`). It crosses the two sets by exact span identity
  * and emits precision/recall metrics plus a CI gate.

@@ -17,7 +17,7 @@ import type { OntologyCitation } from "../src/types.js";
 
 const cleanupDirs: string[] = [];
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-describe-existing-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-describe-existing-"));
   cleanupDirs.push(dir);
   return dir;
 }

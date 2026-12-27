@@ -20,7 +20,7 @@ import type { Extraction } from "../src/types.js";
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-ontology-hierarchies-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-ontology-hierarchies-"));
   cleanupDirs.push(dir);
   return dir;
 }

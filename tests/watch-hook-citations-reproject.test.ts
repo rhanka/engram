@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 function project(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-hook-cit-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-hook-cit-"));
   tempDirs.push(dir);
   // A code file so the AST rebuild proceeds (non-empty graph).
   writeFileSync(join(dir, "mod.ts"), "export function alpha() { return beta(); }\nfunction beta() { return 1; }\n", "utf-8");

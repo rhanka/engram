@@ -9,7 +9,7 @@ import { requireHostDriver } from "./host-driver.js";
 /**
  * Neo4j GraphStore adapter (SPEC_STORAGE_BACKENDS.md, "Neo4j Adapter (v1)").
  *
- * Creates a live-push mirror of a Graphify graph into Neo4j using batched
+ * Creates a live-push mirror of a Engram graph into Neo4j using batched
  * UNWIND statements. The driver is NEVER imported statically; it is always
  * supplied by the host through `deps.driverModule`.
  *

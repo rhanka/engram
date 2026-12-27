@@ -60,7 +60,7 @@ describe("assertGraphJsonFileSize", () => {
   });
 
   it("returns silently for a small file", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-size-guard-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-size-guard-"));
     try {
       const path = join(dir, "graph.json");
       writeFileSync(path, JSON.stringify({ nodes: [], links: [] }), "utf-8");

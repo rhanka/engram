@@ -34,7 +34,7 @@ function grammarAvailable(result: ExtractionResult): boolean {
 
 describe("Java field type references", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-java-typeref-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-java-typeref-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits field + generic_arg references and skips primitives", async () => {
@@ -115,7 +115,7 @@ describe("Java field type references", () => {
 
 describe("Lot 2: C++ base-class template-argument references (#1592)", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-cpp-typeref-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-cpp-typeref-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits inherits + generic_arg references for a templated base", async () => {
@@ -150,7 +150,7 @@ describe("Lot 2: C++ base-class template-argument references (#1592)", () => {
 
 describe("Lot 2: Rust struct/enum field type references (#1582, #1579)", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-rust-typeref-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-rust-typeref-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits references for named-struct, tuple-struct and enum-variant field types", async () => {
@@ -191,7 +191,7 @@ describe("Lot 2: Rust struct/enum field type references (#1582, #1579)", () => {
 
 describe("Lot 2: PHP property + promoted-ctor type references (#1590)", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-php-typeref-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-php-typeref-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits field references for typed properties and promoted constructor params", async () => {
@@ -225,7 +225,7 @@ describe("Lot 2: PHP property + promoted-ctor type references (#1590)", () => {
 // locally and asserts in CI (mirrors extract-swift-extensions.test.ts).
 describe("Lot 2: C# field + property type references (#1591)", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-csharp-typeref-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-csharp-typeref-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits field references for fields and auto-properties incl. generic args", async () => {
@@ -258,7 +258,7 @@ describe("Lot 2: C# field + property type references (#1591)", () => {
 // assert in CI.
 describe("Lot 2: Scala val/var field type references (#1587)", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-scala-typeref-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-scala-typeref-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits field references for both val and var declarations", async () => {
@@ -287,7 +287,7 @@ describe("Lot 2: Scala val/var field type references (#1587)", () => {
 // assert in CI.
 describe("Lot 2: Swift enum associated-value type references (#1593)", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-swift-typeref-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-swift-typeref-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits references from an enum to its associated-value types", async () => {

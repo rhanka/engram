@@ -19,7 +19,7 @@ import type { NormalizedOntologyProfile, OntologyProfile, RegistryRecord } from 
 const cleanup: string[] = [];
 
 function tempRoot(): string {
-  const root = mkdtempSync(join(tmpdir(), "graphify-link-llm-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-link-llm-"));
   cleanup.push(root);
   return root;
 }
@@ -69,7 +69,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("graphify link — llm detector proposes, graphify resolves", () => {
+describe("engram link — llm detector proposes, graphify resolves", () => {
   it("resolves an LLM span via the EXACT resolver, never trusting the model's id hint", async () => {
     const root = tempRoot();
     const source = writeDoc(root, "compton.md", "Le code C-15 borne la zone.");
@@ -149,7 +149,7 @@ describe("graphify link — llm detector proposes, graphify resolves", () => {
   });
 });
 
-describe("graphify link — hybrid-recall trigger discipline", () => {
+describe("engram link — hybrid-recall trigger discipline", () => {
   it("calls the LLM only for documents where the $0 detectors found nothing", async () => {
     const root = tempRoot();
     const hit = writeDoc(root, "hit.md", "Le code C-15 borne la zone.");     // lexicon finds C-15
@@ -173,7 +173,7 @@ describe("graphify link — hybrid-recall trigger discipline", () => {
   });
 });
 
-describe("graphify link — budget / dry-run gates skip paid calls", () => {
+describe("engram link — budget / dry-run gates skip paid calls", () => {
   it("makes zero calls when budget_usd is 0 and reports LINK_LLM_BUDGET_EXHAUSTED", async () => {
     const root = tempRoot();
     const source = writeDoc(root, "compton.md", "Le code C-15 borne la zone.");
@@ -214,7 +214,7 @@ describe("graphify link — budget / dry-run gates skip paid calls", () => {
   });
 });
 
-describe("graphify link — $0 default preserved (non-regression)", () => {
+describe("engram link — $0 default preserved (non-regression)", () => {
   it("gazetteer-exact makes ZERO LLM calls even when a proposer is provided", async () => {
     const root = tempRoot();
     const source = writeDoc(root, "compton.md", "Le code C-15 borne la zone.");
@@ -268,7 +268,7 @@ describe("graphify link — $0 default preserved (non-regression)", () => {
   });
 });
 
-describe("graphify link — direct provider adapter (offline)", () => {
+describe("engram link — direct provider adapter (offline)", () => {
   it("adapts a TextJsonGenerationClient into a span proposer and links end-to-end", async () => {
     const root = tempRoot();
     const source = writeDoc(root, "compton.md", "Le code C-15 borne la zone.");

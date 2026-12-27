@@ -25,7 +25,7 @@ function filename(): string {
   return join(workspace, "canonical.sqlite");
 }
 
-// Acquire through the graphify-owned factory so the store carries this build's provenance mark and the engine's
+// Acquire through the Engram-owned factory so the store carries this build's provenance mark and the engine's
 // fencing gate admits it (a raw-opener store is refused by the gate). Mirrors the broker native test's helper.
 async function open(filenameValue: string): Promise<FencedSqliteCanonicalMemoryStoreV1> {
   const factory = createCanonicalMemoryStoreFactoryV1({ open: () => openFencedSqliteCanonicalMemoryStoreV1({ filename: filenameValue, clock: { now: () => NOW }, allow_ephemeral_filesystem_store: true }) });

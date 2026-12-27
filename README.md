@@ -417,6 +417,10 @@ Graphology + Louvain (`graphology-communities-louvain`) + tree-sitter + vis-netw
 
 The studio's dense-graph renderer and layout registry come from `@sentropic/graph`, which lives in and is published from the [Sent Tech design system](https://github.com/rhanka/sent-tech-design-system) (`packages/graph`), its single source and publisher. Engram keeps no copy of it: the CLI, the root tests and the studio build all resolve the published package from npm. Renderer changes are made, tested and released in the design system.
 
+## Acknowledgments
+
+Thanks to graphify by Safi Shamsi as a source of inspiration.
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -7,7 +7,7 @@ import { extractJs } from "../src/extract.js";
 
 describe("TS import-equals form", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-import-equals-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-import-equals-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("emits imports_from for `import x = require('./m')`", async () => {

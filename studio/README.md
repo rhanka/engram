@@ -1,4 +1,4 @@
-# Graphify Ontology Studio — client Svelte SPA
+# Engram Ontology Studio — client Svelte SPA
 
 A reactive Svelte 5 + Vite single-page app for the ontology studio. The central
 graph renders through the local `@sentropic/graph` canvas/WebGL renderer.
@@ -48,7 +48,7 @@ npm install            # in this studio/ dir (its own node_modules)
 npm run build          # -> studio/dist (static assets, base "./")
 ```
 
-The built SPA is served by `graphify ontology studio` from **`/studio/`**:
+The built SPA is served by `engram ontology studio` from **`/studio/`**:
 
 - The repo-root `npm run build:studio` builds this app and copies
   `studio/dist` -> `dist/studio-app` (next to the compiled server). The root
@@ -88,7 +88,7 @@ future `@sentropic/cited-source-viewer` package. Contract:
   `refs: CitedSourceRef[]` + `resolveSource(ref) => Promise<{kind:"pdf",data}|{kind:"markdown",text}>`
   (+ `activeIndex`, `title`, `onClose`). It imports ONLY `lib/cited-source/*`
   (quote matcher lifted from radar `pdf-citation-match.ts`, pdf.js engine seeded
-  from radar `SignalPdfOverlay.svelte`) and Svelte — **no graphify import**.
+  from radar `SignalPdfOverlay.svelte`) and Svelte — **no Engram import**.
 - **Impure glue** lives in `lib/citedSources.js` + `App.svelte`: converts
   `node.citations` via the frozen public projection
   (`citationToCitedSourceRef`, `src/cited-source-refs.ts`), fills the
@@ -98,7 +98,7 @@ future `@sentropic/cited-source-viewer` package. Contract:
 
 ### Source-byte resolution (distribution pathing)
 
-`graphify studio export <out> --include-sources` copies every cited file into
+`engram studio export <out> --include-sources` copies every cited file into
 `<out>/sources/<project-relative source_file>` (opt-in, only files actually
 referenced by citations; `--sources-root` overrides the project root, default =
 parent of `--state`). The SPA glue fetches `./sources/<source_file>` relative to
@@ -109,7 +109,7 @@ What works where:
 | Mode | Viewer |
 | --- | --- |
 | Served multi-file bundle (any static server / Pages) | **Full**: PDF render + text-layer highlight, markdown highlight |
-| Live `graphify ontology studio` server | Panel affordance shows; sources 404 (no `/api` source route yet — follow-up) |
+| Live `engram ontology studio` server | Panel affordance shows; sources 404 (no `/api` source route yet — follow-up) |
 | `file://` (double-clicked `studio.html` / `index.html`) | Viewer opens, shows its explicit "Source unavailable" state (browser blocks sibling `file://` fetches; pdf.js worker cannot load either) |
 
 ## License

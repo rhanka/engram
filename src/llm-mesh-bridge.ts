@@ -1,9 +1,9 @@
 /// <reference types="node" />
 
 /**
- * Bridge between graphify's TextJsonGenerationClient contract and a routed
+ * Bridge between Engram's TextJsonGenerationClient contract and a routed
  * @sentropic/llm-mesh runtime. The host supplies routing identity, planner,
- * adapters, and auth; graphify only executes the resulting capabilities.
+ * adapters, and auth; Engram only executes the resulting capabilities.
  */
 
 import {

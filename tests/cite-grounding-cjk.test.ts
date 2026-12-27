@@ -1,5 +1,5 @@
 /**
- * `graphify cite` — CJK term selection width (INC-2).
+ * `engram cite` — CJK term selection width (INC-2).
  *
  * The grounding engine never lacked CJK *support*: `normalizeForMatch` passes
  * ideographs through untouched and the main match path is by substring, not by

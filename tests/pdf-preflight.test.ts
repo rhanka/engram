@@ -34,7 +34,7 @@ describe("PDF preflight and OCR preparation", () => {
   let pdfPath: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "graphify-pdf-preflight-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "engram-pdf-preflight-"));
     tempDirs.push(tmpDir);
     pdfPath = join(tmpDir, "scan.pdf");
     writeFileSync(pdfPath, Buffer.from("%PDF-1.7\n/Image /XObject\n"));

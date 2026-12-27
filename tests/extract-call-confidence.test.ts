@@ -19,7 +19,7 @@ afterEach(() => {
 
 describe("AST call edge confidence", () => {
   it("marks JS call edges as EXTRACTED with full weight", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-extract-js-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-extract-js-"));
     cleanupDirs.push(dir);
 
     const filePath = join(dir, "sample.js");
@@ -42,7 +42,7 @@ describe("AST call edge confidence", () => {
   });
 
   it("does not phantom-link a lowercase call to a different-case definition in case-sensitive languages", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-extract-case-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-extract-case-"));
     cleanupDirs.push(dir);
 
     const filePath = join(dir, "sample.js");
@@ -66,7 +66,7 @@ describe("AST call edge confidence", () => {
   });
 
   it("resolves calls case-insensitively in PHP", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-extract-php-case-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-extract-php-case-"));
     cleanupDirs.push(dir);
 
     const filePath = join(dir, "sample.php");
@@ -91,7 +91,7 @@ describe("AST call edge confidence", () => {
   });
 
   it("uses namespaced Go package import IDs to avoid local file collisions", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-extract-go-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-extract-go-"));
     cleanupDirs.push(dir);
 
     const filePath = join(dir, "main.go");
@@ -117,7 +117,7 @@ describe("AST call edge confidence", () => {
   });
 
   it("skips ambiguous call targets when multiple symbols share the same name", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-extract-js-ambiguous-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-extract-js-ambiguous-"));
     cleanupDirs.push(dir);
 
     const filePath = join(dir, "sample.js");
@@ -147,7 +147,7 @@ describe("AST call edge confidence", () => {
   });
 
   it("keeps Rust scoped calls tied to the matching local type", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-extract-rust-scoped-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-extract-rust-scoped-"));
     cleanupDirs.push(dir);
 
     const filePath = join(dir, "sample.rs");

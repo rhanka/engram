@@ -8,7 +8,7 @@
  * byte-identical result, just on the main thread. Same-shape output either way
  * (`LayoutResult[]` = `{ id, x, y }[]`), so the caller is agnostic to the path.
  */
-import { computeLayout } from "@graphify/graph-layout";
+import { computeLayout } from "@engram/graph-layout";
 
 let worker = null;
 let workerBroken = false;

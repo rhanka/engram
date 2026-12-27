@@ -16,7 +16,7 @@ import { extractPython } from "../src/extract.js";
 describe("Python decorated method node IDs", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-m6-decor-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-m6-decor-"));
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });

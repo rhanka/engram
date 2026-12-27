@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 function makeSpaDir(): string {
-  const spaDir = mkdtempSync(join(tmpdir(), "graphify-spa-"));
+  const spaDir = mkdtempSync(join(tmpdir(), "engram-spa-"));
   dirs.push(spaDir);
   writeFileSync(
     join(spaDir, "index.html"),
@@ -36,11 +36,11 @@ function makeSpaDir(): string {
 
 /**
  * A project root with a corpus + a .graphify state dir whose graph carries
- * citations pointing at project-root-relative source files (the graphify
+ * citations pointing at project-root-relative source files (the Engram
  * `cite` convention), plus one missing file and one absolute locator.
  */
 function makeProject(): { root: string; stateDir: string } {
-  const root = mkdtempSync(join(tmpdir(), "graphify-proj-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-proj-"));
   dirs.push(root);
   mkdirSync(join(root, "corpus"), { recursive: true });
   writeFileSync(join(root, "corpus", "report.pdf"), "%PDF-1.4 fake\n");
@@ -101,7 +101,7 @@ describe("collectCitedSourceFiles / normalizeSourceRelPath", () => {
 describe("buildStaticStudio --include-sources", () => {
   it("is OFF by default: no sources/ dir, result.sources null", () => {
     const { stateDir } = makeProject();
-    const outDir = mkdtempSync(join(tmpdir(), "graphify-out-"));
+    const outDir = mkdtempSync(join(tmpdir(), "engram-out-"));
     dirs.push(outDir);
     const result = buildStaticStudio({ stateDir, outDir, spaDir: makeSpaDir(), singleFile: false });
     expect(result.sources).toBeNull();
@@ -110,7 +110,7 @@ describe("buildStaticStudio --include-sources", () => {
 
   it("copies cited files (incl. sidecar-only ones) under sources/, skips missing + unsafe", () => {
     const { root, stateDir } = makeProject();
-    const outDir = mkdtempSync(join(tmpdir(), "graphify-out-"));
+    const outDir = mkdtempSync(join(tmpdir(), "engram-out-"));
     dirs.push(outDir);
     const warnings: string[] = [];
     const result = buildStaticStudio({
@@ -137,7 +137,7 @@ describe("buildStaticStudio --include-sources", () => {
 
   it("defaults the sources root to the parent of the state dir", () => {
     const { stateDir } = makeProject();
-    const outDir = mkdtempSync(join(tmpdir(), "graphify-out-"));
+    const outDir = mkdtempSync(join(tmpdir(), "engram-out-"));
     dirs.push(outDir);
     const result = buildStaticStudio({
       stateDir,
@@ -152,7 +152,7 @@ describe("buildStaticStudio --include-sources", () => {
 
   it("wipes a stale sources/ dir on re-export without the flag", () => {
     const { root, stateDir } = makeProject();
-    const outDir = mkdtempSync(join(tmpdir(), "graphify-out-"));
+    const outDir = mkdtempSync(join(tmpdir(), "engram-out-"));
     dirs.push(outDir);
     const spaDir = makeSpaDir();
     buildStaticStudio({

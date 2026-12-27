@@ -40,7 +40,7 @@ function edgeLabels(result: ExtractionResult, relation: string): Array<[string, 
 
 describe("Kotlin delegation specifiers", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-kotlin-delegation-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-kotlin-delegation-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("splits inherits (constructor_invocation) and implements (user_type)", async () => {

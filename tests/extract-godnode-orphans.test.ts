@@ -7,7 +7,7 @@ import { extract } from "../src/extract.js";
 /** Arrow callback locals and Markdown fences must not create orphan graph nodes. */
 describe("no phantom nodes from arrow-fn locals or md code blocks", () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "graphify-f0819-1077-")); });
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "engram-f0819-1077-")); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it("does not emit nodes for locals declared inside an arrow callback", async () => {

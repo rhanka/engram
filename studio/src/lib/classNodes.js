@@ -107,7 +107,7 @@ function graphNodeList(graph) {
   return graph?.nodes ?? [];
 }
 
-/** Graphify persists `links`; some callers/tests pass `edges`. Accept both. */
+/** Engram persists `links`; some callers/tests pass `edges`. Accept both. */
 function graphEdgeList(graph) {
   return graph?.edges ?? graph?.links ?? [];
 }

@@ -51,13 +51,13 @@ This section is the architecture boundary. These exclusions are deliberate.
 - **No change to the `OntologyCitation` shape.** `src/types.ts:473-481` stays. Tiering is about WHERE citations live and HOW MANY are inline.
 - **No eager bloat.** `scene.json` and the eager `graph.json` fetch carry only `citation_count` + the K-bounded inline `citations`, never the full per-entity list.
 - **No provider calls added by storage.** Tiering, counting and emitting are deterministic; no LLM call. Exhaustive capture reuses the existing assistant/profile extraction path; corpus-type tuning only changes the prompt cap.
-- **No automatic destructive re-extraction.** Backfill of existing graphs is opt-in (`graphify backfill-citations`); the default for a stale graph is a warning, matching the existing staleness posture.
+- **No automatic destructive re-extraction.** Backfill of existing graphs is opt-in (`engram backfill-citations`); the default for a stale graph is a warning, matching the existing staleness posture.
 
 ## Source of truth (corrected framing)
 
-graphify already treats `graph.json` as canonical for topology + `node.description` (the description-contract work). Citations are a **deliberate, necessary exception**, forced by the user's own two constraints — "extract ALL citations" AND "don't bloat graph.json": the exhaustive set cannot be both lean-on-graph.json and full-on-graph.json. So:
+Engram already treats `graph.json` as canonical for topology + `node.description` (the description-contract work). Citations are a **deliberate, necessary exception**, forced by the user's own two constraints — "extract ALL citations" AND "don't bloat graph.json": the exhaustive set cannot be both lean-on-graph.json and full-on-graph.json. So:
 
-- The **upstream source** of citations is the EXTRACTION output (the per-chunk extraction JSON graphify already persists).
+- The **upstream source** of citations is the EXTRACTION output (the per-chunk extraction JSON Engram already persists).
 - The build aggregation pass produces, in ONE pass over the assembled graph, **two co-derived projections**: graph.json (`citation_count` + K-bounded inline `citations`) and `citations.json` (the full per-entity set). Neither derives from the other; both derive from extraction.
 - `citations.json` is the durable carrier of the exhaustive tail beyond K. It is rebuildable from the extraction output (LLM-free), not from graph.json's K-bounded inline set. graph.json remains canonical for topology + descriptions and delegates the citation tail to this co-derived sidecar.
 
@@ -167,8 +167,8 @@ Key points:
 
 - **Skill (default path, no key).** After detection the skill sets the policy per corpus type when invoking describe/label/extract. Primary path (assistant-first, no API key). The skill writes the resolved cap/K into the invocation; core implies nothing.
 - **CLI flag (override).** Placement corrected after review:
-  - `--citation-cap <n|all>` on the commands that build the description prompt: `graphify describe|label|update` (these call `toJson`/the describe engine). `describe`/`label` have no such flag today (`cli.ts:3853-3858`), so it is added.
-  - `--citations-top-k <n>` on the commands that WRITE graph.json node citations via `toJson`: `graphify extract|update|watch` — NOT the top-level `graphify build` (`cli.ts:2750`), which is a non-LLM profile chain (`validate → dataprep → ontology-output`) that never runs `toJson` and cannot apply the flag.
+  - `--citation-cap <n|all>` on the commands that build the description prompt: `engram describe|label|update` (these call `toJson`/the describe engine). `describe`/`label` have no such flag today (`cli.ts:3853-3858`), so it is added.
+  - `--citations-top-k <n>` on the commands that WRITE graph.json node citations via `toJson`: `engram extract|update|watch` — NOT the top-level `engram build` (`cli.ts:2750`), which is a non-LLM profile chain (`validate → dataprep → ontology-output`) that never runs `toJson` and cannot apply the flag.
   - Precedence (v1): CLI flag > corpus-type default (from `.graphify_detect.json`) > global default (cap 10, K 8). `assistant`-mode skill runs set the corpus-type default before invoking; no key required. (The `citations:` YAML config block is NOT loaded by the code-mode CLI in v1 — flag + corpus-type only; config wiring deferred. The resolver keeps an inert `config` slot for a future tier.)
 
 ## Studio UX
@@ -203,15 +203,15 @@ Today reconciliation PROPOSES merges; it does not apply them or touch `citations
 PROPOSED; freezes at the implementation PR.
 
 ```
-graphify describe [path] --citation-cap <n|all>   # describe-prompt cap (default: corpus-resolved; 3 code / 10 default / all long-doc)
-graphify label    [path] --citation-cap <n|all>
-graphify update   [path] --citation-cap <n|all> --citations-top-k <n>
-graphify extract  [path] --citations-top-k <n>    # inline Level-1 K (default 8); writes graph.json via toJson
-graphify watch           --citations-top-k <n>
+engram describe [path] --citation-cap <n|all>   # describe-prompt cap (default: corpus-resolved; 3 code / 10 default / all long-doc)
+engram label    [path] --citation-cap <n|all>
+engram update   [path] --citation-cap <n|all> --citations-top-k <n>
+engram extract  [path] --citations-top-k <n>    # inline Level-1 K (default 8); writes graph.json via toJson
+engram watch           --citations-top-k <n>
 graphify backfill-citations [path]                # project legacy citations[] -> citation_count + K-set + citations.json (lossy on count)
 ```
 
-`--citations-top-k` is NOT added to the top-level `graphify build` (non-LLM profile chain; does not write graph.json node citations).
+`--citations-top-k` is NOT added to the top-level `engram build` (non-LLM profile chain; does not write graph.json node citations).
 
 ```yaml
 # (v1: NOT loaded by the code-mode CLI — flag + corpus-type only; config wiring
@@ -249,7 +249,7 @@ Automated tests should cover:
 - Re-extract the public-domain mystery graph (25 works); confirm Sherlock/Watson carry `citation_count` in the hundreds (not ~15) and a K-sized inline `citations`. (Backfill alone CANNOT meet this — see Migration.)
 - Open the studio, select Sherlock: count reads the true number immediately; inline top-K renders instantly; the full file→passages list populates on the lazy fetch without a visible graph reload.
 - Confirm `graph.json` size growth is bounded (K citations/node) and the eager fetch stays fast at hub entities.
-- Run `graphify describe` on the mystery corpus: descriptions ground on many distinct sources (cap = all), while a code project's descriptions still cap at 3.
+- Run `engram describe` on the mystery corpus: descriptions ground on many distinct sources (cap = all), while a code project's descriptions still cap at 3.
 - Run `backfill-citations` on a pre-feature graph: renders under the new schema with the lower-bound caveat; re-extract then shows true exhaustive counts.
 
 ## Decisions
@@ -285,7 +285,7 @@ Two independent adversarial Opus 4.8 reviews (2026-06-13) returned BLOCK; all fi
 ## Addendum — WP #24: the `cite` GROUNDING producer + contract delta (2026-06-23)
 
 This addendum extends the 0.14.0 storage spec with the citation-GROUNDING producer
-(`graphify cite`, a.k.a. `ground-citations`) and **reverses** two of the original
+(`engram cite`, a.k.a. `ground-citations`) and **reverses** two of the original
 v1 Non-Goals. The original decisions on storage/tiering remain BINDING; this
 delta is additive and backward-compatible.
 
@@ -306,7 +306,7 @@ delta is additive and backward-compatible.
   three is part of the citation IDENTITY key (`source_file|page|section|paragraph_id`):
   two citations to the same locator with different quotes still dedupe to one.
 
-### `graphify cite [path]` — the GROUNDING producer
+### `engram cite [path]` — the GROUNDING producer
 
 `backfill-citations` only PROJECTS pre-existing `citations[]` into the tiered store;
 `cite` GROUNDS NEW citations by SCANNING the corpus source text — symmetric to
@@ -316,7 +316,7 @@ delta is additive and backward-compatible.
 Flags:
 
 ```
-graphify cite [path]
+engram cite [path]
   --mode <heuristic|assistant|api>   # default heuristic (no key). assistant/api
                                      #   are opt-in recall boosters, gated by the
                                      #   SAME anti-hallucination verbatim check.

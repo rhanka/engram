@@ -1,6 +1,6 @@
 # Mixed Corpus Benchmark
 
-A small mixed-input corpus: Python source files, a markdown paper with arXiv citations, and one image. Tests graphify on different file types in a single run.
+A small mixed-input corpus: Python source files, a markdown paper with arXiv citations, and one image. Tests Engram on different file types in a single run.
 
 ## Corpus (5 files)
 
@@ -17,19 +17,19 @@ Note: the original benchmark included `attention_arabic.png` (an Arabic-language
 ## How to run
 
 ```bash
-npm install -g graphifyy
+npm install -g @sentropic/engram
 
-graphify install                        # Claude Code
-graphify install --platform codex       # Codex
-graphify install --platform opencode    # OpenCode
-graphify install --platform claw        # OpenClaw
+engram install                        # Claude Code
+engram install --platform codex       # Codex
+engram install --platform opencode    # OpenCode
+engram install --platform claw        # OpenClaw
 ```
 
 Then open your AI coding assistant in this directory and type:
 
 ```
-$graphify ./raw        # Codex
-/graphify ./raw        # Claude Code / Gemini CLI / other supported assistants
+$engram ./raw        # Codex
+/engram ./raw        # Claude Code / Gemini CLI / other supported assistants
 ```
 
 ## What to expect

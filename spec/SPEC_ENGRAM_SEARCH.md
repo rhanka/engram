@@ -3,7 +3,7 @@
 ## Status
 
 **Target contract — NOT yet implemented.** This spec defines work-stream **C, Phase A**: an
-offline-first, no-key, in-browser retrieval + answer layer for graphify. It concretely implements two
+offline-first, no-key, in-browser retrieval + answer layer for Engram. It concretely implements two
 techniques the independent benchmark literature says actually pay off — **HippoRAG-style Personalized
 PageRank (PPR)** and **LazyGraphRAG** (no index-time LLM; defer relevance/synthesis to the host
 assistant at query time) — and the lexical floor they sit on (a real **BM25** index + **RRF** fusion).
@@ -20,7 +20,7 @@ The research and double-consensus are settled:
   (arXiv 2506.05690, ICLR'26) + judge-bias (arXiv 2506.06331) verdict, the ranked Phase-A shortlist, and
   the verified substrate facts (§5).
 - `.graphify/scratch/CODEX_GRAPHRAG_CONSENSUS.md` — the codex peer review: **AMEND, narrowly**. Two binding
-  amendments are folded into this spec: (1) PPR is **graphify-owned** (graphology ships ordinary PageRank,
+  amendments are folded into this spec: (1) PPR is **Engram-owned** (graphology ships ordinary PageRank,
   not personalized — verified below), not a `graphology-metrics` drop-in; (2) the benchmark must add
   NDCG@k/MRR, bootstrap CIs, a fixed/cached judge, an explicit gold-set protocol, a PPR latency budget, and
   FastGraphRAG as a reference comparator — **all required before Phase B is blessed**.
@@ -33,7 +33,7 @@ through a **double-consensus review before any implementation.**
 
 ## Product Identity
 
-graphify already does a *proto-GraphRAG* retrieval: a keyword scorer seeds a few nodes, a BFS/DFS expands
+Engram already does a *proto-GraphRAG* retrieval: a keyword scorer seeds a few nodes, a BFS/DFS expands
 them, and a degree-sorted text pack is returned (`src/serve.ts:335` `toolQueryGraph`; CLI `query`
 `src/cli.ts:5081`). Three things are missing for this to be real GraphRAG:
 
@@ -59,7 +59,7 @@ and one frozen output contract, `graphify_answer_pack_v1`. The same core serves 
 ONLINE / AGENT) differing **only** in the seed source and the answerer; the offline mode is the default and
 the hard constraint.
 
-**Non-goals:** no index-time LLM (the LazyGraphRAG principle); no community-report summarization (graphify
+**Non-goals:** no index-time LLM (the LazyGraphRAG principle); no community-report summarization (Engram
 has only flat Louvain, no hierarchical Leiden, no report artifact — Microsoft GraphRAG-global is skipped per
 the research §3 over-hyped call-out); no new runtime dependency in Phase A (PPR reuses `graphology`); no
 embeddings, no reranker, no pgvector in Phase A (all deferred to Phase B).
@@ -68,18 +68,18 @@ embeddings, no reranker, no pgvector in Phase A (all deferred to Phase B).
 
 ## The No-Key Principle (the spine)
 
-Phase A's hard constraint, stronger than "cheap": **graphify's retrieval and answer-pack assembly run with
+Phase A's hard constraint, stronger than "cheap": **Engram's retrieval and answer-pack assembly run with
 no API key, no server, and no model download — from a bare `file://` page.** The graph-aware retrieval
 (BM25 + RRF + PPR + path/community expansion) is **pure compute**; the only LLM in the loop is the **host
-assistant** (the Claude/Codex/Gemini CLI driving graphify, or the studio's host), which performs the
+assistant** (the Claude/Codex/Gemini CLI driving Engram, or the studio's host), which performs the
 LazyGraphRAG query-time **relevance tests** and **synthesis** for free.
 
 The consensus's wording fix is binding (`CODEX_GRAPHRAG_CONSENSUS.md` §3): **"offline" here means
-graphify's retrieval and pack assembly are offline/no-key.** When relevance-testing or synthesis is
-delegated to a host assistant that reaches a network LLM, that is **no-key for graphify** but not
-necessarily air-gapped. The OFFLINE mode therefore guarantees: *zero keyed calls graphify itself makes,
+Engram's retrieval and pack assembly are offline/no-key.** When relevance-testing or synthesis is
+delegated to a host assistant that reaches a network LLM, that is **no-key for Engram** but not
+necessarily air-gapped. The OFFLINE mode therefore guarantees: *zero keyed calls Engram itself makes,
 zero network on the retrieval path*; the answerer is whatever host drives it (in the pure `file://` studio
-case, a human reading the pack; in the CLI case, the assistant). A configuration that requires graphify to
+case, a human reading the pack; in the CLI case, the assistant). A configuration that requires Engram to
 hold a key scores **0** on the offline-capability metric regardless of quality (research §2.2).
 
 ---
@@ -93,7 +93,7 @@ differ on exactly two seams: the **seed source** and the **answerer**.
 | --- | --- | --- | --- | --- | --- |
 | **OFFLINE** (default; `file://`, in-browser) | BM25 over `search-index.json` (in-browser) | PPR + path/community (pure compute) | **Host assistant** relevance-test + synthesis (no key) | No | No (retrieval); answerer = host |
 | **ONLINE** (server + pgvector) | BM25 ⊕ pgvector vector recall, fused by RRF | PPR + path/community (server-side) | Host assistant, or a configured LLM | Only if a keyed embedder/LLM is configured | Yes (server tier) |
-| **WITH-RAG-AGENT** (MCP `answer_graph`) | BM25 (+ vector if online) | PPR + path/community | The **calling agent** runs relevance-tests + synthesis over the returned pack | No (graphify) | No (graphify) |
+| **WITH-RAG-AGENT** (MCP `answer_graph`) | BM25 (+ vector if online) | PPR + path/community | The **calling agent** runs relevance-tests + synthesis over the returned pack | No (Engram) | No (Engram) |
 
 The core is **mode-agnostic**: it consumes a ranked seed list and a graph, and emits a pack. OFFLINE
 supplies BM25 seeds and inlines the index; ONLINE adds a vector channel and RRF-fuses; AGENT hands the pack
@@ -130,7 +130,7 @@ Each indexed document = one **entity node**. Fields (BM25F, weighted):
 
 - `label` (highest weight) — `node.label`.
 - `description` (mid) — `node.description` where present (WP11 contextual description; the Anthropic
-  contextual-retrieval lever the research §1 B3 notes graphify gets "for free"). **Optional**: absent on
+  contextual-retrieval lever the research §1 B3 notes Engram gets "for free"). **Optional**: absent on
   some corpora (the scratch mystery export carries 0 per-node descriptions — measured — yet 2287 citation
   quotes; the code graph carries descriptions but 0 quotes). The index degrades field-by-field.
 - `quote` (mid) — the **verbatim citation spans** carried on the node's inline `citations[]` (see Piece 4 /
@@ -257,7 +257,7 @@ consumes. It is pure compute (no model, no key, no fetch) and must run inside th
 | Formula | n/a | `score(d) = Σ_lists 1/(k + rank_list(d))`, `k=60` default; optional convex/α-combination knob (Bruch et al. TOIS 2023, research §1.1 — can beat RRF when scores normalize) |
 
 RRF is the layer that lets BM25 coexist with the other **seed** signals (host-assistant **multi-query**
-sub-queries — research §1 A6: the assistant emits sub-queries for free, graphify retrieves each and
+sub-queries — research §1 A6: the assistant emits sub-queries for free, Engram retrieves each and
 RRF-fuses; and later the Phase-B vector channel) — **without** re-tuning. It is rank-based, no-tuning,
 deterministic, and pure math.
 
@@ -283,7 +283,7 @@ So: **RRF lives at the seed seam (step 2); PPR is the expansion ranker (steps 3�
 shared retrieval core" tests assert — every mode runs steps 1→4 with the same code, differing only in which
 seed retrievers feed step 1 (Modes table) and who reads the final pack.
 
-### Piece 3 — graphify-owned Personalized PageRank (HippoRAG)
+### Piece 3 — Engram-owned Personalized PageRank (HippoRAG)
 
 #### C6 — graphology ships PageRank but NOT personalized (the consensus amendment)
 
@@ -292,7 +292,7 @@ graphology PageRank" is half-right and must not be presented as a drop-in. Verif
 exports `pagerank` (`node_modules/graphology-metrics/centrality/pagerank.d.ts:1-37`), but its options are
 **only** `{ nodePagerankAttribute, getEdgeWeight, alpha, maxIterations, tolerance }` — **there is no
 personalization vector**. Ordinary PageRank has a *uniform* teleport; HippoRAG needs teleport *biased to
-the BM25 seeds*. Therefore Phase A ships a **small graphify-owned PPR power-iteration**, reusing the
+the BM25 seeds*. Therefore Phase A ships a **small Engram-owned PPR power-iteration**, reusing the
 `graphology` graph object and existing deps (no new runtime dependency), **not** the metrics `pagerank`.
 
 #### C7 — The PPR contract
@@ -351,9 +351,9 @@ PPR. The undirected projection (`cluster.ts:32`) sums/maxes parallel-edge weight
 **Scoping note** (consensus §1 caveat): the benchmark shows *HippoRAG/HippoRAG2-style retrieval* wins
 complex reasoning, **with PPR as the central mechanism** — the benchmark does not isolate PPR from graph
 construction/linking/filters. The spec adopts PPR as the default expander on that basis, with BFS/DFS
-fallback, and lets the bench (below) confirm the lift on graphify's own data before it is the only path.
+fallback, and lets the bench (below) confirm the lift on Engram's own data before it is the only path.
 
-### Piece 4 — `graphify answer` / the answer-pack assembler (LazyGraphRAG)
+### Piece 4 — `engram answer` / the answer-pack assembler (LazyGraphRAG)
 
 #### C8 — No index-time LLM; defer to query time
 
@@ -369,13 +369,13 @@ the **host assistant** for the relevance-test + synthesis it does for free.
 | **Assemble** | emit a `graphify_answer_pack_v1` JSON: the question, seeds, the PPR-scored neighborhood, pruned connecting paths, grounding spans, the community context, a token budget, and a count of relevance-tests proposed | offline, pure compute |
 
 The host assistant then runs the **relevance test** (LazyGraphRAG's cheap per-candidate keep/drop) and the
-**synthesis** over the pack — no key for graphify.
+**synthesis** over the pack — no key for Engram.
 
 #### C9 — The CLI command and MCP tool
 
 | Surface | Today | Target |
 | --- | --- | --- |
-| CLI | `query` emits a degree-sorted text blob, no synthesis (`cli.ts:5081`); **no `answer`/`ask`** (verified absent) | new `graphify answer "<question>"` → emits a `graphify_answer_pack_v1` (and a human-readable rendering). Distinct from the existing token-reduction `benchmark` command, registered in both `cli.ts:5195` and `skill-runtime.ts:1637` |
+| CLI | `query` emits a degree-sorted text blob, no synthesis (`cli.ts:5081`); **no `answer`/`ask`** (verified absent) | new `engram answer "<question>"` → emits a `graphify_answer_pack_v1` (and a human-readable rendering). Distinct from the existing token-reduction `benchmark` command, registered in both `cli.ts:5195` and `skill-runtime.ts:1637` |
 | MCP | tools list has `query_graph` but **no `answer_graph`** (`serve.ts:788-1134`) | new `answer_graph` MCP tool returning the same `graphify_answer_pack_v1` for the WITH-RAG-AGENT mode |
 | `query`/`query_graph` | unchanged text-pack behavior remains | retained; `answer`/`answer_graph` are the new graph-aware surfaces |
 
@@ -446,9 +446,9 @@ changed". Emitting both lets a consumer distinguish a grounding-only refresh fro
 
 #### C11 — Host-assistant query transforms (free lever)
 
-Documented in the contract / skill, not a graphify code path: the host assistant may **rewrite /
+Documented in the contract / skill, not an Engram code path: the host assistant may **rewrite /
 multi-query / step-back / decompose** before calling `answer`/`answer_graph` (research §1 A6: step-back
-+7–27 % on reasoning sets, all free because the host is the LLM). graphify retrieves each sub-query and
++7–27 % on reasoning sets, all free because the host is the LLM). Engram retrieves each sub-query and
 RRF-fuses (Piece 2). The no-LLM floor is stemming/synonym expansion over the shared tokenizer.
 
 ### Citation `quote` typing (grounding correctness)
@@ -476,7 +476,7 @@ spec note "quotes are corpus-dependent, never required" is part of this clause.
   assembly substrate (adjacency + community membership) is **self-carried in `search-index.json`** (C3a),
   so the offline answer path **never** depends on `graph.json` being inlined and **never** issues a doomed
   `file://` `graph.json` fetch (`SPEC_STUDIO_OFFLINE_EXPORT.md:199-206`). The only LLM is the host assistant
-  (no key for graphify). A config that requires graphify to hold a key scores 0 on offline-capability
+  (no key for Engram). A config that requires Engram to hold a key scores 0 on offline-capability
   (research §2.2).
 - **INV-2 — One core, three modes.** OFFLINE / ONLINE / AGENT share the **same** retrieval core and the
   **same** `graphify_answer_pack_v1`; they differ only in seed source and answerer (Modes table). No mode
@@ -489,7 +489,7 @@ spec note "quotes are corpus-dependent, never required" is part of this clause.
 - **INV-4 — Additive, no regression.** `query`/`query_graph` keep their current text-pack behavior;
   `answer`/`answer_graph` are new surfaces. `search-index.json` is additive to `GENERATED_DATA_FILES`; the
   multi-file/`file://` bundles (work-stream A) stay byte-unchanged except for the added sibling.
-- **INV-5 — No new runtime dependency in Phase A.** PPR/RRF are graphify-owned pure TS; BM25 is either
+- **INV-5 — No new runtime dependency in Phase A.** PPR/RRF are Engram-owned pure TS; BM25 is either
   hand-rolled or a deterministic-serialize lib whose inclusion is the only allowed Phase-A dependency
   decision (Open Decisions). No `onnxruntime`/`transformers.js`/pgvector in Phase A.
 - **INV-6 — `quote` is optional everywhere.** Nothing in the index, the PPR, or the pack may *require* a
@@ -509,9 +509,9 @@ spec note "quotes are corpus-dependent, never required" is part of this clause.
   signature).
 - An in-browser BM25 query module sharing the `queryTerms` tokenizer (`search.ts:25`), `file://`-compatible.
 - `src/retrieval/rrf.ts` — RRF fusion (k=60 + optional α knob).
-- `src/retrieval/ppr.ts` — graphify-owned power-iteration Personalized PageRank over the undirected entity
+- `src/retrieval/ppr.ts` — Engram-owned power-iteration Personalized PageRank over the undirected entity
   graph, seeded by BM25, with a measured latency budget; PathRAG-style path pruning for the pack.
-- The answer-pack assembler (seed→expand→ground→assemble), `graphify answer` CLI + `answer_graph` MCP tool,
+- The answer-pack assembler (seed→expand→ground→assemble), `engram answer` CLI + `answer_graph` MCP tool,
   emitting the frozen `graphify_answer_pack_v1`.
 - `quote?: string` on `OntologyCitation` (`types.ts:500-508`) + its propagation into the index and pack,
   treated as optional enrichment.
@@ -553,7 +553,7 @@ These are the acceptance gates; double-consensus review checks them against the 
   (uncompressed)** bytes ≤ ~15 % of the **raw (uncompressed)** `graph.json`+`scene.json` payload (the
   ratio is over raw bytes, NOT gzipped — C3); assert the index degrades (smaller) when descriptions/quotes
   are absent (the code-graph case).
-- **T4 — In-browser offline query (INV-1).** Load `studio.html` from a real `file://` URL (CDP — graphify
+- **T4 — In-browser offline query (INV-1).** Load `studio.html` from a real `file://` URL (CDP — Engram
   already has CDP scripts under `.graphify/scratch/cdp-*.mjs`), run a BM25 query **and a full `answer`**,
   assert results returned with **zero network requests** and no key — specifically with a **scene-only
   bundle (no `graph.json` inlined)**, proving PPR + assembly read adjacency/community from the self-carried
@@ -579,7 +579,7 @@ These are the acceptance gates; double-consensus review checks them against the 
   when the two diverge.
 - **T7 — PPR latency budget (INV-7).** Measure PPR p95 on the mystery graph in-browser; assert ≤ the C7
   budget (~150 ms).
-- **T8 — Answer-pack schema (C10).** Assert `graphify answer` / `answer_graph` emit a valid
+- **T8 — Answer-pack schema (C10).** Assert `engram answer` / `answer_graph` emit a valid
   `graphify_answer_pack_v1`: seeds present, PPR-scored neighborhood, pruned paths, grounding spans where
   quotes exist, `answer:null` in OFFLINE/AGENT, carried `graph_signature`.
 - **T9 — Quote optionality (INV-6).** Run the full pipeline on the **code graph** (0 quotes): assert a
@@ -592,13 +592,13 @@ These are the acceptance gates; double-consensus review checks them against the 
 
 ## Benchmark Methodology (required BEFORE Phase B is blessed)
 
-The bench is the gate that decides Phase B on **graphify's own data**, not vendor leaderboards. It folds in
+The bench is the gate that decides Phase B on **Engram's own data**, not vendor leaderboards. It folds in
 the research §2 design **plus the consensus's binding amendments** (`CODEX_GRAPHRAG_CONSENSUS.md` §5).
 
 - **Harness.** A new retrieval-quality bench (distinct from the existing token-reduction `benchmark`
   command — registered **twice**: in the CLI at `src/cli.ts:5195` and again in the skill runtime at
   `src/skill-runtime.ts:1637`, both invoking the same token-reduction `runBenchmark`/`benchmark.ts`) — name
-  it to avoid colliding with **both** registrations (e.g. `graphify bench` or a `benchmark --retrieval`
+  it to avoid colliding with **both** registrations (e.g. `engram bench` or a `benchmark --retrieval`
   mode). It loads a gold set, runs each config's retrieval + pack assembler,
   computes the metrics, and writes a deterministic `bench-report.json` + a Markdown table under
   `.graphify/scratch/bench/` (no `/tmp`, per project rule). Byte-identical index-rebuild assertion (reuse
@@ -644,7 +644,7 @@ the research §2 design **plus the consensus's binding amendments** (`CODEX_GRAP
    C3 budget is exceeded. **Span offsets into `graph.json` are NOT a default option** — they are gated to
    `--full-offline` only (C3), because the default scene-only bundle ships no `graph.json` to resolve them.
 3. **PPR vs BFS as default expander** — adopt PPR default with BFS/DFS fallback (recommended; bench
-   confirms the lift on graphify's data before PPR is the only path).
+   confirms the lift on Engram's data before PPR is the only path).
 4. **PathRAG path-pruning in Phase A or deferred** — include distance-decay path pruning now (cheap, fights
    information-overload) or ship plain PPR neighborhoods first.
 5. **`answer` vs `ask` command name**, and whether `query_graph` gains an `answer_pack` output mode vs a
@@ -699,7 +699,7 @@ the research §2 design **plus the consensus's binding amendments** (`CODEX_GRAP
   communities / no report artifact → GraphRAG-global skipped.
 - `node_modules/graphology-metrics/centrality/pagerank.d.ts:4-13` — PageRank options are
   `{nodePagerankAttribute, getEdgeWeight, alpha, maxIterations, tolerance}` — **no personalization
-  vector** (proves the consensus amendment: PPR must be graphify-owned).
+  vector** (proves the consensus amendment: PPR must be Engram-owned).
 - `package.json:93-97` — `graphology@^0.26`, `graphology-communities-louvain`, `graphology-metrics`,
   `graphology-shortest-path` present; **no BM25 lib, no onnxruntime/transformers.js** (Phase A reuses
   graphology; Phase B adds ONNX opt-in).

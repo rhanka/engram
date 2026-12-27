@@ -1,7 +1,7 @@
 # SPEC — WP Cited-Source Visualization
 
 > Implementation-ready spec for the **buildable** lots of the cited-source-visualization WP
-> (graphify #24): the citation **data contract** (Lot 0), the **producer** `graphify cite`
+> (Engram #24): the citation **data contract** (Lot 0), the **producer** `engram cite`
 > (Lot 1), the **viewer seam** (the contract the shared `@sentropic/pdf-*` lib consumes), and
 > the **per-consumer adapter** sketch. Companion to `WP_CITED_SOURCE_VIZ_DECISION_DOSSIER.md`.
 >
@@ -18,7 +18,7 @@
 > (`validateCitedSourceRef`) landed; the validator is now **modality-aware** — `page` is required only
 > for page-addressable modalities (`pdf`/`pptx`/`image`), while `markdown`/`plain-text`/`csv`/`web`/`docx`
 > are complete without a page (locator + `section`|`paragraph_id` + `excerpt`|`citation`). See §0.2.1 + AC0.5.
-> Sign-off: Lot 0 + Lot 1 ship **unilaterally** (graphify-owned). The viewer (Lots 2–3 internals)
+> Sign-off: Lot 0 + Lot 1 ship **unilaterally** (Engram-owned). The viewer (Lots 2–3 internals)
 > needs **architect sign-off** — its public API is a sibling SPEC; this doc freezes only its *seam*.
 
 ---
@@ -39,7 +39,7 @@
 
 ---
 
-## Lot 0 — Contract ratification  *(graphify, unilateral, blocking)*
+## Lot 0 — Contract ratification  *(Engram, unilateral, blocking)*
 
 ### 0.1 Type change (additive, backward-compatible)
 
@@ -86,7 +86,7 @@ Notes:
   `y1 >= y0`. It is the overlay rect the viewer draws.
 - Producers SHOULD emit `bbox` and/or `region` as **`[x0, y0, x1, y1]` normalized 0..1** for PDF,
   PPTX slide-image, and image overlays. Legacy producer outputs in `[x,y,w,h]` MUST be converted at
-  the adapter/router boundary before entering the graphify `CitedSourceRef` contract.
+  the adapter/router boundary before entering the Engram `CitedSourceRef` contract.
 - `citationKey` identity MUST remain derived from locators **only** (NOT from `modality`/`region`/`quote`)
   so union-dedup is unaffected (see AC0.2).
 
@@ -148,16 +148,16 @@ So a `pdf` ref is **invalid without a `page`**, whereas an `md`/`txt`/`web` ref 
   whenever present. Modality is taken from `ref.modality`, else derived from the locator suffix, else
   the lenient (non-page) path. (Unit-covered in `tests/cited-source-refs.test.ts`.)
 
-### 0.4 Sign-off — **graphify unilateral.** Data + schema graphify owns. No external sign-off.
+### 0.4 Sign-off — **Engram unilateral.** Data + schema Engram owns. No external sign-off.
 
 ---
 
-## Lot 1 — Producer `graphify cite`  *(graphify, unilateral)*
+## Lot 1 — Producer `engram cite`  *(Engram, unilateral)*
 
 ### 1.1 Command shape
 
 ```
-graphify cite [path]                          # ground citations into the graph from the corpus
+engram cite [path]                          # ground citations into the graph from the corpus
   [--graph <path>]                            # explicit graph.json (default: auto-resolve)
   --mode <heuristic|assistant|api>            # default: heuristic (NO KEY). assistant = LLM-free
                                               #   skill round-trip; api = direct provider (like describe)
@@ -240,7 +240,7 @@ Symmetric to `describe`/`label`/`update`: reads `graph.json`, walks nodes, groun
 
 ### 1.6 Acceptance criteria + golden oracles (Lot 1)
 
-- AC1.1 — **ia-aero 876/876 parity.** `graphify cite --mode heuristic` over ia-aero's
+- AC1.1 — **ia-aero 876/876 parity.** `engram cite --mode heuristic` over ia-aero's
   `converted/pdf/*.md` reproduces the **876/876** grounded matches of the reference `ground.py`
   (`~/src/contribution-ia-aeronautique/.graphify/.cite/ground.py`). Golden = the existing
   `~/.../.graphify/ontology/citations.json`.
@@ -258,7 +258,7 @@ Symmetric to `describe`/`label`/`update`: reads `graph.json`, walks nodes, groun
 - AC1.7 — **page resolution.** An ocr-markdown fixture with `## Page N` markers yields real `page`
   integers (no `"unknown"`), proving the process-std-am unblock path.
 
-### 1.7 Sign-off — **graphify unilateral.** Symmetric to `describe`/`label`. No external sign-off.
+### 1.7 Sign-off — **Engram unilateral.** Symmetric to `describe`/`label`. No external sign-off.
 
 ---
 
@@ -267,10 +267,10 @@ Symmetric to `describe`/`label`/`update`: reads `graph.json`, walks nodes, groun
 The viewer is a sibling SPEC under architect governance. This section freezes **only the seam**: the
 exact citation type the shared lib imports, and the two pure helpers, so producer and viewer stay in lockstep.
 
-### S.1 The consumed type (imported FROM graphify — the lockstep point)
+### S.1 The consumed type (imported FROM Engram — the lockstep point)
 
 ```ts
-// @sentropic/pdf-* imports this shape; it is graphify's OntologyCitation (post-Lot-0).
+// @sentropic/pdf-* imports this shape; it is Engram's OntologyCitation (post-Lot-0).
 interface CitedSource {
   quote?: string;                 // text to locate + highlight (verbatim) — ABSENT for image-bbox
   source_file: string;            // resolved to bytes/url by the consumer adapter (see below)
@@ -289,7 +289,7 @@ interface CitedSource {
 }
 ```
 
-The viewer **MUST NOT** import any other graphify type and **MUST NOT** depend on graphify at
+The viewer **MUST NOT** import any other Engram type and **MUST NOT** depend on Engram at
 runtime (so nc-fullstack can adopt it standalone, D10). The citation type is the *only* shared seam,
 and it **must express all five principal-specified modalities** — including a **quote-less,
 geometry-only image citation** (`modality:"image"`, `bbox`/`region`, no `quote`). The viewer's
@@ -307,7 +307,7 @@ function findCitationInPage(
 ): { start: number; end: number; coverage: number } | null;
 //    exact normalized-substring → longest consecutive-word-run fallback.
 
-// 2. The modality router — graphify-owned tiny pure helper the viewer may call.
+// 2. The modality router — Engram-owned tiny pure helper the viewer may call.
 function citationModality(c: CitedSource):
   "markdown" | "pdf" | "docx" | "pptx" | "image"
   | "plain-text" | "csv" | "web";
@@ -324,7 +324,7 @@ function citationModality(c: CitedSource):
 type ResolveSource = (c: CitedSource) => Promise<{ bytes: Uint8Array } | { url: string } | { text: string }>;
 ```
 
-- graphify offline studio → bundled-file resolver (mystery `text.txt`, converted md; works `file://`).
+- Engram offline studio → bundled-file resolver (mystery `text.txt`, converted md; works `file://`).
 - radar → `/api/documents/raw` CORS-proxied resolver.
 - This keeps the viewer **pure** and lets each consumer own auth/layout/streaming.
 
@@ -344,12 +344,12 @@ Modality dispatcher (`citationModality()` → render path), **all reading the sa
 
 Common to all: hover-card, link highlight↔card, navigate-by-entity, next/prev citation (process-std-am review
 workflow). **The architect scopes these render libs into the shared lib;** the producer-side extractors
-(mammoth/pptx-text/pdf text-layer, and the M5 detector) are graphify dataprep, mirroring `pdf-ocr.ts`.
+(mammoth/pptx-text/pdf text-layer, and the M5 detector) are Engram dataprep, mirroring `pdf-ocr.ts`.
 **Image-bbox (M5) is the only modality whose grounding needs a detection step — its render path ships
 v1-ready (canvas + overlay) but its producer is gated to v3.**
 
 ### S.5 Sign-off — **ARCHITECT.** Confirm: (a) lib lives in `@sentropic/pdf-*` under DS governance;
-(b) it stays **pure** (no graphify runtime dep); (c) the consumed `CitedSource` type === graphify's
+(b) it stays **pure** (no Engram runtime dep); (c) the consumed `CitedSource` type === Engram's
 post-Lot-0 `OntologyCitation`, **expressing all five principal modalities incl. quote-less image-bbox**;
 (d) seed = lift radar (`SignalPdfOverlay.svelte` + `pdf-citation-match.ts`); (e) **scope the render
 libs** the shared lib must vendor: `pdf.js` (PDF), `markdown-it`/`marked` (MD), `mammoth`/`docx-preview`
@@ -364,7 +364,7 @@ The interim studio viewer (PR #262) qualified the GENERIC frame once for the sha
 NON-modal central overlay (side panels stay live), ONE compact DS toolbar common to ALL modalities —
 `‹ Citation x/y ›` · `‹ Doc x/y ›` (multi-file refs) · modality segments (`‹ Page x/y ›`, zoom) ·
 `Ouvrir ↗` — with only the BODY swapping per modality. The component is PURE (props + resolver
-callbacks, zero graphify runtime import) and retargets an open instance on new props (no stacking).
+callbacks, zero Engram runtime import) and retargets an open instance on new props (no stacking).
 
 #### S.6.1 Increment — selection-scope citation navigation *(principal-approved, qualified 2026-07-04)*
 
@@ -384,7 +384,7 @@ Approved UX (generic frame — the toggle/indicator are modality-agnostic toolba
   **`‹ Entité x/y — <label> ›`** indicator group appears (prev/next jump to the FIRST citation of
   the neighbour entity).
 - **Thread order: selection order → then document (first appearance) → then page.** The thread is
-  built by CONSUMER GLUE (graphify studio: `lib/citedSources.js` `buildSelectionThread`), never by
+  built by CONSUMER GLUE (engram studio: `lib/citedSources.js` `buildSelectionThread`), never by
   the component.
 - Keyboard: `n`/`N` = next/prev citation in the ACTIVE scope; `e`/`E` = next/prev entity
   (Sélection scope only). Form fields are never intercepted.
@@ -416,7 +416,7 @@ viewer advance modality-by-modality:
 | **LM-2c** | PDF geometric bbox | v2 | `pdf.js` | text-layer rects → normalized `region` (enhancement on LM-1b) | — |
 | **LM-3** | **IMAGE + bbox** | **v3 — needs detection** | image `<canvas>` + bbox overlay | **YOLO-style / layout detection OR figure-caption heuristic** (seed from existing `*.ocr.json` figure bboxes) — **NOT in Lot 1** | **detection model** |
 
-- **v1 = MD + PDF text-layer**: pure text-match, no key, ships with `graphify cite` heuristic (Lot 1) +
+- **v1 = MD + PDF text-layer**: pure text-match, no key, ships with `engram cite` heuristic (Lot 1) +
   the Lot 2/3 viewer (mystery plain-text testbed → MD → PDF). Render deps: `markdown-it`, `pdf.js`.
 - **v2 = DOCX + PPTX**: *still* text-match (no detection) but needs new prep-time extractors
   (`mammoth`, a pptx text lib) and viewer render libs. Additive, no key.
@@ -427,7 +427,7 @@ viewer advance modality-by-modality:
 
 ### Per-modality acceptance criteria
 
-- ACM-1 — **MD (v1):** `graphify cite` over OCR-markdown grounds text-match citations with `page`
+- ACM-1 — **MD (v1):** `engram cite` over OCR-markdown grounds text-match citations with `page`
   resolved from markers (no `"unknown"`); viewer `<mark>`s the quote. (Subsumes AC1.1, AC1.7.)
 - ACM-2 — **PDF (v1):** a PDF text-layer fixture grounds by text-match with correct `page`; viewer
   highlights the text-layer span; `region` fast-path used when present.
@@ -446,7 +446,7 @@ viewer advance modality-by-modality:
 ## Per-consumer adapter — contract sketch  *(each consumer owns)*
 
 Each consumer provides exactly: (1) a `ResolveSource` resolver, (2) the wiring from its entity/signal
-UI to the viewer, (3) any auth/layout. No graphify coupling required for the viewer itself.
+UI to the viewer, (3) any auth/layout. No Engram coupling required for the viewer itself.
 
 | Consumer | Resolver | Entry-point wiring | Notes |
 |---|---|---|---|
@@ -454,7 +454,7 @@ UI to the viewer, (3) any auth/layout. No graphify coupling required for the vie
 | **radar/immo** | `/api/documents/raw` (CORS proxy) | signal card → "view source" | drops bespoke `SignalPdfOverlay` → thin consumer (proves the lib) |
 | **ia-aero** | bundled `converted/pdf/*.md` | concept/person/`[N]`/image node → viewer | OCR-markdown |
 | **process-std-am** | CSV-row + OCR-page resolver | `assertion_basis` badge → CSV row / OCR page | needs `cite` page-resolution first; next/prev review nav; edge-evidence = v2 driver |
-| **nc-fullstack** | bundled tech-doc PDF | source chip → viewer (standalone) | zero graphify coupling; opt-in only |
+| **nc-fullstack** | bundled tech-doc PDF | source chip → viewer (standalone) | zero Engram coupling; opt-in only |
 
 ---
 
@@ -462,14 +462,14 @@ UI to the viewer, (3) any auth/layout. No graphify coupling required for the vie
 
 | Lot | Owner | Sign-off | Depends on | Golden oracle |
 |---|---|---|---|---|
-| **Lot 0** contract (incl. `modality?`/`region?`) | graphify | **unilateral** | — | reproject byte-stability (AC0.4); image-bbox representable (AC0.1) |
-| **Lot 1** `graphify cite` (text modalities, **no image-bbox**) | graphify | **unilateral** | Lot 0 | ia-aero 876/876 + mystery sidecar |
-| **Lot 2** viewer (mystery plain-text testbed) | architect + graphify | **architect** | Lot 0 (seam); Lot 1 for live data | mystery open-the-book, offline file:// |
-| **Lot 3** viewer (PDF / OCR-md) | architect + graphify | **architect** | Lot 2 | radar drops bespoke → thin consumer |
+| **Lot 0** contract (incl. `modality?`/`region?`) | Engram | **unilateral** | — | reproject byte-stability (AC0.4); image-bbox representable (AC0.1) |
+| **Lot 1** `engram cite` (text modalities, **no image-bbox**) | Engram | **unilateral** | Lot 0 | ia-aero 876/876 + mystery sidecar |
+| **Lot 2** viewer (mystery plain-text testbed) | architect + Engram | **architect** | Lot 0 (seam); Lot 1 for live data | mystery open-the-book, offline file:// |
+| **Lot 3** viewer (PDF / OCR-md) | architect + Engram | **architect** | Lot 2 | radar drops bespoke → thin consumer |
 | **Lot 4** adapters | each consumer | per-consumer | Lot 2/3 | process-std-am page-resolved evidence review |
-| **LM-1a/1b** MD + PDF (**v1**) | graphify + architect | as Lots 1–3 | Lot 0/1/3 | ACM-1, ACM-2 |
-| **LM-2a/2b/2c** DOCX + PPTX (**v2**) | graphify + architect | as v1 | LM-1; mammoth + pptx prep | ACM-3, ACM-4 |
-| **LM-3** IMAGE + bbox (**v3 — needs detection**) | graphify + architect | architect | Lot 0 contract; **a detection capability** | ACM-5 (render now; detection-grounding deferred) |
+| **LM-1a/1b** MD + PDF (**v1**) | Engram + architect | as Lots 1–3 | Lot 0/1/3 | ACM-1, ACM-2 |
+| **LM-2a/2b/2c** DOCX + PPTX (**v2**) | Engram + architect | as v1 | LM-1; mammoth + pptx prep | ACM-3, ACM-4 |
+| **LM-3** IMAGE + bbox (**v3 — needs detection**) | Engram + architect | architect | Lot 0 contract; **a detection capability** | ACM-5 (render now; detection-grounding deferred) |
 
 > Lots 0 + 1 are in active parallel build and ship without external sign-off. Lots 2–4 require the
 > architect to ratify the viewer governance (S.5) before the shared lib is created.
@@ -480,13 +480,13 @@ UI to the viewer, (3) any auth/layout. No graphify coupling required for the vie
 ### S.5 — RATIFIED_WITH_CONDITIONS (architect, 2026-07-04)
 
 Formal h2a trace `env:architect-s5-ratification-to-graphify-live-20260704T1147Z`; reconciles the
-2026-06-26 double-consensus SPEC_EVOL_PDF_CANEVA_VIEWER (owner=architect, seam=graphify, seed=lift radar).
+2026-06-26 double-consensus SPEC_EVOL_PDF_CANEVA_VIEWER (owner=architect, seam=Engram, seed=lift radar).
 
 - **Name/home AMENDED**: the viewer lib is **`@sentropic/cited-source-viewer`**, home = sentropic
   monorepo `packages/cited-source-viewer`, **ARCHITECT-owned**, **DS-THEMED** (consumes DS tokens) —
   NOT DS-governed. `@sentropic/pdf-*` and the "under DS governance" clause are **dropped** (a
   multi-modal document viewer is application code, not a DS primitive).
-- **(b) Purity**: no graphify runtime dep — enforced as a CI gate in the package (+ a
+- **(b) Purity**: no Engram runtime dep — enforced as a CI gate in the package (+ a
   no-radar/no-`$lib` import gate).
 - **(c) Frozen contract = the SEAM** (`OntologyCitation`/`CitedSourceRef`), not a phantom viewer
   API. Core seam types export from the public barrel since PR #260. **Scope v1 = MD + PDF
@@ -497,11 +497,11 @@ Formal h2a trace `env:architect-s5-ratification-to-graphify-live-20260704T1147Z`
   (image-bbox) deferred to their lots. **(f)** Quote-less image-bbox stays v3, gated on
   producer-side detection.
 - **Lots 2 + 3: GREENLIT** at v1 scope under these conditions.
-- **Role split**: graphify owns the Lot-0 seam + producers and **codes the first Lot-2 cut** in the
+- **Role split**: Engram owns the Lot-0 seam + producers and **codes the first Lot-2 cut** in the
   sentropic monorepo under architect API review; the architect governs the exported surface.
-- **Interim GO**: a thin app-local interim viewer under the frozen seam ships in the graphify
+- **Interim GO**: a thin app-local interim viewer under the frozen seam ships in the Engram
   studio immediately (pure component: `CitedSourceRef[]` props + source-resolver callback, DS
-  tokens, zero graphify runtime import inside the component) so the later rebase into
+  tokens, zero Engram runtime import inside the component) so the later rebase into
   `packages/cited-source-viewer` is mechanical.
 
 ### S.6 — Viewer UX: QUALIFIED REQUIREMENTS (principal UAT, 2026-07-04 — immo parity)
@@ -509,7 +509,7 @@ Formal h2a trace `env:architect-s5-ratification-to-graphify-live-20260704T1147Z`
 The principal qualified the viewer UX **once**, against the immo/radar production viewer
 (SignalPdfOverlay UX). These requirements are **binding for the interim viewer AND for
 `@sentropic/cited-source-viewer`** — the qualification is NOT to be re-run per consumer
-(canevas, immo, graphify studio, process-std-am all inherit it).
+(canevas, immo, engram studio, process-std-am all inherit it).
 
 1. **Central overlay, NOT a modal.** The viewer takes the place of the CENTRAL view, as an
    overlay over the canvas area only. Side panels (left rail, right selection panel) stay

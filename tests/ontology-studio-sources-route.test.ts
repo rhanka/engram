@@ -27,7 +27,7 @@ const PDF_BYTES = "%PDF-1.7\nthe original document\n%%EOF\n";
 
 /** A fixture project whose only citation points at an OCR markdown intermediate. */
 function makeServedProject(): { root: string; profileStatePath: string; originalRel: string } {
-  const root = mkdtempSync(join(tmpdir(), "graphify-sources-route-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-sources-route-"));
   tempDirs.push(root);
   const fixture = writeOntologyWriteFixture(root);
 

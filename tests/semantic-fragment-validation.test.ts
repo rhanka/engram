@@ -367,7 +367,7 @@ describe("loadValidatedSemanticFragment", () => {
     }
   });
   function makeDir(): string {
-    const d = mkdtempSync(join(tmpdir(), "graphify-semcleanup-"));
+    const d = mkdtempSync(join(tmpdir(), "engram-semcleanup-"));
     tmps.push(d);
     return d;
   }

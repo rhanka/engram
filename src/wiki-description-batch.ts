@@ -78,7 +78,7 @@ export async function exportWikiDescriptionBatchToJsonl(
   mkdirSync(dirname(input.outputPath), { recursive: true });
   // The client owns the actual write so providers can emit their own JSONL
   // dialect when they need to (e.g. OpenAI's wrapping with `custom_id` /
-  // `method` / `url` / `body`). The default written below is the graphify
+  // `method` / `url` / `body`). The default written below is the Engram
   // canonical shape; providers can ignore it and overwrite.
   const lines = input.requests.map((request) => JSON.stringify({
     id: request.id,

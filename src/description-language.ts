@@ -1,7 +1,7 @@
 /**
  * Per-source description language selection (field report ia-aero).
  *
- * PROBLEM: `graphify describe` / `graphify label` on a 100% French corpus
+ * PROBLEM: `engram describe` / `engram label` on a 100% French corpus
  * produced MIXED FR/EN output because no language directive was ever injected
  * into the prompt — the backend picked a language at its own whim, per batch,
  * non-deterministically.
@@ -17,7 +17,7 @@
  *
  * This module is intentionally DEPENDENCY-FREE (no langdetect / franc / CLD):
  * the detector is a small stop-word + diacritic scorer covering the languages
- * graphify corpora actually use. It is deterministic (same text → same code),
+ * Engram corpora actually use. It is deterministic (same text → same code),
  * which is the whole point — reproducible language, not a coin flip.
  */
 

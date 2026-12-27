@@ -2,7 +2,7 @@
 
 ## Objective
 
-- [ ] Realize graphify's standalone, consumer-neutral memory/knowledge engine from `spec/SPEC_EVOL_AGENT_MEMORY_SUBSTRATE.md`, test-first, one lot per commit, lots L0–L7 serial.
+- [ ] Realize Engram's standalone, consumer-neutral memory/knowledge engine from `spec/SPEC_EVOL_AGENT_MEMORY_SUBSTRATE.md`, test-first, one lot per commit, lots L0–L7 serial.
 - [ ] Neutrality is an exit gate, independently verified: no consumer name/vocabulary/shape in normative code, emitted `.d.ts`, or JSON schema; anti-cycle over the packed dependency closure, not only imports.
 - [ ] Extract the legacy activity subsystem (agent-stats) OUT of graphify; ingest only via the injected `ActivityEvidenceSource`.
 - [ ] No merge/push/tag/publish/go-live without the owner; publication is a separate release decision after every conformance row is green.

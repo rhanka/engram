@@ -1,6 +1,6 @@
 # httpx Corpus Benchmark
 
-A synthetic 6-file Python codebase modeled after httpx's architecture. Tests graphify on a realistic library with clean layering: exceptions → models → auth/transport → client.
+A synthetic 6-file Python codebase modeled after httpx's architecture. Tests Engram on a realistic library with clean layering: exceptions → models → auth/transport → client.
 
 ## Corpus (6 files)
 
@@ -17,19 +17,19 @@ raw/
 ## How to run
 
 ```bash
-npm install -g graphifyy
+npm install -g @sentropic/engram
 
-graphify install                        # Claude Code
-graphify install --platform codex       # Codex
-graphify install --platform opencode    # OpenCode
-graphify install --platform claw        # OpenClaw
+engram install                        # Claude Code
+engram install --platform codex       # Codex
+engram install --platform opencode    # OpenCode
+engram install --platform claw        # OpenClaw
 ```
 
 Then open your AI coding assistant in this directory and type:
 
 ```
-$graphify ./raw        # Codex
-/graphify ./raw        # Claude Code / Gemini CLI / other supported assistants
+$engram ./raw        # Codex
+/engram ./raw        # Claude Code / Gemini CLI / other supported assistants
 ```
 
 ## What to expect
@@ -39,6 +39,6 @@ $graphify ./raw        # Codex
 - Surprising connection: `DigestAuth` linked to `Response` — auth.py reads Response to parse WWW-Authenticate headers
 - Token reduction: ~1x — 6 files fits in a context window, so there is no compression win here
 
-The graph value on a small corpus is structural, not compressive: you can see the full dependency graph, identify god nodes, and understand architecture at a glance. Token reduction scales with corpus size — at 52 files (Karpathy benchmark) graphify achieves 71.5x.
+The graph value on a small corpus is structural, not compressive: you can see the full dependency graph, identify god nodes, and understand architecture at a glance. Token reduction scales with corpus size — at 52 files (Karpathy benchmark) Engram achieves 71.5x.
 
-Run `graphify benchmark worked/httpx/graph.json` to verify the numbers. Actual output is in this folder: `GRAPH_REPORT.md` and `graph.json`. Full eval: `review.md`.
+Run `engram benchmark worked/httpx/graph.json` to verify the numbers. Actual output is in this folder: `GRAPH_REPORT.md` and `graph.json`. Full eval: `review.md`.

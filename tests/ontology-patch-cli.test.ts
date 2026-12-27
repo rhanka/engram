@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 function tempProfileProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-ontology-patch-cli-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-ontology-patch-cli-"));
   tempDirs.push(dir);
   cpSync(fixtureRoot, dir, { recursive: true });
   writeFileSync(

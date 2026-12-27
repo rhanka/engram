@@ -40,7 +40,7 @@ vi.mock("@ai-sdk/cohere", () => ({ cohere: cohereMock, createCohere: createCoher
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-llm-execution-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-llm-execution-"));
   cleanupDirs.push(dir);
   return dir;
 }

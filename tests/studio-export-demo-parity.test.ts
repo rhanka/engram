@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 function makeSpaDir(): string {
-  const spaDir = mkdtempSync(join(tmpdir(), "graphify-spa-"));
+  const spaDir = mkdtempSync(join(tmpdir(), "engram-spa-"));
   dirs.push(spaDir);
   writeFileSync(join(spaDir, "index.html"), "<!doctype html><html><body></body></html>");
   mkdirSync(join(spaDir, "assets"), { recursive: true });
@@ -40,7 +40,7 @@ interface ProjectOptions {
 }
 
 function makeProject(options: ProjectOptions = {}): { root: string; stateDir: string } {
-  const root = mkdtempSync(join(tmpdir(), "graphify-demo-parity-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-demo-parity-"));
   dirs.push(root);
   const stateDir = join(root, ".graphify");
   mkdirSync(join(stateDir, "ontology"), { recursive: true });
@@ -77,7 +77,7 @@ function makeProject(options: ProjectOptions = {}): { root: string; stateDir: st
 }
 
 function outDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-demo-parity-out-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-demo-parity-out-"));
   dirs.push(dir);
   return dir;
 }

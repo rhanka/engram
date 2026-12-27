@@ -5,17 +5,17 @@
 - Product: Engram
 - Scope: optional source-grounded descriptions in generated wiki articles
 - Spec state: baseline accepted; render-only sidecar consumption implemented; generation command/API contract specified; assistant-first generation core implemented; CLI wiring and direct provider creation remain open
-- Implemented activation: explicit `graphify export wiki|obsidian --descriptions <path>` render path
+- Implemented activation: explicit `engram export wiki|obsidian --descriptions <path>` render path
 - Planned activation: explicit generation command/config/skill options only
-- Default behavior: **SUPERSEDED for generation** — per-node description *generation* is now a default-on enrichment stage across all build paths per `SPEC_GRAPHIFY.md` § *Enrichment Stages* (no-key assistant-emit). The `--wiki-descriptions` opt-in framing below is historical. The wiki render-only sidecar *consumption* contract still applies.
+- Default behavior: **SUPERSEDED for generation** — per-node description *generation* is now a default-on enrichment stage across all build paths per `SPEC_ENGRAM.md` § *Enrichment Stages* (no-key assistant-emit). The `--wiki-descriptions` opt-in framing below is historical. The wiki render-only sidecar *consumption* contract still applies.
 
-For *generation*, this historical opt-in model is SUPERSEDED by `SPEC_GRAPHIFY.md` § Enrichment Stages (default-on, no-key assistant-emit). The remaining contract here is wiki/obsidian *rendering* — consuming an existing `node.description` or the description sidecar — across both code and document/knowledge-base graphs, reusing the existing LLM execution ports (assistant, direct, batch, mesh) where direct generation is still explicitly invoked.
+For *generation*, this historical opt-in model is SUPERSEDED by `SPEC_ENGRAM.md` § Enrichment Stages (default-on, no-key assistant-emit). The remaining contract here is wiki/obsidian *rendering* — consuming an existing `node.description` or the description sidecar — across both code and document/knowledge-base graphs, reusing the existing LLM execution ports (assistant, direct, batch, mesh) where direct generation is still explicitly invoked.
 
 ## Problem
 
 The current wiki is useful for navigation, but many pages are still mostly structural: references, connections, source files, and audit counts. That is valuable for agents, but it does not read like a useful article for a human or an LLM consuming the wiki as a compact knowledge base.
 
-Users need a short description of what an entity is and why it matters in the graph, while preserving Graphify's provenance and anti-hallucination constraints.
+Users need a short description of what an entity is and why it matters in the graph, while preserving Engram's provenance and anti-hallucination constraints.
 
 ## Goals
 
@@ -43,8 +43,8 @@ Default wiki generation stays unchanged.
 Implemented render-only CLI shape:
 
 ```bash
-graphify export wiki --graph .graphify/graph.json --descriptions .graphify/wiki-descriptions.json
-graphify export obsidian --graph .graphify/graph.json --descriptions .graphify/wiki-descriptions.json
+engram export wiki --graph .graphify/graph.json --descriptions .graphify/wiki-descriptions.json
+engram export obsidian --graph .graphify/graph.json --descriptions .graphify/wiki-descriptions.json
 ```
 
 The render path consumes an existing sidecar index and must not call a provider.
@@ -52,10 +52,10 @@ The render path consumes an existing sidecar index and must not call a provider.
 Planned generation CLI shape:
 
 ```bash
-graphify . --wiki --wiki-descriptions
-graphify . --wiki --wiki-descriptions --wiki-community-descriptions
-graphify wiki describe --graph .graphify/graph.json --mode assistant
-graphify wiki describe --graph .graphify/graph.json --mode direct --backend openai
+engram . --wiki --wiki-descriptions
+engram . --wiki --wiki-descriptions --wiki-community-descriptions
+engram wiki describe --graph .graphify/graph.json --mode assistant
+engram wiki describe --graph .graphify/graph.json --mode direct --backend openai
 ```
 
 Equivalent config shape:
@@ -74,17 +74,17 @@ The exact CLI names may be adjusted during implementation, but the feature must 
 
 ## Generation Command And API Contract
 
-The first generation implementation should ship `graphify wiki describe` before
-retrofitting the root `/graphify . --wiki` workflow. That keeps generation
+The first generation implementation should ship `engram wiki describe` before
+retrofitting the root `/engram . --wiki` workflow. That keeps generation
 separate from rendering and makes provider boundaries explicit.
 
 Initial command shape:
 
 ```bash
-graphify wiki describe --graph .graphify/graph.json --mode assistant
-graphify wiki describe --graph .graphify/graph.json --mode direct --backend openai
-graphify wiki describe --graph .graphify/graph.json --targets nodes --out .graphify/wiki/descriptions
-graphify wiki describe --graph .graphify/graph.json --targets all --overwrite
+engram wiki describe --graph .graphify/graph.json --mode assistant
+engram wiki describe --graph .graphify/graph.json --mode direct --backend openai
+engram wiki describe --graph .graphify/graph.json --targets nodes --out .graphify/wiki/descriptions
+engram wiki describe --graph .graphify/graph.json --targets all --overwrite
 ```
 
 Initial options:
@@ -102,7 +102,7 @@ Generation API responsibilities:
 - collect target nodes and optional target communities from the graph
 - build deterministic, source-grounded prompt inputs from labels, types, source files, confidence/provenance and local graph neighborhood
 - dispatch through the existing LLM execution port; assistant mode writes instructions only and does not call any provider
-- write one per-target sidecar plus an index, then let `graphify export wiki|obsidian --descriptions` render them
+- write one per-target sidecar plus an index, then let `engram export wiki|obsidian --descriptions` render them
 - preserve `graph_hash`, `prompt_version`, `cache_key`, mode/provider/model and evidence metadata for invalidation
 - skip or mark records as `insufficient_evidence` when source support is too weak
 
@@ -111,7 +111,7 @@ Current implementation slice:
 - `src/wiki-description-generation.ts` collects deterministic node/community targets
 - it builds source-grounded prompts from graph metadata, source refs and local neighborhoods
 - assistant mode writes instructions through an injected `TextJsonGenerationClient` and records `insufficient_evidence` until an assistant writes valid output
-- completed injected clients may return partial generated fields; Graphify wraps them with schema, target, graph hash, generator and cache metadata before persistence
+- completed injected clients may return partial generated fields; Engram wraps them with schema, target, graph hash, generator and cache metadata before persistence
 - when `outputDir` is provided, per-target sidecars are written under that directory and the renderable index is written at `${outputDir}.json`
 - CLI command wiring, provider/client construction, batch/mesh export/import and root workflow integration remain follow-up work
 
@@ -123,7 +123,7 @@ Cache and invalidation:
 
 Canonical target keys:
 
-- node records are keyed by raw Graphify node id
+- node records are keyed by raw Engram node id
 - community index records are keyed by the numeric community id string while each sidecar keeps `target_id: "community:<id>"`
 - per-target sidecar filenames must be sanitized and collision-safe
 

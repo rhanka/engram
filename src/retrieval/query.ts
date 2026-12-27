@@ -51,7 +51,7 @@ export interface FusedSeed {
 export interface SeedOptions {
   /**
    * Optional host multi-query sub-queries (C11/A6). The host assistant emits
-   * these for free; graphify runs BM25 over each and RRF-fuses the lists.
+   * these for free; Engram runs BM25 over each and RRF-fuses the lists.
    */
   subQueries?: string[];
   /** RRF k (defaults to the index's serialized rrfK, else 60). */

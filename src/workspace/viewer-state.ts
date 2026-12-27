@@ -41,7 +41,7 @@ export interface WorkspaceViewState {
   graph: WorkspaceGraphPanelState;
   evidence: WorkspaceEvidencePanelState;
   /**
-   * Free-form, profile-declared extension keys. Graphify core does not
+   * Free-form, profile-declared extension keys. Engram core does not
    * interpret these — a profile adapter does. Reserved root keys
    * `graph` and `evidence` are owned by core and cannot be overridden
    * via this slot.

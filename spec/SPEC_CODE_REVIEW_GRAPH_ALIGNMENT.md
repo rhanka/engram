@@ -2,19 +2,19 @@
 
 ## Status
 
-This spec defines the TypeScript Graphify alignment plan for selected `code-review-graph` review features.
+This spec defines the TypeScript Engram alignment plan for selected `code-review-graph` review features.
 
 - Created: 2026-04-22
 - CRG reference: `tirth8205/code-review-graph` tag `v2.3.2`
 - CRG commit: `db2d2df789c25a101e33477b898c1840fb4c7bc7`
 - Local CRG inspection clone: `/tmp/code-review-graph-v2.3.2`
-- Graphify baseline: `graphifyy@0.4.25`
+- Engram baseline: `graphifyy@0.4.25`
 
 ## Product Boundary
 
-Graphify stays a generic multimodal knowledge graph product. CRG is a review-first code graph. This roadmap ports CRG review algorithms conceptually while keeping Graphify's current source of truth as `.graphify/graph.json`.
+Engram stays a generic multimodal knowledge graph product. CRG is a review-first code graph. This roadmap ports CRG review algorithms conceptually while keeping Engram's current source of truth as `.graphify/graph.json`.
 
-Graphify must not adopt these CRG defaults in this lot:
+Engram must not adopt these CRG defaults in this lot:
 
 - SQLite as required graph storage.
 - Embeddings as a baseline dependency.
@@ -67,11 +67,11 @@ Primary CRG tests to port conceptually:
 
 ## F9 Test-Porting Gate
 
-F9 is not a user-facing command. It is the acceptance gate that keeps every CRG-aligned feature backed by a synthetic Vitest fixture before Graphify claims the behavior.
+F9 is not a user-facing command. It is the acceptance gate that keeps every CRG-aligned feature backed by a synthetic Vitest fixture before Engram claims the behavior.
 
 ### Porting Matrix
 
-| Feature | CRG source behavior | Graphify target tests | Notes |
+| Feature | CRG source behavior | Engram target tests | Notes |
 | --- | --- | --- | --- |
 | F3 store adapter | `graph.py:GraphStore`, `tests/test_tools.py`, `tests/test_changes.py` | `tests/review-store.test.ts` | Uses Graphology fixtures instead of SQLite and preserves `.graphify/graph.json` as source of truth. |
 | F7 execution flows | `flows.py`, `tests/test_flows.py` | `tests/flows.test.ts` | Ports entrypoint heuristics, BFS flow tracing, cycle/depth handling, test exclusion, criticality, list/get persistence, and directed-edge degradation. |
@@ -98,13 +98,13 @@ No fixture may include a real customer, partner, proprietary ontology, private r
 
 ### Acceptance Rule
 
-For each algorithmic feature, the relevant Vitest fixture must exist in the same feature lot before the runtime implementation is accepted. When Graphify intentionally deviates from CRG, the target test must encode the Graphify-specific behavior instead of silently dropping the CRG expectation.
+For each algorithmic feature, the relevant Vitest fixture must exist in the same feature lot before the runtime implementation is accepted. When Engram intentionally deviates from CRG, the target test must encode the Graphify-specific behavior instead of silently dropping the CRG expectation.
 
 ## F3 ReviewGraphStoreLike Adapter
 
-### Existing Graphify Graph Shape
+### Existing Engram Graph Shape
 
-Graphify serialized graphs currently support:
+Engram serialized graphs currently support:
 
 - top-level `directed`, `multigraph`, `graph`, `nodes`, `links` or `edges`, and `hyperedges`.
 - node attrs `id`, `label`, `file_type`, `source_file`, optional `source_location`, `confidence`, `community`, and arbitrary extra fields.
@@ -124,9 +124,9 @@ CRG review features query a SQLite `GraphStore` that provides:
 - community lookup for nodes and qualified names.
 - graph stats and all-file enumeration.
 
-The TypeScript adapter is the seam that lets Graphify reuse these review algorithms without adopting SQLite.
+The TypeScript adapter is the seam that lets Engram reuse these review algorithms without adopting SQLite.
 
-### Graphify Target
+### Engram Target
 
 Create `src/review-store.ts` with a read-only adapter over Graphology graphs loaded from `.graphify/graph.json`.
 
@@ -167,7 +167,7 @@ export interface ReviewGraphNode {
 
 Mapping rules:
 
-- `id` is the Graphify node ID.
+- `id` is the Engram node ID.
 - `name` is `attrs.label` when present, otherwise the node ID.
 - `qualifiedName` is `attrs.qualified_name`, `attrs.qualifiedName`, or the node ID.
 - `kind` is read from `attrs.kind`, `attrs.node_type`, or `attrs.type`; otherwise infer from `file_type`, path, and label.
@@ -197,12 +197,12 @@ export interface ReviewGraphEdge {
 
 Mapping rules:
 
-- `kind` canonicalizes Graphify `relation` to CRG-style upper snake case, for example `calls` to `CALLS`, `imports_from` to `IMPORTS_FROM`, and `validated_by` to `TESTED_BY`.
+- `kind` canonicalizes Engram `relation` to CRG-style upper snake case, for example `calls` to `CALLS`, `imports_from` to `IMPORTS_FROM`, and `validated_by` to `TESTED_BY`.
 - On directed Graphology graphs, `source` and `target` define direction.
 - On undirected Graphology graphs, `_src` and `_tgt` define preserved original direction when present.
 - If an undirected edge lacks `_src`/`_tgt`, review traversal may use it for impact radius but not for forward execution-flow tracing.
 - `confidence` uses `confidence_score`, `weight`, or a default of `1.0` for `EXTRACTED`, `0.5` for `INFERRED`, and `0.25` for `AMBIGUOUS`.
-- `confidenceTier` uses Graphify `confidence` or defaults to `EXTRACTED`.
+- `confidenceTier` uses Engram `confidence` or defaults to `EXTRACTED`.
 
 ### Adapter Interface
 
@@ -272,7 +272,7 @@ export interface ReviewFlowLookup {
 
 ### Path Matching
 
-The adapter must preserve existing Graphify path matching:
+The adapter must preserve existing Engram path matching:
 
 - normalize backslashes to `/`.
 - remove leading `./`.
@@ -308,7 +308,7 @@ Execution flows must use only directed `CALLS` edges. If the graph is undirected
 
 Port or synthesize these CRG behaviors:
 
-| Behavior | CRG source | Graphify target test |
+| Behavior | CRG source | Engram target test |
 | --- | --- | --- |
 | file path lookup | `GraphStore.get_nodes_by_file`, `changes.map_changes_to_nodes` | exact path and suffix path matching |
 | kind lookup | `GraphStore.get_nodes_by_kind` | function/class/test filtering |
@@ -321,7 +321,7 @@ Port or synthesize these CRG behaviors:
 | community lookup | `get_node_community_id`, `get_community_ids_by_qualified_names` | numeric and string community attrs |
 | stats | `GraphStore.get_stats` | node/edge counts, files count, node kinds |
 
-Additional current Graphify test gaps to close in F3:
+Additional current Engram test gaps to close in F3:
 
 - serialized `links` vs `edges` loading in review-store fixtures.
 - directed graph review expectations.
@@ -345,11 +345,11 @@ F7 ports `code_review_graph/flows.py` conceptually:
 - `get_flow_by_id(store, flow_id)`
 - `incremental_trace_flows(store, changed_files, max_depth=15)`
 
-The initial Graphify implementation must cover full build/list/get behavior. Incremental retracing may be deferred until F8 if the artifact schema preserves stable flow IDs and node memberships.
+The initial Engram implementation must cover full build/list/get behavior. Incremental retracing may be deferred until F8 if the artifact schema preserves stable flow IDs and node memberships.
 
 ### Entrypoint Detection
 
-Graphify must preserve CRG's entrypoint rules with TypeScript constants:
+Engram must preserve CRG's entrypoint rules with TypeScript constants:
 
 - true root: `Function` or `Test` node whose `qualifiedName` is not in `store.getAllCallTargets()`.
 - framework entrypoint: node `extra.decorators` contains one of CRG's decorator patterns.
@@ -416,7 +416,7 @@ Name patterns copied conceptually from CRG:
 
 ### Flow Tracing
 
-Graphify must trace flows with forward BFS over directed `CALLS` edges exposed by `ReviewGraphStoreLike`:
+Engram must trace flows with forward BFS over directed `CALLS` edges exposed by `ReviewGraphStoreLike`:
 
 - seed queue with the entrypoint node.
 - follow only `CALLS` edges from `getEdgesBySource()`.
@@ -427,11 +427,11 @@ Graphify must trace flows with forward BFS over directed `CALLS` edges exposed b
 - skip trivial single-node flows.
 - sort final flows by descending `criticality`.
 
-On undirected Graphify graphs, only edges with preserved `_src` and `_tgt` from the F3 adapter may participate in forward flows. If skipped edges exist because direction is unavailable, the flow result must include a warning so downstream review features do not overclaim precision.
+On undirected Engram graphs, only edges with preserved `_src` and `_tgt` from the F3 adapter may participate in forward flows. If skipped edges exist because direction is unavailable, the flow result must include a warning so downstream review features do not overclaim precision.
 
 ### Criticality
 
-Graphify must port CRG weights with no product-specific taxonomy:
+Engram must port CRG weights with no product-specific taxonomy:
 
 - file spread: weight `0.30`; one file is `0.0`, five or more files is `1.0`.
 - external calls: weight `0.20`; unresolved `CALLS` targets are external, five or more is `1.0`.
@@ -450,9 +450,9 @@ privilege
 
 The final score is rounded to four decimals and clamped to `[0, 1]`.
 
-### Graphify Flow Artifact
+### Engram Flow Artifact
 
-Graphify persists derived flows to `.graphify/flows.json` by default. This artifact is generated state, not a new source of truth and not required for ordinary graph build/update commands.
+Engram persists derived flows to `.graphify/flows.json` by default. This artifact is generated state, not a new source of truth and not required for ordinary graph build/update commands.
 
 Schema:
 
@@ -516,9 +516,9 @@ The functions consume `ReviewGraphStoreLike`; they must not import Graphology di
 Add public CLI commands:
 
 ```text
-graphify flows build --graph .graphify/graph.json --out .graphify/flows.json [--max-depth 15] [--include-tests]
-graphify flows list --flows .graphify/flows.json [--sort criticality|depth|node-count|file-count|name] [--limit 50] [--json]
-graphify flows get <flow-id> --flows .graphify/flows.json --graph .graphify/graph.json [--json]
+engram flows build --graph .graphify/graph.json --out .graphify/flows.json [--max-depth 15] [--include-tests]
+engram flows list --flows .graphify/flows.json [--sort criticality|depth|node-count|file-count|name] [--limit 50] [--json]
+engram flows get <flow-id> --flows .graphify/flows.json --graph .graphify/graph.json [--json]
 ```
 
 Add skill-runtime equivalents:
@@ -566,14 +566,14 @@ CRG behavior:
 - returns full flow details with steps.
 - sorts affected flows by descending `criticality`.
 
-### Graphify Target
+### Engram Target
 
-Graphify must consume the F7 `.graphify/flows.json` artifact and F3 `ReviewGraphStoreLike`:
+Engram must consume the F7 `.graphify/flows.json` artifact and F3 `ReviewGraphStoreLike`:
 
 - `flows.json` supplies derived flow memberships.
 - `graph.json` supplies node metadata and step details.
 - no SQLite table or separate membership store is introduced.
-- if the flow artifact is missing, CLI commands fail clearly and tell the user to run `graphify flows build`.
+- if the flow artifact is missing, CLI commands fail clearly and tell the user to run `engram flows build`.
 
 ### API Surface
 
@@ -609,10 +609,10 @@ Mapping rules:
 Public CLI supports the same file discovery convention as existing review commands:
 
 ```text
-graphify affected-flows [files...] --flows .graphify/flows.json --graph .graphify/graph.json
-graphify affected-flows --files src/a.ts,src/b.ts
-graphify affected-flows --base main --head HEAD
-graphify affected-flows --staged
+engram affected-flows [files...] --flows .graphify/flows.json --graph .graphify/graph.json
+engram affected-flows --files src/a.ts,src/b.ts
+engram affected-flows --base main --head HEAD
+engram affected-flows --staged
 ```
 
 Resolution order:
@@ -639,7 +639,7 @@ Matched nodes: <n>
 
 JSON output is exactly `AffectedFlowsResult`.
 
-F8 must not trigger a graph rebuild or flow rebuild implicitly. Agents may suggest `graphify flows build` when artifacts are missing or stale, but the command itself stays a read-only query.
+F8 must not trigger a graph rebuild or flow rebuild implicitly. Agents may suggest `engram flows build` when artifacts are missing or stale, but the command itself stays a read-only query.
 
 ## F5 Review Context And Blast Radius
 
@@ -660,14 +660,14 @@ CRG helper behavior to preserve:
 - `_generate_review_guidance()` flags test gaps, wide blast radius, inheritance/implementation edges, and cross-file impact.
 - minimal mode returns counts, risk, key entities, test gap count, and next tool suggestions.
 
-### Graphify Target
+### Engram Target
 
 Create `src/review-context.ts` on top of F3 `ReviewGraphStoreLike`. Do not change existing `review-delta` or `review-analysis` output in this lot.
 
 The new command is additive:
 
 ```text
-graphify review-context [files...] --graph .graphify/graph.json
+engram review-context [files...] --graph .graphify/graph.json
 ```
 
 Later lots may let existing `review-delta`/`review-analysis` delegate internally, but their public output must remain backward compatible until a separate compatibility spec changes it.
@@ -755,13 +755,13 @@ Rules:
 Public CLI:
 
 ```text
-graphify review-context [files...] --graph .graphify/graph.json
-graphify review-context --files src/a.ts,src/b.ts
-graphify review-context --base main --head HEAD
-graphify review-context --staged
-graphify review-context --detail-level minimal|standard
-graphify review-context --include-source --max-lines-per-file 200
-graphify review-context --json
+engram review-context [files...] --graph .graphify/graph.json
+engram review-context --files src/a.ts,src/b.ts
+engram review-context --base main --head HEAD
+engram review-context --staged
+engram review-context --detail-level minimal|standard
+engram review-context --include-source --max-lines-per-file 200
+engram review-context --json
 ```
 
 File discovery follows F8: explicit files first, then git ref/staged/worktree discovery.
@@ -804,7 +804,7 @@ F6 ports `code_review_graph/changes.py` conceptually:
 
 ### Git Diff Parsing
 
-Graphify must parse unified diffs without shell interpretation:
+Engram must parse unified diffs without shell interpretation:
 
 - run `git diff --unified=0 <base> --` through existing safe git helpers or `spawn`/`execFile` style APIs.
 - reject unsafe refs using CRG `_SAFE_GIT_REF`: `^[A-Za-z0-9_.~^/@{}\-]+$`.
@@ -877,13 +877,13 @@ F6 may accept an optional F7 `ReviewFlowArtifact`:
 Public CLI:
 
 ```text
-graphify detect-changes [files...] --graph .graphify/graph.json
-graphify detect-changes --files src/a.ts,src/b.ts
-graphify detect-changes --base main --head HEAD
-graphify detect-changes --staged
-graphify detect-changes --flows .graphify/flows.json
-graphify detect-changes --detail-level minimal|standard
-graphify detect-changes --json
+engram detect-changes [files...] --graph .graphify/graph.json
+engram detect-changes --files src/a.ts,src/b.ts
+engram detect-changes --base main --head HEAD
+engram detect-changes --staged
+engram detect-changes --flows .graphify/flows.json
+engram detect-changes --detail-level minimal|standard
+engram detect-changes --json
 ```
 
 Skill-runtime requires explicit files and optional precomputed ranges/flows:
@@ -894,7 +894,7 @@ graphify-skill-runtime detect-changes --graph <path> --files <csv> [--flows <pat
 
 ### Dirty Worktree Behavior
 
-Graphify must not mutate git state. If worktree diff is used implicitly, the text output must be framed as current working tree analysis. If explicit files or refs are provided, analyze those and do not warn about unrelated dirty state unless a later skill layer decides to.
+Engram must not mutate git state. If worktree diff is used implicitly, the text output must be framed as current working tree analysis. If explicit files or refs are provided, analyze those and do not warn about unrelated dirty state unless a later skill layer decides to.
 
 ### F6 Test Matrix
 
@@ -930,11 +930,11 @@ F4 ports `code_review_graph/tools/context.py:get_minimal_context()` conceptually
 - route suggestions by task keywords.
 - target roughly 100 tokens and stay under the LLM reference budget of 800 context tokens.
 
-### Graphify Target
+### Engram Target
 
 Create `src/minimal-context.ts` after F7/F8/F5/F6 are available.
 
-Graphify input sources:
+Engram input sources:
 
 - F3 `ReviewGraphStoreLike.getGraphStats()`.
 - Graph attributes `community_labels` and node community counts for top communities.
@@ -973,7 +973,7 @@ Risk is:
 
 ### Suggestion Routing
 
-Port CRG keyword routing but use Graphify command names:
+Port CRG keyword routing but use Engram command names:
 
 - review/pr/merge/diff -> `detect-changes`, `affected-flows`, `review-context`
 - debug/bug/error/fix -> `summary`, `query`, `flows get`
@@ -999,10 +999,10 @@ When flow artifact is provided:
 Public CLI:
 
 ```text
-graphify minimal-context --task "review PR" --graph .graphify/graph.json
-graphify minimal-context --files src/a.ts --flows .graphify/flows.json
-graphify minimal-context --base main --head HEAD
-graphify minimal-context --json
+engram minimal-context --task "review PR" --graph .graphify/graph.json
+engram minimal-context --files src/a.ts --flows .graphify/flows.json
+engram minimal-context --base main --head HEAD
+engram minimal-context --json
 ```
 
 Skill runtime:
@@ -1039,15 +1039,15 @@ F10 ports the agent workflow guidance from CRG rather than a storage primitive:
 - `skills/review-delta/SKILL.md` and `skills/review-pr/SKILL.md` expand only after the minimal context indicates risk or impact.
 - `code_review_graph/prompts.py` and `code_review_graph/skills.py` separate orientation, detection, expansion, and final review steps.
 
-### Graphify Target
+### Engram Target
 
-Distributed Graphify skills must keep existing build/update/query behavior intact, but review-oriented workflows start with:
+Distributed Engram skills must keep existing build/update/query behavior intact, but review-oriented workflows start with:
 
 ```text
-graphify minimal-context --task "review PR" --graph .graphify/graph.json
+engram minimal-context --task "review PR" --graph .graphify/graph.json
 ```
 
-Codex-specific skills must spell the user-facing trigger as `$graphify`, not `/graphify`, while shell examples can still use `graphify`.
+Codex uses the `$engram` skill trigger. Shell examples use the `engram` executable.
 
 ### Workflow States
 
@@ -1062,17 +1062,17 @@ The review workflow has five states:
 ### CRG Tool Mapping
 
 ```text
-get_minimal_context -> graphify minimal-context
-detect_changes      -> graphify detect-changes
-get_affected_flows  -> graphify affected-flows
-get_review_context  -> graphify review-context
+get_minimal_context -> engram minimal-context
+detect_changes      -> engram detect-changes
+get_affected_flows  -> engram affected-flows
+get_review_context  -> engram review-context
 ```
 
 ### Stale And Dirty State
 
 Skills must warn before relying on review output when `.graphify/needs_update` exists or `.graphify/branch.json` has `stale=true`.
 
-Dirty worktree handling stays advisory: the skill may warn when the worktree is dirty, but Graphify commands must not mutate git state. Explicit `--files`, `--base`, `--head`, or `--staged` inputs take precedence over unrelated dirty files.
+Dirty worktree handling stays advisory: the skill may warn when the worktree is dirty, but Engram commands must not mutate git state. Explicit `--files`, `--base`, `--head`, or `--staged` inputs take precedence over unrelated dirty files.
 
 ### MCP/Serve Boundary
 
@@ -1105,7 +1105,7 @@ F9 test-porting applies before runtime code for every feature.
 
 F10 skills must make minimal context the first review call after the CLI/runtime contract is stable.
 
-F11 report/wiki/HTML enrichment must render only grounded flow/review data and must keep existing Graphify report/wiki sections intact.
+F11 report/wiki/HTML enrichment must render only grounded flow/review data and must keep existing Engram report/wiki sections intact.
 
 F12 benchmarks must use deterministic local fixtures and must label token metrics as estimates unless backed by actual model usage.
 
@@ -1120,9 +1120,9 @@ F11 ports CRG output enrichment patterns:
 - `code_review_graph/tools/build.py` precomputes summaries so agents do not repeatedly traverse the same graph.
 - `tests/test_wiki.py` protects expected sections, links, idempotence, empty graph behavior, and slug collision behavior.
 
-### Graphify Target
+### Engram Target
 
-Graphify report/wiki output remains unchanged unless flow or review artifacts are explicitly passed to the renderer. No placeholder flow/review section is rendered without grounded data.
+Engram report/wiki output remains unchanged unless flow or review artifacts are explicitly passed to the renderer. No placeholder flow/review section is rendered without grounded data.
 
 Report enrichment may include:
 
@@ -1146,7 +1146,7 @@ Keep current wiki links unchanged when page titles are unique. If two generated 
 [[Core_2|Core]]
 ```
 
-This matches CRG-style unique slug suffixing while preserving existing Graphify links in the common no-collision case.
+This matches CRG-style unique slug suffixing while preserving existing Engram links in the common no-collision case.
 
 ### HTML Boundary
 
@@ -1178,9 +1178,9 @@ F12 ports CRG evaluation intent, not its network clone runner:
 - `code_review_graph/eval/scorer.py`, `runner.py`, and `reporter.py` separate case schema, scoring, and output formatting.
 - `tests/test_eval.py` keeps benchmark behavior deterministic.
 
-### Graphify Target
+### Engram Target
 
-Graphify must provide deterministic local benchmark fixtures before claiming CRG-equivalent review quality. The default test path must not clone external repositories, call network services, or require real provider keys.
+Engram must provide deterministic local benchmark fixtures before claiming CRG-equivalent review quality. The default test path must not clone external repositories, call network services, or require real provider keys.
 
 ### Benchmark Case Schema
 
@@ -1199,7 +1199,7 @@ interface ReviewBenchmarkCase {
 }
 ```
 
-Expected node/flow values may use stable IDs, qualified names, or labels where the underlying Graphify graph exposes them.
+Expected node/flow values may use stable IDs, qualified names, or labels where the underlying Engram graph exposes them.
 
 ### Metrics
 

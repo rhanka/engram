@@ -27,7 +27,7 @@ import { writeOntologyWriteFixture } from "./helpers/ontology-write-fixture.js";
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-g6-4-compact-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-g6-4-compact-"));
   tempDirs.push(dir);
   return dir;
 }

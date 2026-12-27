@@ -4,11 +4,11 @@
 
 Proposal branch: `spec/input-scope-modes`
 
-This document frames a future additive change for Graphify input selection. It is not implemented in this branch.
+This document frames a future additive change for Engram input selection. It is not implemented in this branch.
 
 ## Problem
 
-Graphify currently treats a requested folder as the corpus and then applies built-in pruning, `.graphifyignore`, sensitivity filters, and file-type classification. That is a good default for a knowledge-base folder, but too broad for a normal source repository:
+Engram currently treats a requested folder as the corpus and then applies built-in pruning, `.graphifyignore`, sensitivity filters, and file-type classification. That is a good default for a knowledge-base folder, but too broad for a normal source repository:
 
 - code repos often contain scratch files, generated artifacts, local notes, downloaded assets, or assistant outputs that are not part of the committed project;
 - assistant skills currently cannot clearly distinguish "analyze this codebase" from "analyze this folder as a knowledge base";
@@ -47,7 +47,7 @@ Default public behavior.
 Code/review default for Git repositories.
 
 - File inventory comes from `git ls-tree -r --name-only HEAD -- <target>`.
-- Graphify reads current worktree file contents for those committed paths when files still exist.
+- Engram reads current worktree file contents for those committed paths when files still exist.
 - New untracked files are excluded until committed.
 - Deleted committed files are skipped with a count in scope diagnostics.
 - Existing `.graphifyignore`, sensitivity filtering, noise-dir pruning, and file classification still apply.
@@ -76,9 +76,9 @@ Knowledge-base and legacy-compatible mode.
 
 Minimal future surface:
 
-- `graphify <path> --scope auto|committed|tracked|all`
-- `graphify update <path> --scope auto|committed|tracked|all`
-- `graphify scope inspect <path> --scope auto|committed|tracked|all`
+- `engram <path> --scope auto|committed|tracked|all`
+- `engram update <path> --scope auto|committed|tracked|all`
+- `engram scope inspect <path> --scope auto|committed|tracked|all`
 - `graphify.yaml` optional key: `inputs.scope: auto|committed|tracked|all`
 
 Precedence:
@@ -114,7 +114,7 @@ Each run should write `.graphify/scope.json`:
 
 Skills should make the distinction explicit:
 
-- For architecture, code review, branch impact, or commit planning, run or update Graphify in `auto` mode, which becomes committed scope in Git repos.
+- For architecture, code review, branch impact, or commit planning, run or update Engram in `auto` mode, which becomes committed scope in Git repos.
 - If the user asks to analyze a folder of papers, notes, screenshots, audio/video, exported docs, or a product knowledge base, suggest an explicit corpus folder and `--scope all`, or a `graphify.yaml` with `inputs.corpus`.
 - If a Git repo contains many untracked documents/media, do not silently include them in code mode. Report that they are outside the committed code scope and suggest a corpus run.
 - Do not stage, commit, move, or delete files as part of scope selection.

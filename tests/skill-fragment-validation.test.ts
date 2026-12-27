@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 function makeDir(): string {
-  const d = mkdtempSync(join(tmpdir(), "graphify-frag-"));
+  const d = mkdtempSync(join(tmpdir(), "engram-frag-"));
   tmpDirs.push(d);
   return d;
 }
