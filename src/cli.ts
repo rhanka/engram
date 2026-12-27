@@ -52,7 +52,8 @@ import { registerLegacyStateCommand } from "./legacy-state-cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
 import { safeGitRevParse } from "./git.js";
-import { engramEnv, requireMigratedEnvironment, requireMigratedEnvironmentName } from "./env.js";
+import { engramEnv, EnvironmentMigrationRequired, trackProjectLegacyKeys } from "./env.js";
+import { replacementEnvironmentName } from "./legacy-state-names.js";
 import { schemaIdAccepted } from "./schema-ids.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
@@ -2445,21 +2446,22 @@ export function getPlatformsToCheck(argv: string[]): string[] {
 // ---------------------------------------------------------------------------
 
 /**
- * Load a project-local `.env` (current working directory) into process.env so
+ * Load the selected project's `.env` into process.env so
  * configured LLM credentials (e.g. MISTRAL_API_KEY, used by community labelling
  * and WP11 node descriptions) are picked up without the user having to export
  * them by hand. Non-overriding: an already-set env var (exported shell / CI
  * secret) always wins. Best-effort: a missing or malformed `.env` never breaks
  * the CLI.
  */
-function loadProjectDotEnv(): void {
+function loadProjectDotEnv(root: string): () => void {
   let raw: string;
   try {
-    raw = readFileSync(".env", "utf-8");
+    raw = readFileSync(join(root, ".env"), "utf-8");
   } catch {
-    return;
+    return () => {};
   }
   const additions = new Map<string, string>();
+  const legacyKeys = new Set<string>();
   for (const rawLine of raw.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#")) continue;
@@ -2467,7 +2469,10 @@ function loadProjectDotEnv(): void {
     if (eq <= 0) continue;
     const key = line.slice(0, eq).trim();
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || process.env[key] !== undefined || additions.has(key)) continue;
-    requireMigratedEnvironmentName(key);
+    if (replacementEnvironmentName(key)) {
+      legacyKeys.add(key);
+      continue;
+    }
     let val = line.slice(eq + 1).trim();
     if (
       (val.startsWith('"') && val.endsWith('"')) ||
@@ -2478,6 +2483,43 @@ function loadProjectDotEnv(): void {
     additions.set(key, val);
   }
   for (const [key, value] of additions) process.env[key] = value;
+  const restoreLegacyKeys = trackProjectLegacyKeys(legacyKeys);
+  return () => {
+    restoreLegacyKeys();
+    for (const [key, value] of additions) {
+      if (process.env[key] === value) delete process.env[key];
+    }
+  };
+}
+
+function projectDotEnvRoot(command: Command): string {
+  const opts = command.opts();
+  const pathIndex = command.registeredArguments.findIndex((arg) => ["path", "inputPath", "graph"].includes(arg.name()));
+  const path = command.processedArgs[pathIndex];
+  const root = resolve(opts.root ?? (command.registeredArguments[pathIndex]?.name() === "graph" ? dirname(path ?? ".") : path) ?? ".");
+  const file = opts.graph ?? opts.profileState ?? opts.config;
+  const parent = typeof file === "string" ? dirname(resolve(root, file)) : root;
+  return stateWorkspaceForPath(parent) ?? parent;
+}
+
+async function runAdvisoryHook(action: () => void | Promise<void>): Promise<void> {
+  try {
+    requireMigratedState(".");
+    await action();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+  }
+}
+
+async function checkGitRebuildState(): Promise<void> {
+  const { requireMigratedDetectionState } = await import("./detect.js");
+  const paths = resolveGraphifyPaths();
+  requireMigratedStatePath(paths.graph);
+  requireMigratedStatePath(paths.manifest);
+  resolveWorkingFileInput(paths.scratch.extract);
+  requireMigratedDetectionState(".");
+  engramEnv("ENGRAM_CHANGED");
+  engramEnv("ENGRAM_NO_BACKUP");
 }
 
 export async function main(): Promise<void> {
@@ -2489,36 +2531,38 @@ export async function main(): Promise<void> {
   // destination inside the observed worktree (after symlink resolution).
   // Never throws: hooks stay advisory.
   if (process.argv[2] === "hook-signal") {
+    if (process.argv[3] === "--help" || process.argv[3] === "-h") {
+      console.log("Usage: engram hook-signal <hook> [detail]");
+      return;
+    }
     const hooks = await import("./hooks.js");
     if (process.argv[3] === hooks.LIVE_SIGNAL_PROBE_ARG) {
       process.stdout.write(`${hooks.LIVE_SIGNAL_PROBE_OUTPUT}\n`);
       return;
     }
-    hooks.emitLiveSignalFromHook(process.argv[3] ?? "", process.argv[4]);
+    await runAdvisoryHook(() => {
+      hooks.emitLiveSignalFromHook(process.argv[3] ?? "", process.argv[4]);
+    });
     return;
   }
   const program = new Command().name("engram");
   registerLegacyStateCommand(program);
-  const { ENGRAM_LINKED_LOCKS: locks, ENGRAM_POSTGRES_URL: postgres } = process.env;
-  try {
-    if (process.argv[2] === "migrate-state") {
-      await program.parseAsync();
-      return;
-    }
-    requireMigratedEnvironment();
-    requireMigratedState(process.cwd(), homedir());
-    loadProjectDotEnv();
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
+  if (process.argv[2] === "migrate-state") {
+    await program.parseAsync();
     return;
   }
-  // Only warn for the platform(s) relevant to the current command.
-  for (const platformName of getPlatformsToCheck(process.argv.slice(2))) {
-    const cfg = PLATFORM_CONFIG[platformName];
-    if (!cfg) continue;
-    checkSkillVersion(resolveGlobalSkillDestination(platformName));
-  }
+  const { ENGRAM_LINKED_LOCKS: locks, ENGRAM_POSTGRES_URL: postgres } = process.env;
+  let restoreDotEnv: (() => void) | undefined;
+  program.hook("preAction", (_program, command) => {
+    const name = command.name();
+    if (name === "migrate-state" || name === "hook-mark-stale" || name === "merge-driver") return;
+    if (name === "hook-check" && command.opts().gitRebuild !== true) return;
+    restoreDotEnv = loadProjectDotEnv(projectDotEnvRoot(command));
+    if (command.opts().project === true) return;
+    for (const platformName of getPlatformsToCheck(process.argv.slice(2))) {
+      if (PLATFORM_CONFIG[platformName]) checkSkillVersion(resolveGlobalSkillDestination(platformName));
+    }
+  });
 
   registerPlanCommands(program, loadCliGraph);
   registerFragranceAdmissionCommands(program, fileURLToPath(new URL("../profiles/", import.meta.url)));
@@ -6201,7 +6245,7 @@ export async function main(): Promise<void> {
     .description("Internal: rebuild graph from code files (called by git hooks)")
     .option("--scope <mode>", scopeOptionDescription())
     .option("--all", "Alias for --scope all")
-    .action(async (opts) => {
+    .action((opts) => runAdvisoryHook(async () => {
       const { rebuildCode } = await import("./watch.js");
       const changedFiles = (engramEnv("ENGRAM_CHANGED") ?? "")
         .split(/\r?\n/)
@@ -6216,6 +6260,7 @@ export async function main(): Promise<void> {
         }
         clearStale = changedFiles.every((p) => CODE_EXTENSIONS.has(extname(p).toLowerCase()));
       }
+      await checkGitRebuildState();
       const scopeSelection = resolveCliScopeSelection(opts);
       await rebuildCode(".", false, {
         clearStale,
@@ -6232,15 +6277,15 @@ export async function main(): Promise<void> {
         scope: scopeSelection.mode,
         scopeSource: scopeSelection.source,
       });
-    });
+    }));
 
   program
     .command("hook-mark-stale [reason]", { hidden: true })
     .description("Internal: mark engram lifecycle state stale (called by git hooks)")
-    .action(async (reason) => {
+    .action((reason) => runAdvisoryHook(async () => {
       const { markLifecycleStale } = await import("./lifecycle.js");
       markLifecycleStale(".", reason ?? "hook");
-    });
+    }));
 
   const scrap = program.command("scrap").description("Tier-0 capture + extract");
   scrap.command("capture").option("--input <file>").option("--out <dir>").option("--robots <mode>", "robots mode", "respect").option("--concurrency <n>", "concurrency", "4").option("--retry-failed").option("--scheme-fallback <mode>", "scheme fallback mode (none|http)", "none").action(async (o) => {
@@ -6333,10 +6378,14 @@ export async function main(): Promise<void> {
 
   program
     .command("hook-check", { hidden: true })
-    .description("Internal: shell-agnostic no-op for Codex PreToolUse hooks")
-    .action(() => {
-      process.exit(0);
-    });
+    .description("Internal: advisory migration check for Git and Codex hooks")
+    .option("--git-rebuild", "Check state needed by the Git rebuild hook")
+    .action((opts) => runAdvisoryHook(async () => {
+      if (opts.gitRebuild !== true) return;
+      await checkGitRebuildState();
+      const { GIT_REBUILD_READY } = await import("./hooks.js");
+      console.log(GIT_REBUILD_READY);
+    }));
 
   const { registerCorpusCommands } = await import("./corpus/commands.js");
   registerCorpusCommands(program);
@@ -6369,7 +6418,15 @@ export async function main(): Promise<void> {
     }
   }
 
-  await program.parseAsync();
+  try {
+    await program.parseAsync();
+  } catch (error) {
+    if (!(error instanceof StateMigrationRequired || error instanceof EnvironmentMigrationRequired)) throw error;
+    console.error(error.message);
+    process.exitCode = 1;
+  } finally {
+    restoreDotEnv?.();
+  }
 }
 
 function isDirectCliExecution(): boolean {

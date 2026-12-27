@@ -233,12 +233,12 @@ async function runMain(
 }
 
 describe("public CLI runtime commands", () => {
-  it.each([".graphify", "graphify-out"])("refuses %s at startup and queries the converted graph", async (legacy) => {
+  it.each([".graphify", "graphify-out"])("refuses to read the implicit graph in %s and queries the converted graph", async (legacy) => {
     const root = tempProject();
     writeGraph(root);
     renameSync(join(root, ".engram"), join(root, legacy));
 
-    const failed = await runCli(["explain", "BetaRepository"], root);
+    const failed = await runCli(["explain", "BetaRepository"], root, { interceptExit: true });
     expect(failed.exitCode).toBe(1);
     expect(failed.errors).toEqual([expect.stringContaining("engram migrate-state")]);
     expect(existsSync(join(root, ".engram"))).toBe(false);
@@ -250,31 +250,36 @@ describe("public CLI runtime commands", () => {
     expect(result.logs.join("\n")).toContain("Node: BetaRepository");
   });
 
-  it("refuses legacy user state with the user migration command", async () => {
+  it("reads a project graph independently of legacy user state", async () => {
     const root = tempProject();
+    writeGraph(root);
     const home = tempProject();
     vi.stubEnv("HOME", home);
     vi.stubEnv("USERPROFILE", home);
     mkdirSync(join(home, ".graphify"));
     try {
-      const result = await runCli(["explain", "Anything"], root);
-      expect(result.exitCode).toBe(1);
-      expect(result.errors).toEqual([expect.stringContaining("engram migrate-state --user")]);
+      const result = await runCli(["explain", "BetaRepository"], root);
+      expect(result.exitCode).toBe(0);
+      expect(result.errors).toEqual([]);
+      expect(result.logs.join("\n")).toContain("Node: BetaRepository");
     } finally {
       vi.unstubAllEnvs();
     }
   });
 
-  it("rejects a legacy dotenv key without installing or printing its value", async () => {
+  it("rejects a used legacy dotenv key without installing or printing its value", async () => {
     const dir = tempProject();
-    writeFileSync(join(dir, ".env"), "GRAPHIFY_LOT3_TEST=private-value\n");
+    writeFileSync(join(dir, ".env"), "GRAPHIFY_STORE=private-value\n");
+    writeGraph(dir);
     try {
-      const result = await runCli(["explain", "Anything"], dir);
+      const result = await runCli(["store", "push"], dir, { interceptExit: true });
       expect(result.exitCode).toBe(1);
-      expect(result.errors).toEqual(["GRAPHIFY_LOT3_TEST is set. Use ENGRAM_LOT3_TEST instead."]);
-      expect(process.env.GRAPHIFY_LOT3_TEST).toBeUndefined();
+      expect(result.errors).toEqual([expect.stringContaining("GRAPHIFY_STORE is set. Use ENGRAM_STORE instead.")]);
+      expect(result.errors.join("\n")).not.toContain("private-value");
+      expect(process.env.GRAPHIFY_STORE).toBeUndefined();
+      expect((await runCli(["explain", "BetaRepository"], dir)).exitCode).toBe(0);
     } finally {
-      delete process.env.GRAPHIFY_LOT3_TEST;
+      delete process.env.GRAPHIFY_STORE;
     }
   });
 
@@ -286,6 +291,12 @@ describe("public CLI runtime commands", () => {
     const failed = await runSkillRuntime(["paths"], root, { interceptExit: true });
     expect(failed.exitCode).toBe(1);
     expect(failed.errors).toEqual([expect.stringContaining("engram migrate-state")]);
+
+    const explicit = tempProject();
+    writeGraph(explicit);
+    const converted = await runSkillRuntime(["paths", explicit], root, { interceptExit: true });
+    expect(converted.exitCode).toBe(0);
+    expect(JSON.parse(converted.logs.join("\n"))).toMatchObject({ stateDir: join(explicit, ".engram") });
 
     expect((await runCli(["migrate-state", "--apply"], root)).exitCode).toBe(0);
     const result = await runSkillRuntime(["paths"], root);

@@ -11,9 +11,8 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { homedir } from "node:os";
 import { requireMigratedState } from "./legacy-state-guard.js";
-import { engramEnv, requireMigratedEnvironment } from "./env.js";
+import { engramEnv } from "./env.js";
 import { graphDiff, godNodes, surprisingConnections, suggestQuestions } from "./analyze.js";
 import { runBenchmark, printBenchmark } from "./benchmark.js";
 import { saveSemanticCache, checkSemanticCache, type CacheOptions } from "./cache.js";
@@ -675,10 +674,6 @@ function runtimeInfo(): Record<string, unknown> {
 export async function main(argv: string[] = process.argv): Promise<void> {
   const program = new Command();
   program.name("engram-skill-runtime");
-  program.hook("preAction", () => {
-    requireMigratedEnvironment();
-    requireMigratedState(process.cwd(), homedir());
-  });
 
   program
     .command("runtime-info")

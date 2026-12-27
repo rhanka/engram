@@ -27,6 +27,8 @@ interface HookDefinition {
   script: string;
 }
 
+export const GIT_REBUILD_READY = "engram-hook-ready";
+
 const HOOK_HELPERS = `
 # Shared Engram hook helpers. Hooks are advisory and must not block git.
 engram_should_skip() {
@@ -44,12 +46,15 @@ engram_has_state() {
 }
 
 engram_mark_stale() {
+    engram_detect_cmd || return 1
+    [ "$($ENGRAM_CMD hook-check --git-rebuild)" = "${GIT_REBUILD_READY}" ] || return 1
     ENGRAM_STALE_REASON=\${1:-hook}
     mkdir -p ".engram"
     printf "1\\n" > ".engram/needs_update"
     if engram_detect_cmd; then
         $ENGRAM_CMD hook-mark-stale "$ENGRAM_STALE_REASON" >/dev/null 2>&1 || true
     fi
+    return 0
 }
 
 engram_detect_cmd() {
@@ -99,8 +104,8 @@ if [ -z "$CHANGED" ]; then
     exit 0
 fi
 
-engram_mark_stale "post-commit"
 export ENGRAM_CHANGED="$CHANGED"
+engram_mark_stale "post-commit" || exit 0
 engram_rebuild_code
 ${POST_COMMIT_MARKER_END}
 `;
@@ -121,11 +126,11 @@ fi
 ${HOOK_HELPERS}
 engram_should_skip && exit 0
 engram_has_state || exit 0
-engram_mark_stale "post-checkout"
 if [ -n "$PREV_HEAD" ] && [ -n "$NEW_HEAD" ]; then
     ENGRAM_CHANGED=$(git diff --name-only "$PREV_HEAD" "$NEW_HEAD" 2>/dev/null || true)
     export ENGRAM_CHANGED
 fi
+engram_mark_stale "post-checkout" || exit 0
 engram_rebuild_code
 ${POST_CHECKOUT_MARKER_END}
 `;
@@ -137,9 +142,9 @@ const POST_MERGE_SCRIPT = `${POST_MERGE_MARKER}
 ${HOOK_HELPERS}
 engram_should_skip && exit 0
 engram_has_state || exit 0
-engram_mark_stale "post-merge"
 ENGRAM_CHANGED=$(git diff --name-only ORIG_HEAD HEAD 2>/dev/null || true)
 export ENGRAM_CHANGED
+engram_mark_stale "post-merge" || exit 0
 engram_rebuild_code
 ${POST_MERGE_MARKER_END}
 `;
@@ -151,8 +156,8 @@ const POST_REWRITE_SCRIPT = `${POST_REWRITE_MARKER}
 ${HOOK_HELPERS}
 engram_should_skip && exit 0
 engram_has_state || exit 0
-engram_mark_stale "post-rewrite"
 unset ENGRAM_CHANGED
+engram_mark_stale "post-rewrite" || exit 0
 engram_rebuild_code
 ${POST_REWRITE_MARKER_END}
 `;
@@ -616,12 +621,12 @@ function liveDispatcherScript(name: LiveHookName, executablePath: string, chainP
   if (name === "reference-transaction") {
     lines.push(
       '    if [ "$1" = "committed" ]; then',
-      `        timeout -k ${LIVE_SIGNAL_KILL_GRACE_SECONDS} ${LIVE_SIGNAL_EXEC_BUDGET_SECONDS} ${exe} hook-signal reference-transaction "$1" </dev/null >/dev/null 2>&1 || true`,
+      `        timeout -k ${LIVE_SIGNAL_KILL_GRACE_SECONDS} ${LIVE_SIGNAL_EXEC_BUDGET_SECONDS} ${exe} hook-signal reference-transaction "$1" </dev/null >/dev/null || true`,
       "    fi",
     );
   } else {
     lines.push(
-      `    timeout -k ${LIVE_SIGNAL_KILL_GRACE_SECONDS} ${LIVE_SIGNAL_EXEC_BUDGET_SECONDS} ${exe} hook-signal ${name} </dev/null >/dev/null 2>&1 || true`,
+      `    timeout -k ${LIVE_SIGNAL_KILL_GRACE_SECONDS} ${LIVE_SIGNAL_EXEC_BUDGET_SECONDS} ${exe} hook-signal ${name} </dev/null >/dev/null || true`,
     );
   }
   lines.push("fi", "exit $__engram_live_status", LIVE_SIGNAL_MARKER_END);

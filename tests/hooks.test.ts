@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { install, uninstall, status } from "../src/hooks.js";
 import { main } from "../src/cli.js";
@@ -121,6 +121,30 @@ describe("hooks", () => {
     expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toContain(".graphify/graph.json merge=engram-json");
     expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toContain("graphify-out/graph.json merge=engram-json");
     expect(git(tmpDir, ["config", "--local", "--get", "merge.engram-json.driver"])).toContain("engram merge-driver %O %A %B");
+  });
+
+  it.skipIf(process.platform === "win32")("keeps an unconverted repository untouched during a real Git commit", () => {
+    git(tmpDir, ["-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--allow-empty", "-qm", "initial"]);
+    mkdirSync(join(tmpDir, ".graphify"));
+    writeFileSync(join(tmpDir, ".graphify", "graph.json"), "{}");
+    git(tmpDir, ["add", "-f", ".graphify/graph.json"]);
+    install(tmpDir);
+    const bin = join(envDir, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "engram"), [
+      "#!/bin/sh",
+      'if [ "$1 $2" = "hook-check --git-rebuild" ]; then',
+      '  echo "Run engram migrate-state" >&2',
+      "fi",
+      "exit 0",
+    ].join("\n"), { mode: 0o755 });
+    const result = spawnSync("git", [
+      "-C", tmpDir, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "-qm", "legacy graph",
+    ], { encoding: "utf8", env: { ...process.env, PATH: bin + delimiter + process.env.PATH } });
+    expect(result.status).toBe(0);
+    expect(result.stderr.trim()).toBe("Run engram migrate-state");
+    expect(existsSync(join(tmpDir, ".engram"))).toBe(false);
+    expect(readFileSync(join(tmpDir, ".graphify", "graph.json"), "utf8")).toBe("{}");
   });
 
   it("detects already installed hooks", () => {
@@ -727,6 +751,8 @@ describe("hooks", () => {
       const api = await liveHooks();
       const stub = makeStubExecutable("chain");
       const thirdPartyLog = join(tmpDir, "third-party.log");
+      // TMPDIR can be inside Engram's ESM package. This hook is a standalone CommonJS program.
+      writeFileSync(join(tmpDir, "package.json"), '{"type":"commonjs"}');
 
       // A non-sh third-party reference-transaction hook vetoing `prepared`.
       const thirdParty = [
