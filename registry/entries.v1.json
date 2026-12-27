@@ -127,7 +127,7 @@
           "role": "registry-package",
           "path": "dist/registry/manifest.js",
           "mediaType": "application/javascript",
-          "sha256": "e18dcc9efc2138070a97b11e6e712ced624c2491c4c1440a4f4a6e3a88c8390f"
+          "sha256": "79c3dfe082660a6200b80a67edd40b59a43d321feac3a357efe17ef82a368102"
         },
         {
           "role": "manifest",
@@ -145,19 +145,19 @@
           "role": "definitions",
           "path": "dist/registry/definitions.js",
           "mediaType": "application/javascript",
-          "sha256": "91c69115763d71cfcdb3b77ffa008cd1853990a4446916c6b1e29b4da1a10cbd"
+          "sha256": "034c9b2413f93faf92ce12eeacfe4fc740e2c6ff8e48994ee3026704a0e2b6e6"
         },
         {
           "role": "provider",
           "path": "dist/mcp-memory.js",
           "mediaType": "application/javascript",
-          "sha256": "39c8e92a6993dad2528ff88b473f9569341bb47acf4a7edaf0d3c6e90b9b8868"
+          "sha256": "b12d33d0ca42419499e8ccd8fd9478f3d8635f222fd34ed1a38630f3a19b4c2f"
         },
         {
           "role": "validator",
           "path": "dist/registry/validator.js",
           "mediaType": "application/javascript",
-          "sha256": "a2a7b2b957d18f3c6bcdfa61ef983a92bf8c73b7d40ce29047ca5b81b75ccf9c"
+          "sha256": "d5dabfd25ebe996ff1e72a59ea4c9cdbfe474508a29949620b5a4f136afe4a87"
         },
         {
           "role": "wire-profile",
