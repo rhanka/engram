@@ -37,6 +37,7 @@ export {
   type MemoryJournalTailV1,
 } from "./memory-store.js";
 export {
+  createSqliteSessionFrontJournalV1,
   openFencedSqliteCanonicalMemoryStoreV1,
   type FencedSqliteCanonicalMemoryStoreV1,
   type FencedSqliteMemoryStoreOptionsV1,
@@ -127,6 +128,7 @@ export {
 } from "./migration.js";
 export type * from "./contracts/index.js";
 export {
+  commitSessionFrontFrameV1,
   createSessionFrontEngineV1,
   type SessionFrontCandidateV1,
   type SessionFrontCommitV1,
@@ -135,6 +137,12 @@ export {
   type SessionFrontEventReceiptV1,
   type SessionFrontExtractionInputV1,
   type SessionFrontExtractionReceiptV1,
+  type SessionFrontFrameCommitResultV1,
+  type SessionFrontFrameCommitV1,
+  type SessionFrontFrameOperationV1,
+  type SessionFrontFrameScopeV1,
+  type SessionFrontFrameTransactionV1,
+  type SessionFrontJournalCommitV1,
   type SessionFrontScopeV1,
   type SessionFrontStoreV1,
   type SessionFrontTransactionV1,
