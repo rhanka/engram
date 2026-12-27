@@ -2378,8 +2378,13 @@ function legacySkillDestinations(skillDst: string): string[] {
 }
 
 function checkSkillVersion(skillDst: string): void {
-  const currentVersion = join(dirname(skillDst), ".engram_version");
-  const versionFile = existsSync(currentVersion) ? currentVersion : legacyWorkingFilePath(currentVersion);
+  const versionFile = join(dirname(skillDst), ".engram_version");
+  const legacyVersion = legacyWorkingFilePath(versionFile);
+  if (!existsSync(versionFile) && existsSync(legacyVersion)) {
+    const error = migrationRequired(legacyVersion, true);
+    error.message += ` If the marker remains after migration, move it to ${versionFile} and retry.`;
+    throw error;
+  }
   if (!existsSync(versionFile)) return;
   if (!existsSync(skillDst)) {
     console.log("  warning: skill dir exists but SKILL.md is missing. Run 'engram install' to repair.");
