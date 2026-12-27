@@ -47,7 +47,7 @@ import {
 import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromData } from "./graph.js";
 import { registerFragranceAdmissionCommands } from "./fragrance/proposal-admission-cli.js";
 import { registerPlanCommands } from "./plan-graph/cli.js";
-import { requireMigratedState } from "./legacy-state-guard.js";
+import { migrationRequired, requireMigratedState, requireMigratedStatePath, stateWorkspaceForPath, StateMigrationRequired } from "./legacy-state-guard.js";
 import { registerLegacyStateCommand } from "./legacy-state-cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
@@ -128,7 +128,7 @@ function changedFilesFromGit(options: { base?: string; head?: string; staged?: b
   return [...new Set([...tracked, ...untracked])].sort();
 }
 
-function loadCliGraph(graphPath: string): Graph {
+function loadCliGraph(graphPath?: string): Graph {
   const gp = resolveGraphInputPath(graphPath);
   if (!existsSync(gp)) {
     throw new Error(`graph file not found: ${gp}`);
@@ -1303,6 +1303,7 @@ function uninstallSkill(platformName: string): void {
 
 export function uninstallAll(projectDir: string = ".", options: { purge?: boolean } = {}): void {
   console.log("Uninstalling engram from all detected platforms...");
+  if (options.purge === true) requireMigratedState(projectDir);
 
   // skipSkillTree=true: the for-loop below removes all skills including claude.
   claudeUninstall(projectDir, { skipSkillTree: true });
@@ -2847,11 +2848,13 @@ export async function main(): Promise<void> {
           return;
         }
         if (command === "conflicts") {
+    requireMigratedState(".");
           console.log(formatPullRequestConflicts(listConflictingPullRequests({ limit, state })));
           return;
         }
         if (command === "worktrees") {
           console.log(formatPrWorktrees(listPrWorktrees({ limit, state })));
+    requireMigratedState(".");
           return;
         }
         const parsedNumber = Number.parseInt(command, 10);
@@ -3416,7 +3419,9 @@ export async function main(): Promise<void> {
       // Storage LOT 2/3: when a capable GraphStore mirror is configured (env
       // ENGRAM_STORE, or a storage.mirrors[] backend in the project config),
       // wire it so the SPA can read precomputed O(#groups) counts via
+      requireMigratedStatePath(profileStatePath);
       // GET /api/ontology/groups (the `aggregate` capability) AND a bounded
+      requireMigratedStatePath(graphPath);
       // first-paint slice via GET /api/ontology/window (the `window`
       // capability). The two are gated INDEPENDENTLY: a backend may declare
       // either, both, or neither, and each route 404s on its own miss. Wiring on
@@ -3452,6 +3457,7 @@ export async function main(): Promise<void> {
                 `the studio will compute group counts client-side.`,
             );
           }
+      requireMigratedStatePath(profileStatePath);
           if (canWindow) {
             const window = resolved.capabilities.window!;
             console.log(
@@ -3671,7 +3677,7 @@ export async function main(): Promise<void> {
     .option("--graph <path>", "Graph JSON output path (default: .engram/graph.json)")
     .action(async (opts) => {
       const fragmentPath = resolve(opts.fragment);
-      const graphPath = resolve(opts.graph ?? resolveEngramPaths().graph);
+      const graphPath = resolveGraphInputPath(opts.graph);
       const fragment = ensureCliExtractionShape(readJson<Partial<Extraction>>(fragmentPath));
       const { assertValid } = await import("./validate.js");
       const { buildMerge } = await import("./build.js");
@@ -3679,7 +3685,7 @@ export async function main(): Promise<void> {
 
       assertValid(fragment);
       mkdirSync(dirname(graphPath), { recursive: true });
-      const graph = buildMerge([fragment], { graphPath: resolveGraphInputPath(opts.graph) });
+      const graph = buildMerge([fragment], { graphPath });
       toJson(graph, new Map(), graphPath, { force: true });
       console.log(
         `[engram build] ingested fragment ${fragmentPath} into ${graphPath}: ` +
@@ -3729,7 +3735,8 @@ export async function main(): Promise<void> {
 
         const outputRoot = resolve(opts.out ?? root);
         const paths = resolveEngramPaths({ root: outputRoot });
-        mkdirSync(paths.stateDir, { recursive: true });
+        requireMigratedStatePath(paths.graph);
+        requireMigratedStatePath(paths.manifest);
 
         const scopeSelection = resolveCliScopeSelection(opts, "all");
         const inventory = inspectInputScope(root, scopeSelection);
@@ -4289,6 +4296,7 @@ export async function main(): Promise<void> {
       const labels = resolveCommunityLabels(communities, {
         labelsPath: paths.scratch.labels,
         graph: G,
+      requireMigratedStatePath(paths.graph);
       });
       const questions = suggestQuestions(G, communities, labels);
       const detection = {
@@ -4393,6 +4401,7 @@ export async function main(): Promise<void> {
 
       const backendArg = typeof opts.backend === "string" ? opts.backend.trim() || undefined : undefined;
       const modelArg = typeof opts.model === "string" ? opts.model.trim() || undefined : undefined;
+      requireMigratedStatePath(paths.graph);
 
       const labelModeArg = typeof opts.labelMode === "string" && (opts.labelMode === "assistant" || opts.labelMode === "direct")
         ? opts.labelMode as "assistant" | "direct"
@@ -4530,6 +4539,7 @@ export async function main(): Promise<void> {
       );
       const corpusDefaultLang = resolveCorpusDefaultLanguage(root);
 
+      requireMigratedStatePath(paths.graph);
       const instructionDir = join(paths.stateDir, DESCRIPTION_INSTRUCTIONS_DIR);
 
       // F4: the graph's inline `citations` is already K-trimmed (<= 8), so a
@@ -4650,6 +4660,7 @@ export async function main(): Promise<void> {
       );
       console.log(
         "CAVEAT (LOWER BOUND): these counts reflect ONLY the bounded citation sample already in graph.json. " +
+      requireMigratedStatePath(paths.graph);
           "The original duplicate-discard dropped citations a backfill cannot recover. " +
           "Re-extract the corpus for true exhaustive counts.",
       );
@@ -4671,7 +4682,6 @@ export async function main(): Promise<void> {
     .option("--dry-run", "Calculate occurrences without writing artifacts")
     .action(async (linkPath = ".", opts) => {
       const requestedRoot = resolve(linkPath);
-      requireMigratedState(requestedRoot);
       let runtime: LinkRuntimeContext;
       const statePath = opts.profileState
         ? resolve(requestedRoot, opts.profileState)
@@ -4720,6 +4730,7 @@ export async function main(): Promise<void> {
         root: runtime.root,
         profile: runtime.profile,
         registries: runtime.registries,
+      requireMigratedStatePath(statePath);
         sourceFiles: runtime.sourceFiles,
         ...(nodeTypes.length > 0 ? { nodeTypes } : {}),
         ...(preset ? { preset } : {}),
@@ -4824,6 +4835,7 @@ export async function main(): Promise<void> {
 
       const rawGraphText = readFileSync(paths.graph, "utf-8");
       const G = makeGraphPortable(loadGraphFromData(JSON.parse(rawGraphText)), root);
+      requireMigratedStatePath(paths.graph);
 
       const { citeGraph } = await import("./cite-grounding.js");
       const groundResult = citeGraph(
@@ -4968,7 +4980,7 @@ export async function main(): Promise<void> {
   wikiCommand
     .command("describe")
     .description("Generate wiki description sidecars for nodes and communities")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--mode <mode>", "Generation mode: assistant or direct", "assistant")
     .option("--backend <provider>", "Direct LLM provider for --mode direct")
     .option("--model <id>", "Direct LLM model override")
@@ -5062,7 +5074,7 @@ export async function main(): Promise<void> {
 
   exportCommand
     .command("wiki")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--dir <path>", "Directory to write wiki pages")
     .option("--descriptions <path>", "Path to wiki description sidecar index JSON")
     .action(async (opts) => {
@@ -5084,7 +5096,7 @@ export async function main(): Promise<void> {
 
   exportCommand
     .command("obsidian")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--dir <path>", "Directory to write the Obsidian vault")
     .option("--descriptions <path>", "Path to wiki description sidecar index JSON")
     .action(async (opts) => {
@@ -5111,7 +5123,7 @@ export async function main(): Promise<void> {
 
   exportCommand
     .command("svg")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--out <path>", "Path to write graph.svg")
     .action(async (opts) => {
       try {
@@ -5131,7 +5143,7 @@ export async function main(): Promise<void> {
 
   exportCommand
     .command("graphml")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--out <path>", "Path to write graph.graphml")
     .action(async (opts) => {
       try {
@@ -5150,7 +5162,7 @@ export async function main(): Promise<void> {
 
   exportCommand
     .command("neo4j")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--out <path>", "Path to write cypher.txt")
     .action(async (opts) => {
       try {
@@ -5169,7 +5181,7 @@ export async function main(): Promise<void> {
   exportCommand
     .command("spanner")
     .description("Export graph as Google Cloud Spanner DDL/DML property-graph artifacts (file-only, no driver required)")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--dir <path>", "Directory to write spanner.ddl.sql and spanner.dml.sql")
     .action(async (opts) => {
       try {
@@ -5190,7 +5202,7 @@ export async function main(): Promise<void> {
   exportCommand
     .command("sheets")
     .description("Project graph.json into typed Entities and Relations tables for Sheets/Excel")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--out <path>", "Path to write sheets-projection.json (stdout if omitted)")
     .action(async (opts) => {
       try {
@@ -5301,7 +5313,7 @@ export async function main(): Promise<void> {
     .description("Shortest path between two graph nodes")
     .argument("<source>")
     .argument("<target>")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .action(async (sourceLabel, targetLabel, opts) => {
       try {
         const G = loadCliGraph(opts.graph);
@@ -5351,7 +5363,7 @@ export async function main(): Promise<void> {
     .command("explain")
     .description("Plain-language details for one graph node")
     .argument("<node>")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .action((nodeLabel, opts) => {
       try {
         const G = loadCliGraph(opts.graph);
@@ -5389,7 +5401,7 @@ export async function main(): Promise<void> {
     .command("tree")
     .description("Compact tree view from one graph node")
     .argument("<node>")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--depth <n>", "Traversal depth", "2")
     .option("--max-children <n>", "Maximum children per node", "12")
     .action(async (nodeLabel, opts) => {
@@ -5466,7 +5478,7 @@ export async function main(): Promise<void> {
   flows
     .command("build")
     .description("Build .engram/flows.json from graph.json")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--out <path>", "Path to write flows.json", resolveEngramPaths().flows)
     .option("--max-depth <n>", "Maximum CALLS depth", "15")
     .option("--include-tests", "Include tests as possible entry points")
@@ -5524,7 +5536,7 @@ export async function main(): Promise<void> {
     .description("Show execution flow details")
     .argument("<flow-id>")
     .option("--flows <path>", "Path to flows.json", resolveEngramPaths().flows)
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--json", "Print JSON")
     .action(async (flowId, opts) => {
       const gp = resolveGraphInputPath(opts.graph);
@@ -5551,7 +5563,7 @@ export async function main(): Promise<void> {
     .command("affected-flows [files...]")
     .description("Find execution flows affected by changed files")
     .option("--flows <path>", "Path to flows.json", resolveEngramPaths().flows)
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
     .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
@@ -5588,7 +5600,7 @@ export async function main(): Promise<void> {
   program
     .command("review-context [files...]")
     .description("Focused CRG-style review context for changed files")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
     .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
@@ -5631,7 +5643,7 @@ export async function main(): Promise<void> {
   program
     .command("detect-changes [files...]")
     .description("CRG-style line-aware risk scoring for changed files")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--flows <path>", "Optional path to flows.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
@@ -5671,7 +5683,7 @@ export async function main(): Promise<void> {
   program
     .command("minimal-context [files...]")
     .description("Compact first-call CRG context and next-tool routing")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--flows <path>", "Optional path to flows.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
@@ -5712,7 +5724,7 @@ export async function main(): Promise<void> {
   program
     .command("review-delta [files...]")
     .description("Review-oriented graph impact for changed files")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
     .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
@@ -5764,7 +5776,7 @@ export async function main(): Promise<void> {
   program
     .command("review-analysis [files...]")
     .description("Actionable review analysis: blast radius, communities, bridges, test gaps, multimodal safety")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
     .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
@@ -5805,7 +5817,7 @@ export async function main(): Promise<void> {
     .command("review-eval")
     .description("Evaluate review-analysis cases against expected impacted files and summary terms")
     .requiredOption("--cases <path>", "JSON file: array of cases or {cases:[...]}")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--default-file-tokens <n>", "Fallback naive token estimate per file", "800")
     .action(async (opts) => {
       const { readFileSync: rf } = await import("node:fs");
@@ -5832,7 +5844,7 @@ export async function main(): Promise<void> {
   program
     .command("recommend-commits [files...]")
     .description("Advisory-only commit grouping for changed files")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
     .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
@@ -5957,12 +5969,12 @@ export async function main(): Promise<void> {
     .description("BFS traversal of graph.json for a question")
     .option("--dfs", "Use depth-first instead of breadth-first")
     .option("--budget <n>", "Cap output at N tokens", "2000")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .action(async (question, opts) => {
       const { readFileSync: rf } = await import("node:fs");
       const { resolve: res } = await import("node:path");
       const { dropQueryStopwords, queryTerms, scoreSearchText } = await import("./search.js");
-      const gp = res(opts.graph);
+      const gp = resolveGraphInputPath(opts.graph);
       if (!existsSync(gp)) {
         console.error(`error: graph file not found: ${gp}`);
         process.exit(1);
@@ -6086,7 +6098,7 @@ export async function main(): Promise<void> {
     .description("GraphRAG answer pack (BM25 + RRF + PPR) for a question — engram_answer_pack_v1")
     .option("--ontology-set <lock>", "Named lock in the host ENGRAM_LINKED_LOCKS registry (linked evidence JSON)")
     .option("--store <backend>", "Linked answer backend (sqlite or postgres)")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--budget <n>", "Token budget surfaced in the pack", "2000")
     .option("--neighborhood <n>", "Max PPR neighborhood entries", "20")
     .option("--sub <q...>", "Host multi-query sub-queries (RRF-fused with the main query)")
@@ -6098,8 +6110,7 @@ export async function main(): Promise<void> {
         console.log(JSON.stringify(await linkedAnswerCli(question, opts, graph, locks, postgres)));
         return;
       }
-      const { resolve: res } = await import("node:path");
-      const gp = res(opts.graph);
+      const gp = resolveGraphInputPath(opts.graph);
       if (!existsSync(gp)) {
         console.error(`error: graph file not found: ${gp}`);
         process.exit(1);

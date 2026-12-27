@@ -186,7 +186,7 @@ function createGraphStoreAt(safePath: string): ReloadingGraphStore {
 }
 
 function createReloadingGraphStore(graphPath: string): ReloadingGraphStore {
-  const safePath = validateGraphFilePath(graphPath);
+  const safePath = validateGraphFilePath(resolveGraphInputPath(graphPath));
   try {
     return createGraphStoreAt(safePath);
   } catch (err) {
