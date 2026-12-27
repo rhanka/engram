@@ -2,7 +2,7 @@
  * `engram store push` / `engram store status` — CLI glue that productionizes
  * the DB instant-grouping path (storage LOTs 1/2/3, PRs #235/#239/#247).
  *
- * `store push` loads a `.graphify` graph and pushes it to the configured
+ * `store push` loads a `.engram` graph and pushes it to the configured
  * GraphStore mirror in REPLACE mode so the backend rebuilds its precomputed
  * `graph_group_counts` aggregate (O(#groups) group-by, #235) and `graph_positions`
  * windowed loader (#247). The studio then serves `GET /api/ontology/groups`
@@ -141,7 +141,7 @@ export function resolveStoreBackendId(
 
 /**
  * Effective graph path: explicit `--graph` > `<config state_dir>/graph.json` >
- * the default `.graphify/graph.json` (with legacy fallback).
+ * the default `.engram/graph.json` .
  */
 function resolveStoreGraphPath(
   opts: StorePushCliOptions,
@@ -228,7 +228,7 @@ function applyScenePositions(G: Graph, scenePath: string): number {
 }
 
 /**
- * Push a `.graphify` graph to the configured GraphStore. REPLACE mode (the
+ * Push a `.engram` graph to the configured GraphStore. REPLACE mode (the
  * default) is what makes the aggregate + windowed positions valid — they are
  * rebuilt only inside a full-snapshot replace. Reuses the adapter's pushGraph;
  * never reimplements the push.
