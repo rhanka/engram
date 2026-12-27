@@ -7,7 +7,7 @@ import { bindArrowProfile } from "../../src/corpus/arrow.js";
 import { registerCorpusCommands } from "../../src/corpus/commands.js";
 import { digestFor } from "../../src/corpus/identity.js";
 import type { SealedRelease } from "../../src/corpus/manifest.js";
-import { rawSha256 } from "../../src/corpus/verify-row-tables.js";
+import { decodeCorpusTables, rawSha256 } from "../../src/corpus/verify-row-tables.js";
 import { verifyCorpusRows } from "../../src/corpus/verify-rows.js";
 
 let temp: string | undefined;
@@ -27,8 +27,14 @@ it("assembles a catalogued conformance delivery with canonical indexes, four nat
   const inventory = json("kit/inventory.json").filter((entry: Record<string, unknown>) => entry.release_id);
   expect(inventory).toHaveLength(4);
   expect(new Set(inventory.map((entry: { release_id: string }) => entry.release_id)).size).toBe(4);
-  expect(artifact("pair-set.json")).toEqual(readFileSync(spec));
-  const pair = json("paired-handoff.json");
+  expect(artifact("c08/pair-set.json")).toEqual(readFileSync(spec));
+  const pair = json("c08/paired-handoff.json");
+  expect(pair).toMatchObject({
+    input_sha256: rawSha256(artifact("c08/pair-set.json")),
+    issuer: "@sentropic/engram",
+    release_ids: inventory.map((entry: { release_id: string }) => entry.release_id),
+  });
+  const assertionsByFamily = new Map<string, ReturnType<typeof decodeCorpusTables>["assertions"]>();
   for (const [line, answers] of Object.entries({ train: ["café on the ridge", "garden after rain"], dev: ["lantern by the dock", "moon over the inlet"] })) {
     for (const [i, side] of (["a", "b"] as const).entries()) {
       expect(pair[line].paths[side].leaf_literal).toBe(answers[i]);
@@ -42,7 +48,11 @@ it("assembles a catalogued conformance delivery with canonical indexes, four nat
     indexes[side] = handoff.release_index;
     expect(handoff).toMatchObject({ input_sha256: rawSha256(readFileSync(spec)), permitted_use: "conformance" });
     expect(handoff.source_plan_digest).toBe(digestFor("engram-corpus/pilot-index/v1", handoff.release_index));
-    expect(artifact(`c08/${side}/release-index.canonical.json`).toString()).toBe(canonicalBytes(handoff.release_index));
+    const canonicalIndex = artifact(`c08/${side}/release-index.canonical.json`);
+    expect(canonicalIndex.toString()).toBe(canonicalBytes(handoff.release_index));
+    const preimage = artifact(`c08/${side}/source-plan.preimage`);
+    expect(preimage).toEqual(Buffer.concat([Buffer.from("engram-corpus/pilot-index/v1\0"), canonicalIndex]));
+    expect(rawSha256(preimage)).toBe(handoff.source_plan_digest);
     expect(handoff).not.toHaveProperty("acknowledgment");
     expect(handoff).not.toHaveProperty("revocable_bindings");
     for (const file of handoff.files) expect(rawSha256(artifact(`c08/${side}/${file.path}`))).toBe(file.sha256);
@@ -52,6 +62,18 @@ it("assembles a catalogued conformance delivery with canonical indexes, four nat
       expect(manifest.lifecycle).toEqual({ withdrawn_assertion_ids: expect.any(Array) });
       const logical_state_digest = verifyCorpusRows(profile, join(out, path), manifest);
       expect(inventory).toContainEqual(expect.objectContaining({ release_id: manifest.release_id, logical_state_digest }));
+      const assertions = decodeCorpusTables(profile, join(out, path), manifest.files).assertions!;
+      if (side === "a") {
+        assertionsByFamily.set(family, assertions);
+      } else {
+        const previous = assertionsByFamily.get(family)!;
+        const withdrawn = new Set(manifest.lifecycle.withdrawn_assertion_ids);
+        const previousFacts = new Map(previous.map((row) => [row.assertion_id, row.fact_key]));
+        const withdrawnFacts = new Set([...withdrawn].map((id) => previousFacts.get(id)));
+        expect(assertions.filter((row) => withdrawn.has(row.assertion_id as string))).toEqual([]);
+        expect(assertions.some((row) => withdrawnFacts.has(row.fact_key) &&
+          previousFacts.get(row.assertion_id) === row.fact_key)).toBe(true);
+      }
     }
   }
   expect(artifact("release-index.canonical.json").toString()).toBe(canonicalBytes(indexes));

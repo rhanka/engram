@@ -78,7 +78,9 @@ export async function assemblePair({ root, spec, pin, out }: { root: string; spe
   mkdirSync(dirname(out), { recursive: true });
   const stage = mkdtempSync(join(dirname(out), ".pair-stage-"));
   try {
-    writeFileSync(join(stage, "pair-set.json"), input);
+    const pairDir = join(stage, "c08"), input_sha256 = rawSha256(input);
+    mkdirSync(pairDir);
+    writeFileSync(join(pairDir, "pair-set.json"), input);
     const kitDir = join(stage, "kit"), scratch = join(stage, ".build");
     mkdirSync(kitDir);
     mkdirSync(scratch);
@@ -102,7 +104,7 @@ export async function assemblePair({ root, spec, pin, out }: { root: string; spe
     const indexes = {} as Record<(typeof sides)[number], ReleaseIndex>;
     mkdirSync(join(stage, "sides"));
     for (const side of sides) {
-      const dir = join(stage, "c08", side);
+      const dir = join(pairDir, side);
       cpSync(join(kitDir, "schemas"), join(dir, "schemas"), { recursive: true });
       const release_index: ReleaseIndex = indexes[side] = { train: [], validation: [] };
       for (const { split, familyId, releases } of built) {
@@ -118,16 +120,22 @@ export async function assemblePair({ root, spec, pin, out }: { root: string; spe
           release_id, logical_state_digest: manifest.body.logical_state_digest });
         json(join(stage, "sides", `${label}-${side}.json`), { manifest, tables });
       }
-      writeFileSync(join(dir, "release-index.canonical.json"), canonicalBytes(release_index));
+      const canonicalIndex = Buffer.from(canonicalBytes(release_index), "utf8");
+      const preimage = Buffer.concat([Buffer.from(`${indexDomain}\0`, "utf8"), canonicalIndex]);
+      writeFileSync(join(dir, "release-index.canonical.json"), canonicalIndex);
+      writeFileSync(join(dir, "source-plan.preimage"), preimage);
       json(join(dir, "handoff.json"), { schema: "engram_corpus_conformance_handoff_v1", producer: PRODUCER,
-        permitted_use: "conformance", input_sha256: rawSha256(input), release_index,
+        permitted_use: "conformance", input_sha256, release_index,
         release_ids: Object.values(release_index).flat().map(({ release_id }) => release_id),
-        source_plan_digest: digestFor(indexDomain, release_index), profile_digest: profile.profileDigest, files: catalogue(dir) });
+        source_plan_digest: rawSha256(preimage), profile_digest: profile.profileDigest, files: catalogue(dir) });
     }
     writeFileSync(join(stage, "release-index.canonical.json"), canonicalBytes(indexes));
     json(join(kitDir, "inventory.json"), [...assets, ...inventory]);
     rmSync(scratch, { recursive: true, force: true });
-    json(join(stage, "paired-handoff.json"), { ...pair, files: catalogue(stage) });
+    json(join(pairDir, "paired-handoff.json"), {
+      input_sha256, issuer: PRODUCER, release_ids: inventory.map(({ release_id }) => release_id),
+      ...pair, files: catalogue(stage),
+    });
     if (existsSync(out)) throw new Error(`--out already exists: ${out}`);
     renameSync(stage, out);
   } finally {
