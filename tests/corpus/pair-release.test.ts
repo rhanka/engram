@@ -52,6 +52,7 @@ function build(lineage: Lineage, mutate?: (dir: string, side: "a" | "b") => void
       copyFileSync(join(fixture, "c08", file.fixture), path);
     }
     mutate?.(dir, side);
+    git(dir, "read-tree", "--empty");
     git(dir, "add", "--", ...files.map((file) => file.path));
     git(dir, "commit", "-qm", `Conformance revision ${side}`);
     const commit = git(dir, "rev-parse", "HEAD").toString().trim(), tree = git(dir, "rev-parse", "HEAD^{tree}").toString().trim();

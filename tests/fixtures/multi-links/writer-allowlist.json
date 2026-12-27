@@ -4345,5 +4345,41 @@
     "fingerprint": "d42711455658ab40286a842221485a8fc91577f3551114be5e13ef51a27c494d",
     "reason": "Private TOGAF review projection of directed triples after upsertRelationEdge, retaining source reviews separately. No graph write.",
     "count": 1
+  },
+  {
+    "file": "src/corpus/pair-assembly.ts",
+    "line": 84,
+    "owner": "assemblePair",
+    "kind": "raw-graph-writer",
+    "fingerprint": "9ae94a99eb674722814e837525220261b282ceb046ab7f883dfb23936bb3d3e6",
+    "reason": "Stages the original C08 conformance pair specification bytes for delivery provenance.",
+    "count": 1
+  },
+  {
+    "file": "src/corpus/pair-assembly.ts",
+    "line": 128,
+    "owner": "assemblePair",
+    "kind": "raw-graph-writer",
+    "fingerprint": "9b4abc579bef328931b3c9bd21c0e56d08de34a9e287b2e319bf418519da9855",
+    "reason": "Stages the canonical per-side handoff index of release references and source-plan digests.",
+    "count": 1
+  },
+  {
+    "file": "src/corpus/pair-assembly.ts",
+    "line": 129,
+    "owner": "assemblePair",
+    "kind": "raw-graph-writer",
+    "fingerprint": "2d3ff5efe9f0c985f04d021f4ac2c565a2aede399282256de8540a6fa69c0bf8",
+    "reason": "Stages the domain-prefixed bytes of the per-side handoff index for source-plan digest verification.",
+    "count": 1
+  },
+  {
+    "file": "src/corpus/pair-assembly.ts",
+    "line": 135,
+    "owner": "assemblePair",
+    "kind": "raw-graph-writer",
+    "fingerprint": "514635d32249af9d034446902ef7c8f901d2586ff282ff7e2d693fece80ca5fe",
+    "reason": "Stages the canonical delivery-level handoff index containing the A and B release indexes.",
+    "count": 1
   }
 ]
