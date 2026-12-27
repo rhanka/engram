@@ -25,6 +25,14 @@ export const assistantSkillDirs = [
 ];
 export const oldName = "engram";
 export const newName = "engram";
+const legacyEnvPrefix = oldName.toUpperCase() + "_";
+
+export function replacementEnvironmentName(key: string): string | undefined {
+  const name = key.toUpperCase();
+  if (name.startsWith(legacyEnvPrefix)) {
+    return newName.toUpperCase() + "_" + name.slice(legacyEnvPrefix.length);
+  }
+}
 
 export const markdownFiles = [
   "AGENTS.md", "CLAUDE.md", "GEMINI.md", "CONVENTIONS.md", ".github/copilot-instructions.md", ".claude/CLAUDE.md",
