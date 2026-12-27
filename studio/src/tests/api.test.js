@@ -323,13 +323,11 @@ describe("fetchReconciliationCandidates (standalone fallback)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// T2 — inlined offline-bundle short-circuit (window.__ENGRAM_BUNDLE__,
-// legacy window.__ENGRAM_BUNDLE__).
+// Inlined offline-bundle short-circuit (window.__ENGRAM_BUNDLE__).
 // The single-file `studio.html` cannot fetch() over file://; the data is inlined
-// and api.js must serve it from memory WITHOUT issuing any fetch. The tests
-// below use the LEGACY key, proving old exports still load.
+// and api.js must serve it from memory WITHOUT issuing any fetch.
 // ---------------------------------------------------------------------------
-describe("offline bundle short-circuit (window.__ENGRAM_BUNDLE__ legacy key)", () => {
+describe("offline bundle short-circuit", () => {
   // A fetch that EXPLODES if ever called, so the no-fetch invariant is proven.
   function throwingFetch() {
     return vi.fn(() => {
@@ -397,8 +395,7 @@ describe("offline bundle short-circuit (window.__ENGRAM_BUNDLE__ legacy key)", (
   });
 });
 
-// T2b — the new `window.__ENGRAM_BUNDLE__` key is preferred; the legacy key
-// still loads when it is the only one present.
+
 describe("offline bundle short-circuit (window.__ENGRAM_BUNDLE__)", () => {
   function throwingFetch() {
     return vi.fn(() => {
@@ -416,15 +413,14 @@ describe("offline bundle short-circuit (window.__ENGRAM_BUNDLE__)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("prefers the new key when both keys are present", async () => {
-    const fresh = { nodes: [{ id: "new" }], edges: [], stats: { nodeCount: 1 } };
-    const legacy = { nodes: [{ id: "old" }], edges: [], stats: { nodeCount: 1 } };
-    window.__ENGRAM_BUNDLE__ = { "scene.json": fresh };
-    window.__ENGRAM_BUNDLE__ = { "scene.json": legacy };
+  it.each([false, true])("refuses legacy data with canonical bundle present = %s", async (both) => {
+    const scene = { nodes: [], edges: [] };
+    if (both) window.__ENGRAM_BUNDLE__ = { "scene.json": scene };
+    window.__ENGRAM_BUNDLE__ = { "scene.json": scene };
     const fetchMock = throwingFetch();
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(fetchScene()).resolves.toEqual(fresh);
+    await expect(fetchScene()).rejects.toThrow(/engram migrate-state/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

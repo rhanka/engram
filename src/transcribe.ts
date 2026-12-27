@@ -119,11 +119,11 @@ function defaultWhisperCacheDir(namespace: "engram" | "engram"): string {
 }
 
 function resolveRequestedModel(modelName?: string): { requested: string; resolved: string } {
-  const requested = modelName ?? engramEnv("ENGRAM_WHISPER_MODEL", "ENGRAM_WHISPER_MODEL") ?? DEFAULT_MODEL;
+  const requested = modelName ?? engramEnv("ENGRAM_WHISPER_MODEL") ?? DEFAULT_MODEL;
   const resolved = MODEL_ALIASES[requested] ?? requested;
   if (!SUPPORTED_MODELS.has(resolved)) {
     throw new Error(
-      "Unsupported whisper model \"" + requested + "\" (ENGRAM_WHISPER_MODEL, legacy ENGRAM_WHISPER_MODEL). " +
+      "Unsupported whisper model \"" + requested + "\" (ENGRAM_WHISPER_MODEL). " +
       "Supported local TS faster-whisper models: " + [...SUPPORTED_MODELS].sort().join(", "),
     );
   }
@@ -149,11 +149,11 @@ function validateWhisperModelDir(modelDir: string, resolvedModel: string): void 
 }
 
 function whisperModelRepoId(resolvedModel: string): string {
-  return engramEnv("ENGRAM_WHISPER_MODEL_ID", "ENGRAM_WHISPER_MODEL_ID") ?? "Systran/faster-whisper-" + resolvedModel;
+  return engramEnv("ENGRAM_WHISPER_MODEL_ID") ?? "Systran/faster-whisper-" + resolvedModel;
 }
 
 function whisperModelRevision(): string {
-  return engramEnv("ENGRAM_WHISPER_MODEL_REVISION", "ENGRAM_WHISPER_MODEL_REVISION") ?? "main";
+  return engramEnv("ENGRAM_WHISPER_MODEL_REVISION") ?? "main";
 }
 
 function modelDownloadUrl(repoId: string, revision: string, fileName: string): string {
@@ -178,7 +178,7 @@ async function downloadFile(url: string, destination: string): Promise<void> {
 
 async function ensureWhisperArtifacts(modelName?: string): Promise<WhisperArtifacts> {
   const { requested, resolved } = resolveRequestedModel(modelName);
-  const explicitModelDir = engramEnv("ENGRAM_WHISPER_MODEL_DIR", "ENGRAM_WHISPER_MODEL_DIR");
+  const explicitModelDir = engramEnv("ENGRAM_WHISPER_MODEL_DIR");
   if (explicitModelDir) {
     const modelDir = resolve(explicitModelDir);
     validateWhisperModelDir(modelDir, resolved);
@@ -191,7 +191,7 @@ async function ensureWhisperArtifacts(modelName?: string): Promise<WhisperArtifa
     };
   }
 
-  const cacheOverride = engramEnv("ENGRAM_WHISPER_CACHE_DIR", "ENGRAM_WHISPER_CACHE_DIR");
+  const cacheOverride = engramEnv("ENGRAM_WHISPER_CACHE_DIR");
   const cacheRoot = cacheOverride ? resolve(cacheOverride) : defaultWhisperCacheDir("engram");
   const repoId = whisperModelRepoId(resolved);
   const revision = whisperModelRevision();
@@ -255,19 +255,19 @@ async function loadFasterWhisperModule(): Promise<FasterWhisperModule> {
   return fasterWhisperModulePromise;
 }
 
-function envNumber(newKey: string, legacyKey: string, fallback: number): number {
-  return engramEnvNumber(newKey, legacyKey, fallback);
+function envNumber(newKey: string, fallback: number): number {
+  return engramEnvNumber(newKey, undefined, fallback);
 }
 
-function envBoolean(newKey: string, legacyKey: string, fallback: boolean): boolean {
-  return engramEnvBoolean(newKey, legacyKey, fallback);
+function envBoolean(newKey: string, fallback: boolean): boolean {
+  return engramEnvBoolean(newKey, undefined, fallback);
 }
 
 async function getWhisperModel(modelName?: string): Promise<{ model: FasterWhisperModel; artifacts: WhisperArtifacts }> {
   const artifacts = await ensureWhisperArtifacts(modelName);
-  const device = engramEnv("ENGRAM_WHISPER_DEVICE", "ENGRAM_WHISPER_DEVICE") ?? "cpu";
-  const deviceIndex = envNumber("ENGRAM_WHISPER_DEVICE_INDEX", "ENGRAM_WHISPER_DEVICE_INDEX", 0);
-  const computeType = engramEnv("ENGRAM_WHISPER_COMPUTE_TYPE", "ENGRAM_WHISPER_COMPUTE_TYPE") ?? "int8";
+  const device = engramEnv("ENGRAM_WHISPER_DEVICE") ?? "cpu";
+  const deviceIndex = envNumber("ENGRAM_WHISPER_DEVICE_INDEX", 0);
+  const computeType = engramEnv("ENGRAM_WHISPER_COMPUTE_TYPE") ?? "int8";
   const cacheKey = [artifacts.modelDir, device, String(deviceIndex), computeType].join("|");
   const existing = modelCache.get(cacheKey);
   if (existing) {
@@ -365,7 +365,7 @@ export async function downloadAudio(url: string, outputDir: string): Promise<str
 export function buildWhisperPrompt(
   godNodes: Array<{ label?: string | null }>,
 ): string {
-  const override = engramEnv("ENGRAM_WHISPER_PROMPT", "ENGRAM_WHISPER_PROMPT");
+  const override = engramEnv("ENGRAM_WHISPER_PROMPT");
   if (override) return override;
 
   const labels = godNodes
@@ -396,10 +396,10 @@ export async function transcribe(
     return transcriptPath;
   }
 
-  const prompt = initialPrompt ?? engramEnv("ENGRAM_WHISPER_PROMPT", "ENGRAM_WHISPER_PROMPT") ?? FALLBACK_PROMPT;
-  const requestedModel = engramEnv("ENGRAM_WHISPER_MODEL", "ENGRAM_WHISPER_MODEL") ?? DEFAULT_MODEL;
+  const prompt = initialPrompt ?? engramEnv("ENGRAM_WHISPER_PROMPT") ?? FALLBACK_PROMPT;
+  const requestedModel = engramEnv("ENGRAM_WHISPER_MODEL") ?? DEFAULT_MODEL;
   const previousFfmpegPath = process.env.FASTER_WHISPER_FFMPEG_PATH;
-  const ffmpegBin = engramEnv("ENGRAM_FFMPEG_BIN", "ENGRAM_FFMPEG_BIN");
+  const ffmpegBin = engramEnv("ENGRAM_FFMPEG_BIN");
   const shouldRestoreFfmpegPath = previousFfmpegPath === undefined && Boolean(ffmpegBin);
   if (shouldRestoreFfmpegPath && ffmpegBin) {
     process.env.FASTER_WHISPER_FFMPEG_PATH = ffmpegBin;
@@ -411,11 +411,11 @@ export async function transcribe(
     const [segments] = await model.transcribe(
       audioPath,
       {
-        beamSize: envNumber("ENGRAM_WHISPER_BEAM_SIZE", "ENGRAM_WHISPER_BEAM_SIZE", 5),
-        vadFilter: envBoolean("ENGRAM_WHISPER_VAD_FILTER", "ENGRAM_WHISPER_VAD_FILTER", true),
+        beamSize: envNumber("ENGRAM_WHISPER_BEAM_SIZE", 5),
+        vadFilter: envBoolean("ENGRAM_WHISPER_VAD_FILTER", true),
         initialPrompt: prompt,
       },
-      engramEnv("ENGRAM_WHISPER_LANGUAGE", "ENGRAM_WHISPER_LANGUAGE"),
+      engramEnv("ENGRAM_WHISPER_LANGUAGE"),
       "transcribe",
     );
     const transcript = extractTranscriptText(segments, prompt);
@@ -487,7 +487,7 @@ export async function augmentDetectionWithTranscripts(
   }
 
   const restoreWhisperModel = options?.whisperModel
-    ? pushEngramEnv("ENGRAM_WHISPER_MODEL", "ENGRAM_WHISPER_MODEL", options.whisperModel)
+    ? pushEngramEnv("ENGRAM_WHISPER_MODEL", undefined, options.whisperModel)
     : undefined;
 
   try {

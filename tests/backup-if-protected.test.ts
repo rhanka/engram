@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { backupIfProtected } from "../src/export.js";
 
 describe("backupIfProtected", () => {
@@ -32,10 +33,12 @@ describe("backupIfProtected", () => {
     expect(backupIfProtected(tmpDir)).toBeNull();
   });
 
-  it("creates a dated backup folder when .engram_semantic_marker is present", () => {
+  it("backs up a semantic graph after conversion of its marker", () => {
     writeFileSync(join(tmpDir, "graph.json"), '{"nodes":[],"edges":[]}');
     writeFileSync(join(tmpDir, "GRAPH_REPORT.md"), "# Report");
     writeFileSync(join(tmpDir, ".engram_semantic_marker"), '{"output_tokens":1234}');
+    expect(() => backupIfProtected(tmpDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root: tmpDir, apply: true });
     const backup = backupIfProtected(tmpDir);
     expect(backup).not.toBeNull();
     expect(existsSync(backup!)).toBe(true);
@@ -48,6 +51,7 @@ describe("backupIfProtected", () => {
     writeFileSync(join(tmpDir, "graph.json"), '{"nodes":[],"edges":[]}');
     writeFileSync(join(tmpDir, ".engram_semantic_marker"), "{}");
 
+    migrateLegacyState({ root: tmpDir, apply: true });
     const b1 = backupIfProtected(tmpDir);
     const b2 = backupIfProtected(tmpDir);
 
@@ -60,6 +64,7 @@ describe("backupIfProtected", () => {
   it("overwrites today's backup in place when graph.json content changed", () => {
     writeFileSync(join(tmpDir, "graph.json"), '{"nodes":[],"edges":[]}');
     writeFileSync(join(tmpDir, ".engram_semantic_marker"), "{}");
+    migrateLegacyState({ root: tmpDir, apply: true });
     const b1 = backupIfProtected(tmpDir);
 
     writeFileSync(join(tmpDir, "graph.json"), '{"nodes":[{"id":"x"}],"edges":[]}');
@@ -77,6 +82,8 @@ describe("backupIfProtected", () => {
       join(tmpDir, ".engram_labels.json"),
       JSON.stringify({ "0": "Auth Pipeline", "1": "Community 1" }),
     );
+    expect(() => backupIfProtected(tmpDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root: tmpDir, apply: true });
     const backup = backupIfProtected(tmpDir);
     expect(backup).not.toBeNull();
   });
@@ -87,6 +94,8 @@ describe("backupIfProtected", () => {
       join(tmpDir, ".engram_labels.json"),
       JSON.stringify({ "0": "Community 0", "1": "Community 1" }),
     );
+    expect(() => backupIfProtected(tmpDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root: tmpDir, apply: true });
     expect(backupIfProtected(tmpDir)).toBeNull();
   });
 

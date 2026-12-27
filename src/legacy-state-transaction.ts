@@ -7,11 +7,9 @@ import type { Stats } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize, parse, relative, resolve, sep } from "node:path";
 
 import { collision } from "./legacy-state-content.js";
-import { slashPath } from "./legacy-state-names.js";
+import { backupPrefix, pendingMigrationName as pendingName, preparingPrefix, slashPath } from "./legacy-state-names.js";
 
-const pendingName = ".engram-migration-pending";
-export const preparingPrefix = ".engram-migration-preparing-";
-export const backupPrefix = ".engram-migration-backup-";
+export { backupPrefix, preparingPrefix } from "./legacy-state-names.js";
 
 export interface Change {
   source: string;

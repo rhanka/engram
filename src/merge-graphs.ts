@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import type Graph from "graphology";
 import { replayRelationGraph } from "./relation-replay.js";
 
@@ -48,16 +48,9 @@ function repoTagFromGraphPath(
 
   // Walk up from the graph file to the repo root:
   // .engram/graph.json        → repoRoot = dirname(dirname(graphPath))
-  // .engram/graph.json      → repoRoot = dirname(dirname(graphPath))
-  // .engram/graph.json   → repoRoot = dirname(dirname(graphPath))
   // any-other-dir/graph.json  → repoRoot = dirname(graphPath)  (best-effort)
   const parent = dirname(graphPath);
-  const grandparent = dirname(parent);
-  const parentName = parent.split("/").at(-1) ?? "";
-  const repoRoot =
-    parentName === ".engram" || parentName === ".engram" || parentName === ".engram"
-      ? grandparent
-      : parent;
+  const repoRoot = basename(parent) === ".engram" ? dirname(parent) : parent;
 
   try {
     return repoKey(repoRoot, runner);

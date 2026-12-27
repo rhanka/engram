@@ -382,11 +382,9 @@ export function runGraphTimeSlice(
   };
 
   const projectConfig = loadConfig(options.config);
-  const sourcePath = options.graph
-    ? resolve(options.graph)
-    : projectConfig
-      ? join(projectConfig.outputs.state_dir, "graph.json")
-      : resolveGraphInputPath();
+  const sourcePath = resolveGraphInputPath(
+    options.graph ?? (projectConfig && join(projectConfig.outputs.state_dir, "graph.json")),
+  );
   if (!existsSync(sourcePath) && !deps.readGraph) {
     throw new Error(`graph file not found: ${sourcePath}`);
   }

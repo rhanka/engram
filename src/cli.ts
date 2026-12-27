@@ -47,17 +47,19 @@ import {
 import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromData } from "./graph.js";
 import { registerFragranceAdmissionCommands } from "./fragrance/proposal-admission-cli.js";
 import { registerPlanCommands } from "./plan-graph/cli.js";
+import { migrationRequired, requireMigratedDetection, requireMigratedState, requireMigratedStatePath, stateWorkspaceForPath, StateMigrationRequired } from "./legacy-state-guard.js";
 import { registerLegacyStateCommand } from "./legacy-state-cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
 import { safeGitRevParse } from "./git.js";
-import { engramEnv } from "./env.js";
+import { engramEnv, EnvironmentMigrationRequired, trackProjectLegacyKeys } from "./env.js";
+import { replacementEnvironmentName } from "./legacy-state-names.js";
 import { schemaIdAccepted } from "./schema-ids.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
 import { normalizeLanguageSelection } from "./description-language.js";
-import { ALL_KNOWN_STATE_DIRS, DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveEngramPaths, legacyWorkingFilePath, resolveWorkingFileInput } from "./paths.js";
+import { DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveEngramPaths, legacyWorkingFilePath, resolveWorkingFileInput } from "./paths.js";
 import { normalizeSearchText, scoreSearchText } from "./search.js";
 import { makeGraphPortable, projectRootLabel, scanPortableEngramArtifacts } from "./portable-artifacts.js";
 import { loadOntologyPatchContext } from "./ontology-patch-context.js";
@@ -127,7 +129,7 @@ function changedFilesFromGit(options: { base?: string; head?: string; staged?: b
   return [...new Set([...tracked, ...untracked])].sort();
 }
 
-function loadCliGraph(graphPath: string): Graph {
+function loadCliGraph(graphPath?: string): Graph {
   const gp = resolveGraphInputPath(graphPath);
   if (!existsSync(gp)) {
     throw new Error(`graph file not found: ${gp}`);
@@ -149,11 +151,10 @@ function communityLabelsFromCliGraph(
 function resolvePortableCheckDir(inputPath?: string): string {
   const resolved = resolve(inputPath ?? ".");
   if (existsSync(resolved) && statSync(resolved).isDirectory()) {
-    if (ALL_KNOWN_STATE_DIRS.some((dir) => dir === basename(resolved))) return resolved;
-    for (const dir of ALL_KNOWN_STATE_DIRS) {
-      const nested = join(resolved, dir);
-      if (existsSync(nested) && statSync(nested).isDirectory()) return nested;
-    }
+    if (basename(resolved) === DEFAULT_ENGRAM_STATE_DIR) return resolved;
+    requireMigratedState(resolved);
+    const nested = join(resolved, DEFAULT_ENGRAM_STATE_DIR);
+    if (existsSync(nested) && statSync(nested).isDirectory()) return nested;
     if (inputPath === undefined) return join(resolved, DEFAULT_ENGRAM_STATE_DIR);
     return resolved;
   }
@@ -223,9 +224,11 @@ function loadLinkRuntimeContext(profileStatePath: string): LinkRuntimeContext {
       registries[file.slice(0, -".json".length)] = readJson<RegistryRecord[]>(join(registriesDir, file));
     }
   }
-  const detection = readJson<DetectionResult>(join(profileDir, "semantic-detection.json"));
+  const root = projectConfig?.configDir ?? dirname(resolve(state.project_config_path));
+  const detectionPath = join(profileDir, "semantic-detection.json");
+  const detection = requireMigratedDetection(readJson<DetectionResult>(detectionPath), detectionPath, root);
   return {
-    root: projectConfig?.configDir ?? dirname(resolve(state.project_config_path)),
+    root,
     stateDir: state.state_dir,
     profile,
     registries,
@@ -268,11 +271,17 @@ export function parseTopKFlag(raw: unknown): number | undefined {
   return n;
 }
 
+function resolveDetectionStateInputPath(stateDir: string): string {
+  const scratch = resolveEngramPaths({ stateDir }).scratch.detect;
+  const converted = join(stateDir, "detect.json");
+  return resolveWorkingFileInput(existsSync(scratch) || !existsSync(converted) ? scratch : converted);
+}
+
 /**
  * Resolve the citation policy for a project root: read the corpus type from
- * `.engram_detect.json` (when present), apply the corpus-type default, then
- * layer any explicit CLI flags on top. Never throws and never calls an LLM —
- * a missing/garbage detect file degrades to the global default (cap 10, K 8).
+ * the current detection artifact, apply the corpus-type default, then
+ * layer any explicit CLI flags on top. A missing or malformed current detect
+ * file falls back to the global default (cap 10, K 8).
  */
 export function resolveCitationPolicyForRoot(
   root: string,
@@ -282,18 +291,18 @@ export function resolveCitationPolicyForRoot(
     profileMode?: boolean;
   },
 ): ResolvedCitationPolicy {
+  requireMigratedState(root);
+  const detectPath = resolveDetectionStateInputPath(resolveEngramPaths({ root }).stateDir);
   let detect: { files?: Record<string, unknown>; total_words?: unknown } | null = null;
   try {
-    const detectPath = ALL_KNOWN_STATE_DIRS
-      .map((stateDir) => resolveWorkingFileInput(resolveEngramPaths({ root, stateDir }).scratch.detect))
-      .find((path) => existsSync(path));
-    if (detectPath !== undefined) {
+    if (existsSync(detectPath)) {
       const parsed = readJson<unknown>(detectPath);
       if (isJsonRecord(parsed)) {
         detect = parsed as { files?: Record<string, unknown>; total_words?: unknown };
       }
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof StateMigrationRequired) throw error;
     /* missing / unreadable / malformed detect → global default */
   }
   const corpusType = resolveCorpusType(detect, { profileMode: flags.profileMode ?? false });
@@ -308,10 +317,10 @@ export function resolveCitationPolicyForRoot(
 
 /**
  * Best-effort corpus-level default language (field report ia-aero) read from
- * the project's ontology profile `default_language` when a engram.yaml is
+ * the project's ontology profile `default_language` when an engram.yaml is
  * present. Used as the LAST fallback for per-source language resolution when a
- * node has no detectable signal and no `--description-lang` was forced. Never
- * throws and never calls an LLM — any missing/garbage config degrades to null.
+ * node has no detectable signal and no `--description-lang` was forced.
+ * A missing or malformed config yields null.
  */
 function resolveCorpusDefaultLanguage(root: string): string | null {
   try {
@@ -323,7 +332,8 @@ function resolveCorpusDefaultLanguage(root: string): string | null {
     const profile = loadOntologyProfile(profilePath, { projectConfig });
     const lang = profile.default_language?.trim().toLowerCase();
     return lang && lang !== "auto" ? lang : null;
-  } catch {
+  } catch (error) {
+    if (error instanceof StateMigrationRequired) throw error;
     /* missing / unreadable / malformed config → no corpus default */
   }
   return null;
@@ -1303,6 +1313,7 @@ function uninstallSkill(platformName: string): void {
 }
 
 export function uninstallAll(projectDir: string = ".", options: { purge?: boolean } = {}): void {
+  if (options.purge === true) requireMigratedState(projectDir);
   console.log("Uninstalling engram from all detected platforms...");
 
   // skipSkillTree=true: the for-loop below removes all skills including claude.
@@ -1321,14 +1332,12 @@ export function uninstallAll(projectDir: string = ".", options: { purge?: boolea
   }
 
   if (options.purge === true) {
-    for (const relativePath of [".engram", ".engram", ".engram"]) {
-      const target = join(projectDir, relativePath);
-      if (existsSync(target)) {
-        rmSync(target, { recursive: true, force: true });
-        console.log(`  ${relativePath}/  ->  deleted (--purge)`);
-      } else {
-        console.log(`  ${relativePath}/  ->  not found (nothing to purge)`);
-      }
+    const target = join(projectDir, DEFAULT_ENGRAM_STATE_DIR);
+    if (existsSync(target)) {
+      rmSync(target, { recursive: true, force: true });
+      console.log("  .engram/  ->  deleted (--purge)");
+    } else {
+      console.log("  .engram/  ->  not found (nothing to purge)");
     }
   }
 
@@ -2380,7 +2389,13 @@ function legacySkillDestinations(skillDst: string): string[] {
 }
 
 function checkSkillVersion(skillDst: string): void {
-  const versionFile = resolveWorkingFileInput(join(dirname(skillDst), ".engram_version"));
+  const versionFile = join(dirname(skillDst), ".engram_version");
+  const legacyVersion = legacyWorkingFilePath(versionFile);
+  if (!existsSync(versionFile) && existsSync(legacyVersion)) {
+    const error = migrationRequired(legacyVersion, true);
+    error.message += ` If the marker remains after migration, move it to ${versionFile} and retry.`;
+    throw error;
+  }
   if (!existsSync(versionFile)) return;
   if (!existsSync(skillDst)) {
     console.log("  warning: skill dir exists but SKILL.md is missing. Run 'engram install' to repair.");
@@ -2441,35 +2456,80 @@ export function getPlatformsToCheck(argv: string[]): string[] {
 // ---------------------------------------------------------------------------
 
 /**
- * Load a project-local `.env` (current working directory) into process.env so
+ * Load the selected project's `.env` into process.env so
  * configured LLM credentials (e.g. MISTRAL_API_KEY, used by community labelling
  * and WP11 node descriptions) are picked up without the user having to export
  * them by hand. Non-overriding: an already-set env var (exported shell / CI
  * secret) always wins. Best-effort: a missing or malformed `.env` never breaks
  * the CLI.
  */
-function loadProjectDotEnv(): void {
+function loadProjectDotEnv(root: string): () => void {
+  let raw: string;
   try {
-    if (!existsSync(".env")) return;
-    for (const rawLine of readFileSync(".env", "utf-8").split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line || line.startsWith("#")) continue;
-      const eq = line.indexOf("=");
-      if (eq <= 0) continue;
-      const key = line.slice(0, eq).trim();
-      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || process.env[key] !== undefined) continue;
-      let val = line.slice(eq + 1).trim();
-      if (
-        (val.startsWith('"') && val.endsWith('"')) ||
-        (val.startsWith("'") && val.endsWith("'"))
-      ) {
-        val = val.slice(1, -1);
-      }
-      process.env[key] = val;
-    }
+    raw = readFileSync(join(root, ".env"), "utf-8");
   } catch {
-    // best-effort: never fail the CLI on a .env read/parse issue
+    return () => {};
   }
+  const additions = new Map<string, string>();
+  const legacyKeys = new Set<string>();
+  for (const rawLine of raw.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || process.env[key] !== undefined || additions.has(key)) continue;
+    if (replacementEnvironmentName(key)) {
+      legacyKeys.add(key);
+      continue;
+    }
+    let val = line.slice(eq + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    additions.set(key, val);
+  }
+  for (const [key, value] of additions) process.env[key] = value;
+  const restoreLegacyKeys = trackProjectLegacyKeys(legacyKeys);
+  return () => {
+    restoreLegacyKeys();
+    for (const [key, value] of additions) {
+      if (process.env[key] === value) delete process.env[key];
+    }
+  };
+}
+
+function projectDotEnvRoot(command: Command): string {
+  const opts = command.opts();
+  const pathIndex = command.registeredArguments.findIndex((arg) => ["path", "inputPath", "graph"].includes(arg.name()));
+  const path = command.processedArgs[pathIndex];
+  const root = resolve(opts.root ?? (command.registeredArguments[pathIndex]?.name() === "graph" ? dirname(path ?? ".") : path) ?? ".");
+  const file = opts.graph ?? opts.profileState ?? opts.config;
+  const parent = typeof file === "string" ? dirname(resolve(root, file)) : root;
+  return stateWorkspaceForPath(parent) ?? parent;
+}
+
+async function runAdvisoryHook(action: () => void | Promise<void>): Promise<void> {
+  try {
+    requireMigratedState(".");
+    await action();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+  }
+}
+
+async function checkGitRebuildState(): Promise<void> {
+  const { requireMigratedDetectionState } = await import("./detect.js");
+  const paths = resolveEngramPaths();
+  requireMigratedStatePath(paths.graph);
+  requireMigratedStatePath(paths.manifest);
+  resolveWorkingFileInput(paths.scratch.extract);
+  requireMigratedDetectionState(".");
+  engramEnv("ENGRAM_CHANGED");
+  engramEnv("ENGRAM_NO_BACKUP");
 }
 
 export async function main(): Promise<void> {
@@ -2481,24 +2541,39 @@ export async function main(): Promise<void> {
   // destination inside the observed worktree (after symlink resolution).
   // Never throws: hooks stay advisory.
   if (process.argv[2] === "hook-signal") {
+    if (process.argv[3] === "--help" || process.argv[3] === "-h") {
+      console.log("Usage: engram hook-signal <hook> [detail]");
+      return;
+    }
     const hooks = await import("./hooks.js");
     if (process.argv[3] === hooks.LIVE_SIGNAL_PROBE_ARG) {
       process.stdout.write(`${hooks.LIVE_SIGNAL_PROBE_OUTPUT}\n`);
       return;
     }
-    hooks.emitLiveSignalFromHook(process.argv[3] ?? "", process.argv[4]);
+    await runAdvisoryHook(() => {
+      hooks.emitLiveSignalFromHook(process.argv[3] ?? "", process.argv[4]);
+    });
+    return;
+  }
+  const program = new Command().name("engram");
+  registerLegacyStateCommand(program);
+  if (process.argv[2] === "migrate-state") {
+    await program.parseAsync();
     return;
   }
   const { ENGRAM_LINKED_LOCKS: locks, ENGRAM_POSTGRES_URL: postgres } = process.env;
-  loadProjectDotEnv();
-  // Only warn for the platform(s) relevant to the current command.
-  for (const platformName of getPlatformsToCheck(process.argv.slice(2))) {
-    const cfg = PLATFORM_CONFIG[platformName];
-    if (!cfg) continue;
-    checkSkillVersion(resolveGlobalSkillDestination(platformName));
-  }
+  let restoreDotEnv: (() => void) | undefined;
+  program.hook("preAction", (_program, command) => {
+    const name = command.name();
+    if (name === "migrate-state" || name === "hook-mark-stale" || name === "merge-driver") return;
+    if (name === "hook-check" && command.opts().gitRebuild !== true) return;
+    restoreDotEnv = loadProjectDotEnv(projectDotEnvRoot(command));
+    if (command.opts().project === true) return;
+    for (const platformName of getPlatformsToCheck(process.argv.slice(2))) {
+      if (PLATFORM_CONFIG[platformName]) checkSkillVersion(resolveGlobalSkillDestination(platformName));
+    }
+  });
 
-  const program = new Command();
   registerPlanCommands(program, loadCliGraph);
   registerFragranceAdmissionCommands(program, fileURLToPath(new URL("../profiles/", import.meta.url)));
 
@@ -2543,7 +2618,7 @@ export async function main(): Promise<void> {
     .version(VERSION)
     .addHelpText(
       "after",
-      "\nCompat: the `engram` bin, ENGRAM_* env vars, .engram/ state dir, engram.yaml, engram_*_v1 schema ids, and engram_* tables remain accepted as deprecated aliases.",
+      "\nCompat: the `engram` bin remains a deprecated alias. Use `engram migrate-state` for legacy project files. For database mirrors, see docs/operations/storage-name-migration.md.",
     );
 
   program
@@ -2564,7 +2639,7 @@ export async function main(): Promise<void> {
   program
     .command("uninstall")
     .description("Remove engram from all detected platform integrations")
-    .option("--purge", "Also delete .engram/, .engram/ and .engram/")
+    .option("--purge", "Also delete .engram/")
     .option("--project", "Remove only project-scoped install files")
     .option("--platform <platform>", "Target platform (project-scoped uninstall)")
     .action((opts) => {
@@ -2744,7 +2819,6 @@ export async function main(): Promise<void> {
       });
   }
 
-  registerLegacyStateCommand(program);
 
   // engram.archi-mermaid/1 gate: strict by default.
   const archiExit = (err: { exitCode: number }) => { process.exit(err.exitCode === 0 ? 0 : 2); };
@@ -2789,11 +2863,13 @@ export async function main(): Promise<void> {
 
   const state = program.command("state").description("Engram local state metadata");
   state.command("status").description("Print branch/worktree lifecycle metadata").action(async () => {
+    requireMigratedState(".");
     const { readLifecycleMetadata, refreshLifecycleMetadata } = await import("./lifecycle.js");
     const metadata = readLifecycleMetadata(".") ?? refreshLifecycleMetadata(".");
     console.log(JSON.stringify(metadata, null, 2));
   });
   state.command("prune").description("Plan stale lifecycle cleanup without deleting files").action(async () => {
+    requireMigratedState(".");
     const { planLifecyclePrune } = await import("./lifecycle.js");
     console.log(JSON.stringify(planLifecyclePrune("."), null, 2));
   });
@@ -3358,7 +3434,9 @@ export async function main(): Promise<void> {
     .action(async (opts) => {
       const projectConfig = loadProjectConfig(resolve(opts.config));
       const profileStatePath = join(projectConfig.outputs.state_dir, "profile", "profile-state.json");
+      requireMigratedStatePath(profileStatePath);
       const graphPath = opts.graph ? resolve(opts.graph) : join(projectConfig.outputs.state_dir, "graph.json");
+      requireMigratedStatePath(graphPath);
       if (!existsSync(profileStatePath)) {
         console.error(`error: profile state not found: ${profileStatePath}. Run engram profile dataprep first.`);
         process.exit(1);
@@ -3394,6 +3472,7 @@ export async function main(): Promise<void> {
     .action(async (opts) => {
       const projectConfig = loadProjectConfig(resolve(opts.config));
       const profileStatePath = join(projectConfig.outputs.state_dir, "profile", "profile-state.json");
+      requireMigratedStatePath(profileStatePath);
       if (!existsSync(profileStatePath)) {
         console.error(`error: profile state not found: ${profileStatePath}. Run engram profile dataprep first.`);
         process.exit(1);
@@ -3413,7 +3492,7 @@ export async function main(): Promise<void> {
       // full scene). Never blocks the default studio.
       let studioStore: import("./ontology-studio.js").StudioStore | undefined;
       const storeBackendId =
-        opts.store ?? engramEnv("ENGRAM_STORE", "ENGRAM_STORE") ?? projectConfig.storage?.mirrors?.[0]?.backend;
+        opts.store ?? engramEnv("ENGRAM_STORE") ?? projectConfig.storage?.mirrors?.[0]?.backend;
       if (storeBackendId) {
         try {
           const { resolveStoreConfig } = await import("./storage/config.js");
@@ -3657,7 +3736,7 @@ export async function main(): Promise<void> {
     .option("--graph <path>", "Graph JSON output path (default: .engram/graph.json)")
     .action(async (opts) => {
       const fragmentPath = resolve(opts.fragment);
-      const graphPath = resolve(opts.graph ?? resolveEngramPaths().graph);
+      const graphPath = resolveGraphInputPath(opts.graph);
       const fragment = ensureCliExtractionShape(readJson<Partial<Extraction>>(fragmentPath));
       const { assertValid } = await import("./validate.js");
       const { buildMerge } = await import("./build.js");
@@ -3665,7 +3744,7 @@ export async function main(): Promise<void> {
 
       assertValid(fragment);
       mkdirSync(dirname(graphPath), { recursive: true });
-      const graph = buildMerge([fragment], { graphPath: resolveGraphInputPath(opts.graph) });
+      const graph = buildMerge([fragment], { graphPath });
       toJson(graph, new Map(), graphPath, { force: true });
       console.log(
         `[engram build] ingested fragment ${fragmentPath} into ${graphPath}: ` +
@@ -3715,7 +3794,8 @@ export async function main(): Promise<void> {
 
         const outputRoot = resolve(opts.out ?? root);
         const paths = resolveEngramPaths({ root: outputRoot });
-        mkdirSync(paths.stateDir, { recursive: true });
+        requireMigratedStatePath(paths.graph);
+        requireMigratedStatePath(paths.manifest);
 
         const scopeSelection = resolveCliScopeSelection(opts, "all");
         const inventory = inspectInputScope(root, scopeSelection);
@@ -4231,6 +4311,7 @@ export async function main(): Promise<void> {
     .action(async (clusterPath = ".") => {
       const root = resolve(clusterPath);
       const paths = resolveEngramPaths({ root });
+      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4285,7 +4366,6 @@ export async function main(): Promise<void> {
         warning: "cluster-only mode - file stats not available",
         skipped_sensitive: [],
         engramignore_patterns: 0,
-        engramignore_patterns: 0,
       };
       const report = generate(
         G,
@@ -4335,6 +4415,7 @@ export async function main(): Promise<void> {
     .action(async (labelPath = ".", opts) => {
       const root = resolve(labelPath);
       const paths = resolveEngramPaths({ root });
+      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4413,7 +4494,6 @@ export async function main(): Promise<void> {
         warning: "label mode - file stats not available",
         skipped_sensitive: [],
         engramignore_patterns: 0,
-        engramignore_patterns: 0,
       };
       const report = generate(
         G,
@@ -4472,6 +4552,7 @@ export async function main(): Promise<void> {
     .action(async (describePath = ".", opts) => {
       const root = resolve(describePath);
       const paths = resolveEngramPaths({ root });
+      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4592,6 +4673,7 @@ export async function main(): Promise<void> {
     .action(async (backfillPath = ".", opts) => {
       const root = resolve(backfillPath);
       const paths = resolveEngramPaths({ root });
+      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4660,9 +4742,8 @@ export async function main(): Promise<void> {
       let runtime: LinkRuntimeContext;
       const statePath = opts.profileState
         ? resolve(requestedRoot, opts.profileState)
-        : ALL_KNOWN_STATE_DIRS
-          .map((stateDir) => resolveEngramPaths({ root: requestedRoot, stateDir }).profile.state)
-          .find((path) => existsSync(path));
+        : resolveEngramPaths({ root: requestedRoot }).profile.state;
+      requireMigratedStatePath(statePath);
       if (statePath && existsSync(statePath)) {
         runtime = loadLinkRuntimeContext(statePath);
       } else {
@@ -4767,6 +4848,7 @@ export async function main(): Promise<void> {
     .action(async (citePath = ".", opts) => {
       const root = resolve(citePath);
       const paths = resolveEngramPaths({ root });
+      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4955,7 +5037,7 @@ export async function main(): Promise<void> {
   wikiCommand
     .command("describe")
     .description("Generate wiki description sidecars for nodes and communities")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--mode <mode>", "Generation mode: assistant or direct", "assistant")
     .option("--backend <provider>", "Direct LLM provider for --mode direct")
     .option("--model <id>", "Direct LLM model override")
@@ -5049,7 +5131,7 @@ export async function main(): Promise<void> {
 
   exportCommand
     .command("wiki")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--dir <path>", "Directory to write wiki pages")
     .option("--descriptions <path>", "Path to wiki description sidecar index JSON")
     .action(async (opts) => {
@@ -5071,7 +5153,7 @@ export async function main(): Promise<void> {
 
   exportCommand
     .command("obsidian")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--dir <path>", "Directory to write the Obsidian vault")
     .option("--descriptions <path>", "Path to wiki description sidecar index JSON")
     .action(async (opts) => {
@@ -5098,7 +5180,7 @@ export async function main(): Promise<void> {
 
   exportCommand
     .command("svg")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--out <path>", "Path to write graph.svg")
     .action(async (opts) => {
       try {
@@ -5118,7 +5200,7 @@ export async function main(): Promise<void> {
 
   exportCommand
     .command("graphml")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--out <path>", "Path to write graph.graphml")
     .action(async (opts) => {
       try {
@@ -5137,7 +5219,7 @@ export async function main(): Promise<void> {
 
   exportCommand
     .command("neo4j")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--out <path>", "Path to write cypher.txt")
     .action(async (opts) => {
       try {
@@ -5156,7 +5238,7 @@ export async function main(): Promise<void> {
   exportCommand
     .command("spanner")
     .description("Export graph as Google Cloud Spanner DDL/DML property-graph artifacts (file-only, no driver required)")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--dir <path>", "Directory to write spanner.ddl.sql and spanner.dml.sql")
     .action(async (opts) => {
       try {
@@ -5177,7 +5259,7 @@ export async function main(): Promise<void> {
   exportCommand
     .command("sheets")
     .description("Project graph.json into typed Entities and Relations tables for Sheets/Excel")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--out <path>", "Path to write sheets-projection.json (stdout if omitted)")
     .action(async (opts) => {
       try {
@@ -5288,7 +5370,7 @@ export async function main(): Promise<void> {
     .description("Shortest path between two graph nodes")
     .argument("<source>")
     .argument("<target>")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .action(async (sourceLabel, targetLabel, opts) => {
       try {
         const G = loadCliGraph(opts.graph);
@@ -5338,7 +5420,7 @@ export async function main(): Promise<void> {
     .command("explain")
     .description("Plain-language details for one graph node")
     .argument("<node>")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .action((nodeLabel, opts) => {
       try {
         const G = loadCliGraph(opts.graph);
@@ -5376,7 +5458,7 @@ export async function main(): Promise<void> {
     .command("tree")
     .description("Compact tree view from one graph node")
     .argument("<node>")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--depth <n>", "Traversal depth", "2")
     .option("--max-children <n>", "Maximum children per node", "12")
     .action(async (nodeLabel, opts) => {
@@ -5453,7 +5535,7 @@ export async function main(): Promise<void> {
   flows
     .command("build")
     .description("Build .engram/flows.json from graph.json")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--out <path>", "Path to write flows.json", resolveEngramPaths().flows)
     .option("--max-depth <n>", "Maximum CALLS depth", "15")
     .option("--include-tests", "Include tests as possible entry points")
@@ -5511,7 +5593,7 @@ export async function main(): Promise<void> {
     .description("Show execution flow details")
     .argument("<flow-id>")
     .option("--flows <path>", "Path to flows.json", resolveEngramPaths().flows)
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--json", "Print JSON")
     .action(async (flowId, opts) => {
       const gp = resolveGraphInputPath(opts.graph);
@@ -5538,7 +5620,7 @@ export async function main(): Promise<void> {
     .command("affected-flows [files...]")
     .description("Find execution flows affected by changed files")
     .option("--flows <path>", "Path to flows.json", resolveEngramPaths().flows)
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
     .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
@@ -5575,7 +5657,7 @@ export async function main(): Promise<void> {
   program
     .command("review-context [files...]")
     .description("Focused CRG-style review context for changed files")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
     .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
@@ -5618,7 +5700,7 @@ export async function main(): Promise<void> {
   program
     .command("detect-changes [files...]")
     .description("CRG-style line-aware risk scoring for changed files")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--flows <path>", "Optional path to flows.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
@@ -5658,7 +5740,7 @@ export async function main(): Promise<void> {
   program
     .command("minimal-context [files...]")
     .description("Compact first-call CRG context and next-tool routing")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--flows <path>", "Optional path to flows.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
@@ -5699,7 +5781,7 @@ export async function main(): Promise<void> {
   program
     .command("review-delta [files...]")
     .description("Review-oriented graph impact for changed files")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
     .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
@@ -5751,7 +5833,7 @@ export async function main(): Promise<void> {
   program
     .command("review-analysis [files...]")
     .description("Actionable review analysis: blast radius, communities, bridges, test gaps, multimodal safety")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
     .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
@@ -5792,7 +5874,7 @@ export async function main(): Promise<void> {
     .command("review-eval")
     .description("Evaluate review-analysis cases against expected impacted files and summary terms")
     .requiredOption("--cases <path>", "JSON file: array of cases or {cases:[...]}")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--default-file-tokens <n>", "Fallback naive token estimate per file", "800")
     .action(async (opts) => {
       const { readFileSync: rf } = await import("node:fs");
@@ -5819,7 +5901,7 @@ export async function main(): Promise<void> {
   program
     .command("recommend-commits [files...]")
     .description("Advisory-only commit grouping for changed files")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--files <csv>", "Comma or newline separated changed files")
     .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
     .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
@@ -5944,12 +6026,12 @@ export async function main(): Promise<void> {
     .description("BFS traversal of graph.json for a question")
     .option("--dfs", "Use depth-first instead of breadth-first")
     .option("--budget <n>", "Cap output at N tokens", "2000")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .action(async (question, opts) => {
       const { readFileSync: rf } = await import("node:fs");
       const { resolve: res } = await import("node:path");
       const { dropQueryStopwords, queryTerms, scoreSearchText } = await import("./search.js");
-      const gp = res(opts.graph);
+      const gp = resolveGraphInputPath(opts.graph);
       if (!existsSync(gp)) {
         console.error(`error: graph file not found: ${gp}`);
         process.exit(1);
@@ -6073,7 +6155,7 @@ export async function main(): Promise<void> {
     .description("GraphRAG answer pack (BM25 + RRF + PPR) for a question — engram_answer_pack_v1")
     .option("--ontology-set <lock>", "Named lock in the host ENGRAM_LINKED_LOCKS registry (linked evidence JSON)")
     .option("--store <backend>", "Linked answer backend (sqlite or postgres)")
-    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--graph <path>", "Path to graph.json")
     .option("--budget <n>", "Token budget surfaced in the pack", "2000")
     .option("--neighborhood <n>", "Max PPR neighborhood entries", "20")
     .option("--sub <q...>", "Host multi-query sub-queries (RRF-fused with the main query)")
@@ -6085,8 +6167,7 @@ export async function main(): Promise<void> {
         console.log(JSON.stringify(await linkedAnswerCli(question, opts, graph, locks, postgres)));
         return;
       }
-      const { resolve: res } = await import("node:path");
-      const gp = res(opts.graph);
+      const gp = resolveGraphInputPath(opts.graph);
       if (!existsSync(gp)) {
         console.error(`error: graph file not found: ${gp}`);
         process.exit(1);
@@ -6151,11 +6232,12 @@ export async function main(): Promise<void> {
       const { runBenchmark, printBenchmark } = await import("./benchmark.js");
       const gp = resolveGraphInputPath(graphPath);
       let corpusWords: number | undefined;
-      const paths = resolveEngramPaths();
-      const currentDetectPath = resolveWorkingFileInput(resolveEngramPaths({ stateDir: dirname(gp) }).scratch.detect);
+      const stateDir = dirname(gp);
+      const root = stateWorkspaceForPath(stateDir) ?? stateDir;
+      const currentDetectPath = resolveDetectionStateInputPath(stateDir);
       const detectPath = existsSync(currentDetectPath)
         ? currentDetectPath
-        : paths.legacyRootScratch.detect;
+        : resolveWorkingFileInput(join(root, basename(resolveEngramPaths({ stateDir }).scratch.detect)));
       if (existsSync(detectPath)) {
         try {
           const data = JSON.parse(readFileSync(detectPath, "utf-8"));
@@ -6172,9 +6254,9 @@ export async function main(): Promise<void> {
     .description("Internal: rebuild graph from code files (called by git hooks)")
     .option("--scope <mode>", scopeOptionDescription())
     .option("--all", "Alias for --scope all")
-    .action(async (opts) => {
+    .action((opts) => runAdvisoryHook(async () => {
       const { rebuildCode } = await import("./watch.js");
-      const changedFiles = (engramEnv("ENGRAM_CHANGED", "ENGRAM_CHANGED") ?? "")
+      const changedFiles = (engramEnv("ENGRAM_CHANGED") ?? "")
         .split(/\r?\n/)
         .map((p) => p.trim())
         .filter(Boolean);
@@ -6187,6 +6269,7 @@ export async function main(): Promise<void> {
         }
         clearStale = changedFiles.every((p) => CODE_EXTENSIONS.has(extname(p).toLowerCase()));
       }
+      await checkGitRebuildState();
       const scopeSelection = resolveCliScopeSelection(opts);
       await rebuildCode(".", false, {
         clearStale,
@@ -6203,15 +6286,15 @@ export async function main(): Promise<void> {
         scope: scopeSelection.mode,
         scopeSource: scopeSelection.source,
       });
-    });
+    }));
 
   program
     .command("hook-mark-stale [reason]", { hidden: true })
     .description("Internal: mark engram lifecycle state stale (called by git hooks)")
-    .action(async (reason) => {
+    .action((reason) => runAdvisoryHook(async () => {
       const { markLifecycleStale } = await import("./lifecycle.js");
       markLifecycleStale(".", reason ?? "hook");
-    });
+    }));
 
   const scrap = program.command("scrap").description("Tier-0 capture + extract");
   scrap.command("capture").option("--input <file>").option("--out <dir>").option("--robots <mode>", "robots mode", "respect").option("--concurrency <n>", "concurrency", "4").option("--retry-failed").option("--scheme-fallback <mode>", "scheme fallback mode (none|http)", "none").action(async (o) => {
@@ -6304,10 +6387,14 @@ export async function main(): Promise<void> {
 
   program
     .command("hook-check", { hidden: true })
-    .description("Internal: shell-agnostic no-op for Codex PreToolUse hooks")
-    .action(() => {
-      process.exit(0);
-    });
+    .description("Internal: advisory migration check for Git and Codex hooks")
+    .option("--git-rebuild", "Check state needed by the Git rebuild hook")
+    .action((opts) => runAdvisoryHook(async () => {
+      if (opts.gitRebuild !== true) return;
+      await checkGitRebuildState();
+      const { GIT_REBUILD_READY } = await import("./hooks.js");
+      console.log(GIT_REBUILD_READY);
+    }));
 
   const { registerCorpusCommands } = await import("./corpus/commands.js");
   registerCorpusCommands(program);
@@ -6340,7 +6427,15 @@ export async function main(): Promise<void> {
     }
   }
 
-  await program.parseAsync();
+  try {
+    await program.parseAsync();
+  } catch (error) {
+    if (!(error instanceof StateMigrationRequired || error instanceof EnvironmentMigrationRequired)) throw error;
+    console.error(error.message);
+    process.exitCode = 1;
+  } finally {
+    restoreDotEnv?.();
+  }
 }
 
 function isDirectCliExecution(): boolean {
@@ -6354,7 +6449,7 @@ function isDirectCliExecution(): boolean {
 
 if (isDirectCliExecution()) {
   main().catch((err) => {
-    console.error(err);
+    console.error(err instanceof Error ? err.message : String(err));
     process.exit(1);
   });
 }

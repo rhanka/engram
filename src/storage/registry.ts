@@ -85,7 +85,7 @@ registerGraphStoreFactory({
   id: "postgres",
   requiredPackage: "pg",
   async create(config: GraphStoreConfig, deps?: StoreTestDeps): Promise<GraphStore> {
-    if (!config.connectionString && !engramEnv("ENGRAM_POSTGRES_URL", "ENGRAM_POSTGRES_URL")) {
+    if (!config.connectionString && !engramEnv("ENGRAM_POSTGRES_URL")) {
       throw new Error(
         "postgres store requires a DSN (ENGRAM_POSTGRES_URL or config.connectionString)",
       );

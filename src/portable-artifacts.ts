@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import type Graph from "graphology";
 
 import type { DetectionResult, Extraction } from "./types.js";
+import { requireMigratedDetection, requireMigratedStatePath, requireMigratedWorkingFiles } from "./legacy-state-guard.js";
 import { prepareFreshExtraction } from "./graph.js";
 
 export type PortablePathIssueKind =
@@ -31,7 +32,6 @@ const LOCAL_LIFECYCLE_FILES = new Set([
 ]);
 
 const LOCAL_LIFECYCLE_PREFIXES = [
-  ".engram_",
   ".engram_",
   "cache/",
   "converted/",
@@ -150,14 +150,13 @@ function normalizeFileMap(root: string, files?: Record<string, string[]>): Recor
 }
 
 export function makeDetectionPortable(
-  detection: Omit<DetectionResult, "engramignore_patterns"> & { engramignore_patterns?: number },
+  detection: DetectionResult,
   root: string,
 ): DetectionResult {
-  const ignoreCount = detection.engramignore_patterns ?? detection.engramignore_patterns ?? 0;
+  requireMigratedDetection(detection, root, root);
   return {
     ...detection,
-    engramignore_patterns: ignoreCount,
-    engramignore_patterns: ignoreCount,
+    engramignore_patterns: detection.engramignore_patterns ?? 0,
     files: normalizeFileMap(root, detection.files),
     skipped_sensitive: detection.skipped_sensitive.map((value) => toProjectRelativePath(root, value)),
     ...(detection.new_files ? { new_files: normalizeFileMap(root, detection.new_files) } : {}),
@@ -328,6 +327,8 @@ function walkFiles(root: string, dir: string, out: string[]): void {
 
 export function scanPortableEngramArtifacts(engramDir: string = ".engram"): PortableCheckResult {
   const root = resolve(engramDir);
+  requireMigratedStatePath(root);
+  requireMigratedWorkingFiles(root);
   const checkedFiles: string[] = [];
   const ignoredLocalFiles: string[] = [];
   const issues: PortablePathIssue[] = [];

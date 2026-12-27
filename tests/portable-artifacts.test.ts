@@ -1,3 +1,4 @@
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -127,13 +128,14 @@ describe("portable engram artifacts", () => {
     expect(portable.skipped_sensitive).toEqual([".env"]);
     expect(portable.scope?.root).toBe(".");
     expect(portable.scope?.git_root).toBe(".");
-    expect(portable).toMatchObject({ engramignore_patterns: 2, engramignore_patterns: 2 });
+    expect(portable).toHaveProperty("engramignore_patterns", 2);
+    expect(portable).not.toHaveProperty("engramignore_patterns");
     expect(JSON.stringify(portable)).not.toContain(root);
   });
 
-  it("emits the legacy alias when the detection only has the Engram count", () => {
+  it.each([{}, { engramignore_patterns: 3 }])("refuses detection with the legacy key alongside %j", (currentCount) => {
     const root = tempProject();
-    const portable = makeDetectionPortable({
+    const detection = {
       files: {},
       total_files: 0,
       total_words: 0,
@@ -141,12 +143,9 @@ describe("portable engram artifacts", () => {
       warning: null,
       skipped_sensitive: [],
       engramignore_patterns: 3,
-    }, root);
-
-    expect(JSON.parse(JSON.stringify(portable))).toMatchObject({
-      engramignore_patterns: 3,
-      engramignore_patterns: 3,
-    });
+      ...currentCount,
+    };
+    expect(() => makeDetectionPortable(detection, root)).toThrow(/engramignore_patterns.*engram migrate-state.*--apply/);
   });
 
   it("fails when commit-safe artifacts contain absolute paths", () => {
@@ -250,10 +249,7 @@ describe("portable engram artifacts", () => {
     expect(result.ignoredLocalFiles).toEqual(["scratch/notes.md", "uat/routes.md"]);
   });
 
-  it("nit (e): treats the .engram_describe_pending marker as an ignored local lifecycle file", () => {
-    // The describe-pending marker is a `.engram_`-prefixed lifecycle file. It
-    // must never be scanned as a commit-safe artifact nor surface in diffs — it
-    // is local-only state that the next `engram update` consumes.
+  it("requires conversion of the describe-pending marker and keeps it local", () => {
     const root = tempProject();
     const engramDir = join(root, ".engram");
     mkdirSync(engramDir, { recursive: true });
@@ -264,11 +260,19 @@ describe("portable engram artifacts", () => {
       "utf-8",
     );
 
+    expect(() => scanPortableEngramArtifacts(engramDir)).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root, apply: true });
     const result = scanPortableEngramArtifacts(engramDir);
 
     expect(result.ok).toBe(true);
     expect(result.checkedFiles).toEqual(["graph.json"]);
     expect(result.ignoredLocalFiles).toContain(".engram_describe_pending");
+  });
+
+  it("checks the project of an absolute current state path", () => {
+    const root = tempProject();
+    mkdirSync(join(root, ".engram"));
+    expect(() => scanPortableEngramArtifacts(join(root, ".", ".engram"))).toThrow(/engram migrate-state/);
   });
 
   it("ignores dated local snapshots with preexisting absolute manifest keys", () => {

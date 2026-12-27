@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
-import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import os from "node:os";
+import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { requireMigratedStateEntry } from "./legacy-state-guard.js";
 
 export interface CloneRepoOptions {
   url: string;
@@ -65,7 +66,7 @@ function repoNameFromUrl(url: string): string {
   return basename(url).replace(/\.git$/i, "") || "repo";
 }
 
-export function defaultCloneDestination(url: string, cacheRoot: string = join(homedir(), ".engram", "repos")): string {
+export function defaultCloneDestination(url: string, cacheRoot: string = join(os.homedir(), ".engram", "repos")): string {
   const github = maybeGithubRepo(url);
   if (github) {
     return resolve(cacheRoot, github.owner, github.repo);
@@ -77,10 +78,10 @@ export function cloneRepo(options: CloneRepoOptions): CloneRepoResult {
   const github = maybeGithubRepo(options.url);
   const remote = github?.cloneUrl ?? options.url.trim();
   const repo = github?.repo ?? repoNameFromUrl(options.url);
-  let destination = resolve(options.outDir ?? defaultCloneDestination(options.url, options.cacheRoot));
-  if (options.outDir === undefined && options.cacheRoot === undefined && !existsSync(destination)) {
-    const legacy = defaultCloneDestination(options.url, join(homedir(), ".engram", "repos"));
-    if (existsSync(join(legacy, ".git"))) destination = legacy;
+  const destination = resolve(options.outDir ?? defaultCloneDestination(options.url, options.cacheRoot));
+  if (options.outDir === undefined && options.cacheRoot === undefined) {
+    const home = os.homedir();
+    requireMigratedStateEntry(home, relative(join(home, ".engram"), destination), true);
   }
 
   if (existsSync(destination)) {

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join, relative, resolve } from "node:path";
 
 import { schemaIdAccepted } from "./schema-ids.js";
+import { requireMigratedDetection, stateWorkspaceForPath } from "./legacy-state-guard.js";
 import type { ProfileState } from "./configured-dataprep.js";
 import type {
   DetectionResult,
@@ -411,7 +412,10 @@ export function loadOntologyDiscoveryContext(profileStatePath: string): Ontology
     profileState: readJson<ProfileState>(resolvedStatePath),
     profile: readJson<NormalizedOntologyProfile>(join(profileDir, "ontology-profile.normalized.json")),
     ...(existsSync(projectConfigPath) ? { projectConfig: readJson<NormalizedProjectConfig>(projectConfigPath) } : {}),
-    ...(existsSync(semanticDetectionPath) ? { semanticDetection: readJson<DetectionResult>(semanticDetectionPath) } : {}),
+    ...(existsSync(semanticDetectionPath) ? {
+      semanticDetection: requireMigratedDetection(readJson<DetectionResult>(semanticDetectionPath),
+        semanticDetectionPath, stateWorkspaceForPath(semanticDetectionPath)),
+    } : {}),
     registries,
   };
 }

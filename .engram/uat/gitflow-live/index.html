@@ -263,7 +263,7 @@ addEventListener("keydown",e=>{if(e.key==="r"||e.key==="R"){fit();draw();}});
 // legend + mode buttons + Séquence/Temps toggle
 const legend=document.getElementById("legend");
 function setLegend(mode,repos){
-  const ag=Object.entries(AGENT_COLORS).filter(([k])=>k!=="agy").map(([k,c])=>`<span class="sw" style="background:${c}"></span>${k === "engram" ? "Engram" : k}`).join("");
+  const ag=Object.entries(AGENT_COLORS).filter(([k])=>k!=="agy").map(([k,c])=>`<span class="sw" style="background:${c}"></span>${k}`).join("");
   const ax=xMode==="time"?"axe X = date de commit (temps global partagé entre repos)":"axe X = séquence (rang topologique)";
   if(mode==="real"){
     const rep=(repos??Object.keys(REPO_COLORS)).map(k=>`<span class="sw" style="background:${repoColor(k)}"></span>${k}`).join("");
