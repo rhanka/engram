@@ -9,6 +9,7 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, cpSync, openSync, readFi
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { serialize } from "node:v8";
 import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { licenceSlug, readLicenceAllowlist, reconcileLicences, writeLicences } from "../../scripts/corpus-kit-licences.mjs";
@@ -20,6 +21,9 @@ import { pinnedTypescriptGrammar } from "../../src/corpus/occurrences.js";
 import type { CorpusShard } from "../../src/corpus/shards.js";
 import { buildCommittedPlan, buildTinyRepo, type TinyBuilt } from "../fixtures/corpus/tiny-repo.js";
 import { golden, readCorpusShard } from "./l04-replay.js";
+import { fixture as dreamHandoffFixture } from "./dream-handoff-fixture.js";
+import { fixtureDigests, readHandoffSchemas } from "./handoff-schemas.js";
+import { sessionHandoffFixture } from "./session-handoff-fixture.js";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NPM = process.env.SUBSTRATE_NPM_BIN ?? "npm";
@@ -153,11 +157,35 @@ function runInstalledCli(args: string[]): RunResult {
 }
 /** The entry probes live under node_modules: the kit inventory and the handoff name the packed files, so no probe may
  *  sit beside them (B4). The install cases remove node_modules, so each probe case writes them again. */
+let handoffProbeData: Buffer;
 function probesDir(): string {
   const probes = join(kit, "node_modules/.p18-probes");
   mkdirSync(probes, { recursive: true });
-  writeFileSync(join(probes, "esm.mjs"), `import * as c from "@sentropic/engram/corpus"; console.log(JSON.stringify(Object.keys(c).sort()));\n`);
-  writeFileSync(join(probes, "cjs.cjs"), `const c = require("@sentropic/engram/corpus"); console.log(JSON.stringify(Object.keys(c).sort()));\n`);
+  writeFileSync(join(probes, "handoffs.bin"), handoffProbeData);
+  const check = `
+const { schemas, session, dream } = deserialize(readFileSync(${JSON.stringify(join(probes, "handoffs.bin"))}));
+assert.throws(() => c.encodeSessionHandoff({ frame: { artifact: Buffer.of(1), messages: { genesis: null } }, query: { messages: {} }, attestation: {}, excludedFrameRoots: [] }, schemas), /Wire domain/);
+for (const [result, digest] of [
+  [c.encodeSessionHandoff(session, schemas), "${fixtureDigests.session}"],
+  [c.encodeDreamHandoff(dream, schemas), "${fixtureDigests.dream}"],
+]) {
+  assert.equal(createHash("sha256").update(result.bytes).digest("hex"), digest);
+  assert.equal(result.digest, "sha256:" + digest);
+}
+console.log(JSON.stringify(Object.keys(c).sort()));
+`;
+  writeFileSync(join(probes, "esm.mjs"), `import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { deserialize } from "node:v8";
+import * as c from "@sentropic/engram/corpus";
+${check}`);
+  writeFileSync(join(probes, "cjs.cjs"), `const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
+const { readFileSync } = require("node:fs");
+const { deserialize } = require("node:v8");
+const c = require("@sentropic/engram/corpus");
+${check}`);
   return probes;
 }
 const stable = (v: unknown): string => JSON.stringify(v, (_k, x) => typeof x === "bigint" ? String(x) : x instanceof Uint8Array ? Buffer.from(x).toString("base64url") : x) ?? "";
@@ -186,6 +214,9 @@ beforeAll(async () => {
   preCiModulesAbsent = !existsSync(join(kit, "node_modules"));
   ciRun = ciOfflineHere();
   expect(ciRun.status, ciRun.stderr).toBe(0);
+  const { capture: session } = await sessionHandoffFixture(join(root, "session-capture"));
+  const schemas = readHandoffSchemas((path) => readFileSync(join(kit, "l04", path)));
+  handoffProbeData = serialize({ schemas, session, dream: dreamHandoffFixture() });
   console.log(`p18 isolation tier: ${tier}; pre-ci node_modules absent: ${preCiModulesAbsent}; ci status: ${ciRun.status}`);
   tiny = buildTinyRepo(join(root, "tiny"));
   const notice = readFileSync(join(REPO, "tests/fixtures/corpus/tiny/NOTICE"));
@@ -245,11 +276,11 @@ describe("P18 packed handoff", () => {
     expect(cjs.status, cjs.stderr).toBe(0);
     for (const out of [esm.stdout, cjs.stdout]) {
       const keys = JSON.parse(out.trim().split("\n").pop() ?? "[]") as string[];
-      for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "groundBackend"]) expect(keys).toContain(name);
+      for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "groundBackend", "encodeSessionHandoff", "encodeDreamHandoff", "HandoffSchemaError"]) expect(keys).toContain(name);
       for (const forbidden of ["advanceFrame", "latentQuery", "learningReceipt"]) expect(keys).not.toContain(forbidden);
     }
     const decl = readFileSync(join(kit, "node_modules/@sentropic/engram/dist/corpus.d.ts"), "utf8");
-    for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "groundBackend"]) expect(decl).toContain(name);
+    for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit", "groundBackend", "encodeSessionHandoff", "encodeDreamHandoff", "HandoffSchemas", "HandoffSchemaError"]) expect(decl).toContain(name);
   });
 
   it("the kit holds its package.json and lockfile v3 with file:tarballs/engram.tgz and apache-arrow at exactly 21.2.0, the cache entry of every remote package and integrity of that lock, the grammar assets, the licences with LICENSE-CONTRACTS, the three engram schemas and the Arrow profile, the nine L04 files, and the per-file inventory", () => {

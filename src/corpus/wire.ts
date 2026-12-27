@@ -34,6 +34,33 @@ const profiles = {
   },
 } as const;
 
+type HandoffSchema = (typeof profiles)[WireFamily]["schema"];
+export type HandoffSchemas = Readonly<Record<HandoffSchema, Uint8Array>>;
+
+export class HandoffSchemaError extends TypeError {
+  constructor(
+    readonly schema: string,
+    readonly expectedDigest: string | null,
+    readonly reason: "missing" | "extra" | "mismatch",
+  ) {
+    super(`Wire schema pin ${reason} for ${schema} (expected SHA-256: ${expectedDigest ?? "none; unexpected schema"})`);
+    this.name = "HandoffSchemaError";
+  }
+}
+
+export function createHandoffValidator(schemas: HandoffSchemas) {
+  const names = Object.values(profiles).map(({ schema }) => schema);
+  if (schemas && typeof schemas === "object") {
+    for (const key of Reflect.ownKeys(schemas)) {
+      if (!names.some((name) => name === key)) throw new HandoffSchemaError(String(key), null, "extra");
+    }
+  }
+  return createWireValidator((name) => {
+    const bytes = Object.getOwnPropertyDescriptor(schemas ?? {}, name)?.value;
+    return bytes instanceof Uint8Array ? Buffer.from(bytes) : undefined;
+  });
+}
+
 type Range = { begin: string; end: string };
 function checkRange(range: Range): void {
   if (BigInt(range.begin) >= BigInt(range.end)) throw new Error("Wire artifact range must be non-empty and ordered");
@@ -64,24 +91,35 @@ function checkWireValues(family: WireFamily, body: WireEnvelope["body"]): void {
   }
   if (family === "query" && body.kind === "request") checkAddress(body.addressF32Le as string);
   if (family === "learning") {
-    const { outcome, featureCutoff } = body as { outcome: { cursor: string } | null; featureCutoff: string };
-    if (outcome && BigInt(outcome.cursor) <= BigInt(featureCutoff)) {
+    const { outcome, featureCutoff } = body;
+    if (outcome === null) return;
+    // The pinned learning schema requires these fields in both requests and receipts.
+    if (typeof featureCutoff !== "string" || typeof outcome !== "object" || !outcome ||
+      !("cursor" in outcome) || typeof outcome.cursor !== "string") {
+      throw new Error("Invalid schema-validated wire learning outcome or feature cutoff");
+    }
+    if (BigInt(outcome.cursor) <= BigInt(featureCutoff)) {
       throw new Error("Wire learning outcome must follow the feature cutoff");
     }
   }
 }
 
-export function createWireValidator(readSchema: (path: string) => Buffer) {
-  const ajv = new Ajv2020({ strict: true, ownProperties: true });
-  const compile = (family: WireFamily) => {
-    const profile = profiles[family];
-    const bytes = readSchema(profile.schema);
-    if (createHash("sha256").update(bytes).digest("hex") !== profile.sha256) {
-      throw new Error(`Wire schema pin mismatch for ${profile.schema}`);
+export function createWireValidator(readSchema: (path: HandoffSchema) => Buffer | undefined) {
+  const pinned = (family: WireFamily) => {
+    const { schema, sha256 } = profiles[family];
+    const bytes = readSchema(schema);
+    if (bytes === undefined) throw new HandoffSchemaError(schema, sha256, "missing");
+    if (createHash("sha256").update(bytes).digest("hex") !== sha256) {
+      throw new HandoffSchemaError(schema, sha256, "mismatch");
     }
+    return bytes;
+  };
+  const schemas = { frame: pinned("frame"), query: pinned("query"), learning: pinned("learning") };
+  const ajv = new Ajv2020({ strict: true, ownProperties: true });
+  const compile = (bytes: Buffer) => {
     return ajv.compile<WireEnvelope>(JSON.parse(bytes.toString("utf8")));
   };
-  const validators = { frame: compile("frame"), query: compile("query"), learning: compile("learning") };
+  const validators = { frame: compile(schemas.frame), query: compile(schemas.query), learning: compile(schemas.learning) };
 
   return (family: WireFamily, kind: WireKind, input: unknown): CheckedWire => {
     const serialized = tryCanonicalBytes(input);
