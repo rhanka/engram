@@ -77,7 +77,11 @@ export function learningReceiptWithLineage(
   const affectedManifests = new Set<string>();
   for (const withdrawnRoot of lineage.withdrawnRoots) {
     const affected = dependants(withdrawnRoot, lineage);
-    if (!affected.manifests.has(body.baseDigest as string) && !roots.some((root) => affected.roots.has(root))) continue;
+    if (
+      !affected.manifests.has(body.baseDigest as string) &&
+      !affected.manifests.has(body.dependentManifest as string) &&
+      !roots.some((root) => affected.roots.has(root))
+    ) continue;
     revoked = true;
     // A match reports the full set of manifests affected by this withdrawal.
     for (const manifest of affected.manifests) affectedManifests.add(manifest);

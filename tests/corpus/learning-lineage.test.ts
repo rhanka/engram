@@ -25,6 +25,7 @@ function request(changes: Record<string, unknown>) {
 }
 
 const digest = (hex: string) => `sha256:${hex.repeat(64)}`;
+const independentManifest = digest("4");
 
 function snapshot(overrides: Partial<LearningLineage> = {}): LearningLineage {
   const { producer, scope, purpose, policyDigest, trainingPurpose, split } = binding;
@@ -74,7 +75,7 @@ it("reports each affected manifest once in digest order and preserves independen
   expect(learningReceiptWithLineage(validate, mixed, binding, time, lineage))
     .toEqual(validate("learning", "receipt", envelope));
 
-  const independent = request({ roots: [independentRoot] });
+  const independent = request({ roots: [independentRoot], dependentManifest: independentManifest });
   const independentReceipt = learningReceiptWithLineage(validate, independent, binding, time, lineage);
   expect(independentReceipt.envelope.body).toMatchObject({ eligibility: "eligible", affectedManifests: [] });
   expect(independentReceipt).toEqual(learningReceipt(validate, independent, binding, time));
@@ -90,7 +91,10 @@ it("revokes episodes using only a derived root or a downstream base manifest", (
     ]),
     manifestEdges: new Map([...terminalManifests(), [affectedManifests[0], [downstream]], [downstream, []]]),
   });
-  const inputs = [request({ roots: [derived] }), request({ roots: [independentRoot], baseDigest: downstream })];
+  const inputs = [
+    request({ roots: [derived], dependentManifest: independentManifest }),
+    request({ roots: [independentRoot], baseDigest: downstream, dependentManifest: independentManifest }),
+  ];
   for (const input of inputs) {
     const receiptBody = {
       ...input.body,
@@ -104,6 +108,35 @@ it("revokes episodes using only a derived root or a downstream base manifest", (
       .toEqual(validate("learning", "receipt", { domain, body: receiptBody, bodyDigest: digestFor(domain, receiptBody) }));
   }
   expect(countLearningSupport(validate, inputs.map((input) => ({ input, binding })), time, lineage)).toBe(0);
+});
+
+it("revokes a receipt when only its dependent manifest is reached downstream", () => {
+  const downstream = digest("2");
+  const lineage = snapshot({
+    manifestEdges: new Map([...terminalManifests(), [affectedManifests[0], [downstream]], [downstream, []]]),
+  });
+  const input = request({ roots: [independentRoot], baseDigest: independentManifest, dependentManifest: downstream });
+  const receiptBody = {
+    ...input.body,
+    kind: "receipt",
+    requestDigest: input.bodyDigest,
+    outcomeStatus: "observed",
+    eligibility: "revoked",
+    affectedManifests: [downstream, ...affectedManifests].sort(),
+  };
+  expect(learningReceiptWithLineage(validate, input, binding, time, lineage))
+    .toEqual(validate("learning", "receipt", { domain, body: receiptBody, bodyDigest: digestFor(domain, receiptBody) }));
+});
+
+it("excludes support when only the dependent manifest is withdrawn", () => {
+  const input = request({
+    roots: [independentRoot],
+    baseDigest: independentManifest,
+    dependentManifest: affectedManifests[0],
+  });
+  const episodes = [{ input, binding }];
+  expect(countLearningSupport(validate, episodes, time, snapshot({ withdrawnRoots: new Set() }))).toBe(1);
+  expect(countLearningSupport(validate, episodes, time, snapshot())).toBe(0);
 });
 
 it("revokes a root whose injected lineage has no affected manifests", () => {
@@ -143,9 +176,9 @@ it.each(["withdrawn root", "derived root", "direct manifest", "downstream manife
 
 it("rechecks current eligibility and counts repeated roots once across episodes", () => {
   const otherEpisode = "episode-2";
-  const independent = request({ roots: [independentRoot], episodeId: otherEpisode });
+  const independent = request({ roots: [independentRoot], episodeId: otherEpisode, dependentManifest: independentManifest });
   const repeatEpisode = "episode-3";
-  const repeated = request({ roots: [independentRoot], episodeId: repeatEpisode });
+  const repeated = request({ roots: [independentRoot], episodeId: repeatEpisode, dependentManifest: independentManifest });
   const withheld = request({ assignment: "withheld", roots: [`sha256:${"a".repeat(64)}`] });
   const censored = request({ outcome: null, roots: [digest("b")] });
   const independentEpisodes = [
