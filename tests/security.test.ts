@@ -76,10 +76,10 @@ describe("sanitizeLabel", () => {
 
 describe("validateGraphPath", () => {
   const tmpDir = join(tmpdir(), "graphify-test-security-" + Date.now());
-  const graphifyOut = join(tmpDir, ".graphify");
+  const graphifyOut = join(tmpDir, ".engram");
 
   it("rejects when base directory does not exist", () => {
-    expect(() => validateGraphPath(".graphify/graph.json", join(tmpDir, "nope"))).toThrow("does not exist");
+    expect(() => validateGraphPath(".engram/graph.json", join(tmpDir, "nope"))).toThrow("does not exist");
   });
 
   it("rejects path traversal", () => {

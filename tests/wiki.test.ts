@@ -98,7 +98,7 @@ describe("toWiki", () => {
     const flows: ReviewFlowArtifact = {
       version: 1,
       generatedAt: "2026-04-22T00:00:00.000Z",
-      graphPath: ".graphify/graph.json",
+      graphPath: ".engram/graph.json",
       maxDepth: 15,
       includeTests: false,
       warnings: [],

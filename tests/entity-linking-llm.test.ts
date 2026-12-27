@@ -283,7 +283,7 @@ describe("engram link — direct provider adapter (offline)", () => {
         return { status: "completed", provider: "anthropic", mode: "direct", model: "test-model", outputPath: input.outputPath, audit: {} };
       },
     };
-    const proposer = directLlmSpanProposer(client, { stateDir: join(root, ".graphify") });
+    const proposer = directLlmSpanProposer(client, { stateDir: join(root, ".engram") });
     const result = await linkEntities({
       root,
       profile: profile(root, { detect: ["llm"], resolve: "exact", partition_from: { source_frontmatter: "municipality" } }),

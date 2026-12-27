@@ -73,7 +73,7 @@ describe("validateProjectConfig – storage block", () => {
         "      autoPush: false",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -94,7 +94,7 @@ describe("validateProjectConfig – storage block", () => {
         "      password: s3cr3t",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -118,7 +118,7 @@ describe("validateProjectConfig – storage block", () => {
         "      token: abc123",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -139,7 +139,7 @@ describe("validateProjectConfig – storage block", () => {
         "      secret: mysecret",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -160,7 +160,7 @@ describe("validateProjectConfig – storage block", () => {
         "      credential: val",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -181,7 +181,7 @@ describe("validateProjectConfig – storage block", () => {
         "      pass: pw",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -201,7 +201,7 @@ describe("validateProjectConfig – storage block", () => {
         "    - backend: unknowndb",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -221,7 +221,7 @@ describe("validateProjectConfig – storage block", () => {
         "  corpus: [raw]",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -239,7 +239,7 @@ describe("validateProjectConfig – storage block", () => {
         "storage: {}",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -260,7 +260,7 @@ describe("validateProjectConfig – storage block", () => {
         "      mode: overwrite",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -284,7 +284,7 @@ describe("normalizeProjectConfig – storage field", () => {
           mirrors: [{ backend: "neo4j", uri: "bolt://localhost:7687", user: "neo4j" }],
         },
       } as any,
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     expect(normalized.storage).toBeDefined();
@@ -304,7 +304,7 @@ describe("normalizeProjectConfig – storage field", () => {
           mirrors: [{ backend: "neo4j", autoPush: true }],
         },
       } as any,
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     expect(normalized.storage!.mirrors[0].autoPush).toBe(true);
@@ -318,7 +318,7 @@ describe("normalizeProjectConfig – storage field", () => {
         profile: { path: "graphify/ontology-profile.yaml" },
         inputs: { corpus: ["raw"] },
       },
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     expect(normalized.storage).toBeUndefined();

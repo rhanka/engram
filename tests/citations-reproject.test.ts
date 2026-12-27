@@ -104,7 +104,7 @@ describe("reprojectCitationsLLMFree — full rebuild from extraction output", ()
     for (let i = 0; i < 214; i += 1) {
       fullCitations.push({ source_file: `work${i % 25}.txt`, page: i, section: `ch${i % 7}` });
     }
-    const extractionPath = join(dir, ".graphify_extract.json");
+    const extractionPath = join(dir, ".engram_extract.json");
     writeFileSync(
       extractionPath,
       JSON.stringify({ nodes: [{ id: "sherlock", citations: fullCitations }], edges: [] }),
@@ -130,7 +130,7 @@ describe("reprojectCitationsLLMFree — full rebuild from extraction output", ()
     const dir = tempDir();
     const G = new Graph();
     G.addNode("x", { citations: [{ source_file: "a.txt", page: 1 }] });
-    const extractionPath = join(dir, ".graphify_extract.json");
+    const extractionPath = join(dir, ".engram_extract.json");
     writeFileSync(
       extractionPath,
       JSON.stringify({ nodes: [{ id: "x", citations: [{ source_file: "a.txt", page: 1 }] }] }),

@@ -176,7 +176,7 @@ describe("image routing calibration", () => {
   it("writes deterministic stratified calibration samples from caption sidecars", () => {
     const root = makeTempDir();
     const captionsDir = join(root, "captions");
-    const outDir = join(root, ".graphify", "calibration");
+    const outDir = join(root, ".engram", "calibration");
     mkdirSync(captionsDir, { recursive: true });
     const manifest: ImageDataprepManifest = {
       schema: "graphify_image_dataprep_manifest_v1",

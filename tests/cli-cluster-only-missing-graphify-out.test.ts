@@ -64,8 +64,8 @@ describe("cluster-only when output dir is missing", () => {
     const graphSrc = join(backupDir, "graph.json");
     writeFileSync(graphSrc, JSON.stringify(fixtureGraph()), "utf-8");
 
-    // Output paths point inside a `.graphify/` directory that does NOT exist yet.
-    const outDir = join(root, ".graphify");
+    // Output paths point inside a `.engram/` directory that does NOT exist yet.
+    const outDir = join(root, ".engram");
     const graphOut = join(outDir, "graph.json");
     const reportOut = join(outDir, "GRAPH_REPORT.md");
     const analysisOut = join(outDir, ".engram_analysis.json");

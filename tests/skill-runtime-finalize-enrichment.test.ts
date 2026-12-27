@@ -129,7 +129,7 @@ describe("runtime analyze-build routes through the shared finalizer (no-key)", (
   it("emits BOTH label-instructions/ AND description-instructions/ in a no-key build", async () => {
     await withApiKeysCleared(async () => {
       const root = tempRoot();
-      const stateDir = join(root, ".graphify");
+      const stateDir = join(root, ".engram");
       mkdirSync(stateDir, { recursive: true });
       const file = join(root, "src", "sample.ts");
       const extractPath = writeExtract(stateDir, file);
@@ -168,7 +168,7 @@ describe("runtime analyze-build routes through the shared finalizer (no-key)", (
   it("ingests assistant description answers on the next analyze-build run", async () => {
     await withApiKeysCleared(async () => {
       const root = tempRoot();
-      const stateDir = join(root, ".graphify");
+      const stateDir = join(root, ".engram");
       mkdirSync(stateDir, { recursive: true });
       const file = join(root, "src", "sample.ts");
       const extractPath = writeExtract(stateDir, file);

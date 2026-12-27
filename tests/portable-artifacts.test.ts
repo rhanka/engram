@@ -152,7 +152,7 @@ describe("portable graphify artifacts", () => {
 
   it("fails when commit-safe artifacts contain absolute paths", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(graphifyDir, { recursive: true });
     writeFileSync(
       join(graphifyDir, "graph.json"),
@@ -175,7 +175,7 @@ describe("portable graphify artifacts", () => {
 
   it("fails when commit-safe JSON artifacts contain absolute path keys", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(graphifyDir, { recursive: true });
     writeFileSync(
       join(graphifyDir, "manifest.json"),
@@ -195,7 +195,7 @@ describe("portable graphify artifacts", () => {
 
   it("ignores local lifecycle metadata with absolute worktree paths", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(graphifyDir, { recursive: true });
     writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
@@ -217,7 +217,7 @@ describe("portable graphify artifacts", () => {
 
   it("ignores local scratch and UAT notes while checking commit-safe text artifacts", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(join(graphifyDir, "scratch"), { recursive: true });
     mkdirSync(join(graphifyDir, "uat"), { recursive: true });
     writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
@@ -279,7 +279,7 @@ describe("portable graphify artifacts", () => {
 
   it("ignores dated local snapshots with preexisting absolute manifest keys", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(join(graphifyDir, "2026-06-07"), { recursive: true });
     writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
@@ -297,7 +297,7 @@ describe("portable graphify artifacts", () => {
 
   it("fails when commit-safe artifacts escape the repository root", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".graphify");
+    const graphifyDir = join(root, ".engram");
     mkdirSync(graphifyDir, { recursive: true });
     writeFileSync(
       join(graphifyDir, "GRAPH_REPORT.md"),

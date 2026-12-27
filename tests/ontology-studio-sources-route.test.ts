@@ -22,7 +22,7 @@ import { writeOntologyWriteFixture } from "./helpers/ontology-write-fixture.js";
 const tempDirs: string[] = [];
 const servers: Array<{ close: () => void }> = [];
 
-const CITED_MD_REL = ".graphify/converted/pdf/report_one_abc123.md";
+const CITED_MD_REL = ".engram/converted/pdf/report_one_abc123.md";
 const PDF_BYTES = "%PDF-1.7\nthe original document\n%%EOF\n";
 
 /** A fixture project whose only citation points at an OCR markdown intermediate. */

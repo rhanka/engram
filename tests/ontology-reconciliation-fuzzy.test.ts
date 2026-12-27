@@ -15,7 +15,7 @@ const profile = { profile_hash: "h" } as unknown as NormalizedOntologyProfile;
 function ctx(nodes: OntologyPatchNode[]): OntologyPatchContext {
   return {
     rootDir: "/r",
-    stateDir: "/r/.graphify",
+    stateDir: "/r/.engram",
     graphHash: "g",
     profile,
     profileState: {} as never,

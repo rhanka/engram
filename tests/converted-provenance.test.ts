@@ -296,11 +296,11 @@ describe("parseConvertedFrontmatter", () => {
 describe("relativizeToRoots", () => {
   it("expresses the original relative to the FIRST containing root", () => {
     const root = makeDir();
-    const state = join(root, ".graphify");
+    const state = join(root, ".engram");
     expect(relativizeToRoots(join(root, "corpus", "a.pdf"), [root, state])).toBe("corpus/a.pdf");
     // Under the state dir: the project root still contains it, so it wins.
     expect(relativizeToRoots(join(state, "converted", "b.md"), [root, state])).toBe(
-      ".graphify/converted/b.md",
+      ".engram/converted/b.md",
     );
     // Root order decides when only the second root contains the file.
     const other = makeDir();
@@ -326,13 +326,13 @@ describe("buildCitedSourceProvenance", () => {
     mkdirSync(join(root, "corpus"), { recursive: true });
     writeFileSync(join(root, "corpus", "paper.pdf"), "%PDF-1.4 fake\n");
     writeFileSync(join(root, "corpus", "notes.md"), "# Notes\n");
-    const convertedDir = join(root, ".graphify", "converted", "pdf");
+    const convertedDir = join(root, ".engram", "converted", "pdf");
     mkdirSync(convertedDir, { recursive: true });
     makeConverted(convertedDir, "paper-a1b2", {
       prep: { source_file: join(root, "corpus", "paper.pdf"), provider: "mistral-ocr" },
       front: { source: join(root, "corpus", "paper.pdf"), conversion: "mistral-ocr" },
     });
-    return { root, convertedRel: ".graphify/converted/pdf/paper-a1b2.md" };
+    return { root, convertedRel: ".engram/converted/pdf/paper-a1b2.md" };
   }
 
   it("maps a cited converted locator to its original, skipping non-converted ones", () => {
@@ -369,12 +369,12 @@ describe("buildCitedSourceProvenance", () => {
   it("records an out-of-root original as ABSOLUTE and never bundled", () => {
     const root = makeDir();
     const outside = makeDir();
-    const convertedDir = join(root, ".graphify", "converted", "pdf");
+    const convertedDir = join(root, ".engram", "converted", "pdf");
     mkdirSync(convertedDir, { recursive: true });
     const outsidePdf = join(outside, "archive.pdf");
     writeFileSync(outsidePdf, "%PDF-1.4 fake\n");
     makeConverted(convertedDir, "archive-c3d4", { front: { source: outsidePdf, conversion: "unpdf" } });
-    const rel = ".graphify/converted/pdf/archive-c3d4.md";
+    const rel = ".engram/converted/pdf/archive-c3d4.md";
     const result = buildCitedSourceProvenance([rel], {
       roots: [root],
       // Would return true for anything — an absolute original must never consult it.
@@ -390,7 +390,7 @@ describe("buildCitedSourceProvenance", () => {
 
   it("resolves locators against the roots in order and dedupes", () => {
     const { root, convertedRel } = makeProject();
-    const stateDir = join(root, ".graphify");
+    const stateDir = join(root, ".engram");
     // Cited as `converted/pdf/...` (state-dir-relative) — the second root answers.
     const stateRel = "converted/pdf/paper-a1b2.md";
     const result = buildCitedSourceProvenance([convertedRel, stateRel, ` ${convertedRel} `], {

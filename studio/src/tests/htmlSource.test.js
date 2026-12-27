@@ -225,7 +225,7 @@ describe("looksLikeHtml", () => {
     expect(looksLikeHtml("capture/page.htm?x=1")).toBe(true);
     expect(looksLikeHtml("capture/page.xhtml#frag")).toBe(true);
     expect(looksLikeHtml("corpus/paper.pdf")).toBe(false);
-    expect(looksLikeHtml(".graphify/converted/pdf/a.md")).toBe(false);
+    expect(looksLikeHtml(".engram/converted/pdf/a.md")).toBe(false);
     expect(looksLikeHtml(null)).toBe(false);
   });
 });

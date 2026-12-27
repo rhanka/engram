@@ -94,7 +94,7 @@ function extraction(nodes: Extraction["nodes"]): Extraction {
 function reconciliationContext(profile: NormalizedOntologyProfile, nodes: OntologyPatchNode[]): OntologyPatchContext {
   return {
     rootDir: "/repo",
-    stateDir: "/repo/.graphify",
+    stateDir: "/repo/.engram",
     graphHash: "graph-hash",
     profile,
     profileState: {} as OntologyPatchContext["profileState"],

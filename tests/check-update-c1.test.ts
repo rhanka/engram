@@ -42,7 +42,7 @@ function makeTempRoot(): string {
 }
 
 /**
- * Write a minimal graph.json to .graphify/graph.json under `root`.
+ * Write a minimal graph.json to .engram/graph.json under `root`.
  * `nodes` is an array of attribute objects; nodes without `description` that
  * are code/entity-grounded will be counted as "undescribed".
  */

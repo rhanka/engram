@@ -8,6 +8,6 @@ inputs:
     - references/processes.csv
 
 outputs:
-  state_dir: .graphify
+  state_dir: .engram
   write_wiki: false
   write_profile_report: false

@@ -17,7 +17,7 @@ const fuzzyCapNote =
 function context(nodes: OntologyPatchNode[]): OntologyPatchContext {
   return {
     rootDir: "/repo",
-    stateDir: "/repo/.graphify",
+    stateDir: "/repo/.engram",
     graphHash: "bucket-cap-graph",
     profile,
     profileState: {} as never,

@@ -26,7 +26,7 @@ import { ACTIVITY_NOW, ACTIVITY_STAGES, activityHarness, assertActivityReplayAft
 
 describe("X1 lifecycle backend matrix / SQLite", () => {
   it.each(["malformed digest", "different content", "invalid JSON"])("corrupt registry at open refuses JOURNAL_CORRUPT: %s", async corruption => {
-    const dir = mkdtempSync(join(process.cwd(), ".graphify/scratch/x1-corrupt-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-x1-corrupt-"));
     const filename = join(dir, "memory.sqlite");
     const open = () => openFencedSqliteCanonicalMemoryStoreV1({ filename, clock: { now: () => ACTIVITY_NOW }, allow_ephemeral_filesystem_store: true });
     try {
@@ -50,7 +50,7 @@ describe("X1 lifecycle backend matrix / SQLite", () => {
   });
 
   it("Opus a1: logical restore preserves exact replay and content conflicts without writes", async () => {
-    const dir = mkdtempSync(join(process.cwd(), ".graphify/scratch/x1-restore-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-x1-restore-"));
     const stores: FencedSqliteCanonicalMemoryStoreV1[] = [];
     let mutations = 0;
     const factory = createCanonicalMemoryStoreFactoryV1({

@@ -161,10 +161,10 @@ describe("execution flows", () => {
     addCall(G, entry, callee);
     const store = createReviewGraphStore(G);
     const artifact = buildFlowArtifact(store, {
-      graphPath: ".graphify/graph.json",
+      graphPath: ".engram/graph.json",
       generatedAt: "2026-04-22T00:00:00.000Z",
     });
-    const out = join(tempDir(), ".graphify", "flows.json");
+    const out = join(tempDir(), ".engram", "flows.json");
 
     writeFlowArtifact(artifact, out);
     const restored = readFlowArtifact(out);

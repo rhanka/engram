@@ -6,7 +6,7 @@ import {
 } from "../src/citation-policy.js";
 
 /**
- * A minimal `.graphify_detect.json`-shaped fixture. `resolveCorpusType` reads
+ * A minimal `.engram_detect.json`-shaped fixture. `resolveCorpusType` reads
  * only `files` buckets + `total_words`; everything else is ignored.
  */
 function detect(

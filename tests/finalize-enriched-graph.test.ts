@@ -110,7 +110,7 @@ describe("finalizeEnrichedGraphBuild — no-key emit parity", () => {
       labels,
       graphPath,
       stateDir,
-      labelsPath: join(stateDir, ".graphify_labels.json"),
+      labelsPath: join(stateDir, ".engram_labels.json"),
       force: true,
     });
 
@@ -161,7 +161,7 @@ describe("finalizeEnrichedGraphBuild — no-key emit parity", () => {
       labels,
       graphPath: join(stateDir, "graph.json"),
       stateDir,
-      labelsPath: join(stateDir, ".graphify_labels.json"),
+      labelsPath: join(stateDir, ".engram_labels.json"),
       force: true,
     });
 
@@ -189,7 +189,7 @@ describe("finalizeEnrichedGraphBuild — no-key emit parity", () => {
       labels,
       graphPath: join(stateDir, "graph.json"),
       stateDir,
-      labelsPath: join(stateDir, ".graphify_labels.json"),
+      labelsPath: join(stateDir, ".engram_labels.json"),
       force: true,
       descriptionCallLlm: mockCallLlm((id) => `Describes ${id}.`),
     });
@@ -230,7 +230,7 @@ describe("finalizeEnrichedGraphBuild — no-key emit parity", () => {
       labels,
       graphPath,
       stateDir,
-      labelsPath: join(stateDir, ".graphify_labels.json"),
+      labelsPath: join(stateDir, ".engram_labels.json"),
       force: true,
       descriptionCallLlm,
     });
@@ -287,7 +287,7 @@ describe("finalizeEnrichedGraphBuild — no-key emit parity", () => {
       labels,
       graphPath: join(stateDir, "graph.json"),
       stateDir,
-      labelsPath: join(stateDir, ".graphify_labels.json"),
+      labelsPath: join(stateDir, ".engram_labels.json"),
       force: true,
       descriptionTextClient,
     });
@@ -330,7 +330,7 @@ describe("finalizeEnrichedGraphBuild — no-key emit parity", () => {
       labels,
       graphPath: join(stateDir, "graph.json"),
       stateDir,
-      labelsPath: join(stateDir, ".graphify_labels.json"),
+      labelsPath: join(stateDir, ".engram_labels.json"),
       force: true,
       describe: false,
       labelTextClient,
@@ -354,7 +354,7 @@ describe("finalizeEnrichedGraphBuild — no-key emit parity", () => {
       labels,
       graphPath: join(stateDir, "graph.json"),
       stateDir,
-      labelsPath: join(stateDir, ".graphify_labels.json"),
+      labelsPath: join(stateDir, ".engram_labels.json"),
       force: true,
       describe: false,
     });

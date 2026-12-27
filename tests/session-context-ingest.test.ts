@@ -907,10 +907,10 @@ describe("tests/session-context-ingest.test.ts", () => {
     expect(bareRec.error.code).toBe("NOT_FOUND");
   });
 
-  it("t5: no turn text enters .graphify/graph.json", async () => {
+  it("t5: no turn text enters .engram/graph.json", async () => {
     const tmpRoot = mkdtempSync(join(tmpdir(), "engram-sj2a-graph-"));
     try {
-      const graphDir = join(tmpRoot, ".graphify");
+      const graphDir = join(tmpRoot, ".engram");
       const graphPath = join(graphDir, "graph.json");
       mkdirSync(graphDir, { recursive: true });
 
@@ -946,13 +946,13 @@ describe("tests/session-context-ingest.test.ts", () => {
       // Kills a mutant that fails extraction during the graph-isolation guard.
       expect(ext.ok).toBe(true);
 
-      // 1. Existing .graphify/graph.json on disk is untouched byte-for-byte.
+      // 1. Existing .engram/graph.json on disk is untouched byte-for-byte.
       const diskAfterIngest = readFileSync(graphPath, "utf8");
-      // Kills a mutant that writes to .graphify/graph.json during session-front ingest or extraction.
+      // Kills a mutant that writes to .engram/graph.json during session-front ingest or extraction.
       expect(diskAfterIngest).toBe(initialGraphBytes);
-      // Kills a mutant that leaks owner turn text into .graphify/graph.json on disk.
+      // Kills a mutant that leaks owner turn text into .engram/graph.json on disk.
       expect(diskAfterIngest).not.toContain(canaryOwner);
-      // Kills a mutant that leaks assistant turn text into .graphify/graph.json on disk.
+      // Kills a mutant that leaks assistant turn text into .engram/graph.json on disk.
       expect(diskAfterIngest).not.toContain(canaryAssistant);
 
       // 2. Bounded current projection (L0) never carries turn text or raw event ids.
@@ -982,7 +982,7 @@ describe("tests/session-context-ingest.test.ts", () => {
       // Kills a mutant that copies raw eventRecordId into BoundedCurrentProjectionV1 objects.
       expect(boundedJson).not.toContain(r1.value.eventRecordId);
 
-      // 3. Full memory-to-graph.json projection pipeline writes zero turn text into .graphify/graph.json.
+      // 3. Full memory-to-graph.json projection pipeline writes zero turn text into .engram/graph.json.
       const assembled = assembleMemoryGraphProjection({
         high_water_cursor: r2.value.cursor,
         projection_cursor: r2.value.cursor,
@@ -1011,11 +1011,11 @@ describe("tests/session-context-ingest.test.ts", () => {
       const projectedGraphJson = JSON.stringify(serializeGraph(baseGraph), null, 2);
       writeFileSync(graphPath, projectedGraphJson, "utf8");
       const finalGraphOnDisk = readFileSync(graphPath, "utf8");
-      // Kills a mutant that leaks owner turn text into projected .graphify/graph.json.
+      // Kills a mutant that leaks owner turn text into projected .engram/graph.json.
       expect(finalGraphOnDisk).not.toContain(canaryOwner);
-      // Kills a mutant that leaks assistant turn text into projected .graphify/graph.json.
+      // Kills a mutant that leaks assistant turn text into projected .engram/graph.json.
       expect(finalGraphOnDisk).not.toContain(canaryAssistant);
-      // Kills a mutant that leaks contextRequest or turnText fields into projected .graphify/graph.json.
+      // Kills a mutant that leaks contextRequest or turnText fields into projected .engram/graph.json.
       expect(finalGraphOnDisk).not.toContain("contextRequest");
 
       // 4. Static guard: none of the session-front / session-context product modules touch fs or graph.json.
@@ -1027,7 +1027,7 @@ describe("tests/session-context-ingest.test.ts", () => {
       ]) {
         const src = readFileSync(new URL(rel, import.meta.url), "utf8");
         // Kills a mutant that adds filesystem or graph.json writes to session-front or session-context modules.
-        expect(src, rel).not.toMatch(/node:fs|writeFileSync|graph\.json|\.graphify/);
+        expect(src, rel).not.toMatch(/node:fs|writeFileSync|graph\.json|\.(?:engram|graphify)/);
       }
     } finally {
       rmSync(tmpRoot, { recursive: true, force: true });

@@ -295,8 +295,8 @@ describe("groundNodeCitations — type-aware grounding produces VERBATIM quotes"
 
 describe("containingDocumentFor — image → markdown resolution", () => {
   it("maps an OCR image path back to its containing markdown document", () => {
-    expect(containingDocumentFor(".graphify/converted/pdf/PAPER_abc_images/image-000.jpg")).toBe(
-      ".graphify/converted/pdf/PAPER_abc.md",
+    expect(containingDocumentFor(".engram/converted/pdf/PAPER_abc_images/image-000.jpg")).toBe(
+      ".engram/converted/pdf/PAPER_abc.md",
     );
   });
   it("returns null for a non-image-convention path", () => {

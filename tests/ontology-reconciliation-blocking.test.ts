@@ -41,7 +41,7 @@ const fuzzyTierEligibilityCriterion =
 function context(nodes: OntologyPatchNode[], relations: OntologyPatchRelation[] = []): OntologyPatchContext {
   return {
     rootDir: "/repo",
-    stateDir: "/repo/.graphify",
+    stateDir: "/repo/.engram",
     graphHash: "blocking-graph",
     profile,
     profileState: {} as never,

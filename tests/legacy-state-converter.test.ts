@@ -187,7 +187,7 @@ it.each([
   const root = project();
   put(root, file, raw);
   const result = migrateLegacyState({ root, apply: true });
-  expect(result.reports.find((message) => message.includes(file))).toMatch(diagnostic);
+  expect(result.reports.find((message) => message.includes(join(root, file) + ":"))).toMatch(diagnostic);
   expect(read(root, file)).toBe(raw);
 });
 

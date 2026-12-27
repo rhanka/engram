@@ -38,7 +38,7 @@ import {
  */
 function makeProject(): { root: string; stateDir: string } {
   const root = mkdtempSync(join(tmpdir(), "engram-live-sources-"));
-  const stateDir = join(root, ".graphify");
+  const stateDir = join(root, ".engram");
   const convertedDir = join(stateDir, "converted", "pdf");
   mkdirSync(convertedDir, { recursive: true });
   mkdirSync(join(stateDir, "ontology"), { recursive: true });
@@ -47,7 +47,7 @@ function makeProject(): { root: string; stateDir: string } {
   const originalAbs = join(root, "corpus", "report one.pdf");
   writeFileSync(originalAbs, "%PDF-1.7\nreal original bytes\n");
 
-  const mdRel = ".graphify/converted/pdf/report_one_abc123.md";
+  const mdRel = ".engram/converted/pdf/report_one_abc123.md";
   writeFileSync(
     join(convertedDir, "report_one_abc123.md"),
     `---\nengram_source_file: ${JSON.stringify(originalAbs)}\nengram_conversion: mistral-ocr\n---\n\nOCR transcript body\n`,
@@ -117,7 +117,7 @@ describe("resolveSourceFile", () => {
     expect(resolveSourceFile("corpus/report one.pdf", roots)).toBe(
       join(root, "corpus", "report one.pdf"),
     );
-    expect(resolveSourceFile(".graphify/converted/pdf/report_one_abc123.md", roots)).toBe(
+    expect(resolveSourceFile(".engram/converted/pdf/report_one_abc123.md", roots)).toBe(
       join(stateDir, "converted", "pdf", "report_one_abc123.md"),
     );
   });
@@ -170,7 +170,7 @@ describe("buildLiveProvenance", () => {
     };
     expect(parsed.schema).toBe("engram_cited_source_provenance_v1");
     expect(count).toBe(1);
-    const entry = parsed.documents[".graphify/converted/pdf/report_one_abc123.md"];
+    const entry = parsed.documents[".engram/converted/pdf/report_one_abc123.md"];
     expect(entry).toBeDefined();
     expect(entry!.original).toBe("corpus/report one.pdf");
     // The `.ocr.json` sidecar outranks the frontmatter (first hit wins).
@@ -182,12 +182,12 @@ describe("buildLiveProvenance", () => {
 
   it("never claims `bundled` for an original this route cannot serve", () => {
     const root = mkdtempSync(join(tmpdir(), "engram-live-sources-outside-"));
-    const stateDir = join(root, ".graphify");
+    const stateDir = join(root, ".engram");
     const convertedDir = join(stateDir, "converted", "pdf");
     mkdirSync(convertedDir, { recursive: true });
     // An original OUTSIDE every root: recorded as a breadcrumb, never servable.
     const outside = join(tmpdir(), "graphify-outside-corpus-absent.pdf");
-    const mdRel = ".graphify/converted/pdf/x_deadbeef.md";
+    const mdRel = ".engram/converted/pdf/x_deadbeef.md";
     writeFileSync(
       join(convertedDir, "x_deadbeef.md"),
       `---\nengram_source_file: ${JSON.stringify(outside)}\nengram_conversion: unpdf\n---\nbody\n`,

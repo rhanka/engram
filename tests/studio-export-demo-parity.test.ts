@@ -42,7 +42,7 @@ interface ProjectOptions {
 function makeProject(options: ProjectOptions = {}): { root: string; stateDir: string } {
   const root = mkdtempSync(join(tmpdir(), "engram-demo-parity-"));
   dirs.push(root);
-  const stateDir = join(root, ".graphify");
+  const stateDir = join(root, ".engram");
   mkdirSync(join(stateDir, "ontology"), { recursive: true });
   writeFileSync(
     join(stateDir, "graph.json"),

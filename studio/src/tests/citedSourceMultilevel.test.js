@@ -16,7 +16,7 @@ import {
   sourceHrefFor,
 } from "../lib/citedSources.js";
 
-const CITED = ".graphify/converted/pdf/paper_abc123.md";
+const CITED = ".engram/converted/pdf/paper_abc123.md";
 const PDF = "corpus/paper.pdf";
 const PAGE = "https://drive.example/file/1Eip4GEQ";
 

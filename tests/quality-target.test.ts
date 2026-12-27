@@ -37,15 +37,15 @@ function targetYaml(contractHash = hashCitationExtractionContract(ALL_EXTRACTED_
     "  targets:",
     "    public_studio:",
     "      kind: studio-static-bundle",
-    "      bundle_path: .graphify/studio-next",
-    "      baseline_bundle_path: .graphify/baselines/public-studio",
+    "      bundle_path: .engram/studio-next",
+    "      baseline_bundle_path: .engram/baselines/public-studio",
     "      publication:",
     "        blocking: true",
     "        require_resolved_manifest: true",
     "        data_only_chrome: true",
-    "        chrome_reference_path: .graphify/baselines/public-studio",
+    "        chrome_reference_path: .engram/baselines/public-studio",
     "        deny_source_path_patterns:",
-    "          - .graphify/scratch/**",
+    "          - .engram/scratch/**",
     "        data_allowlist:",
     "          - graph.json",
     "          - scene.json",
@@ -116,17 +116,17 @@ function targetYaml(contractHash = hashCitationExtractionContract(ALL_EXTRACTED_
 describe("quality target config", () => {
   it("loads quality.targets without requiring profile.path or inputs.corpus", () => {
     const root = tempDir();
-    const configPath = join(root, "graphify.yaml");
+    const configPath = join(root, "engram.yaml");
     write(configPath, targetYaml());
 
     const config = loadQualityTargetsConfig(configPath);
     const target = config.targets.public_studio;
 
     expect(target).toBeDefined();
-    expect(target.resolvedBundlePath).toBe(join(root, ".graphify", "studio-next"));
-    expect(target.resolvedBaselineBundlePath).toBe(join(root, ".graphify", "baselines", "public-studio"));
+    expect(target.resolvedBundlePath).toBe(join(root, ".engram", "studio-next"));
+    expect(target.resolvedBaselineBundlePath).toBe(join(root, ".engram", "baselines", "public-studio"));
     expect(target.publication.resolvedChromeReferencePath).toBe(
-      join(root, ".graphify", "baselines", "public-studio"),
+      join(root, ".engram", "baselines", "public-studio"),
     );
     expect(target.citations.extraction.mode).toBe("all_extracted");
     expect(target.citations.inline).toEqual({ mode: "top_k", top_k: 8 });
@@ -194,10 +194,10 @@ describe("quality target config", () => {
 
   it("rejects data-only chrome self comparison", () => {
     const root = tempDir();
-    const configPath = join(root, "graphify.yaml");
+    const configPath = join(root, "engram.yaml");
     write(configPath, targetYaml().replace(
-      "chrome_reference_path: .graphify/baselines/public-studio",
-      "chrome_reference_path: .graphify/studio-next",
+      "chrome_reference_path: .engram/baselines/public-studio",
+      "chrome_reference_path: .engram/studio-next",
     ));
 
     const target = loadQualityTargetsConfig(configPath).targets.public_studio;
@@ -209,7 +209,7 @@ describe("quality target config", () => {
 
   it("rejects impossible degree bounds", () => {
     const root = tempDir();
-    const configPath = join(root, "graphify.yaml");
+    const configPath = join(root, "engram.yaml");
     write(configPath, targetYaml().replace("ChapterOrStory: 40", "ChapterOrStory: 1"));
 
     const target = loadQualityTargetsConfig(configPath).targets.public_studio;
@@ -221,7 +221,7 @@ describe("quality target config", () => {
 
   it("requires scene.json in the publication allowlist when scene rules are configured", () => {
     const root = tempDir();
-    const configPath = join(root, "graphify.yaml");
+    const configPath = join(root, "engram.yaml");
     write(configPath, targetYaml().replace("          - scene.json\n", ""));
 
     const target = loadQualityTargetsConfig(configPath).targets.public_studio;
@@ -233,7 +233,7 @@ describe("quality target config", () => {
 
   it("normalizes forbidden scene shape case and rejects unknown scene shapes", () => {
     const root = tempDir();
-    const configPath = join(root, "graphify.yaml");
+    const configPath = join(root, "engram.yaml");
     write(configPath, targetYaml().replace("            - box", "            - Box"));
 
     const target = loadQualityTargetsConfig(configPath).targets.public_studio;
@@ -259,7 +259,7 @@ describe("structured citation extraction contract", () => {
 
   it("validates the built-in all-extracted contract against the target allowlist", () => {
     const root = tempDir();
-    const configPath = join(root, "graphify.yaml");
+    const configPath = join(root, "engram.yaml");
     write(configPath, targetYaml());
     const target = loadQualityTargetsConfig(configPath).targets.public_studio;
 
@@ -268,7 +268,7 @@ describe("structured citation extraction contract", () => {
 
   it("rejects an unallowlisted contract hash", () => {
     const root = tempDir();
-    const configPath = join(root, "graphify.yaml");
+    const configPath = join(root, "engram.yaml");
     write(configPath, targetYaml("sha256:not-this-contract"));
     const target = loadQualityTargetsConfig(configPath).targets.public_studio;
 
@@ -279,7 +279,7 @@ describe("structured citation extraction contract", () => {
 
   it("rejects bounded or minimum-one citation contracts for all-extracted targets", () => {
     const root = tempDir();
-    const configPath = join(root, "graphify.yaml");
+    const configPath = join(root, "engram.yaml");
     const badContract = {
       ...ALL_EXTRACTED_CITATION_CONTRACT,
       requirements: {

@@ -226,7 +226,7 @@ describe("project config loader", () => {
   });
 
   it("validates required config fields", () => {
-    const raw = parseProjectConfig("version: 1\ninputs:\n  corpus: []\n", "graphify.yaml");
+    const raw = parseProjectConfig("version: 1\ninputs:\n  corpus: []\n", "engram.yaml");
     const errors = validateProjectConfig(raw);
 
     expect(errors).toContain("profile.path is required");
@@ -244,7 +244,7 @@ describe("project config loader", () => {
         "  scope: staged",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -269,7 +269,7 @@ describe("project config loader", () => {
         "  mode: provider",
         "",
       ].join("\n"),
-      "graphify.yaml",
+      "engram.yaml",
     );
 
     const errors = validateProjectConfig(raw);
@@ -281,7 +281,7 @@ describe("project config loader", () => {
 
   it("normalizes an already parsed object without reading files", () => {
     const root = makeTempDir();
-    const configPath = join(root, "graphify.yaml");
+    const configPath = join(root, "engram.yaml");
     const normalized = normalizeProjectConfig(
       {
         version: 1,

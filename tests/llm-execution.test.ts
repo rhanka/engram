@@ -76,7 +76,7 @@ describe("LLM execution ports", () => {
         profile: { path: "graphify/profile.yaml" },
         inputs: { corpus: ["raw"] },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
 
     expect(() => preflightLlmExecution(config.llm_execution, "text_json")).not.toThrow();
@@ -92,7 +92,7 @@ describe("LLM execution ports", () => {
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "batch" },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
 
     expect(() => preflightLlmExecution(config.llm_execution, "batch_vision_json")).toThrow(
@@ -109,7 +109,7 @@ describe("LLM execution ports", () => {
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "mesh" },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
 
     // The old check demanded a non-empty `mesh.adapter`, but that string was
@@ -147,7 +147,7 @@ describe("LLM execution ports", () => {
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "direct" },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
     const withoutKey = normalizeProjectConfig(
       {
@@ -156,7 +156,7 @@ describe("LLM execution ports", () => {
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "direct", provider: "openai" },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
 
     expect(() => preflightLlmExecution(withoutProvider.llm_execution, "text_json")).toThrow(
@@ -177,7 +177,7 @@ describe("LLM execution ports", () => {
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "direct", provider: "openai" },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
 
     expect(() => preflightLlmExecution(config.llm_execution, "text_json")).not.toThrow();
@@ -194,7 +194,7 @@ describe("LLM execution ports", () => {
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "direct", provider: "ollama" },
       },
-      join(root, "graphify.yaml"),
+      join(root, "engram.yaml"),
     );
 
     expect(() => preflightLlmExecution(config.llm_execution, "text_json")).toThrow(
@@ -211,12 +211,12 @@ describe("LLM execution ports", () => {
     const result = await client.generateJson({
       schema: "synthetic_schema_v1",
       prompt: "Return JSON only.",
-      outputPath: ".graphify/example.json",
+      outputPath: ".engram/example.json",
     });
 
     expect(result.status).toBe("instructions_written");
     expect(result.provider).toBe("assistant");
-    expect(result.outputPath).toBe(".graphify/example.json");
+    expect(result.outputPath).toBe(".engram/example.json");
     expect(result.instructionPath).toBe(join(root, "text-json-synthetic_schema_v1-example.md"));
     expect(readFileSync(result.instructionPath, "utf-8")).toContain("Return JSON only.");
   });
@@ -228,14 +228,14 @@ describe("LLM execution ports", () => {
     const result = await client.analyzeImage({
       schema: "generic_image_caption_v1",
       prompt: "Inspect the crop.",
-      imagePaths: [".graphify/image.png"],
-      outputPath: ".graphify/image.caption.json",
+      imagePaths: [".engram/image.png"],
+      outputPath: ".engram/image.caption.json",
     });
 
     expect(result.status).toBe("instructions_written");
     expect(result.provider).toBe("assistant");
     expect(result.instructionPath).toBe(join(root, "vision-json-generic_image_caption_v1.md"));
-    expect(readFileSync(result.instructionPath, "utf-8")).toContain(".graphify/image.png");
+    expect(readFileSync(result.instructionPath, "utf-8")).toContain(".engram/image.png");
     expect(existsSync(result.instructionPath)).toBe(true);
   });
 

@@ -80,8 +80,8 @@ describe("multi-project MCP serving", () => {
     writeFileSync(defaultGraph, graphJson("alpha", "AlphaService"));
 
     const projectRoot = makeTempDir("graphify-mp-project-");
-    mkdirSync(join(projectRoot, ".graphify"), { recursive: true });
-    writeFileSync(join(projectRoot, ".graphify", "graph.json"), graphJson("beta", "BetaRepository"));
+    mkdirSync(join(projectRoot, ".engram"), { recursive: true });
+    writeFileSync(join(projectRoot, ".engram", "graph.json"), graphJson("beta", "BetaRepository"));
 
     await withServer(defaultGraph, async (client) => {
       const defaultAnswer = toolText(await client.callTool({

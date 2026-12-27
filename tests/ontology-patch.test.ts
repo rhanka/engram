@@ -116,16 +116,16 @@ function makePatch(overrides: Partial<OntologyPatch> = {}): OntologyPatch {
 function makeContext(root: string, overrides: Partial<OntologyPatchContext> = {}): OntologyPatchContext {
   return {
     rootDir: root,
-    stateDir: join(root, ".graphify"),
+    stateDir: join(root, ".engram"),
     graphHash: "graph-hash",
     profile,
     profileState: {
       profile_id: profile.id,
       profile_version: profile.version,
       profile_hash: profile.profile_hash,
-      project_config_path: join(root, "graphify.yaml"),
+      project_config_path: join(root, "engram.yaml"),
       ontology_profile_path: join(root, "graphify", "ontology-profile.yaml"),
-      state_dir: join(root, ".graphify"),
+      state_dir: join(root, ".engram"),
       detect_roots: [join(root, "docs")],
       exclude_roots: [],
       registry_counts: {},
@@ -244,7 +244,7 @@ describe("ontology patch core", () => {
       "stale_marker",
     ]);
     expect(existsSync(decisionsPath)).toBe(false);
-    expect(existsSync(join(root, ".graphify", "needs_update"))).toBe(false);
+    expect(existsSync(join(root, ".engram", "needs_update"))).toBe(false);
   });
 
   it("writes only configured in-repository paths and appends applied audit logs", () => {
@@ -256,9 +256,9 @@ describe("ontology patch core", () => {
 
     expect(result.valid).toBe(true);
     expect(readFileSync(decisionsPath, "utf-8")).toContain("patch-synthetic-001");
-    expect(readFileSync(join(root, ".graphify", "ontology", "reconciliation", "applied-patches.jsonl"), "utf-8"))
+    expect(readFileSync(join(root, ".engram", "ontology", "reconciliation", "applied-patches.jsonl"), "utf-8"))
       .toContain("patch-synthetic-001");
-    expect(readFileSync(join(root, ".graphify", "needs_update"), "utf-8")).toContain("ontology patch applied");
+    expect(readFileSync(join(root, ".engram", "needs_update"), "utf-8")).toContain("ontology patch applied");
   });
 
   it("rejects writes without configured authoritative path or outside the repository jail", () => {
@@ -284,7 +284,7 @@ describe("ontology patch core", () => {
   it("reads authoritative and audit decision logs as a bounded read-only preview", () => {
     const root = makeTempDir();
     const authoritativePath = join(root, "graphify", "reconciliation", "decisions.jsonl");
-    const auditPath = join(root, ".graphify", "ontology", "reconciliation", "applied-patches.jsonl");
+    const auditPath = join(root, ".engram", "ontology", "reconciliation", "applied-patches.jsonl");
     mkdirSync(dirname(authoritativePath), { recursive: true });
     mkdirSync(dirname(auditPath), { recursive: true });
     writeFileSync(authoritativePath, [
@@ -326,7 +326,7 @@ describe("ontology patch core", () => {
     ]);
     expect(result.items[0].path).toBe("graphify/reconciliation/decisions.jsonl");
     expect(result.items[0].recorded_at).toBe("2026-05-01T10:00:00.000Z");
-    expect(result.items[1].path).toBe(".graphify/ontology/reconciliation/applied-patches.jsonl");
+    expect(result.items[1].path).toBe(".engram/ontology/reconciliation/applied-patches.jsonl");
     expect(result.issues.map((issue) => issue.message)).toEqual(
       expect.arrayContaining([
         "authoritative has malformed JSON at line 3: graphify/reconciliation/decisions.jsonl",
