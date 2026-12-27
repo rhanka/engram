@@ -225,6 +225,22 @@ describe("resolveConvertedOrigin — degrades, never throws", () => {
 });
 
 describe("parseConvertedFrontmatter", () => {
+  it.each([
+    ["EOF", "", ""],
+    ["an indented delimiter", " \t---\r\n", "graphify_source_file: body\r\n"],
+  ])("migrates the same header that the reader scans up to %s", (_, end, body) => {
+    const root = makeDir();
+    const state = join(root, ".engram");
+    mkdirSync(state, { recursive: true });
+    const header = "﻿ \t---\r\ngraphify_source_file: /corpus/old.pdf\r\n";
+    const file = join(state, "converted.MD");
+    writeFileSync(file, header + end + body);
+    expect(() => parseConvertedFrontmatter(readFileSync(file, "utf8"))).toThrow(/engram migrate-state/);
+    migrateLegacyState({ root, apply: true });
+    expect(readFileSync(file, "utf8")).toBe(header.replace("graphify_", "engram_") + end + body);
+    expect(parseConvertedFrontmatter(readFileSync(file, "utf8")).source_file).toBe("/corpus/old.pdf");
+  });
+
   it("refuses an older converted PDF until migrate-state rewrites its frontmatter", () => {
     const root = makeDir();
     const state = join(root, ".engram", "converted", "pdf");

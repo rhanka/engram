@@ -37,7 +37,7 @@ export const legacySpannerNames = {
   propertyGraph: "graphify",
 } as const;
 export const legacyNeo4jMetaLabel = "GraphifyMeta";
-export const legacyStudioBundleKey = "__GRAPHIFY_BUNDLE__";
+export { legacyStudioBundleKey } from "./studio-bundle-key.js";
 export const oldName = "graphify";
 export const newName = "engram";
 const legacyEnvPrefix = oldName.toUpperCase() + "_";
@@ -106,7 +106,7 @@ export const jsonKeyNames = new Map([
   ...legacyProvenanceKeys,
   ["graphifyignore_patterns", "engramignore_patterns"],
 ]);
-const legacySchemaId = /^graphify(?:_[\w-]+_v\d+|\.[\w-]+\/v\d+)$/;
+const legacySchemaId = /^graphify(?:_.+_v\d+|\.[\w-]+\/v\d+)$/i;
 const convertibleSchemaIds = new Map([
   ["graphify_graph_v1", "engram_graph_v1"],
   ["graphify_citation_evidence_v1", "engram_citation_evidence_v1"],
@@ -135,7 +135,7 @@ const retainedSchemaSuffixes = [
   "_extraction_v1",
 ];
 const retainedCurrentSchemas = new Set(retainedSchemaSuffixes.map((suffix) => newName + suffix));
-const retainedLegacyIdentity = /^(?:graphify-(?:git|gh|conversations)\/|graphify-memory(?:[/:]|$)|registry:graphify-assertions$)/;
+const retainedLegacyIdentity = /^(?:graphify-(?:git|gh|conversations)\/|graphify-memory(?:[/:]|$)|registry:graphify-assertions$)/i;
 const legacyStatePath = /(^|[\\/])(?:\.graphify|graphify-out)(?=[\\/]|$)/g;
 const legacyConfigPath = /(^|[\\/])(?:graphify\.ya?ml|\.graphifyignore)(?=[\\/]|$)/g;
 
@@ -158,7 +158,7 @@ export function stateReference(value: string): string {
 }
 
 export function requiresSchemaReview(value: string): boolean {
-  return retainedCurrentSchemas.has(value) || retainedLegacyIdentity.test(value) ||
+  return retainedCurrentSchemas.has(value.toLowerCase()) || retainedLegacyIdentity.test(value) ||
     (legacySchemaId.test(value) && !convertibleSchemaIds.has(value));
 }
 
