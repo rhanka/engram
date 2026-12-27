@@ -4,7 +4,7 @@
 
 ## 1. Vocabulary
 
-Use `lineage: engram`, `id: communication`, `version: "0.1.0"` and `metamodel_version: engram.metamodel/v1` for the built-in registry and bundle checks. Omit `data_model` and foreign template dependencies. Pin the partition map in `semantics.json` alongside `profile.yaml`. **Framing** has rank 1, **argument** 2 and **delivery** 4. Reserve 3 for decisions. Every edge must satisfy `rank(source) ≥ rank(target)`.
+Use `lineage: engram`, `id: communication`, `version: "0.1.0"` and `metamodel_version: engram.metamodel/v1` for the built-in registry and bundle checks. Omit `data_model` and foreign template dependencies. Alongside `profile.yaml`, store the draft `semantics.json` with `schema`, `status`, a native `profilePin` in bare hex, and `partitions` mapping each name to its rank and types (instance `D.profilePin.contentDigest` keeps the `sha256:` prefix, and `Scenario.target` is required only for films). **Framing** has rank 1, **argument** 2 and **delivery** 4. Reserve 3 for decisions. Every edge must satisfy `rank(source) ≥ rank(target)`.
 
 Declare `citation_policy: { minimum_granularity: "file", require_source_file: false }` so structural nodes and links need no artificial citations. Keep the instance file as `source_file` on every node and edge. Supply node `label`, `node_type`, `file_type` and edge `confidence` (`EXTRACTED` for authored links). Store domain fields in `attributes`. The profile checks the evidence path itself (§4).
 

@@ -1,0 +1,3130 @@
+{
+  "nodes": [
+    {
+      "id": "A:9d65ba92c303e78170d40e0d22393876",
+      "label": "Where does the water go?",
+      "node_type": "CommunicationArtifact",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "water",
+        "namespace": "water-exhibit",
+        "title": [
+          {
+            "lang": "en",
+            "text": "Where does the water go?"
+          }
+        ],
+        "purpose": [
+          {
+            "lang": "en",
+            "text": "Trace where the water goes during a demonstration fill."
+          }
+        ],
+        "languages": [
+          "en"
+        ]
+      }
+    },
+    {
+      "id": "B:e5bd5aaaccb069bdf63eee73cd89b128",
+      "label": "Exhibit audience",
+      "node_type": "Audience",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "visitors"
+      }
+    },
+    {
+      "id": "T:70e5f8a3a00a10e651fa1976803c94bb",
+      "label": "Overflow",
+      "node_type": "GlossaryTerm",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "overflow",
+        "term": [
+          {
+            "lang": "en",
+            "text": "Overflow"
+          }
+        ],
+        "definition": [
+          {
+            "lang": "en",
+            "text": "Water above tank capacity."
+          }
+        ]
+      }
+    },
+    {
+      "id": "D:06cf045bcb99a6abfe8ff164717afbd9",
+      "label": "Exhibit audience",
+      "node_type": "DomainSubjectRef",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "stakeholder",
+        "profilePin": {
+          "id": "archimate",
+          "version": "2.0.0",
+          "contentDigest": "sha256:1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189"
+        },
+        "documentId": "exhibit-motivation",
+        "snapshotDigest": "sha256:ccb1835ba94c08b76853f27f114509e5ee23e804549850268673e6b39b4d2e6e",
+        "targetKind": "entity",
+        "targetId": "audience",
+        "targetType": "stakeholder"
+      }
+    },
+    {
+      "id": "D:eea84e07036e39a85881bf46b559509f",
+      "label": "Trace a fill",
+      "node_type": "DomainSubjectRef",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "goal",
+        "profilePin": {
+          "id": "archimate",
+          "version": "2.0.0",
+          "contentDigest": "sha256:1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189"
+        },
+        "documentId": "exhibit-motivation",
+        "snapshotDigest": "sha256:ccb1835ba94c08b76853f27f114509e5ee23e804549850268673e6b39b4d2e6e",
+        "targetKind": "entity",
+        "targetId": "trace-fill",
+        "targetType": "goal"
+      }
+    },
+    {
+      "id": "D:c723b9a451ab804ff057b52a85c913dd",
+      "label": "Demonstration tank",
+      "node_type": "DomainSubjectRef",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "tank",
+        "profilePin": {
+          "id": "manufactured",
+          "version": "0.1.0",
+          "contentDigest": "sha256:e9699d48cf7ff54cacd96ec2a5b885c334e08a730f48206a4d4650093a62241e"
+        },
+        "documentId": "tank-design",
+        "snapshotDigest": "sha256:8e2c2777040e67dc1a8e0234651d93e011de6e97610d078ef9f572cf4b1ca70e",
+        "targetKind": "entity",
+        "targetId": "tank",
+        "targetType": "Item"
+      }
+    },
+    {
+      "id": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "label": "Design sheet",
+      "node_type": "EvidenceBinding",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "e1",
+        "sourceUri": "https://example.invalid/water/design.txt",
+        "locator": "section 1",
+        "digest": "sha256:3c433354587df8243d12380237de8e60c8037f8d934eb0889246f4084515c5a5"
+      }
+    },
+    {
+      "id": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "label": "Trial CSV",
+      "node_type": "EvidenceBinding",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "e2",
+        "sourceUri": "https://example.invalid/water/trial.csv",
+        "locator": "row 2",
+        "digest": "sha256:118029df4ed74d14e5d500a22466a9397cc4d02315b69207c5ac86d79b52d4e8"
+      }
+    },
+    {
+      "id": "E:2834ce6aee8f5b7726714116970bd2f5",
+      "label": "Visitor survey",
+      "node_type": "EvidenceBinding",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "e3",
+        "sourceUri": "https://example.invalid/water/survey.txt",
+        "locator": "question 1 results",
+        "digest": "sha256:501045261217541c7933641196804bfc6408632c5248c3ca81da498187173ff0"
+      }
+    },
+    {
+      "id": "C:c0069314ae9354b97eb1a692f81e1865",
+      "label": "The tank has an inlet and a separate overflow pipe to a cup.",
+      "node_type": "Claim",
+      "file_type": "rationale",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "c1",
+        "statement": [
+          {
+            "lang": "en",
+            "text": "The tank has an inlet and a separate overflow pipe to a cup."
+          }
+        ],
+        "subjectKey": "tank-a",
+        "predicate": "has-overflow-pipe",
+        "scope": "trial-a",
+        "period": "2026-04-01",
+        "epistemicStatus": "reported",
+        "truthValue": true
+      }
+    },
+    {
+      "id": "C:b88939ea92dcc30dc142789ba0290e14",
+      "label": "Twenty litres enter.",
+      "node_type": "Claim",
+      "file_type": "rationale",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "c2",
+        "statement": [
+          {
+            "lang": "en",
+            "text": "Twenty litres enter."
+          }
+        ],
+        "subjectKey": "tank-a",
+        "predicate": "input",
+        "scope": "trial-a",
+        "period": "2026-04-01",
+        "epistemicStatus": "illustrative",
+        "quantity": {
+          "value": "20",
+          "unit": "L"
+        }
+      }
+    },
+    {
+      "id": "C:b5b6b997f733af95aa65e19c3c01ceca",
+      "label": "Twelve litres stay in the tank.",
+      "node_type": "Claim",
+      "file_type": "rationale",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "c3",
+        "statement": [
+          {
+            "lang": "en",
+            "text": "Twelve litres stay in the tank."
+          }
+        ],
+        "subjectKey": "tank-a",
+        "predicate": "retained",
+        "scope": "trial-a",
+        "period": "2026-04-01",
+        "epistemicStatus": "illustrative",
+        "quantity": {
+          "value": "12",
+          "unit": "L"
+        }
+      }
+    },
+    {
+      "id": "C:956aa1ab6c008580da72abf650c5f691",
+      "label": "Eight litres reach the cup.",
+      "node_type": "Claim",
+      "file_type": "rationale",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "c4",
+        "statement": [
+          {
+            "lang": "en",
+            "text": "Eight litres reach the cup."
+          }
+        ],
+        "subjectKey": "tank-a",
+        "predicate": "overflow",
+        "scope": "trial-a",
+        "period": "2026-04-01",
+        "epistemicStatus": "illustrative",
+        "quantity": {
+          "value": "8",
+          "unit": "L"
+        }
+      }
+    },
+    {
+      "id": "C:e6690295e4ee9ff4ad6936c19d7296ef",
+      "label": "The trial assumes zero losses.",
+      "node_type": "Claim",
+      "file_type": "rationale",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "c5",
+        "statement": [
+          {
+            "lang": "en",
+            "text": "The trial assumes zero losses."
+          }
+        ],
+        "subjectKey": "tank-a",
+        "predicate": "assumes-no-losses",
+        "scope": "trial-a",
+        "period": "2026-04-01",
+        "epistemicStatus": "reported",
+        "truthValue": true
+      }
+    },
+    {
+      "id": "C:6cd2791cd0bf740a1fefd6a1e22aa95c",
+      "label": "The cup detaches.",
+      "node_type": "Claim",
+      "file_type": "rationale",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "c6",
+        "statement": [
+          {
+            "lang": "en",
+            "text": "The cup detaches."
+          }
+        ],
+        "subjectKey": "tank-a",
+        "predicate": "has-detachable-cup",
+        "scope": "trial-a",
+        "period": "2026-04-01",
+        "epistemicStatus": "reported",
+        "truthValue": true
+      }
+    },
+    {
+      "id": "C:d5b068c3012fca4f32ca5fc95df4bb40",
+      "label": "Visitors asked to trace the fill.",
+      "node_type": "Claim",
+      "file_type": "rationale",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "c7",
+        "statement": [
+          {
+            "lang": "en",
+            "text": "Visitors asked to trace the fill."
+          }
+        ],
+        "subjectKey": "visitors",
+        "predicate": "requested-fill-trace",
+        "scope": "trial-a",
+        "period": "2026-04-01",
+        "epistemicStatus": "reported",
+        "truthValue": true
+      }
+    },
+    {
+      "id": "M:21a406ff251b47c54c5ffea692f73af9",
+      "label": "Follow the outlet",
+      "node_type": "Message",
+      "file_type": "rationale",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "m1",
+        "statement": [
+          {
+            "lang": "en",
+            "text": "Follow the outlet"
+          }
+        ],
+        "order": 1,
+        "priority": "core"
+      }
+    },
+    {
+      "id": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "label": "The fill splits in two",
+      "node_type": "Message",
+      "file_type": "rationale",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "m2",
+        "statement": [
+          {
+            "lang": "en",
+            "text": "The fill splits in two"
+          }
+        ],
+        "order": 2,
+        "priority": "core"
+      }
+    },
+    {
+      "id": "M:4a583ec28c33723435ce5ae0c7df1416",
+      "label": "Limit the result",
+      "node_type": "Message",
+      "file_type": "rationale",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "m3",
+        "statement": [
+          {
+            "lang": "en",
+            "text": "Limit the result"
+          }
+        ],
+        "order": 3,
+        "priority": "supporting"
+      }
+    },
+    {
+      "id": "M:42bd5d92cba8a3ac03406fb58575e895",
+      "label": "Empty the cup separately",
+      "node_type": "Message",
+      "file_type": "rationale",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "m4",
+        "statement": [
+          {
+            "lang": "en",
+            "text": "Empty the cup separately"
+          }
+        ],
+        "order": 4,
+        "priority": "core"
+      }
+    },
+    {
+      "id": "R:3483e18158f5d479e06ad8df7c5e29aa",
+      "label": "Original exhibit media",
+      "node_type": "RightsRecord",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "owned",
+        "holder": "Water Exhibit",
+        "status": "owned",
+        "allowedDistributions": [
+          "public"
+        ],
+        "creditRequired": false
+      }
+    },
+    {
+      "id": "R:2770abe4a938dc98ade292e527cd1fa7",
+      "label": "Open trial data",
+      "node_type": "RightsRecord",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "trial-licence",
+        "holder": "Water Exhibit",
+        "status": "freely-reusable",
+        "allowedDistributions": [
+          "public"
+        ],
+        "creditRequired": true,
+        "creditLine": "Trial A data (CC BY 4.0)",
+        "licenceId": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "O:6b6e10cab666784368a78f61514d15a3",
+      "label": "2D tank plan",
+      "node_type": "PresentationObject",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "plan",
+        "version": "1.0.0",
+        "kind": "object-2d",
+        "language": "en",
+        "alternative": [
+          {
+            "lang": "en",
+            "text": "Tank inlet and overflow outlet to a separate cup."
+          }
+        ],
+        "components": [
+          "source",
+          "fallback"
+        ],
+        "sourceAnimated": false,
+        "source": {
+          "uri": "https://example.invalid/water/plan.svg",
+          "mediaType": "image/svg+xml",
+          "digest": "sha256:86a4eec7fcc29851b26955bc4a696fba42aaa13d7aef63b00cffb4bb583b93f3",
+          "originRef": "water-exhibit/plan.svg",
+          "origin": "own-model"
+        },
+        "fallback": {
+          "uri": "https://example.invalid/water/plan.svg",
+          "mediaType": "image/svg+xml",
+          "digest": "sha256:86a4eec7fcc29851b26955bc4a696fba42aaa13d7aef63b00cffb4bb583b93f3",
+          "originRef": "water-exhibit/plan.svg",
+          "origin": "own-model"
+        },
+        "parts": [
+          "inlet",
+          "tank",
+          "outlet",
+          "cup"
+        ],
+        "scale": "1:10",
+        "orientation": "Top view"
+      }
+    },
+    {
+      "id": "O:f054aef324565b70b01e641a40816f1d",
+      "label": "3D tank model",
+      "node_type": "PresentationObject",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "model",
+        "version": "1.0.0",
+        "kind": "object-3d",
+        "language": "en",
+        "alternative": [
+          {
+            "lang": "en",
+            "text": "Model of the tank, outlet and detachable cup."
+          }
+        ],
+        "components": [
+          "source",
+          "fallback",
+          "model"
+        ],
+        "sourceAnimated": false,
+        "source": {
+          "uri": "https://example.invalid/water/tank.glb",
+          "mediaType": "model/gltf-binary",
+          "digest": "sha256:8ddf9924f01b562d80964a2b2fc481d9bbb770c7c35284b0f42d05d9901ff1bd",
+          "originRef": "water-exhibit/tank.glb",
+          "origin": "own-model"
+        },
+        "fallback": {
+          "uri": "https://example.invalid/water/tank.png",
+          "mediaType": "image/png",
+          "digest": "sha256:2c0065d5bbdd95ce80ba8a21a531e177d090630604832abd2674f3a05365970e",
+          "originRef": "water-exhibit/tank.png",
+          "origin": "own-model"
+        },
+        "parts": [
+          "inlet",
+          "tank",
+          "outlet",
+          "cup"
+        ],
+        "scale": "1:10",
+        "orientation": "Upright"
+      }
+    },
+    {
+      "id": "O:b5722f96d7a4a2710edfab886ae07ece",
+      "label": "Trial A bar chart",
+      "node_type": "PresentationObject",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "chart",
+        "version": "1.0.0",
+        "kind": "chart",
+        "language": "en",
+        "alternative": [
+          {
+            "lang": "en",
+            "text": "20 L in, 12 L retained and 8 L overflow."
+          }
+        ],
+        "components": [
+          "source",
+          "data"
+        ],
+        "sourceAnimated": false,
+        "source": {
+          "uri": "https://example.invalid/water/bars.json",
+          "mediaType": "application/json",
+          "digest": "sha256:4c36939664866de641e273f3c019745c13c06097dd084780ff97324426936e38",
+          "originRef": "water-exhibit/bars.json",
+          "origin": "own-data"
+        },
+        "parts": [
+          "input",
+          "retained",
+          "overflow"
+        ],
+        "form": "plot"
+      }
+    },
+    {
+      "id": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "label": "Recorded voice",
+      "node_type": "PresentationObject",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "voice",
+        "version": "1.0.0",
+        "kind": "audio",
+        "language": "en",
+        "alternative": [
+          {
+            "lang": "en",
+            "text": "English narration of the trial."
+          }
+        ],
+        "components": [
+          "source",
+          "voice"
+        ],
+        "source": {
+          "uri": "https://example.invalid/water/voice.wav",
+          "mediaType": "audio/wav",
+          "digest": "sha256:901324e286f421cfe5f1d9aeec1c27b381a6080a5d76d3508b304898bc0ac0a1",
+          "originRef": "water-exhibit/voice.wav",
+          "origin": "recorded",
+          "capture": "Script read for the exhibit in a quiet room."
+        },
+        "role": "voice",
+        "parts": [
+          "u1",
+          "u2",
+          "u3",
+          "u4",
+          "u5",
+          "u6",
+          "u7",
+          "u8",
+          "u9"
+        ]
+      }
+    },
+    {
+      "id": "U:6bae825773e779399842694226aab14c",
+      "label": "Overflow",
+      "node_type": "DiscourseUnit",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "u1",
+        "title": [
+          {
+            "lang": "en",
+            "text": "Overflow"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U:786d030a84ff442b1c8f24d9d693a1a9",
+      "label": "Inlet",
+      "node_type": "DiscourseUnit",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "u2",
+        "title": [
+          {
+            "lang": "en",
+            "text": "Inlet"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U:6660a3f5e36f384b3032d5b649c110bc",
+      "label": "Outlet to cup",
+      "node_type": "DiscourseUnit",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "u3",
+        "title": [
+          {
+            "lang": "en",
+            "text": "Outlet to cup"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U:daa8ed6840e25f93ddcec11d1c5e2c26",
+      "label": "Trial assumption",
+      "node_type": "DiscourseUnit",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "u4",
+        "title": [
+          {
+            "lang": "en",
+            "text": "Trial assumption"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U:30de26a218e0d25c2dcfb0e0c592b6af",
+      "label": "Input",
+      "node_type": "DiscourseUnit",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "u5",
+        "title": [
+          {
+            "lang": "en",
+            "text": "Input"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U:4936827214553f56f27697bfba8cf305",
+      "label": "Retained",
+      "node_type": "DiscourseUnit",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "u6",
+        "title": [
+          {
+            "lang": "en",
+            "text": "Retained"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U:eb8dc1e42c438999403c0ecc0e5febfa",
+      "label": "Overflow volume",
+      "node_type": "DiscourseUnit",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "u7",
+        "title": [
+          {
+            "lang": "en",
+            "text": "Overflow volume"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U:cb3a0c73d2c68cba912efe3f5dad7326",
+      "label": "Trial totals",
+      "node_type": "DiscourseUnit",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "u8",
+        "title": [
+          {
+            "lang": "en",
+            "text": "Trial totals"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U:e63dd2e35533bc94341fd9d984f315d5",
+      "label": "Balance",
+      "node_type": "DiscourseUnit",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "u9",
+        "title": [
+          {
+            "lang": "en",
+            "text": "Balance"
+          }
+        ]
+      }
+    },
+    {
+      "id": "U:63c7226afe80ca750bbfde529b095017",
+      "label": "Empty the cup",
+      "node_type": "DiscourseUnit",
+      "file_type": "concept",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "u10",
+        "title": [
+          {
+            "lang": "en",
+            "text": "Empty the cup"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S:2683b61d247365b0cbdd786475bff1c2",
+      "label": "150-second talk",
+      "node_type": "Scenario",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "talk",
+        "mode": "live-talk",
+        "support": "live-screen",
+        "language": "en",
+        "distribution": "public",
+        "releaseDate": "2026-05-01",
+        "budget": 150000,
+        "reviews": []
+      }
+    },
+    {
+      "id": "P:2a04dc12761f620d64d44165b63ecfa8",
+      "label": "Overflow",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p1",
+        "sequence": 1,
+        "duration": 15000,
+        "advance": "user",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Overflow is water above tank capacity. [E1]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P:5e15d1d70466bb84b9c751c8d90bc8a1",
+      "label": "Inlet",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p2",
+        "sequence": 2,
+        "duration": 15000,
+        "advance": "user",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Tank inlet [E1]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P:3dae305b4ec87a03ab70799ce4761240",
+      "label": "Outlet to cup",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p3",
+        "sequence": 3,
+        "duration": 15000,
+        "advance": "user",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Outlet to cup [E1]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P:8bbd1614de996d935599aac5084f4f84",
+      "label": "Trial assumption",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p4",
+        "sequence": 4,
+        "duration": 15000,
+        "advance": "user",
+        "text": [
+          {
+            "lang": "en",
+            "text": "No losses assumed [E1]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P:fb718fac393d9f2a5233db5dbd400b35",
+      "label": "Input",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p5",
+        "sequence": 5,
+        "duration": 15000,
+        "advance": "user",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Visitors asked to trace the fill. [E3] Input 20 L (2026-04-01) [E2]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P:d983e1a47e3cb132573fbca5968cdfd4",
+      "label": "Retained",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p6",
+        "sequence": 6,
+        "duration": 15000,
+        "advance": "user",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Retained 12 L (2026-04-01) [E2]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P:6dd32b4328282237767d6f826bafd77a",
+      "label": "Overflow volume",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p7",
+        "sequence": 7,
+        "duration": 15000,
+        "advance": "user",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Overflow 8 L (2026-04-01) [E2]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P:fbcbdb2179e50c10af4ee7dcc51e3546",
+      "label": "Trial totals",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p8",
+        "sequence": 8,
+        "duration": 15000,
+        "advance": "user",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Input 20 L, retained 12 L, overflow 8 L (2026-04-01) [E2]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P:95ccbff9bbb8f4e404e31f3252cebb6b",
+      "label": "Balance",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p9",
+        "sequence": 9,
+        "duration": 15000,
+        "advance": "user",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Input 20 L, retained 12 L, overflow 8 L (2026-04-01) [E2]"
+          }
+        ],
+        "creditLines": [
+          "Trial A data (CC BY 4.0)"
+        ]
+      }
+    },
+    {
+      "id": "P:5caa6971e54f7f9e32b33728a43f4d4a",
+      "label": "Empty the cup",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p10",
+        "sequence": 10,
+        "duration": 15000,
+        "advance": "user",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Cup detaches. Empty separately. [E1]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "label": "90-second film",
+      "node_type": "Scenario",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "film",
+        "mode": "recorded-video",
+        "support": "video-file",
+        "language": "en",
+        "distribution": "public",
+        "releaseDate": "2026-05-01",
+        "budget": 90000,
+        "target": 90000,
+        "reviews": []
+      }
+    },
+    {
+      "id": "P:05da09dfd49d83501922d0bd6b9ea3dd",
+      "label": "Overflow",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p1",
+        "sequence": 1,
+        "duration": 10000,
+        "advance": "clock",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Overflow is water above tank capacity. [E1]"
+          }
+        ],
+        "speech": [
+          {
+            "lang": "en",
+            "text": "Overflow is water above tank capacity."
+          }
+        ],
+        "captions": [
+          {
+            "lang": "en",
+            "text": "Overflow is water above tank capacity."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H:af93320e33cef269a8b3bce2581169a3",
+      "label": "Overflow · shot 1",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h1",
+        "sequence": 1,
+        "duration": 4000
+      }
+    },
+    {
+      "id": "H:9cc4dfb8459a73d7ccd7d81d8998253c",
+      "label": "Overflow · shot 2",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h2",
+        "sequence": 2,
+        "duration": 6000
+      }
+    },
+    {
+      "id": "P:43b1a88d34a7dc97ad19219f7dc5f61b",
+      "label": "Inlet",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p2",
+        "sequence": 2,
+        "duration": 10000,
+        "advance": "clock",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Tank inlet [E1]"
+          }
+        ],
+        "speech": [
+          {
+            "lang": "en",
+            "text": "Water enters here."
+          }
+        ],
+        "captions": [
+          {
+            "lang": "en",
+            "text": "Water enters here."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H:9281c4818d8c8672721736497b5be5d7",
+      "label": "Inlet · shot 1",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h1",
+        "sequence": 1,
+        "duration": 10000
+      }
+    },
+    {
+      "id": "P:6ea503d34d2381c602b20d832894e413",
+      "label": "Outlet to cup",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p3",
+        "sequence": 3,
+        "duration": 10000,
+        "advance": "clock",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Outlet to cup [E1]"
+          }
+        ],
+        "speech": [
+          {
+            "lang": "en",
+            "text": "The outlet leads to a separate cup."
+          }
+        ],
+        "captions": [
+          {
+            "lang": "en",
+            "text": "The outlet leads to a separate cup."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H:a76a4ccb00565e21152626dfab8163f0",
+      "label": "Outlet to cup · shot 1",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h1",
+        "sequence": 1,
+        "duration": 5000
+      }
+    },
+    {
+      "id": "H:c67415cdd9b83584a5180b18f2058471",
+      "label": "Outlet to cup · shot 2",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h2",
+        "sequence": 2,
+        "duration": 5000
+      }
+    },
+    {
+      "id": "P:c4c60139637c7fc7e66c73964ace85bf",
+      "label": "Trial assumption",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p4",
+        "sequence": 4,
+        "duration": 10000,
+        "advance": "clock",
+        "text": [
+          {
+            "lang": "en",
+            "text": "No losses assumed [E1]"
+          }
+        ],
+        "speech": [
+          {
+            "lang": "en",
+            "text": "This trial assumes no losses."
+          }
+        ],
+        "captions": [
+          {
+            "lang": "en",
+            "text": "This trial assumes no losses."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H:bff5457d36543e3ead31f2cda3074372",
+      "label": "Trial assumption · shot 1",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h1",
+        "sequence": 1,
+        "duration": 10000
+      }
+    },
+    {
+      "id": "P:f19b8ac2c88ccd4a785d97fe72547fd5",
+      "label": "Input",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p5",
+        "sequence": 5,
+        "duration": 10000,
+        "advance": "clock",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Visitors asked to trace the fill. [E3] Input 20 L (2026-04-01) [E2]"
+          }
+        ],
+        "speech": [
+          {
+            "lang": "en",
+            "text": "Visitors asked where the water goes. Twenty litres enter."
+          }
+        ],
+        "captions": [
+          {
+            "lang": "en",
+            "text": "Visitors asked where the water goes. Twenty litres enter."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H:ff50f0fdb51866cc4df7698e2bdd6f0b",
+      "label": "Input · shot 1",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h1",
+        "sequence": 1,
+        "duration": 4000
+      }
+    },
+    {
+      "id": "H:de16dbae84193fbf960fc751275e9331",
+      "label": "Input · shot 2",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h2",
+        "sequence": 2,
+        "duration": 6000
+      }
+    },
+    {
+      "id": "P:ab23bfef27346d9abcbf9e5d4cb34103",
+      "label": "Retained",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p6",
+        "sequence": 6,
+        "duration": 10000,
+        "advance": "clock",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Retained 12 L (2026-04-01) [E2]"
+          }
+        ],
+        "speech": [
+          {
+            "lang": "en",
+            "text": "Twelve litres stay in the tank."
+          }
+        ],
+        "captions": [
+          {
+            "lang": "en",
+            "text": "Twelve litres stay in the tank."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H:e6ac33b9d268a525fb9437d1c3157021",
+      "label": "Retained · shot 1",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h1",
+        "sequence": 1,
+        "duration": 10000
+      }
+    },
+    {
+      "id": "P:9309d4f0674ae43ab2cf67b044cf0db3",
+      "label": "Overflow volume",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p7",
+        "sequence": 7,
+        "duration": 10000,
+        "advance": "clock",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Overflow 8 L (2026-04-01) [E2]"
+          }
+        ],
+        "speech": [
+          {
+            "lang": "en",
+            "text": "Eight litres reach the cup."
+          }
+        ],
+        "captions": [
+          {
+            "lang": "en",
+            "text": "Eight litres reach the cup."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H:9d31f5d1b9d5b6cae58d91237e13a9a5",
+      "label": "Overflow volume · shot 1",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h1",
+        "sequence": 1,
+        "duration": 6000
+      }
+    },
+    {
+      "id": "H:9974a41b2879a5211ebdbf05d070f54e",
+      "label": "Overflow volume · shot 2",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h2",
+        "sequence": 2,
+        "duration": 4000
+      }
+    },
+    {
+      "id": "P:856d5b5f9d0963c8c34d920e36af1654",
+      "label": "Trial totals",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p8",
+        "sequence": 8,
+        "duration": 10000,
+        "advance": "clock",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Input 20 L, retained 12 L, overflow 8 L (2026-04-01) [E2]"
+          }
+        ],
+        "speech": [
+          {
+            "lang": "en",
+            "text": "Twelve plus eight gives twenty litres."
+          }
+        ],
+        "captions": [
+          {
+            "lang": "en",
+            "text": "Twelve plus eight gives twenty litres."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H:e0ed6eda20eb47a064b3b607f83f8ded",
+      "label": "Trial totals · shot 1",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h1",
+        "sequence": 1,
+        "duration": 5000
+      }
+    },
+    {
+      "id": "H:9ff94cbc92a3bd9dc6097cb5b7c8d905",
+      "label": "Trial totals · shot 2",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h2",
+        "sequence": 2,
+        "duration": 5000
+      }
+    },
+    {
+      "id": "P:8e7a8e5de06a26369c7412262cc9a802",
+      "label": "Balance",
+      "node_type": "DeliveryStep",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "p9",
+        "sequence": 9,
+        "duration": 10000,
+        "advance": "clock",
+        "text": [
+          {
+            "lang": "en",
+            "text": "Input 20 L, retained 12 L, overflow 8 L (2026-04-01) [E2]"
+          }
+        ],
+        "speech": [
+          {
+            "lang": "en",
+            "text": "The two amounts account for the whole fill."
+          }
+        ],
+        "captions": [
+          {
+            "lang": "en",
+            "text": "The two amounts account for the whole fill."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H:4525df5dad84b19ab0d943252f8a6e0f",
+      "label": "Balance · shot 1",
+      "node_type": "Shot",
+      "file_type": "document",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "localKey": "h1",
+        "sequence": 1,
+        "duration": 10000,
+        "creditLines": [
+          "Trial A data (CC BY 4.0)"
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "A:9d65ba92c303e78170d40e0d22393876",
+      "relation": "addressesAudience",
+      "target": "B:e5bd5aaaccb069bdf63eee73cd89b128",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "A:9d65ba92c303e78170d40e0d22393876",
+      "relation": "definesTerm",
+      "target": "T:70e5f8a3a00a10e651fa1976803c94bb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "B:e5bd5aaaccb069bdf63eee73cd89b128",
+      "relation": "representsStakeholder",
+      "target": "D:06cf045bcb99a6abfe8ff164717afbd9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "C:c0069314ae9354b97eb1a692f81e1865",
+      "relation": "groundedIn",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "C:b88939ea92dcc30dc142789ba0290e14",
+      "relation": "groundedIn",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "C:b5b6b997f733af95aa65e19c3c01ceca",
+      "relation": "groundedIn",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "C:956aa1ab6c008580da72abf650c5f691",
+      "relation": "groundedIn",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "C:e6690295e4ee9ff4ad6936c19d7296ef",
+      "relation": "groundedIn",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "C:6cd2791cd0bf740a1fefd6a1e22aa95c",
+      "relation": "groundedIn",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "C:d5b068c3012fca4f32ca5fc95df4bb40",
+      "relation": "groundedIn",
+      "target": "E:2834ce6aee8f5b7726714116970bd2f5",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "C:d5b068c3012fca4f32ca5fc95df4bb40",
+      "relation": "aboutSubject",
+      "target": "D:eea84e07036e39a85881bf46b559509f",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "role": "serves-goal"
+      }
+    },
+    {
+      "source": "M:21a406ff251b47c54c5ffea692f73af9",
+      "relation": "belongsToArtifact",
+      "target": "A:9d65ba92c303e78170d40e0d22393876",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:21a406ff251b47c54c5ffea692f73af9",
+      "relation": "backedByClaim",
+      "target": "C:c0069314ae9354b97eb1a692f81e1865",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "relation": "belongsToArtifact",
+      "target": "A:9d65ba92c303e78170d40e0d22393876",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "relation": "backedByClaim",
+      "target": "C:b88939ea92dcc30dc142789ba0290e14",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "relation": "backedByClaim",
+      "target": "C:b5b6b997f733af95aa65e19c3c01ceca",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "relation": "backedByClaim",
+      "target": "C:956aa1ab6c008580da72abf650c5f691",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "relation": "backedByClaim",
+      "target": "C:d5b068c3012fca4f32ca5fc95df4bb40",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:4a583ec28c33723435ce5ae0c7df1416",
+      "relation": "belongsToArtifact",
+      "target": "A:9d65ba92c303e78170d40e0d22393876",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:4a583ec28c33723435ce5ae0c7df1416",
+      "relation": "backedByClaim",
+      "target": "C:e6690295e4ee9ff4ad6936c19d7296ef",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:42bd5d92cba8a3ac03406fb58575e895",
+      "relation": "belongsToArtifact",
+      "target": "A:9d65ba92c303e78170d40e0d22393876",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:42bd5d92cba8a3ac03406fb58575e895",
+      "relation": "backedByClaim",
+      "target": "C:6cd2791cd0bf740a1fefd6a1e22aa95c",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "relation": "presupposes",
+      "target": "M:21a406ff251b47c54c5ffea692f73af9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:4a583ec28c33723435ce5ae0c7df1416",
+      "relation": "qualifies",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "M:21a406ff251b47c54c5ffea692f73af9",
+      "relation": "usesTerm",
+      "target": "T:70e5f8a3a00a10e651fa1976803c94bb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:6b6e10cab666784368a78f61514d15a3",
+      "relation": "coveredBy",
+      "target": "R:3483e18158f5d479e06ad8df7c5e29aa",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "covers": [
+          "source",
+          "fallback"
+        ]
+      }
+    },
+    {
+      "source": "O:f054aef324565b70b01e641a40816f1d",
+      "relation": "coveredBy",
+      "target": "R:3483e18158f5d479e06ad8df7c5e29aa",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "covers": [
+          "source",
+          "fallback",
+          "model"
+        ]
+      }
+    },
+    {
+      "source": "O:b5722f96d7a4a2710edfab886ae07ece",
+      "relation": "coveredBy",
+      "target": "R:2770abe4a938dc98ade292e527cd1fa7",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "covers": [
+          "source",
+          "data"
+        ]
+      }
+    },
+    {
+      "source": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "relation": "coveredBy",
+      "target": "R:3483e18158f5d479e06ad8df7c5e29aa",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "covers": [
+          "source",
+          "voice"
+        ]
+      }
+    },
+    {
+      "source": "O:6b6e10cab666784368a78f61514d15a3",
+      "relation": "targetsSubject",
+      "target": "D:c723b9a451ab804ff057b52a85c913dd",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:f054aef324565b70b01e641a40816f1d",
+      "relation": "targetsSubject",
+      "target": "D:c723b9a451ab804ff057b52a85c913dd",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:6b6e10cab666784368a78f61514d15a3",
+      "relation": "illustrates",
+      "target": "M:21a406ff251b47c54c5ffea692f73af9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:6b6e10cab666784368a78f61514d15a3",
+      "relation": "illustrates",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:f054aef324565b70b01e641a40816f1d",
+      "relation": "illustrates",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:f054aef324565b70b01e641a40816f1d",
+      "relation": "illustrates",
+      "target": "M:4a583ec28c33723435ce5ae0c7df1416",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:f054aef324565b70b01e641a40816f1d",
+      "relation": "illustrates",
+      "target": "M:42bd5d92cba8a3ac03406fb58575e895",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:b5722f96d7a4a2710edfab886ae07ece",
+      "relation": "illustrates",
+      "target": "C:b88939ea92dcc30dc142789ba0290e14",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:b5722f96d7a4a2710edfab886ae07ece",
+      "relation": "illustrates",
+      "target": "C:b5b6b997f733af95aa65e19c3c01ceca",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:b5722f96d7a4a2710edfab886ae07ece",
+      "relation": "illustrates",
+      "target": "C:956aa1ab6c008580da72abf650c5f691",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "relation": "illustrates",
+      "target": "M:21a406ff251b47c54c5ffea692f73af9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "relation": "illustrates",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "relation": "illustrates",
+      "target": "M:4a583ec28c33723435ce5ae0c7df1416",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "O:b5722f96d7a4a2710edfab886ae07ece",
+      "relation": "fedBy",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "points": [
+          {
+            "part": "input",
+            "claimId": "C:b88939ea92dcc30dc142789ba0290e14",
+            "measure": "input",
+            "scope": "trial-a",
+            "period": "2026-04-01",
+            "unit": "L",
+            "value": "20"
+          },
+          {
+            "part": "retained",
+            "claimId": "C:b5b6b997f733af95aa65e19c3c01ceca",
+            "measure": "retained",
+            "scope": "trial-a",
+            "period": "2026-04-01",
+            "unit": "L",
+            "value": "12"
+          },
+          {
+            "part": "overflow",
+            "claimId": "C:956aa1ab6c008580da72abf650c5f691",
+            "measure": "overflow",
+            "scope": "trial-a",
+            "period": "2026-04-01",
+            "unit": "L",
+            "value": "8"
+          }
+        ]
+      }
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "forArtifact",
+      "target": "A:9d65ba92c303e78170d40e0d22393876",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "targetsAudience",
+      "target": "B:e5bd5aaaccb069bdf63eee73cd89b128",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "hasStep",
+      "target": "P:2a04dc12761f620d64d44165b63ecfa8",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:2a04dc12761f620d64d44165b63ecfa8",
+      "relation": "usesUnit",
+      "target": "U:6bae825773e779399842694226aab14c",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:2a04dc12761f620d64d44165b63ecfa8",
+      "relation": "conveys",
+      "target": "M:21a406ff251b47c54c5ffea692f73af9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:2a04dc12761f620d64d44165b63ecfa8",
+      "relation": "conveys",
+      "target": "T:70e5f8a3a00a10e651fa1976803c94bb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:2a04dc12761f620d64d44165b63ecfa8",
+      "relation": "conveys",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:2a04dc12761f620d64d44165b63ecfa8",
+      "relation": "shows",
+      "target": "O:6b6e10cab666784368a78f61514d15a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:d36f089364d2b1324303f929b772af82f45c2e31303c1689cb0e6e5d2bd06eea"
+      }
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "hasStep",
+      "target": "P:5e15d1d70466bb84b9c751c8d90bc8a1",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:5e15d1d70466bb84b9c751c8d90bc8a1",
+      "relation": "usesUnit",
+      "target": "U:786d030a84ff442b1c8f24d9d693a1a9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:5e15d1d70466bb84b9c751c8d90bc8a1",
+      "relation": "conveys",
+      "target": "M:21a406ff251b47c54c5ffea692f73af9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:5e15d1d70466bb84b9c751c8d90bc8a1",
+      "relation": "conveys",
+      "target": "C:c0069314ae9354b97eb1a692f81e1865",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:5e15d1d70466bb84b9c751c8d90bc8a1",
+      "relation": "conveys",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:5e15d1d70466bb84b9c751c8d90bc8a1",
+      "relation": "shows",
+      "target": "O:6b6e10cab666784368a78f61514d15a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:d36f089364d2b1324303f929b772af82f45c2e31303c1689cb0e6e5d2bd06eea",
+        "selection": [
+          "inlet"
+        ]
+      }
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "hasStep",
+      "target": "P:3dae305b4ec87a03ab70799ce4761240",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:3dae305b4ec87a03ab70799ce4761240",
+      "relation": "usesUnit",
+      "target": "U:6660a3f5e36f384b3032d5b649c110bc",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:3dae305b4ec87a03ab70799ce4761240",
+      "relation": "conveys",
+      "target": "M:21a406ff251b47c54c5ffea692f73af9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:3dae305b4ec87a03ab70799ce4761240",
+      "relation": "conveys",
+      "target": "C:c0069314ae9354b97eb1a692f81e1865",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:3dae305b4ec87a03ab70799ce4761240",
+      "relation": "conveys",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:3dae305b4ec87a03ab70799ce4761240",
+      "relation": "shows",
+      "target": "O:6b6e10cab666784368a78f61514d15a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:d36f089364d2b1324303f929b772af82f45c2e31303c1689cb0e6e5d2bd06eea",
+        "selection": [
+          "outlet"
+        ]
+      }
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "hasStep",
+      "target": "P:8bbd1614de996d935599aac5084f4f84",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8bbd1614de996d935599aac5084f4f84",
+      "relation": "usesUnit",
+      "target": "U:daa8ed6840e25f93ddcec11d1c5e2c26",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8bbd1614de996d935599aac5084f4f84",
+      "relation": "conveys",
+      "target": "M:4a583ec28c33723435ce5ae0c7df1416",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8bbd1614de996d935599aac5084f4f84",
+      "relation": "conveys",
+      "target": "C:e6690295e4ee9ff4ad6936c19d7296ef",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8bbd1614de996d935599aac5084f4f84",
+      "relation": "conveys",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8bbd1614de996d935599aac5084f4f84",
+      "relation": "shows",
+      "target": "O:f054aef324565b70b01e641a40816f1d",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:3bcd17db2ae88624809029c7bcddd613cb751f103a3d9b4a07e45c8804702d9f"
+      }
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "hasStep",
+      "target": "P:fb718fac393d9f2a5233db5dbd400b35",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fb718fac393d9f2a5233db5dbd400b35",
+      "relation": "usesUnit",
+      "target": "U:30de26a218e0d25c2dcfb0e0c592b6af",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fb718fac393d9f2a5233db5dbd400b35",
+      "relation": "conveys",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fb718fac393d9f2a5233db5dbd400b35",
+      "relation": "conveys",
+      "target": "C:b88939ea92dcc30dc142789ba0290e14",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fb718fac393d9f2a5233db5dbd400b35",
+      "relation": "conveys",
+      "target": "C:d5b068c3012fca4f32ca5fc95df4bb40",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fb718fac393d9f2a5233db5dbd400b35",
+      "relation": "conveys",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fb718fac393d9f2a5233db5dbd400b35",
+      "relation": "conveys",
+      "target": "E:2834ce6aee8f5b7726714116970bd2f5",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fb718fac393d9f2a5233db5dbd400b35",
+      "relation": "shows",
+      "target": "O:6b6e10cab666784368a78f61514d15a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:d36f089364d2b1324303f929b772af82f45c2e31303c1689cb0e6e5d2bd06eea",
+        "selection": [
+          "inlet"
+        ]
+      }
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "hasStep",
+      "target": "P:d983e1a47e3cb132573fbca5968cdfd4",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:d983e1a47e3cb132573fbca5968cdfd4",
+      "relation": "usesUnit",
+      "target": "U:4936827214553f56f27697bfba8cf305",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:d983e1a47e3cb132573fbca5968cdfd4",
+      "relation": "conveys",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:d983e1a47e3cb132573fbca5968cdfd4",
+      "relation": "conveys",
+      "target": "C:b5b6b997f733af95aa65e19c3c01ceca",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:d983e1a47e3cb132573fbca5968cdfd4",
+      "relation": "conveys",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:d983e1a47e3cb132573fbca5968cdfd4",
+      "relation": "shows",
+      "target": "O:f054aef324565b70b01e641a40816f1d",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:3bcd17db2ae88624809029c7bcddd613cb751f103a3d9b4a07e45c8804702d9f",
+        "selection": [
+          "tank"
+        ]
+      }
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "hasStep",
+      "target": "P:6dd32b4328282237767d6f826bafd77a",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:6dd32b4328282237767d6f826bafd77a",
+      "relation": "usesUnit",
+      "target": "U:eb8dc1e42c438999403c0ecc0e5febfa",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:6dd32b4328282237767d6f826bafd77a",
+      "relation": "conveys",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:6dd32b4328282237767d6f826bafd77a",
+      "relation": "conveys",
+      "target": "C:956aa1ab6c008580da72abf650c5f691",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:6dd32b4328282237767d6f826bafd77a",
+      "relation": "conveys",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:6dd32b4328282237767d6f826bafd77a",
+      "relation": "shows",
+      "target": "O:f054aef324565b70b01e641a40816f1d",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:3bcd17db2ae88624809029c7bcddd613cb751f103a3d9b4a07e45c8804702d9f",
+        "selection": [
+          "outlet"
+        ]
+      }
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "hasStep",
+      "target": "P:fbcbdb2179e50c10af4ee7dcc51e3546",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fbcbdb2179e50c10af4ee7dcc51e3546",
+      "relation": "usesUnit",
+      "target": "U:cb3a0c73d2c68cba912efe3f5dad7326",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fbcbdb2179e50c10af4ee7dcc51e3546",
+      "relation": "conveys",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fbcbdb2179e50c10af4ee7dcc51e3546",
+      "relation": "conveys",
+      "target": "C:b88939ea92dcc30dc142789ba0290e14",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fbcbdb2179e50c10af4ee7dcc51e3546",
+      "relation": "conveys",
+      "target": "C:b5b6b997f733af95aa65e19c3c01ceca",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fbcbdb2179e50c10af4ee7dcc51e3546",
+      "relation": "conveys",
+      "target": "C:956aa1ab6c008580da72abf650c5f691",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fbcbdb2179e50c10af4ee7dcc51e3546",
+      "relation": "conveys",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:fbcbdb2179e50c10af4ee7dcc51e3546",
+      "relation": "shows",
+      "target": "O:b5722f96d7a4a2710edfab886ae07ece",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:852db93264437365dc18dd0827f6fe6280b6f960e202666ac584bdb1f8db3926"
+      }
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "hasStep",
+      "target": "P:95ccbff9bbb8f4e404e31f3252cebb6b",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:95ccbff9bbb8f4e404e31f3252cebb6b",
+      "relation": "usesUnit",
+      "target": "U:e63dd2e35533bc94341fd9d984f315d5",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:95ccbff9bbb8f4e404e31f3252cebb6b",
+      "relation": "conveys",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:95ccbff9bbb8f4e404e31f3252cebb6b",
+      "relation": "conveys",
+      "target": "C:b88939ea92dcc30dc142789ba0290e14",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:95ccbff9bbb8f4e404e31f3252cebb6b",
+      "relation": "conveys",
+      "target": "C:b5b6b997f733af95aa65e19c3c01ceca",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:95ccbff9bbb8f4e404e31f3252cebb6b",
+      "relation": "conveys",
+      "target": "C:956aa1ab6c008580da72abf650c5f691",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:95ccbff9bbb8f4e404e31f3252cebb6b",
+      "relation": "conveys",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:95ccbff9bbb8f4e404e31f3252cebb6b",
+      "relation": "shows",
+      "target": "O:b5722f96d7a4a2710edfab886ae07ece",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:852db93264437365dc18dd0827f6fe6280b6f960e202666ac584bdb1f8db3926"
+      }
+    },
+    {
+      "source": "S:2683b61d247365b0cbdd786475bff1c2",
+      "relation": "hasStep",
+      "target": "P:5caa6971e54f7f9e32b33728a43f4d4a",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:5caa6971e54f7f9e32b33728a43f4d4a",
+      "relation": "usesUnit",
+      "target": "U:63c7226afe80ca750bbfde529b095017",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:5caa6971e54f7f9e32b33728a43f4d4a",
+      "relation": "conveys",
+      "target": "M:42bd5d92cba8a3ac03406fb58575e895",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:5caa6971e54f7f9e32b33728a43f4d4a",
+      "relation": "conveys",
+      "target": "C:6cd2791cd0bf740a1fefd6a1e22aa95c",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:5caa6971e54f7f9e32b33728a43f4d4a",
+      "relation": "conveys",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:5caa6971e54f7f9e32b33728a43f4d4a",
+      "relation": "shows",
+      "target": "O:f054aef324565b70b01e641a40816f1d",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:3bcd17db2ae88624809029c7bcddd613cb751f103a3d9b4a07e45c8804702d9f",
+        "selection": [
+          "cup"
+        ]
+      }
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "forArtifact",
+      "target": "A:9d65ba92c303e78170d40e0d22393876",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "targetsAudience",
+      "target": "B:e5bd5aaaccb069bdf63eee73cd89b128",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "omits",
+      "target": "M:42bd5d92cba8a3ac03406fb58575e895",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "reason": "Emptying follows the trial."
+      }
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "hasStep",
+      "target": "P:05da09dfd49d83501922d0bd6b9ea3dd",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:05da09dfd49d83501922d0bd6b9ea3dd",
+      "relation": "usesUnit",
+      "target": "U:6bae825773e779399842694226aab14c",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:05da09dfd49d83501922d0bd6b9ea3dd",
+      "relation": "conveys",
+      "target": "M:21a406ff251b47c54c5ffea692f73af9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:05da09dfd49d83501922d0bd6b9ea3dd",
+      "relation": "conveys",
+      "target": "T:70e5f8a3a00a10e651fa1976803c94bb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:05da09dfd49d83501922d0bd6b9ea3dd",
+      "relation": "conveys",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:05da09dfd49d83501922d0bd6b9ea3dd",
+      "relation": "shows",
+      "target": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:332120bd456f0a0191f41548fe04c8ff6d9fe0010f8236f2c0f190d1e62bb89d",
+        "selection": [
+          "u1"
+        ]
+      }
+    },
+    {
+      "source": "P:05da09dfd49d83501922d0bd6b9ea3dd",
+      "relation": "hasShot",
+      "target": "H:af93320e33cef269a8b3bce2581169a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:af93320e33cef269a8b3bce2581169a3",
+      "relation": "shows",
+      "target": "O:6b6e10cab666784368a78f61514d15a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:d36f089364d2b1324303f929b772af82f45c2e31303c1689cb0e6e5d2bd06eea"
+      }
+    },
+    {
+      "source": "P:05da09dfd49d83501922d0bd6b9ea3dd",
+      "relation": "hasShot",
+      "target": "H:9cc4dfb8459a73d7ccd7d81d8998253c",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:9cc4dfb8459a73d7ccd7d81d8998253c",
+      "relation": "shows",
+      "target": "O:6b6e10cab666784368a78f61514d15a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:d36f089364d2b1324303f929b772af82f45c2e31303c1689cb0e6e5d2bd06eea"
+      }
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "hasStep",
+      "target": "P:43b1a88d34a7dc97ad19219f7dc5f61b",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:43b1a88d34a7dc97ad19219f7dc5f61b",
+      "relation": "usesUnit",
+      "target": "U:786d030a84ff442b1c8f24d9d693a1a9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:43b1a88d34a7dc97ad19219f7dc5f61b",
+      "relation": "conveys",
+      "target": "M:21a406ff251b47c54c5ffea692f73af9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:43b1a88d34a7dc97ad19219f7dc5f61b",
+      "relation": "conveys",
+      "target": "C:c0069314ae9354b97eb1a692f81e1865",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:43b1a88d34a7dc97ad19219f7dc5f61b",
+      "relation": "conveys",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:43b1a88d34a7dc97ad19219f7dc5f61b",
+      "relation": "shows",
+      "target": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:332120bd456f0a0191f41548fe04c8ff6d9fe0010f8236f2c0f190d1e62bb89d",
+        "selection": [
+          "u2"
+        ]
+      }
+    },
+    {
+      "source": "P:43b1a88d34a7dc97ad19219f7dc5f61b",
+      "relation": "hasShot",
+      "target": "H:9281c4818d8c8672721736497b5be5d7",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:9281c4818d8c8672721736497b5be5d7",
+      "relation": "shows",
+      "target": "O:6b6e10cab666784368a78f61514d15a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:d36f089364d2b1324303f929b772af82f45c2e31303c1689cb0e6e5d2bd06eea",
+        "selection": [
+          "inlet"
+        ]
+      }
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "hasStep",
+      "target": "P:6ea503d34d2381c602b20d832894e413",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:6ea503d34d2381c602b20d832894e413",
+      "relation": "usesUnit",
+      "target": "U:6660a3f5e36f384b3032d5b649c110bc",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:6ea503d34d2381c602b20d832894e413",
+      "relation": "conveys",
+      "target": "M:21a406ff251b47c54c5ffea692f73af9",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:6ea503d34d2381c602b20d832894e413",
+      "relation": "conveys",
+      "target": "C:c0069314ae9354b97eb1a692f81e1865",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:6ea503d34d2381c602b20d832894e413",
+      "relation": "conveys",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:6ea503d34d2381c602b20d832894e413",
+      "relation": "shows",
+      "target": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:332120bd456f0a0191f41548fe04c8ff6d9fe0010f8236f2c0f190d1e62bb89d",
+        "selection": [
+          "u3"
+        ]
+      }
+    },
+    {
+      "source": "P:6ea503d34d2381c602b20d832894e413",
+      "relation": "hasShot",
+      "target": "H:a76a4ccb00565e21152626dfab8163f0",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:a76a4ccb00565e21152626dfab8163f0",
+      "relation": "shows",
+      "target": "O:6b6e10cab666784368a78f61514d15a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:d36f089364d2b1324303f929b772af82f45c2e31303c1689cb0e6e5d2bd06eea",
+        "selection": [
+          "outlet"
+        ],
+        "crop": "outlet"
+      }
+    },
+    {
+      "source": "P:6ea503d34d2381c602b20d832894e413",
+      "relation": "hasShot",
+      "target": "H:c67415cdd9b83584a5180b18f2058471",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:c67415cdd9b83584a5180b18f2058471",
+      "relation": "shows",
+      "target": "O:6b6e10cab666784368a78f61514d15a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:d36f089364d2b1324303f929b772af82f45c2e31303c1689cb0e6e5d2bd06eea",
+        "selection": [
+          "outlet"
+        ],
+        "crop": "outlet"
+      }
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "hasStep",
+      "target": "P:c4c60139637c7fc7e66c73964ace85bf",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:c4c60139637c7fc7e66c73964ace85bf",
+      "relation": "usesUnit",
+      "target": "U:daa8ed6840e25f93ddcec11d1c5e2c26",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:c4c60139637c7fc7e66c73964ace85bf",
+      "relation": "conveys",
+      "target": "M:4a583ec28c33723435ce5ae0c7df1416",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:c4c60139637c7fc7e66c73964ace85bf",
+      "relation": "conveys",
+      "target": "C:e6690295e4ee9ff4ad6936c19d7296ef",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:c4c60139637c7fc7e66c73964ace85bf",
+      "relation": "conveys",
+      "target": "E:e7fb8ac9351cc2fd07d613881aec49eb",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:c4c60139637c7fc7e66c73964ace85bf",
+      "relation": "shows",
+      "target": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:332120bd456f0a0191f41548fe04c8ff6d9fe0010f8236f2c0f190d1e62bb89d",
+        "selection": [
+          "u4"
+        ]
+      }
+    },
+    {
+      "source": "P:c4c60139637c7fc7e66c73964ace85bf",
+      "relation": "hasShot",
+      "target": "H:bff5457d36543e3ead31f2cda3074372",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:bff5457d36543e3ead31f2cda3074372",
+      "relation": "shows",
+      "target": "O:f054aef324565b70b01e641a40816f1d",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:3bcd17db2ae88624809029c7bcddd613cb751f103a3d9b4a07e45c8804702d9f"
+      }
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "hasStep",
+      "target": "P:f19b8ac2c88ccd4a785d97fe72547fd5",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:f19b8ac2c88ccd4a785d97fe72547fd5",
+      "relation": "usesUnit",
+      "target": "U:30de26a218e0d25c2dcfb0e0c592b6af",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:f19b8ac2c88ccd4a785d97fe72547fd5",
+      "relation": "conveys",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:f19b8ac2c88ccd4a785d97fe72547fd5",
+      "relation": "conveys",
+      "target": "C:b88939ea92dcc30dc142789ba0290e14",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:f19b8ac2c88ccd4a785d97fe72547fd5",
+      "relation": "conveys",
+      "target": "C:d5b068c3012fca4f32ca5fc95df4bb40",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:f19b8ac2c88ccd4a785d97fe72547fd5",
+      "relation": "conveys",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:f19b8ac2c88ccd4a785d97fe72547fd5",
+      "relation": "conveys",
+      "target": "E:2834ce6aee8f5b7726714116970bd2f5",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:f19b8ac2c88ccd4a785d97fe72547fd5",
+      "relation": "shows",
+      "target": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:332120bd456f0a0191f41548fe04c8ff6d9fe0010f8236f2c0f190d1e62bb89d",
+        "selection": [
+          "u5"
+        ]
+      }
+    },
+    {
+      "source": "P:f19b8ac2c88ccd4a785d97fe72547fd5",
+      "relation": "hasShot",
+      "target": "H:ff50f0fdb51866cc4df7698e2bdd6f0b",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:ff50f0fdb51866cc4df7698e2bdd6f0b",
+      "relation": "shows",
+      "target": "O:6b6e10cab666784368a78f61514d15a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:d36f089364d2b1324303f929b772af82f45c2e31303c1689cb0e6e5d2bd06eea",
+        "selection": [
+          "inlet"
+        ]
+      }
+    },
+    {
+      "source": "P:f19b8ac2c88ccd4a785d97fe72547fd5",
+      "relation": "hasShot",
+      "target": "H:de16dbae84193fbf960fc751275e9331",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:de16dbae84193fbf960fc751275e9331",
+      "relation": "shows",
+      "target": "O:6b6e10cab666784368a78f61514d15a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:d36f089364d2b1324303f929b772af82f45c2e31303c1689cb0e6e5d2bd06eea",
+        "selection": [
+          "inlet"
+        ]
+      }
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "hasStep",
+      "target": "P:ab23bfef27346d9abcbf9e5d4cb34103",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:ab23bfef27346d9abcbf9e5d4cb34103",
+      "relation": "usesUnit",
+      "target": "U:4936827214553f56f27697bfba8cf305",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:ab23bfef27346d9abcbf9e5d4cb34103",
+      "relation": "conveys",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:ab23bfef27346d9abcbf9e5d4cb34103",
+      "relation": "conveys",
+      "target": "C:b5b6b997f733af95aa65e19c3c01ceca",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:ab23bfef27346d9abcbf9e5d4cb34103",
+      "relation": "conveys",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:ab23bfef27346d9abcbf9e5d4cb34103",
+      "relation": "shows",
+      "target": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:332120bd456f0a0191f41548fe04c8ff6d9fe0010f8236f2c0f190d1e62bb89d",
+        "selection": [
+          "u6"
+        ]
+      }
+    },
+    {
+      "source": "P:ab23bfef27346d9abcbf9e5d4cb34103",
+      "relation": "hasShot",
+      "target": "H:e6ac33b9d268a525fb9437d1c3157021",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:e6ac33b9d268a525fb9437d1c3157021",
+      "relation": "shows",
+      "target": "O:f054aef324565b70b01e641a40816f1d",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:3bcd17db2ae88624809029c7bcddd613cb751f103a3d9b4a07e45c8804702d9f",
+        "selection": [
+          "tank"
+        ]
+      }
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "hasStep",
+      "target": "P:9309d4f0674ae43ab2cf67b044cf0db3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:9309d4f0674ae43ab2cf67b044cf0db3",
+      "relation": "usesUnit",
+      "target": "U:eb8dc1e42c438999403c0ecc0e5febfa",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:9309d4f0674ae43ab2cf67b044cf0db3",
+      "relation": "conveys",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:9309d4f0674ae43ab2cf67b044cf0db3",
+      "relation": "conveys",
+      "target": "C:956aa1ab6c008580da72abf650c5f691",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:9309d4f0674ae43ab2cf67b044cf0db3",
+      "relation": "conveys",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:9309d4f0674ae43ab2cf67b044cf0db3",
+      "relation": "shows",
+      "target": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:332120bd456f0a0191f41548fe04c8ff6d9fe0010f8236f2c0f190d1e62bb89d",
+        "selection": [
+          "u7"
+        ]
+      }
+    },
+    {
+      "source": "P:9309d4f0674ae43ab2cf67b044cf0db3",
+      "relation": "hasShot",
+      "target": "H:9d31f5d1b9d5b6cae58d91237e13a9a5",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:9d31f5d1b9d5b6cae58d91237e13a9a5",
+      "relation": "shows",
+      "target": "O:f054aef324565b70b01e641a40816f1d",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:3bcd17db2ae88624809029c7bcddd613cb751f103a3d9b4a07e45c8804702d9f",
+        "selection": [
+          "outlet"
+        ],
+        "view": "outlet"
+      }
+    },
+    {
+      "source": "P:9309d4f0674ae43ab2cf67b044cf0db3",
+      "relation": "hasShot",
+      "target": "H:9974a41b2879a5211ebdbf05d070f54e",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:9974a41b2879a5211ebdbf05d070f54e",
+      "relation": "shows",
+      "target": "O:f054aef324565b70b01e641a40816f1d",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:3bcd17db2ae88624809029c7bcddd613cb751f103a3d9b4a07e45c8804702d9f",
+        "selection": [
+          "outlet"
+        ],
+        "view": "outlet"
+      }
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "hasStep",
+      "target": "P:856d5b5f9d0963c8c34d920e36af1654",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:856d5b5f9d0963c8c34d920e36af1654",
+      "relation": "usesUnit",
+      "target": "U:cb3a0c73d2c68cba912efe3f5dad7326",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:856d5b5f9d0963c8c34d920e36af1654",
+      "relation": "conveys",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:856d5b5f9d0963c8c34d920e36af1654",
+      "relation": "conveys",
+      "target": "C:b88939ea92dcc30dc142789ba0290e14",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:856d5b5f9d0963c8c34d920e36af1654",
+      "relation": "conveys",
+      "target": "C:b5b6b997f733af95aa65e19c3c01ceca",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:856d5b5f9d0963c8c34d920e36af1654",
+      "relation": "conveys",
+      "target": "C:956aa1ab6c008580da72abf650c5f691",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:856d5b5f9d0963c8c34d920e36af1654",
+      "relation": "conveys",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:856d5b5f9d0963c8c34d920e36af1654",
+      "relation": "shows",
+      "target": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:332120bd456f0a0191f41548fe04c8ff6d9fe0010f8236f2c0f190d1e62bb89d",
+        "selection": [
+          "u8"
+        ]
+      }
+    },
+    {
+      "source": "P:856d5b5f9d0963c8c34d920e36af1654",
+      "relation": "hasShot",
+      "target": "H:e0ed6eda20eb47a064b3b607f83f8ded",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:e0ed6eda20eb47a064b3b607f83f8ded",
+      "relation": "shows",
+      "target": "O:b5722f96d7a4a2710edfab886ae07ece",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:852db93264437365dc18dd0827f6fe6280b6f960e202666ac584bdb1f8db3926",
+        "highlight": [
+          "retained"
+        ]
+      }
+    },
+    {
+      "source": "P:856d5b5f9d0963c8c34d920e36af1654",
+      "relation": "hasShot",
+      "target": "H:9ff94cbc92a3bd9dc6097cb5b7c8d905",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:9ff94cbc92a3bd9dc6097cb5b7c8d905",
+      "relation": "shows",
+      "target": "O:b5722f96d7a4a2710edfab886ae07ece",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:852db93264437365dc18dd0827f6fe6280b6f960e202666ac584bdb1f8db3926",
+        "highlight": [
+          "retained"
+        ]
+      }
+    },
+    {
+      "source": "S:81743e5bb47a45206696ddb09a8f8f47",
+      "relation": "hasStep",
+      "target": "P:8e7a8e5de06a26369c7412262cc9a802",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8e7a8e5de06a26369c7412262cc9a802",
+      "relation": "usesUnit",
+      "target": "U:e63dd2e35533bc94341fd9d984f315d5",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8e7a8e5de06a26369c7412262cc9a802",
+      "relation": "conveys",
+      "target": "M:8876c6e32183972c7c8b65af7fb77cc6",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8e7a8e5de06a26369c7412262cc9a802",
+      "relation": "conveys",
+      "target": "C:b88939ea92dcc30dc142789ba0290e14",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8e7a8e5de06a26369c7412262cc9a802",
+      "relation": "conveys",
+      "target": "C:b5b6b997f733af95aa65e19c3c01ceca",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8e7a8e5de06a26369c7412262cc9a802",
+      "relation": "conveys",
+      "target": "C:956aa1ab6c008580da72abf650c5f691",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8e7a8e5de06a26369c7412262cc9a802",
+      "relation": "conveys",
+      "target": "E:8c0b547e5331af1e1b70f947a7a50810",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "P:8e7a8e5de06a26369c7412262cc9a802",
+      "relation": "shows",
+      "target": "O:a0c57cb79b56045ba190bab0d11697a3",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:332120bd456f0a0191f41548fe04c8ff6d9fe0010f8236f2c0f190d1e62bb89d",
+        "selection": [
+          "u9"
+        ]
+      }
+    },
+    {
+      "source": "P:8e7a8e5de06a26369c7412262cc9a802",
+      "relation": "hasShot",
+      "target": "H:4525df5dad84b19ab0d943252f8a6e0f",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json"
+    },
+    {
+      "source": "H:4525df5dad84b19ab0d943252f8a6e0f",
+      "relation": "shows",
+      "target": "O:b5722f96d7a4a2710edfab886ae07ece",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures/communication/water.json",
+      "attributes": {
+        "version": "1.0.0",
+        "digest": "sha256:852db93264437365dc18dd0827f6fe6280b6f960e202666ac584bdb1f8db3926"
+      }
+    }
+  ]
+}
