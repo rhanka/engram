@@ -18,6 +18,15 @@ const scenarios = [
 type Message = (typeof scenarios)[number][0 | 1];
 export type DreamReply = (typeof scenarios)[number][1];
 
+const publishedRoots = new Set([
+  "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+  "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce",
+]);
+
+export function isPublishedLearningRoot(root: string): boolean {
+  return publishedRoots.has(root);
+}
+
 export interface DreamLearningCapture {
   readonly messages: Readonly<Record<Message, WireEnvelope>>;
   readonly binding: LearningBinding;
@@ -34,8 +43,9 @@ export function checkDreamLearning({ messages: supplied, binding, nowMs, lineage
   requireDream(typeof nowMs === "string" && /^[0-9]{1,20}$/.test(nowMs) &&
     BigInt(nowMs).toString() === nowMs && BigInt(nowMs) < 2n ** 64n, "invalid nowMs");
   const { producer, scope, purpose, policyDigest } = binding;
-  requireDream(typeof producer === "string" && !/^graphlm/i.test(producer) && scope !== "repo/demo" &&
+  requireDream(typeof producer === "string" && !/^graphlm/i.test(producer.trimStart()) && scope !== "repo/demo" &&
     policyDigest !== "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254", "published L04 identity");
+  requireDream(binding.features, "missing learning features");
   const { cutoff, tokens, selected } = binding.features;
   requireDream(Array.isArray(tokens) && tokens.every((t) => Number.isInteger(t) && t >= 0 && t <= 0xFFFFFFFF) &&
     Array.isArray(selected) && selected.every(isDigest), "invalid pre-cutoff features");
@@ -44,17 +54,19 @@ export function checkDreamLearning({ messages: supplied, binding, nowMs, lineage
   const { envelope: { body: base, domain, bodyDigest } } = observed;
   requireDream(bodyDigest !== "sha256:25032cc1167932049ab71f88c087f7575c585c41b6875b983493adb1dc5f7c5c",
     "published L04 observed request");
+  requireDream(lineage.withdrawnRoots && lineage.rootEdges, "missing learning lineage roots");
   const [withdrawnRoot] = lineage.withdrawnRoots;
   const roots = base.roots as string[];
-  requireDream(!roots.some((root) => [
-    "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
-    "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce",
-  ].includes(root)), "published L04 learning root");
+  requireDream(!roots.some(isPublishedLearningRoot), "published L04 learning root");
   const remaining = roots.filter((root) => root !== withdrawnRoot);
   requireDream(isDigest(withdrawnRoot) && lineage.withdrawnRoots.size === 1 && roots.length === 2 && remaining.length === 1, "invalid withdrawal scenario");
   const independentRoot = remaining[0]!;
   const seal = (body: WireEnvelope["body"]) => ({ domain, body, bodyDigest: digestFor(domain, body) });
-  const independent = learningReceiptWithLineage(validate, seal({ ...base, roots: remaining }), binding, BigInt(nowMs), lineage);
+  // The remaining root can survive even when the episode's dependent manifest is revoked.
+  const rootEdges = new Map([...lineage.rootEdges].map(([root, edges]) =>
+    [root, { ...edges, manifests: [] }] as const));
+  const independent = learningReceiptWithLineage(validate, seal({ ...base, roots: remaining }), binding, BigInt(nowMs),
+    { ...lineage, rootEdges, manifestEdges: new Map() });
   requireDream(independent.envelope.body.eligibility === "eligible", "withdrawal also affects the independent root");
 
   const messages = {} as Record<Message, CheckedWire>;
