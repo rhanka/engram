@@ -5,7 +5,6 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { build } from "esbuild";
 import { afterEach, beforeAll, expect, it } from "vitest";
-import type { MemoryErrorV1 } from "../../engram-memory/contracts/index.js";
 import { canonicalBytes } from "../../src/ontology-guardian/canonical-core.js";
 import type { FrameJournalIdentity } from "../../src/corpus/frame-events.js";
 import { digestFor } from "../../src/corpus/identity.js";
@@ -207,7 +206,9 @@ interface RunOptions {
   observe?: boolean;
 }
 
-type RunReply = { status: string; receipt: string; nextStep?: string | null } | { error: string | MemoryErrorV1 };
+type RunReply =
+  | { status: string; receipt: string; nextStep?: string | null }
+  | { error: string | { code: string; retryable: boolean } };
 
 async function run(path: string, crash?: string, options: RunOptions = {}) {
   const child = spawn(process.execPath, ["--input-type=module", "-", JSON.stringify({
