@@ -379,7 +379,7 @@ describe("Neo4j adapter: EngramMeta", () => {
 });
 
 describe("Neo4j adapter: legacy label refusal", () => {
-  it.each(["verify", "read", "push", "replace", "clear", "query"])(
+  it.each(["verify", "read", "push", "dry-run", "replace", "clear", "query"])(
     "refuses to %s before running any ordinary statement",
     async (operation) => {
       const state: InMemoryNeo4jState = {
@@ -391,6 +391,7 @@ describe("Neo4j adapter: legacy label refusal", () => {
         verify: () => store.verifyConnection(),
         read: () => store.readSnapshotMeta(),
         push: () => store.pushGraph(G, communities),
+        "dry-run": () => store.pushGraph(G, communities, { dryRun: true }),
         replace: () => store.pushGraph(G, communities, { mode: "replace" }),
         clear: () => store.clear!({ force: true }),
         query: () => store.query!("MATCH (n) RETURN n"),
@@ -500,7 +501,7 @@ describe("Neo4j adapter: label/relation sanitization", () => {
 // ---------------------------------------------------------------------------
 
 describe("Neo4j adapter: dryRun", () => {
-  it("returns correct counts but issues no Cypher statements", async () => {
+  it("returns correct counts and only runs the read-only legacy probe", async () => {
     const state: InMemoryNeo4jState = {
       statements: [],
       allStatements: [],
@@ -515,7 +516,7 @@ describe("Neo4j adapter: dryRun", () => {
 
     expect(result.nodes).toBe(G.order);
     expect(result.edges).toBe(G.size);
-    expect(state.allStatements).toHaveLength(0);
+    expect(state.allStatements.map(({ text }) => text)).toEqual(["MATCH (:EngramMeta) RETURN 1 LIMIT 1"]);
   });
 
   it("dryRun after a real push leaves snapshot meta unchanged", async () => {
@@ -536,8 +537,8 @@ describe("Neo4j adapter: dryRun", () => {
 
     await store.pushGraph(altG, new Map(), { dryRun: true });
 
-    // No new statements added
-    expect(state.allStatements.length).toBe(countAfterReal);
+    expect(state.allStatements.slice(countAfterReal).map(({ text }) => text))
+      .toEqual(["MATCH (:EngramMeta) RETURN 1 LIMIT 1"]);
     await store.close();
   });
 });

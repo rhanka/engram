@@ -421,22 +421,16 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
       const nodeCount = G.order;
       const edgeCount = G.size;
 
-      if (options.dryRun) {
-        return {
-          nodes: nodeCount,
-          edges: edgeCount,
-          warnings: [],
-          durationMs: Date.now() - start,
-        };
-      }
-
-      const communityMap = buildNodeCommunityMap(communities);
       const session = driver.session(
         config.database ? { database: config.database } : undefined,
       );
 
       try {
         await assertCurrentMetaLabel(session);
+        if (options.dryRun) {
+          return { nodes: nodeCount, edges: edgeCount, warnings: [], durationMs: Date.now() - start };
+        }
+        const communityMap = buildNodeCommunityMap(communities);
         // Replace mode: wipe the namespace first.
         if (mode === "replace") {
           await runStatement(
