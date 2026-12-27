@@ -337,6 +337,8 @@ describe("C08 real A/B pair", () => {
     expect(relA.manifest.release_id).toBe(PAIR.a.release_id);
     expect(relA.manifest.body["source_plan"]).toBe(PAIR.a.source_plan_digest);
     expect(relB.manifest.body.parent).toBe(relA.manifest.release_id);
+    expect(relB.manifest.release_id).toBe(PAIR.b.release_id);
+    expect(relB.manifest.body["source_plan"]).toBe(PAIR.b.source_plan_digest);
     expect(handoff.b.slot_key).toBe(handoff.a.slot_key);
     expect(handoff.b.fact_key).not.toBe(handoff.a.fact_key);
     expect(handoff.b.assertion_ids).not.toEqual(handoff.a.assertion_ids);
