@@ -90,7 +90,11 @@ export const legacyShell = /\bengram\b/i;
 export const statePathKeys = new Set([
   "path", "paths", "file", "files", "dir", "root", "source", "output", "state_dir", "output_dir",
   "source_file", "engram_source_file", "engram_source_file", "graph_path", "graph_file",
-  "engramignore_patterns", "engramignore_patterns",
+  "engramignore_patterns", "engramignore_patterns", "rules_path", "labels_path",
+]);
+export const legacyImageRoutingSchemas = new Map([
+  ["engram_image_routing_rules_v1", "engram_image_routing_rules_v1"],
+  ["engram_image_routing_labels_v1", "engram_image_routing_labels_v1"],
 ]);
 export const legacyProvenanceKeys = new Map([
   ["engram_source_url", "engram_source_url"],
