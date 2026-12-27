@@ -23,6 +23,11 @@
           "path": "mirror/route.ts",
           "fixture": "train/a/mirror/route.ts",
           "entityPath": "route.ts"
+        },
+        {
+          "path": "mirror/entry.ts",
+          "fixture": "train/a/mirror/entry.ts",
+          "entityPath": "entry.ts"
         }
       ],
       "b": [
@@ -62,6 +67,11 @@
           "path": "mirror/route.ts",
           "fixture": "dev/a/mirror/route.ts",
           "entityPath": "route.ts"
+        },
+        {
+          "path": "mirror/entry.ts",
+          "fixture": "dev/a/mirror/entry.ts",
+          "entityPath": "entry.ts"
         }
       ],
       "b": [
