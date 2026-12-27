@@ -45,7 +45,7 @@ import {
 } from "./llm-mesh-errors.js";
 
 /** Runtime primitives of `@sentropic/llm-mesh` injected by the caller. */
-export interface MeshRuntimePrimitives {
+export interface GraphifyMeshRuntimePrimitives {
   readonly createDefaultProviderAdapters: typeof CreateDefaultProviderAdaptersFn;
   readonly createLlmMesh: typeof CreateLlmMeshFn;
   readonly normalizeProviderError: typeof NormalizeProviderErrorFn;
@@ -530,7 +530,7 @@ function meshTextJsonClient(
   };
 }
 
-export interface MeshCore {
+export interface GraphifyMeshCore {
   /**
    * Map a normalized provider failure into the route planner's health taxonomy.
    */
@@ -565,9 +565,9 @@ export interface MeshCore {
  * runtime primitives. Both `src/llm-mesh-bridge.ts` (static public entry) and
  * `src/scrap/mesh-host.ts` (lazy CLI host) call this single factory.
  */
-export function createMeshCore(
-  primitives: MeshRuntimePrimitives,
-): MeshCore {
+export function createGraphifyMeshCore(
+  primitives: GraphifyMeshRuntimePrimitives,
+): GraphifyMeshCore {
   const {
     createDefaultProviderAdapters,
     createLlmMesh,

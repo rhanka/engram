@@ -151,7 +151,7 @@ The effect of each operation is defined in SPEC_ONTOLOGY_LIFECYCLE_PATCH_AMENDME
 **Before**
 
 ~~~text
-engram ontology rebuild --config graphify.yaml
+graphify ontology rebuild --config graphify.yaml
 ~~~
 
 **After**

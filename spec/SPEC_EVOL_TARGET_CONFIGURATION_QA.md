@@ -560,7 +560,8 @@ candidate set.
 ## Publication Integration
 
 Publication-like commands must take a target and run QA on the final staged
-bundle before serving, copying, or pushing it.
+bundle before serving, copying, or pushing it. The following example uses the
+proposed `engram studio bundle` command, which the CLI does not yet provide.
 
 ```bash
 engram studio bundle --target mystery_public_studio --out .graphify/studio-next

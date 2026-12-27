@@ -1137,11 +1137,11 @@ Per the Spec 1 charter (`spec/memory/PLAN_SPEC_ENGRAM_FRONT.md:168-172`), the th
 
 **Before (verbatim, lines `53–59`, `71–102`, `115–120`):**
 ````markdown
-The principal decided: **Engram ACCEPTS being the agent-memory substrate, WITH
+The principal decided: **graphify ACCEPTS being the agent-memory substrate, WITH
 a written scope closure.** IN scope: agent memory — **context / decision /
 evidence**. OUT (hard gate holds): persona / authored h2a identity semantics.
-Anti-cycle invariant: Engram **never imports h2a**; h2a only DISPATCHES into a
-contract Engram defines. This lifts the T6 out-of-scope boundary **only for
+Anti-cycle invariant: graphify **never imports h2a**; h2a only DISPATCHES into a
+contract graphify defines. This lifts the T6 out-of-scope boundary **only for
 the in-scope kinds**; everything else stays OUT.
 ````
 ````markdown
@@ -1266,7 +1266,7 @@ checks the **citation only** — that the cited string exists in the named sourc
 It does **NOT** check that the note is event-shaped, nor that it is not a
 persona/trait. The FORM/persona boundary is a **separate code predicate**
 (§3.3, `event_shaped` + `subject`), NOT `verifyVerbatim`. And neither checks
-that the lesson is TRUE. Engram guarantees FORM (via §3.3) and citation
+that the lesson is TRUE. graphify guarantees FORM (via §3.3) and citation
 integrity (via `verifyVerbatim`), never TRUTH.
 
 ## 5. Write path — versioned append CAPABILITY (M4), not a whole-graph push
@@ -1304,13 +1304,13 @@ non-viable; projection updates use incremental append/invalidation capabilities 
 ````markdown
 ### 9.4 Producer wire-shape — CO-SPEC CONVERGED with the memory peer
 
-Engram DEFINES three entry points; h2a imports ONLY the signature (types +
-method shapes) and never Engram internals; Engram never imports h2a
-(anti-cycle). h2a authors ALL content — Engram validates and admits, it
+graphify DEFINES three entry points; h2a imports ONLY the signature (types +
+method shapes) and never graphify internals; graphify never imports h2a
+(anti-cycle). h2a authors ALL content — graphify validates and admits, it
 authors no memory (hard gate).
 
 - **`admitMemoryNote(note, ctx) → {admitted:true, id} | {admitted:false,
-  reason}`.** h2a builds the COMPLETE note (§3.1 fields). Engram runs the
+  reason}`.** h2a builds the COMPLETE note (§3.1 fields). graphify runs the
   admission checks IN ORDER, all must pass: (1) `memory_kind` enum; (2)
   `subject` predicate (§3.3.1); (3) `event_shaped` STRUCTURAL predicate
   (§3.3.2, the anchor below); (4) `verifyVerbatim` citation (§4); (5) tenancy
@@ -1322,13 +1322,13 @@ authors no memory (hard gate).
   admission (separation of powers; the trigger is never the note's author). The
   double-consensus is scheduled by the conductor; two independent high-grade
   legs emit verdict ARTEFACTS; verdicts travel by REFERENCE (a locator to the
-  file), never a self-report; Engram appends the two refs + the independence
+  file), never a self-report; graphify appends the two refs + the independence
   attestation + provenance to the journal (D12).
-- **`requestTombstone(target, auth, ctx) → outcome`** — h2a REQUESTS, Engram
+- **`requestTombstone(target, auth, ctx) → outcome`** — h2a REQUESTS, graphify
   KEEPS the `principal_owner` authority check (§3.5). For a subject-human fact
   `auth` is a SIGNED authorization (Ed25519 of `principal_owner` or a signed
   mandate), NOT an asserted requester field — authority never rests on a
-  fabricable `by`. Engram checks, then `appendTombstone` (§5).
+  fabricable `by`. graphify checks, then `appendTombstone` (§5).
 ````
 
 **After (normative replacement for lines `343–370`):**

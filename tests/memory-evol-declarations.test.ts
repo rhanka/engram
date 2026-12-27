@@ -29,8 +29,8 @@ const spec = declarations(SPEC_CODE);
 const code = declarations(CODE);
 const specInterfaces = spec.interfaces;
 const codeInterfaces = code.interfaces;
-// These are prose ("interface Engram", "interface so"), never declarations.
-const PROSE_FALSE_POSITIVES = new Set(["graphify", "so"]);
+// "interface so" is prose, never a declaration.
+const PROSE_FALSE_POSITIVES = new Set(["so"]);
 const mentionedNames = [...SPEC.matchAll(/\binterface\s+(\w+)/g)].map((match) => match[1]!);
 
 /** AST tokens discard trivia, preserving literal contents and signature order.
@@ -70,7 +70,7 @@ function aliasShape(node: ts.TypeAliasDeclaration) {
 }
 
 describe("EVOL declarations match the implemented contracts", () => {
-  it("covers every declared interface, excluding exactly the two prose false positives", () => {
+  it("covers every declared interface, excluding exactly the one prose false positive", () => {
     expect(new Set(mentionedNames.filter((name) => PROSE_FALSE_POSITIVES.has(name))))
       .toEqual(PROSE_FALSE_POSITIVES);
     expect(new Set(mentionedNames.filter((name) => !PROSE_FALSE_POSITIVES.has(name))))

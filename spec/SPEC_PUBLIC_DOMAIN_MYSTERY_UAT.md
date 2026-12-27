@@ -224,7 +224,7 @@ Regenerate the graph in the pack when the corpus or Engram behavior changes:
 
 ```bash
 cd ../public-domaine-mystery-sagas-pack
-Engram . --all
+engram . --all
 ```
 
 For isolated experiments, prepare a disposable Engram UAT folder outside the Engram repository:
@@ -239,7 +239,7 @@ cp ../public-domaine-mystery-sagas-pack/corpus/arsene-lupin/the-extraordinary-ad
 Run a normal knowledge-base graph first:
 
 ```bash
-Engram /tmp/graphify-mystery-uat --all
+engram /tmp/graphify-mystery-uat --all
 ```
 
 Then add a project-owned `graphify.yaml`, ontology profile and optional registries in the UAT folder, run configured dataprep, profile extraction, validation, ontology output and patch dry-runs. The exact profile files should live in the UAT repo or temporary folder, not in Engram package fixtures.

@@ -52,8 +52,8 @@ The render path consumes an existing sidecar index and must not call a provider.
 Planned generation CLI shape:
 
 ```bash
-Engram . --wiki --wiki-descriptions
-Engram . --wiki --wiki-descriptions --wiki-community-descriptions
+engram . --wiki --wiki-descriptions
+engram . --wiki --wiki-descriptions --wiki-community-descriptions
 engram wiki describe --graph .graphify/graph.json --mode assistant
 engram wiki describe --graph .graphify/graph.json --mode direct --backend openai
 ```

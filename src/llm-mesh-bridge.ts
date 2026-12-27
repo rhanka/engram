@@ -14,7 +14,7 @@ import {
 } from "@sentropic/llm-mesh";
 
 import {
-  createMeshCore,
+  createGraphifyMeshCore,
   type CreateGraphifyMeshOptions,
   type GraphifyMesh,
   type GraphifyMeshResponseValidator,
@@ -31,7 +31,7 @@ const {
   classifyRouteFailure,
   createGraphifyMesh,
   meshTextJsonClient,
-} = createMeshCore({
+} = createGraphifyMeshCore({
   createDefaultProviderAdapters,
   createLlmMesh,
   normalizeProviderError,

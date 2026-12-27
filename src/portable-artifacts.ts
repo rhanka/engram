@@ -326,8 +326,8 @@ function walkFiles(root: string, dir: string, out: string[]): void {
   }
 }
 
-export function scanPortableGraphifyArtifacts(graphDir: string = ".graphify"): PortableCheckResult {
-  const root = resolve(graphDir);
+export function scanPortableGraphifyArtifacts(graphifyDir: string = ".graphify"): PortableCheckResult {
+  const root = resolve(graphifyDir);
   const checkedFiles: string[] = [];
   const ignoredLocalFiles: string[] = [];
   const issues: PortablePathIssue[] = [];
@@ -337,7 +337,7 @@ export function scanPortableGraphifyArtifacts(graphDir: string = ".graphify"): P
       ok: false,
       checkedFiles,
       ignoredLocalFiles,
-      issues: [{ path: portablePath(graphDir), value: portablePath(graphDir), kind: "absolute_path" }],
+      issues: [{ path: portablePath(graphifyDir), value: portablePath(graphifyDir), kind: "absolute_path" }],
     };
   }
 
