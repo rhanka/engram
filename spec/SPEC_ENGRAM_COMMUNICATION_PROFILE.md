@@ -55,7 +55,7 @@ Declare the 22 relations with `source_types` and `target_types` arrays. Count `o
 
 ## 2. References and validation
 
-Run `validateTemplateAgainstMetamodel` before `normalizeOntologyProfile`, then `validateProfileExtraction` for base shape, endpoints, citations and cardinalities. Normalization drops relation attribute declarations. The profile validator reads the pinned template via `getAuthoredOntologyProfile` to check node and edge attributes, closed records and local references. It enforces IDs, uniqueness, ranks, type counts and conditional rules for claims, kinds and modes. Reject blank strings.
+Run `validateTemplateAgainstMetamodel` before `normalizeOntologyProfile`, then `validateProfileExtraction` for base shape, endpoints, citations and cardinalities. Normalization drops relation attribute declarations. The profile validator reads the pinned template via `getAuthoredOntologyProfile` to check node and edge attributes, closed records and local references. It enforces IDs, uniqueness, ranks, type counts and conditional rules for claims, kinds and modes. Reject blank strings and leading or trailing whitespace in keys and language tags.
 
 Write every digest as `sha256:` followed by 64 lowercase hex digits. Hash file bytes directly and structured inputs as UTF-8 RFC 8785 JCS. Only at the native `Pin` boundary convert bare hex with `fromInternalDigest` on input and `toInternalDigest` on output.
 
@@ -73,22 +73,22 @@ Check declared D fields locally for stakeholder and motivation links. Require `g
 
 Keep one current version per O per snapshot. Each (ID, version) is immutable. Older versions remain in historical snapshots. Require a source file, language, text alternative, meaning and rights links. Give parts and regions stable keys unique within O. The nine kinds are closed per edition.
 
-For every file, including a fallback, require URI, media type, byte digest, origin reference and origin kind (`own-data`, `own-model`, `recorded`, `supplied`, `licensed`, `generated`). Record capture details for recordings and service, terms reference and prompt for any generation.
+For every file, including a fallback, require URI, media type, byte digest, origin reference and origin kind (`own-data`, `own-model`, `recorded`, `supplied`, `licensed`, `generated`). File and evidence locations accept HTTP and HTTPS URIs and relative references. Record capture details for recordings and service, terms reference and prompt for any generation.
 
 | Kind | Additional rules |
 |---|---|
 | `chart`, `table` | Require a dataset or frozen query via `fedBy`. Bind each numeric point or cell once in `fedBy.points` with part, claim ID, measure, scope, period, unit and independently supplied display value. Chart form is `plot` (one or more points) or `callout` (exactly one overall). |
 | `diagram` | Reference exactly one existing Engram view or model document via `targetsSubject`. Never embed its graph. |
-| `object-2d`, `object-3d` | Name parts, link the represented entity via `targetsSubject` and give scale and orientation when meaningful. A 2D map requires a nonempty `layers` list of `{source, date, credit}`. |
+| `object-2d`, `object-3d` | Name parts, link the represented entity via `targetsSubject` and give scale and orientation when meaningful. A 2D map requires a nonempty `layers` list of `{component, source, date, credit}`. Use a valid ISO date and identify each layer by a nonreserved key in O's `components`. |
 | `image`, `video-clip` | Name regions or clip segments as needed. |
 | `audio` | Role `voice`, `music` or `effect`. Voice uses the step transcript. Audio and clips may name segments as parts. Playback sets their timing. |
 | `interactive` | Describe the action and static result. Use a fixed rendition in films. |
 
-Declare `sourceAnimated` on visuals. Provide a static fallback file for reading, printing and reduced motion for `object-2d`, `object-3d`, clips, interactive elements and any visual animated at source or in a use. Only a static `object-2d` used exclusively as a still may reuse its own source.
+Declare `sourceAnimated` on visuals. Provide a static fallback file for reading, printing and reduced motion for `object-2d`, `object-3d`, clips, interactive elements and any visual animated at source or in a use. Only a static `object-2d` used exclusively as a still may reuse its own source. Declare the fallback as AVIF, BMP, JPEG, PNG, SVG, TIFF, ICO or WebP and supply a still rendition in that format. The validator checks the declared media type.
 
 Each R declares holder, status, allowed distributions and boolean `creditRequired`, with optional expiry and proof reference. Status is `owned`, `licensed`, `consent-given`, `freely-reusable`, `consent-needed`, `refused` or `unknown`. For `freely-reusable` require `licenceId` identifying the open licence or public-domain designation (e.g. `CC-BY-4.0` or `PDM-1.0`). When credit is mandatory require a nonblank `creditLine`. These are author declarations only. The check gives no legal opinion.
 
-List component keys on O for the source, any fallback, data, model, textures, voice and other components. On P, list quoted text and translated captions by key in `borrowed`. For each O or P the union of its nonempty `coveredBy.covers` lists must equal its component or borrowed keys. Each H inherits P's audio and text. Take the union of origins and intersection of permissions for everything shown or played, including inherited uses.
+Reserve `source` and `fallback` in `PresentationObject.components`. Always include `source`, including for a voice recording, and include `fallback` whenever the object provides a fallback file. At least one `RightsRecord` must cover each required key. Choose the other component keys freely for data, models, textures, layers and other material. On P, store captions as inline text and list quoted text and translated captions by key in `borrowed`. Use distinct keys within each `components`, `borrowed` and `coveredBy.covers` list. For each O or P the union of its nonempty `coveredBy.covers` lists must equal its component or borrowed keys. Each H inherits P's audio and text. Take the union of origins and intersection of permissions for everything shown or played, including inherited uses.
 
 Each `shows` edge pins the O version and the digest of `{version, attributes, outgoingBindings}`. Put all O attributes except version in `attributes`, including the source digest. Include **every** outgoing O edge as `{relation, targetId, attributes}`, sorted lexically by (relation, targetId). Include all edge attributes, using `{}` when absent. Preserve list order inside attributes.
 

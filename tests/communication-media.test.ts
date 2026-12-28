@@ -198,3 +198,193 @@ it("includes the source file digest in the object use digest", () => {
   (attrs(find(g, "chart")).source as Record<string, unknown>).digest = "sha256:" + "4".repeat(64);
   expect(errors(g)).toContain(`${use.source} shows ${use.target}: stale object version or digest`);
 });
+
+function repin(g: Extraction, object: GraphNode) {
+  const { version, ...attributes } = attrs(object);
+  const lexical = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+  const outgoingBindings = g.edges.filter(e => e.source === object.id)
+    .map(e => ({ relation: e.relation, targetId: e.target, attributes: e.attributes ?? {} }))
+    .sort((a, b) => lexical(a.relation, b.relation) || lexical(a.targetId, b.targetId));
+  const digest = "sha256:" + digestOfPreimage({ version, attributes, outgoingBindings });
+  for (const use of g.edges.filter(e => e.relation === "shows" && e.target === object.id)) attrs(use).digest = digest;
+}
+
+it.each([["source", "model"], ["fallback", "model"], ["source", "voice"]])(
+  "requires the reserved %s component for %s even when coverage matches the list",
+  (key, objectKey) => {
+    const g = fixture(), object = find(g, objectKey);
+    const components = (attrs(object).components as string[]).filter(component => component !== key);
+    if (!components.length) components.push("track");
+    attrs(object).components = components;
+    attrs(binding(g, objectKey, "coveredBy")).covers = components;
+    repin(g, object);
+    expect(errors(g)).toEqual([`${object.id}: components must include ${key}`]);
+  },
+);
+
+it("reserves the fallback key for a declared file", () => {
+  const g = fixture(), chart = find(g, "chart");
+  (attrs(chart).components as string[]).push("fallback");
+  (attrs(binding(g, "chart", "coveredBy")).covers as string[]).push("fallback");
+  repin(g, chart);
+  expect(errors(g)).toEqual([`${chart.id}: fallback component requires a fallback file`]);
+});
+
+it("requires declared map layers to name a covered component and use a valid date", () => {
+  const g = fixture(), plan = find(g, "plan");
+  const layer = { component: "survey-layer", source: "Field survey", date: "2026-02-29", credit: "Example surveyors" };
+  attrs(plan).layers = [layer];
+  repin(g, plan);
+  expect(errors(g)).toEqual([
+    `${plan.id}: layers[0].date must be a valid ISO date`,
+    `${plan.id}: layers[0].component survey-layer must be listed in components`,
+  ]);
+  layer.date = "2024-02-29";
+  (attrs(plan).components as string[]).push(layer.component);
+  repin(g, plan);
+  expect(errors(g)).toEqual([`${plan.id}: rights coverage must match components`]);
+  (attrs(binding(g, "plan", "coveredBy")).covers as string[]).push(layer.component);
+  repin(g, plan);
+  expect(errors(g)).toEqual([]);
+  layer.component = "source";
+  repin(g, plan);
+  expect(errors(g)).toEqual([`${plan.id}: layers[0].component must use a nonreserved component key`]);
+});
+
+it("rejects duplicate component, borrowed and coverage keys", () => {
+  const g = fixture(), object = find(g, "model"), cover = binding(g, "model", "coveredBy");
+  const step = g.nodes.find(n => n.node_type === "DeliveryStep" && attrs(n).captions)!;
+  (attrs(object).components as string[]).push("source");
+  (attrs(cover).covers as string[]).push("source");
+  attrs(step).borrowed = ["caption", "caption"];
+  g.edges.push({ ...cover, source: step.id, attributes: { covers: ["caption"] } });
+  repin(g, object);
+  expect(errors(g)).toEqual(expect.arrayContaining([
+    `${object.id}: duplicate components key`,
+    `${cover.source} coveredBy ${cover.target}: duplicate covers key`,
+    `${step.id}: duplicate borrowed key`,
+  ]));
+});
+
+it("does not match a missing restricted file digest against missing evidence digests", () => {
+  const g = fixture(), voice = find(g, "voice"), proof = find(g, "e1");
+  attrs(voice).role = "music";
+  delete (attrs(voice).source as Record<string, unknown>).digest;
+  delete attrs(proof).digest;
+  const result = errors(g);
+  expect(result).toContain(`${voice.id}: source.digest is required`);
+  expect(result).not.toContain(`${proof.id}: evidence uses restricted media from ${voice.id}`);
+});
+
+it.each(["video/mp4", "image/gif", "image/apng"])("rejects %s as a static fallback", mediaType => {
+  const g = fixture(), model = find(g, "model");
+  (attrs(model).fallback as Record<string, unknown>).mediaType = mediaType;
+  repin(g, model);
+  expect(errors(g)).toEqual([`${model.id}: fallback.mediaType must be a static image type`]);
+});
+
+it.each(["http://example.invalid/file", "https://example.invalid/file", "../assets/file"])(
+  "accepts %s for file and evidence locations", location => {
+    const g = fixture(), model = find(g, "model");
+    (attrs(model).source as Record<string, unknown>).uri = location;
+    (attrs(model).fallback as Record<string, unknown>).uri = location;
+    attrs(find(g, "e1")).sourceUri = location;
+    repin(g, model);
+    expect(errors(g)).toEqual([]);
+  },
+);
+
+it.each(["javascript:alert(1)", "file:///asset", "a:b", "with space.png", "https://"])(
+  "rejects %s for file and evidence locations", location => {
+    const g = fixture(), model = find(g, "model"), proof = find(g, "e1");
+    (attrs(model).source as Record<string, unknown>).uri = location;
+    attrs(proof).sourceUri = location;
+    repin(g, model);
+    const result = errors(g);
+    expect(result).toContain(`${model.id}: source.uri must be a URI`);
+    expect(result.some(message => message.endsWith(`invalid evidence binding ${proof.id}`))).toBe(true);
+  },
+);
+
+it("requires a diagram to target exactly one view or document", () => {
+  const g = fixture(), model = find(g, "model"), subject = binding(g, "model", "targetsSubject");
+  attrs(model).kind = "diagram";
+  repin(g, model);
+  expect(errors(g)).toEqual([`${model.id}: diagram requires one view or document target`]);
+  const view = structuredClone(find(g, "tank"));
+  Object.assign(attrs(view), { localKey: "tank-view", targetKind: "view" });
+  view.id = "D:" + digestOfPreimage(["communication@0", "water-exhibit", "DomainSubjectRef", ["tank-view"]]).slice(0, 32);
+  g.nodes.push(view);
+  subject.target = view.id;
+  repin(g, model);
+  expect(errors(g)).toEqual([]);
+});
+
+it("binds each table cell and applies the callout limit only to charts", () => {
+  const g = fixture(), chart = find(g, "chart");
+  Object.assign(attrs(chart), { kind: "table", form: "callout" });
+  repin(g, chart);
+  expect(errors(g)).toEqual([]);
+  points(g).pop();
+  repin(g, chart);
+  expect(errors(g)).toEqual([`${chart.id}: table requires one binding per part`]);
+});
+
+it("requires a chart callout to have exactly one point", () => {
+  const g = fixture(), chart = find(g, "chart");
+  attrs(chart).form = "callout";
+  repin(g, chart);
+  expect(errors(g)).toEqual([`${chart.id}: chart requires one binding per part and exactly one callout point`]);
+  points(g).splice(2, 1);
+  points(g).splice(0, 1);
+  attrs(chart).parts = ["retained"];
+  repin(g, chart);
+  expect(errors(g)).toEqual([]);
+});
+
+it("rejects duplicate object, selection, highlight, subject and point parts", () => {
+  const g = fixture(), chart = find(g, "chart"), plan = find(g, "plan"), use = chartUse(g);
+  const subject = binding(g, "plan", "targetsSubject");
+  attrs(chart).parts = ["input", "retained", "overflow", "input"];
+  attrs(use).selection = ["retained", "retained"];
+  attrs(use).highlight = ["retained", "retained"];
+  subject.attributes = { parts: ["inlet", "inlet"] };
+  points(g).push(points(g)[0]!);
+  expect(errors(g)).toEqual(expect.arrayContaining([
+    `${chart.id}: duplicate object part`,
+    `${use.source} shows ${chart.id}: duplicate selection part`,
+    `${use.source} shows ${chart.id}: duplicate highlight part`,
+    `${plan.id} targetsSubject ${subject.target}: duplicate binding part`,
+    `${chart.id}: duplicate point part`,
+  ]));
+});
+
+it.each(["music", "effect"])("bars %s from illustrating claims or serving as evidence", role => {
+  const g = fixture(), voice = find(g, "voice"), proof = find(g, "e1");
+  attrs(voice).role = role;
+  binding(g, "voice", "illustrates").target = find(g, "c1").id;
+  attrs(proof).digest = (attrs(voice).source as Record<string, unknown>).digest;
+  repin(g, voice);
+  expect(errors(g)).toEqual(expect.arrayContaining([
+    `${proof.id}: evidence uses restricted media from ${voice.id}`,
+    `${voice.id}: generated media, music and effects may illustrate only messages`,
+  ]));
+});
+
+it.each(["refused", "unknown"])("rejects a right with %s status even for a listed distribution", status => {
+  const g = fixture(), record = find(g, "owned");
+  attrs(record).status = status;
+  expect(errors(g)).toContain(`${find(g, "film").id}: rights ${record.id} do not permit public distribution`);
+});
+
+it("checks expiry of rights used only for borrowed material on a delivery step", () => {
+  const g = fixture(), film = find(g, "film"), record = structuredClone(find(g, "owned"));
+  const cover = binding(g, "model", "coveredBy");
+  const step = g.nodes.find(n => n.node_type === "DeliveryStep" && attrs(n).captions)!;
+  Object.assign(attrs(record), { localKey: "caption-rights", expiry: "2026-04-30" });
+  record.id = "R:" + digestOfPreimage(["communication@0", "water-exhibit", "RightsRecord", ["caption-rights"]]).slice(0, 32);
+  attrs(step).borrowed = ["translated-caption"];
+  g.nodes.push(record);
+  g.edges.push({ ...cover, source: step.id, target: record.id, attributes: { covers: ["translated-caption"] } });
+  expect(errors(g)).toEqual([`${film.id}: rights ${record.id} expire before release 2026-05-01`]);
+});

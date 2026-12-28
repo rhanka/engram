@@ -101,9 +101,8 @@ function checkCycles(graph: CommunicationGraph, errors: string[]) {
   }
 }
 
-function checkAgreement(graph: CommunicationGraph, cuts: Map<string, Appearance>[], errors: string[]) {
+function checkAgreement(graph: CommunicationGraph, delivered: Set<string>, errors: string[]) {
   const values = new Map<string, DeliveredValue>();
-  const delivered = new Set(cuts.flatMap(cut => [...cut.keys()]));
   for (const id of delivered) {
     if (graph.byId.get(id)?.node_type !== "Claim") continue;
     const claim = graph.attrs(id);
@@ -270,6 +269,7 @@ export function validateCuts(graph: CommunicationGraph, errors: string[]) {
     checkTranslations(graph, id, first, errors);
     return first;
   });
-  checkAgreement(graph, cuts, errors);
-  return new Set(cuts.flatMap(cut => [...cut.keys()]));
+  const delivered = new Set(cuts.flatMap(cut => [...cut.keys()]));
+  checkAgreement(graph, delivered, errors);
+  return delivered;
 }
