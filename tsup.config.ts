@@ -177,6 +177,7 @@ const sheetBrowserEntry = { "sheet-ontology-browser": "src/sheet-ontology-browse
 const esmSharedEntries = {
   ...sharedEntries,
   ...codecsEntry,
+  evaluation: "src/evaluation.ts",
   linked: "src/linked.ts",
   "linked-node": "src/linked-node.ts",
   "session-front-contracts": "src/session-front-contracts.ts",
