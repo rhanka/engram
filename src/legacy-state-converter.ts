@@ -414,8 +414,8 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     safely(() => {
       const info = inspect(root, source, true);
       if (!info) return;
-      if (projectConfig && uncertainPins) {
-        report(`${location(source)}: pin coverage uncertain; retain the configuration path`);
+      if (uncertainPins && source !== target && !directory) {
+        report(`${location(source)}: pin coverage uncertain; retain the original file path`);
         return;
       }
       if (source !== target && kind !== "assistant" && inspect(root, target, true)) collision(location(target));
