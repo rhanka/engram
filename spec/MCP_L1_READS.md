@@ -30,7 +30,7 @@ Tests preceded implementation. The initial new-suite run failed because the modu
 Executed locally without Python, network use or new dependencies:
 
 ```sh
-GRAPHIFY_MEMORY_SKIP_DOCKER=1 npx --offline vitest run tests/memory*
+ENGRAM_MEMORY_SKIP_DOCKER=1 npx --offline vitest run tests/memory*
 npx --offline tsc --noEmit -p .
 git diff --check
 npm --offline --prefix engram-memory run build

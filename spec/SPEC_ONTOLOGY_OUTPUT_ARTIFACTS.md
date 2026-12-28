@@ -4,7 +4,7 @@
 
 - Product: Engram
 - Scope: optional profile-driven ontology and LLM Wiki output compilation
-- State root: `.graphify/`
+- State root: `.engram/`
 - Activation: explicit ontology profile output config only
 - Default behavior: unchanged
 
@@ -23,7 +23,7 @@ Engram can already build a graph and validate profile-aware extraction. Some dow
 - retrieval-oriented wiki pages
 - machine-readable manifests
 
-The existing `.graphify/wiki/` is organized around graph communities. That is useful for graph exploration, but it is not the same as a profile-driven LLM Wiki organized around canonical entities and source-backed evidence.
+The existing `.engram/wiki/` is organized around graph communities. That is useful for graph exploration, but it is not the same as a profile-driven LLM Wiki organized around canonical entities and source-backed evidence.
 
 ## Goals
 
@@ -38,8 +38,8 @@ The existing `.graphify/wiki/` is organized around graph communities. That is us
 
 - Do not hardcode any domain-specific node type, relation type, taxonomy, or document category.
 - Do not add real customer, partner, project, regulated-domain, medical, financial, legal, or proprietary examples.
-- Do not replace `.graphify/graph.json`.
-- Do not replace `.graphify/GRAPH_REPORT.md`.
+- Do not replace `.engram/graph.json`.
+- Do not replace `.engram/GRAPH_REPORT.md`.
 - Do not replace the existing community wiki.
 - Do not add embeddings, vector stores, SQLite, MCP, or remote database writes.
 - Do not call an LLM by default for canonicalization.
@@ -50,7 +50,7 @@ This feature is inert unless the active ontology profile declares output artifac
 
 Without `outputs.ontology` or equivalent explicit profile config:
 
-- no `.graphify/ontology/` directory is created
+- no `.engram/ontology/` directory is created
 - existing graph and wiki outputs are unchanged
 - no canonicalization pass runs
 - no additional validation errors are introduced
@@ -110,10 +110,10 @@ Rules:
 
 ## Output Layout
 
-Generated artifacts live under `.graphify/ontology/`:
+Generated artifacts live under `.engram/ontology/`:
 
 ```text
-.graphify/ontology/
+.engram/ontology/
   manifest.json
   nodes.json
   aliases.json
@@ -133,7 +133,7 @@ These artifacts are local runtime outputs by default. Whether a consuming projec
 
 Implemented command surface:
 
-- `engram profile ontology-output --profile-state .graphify/profile/profile-state.json --input extraction.json --out-dir .graphify/ontology` is the public CLI wrapper.
+- `engram profile ontology-output --profile-state .engram/profile/profile-state.json --input extraction.json --out-dir .engram/ontology` is the public CLI wrapper.
 - `ontology-output --profile-state <path> --input <path> --out-dir <dir>` is the skill runtime command.
 
 Both commands are inert unless the loaded ontology profile declares `outputs.ontology.enabled: true`. They compile deterministic artifacts from already-produced extraction/profile evidence and do not initialize an LLM port.
@@ -151,7 +151,7 @@ Both commands are inert unless the loaded ontology profile declares `outputs.ont
   "node_count": 0,
   "relation_count": 0,
   "wiki_page_count": 0,
-  "source_graph": ".graphify/graph.json"
+  "source_graph": ".engram/graph.json"
 }
 ```
 
@@ -245,8 +245,8 @@ Rules:
     "id": "source-ref-id",
     "source_file": "/absolute/source.pdf",
     "page": 12,
-    "sidecar": ".graphify/converted/pdf/example.md",
-    "image_artifact": ".graphify/converted/pdf/example_images/image_1.png",
+    "sidecar": ".engram/converted/pdf/example.md",
+    "image_artifact": ".engram/converted/pdf/example_images/image_1.png",
     "quote": "short source-backed excerpt",
     "bbox": [0, 0, 100, 100]
   }
@@ -341,7 +341,7 @@ Rules:
       "type": "Component",
       "label": "Synthetic component label",
       "aliases": ["alternate label"],
-      "wiki_path": ".graphify/ontology/wiki/entities/stable-node-id.md",
+      "wiki_path": ".engram/ontology/wiki/entities/stable-node-id.md",
       "source_refs": ["source-ref-id"],
       "relation_ids": ["stable-relation-id"]
     }
@@ -381,7 +381,7 @@ Ontology output validation checks:
 - wiki pages reference only exported node IDs
 - generated summaries cite evidence when citation policy requires it
 
-Validation output goes to `.graphify/ontology/validation.json` and profile reports. Its v1 envelope is structured:
+Validation output goes to `.engram/ontology/validation.json` and profile reports. Its v1 envelope is structured:
 
 ```json
 {
@@ -419,7 +419,7 @@ Automated tests should cover:
 
 ## UAT
 
-- Run a normal engram build without ontology outputs and verify no `.graphify/ontology/` directory exists.
+- Run a normal engram build without ontology outputs and verify no `.engram/ontology/` directory exists.
 - Run a synthetic profile with ontology outputs enabled and verify JSON artifacts are generated.
 - Open generated entity wiki pages and verify every statement traces back to evidence or registry data.
 - Introduce an invalid relation type in synthetic extraction and verify validation fails or warns according to policy.

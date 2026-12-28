@@ -35,7 +35,7 @@
   (D1).** The remainder of §9 (full promotion-rule detail) stays **co-spec**
   with the h2a `memory` lane; the producer wire-shape has since converged (§9.4).
 - Scope of Engram ownership: the **schema fields, the capability gating, and
-  the code predicates** are graphify-side. The **projector/executive role** that
+  the code predicates** are engram-side. The **projector/executive role** that
   would pick a view over cross-principal capitalisation/contradiction is an
   **h2a concept and a PARKED owner decision** (condition absent — single human
   today; §3.6); Engram provides only a **neutral reversible hook point**, no
@@ -268,7 +268,7 @@ port additions (`src/storage/types.ts`):
   tombstoned target out of EVERY read surface it exposes (§3.5, aggregates
   included), or it must not declare `append`.
 
-Forks storage raised and this closure resolves (graphify-side, for the
+Forks storage raised and this closure resolves (engram-side, for the
 principal gate):
 
 1. **A2 vs derived tables (load-bearing):** the fold-out MUST cover

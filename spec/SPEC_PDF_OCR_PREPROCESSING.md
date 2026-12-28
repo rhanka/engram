@@ -4,9 +4,9 @@
 
 - Product: Engram
 - Scope: PDF readability preflight and optional Mistral OCR normalization before semantic extraction
-- Runtime state root: `.graphify/`
+- Runtime state root: `.engram/`
 - Provider: `mistral-ocr` optional dependency
-- Default mode: `GRAPHIFY_PDF_OCR=auto`
+- Default mode: `ENGRAM_PDF_OCR=auto`
 
 ## Goal
 
@@ -14,22 +14,22 @@ Engram should not ask an assistant to reason directly over opaque binary PDFs wh
 
 ## Non-Goals
 
-- Do not implement a full OCRmyPDF clone in Graphify.
+- Do not implement a full OCRmyPDF clone in Engram.
 - Do not introduce a resident backend or remote Engram service.
 - Do not call Mistral OCR for every PDF blindly.
-- Do not make OCR output committed state by default; sidecars remain local `.graphify/` runtime artifacts.
+- Do not make OCR output committed state by default; sidecars remain local `.engram/` runtime artifacts.
 - Do not bypass upstream OCR package licenses by copying non-permissive code.
 
 ## Modes
 
-`GRAPHIFY_PDF_OCR` controls PDF OCR behavior:
+`ENGRAM_PDF_OCR` controls PDF OCR behavior:
 
 - `auto`: default. Run local preflight; call `mistral-ocr` only when text density is below threshold after `pdf-parse` plus optional `pdftotext` fallback, or when all local extraction fails.
 - `off`: do not preprocess OCR; keep the original PDF in the paper semantic input.
 - `always`: force Mistral OCR for every PDF. Missing API key or provider failures are hard errors.
 - `dry-run`: run local preflight and write artifacts, but never call Mistral OCR.
 
-`GRAPHIFY_PDF_OCR_MODEL` overrides the Mistral model. The default is `mistral-ocr-latest` through the `mistral-ocr` package.
+`ENGRAM_PDF_OCR_MODEL` overrides the Mistral model. The default is `mistral-ocr-latest` through the `mistral-ocr` package.
 
 ## Preflight Heuristic
 
@@ -49,7 +49,7 @@ This is deliberately conservative. Text-layer PDFs avoid paid OCR. Scanned/low-t
 
 ## Sidecar Contract
 
-Generated PDF artifacts live under `.graphify/converted/pdf/`:
+Generated PDF artifacts live under `.engram/converted/pdf/`:
 
 - `<stem>_<sha>.md`: Markdown semantic input
 - `<stem>_<sha>.ocr.json`: provider/preflight metadata
@@ -57,8 +57,8 @@ Generated PDF artifacts live under `.graphify/converted/pdf/`:
 
 The Markdown sidecar includes YAML frontmatter:
 
-- `graphify_source_file`: absolute original PDF path
-- `graphify_conversion`: `pdf-parse`, `pdftotext`, or `mistral-ocr`
+- `engram_source_file`: absolute original PDF path
+- `engram_conversion`: `pdf-parse`, `pdftotext`, or `mistral-ocr`
 
 The semantic detection copy removes successfully converted source PDFs from `files.paper`, adds Markdown sidecars to `files.document`, and adds extracted PDF image artifacts to `files.image`. The original detection remains the reporting/manifest source of truth.
 
@@ -72,8 +72,8 @@ The semantic detection copy removes successfully converted source PDFs from `fil
 
 Assistant skills must always run semantic preparation before cache lookup and semantic extraction. This step may produce:
 
-- transcript paths in `.graphify/.graphify_transcripts.json`
-- PDF OCR/preflight artifacts in `.graphify/.graphify_pdf_ocr.json`
+- transcript paths in `.engram/.engram_transcripts.json`
+- PDF OCR/preflight artifacts in `.engram/.engram_pdf_ocr.json`
 - an augmented semantic detection JSON with generated Markdown sidecars
 
 Semantic extraction reads generated PDF sidecars like normal docs. It should decode sidecar image artifacts when they carry figures, tables, diagrams, captions, or embedded text. The default path is assistant/platform vision in the semantic pass; a configured delegated OCR/vision provider can be used when available. Every extracted finding must preserve provenance back to the source PDF and sidecar artifact.
@@ -92,7 +92,7 @@ Automated tests cover:
 
 Manual UATs:
 
-- text PDF: run `$engram ./raw --pdf-ocr auto`; verify `.graphify/converted/pdf/*.md` is created through `pdf-parse`/`pdftotext` without a Mistral API call.
+- text PDF: run `$engram ./raw --pdf-ocr auto`; verify `.engram/converted/pdf/*.md` is created through `pdf-parse`/`pdftotext` without a Mistral API call.
 - scanned PDF with `MISTRAL_API_KEY`: run `$engram ./raw --pdf-ocr auto`; verify Markdown and image artifacts are created.
 - scanned PDF without `MISTRAL_API_KEY`: run `$engram ./raw --pdf-ocr auto`; verify a warning and no hard failure.
 - forced OCR: run `$engram ./raw --pdf-ocr always`; verify missing key fails clearly.

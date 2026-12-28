@@ -34,7 +34,7 @@
       - `engram-memory/assertion-family-registry.ts:66,267-365` (`reconciliationProposalIdV1`, `createAssertionFamilyRegistryV1` read-only L5 assertion reconciliation);
       - `engram-memory/recall.ts:34,38,44,163,173,209-214` (`HALF_LIFE_MS = 2_592_000_000` 30-day recency half-life, `RRF_K = 60`, `PPR_ALPHA = 0.85`);
       - `engram-memory/module-storage-neutral.ts:42` (`'scope-outbox-v1'` neutral outbox storage profile);
-      - `engram-memory/bounded-projection.ts:22-86` (`52_428_800` B `.graphify/graph.json` ceiling over `accepted_current` + `projection_eligible === true` envelopes only);
+      - `engram-memory/bounded-projection.ts:22-86` (`52_428_800` B `.engram/graph.json` ceiling over `accepted_current` + `projection_eligible === true` envelopes only);
       - `engram-live/scheduler.ts:3-14,53-64,86-337` (`Scheduler`, `WorkPriority = 'interactive' | 'backfill'`, 3:1 `interactiveQuantum` / `backfillQuantum` `:117,173`, `backfillReserveBytes` `:35,141-145`, `ScopeFencingTokenDto` validation `:56,133,238`, injected `ports.clock` `:54`, durable `readProgress`/`writeProgress`/`park` `:58-63`);
       - `engram-live/retention.ts:64-229` (`RetentionPort`, `deriveRetentionRequests`, `runRetentionPass` with injected `now: number` `:74,101-105` and immutable pass-entry scope snapshot `:170-175`);
       - `src/mcp/memory/schemas.ts:3657-3789` (`validateMemoryToolSchemaDialectV1`, closed Draft 2020-12 objects, zero `$defs`/`$ref`);

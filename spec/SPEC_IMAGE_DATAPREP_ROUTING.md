@@ -4,7 +4,7 @@
 
 - Product: Engram
 - Scope: optional image crop captioning and deterministic routing after OCR/PDF preparation
-- State root: `.graphify/`
+- State root: `.engram/`
 - Activation: explicit project config only
 - Default behavior: unchanged
 
@@ -110,15 +110,15 @@ dataprep:
     artifact_source: ocr_crops
     caption_schema: generic_image_caption_v1
     routing_profile: generic_image_routing_v1
-    primary_model: env:GRAPHIFY_IMAGE_PRIMARY_MODEL
-    deep_model: env:GRAPHIFY_IMAGE_DEEP_MODEL
+    primary_model: env:ENGRAM_IMAGE_PRIMARY_MODEL
+    deep_model: env:ENGRAM_IMAGE_DEEP_MODEL
     calibration:
-      rules_path: graphify/image-routing-rules.yaml
-      labels_path: graphify/image-routing-labels.yaml
+      rules_path: engram/image-routing-rules.yaml
+      labels_path: engram/image-routing-labels.yaml
     max_markdown_context_chars: 8000
     batch:
       completion_window: 24h
-      output_dir: .graphify/image-dataprep/batch
+      output_dir: .engram/image-dataprep/batch
 ```
 
 Rules:
@@ -130,14 +130,14 @@ Rules:
 - Missing model/provider config in `assistant` mode is valid because the assistant performs the work.
 - Missing model/provider config in `batch` or `mesh` mode fails before any partial provider call.
 - `calibration.rules_path` and `calibration.labels_path` are project-owned, versionable files resolved relative to the config file.
-- `.graphify/calibration/` stores run artifacts, reports and proposals; it is not the source of truth for accepted project rules.
+- `.engram/calibration/` stores run artifacts, reports and proposals; it is not the source of truth for accepted project rules.
 
 ## Artifact Contract
 
-Generated artifacts live under `.graphify/image-dataprep/`:
+Generated artifacts live under `.engram/image-dataprep/`:
 
 ```text
-.graphify/image-dataprep/
+.engram/image-dataprep/
   manifest.json
   captions/
     <artifact-id>.caption.json
@@ -169,10 +169,10 @@ Each image artifact reference contains:
 ```json
 {
   "id": "stable-artifact-id",
-  "path": ".graphify/converted/pdf/example_images/image_1.png",
+  "path": ".engram/converted/pdf/example_images/image_1.png",
   "source_file": "/absolute/source.pdf",
   "source_page": 12,
-  "source_sidecar": ".graphify/converted/pdf/example.md",
+  "source_sidecar": ".engram/converted/pdf/example.md",
   "source_kind": "ocr_crop",
   "mime_type": "image/png",
   "sha256": "sha256"
@@ -212,7 +212,7 @@ Each image artifact reference contains:
   "provenance": {
     "source_file": "/absolute/source.pdf",
     "source_page": 12,
-    "image_path": ".graphify/converted/pdf/example_images/image_1.png"
+    "image_path": ".engram/converted/pdf/example_images/image_1.png"
   }
 }
 ```
@@ -256,10 +256,10 @@ Engram must not ship magic default cascade rules. Deterministic rules are calibr
 
 The calibration workflow is:
 
-1. `sample`: Engram selects a deterministic, stratified set of image artifacts and writes `.graphify/calibration/<run-id>/samples.json`.
+1. `sample`: Engram selects a deterministic, stratified set of image artifacts and writes `.engram/calibration/<run-id>/samples.json`.
 2. `primary`: the configured primary model or assistant flow produces `generic_image_caption_v1` plus `generic_image_routing_v1` for every sample.
 3. `label`: an assistant acting as calibration analyst reviews samples, captions, and optional paired model outputs, then proposes labels in the project-owned labels file.
-4. `propose`: Engram or the assistant proposes a deterministic routing matrix in `.graphify/calibration/<run-id>/proposed-rules.yaml`.
+4. `propose`: Engram or the assistant proposes a deterministic routing matrix in `.engram/calibration/<run-id>/proposed-rules.yaml`.
 5. `replay`: Engram applies the proposed rules without provider calls and compares routes against labels.
 6. `decide`: Engram writes a calibration report with one decision: `accept_matrix`, `revise_matrix`, `reject_cascade`, or `pending_labels`.
 7. `promote`: only an accepted matrix can be copied into the project-owned `calibration.rules_path`.
@@ -329,7 +329,7 @@ routes:
 Rules:
 
 - Rules are project behavior and should be committed by consuming projects when used in production.
-- `.graphify/calibration/` proposals are not accepted rules.
+- `.engram/calibration/` proposals are not accepted rules.
 - A production cascade must require `decision: accept_matrix`.
 - If the matrix is not accepted, Engram must block automatic cascade routing and require `assistant`, `primary-only`, or `off`.
 
@@ -363,11 +363,11 @@ Provider-specific upload mechanics belong in the LLM execution adapter, not in t
 
 Implemented runtime command names:
 
-- `image-calibration-samples --manifest <json> --captions-dir <dir> --out-dir .graphify/calibration --run-id <id>` writes deterministic stratified samples.
+- `image-calibration-samples --manifest <json> --captions-dir <dir> --out-dir .engram/calibration --run-id <id>` writes deterministic stratified samples.
 - `image-calibration-replay --samples <json> --labels <yaml|json> --rules <yaml|json> --out <json>` runs TypeScript replay and writes the calibration decision.
 - `image-batch-export --manifest <json> --out <jsonl> --schema <name> --prompt <text>` writes primary provider-neutral JSONL.
 - `image-batch-export --pass deep --captions-dir <dir> --rules <yaml|json>` writes deep JSONL only when rules declare `decision: accept_matrix`.
-- `image-batch-import --input <jsonl> --out-dir .graphify/image-dataprep [--force]` imports normalized sidecars and refuses to overwrite valid existing sidecars unless forced.
+- `image-batch-import --input <jsonl> --out-dir .engram/image-dataprep [--force]` imports normalized sidecars and refuses to overwrite valid existing sidecars unless forced.
 
 These commands are runtime building blocks for skills and adapters. They do not submit provider jobs, read API keys, or make model calls.
 
@@ -417,7 +417,7 @@ Automated tests should cover:
 
 ## UAT
 
-- Run baseline `$engram .` in a repo without config and verify no `.graphify/image-dataprep/` is created.
+- Run baseline `$engram .` in a repo without config and verify no `.engram/image-dataprep/` is created.
 - Run configured assistant mode on synthetic OCR crops and verify a manifest is created without provider calls.
 - Import synthetic caption outputs and verify routing sidecars are generated.
 - Run profile validation and verify invalid type hints are warnings or errors according to profile policy.

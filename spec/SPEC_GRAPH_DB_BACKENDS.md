@@ -9,7 +9,7 @@
 - Scope: a **read/aggregation projection** on the existing push-only GraphStore mirror so
   group-by, hierarchy, neighborhood, antecedence, and time-window queries are served from a
   DB (Postgres / Spanner / Neo4j) instead of recomputed client-side on a 33 MB scene.
-- Non-goal: changing the canonical store. `.graphify/graph.json` stays the source of truth;
+- Non-goal: changing the canonical store. `.engram/graph.json` stays the source of truth;
   every backend remains a pushed projection that never mutates it.
 
 ## Motivation

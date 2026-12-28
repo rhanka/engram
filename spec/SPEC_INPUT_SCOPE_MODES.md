@@ -8,7 +8,7 @@ This document frames a future additive change for Engram input selection. It is 
 
 ## Problem
 
-Engram currently treats a requested folder as the corpus and then applies built-in pruning, `.graphifyignore`, sensitivity filters, and file-type classification. That is a good default for a knowledge-base folder, but too broad for a normal source repository:
+Engram currently treats a requested folder as the corpus and then applies built-in pruning, `.engramignore`, sensitivity filters, and file-type classification. That is a good default for a knowledge-base folder, but too broad for a normal source repository:
 
 - code repos often contain scratch files, generated artifacts, local notes, downloaded assets, or assistant outputs that are not part of the committed project;
 - assistant skills currently cannot clearly distinguish "analyze this codebase" from "analyze this folder as a knowledge base";
@@ -37,7 +37,7 @@ Rejected alternatives:
 
 Default public behavior.
 
-- If an explicit `graphify.yaml`/`--config` profile is active, use configured `inputs.corpus`; project config is already an explicit opt-in.
+- If an explicit `engram.yaml`/`--config` profile is active, use configured `inputs.corpus`; project config is already an explicit opt-in.
 - If the target is inside a Git repository with a valid `HEAD`, use `committed`.
 - If the target is not inside a Git repository, use `all`.
 - If Git exists but `HEAD` is missing, use `all` and emit a warning.
@@ -50,7 +50,7 @@ Code/review default for Git repositories.
 - Engram reads current worktree file contents for those committed paths when files still exist.
 - New untracked files are excluded until committed.
 - Deleted committed files are skipped with a count in scope diagnostics.
-- Existing `.graphifyignore`, sensitivity filtering, noise-dir pruning, and file classification still apply.
+- Existing `.engramignore`, sensitivity filtering, noise-dir pruning, and file classification still apply.
 
 This matches "only committed files" while still allowing modified content in committed files to be analyzed during active development.
 
@@ -69,7 +69,7 @@ This is useful when the user intentionally wants staged additions before commit,
 Knowledge-base and legacy-compatible mode.
 
 - File inventory is the current recursive folder walk.
-- Existing pruning and `.graphifyignore` rules still apply.
+- Existing pruning and `.engramignore` rules still apply.
 - Skills should recommend this only when the user asks for a corpus folder, paper folder, notes folder, screenshots, media, or a non-code knowledge base.
 
 ## Config And CLI Surface
@@ -79,19 +79,19 @@ Minimal future surface:
 - `engram <path> --scope auto|committed|tracked|all`
 - `engram update <path> --scope auto|committed|tracked|all`
 - `engram scope inspect <path> --scope auto|committed|tracked|all`
-- `graphify.yaml` optional key: `inputs.scope: auto|committed|tracked|all`
+- `engram.yaml` optional key: `inputs.scope: auto|committed|tracked|all`
 
 Precedence:
 
 1. CLI `--scope`
-2. `graphify.yaml` `inputs.scope`
+2. `engram.yaml` `inputs.scope`
 3. `auto`
 
 Profile/configured projects keep existing explicit corpus behavior. `inputs.scope` only affects how file inventories are built for configured corpus roots; it must not override `inputs.exclude`.
 
 ## Diagnostics
 
-Each run should write `.graphify/scope.json`:
+Each run should write `.engram/scope.json`:
 
 ```json
 {
@@ -104,7 +104,7 @@ Each run should write `.graphify/scope.json`:
   "included_files": 42,
   "excluded_untracked_files": 7,
   "missing_committed_files": 1,
-  "recommendation": "Use --scope all or graphify.yaml inputs.corpus for a knowledge-base folder."
+  "recommendation": "Use --scope all or engram.yaml inputs.corpus for a knowledge-base folder."
 }
 ```
 
@@ -115,7 +115,7 @@ Each run should write `.graphify/scope.json`:
 Skills should make the distinction explicit:
 
 - For architecture, code review, branch impact, or commit planning, run or update Engram in `auto` mode, which becomes committed scope in Git repos.
-- If the user asks to analyze a folder of papers, notes, screenshots, audio/video, exported docs, or a product knowledge base, suggest an explicit corpus folder and `--scope all`, or a `graphify.yaml` with `inputs.corpus`.
+- If the user asks to analyze a folder of papers, notes, screenshots, audio/video, exported docs, or a product knowledge base, suggest an explicit corpus folder and `--scope all`, or a `engram.yaml` with `inputs.corpus`.
 - If a Git repo contains many untracked documents/media, do not silently include them in code mode. Report that they are outside the committed code scope and suggest a corpus run.
 - Do not stage, commit, move, or delete files as part of scope selection.
 
@@ -124,7 +124,7 @@ Skills should make the distinction explicit:
 - Existing extraction, validation, semantic cache, PDF/OCR, transcription, profile dataprep, graph build, report, export, and wiki code paths remain reused.
 - Default behavior changes only for Git repositories without explicit config. This is intentional and should be documented as a safety correction.
 - `--scope all` preserves the current folder-walk behavior.
-- `.graphifyignore` remains authoritative after scope inventory selection.
+- `.engramignore` remains authoritative after scope inventory selection.
 - Sensitive-file filtering remains mandatory in every scope.
 
 ## Implementation Notes
@@ -150,8 +150,8 @@ Required tests:
 - Same repo with `--scope all`: includes both files if not ignored/sensitive.
 - Same repo with staged new file and `tracked`: includes staged path.
 - Non-Git temp folder with docs/images: `auto` resolves to `all`.
-- `graphify.yaml inputs.scope: all` includes explicit corpus files.
-- `.graphifyignore` excludes a file even if Git inventory selected it.
+- `engram.yaml inputs.scope: all` includes explicit corpus files.
+- `.engramignore` excludes a file even if Git inventory selected it.
 - Sensitive files are excluded in every scope.
 - `scope inspect` emits deterministic counts without building a graph.
 

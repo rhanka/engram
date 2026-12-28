@@ -9,7 +9,7 @@ table when that call was made, including the arguments against — those do not 
 being true now that the decision went the other way, and they are what to re-read if
 the rule ever needs revisiting.
 
-Date: 2026-08-08 · Baseline `main` = `64708bee` · Repo `rhanka/graphify`
+Date: 2026-08-08 · Baseline `main` = `64708bee` · Repo `rhanka/engram`
 
 Owner decision: branch protection is the real close; the local hook
 (`SPEC_MAIN_BRANCH_WRITE_GUARD.md`, `e4648dd6`) is an accident guard only.
@@ -17,7 +17,7 @@ Owner decision: branch protection is the real close; the local hook
 ## 0. Measured facts
 
 - **`main` is currently unprotected** — `gh api …/branches/main/protection` → 404.
-- **I hold `admin: true`** on `rhanka/graphify` (and `push: true`). I *can* apply
+- **I hold `admin: true`** on `rhanka/engram` (and `push: true`). I *can* apply
   this. I am **not** applying it: it gates every push from everyone including the
   owner and CI, which is the same class of act as the machine-wide `docker prune`
   that was routed to the owner.

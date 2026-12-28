@@ -5,7 +5,7 @@
 - Product: Engram
 - Scope: ontology lifecycle, reconciliation, patching, optional write surfaces
 - Spec state: baseline accepted; patch/MCP/candidate foundations implemented; read-only candidate API contract specified; candidate query helpers, decision-log preview parser, CLI/skill preview, MCP tools and HTTP/studio shell are implemented; public-pack-derived isolated UAT is executed; write-enabled studio remains open
-- State root: `.graphify/`
+- State root: `.engram/`
 - Activation: explicit ontology profile workflow only
 - Default behavior: unchanged and read-only
 
@@ -41,8 +41,8 @@ viewer or agent -> propose patch -> validate patch -> apply to authoritative pro
 
 Rules:
 
-- `.graphify/graph.json` is derived output and is never the direct write target.
-- `.graphify/ontology/*.json` artifacts are derived output unless a consuming project explicitly promotes selected artifacts.
+- `.engram/graph.json` is derived output and is never the direct write target.
+- `.engram/ontology/*.json` artifacts are derived output unless a consuming project explicitly promotes selected artifacts.
 - Write targets are project-owned sources: ontology profile files, registry files, reconciliation decision logs, or reviewed patch files.
 - Applying a patch must be deterministic and must not call an LLM.
 - LLMs and assistants may propose patches, but deterministic validation decides whether a patch is structurally acceptable.
@@ -103,7 +103,7 @@ reconciliation_policy:
 
 Engram should distinguish generated state from authoritative state.
 
-Generated state under `.graphify/`:
+Generated state under `.engram/`:
 
 - profile state
 - extraction candidates
@@ -113,7 +113,7 @@ Generated state under `.graphify/`:
 - temporary patch previews
 - local audit scratch
 
-Project-owned state outside `.graphify/`:
+Project-owned state outside `.engram/`:
 
 - ontology profile YAML/JSON
 - registry CSV/JSON/YAML files
@@ -124,7 +124,7 @@ Project-owned state outside `.graphify/`:
 Default generated paths:
 
 ```text
-.graphify/ontology/
+.engram/ontology/
   reconciliation/
     candidates.json
     validation.json
@@ -139,8 +139,8 @@ When a project wants decisions to be versioned, Engram should support explicit e
 outputs:
   ontology:
     reconciliation:
-      decisions_path: graphify/reconciliation/decisions.jsonl
-      patches_path: graphify/reconciliation/patches.jsonl
+      decisions_path: engram/reconciliation/decisions.jsonl
+      patches_path: engram/reconciliation/patches.jsonl
 ```
 
 Engram must not assume those paths by default.
@@ -198,12 +198,12 @@ Patch validation checks:
 Proposed deterministic commands:
 
 ```bash
-engram ontology candidates --profile-state .graphify/profile/profile-state.json --out .graphify/ontology/reconciliation/candidates.json
-engram ontology patch validate --profile-state .graphify/profile/profile-state.json --patch patch.json
-engram ontology patch apply --profile-state .graphify/profile/profile-state.json --patch patch.json --dry-run
-engram ontology patch apply --profile-state .graphify/profile/profile-state.json --patch patch.json --write
-engram ontology patch export --profile-state .graphify/profile/profile-state.json --out graphify/reconciliation/patches.jsonl
-engram ontology rebuild --config graphify.yaml
+engram ontology candidates --profile-state .engram/profile/profile-state.json --out .engram/ontology/reconciliation/candidates.json
+engram ontology patch validate --profile-state .engram/profile/profile-state.json --patch patch.json
+engram ontology patch apply --profile-state .engram/profile/profile-state.json --patch patch.json --dry-run
+engram ontology patch apply --profile-state .engram/profile/profile-state.json --patch patch.json --write
+engram ontology patch export --profile-state .engram/profile/profile-state.json --out engram/reconciliation/patches.jsonl
+engram ontology rebuild --config engram.yaml
 ```
 
 Rules:
@@ -222,7 +222,7 @@ The existing `engram serve` MCP server remains read-only by default.
 Mutation tools are exposed only through an explicit write mode:
 
 ```bash
-engram ontology serve --write --config graphify.yaml
+engram ontology serve --write --config engram.yaml
 ```
 
 Proposed MCP tools:
@@ -298,7 +298,7 @@ Decision-log preview responses use this wrapper:
   "items": [
     {
       "source": "authoritative",
-      "path": "graphify/reconciliation/decisions.jsonl",
+      "path": "engram/reconciliation/decisions.jsonl",
       "recorded_at": "ISO-8601",
       "patch": {}
     }
@@ -343,7 +343,7 @@ A browser UI needs a local HTTP API. A static `graph.html` cannot write safely.
 Proposed command:
 
 ```bash
-engram ontology studio --config graphify.yaml
+engram ontology studio --config engram.yaml
 ```
 
 Read-only studio mode:
@@ -355,7 +355,7 @@ Read-only studio mode:
 Write-enabled studio mode:
 
 ```bash
-engram ontology studio --config graphify.yaml --write
+engram ontology studio --config engram.yaml --write
 ```
 
 Write mode:
@@ -498,10 +498,10 @@ Scene node `id` field — see `StudioSceneNode` in `src/studio-scene.ts`.
 
 ## UAT
 
-- Public-pack-derived isolated UAT was executed in `/tmp/graphify-mystery-uat` from `../public-domaine-mystery-sagas-pack`.
+- Public-pack-derived isolated UAT was executed in `/tmp/engram-mystery-uat` from `../public-domaine-mystery-sagas-pack`.
 - The UAT validated the profile, ran dataprep on `3` semantic files, compiled ontology outputs with `12` nodes, `6` relations and `11` wiki pages, and generated a deterministic Holmes entity-match candidate queue.
 - Patch validation covered valid `accept_match`, `merge_alias`, `add_relation`, `set_status` and `reject_match` scenarios, plus invalid evidence-ref, status-transition and relation-endpoint scenarios.
-- Patch dry-run reported only authoritative decision log, audit log and stale-marker changed files; write apply appended to both configured decision/audit logs and marked `.graphify/needs_update`.
+- Patch dry-run reported only authoritative decision log, audit log and stale-marker changed files; write apply appended to both configured decision/audit logs and marked `.engram/needs_update`.
 - Read-only studio API routes were verified for candidates, decision-log and rebuild-status; responses used relative paths and reported `needs_update: true` after write apply.
 - Run ontology output generation on a synthetic profile and produce reconciliation candidates.
 - Validate a patch that accepts a candidate match.

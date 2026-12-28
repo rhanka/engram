@@ -4,7 +4,7 @@
 
 - Product: Engram conductor workflow
 - Scope: operational harness for WP0-WP8 coordination
-- Source of truth: `track`, workspace `graphify-conductor`
+- Source of truth: `track`, workspace `engram-conductor`
 - Current trigger: WP8, "Harness migration out of superpowers rituals"
 - Non-goal: changing Engram runtime code, CI config, or agent skills
 
@@ -16,7 +16,7 @@ This document replaces implicit superpowers rituals with explicit conductor gate
 
 Minimum track contract:
 
-- Each WP has one `track` row in workspace `graphify-conductor`.
+- Each WP has one `track` row in workspace `engram-conductor`.
 - Delegated workers report against the WP id, not against ad-hoc chat labels.
 - `realization` says what the worker claims: `to-do`, `in-progress`, `done`, `cancelled`, or `rejected`.
 - `acceptance` says what the conductor has verified: `unknown`, `pass`, `fail`, `stale`, or `waived`.
@@ -120,8 +120,8 @@ Run this sequence at the start of any conductor session or after context loss:
 3. Check graph freshness before relying on graph semantics:
 
    ```sh
-   test -f .graphify/needs_update && echo stale
-   engram summary --graph .graphify/graph.json
+   test -f .engram/needs_update && echo stale
+   engram summary --graph .engram/graph.json
    ```
 
 4. Inventory live coordination:

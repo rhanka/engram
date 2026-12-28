@@ -3,18 +3,18 @@
 ## Status
 
 - Product: Engram
-- Scope: opt-in multi-backend graph mirrors over `.graphify/graph.json`
+- Scope: opt-in multi-backend graph mirrors over `.engram/graph.json`
 - Activation: explicit config, CLI flags, or environment variables only
 - Default behavior: file-only; no driver loaded, no secret read, no network call
 - Product decision (user, 2026-06-08): "offer ALL storage options" — additive only
 - Delivery: PR1 is this spec; implementation follows the roadmap below
 - CLI and config surfaces in this document are PROPOSED; they freeze at PR5
 
-This spec defines an opt-in storage mirror layer for the Engram knowledge graph. `.graphify/graph.json` remains the single source of truth and the absolute default. External graph backends — Neo4j first, Spanner Graph second, with the door open for SQLite and Memgraph — are mirrors: pushed projections of the file graph, never a source. The design mirrors the LLM execution ports (`SPEC_LLM_EXECUTION_PORTS.md`): a narrow port, optional adapters, explicit activation, and a strict no-op default.
+This spec defines an opt-in storage mirror layer for the Engram knowledge graph. `.engram/graph.json` remains the single source of truth and the absolute default. External graph backends — Neo4j first, Spanner Graph second, with the door open for SQLite and Memgraph — are mirrors: pushed projections of the file graph, never a source. The design mirrors the LLM execution ports (`SPEC_LLM_EXECUTION_PORTS.md`): a narrow port, optional adapters, explicit activation, and a strict no-op default.
 
 ## Problem
 
-Graphify already serializes a complete graph to `.graphify/graph.json` and can emit a Cypher file through `graphify export neo4j` (`src/cli.ts:3663`). It also carries a legacy live push, `pushToNeo4j` (`src/export.ts:603`), exposed through the skill runtime `push-neo4j` command (`src/skill-runtime.ts:1446`). This surface has four problems:
+Engram already serializes a complete graph to `.engram/graph.json` and can emit a Cypher file through `engram export neo4j` (`src/cli.ts:3663`). It also carries a legacy live push, `pushToNeo4j` (`src/export.ts:603`), exposed through the skill runtime `push-neo4j` command (`src/skill-runtime.ts:1446`). This surface has four problems:
 
 - The live push issues one Cypher statement per node and per edge. It is unusable beyond a few thousand elements.
 - There is no staleness model: nothing records what was pushed, when, or whether the backend still matches the current `graph.json`.
@@ -26,23 +26,23 @@ Without an explicit port, backend logic will leak into export, watch, skill-runt
 ## Goals
 
 - Offer all storage options additively, behind one narrow `GraphStore` port.
-- Keep `.graphify/graph.json` as the source of truth and the absolute default.
+- Keep `.engram/graph.json` as the source of truth and the absolute default.
 - Make every backend an opt-in mirror: pushed projection, never a source.
 - Load drivers only on demand: every driver is an `optionalDependency` resolved through dynamic `import()`.
 - Detect staleness by comparing the file graph `topology_signature` with backend snapshot metadata.
 - Fail with actionable errors when a driver is missing.
 - Ship shared contract tests so every backend behaves identically at the port boundary.
-- Keep secrets out of YAML config, `.graphify/` artifacts, and command output.
+- Keep secrets out of YAML config, `.engram/` artifacts, and command output.
 
 ## Non-Goals
 
 This section is the architecture boundary. These exclusions are deliberate.
 
-- **No artifact-store abstraction.** The `.graphify/` artifact store is NOT abstracted. There is no VFS or `ArtifactStore` interface; `resolveGraphifyPaths()` (`src/paths.ts`) stays intact. Reasons: the portable-artifacts contract assumes a real directory tree, roughly 150 call sites perform direct file I/O against `.graphify/`. Mirrors sit beside the file store; they do not replace it.
+- **No artifact-store abstraction.** The `.engram/` artifact store is NOT abstracted. There is no VFS or `ArtifactStore` interface; `resolveEngramPaths()` (`src/paths.ts`) stays intact. Reasons: the portable-artifacts contract assumes a real directory tree, roughly 150 call sites perform direct file I/O against `.engram/`. Mirrors sit beside the file store; they do not replace it.
 - **No pull or bidirectional sync in v1.** `engram store pull` is reserved as a possible v2 surface and is NOT promised. Mutations follow the existing product rule (`SPEC_ENGRAM.md:111`): review decisions are expressed as validated patches against project-owned sources, Engram rebuilds `graph.json`, and the mirror is re-pushed. A backend is never read back into the graph.
 - **No resident backend.** Engram does not gain a daemon, a server dependency, or a managed database.
 - **No automatic push without explicit config.** `autoPush` defaults to `false` and only an explicit config block can enable it.
-- **No secrets in YAML or in `.graphify/`.** Credentials are environment-only.
+- **No secrets in YAML or in `.engram/`.** Credentials are environment-only.
 - **No default-path behavior change.** `$engram`, builds, updates, hooks, watch, exports and queries are byte-identical when no store is configured.
 
 ## Compatibility Contract
@@ -52,7 +52,7 @@ Without explicit storage config:
 - no backend driver is loaded or evaluated
 - no secret or credential environment variable is read
 - no network call is made
-- `.graphify/graph.json` and every other artifact are unchanged
+- `.engram/graph.json` and every other artifact are unchanged
 
 Every driver lives in `optionalDependencies` and is resolved through dynamic `import()` at the moment a store command runs. This is the existing pattern for `neo4j-driver` (`src/export.ts:603`) and `chokidar` (`src/watch.ts:450`); the storage layer generalizes it instead of inventing a new loading mechanism.
 
@@ -188,7 +188,7 @@ Mirrors drift. The product must detect drift cheaply, from both sides:
 
 - **Backend side.** Every push writes a `GraphifyMeta` record into the backend (a node in Neo4j, a row in tabular backends) carrying `{namespace, topology_signature, pushed_at, tool_version}`. `readSnapshotMeta()` returns it.
 - **File side.** `graph.json` already embeds `topology_signature` (computed in `src/export.ts:411` and written at serialization, `src/export.ts:490`). `engram store status` compares the file signature with the backend `GraphifyMeta` and reports `in-sync`, `stale`, or `never-pushed`.
-- **Local state.** Push bookkeeping is cached in `.graphify/store-state.json` — store id, namespace, last pushed signature and timestamp. It never contains a URI, user, password or any secret. The file is added to the `LOCAL_LIFECYCLE_FILES` contract in `src/portable-artifacts.ts` (line 25) so it is treated as local lifecycle state, exactly like `branch.json` and `worktree.json`, and never flagged as a portability issue nor committed.
+- **Local state.** Push bookkeeping is cached in `.engram/store-state.json` — store id, namespace, last pushed signature and timestamp. It never contains a URI, user, password or any secret. The file is added to the `LOCAL_LIFECYCLE_FILES` contract in `src/portable-artifacts.ts` (line 25) so it is treated as local lifecycle state, exactly like `branch.json` and `worktree.json`, and never flagged as a portability issue nor committed.
 
 Staleness is advisory: a stale mirror never blocks builds, queries or exports.
 
@@ -211,11 +211,11 @@ engram store query  "<statement>"   # optional, capability-gated
 
 Environment variables:
 
-- `GRAPHIFY_STORE` — default store id when `--store` is omitted
-- `GRAPHIFY_NEO4J_URI`, `GRAPHIFY_NEO4J_USER`, `GRAPHIFY_NEO4J_PASSWORD`, `GRAPHIFY_NEO4J_DATABASE`
-- `GRAPHIFY_SPANNER_PROJECT`, `GRAPHIFY_SPANNER_INSTANCE`, `GRAPHIFY_SPANNER_DATABASE` — Spanner authenticates through Application Default Credentials (ADC); there is no password variable by design
+- `ENGRAM_STORE` — default store id when `--store` is omitted
+- `ENGRAM_NEO4J_URI`, `ENGRAM_NEO4J_USER`, `ENGRAM_NEO4J_PASSWORD`, `ENGRAM_NEO4J_DATABASE`
+- `ENGRAM_SPANNER_PROJECT`, `ENGRAM_SPANNER_INSTANCE`, `ENGRAM_SPANNER_DATABASE` — Spanner authenticates through Application Default Credentials (ADC); there is no password variable by design
 
-YAML config block (in `graphify.yaml` / `.graphify/config.yaml`):
+YAML config block (in `engram.yaml` / `.engram/config.yaml`):
 
 ```yaml
 storage:
@@ -244,7 +244,7 @@ The first real backend, built by extracting and fixing the legacy push:
 - **Sanitization.** Labels and relationship types are interpolated into Cypher and must pass through the existing `neo4jLabel` sanitizer (`src/export.ts:576`) to prevent Cypher injection from extracted file types or relation names. Property values go through driver parameters, never string interpolation.
 - **Merge semantics.** `mode: "merge"` uses `MERGE` keyed on the node id within the namespace; `mode: "replace"` deletes the namespace subgraph first.
 - **Compatibility wrapper.** The public `pushToNeo4j` export is preserved as a thin wrapper over the new adapter — soft-deprecated, documented as legacy, and locked by `tests/public-api.test.ts:67`. Removing it is out of scope.
-- **Skill runtime.** The `push-neo4j` runtime command (`src/skill-runtime.ts:1446`) currently requires `--password` on the command line; it migrates to reading `GRAPHIFY_NEO4J_PASSWORD` from the environment, with the flag kept temporarily as a deprecated fallback.
+- **Skill runtime.** The `push-neo4j` runtime command (`src/skill-runtime.ts:1446`) currently requires `--password` on the command line; it migrates to reading `ENGRAM_NEO4J_PASSWORD` from the environment, with the flag kept temporarily as a deprecated fallback.
 
 ## Spanner Graph (Study)
 
@@ -253,7 +253,7 @@ Spanner Graph is schema-first; the adapter design is staged accordingly.
 - **Schema.** Two tables, `graphify_nodes` and `graphify_edges` (interleaved or foreign-keyed on node ids, namespaced), plus a `CREATE PROPERTY GRAPH` statement projecting them as a queryable graph.
 - **Writes.** Batched `insertOrUpdate` mutations map directly onto the `merge` mode; `replace` deletes the namespace rows first.
 - **Reads.** GQL statements run through `database.run()`; `capabilities.query` is `true` once the live adapter lands.
-- **v1 scope: export artifacts only.** `engram export spanner` writes pure-file DDL/DML artifacts (schema statements plus batched mutation files) under `.graphify/`. Zero driver, zero network, zero credentials — same product shape as `engram export neo4j` producing `cypher.txt`.
+- **v1 scope: export artifacts only.** `engram export spanner` writes pure-file DDL/DML artifacts (schema statements plus batched mutation files) under `.engram/`. Zero driver, zero network, zero credentials — same product shape as `engram export neo4j` producing `cypher.txt`.
 - **v2 scope: live adapter.** A `spanner` `GraphStore` using `@google-cloud/spanner` as an optionalDependency, ADC auth, validated against the Spanner emulator first. Building it is a separate decision taken after PR7 (see Roadmap).
 
 ## Future Backends (Door Open)
@@ -269,14 +269,14 @@ Neither backend is scheduled. Each requires only: a `GraphStoreFactory`, an opti
 
 Credentials can be supplied by:
 
-- environment variables (`GRAPHIFY_NEO4J_*`; ADC for Spanner)
+- environment variables (`ENGRAM_NEO4J_*`; ADC for Spanner)
 - shell session exports
 - an uncommitted local `.env` loaded by the user's shell, not by Engram
 
 Secrets must not be:
 
 - written in the `storage:` YAML block (validation error)
-- written to `.graphify/`, including `store-state.json`
+- written to `.engram/`, including `store-state.json`
 - embedded in `GraphifyMeta` records pushed to backends
 - included in reports or `GraphPushResult`
 - printed in command output, including error messages
@@ -295,17 +295,17 @@ Secrets must not be:
 
 - **Unit (driver-injected).** Adapters are tested with fake drivers through `StoreTestDeps`, capturing emitted statements: batch UNWIND shapes, sanitized labels, merge vs replace statements, GraphifyMeta stamping, dry-run short-circuit.
 - **Shared contract tests.** A `describeGraphStoreContract()` suite runs against `FileGraphStore` and an `InMemoryGraphStore`: idempotent merge, replace clears the namespace, dryRun makes no writes, snapshot meta round-trip, capability gating. Every future backend must pass the same suite.
-- **Gated live suites.** Real-backend tests are skip-by-default and activate only with `GRAPHIFY_TEST_NEO4J_URI` (Neo4j) or `SPANNER_EMULATOR_HOST` (Spanner emulator). CI does not require them.
+- **Gated live suites.** Real-backend tests are skip-by-default and activate only with `ENGRAM_TEST_NEO4J_URI` (Neo4j) or `SPANNER_EMULATOR_HOST` (Spanner emulator). CI does not require them.
 - **Import guard.** A test asserts that importing `src/index.ts` never evaluates `neo4j-driver` (or any store driver). This makes the Compatibility Contract enforceable instead of aspirational.
 - **Config validation.** Secrets in the `storage:` YAML block are rejected; `autoPush` requires an explicit mirror entry.
 
 ## UAT
 
-- Run baseline `$engram .` with no storage config and verify no driver loading, no credential reads, and an unchanged `.graphify/` tree (modulo normal build outputs).
+- Run baseline `$engram .` with no storage config and verify no driver loading, no credential reads, and an unchanged `.engram/` tree (modulo normal build outputs).
 - Run `engram store push --store neo4j --dry-run` without `neo4j-driver` installed and verify the actionable install message.
 - Push a real graph to a local Neo4j, re-push in `merge` mode, and verify node/edge counts are stable (idempotency).
 - Mutate the corpus, rebuild, run `engram store status`, and verify the mirror is reported `stale`; re-push and verify `in-sync`.
-- Verify `.graphify/store-state.json` contains no URI, user or password, and that `engram portable-check .graphify` treats it as local lifecycle state.
+- Verify `.engram/store-state.json` contains no URI, user or password, and that `engram portable-check .engram` treats it as local lifecycle state.
 - Put a `password:` key in the `storage:` YAML block and verify validation fails before any connection.
 
 ## Delivery Roadmap
@@ -328,7 +328,7 @@ Five points are PROPOSED, not frozen. The freeze happens at PR5 only; until then
 1. **CLI group naming.** PROPOSED: a new `engram store` command group. Alternative: extend the existing `engram export` group (e.g. `export neo4j --push`). Default rationale: export produces artifacts, store talks to live backends; conflating them blurs the no-network contract of `export`.
 2. **Mirror positioning.** PROPOSED: push-only mirrors in v1, `store pull` reserved and unpromised for v2. Alternative: commit to a pull surface now. Default rationale: pull contradicts the patch-and-rebuild mutation rule (`SPEC_ENGRAM.md:111`) and would need its own reconciliation spec.
 3. **Config schema and secret policy.** PROPOSED: `storage.mirrors[]` YAML block with env-only secrets and a validation error on YAML credentials. Alternative: allow `env:NAME` indirection inside the block, as `llm_execution` does. Default rationale: start stricter; relaxing later is compatible, tightening later is not.
-4. **CI for live Neo4j.** PROPOSED: live Neo4j suites are manual-only (developer-run with `GRAPHIFY_TEST_NEO4J_URI`). Alternative: a GitHub Actions service container running Neo4j on a nightly or labeled workflow. Default rationale: keep CI hermetic until the adapter stabilizes.
+4. **CI for live Neo4j.** PROPOSED: live Neo4j suites are manual-only (developer-run with `ENGRAM_TEST_NEO4J_URI`). Alternative: a GitHub Actions service container running Neo4j on a nightly or labeled workflow. Default rationale: keep CI hermetic until the adapter stabilizes.
 5. **Spanner v1 scope.** DECIDED (PR7): v1 ships `engram export spanner` artifacts only (DDL + DML files, no driver). Live adapter remains a post-PR7 decision (PR8).
 
 ## 2026-10-11 Amendment: Live Code/Git Only (Q5 A)
@@ -351,7 +351,7 @@ Required live guarantees include:
 - Latest authorized local hunks only, encrypted before persistence under Q2 B, with host-held keys and private snapshot purge on unregister. Policy applies equally to derived symbols, indexes, logs and temporary data.
 - Q6 A publication of authorized committed facts, refs and PRs only; omit or tenant-pseudonymize emails and exclude private index/working-tree material. Tenant/clone/worktree isolation and source/generation/coverage accompany reads.
 
-No global `.graphify/` or `.engram/` artifact-store abstraction, corpus/annotation migration, canonical-memory change, raw SQL access to memory or general remote-fetch expansion is authorized here. Additional graph engines are deferred implementations, not forbidden future capabilities: keep SQL-specific semantics out of the public port. Without a live declaration, existing mirror defaults and import/credential/no-network contracts remain applicable; explicit non-live workflows are still governed by the earlier sections.
+No global `.engram/` or `.engram/` artifact-store abstraction, corpus/annotation migration, canonical-memory change, raw SQL access to memory or general remote-fetch expansion is authorized here. Additional graph engines are deferred implementations, not forbidden future capabilities: keep SQL-specific semantics out of the public port. Without a live declaration, existing mirror defaults and import/credential/no-network contracts remain applicable; explicit non-live workflows are still governed by the earlier sections.
 
 S0 records the contract amendment. Live specification A01–A17 and plan/09 define implementation acceptance, with L3a qualification still `unverified`; this section does not declare a delivered live storage port.
 

@@ -67,11 +67,11 @@ spec:
 - `src/citation-policy.ts` sets the global default to `{ describeCap: 10,
   inlineTopK: 8 }`.
 - long-document and entity-corpus defaults also set `inlineTopK: 8`.
-- `resolveCitationPolicyForRoot()` reads `.graphify_detect.json` and CLI flags,
+- `resolveCitationPolicyForRoot()` reads `.engram_detect.json` and CLI flags,
   then calls `resolveCitationPolicy()` with no project config tier.
 - the code comment explicitly says the config tier is inert in v1: the
   `citations:` YAML block is not wired into the code-mode CLI.
-- the public mystery pack `graphify.yaml` declares `dataprep.citation_minimum:
+- the public mystery pack `engram.yaml` declares `dataprep.citation_minimum:
   section`, but no target citation surface such as full display via sidecar or
   a project-specific top-K.
 
@@ -116,7 +116,7 @@ metrics.
 - Stamp every producing run with the resolved target and resolved policy so
   actual outputs can be compared with what was intended.
 - Provide a deterministic `engram qa` command that evaluates the final bundle,
-  not only the intermediate `.graphify/graph.json`.
+  not only the intermediate `.engram/graph.json`.
 - Make QA generic and project-configured; no Sherlock or mystery constants in
   Engram core.
 - Make publication/export commands able to fail closed when the target says QA
@@ -137,7 +137,7 @@ metrics.
 
 ## Proposed Target Config
 
-Add a `quality.targets` block to `graphify.yaml` / `.graphify/config.yaml`.
+Add a `quality.targets` block to `engram.yaml` / `.engram/config.yaml`.
 Each target is a named contract for a publishable surface.
 
 ```yaml
@@ -145,13 +145,13 @@ quality:
   targets:
     mystery_public_studio:
       kind: studio-static-bundle
-      bundle_path: .graphify/studio
-      baseline_bundle_path: .graphify/baselines/public-studio-0.14.1
+      bundle_path: .engram/studio
+      baseline_bundle_path: .engram/baselines/public-studio-0.14.1
       publication:
         blocking: true
         require_resolved_manifest: true
         data_only_chrome: true
-        chrome_reference_path: .graphify/baselines/public-studio-0.14.1
+        chrome_reference_path: .engram/baselines/public-studio-0.14.1
         deny_source_path_patterns:
           - ".graphify/scratch/**"
         data_allowlist:
@@ -233,8 +233,8 @@ Rules:
 ## Config Resolution
 
 - Config discovery follows the existing project config search order:
-  `graphify.yaml`, `graphify.yml`, `.graphify/config.yaml`,
-  `.graphify/config.yml`.
+  `engram.yaml`, `engram.yml`, `.engram/config.yaml`,
+  `.engram/config.yml`.
 - Relative paths in a target resolve from the config file directory.
 - `--target <id>` selects `quality.targets.<id>`.
 - `--bundle <path>` overrides the target `bundle_path` only for the QA input
@@ -294,7 +294,7 @@ cannot be served as a target publication without provenance.
 
 Every target-selected command that writes a publication-targetable bundle must
 emit a manifest next to the output or under
-`.graphify/runs/<run-id>/resolved-target.json`. Non-target scratch commands may
+`.engram/runs/<run-id>/resolved-target.json`. Non-target scratch commands may
 omit it, but then they cannot pass a blocking publication target.
 
 ```json
@@ -311,25 +311,25 @@ omit it, but then they cannot pass a blocking publication target.
   "artifacts": {
     "graph.json": {
       "bundle_path": "graph.json",
-      "source_path": ".graphify/runs/2026-06-17/graph.json",
+      "source_path": ".engram/runs/2026-06-17/graph.json",
       "source_kind": "generated",
       "sha256": "sha256:..."
     },
     "scene.json": {
       "bundle_path": "scene.json",
-      "source_path": ".graphify/runs/2026-06-17/scene.json",
+      "source_path": ".engram/runs/2026-06-17/scene.json",
       "source_kind": "generated",
       "sha256": "sha256:..."
     },
     "reconciliation-candidates.json": {
       "bundle_path": "reconciliation-candidates.json",
-      "source_path": ".graphify/runs/2026-06-17/reconciliation-candidates.json",
+      "source_path": ".engram/runs/2026-06-17/reconciliation-candidates.json",
       "source_kind": "generated",
       "sha256": "sha256:..."
     },
     "ontology/citations.json": {
       "bundle_path": "ontology/citations.json",
-      "source_path": ".graphify/runs/2026-06-17/ontology/citations.json",
+      "source_path": ".engram/runs/2026-06-17/ontology/citations.json",
       "source_kind": "generated",
       "sha256": "sha256:..."
     }
@@ -358,14 +358,14 @@ omit it, but then they cannot pass a blocking publication target.
     }
   },
   "inputs": {
-    "config_path": "graphify.yaml",
-    "graph_path": ".graphify/graph.json",
-    "bundle_path": ".graphify/studio"
+    "config_path": "engram.yaml",
+    "graph_path": ".engram/graph.json",
+    "bundle_path": ".engram/studio"
   },
   "extraction_units": [
     {
       "id": "batch-000",
-      "source_path": ".graphify/extraction/batch-000.json",
+      "source_path": ".engram/extraction/batch-000.json",
       "contract_id": "graphify_all_extracted_entity_citations_v1",
       "contract_hash": "sha256:...",
       "citation_mode": "all_extracted"
@@ -377,7 +377,7 @@ omit it, but then they cannot pass a blocking publication target.
 The `contract` object above is abbreviated for readability; a real embedded
 contract must contain the full canonical contract fields from
 `## Structured Citation Extraction Contract`, or reference a built-in contract
-ID/hash known to Graphify.
+ID/hash known to Engram.
 
 The manifest is evidence, not the source of truth. QA verifies that the manifest
 matches the project target and that the final bundle matches the manifest. For a
@@ -411,9 +411,9 @@ are separate facts and are validated separately.
 Add:
 
 ```bash
-engram qa --target mystery_public_studio --bundle .graphify/studio
-engram qa --target mystery_public_studio --bundle .graphify/studio --write-report
-engram qa --target mystery_public_studio --bundle .graphify/studio --fail-on-error
+engram qa --target mystery_public_studio --bundle .engram/studio
+engram qa --target mystery_public_studio --bundle .engram/studio --write-report
+engram qa --target mystery_public_studio --bundle .engram/studio --fail-on-error
 ```
 
 Output:
@@ -424,7 +424,7 @@ Output:
   "target_id": "mystery_public_studio",
   "target_hash": "sha256:...",
   "manifest_hash": "sha256:...",
-  "bundle_path": ".graphify/studio",
+  "bundle_path": ".engram/studio",
   "artifact_hashes": {
     "graph.json": "sha256:...",
     "scene.json": "sha256:...",
@@ -435,7 +435,7 @@ Output:
     "data_only": true,
     "data_allowlist_hash": "sha256:...",
     "bundle_non_data_tree_hash": "sha256:...",
-    "chrome_reference_path": ".graphify/baselines/public-studio-0.14.1",
+    "chrome_reference_path": ".engram/baselines/public-studio-0.14.1",
     "chrome_reference_tree_hash": "sha256:..."
   },
   "status": "failed",
@@ -564,8 +564,8 @@ bundle before serving, copying, or pushing it. The following example uses the
 proposed `engram studio bundle` command, which the CLI does not yet provide.
 
 ```bash
-engram studio bundle --target mystery_public_studio --out .graphify/studio-next
-engram qa --target mystery_public_studio --bundle .graphify/studio-next --fail-on-error
+engram studio bundle --target mystery_public_studio --out .engram/studio-next
+engram qa --target mystery_public_studio --bundle .engram/studio-next --fail-on-error
 ```
 
 If `quality.targets.<id>.publication.blocking` is true, the publication command
@@ -587,10 +587,10 @@ serve, copy, or push a bundle through a publication command.
 
 Recommendation: store target contracts in project config under
 `quality.targets`. This keeps the decision source-controlled and reviewable.
-Generated `.graphify/runs/*/resolved-target.json` files are evidence only.
+Generated `.engram/runs/*/resolved-target.json` files are evidence only.
 
-Alternative: store targets only under `.graphify/targets/*.json`. That is
-easier for generated state but weaker for review because `.graphify` may be
+Alternative: store targets only under `.engram/targets/*.json`. That is
+easier for generated state but weaker for review because `.engram` may be
 ignored or overwritten.
 
 ### D2 - Citation inline surface
@@ -689,7 +689,7 @@ not a substitute for full-store coverage.
 
 ## Implementation Notes
 
-- Extend `GraphifyProjectConfig` / `NormalizedProjectConfig` with
+- Extend `EngramProjectConfig` / `NormalizedProjectConfig` with
   `quality.targets`.
 - Add a target-only loader so `engram qa` can read `quality.targets` without
   requiring `profile.path` / `inputs.corpus`.

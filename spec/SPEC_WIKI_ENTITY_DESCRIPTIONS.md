@@ -43,8 +43,8 @@ Default wiki generation stays unchanged.
 Implemented render-only CLI shape:
 
 ```bash
-engram export wiki --graph .graphify/graph.json --descriptions .graphify/wiki-descriptions.json
-engram export obsidian --graph .graphify/graph.json --descriptions .graphify/wiki-descriptions.json
+engram export wiki --graph .engram/graph.json --descriptions .engram/wiki-descriptions.json
+engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki-descriptions.json
 ```
 
 The render path consumes an existing sidecar index and must not call a provider.
@@ -54,8 +54,8 @@ Planned generation CLI shape:
 ```bash
 engram . --wiki --wiki-descriptions
 engram . --wiki --wiki-descriptions --wiki-community-descriptions
-engram wiki describe --graph .graphify/graph.json --mode assistant
-engram wiki describe --graph .graphify/graph.json --mode direct --backend openai
+engram wiki describe --graph .engram/graph.json --mode assistant
+engram wiki describe --graph .engram/graph.json --mode direct --backend openai
 ```
 
 Equivalent config shape:
@@ -81,20 +81,20 @@ separate from rendering and makes provider boundaries explicit.
 Initial command shape:
 
 ```bash
-engram wiki describe --graph .graphify/graph.json --mode assistant
-engram wiki describe --graph .graphify/graph.json --mode direct --backend openai
-engram wiki describe --graph .graphify/graph.json --targets nodes --out .graphify/wiki/descriptions
-engram wiki describe --graph .graphify/graph.json --targets all --overwrite
+engram wiki describe --graph .engram/graph.json --mode assistant
+engram wiki describe --graph .engram/graph.json --mode direct --backend openai
+engram wiki describe --graph .engram/graph.json --targets nodes --out .engram/wiki/descriptions
+engram wiki describe --graph .engram/graph.json --targets all --overwrite
 ```
 
 Initial options:
 
-- `--graph <path>`: source graph, default `.graphify/graph.json`
+- `--graph <path>`: source graph, default `.engram/graph.json`
 - `--mode <assistant|direct|batch|mesh>`: `assistant` and `direct` are first-class in the first implementation; `batch` and `mesh` may fail fast with clear follow-up guidance
 - `--backend <provider>`: direct mode only, using the existing `DirectLlmProvider` list
 - `--model <id>`: optional direct-mode model override
 - `--targets <nodes|communities|all>`: node targets first, community generation optional but planned
-- `--out <dir>`: default `.graphify/wiki/descriptions`
+- `--out <dir>`: default `.engram/wiki/descriptions`
 - `--overwrite` / `--force`: regenerate records even when graph hash, prompt version, provider/model and cache key still match
 
 Generation API responsibilities:
@@ -151,7 +151,7 @@ Descriptions are rendered into the Markdown wiki articles, but the source of the
 Generated files:
 
 ```text
-.graphify/wiki/
+.engram/wiki/
   descriptions.json
   descriptions/
     <target-id>.json

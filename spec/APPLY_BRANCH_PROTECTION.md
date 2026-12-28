@@ -28,7 +28,7 @@ enforced. The values below are final, not placeholders.
 APPROVALS=0
 ENFORCE_ADMINS=false
 
-gh api -X PUT repos/rhanka/graphify/branches/main/protection \
+gh api -X PUT repos/rhanka/engram/branches/main/protection \
   --input - <<JSON
 {
   "required_status_checks": {
@@ -58,7 +58,7 @@ removes the PR requirement, which is the whole point.
 One call, and `main` is back to its current unprotected state:
 
 ```sh
-gh api -X DELETE repos/rhanka/graphify/branches/main/protection
+gh api -X DELETE repos/rhanka/engram/branches/main/protection
 ```
 
 That is what makes applying this reversible: the risk is not the protection itself but
@@ -68,7 +68,7 @@ applying it *before* the lane is PR-based, which strands the held lots.
 
 ```sh
 # 1. protection is live and says what we think it says
-gh api repos/rhanka/graphify/branches/main/protection \
+gh api repos/rhanka/engram/branches/main/protection \
   --jq '{checks: .required_status_checks.contexts, strict: .required_status_checks.strict,
          approvals: .required_pull_request_reviews.required_approving_review_count,
          admins: .enforce_admins.enabled}'

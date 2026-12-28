@@ -30,7 +30,7 @@ The full mechanism analysis (wiki-page corpus, `answer_cache`, confidence gating
 
 **Adoption target(s).** `Engram core` (MCP serve path + agent-stats surfaces). `radar` and every skill-consuming repo benefit as consumers; nothing mesh-side (savings are *agent-side input* tokens, provider-neutral by nature).
 
-**Data joins & gaps.** We account **spend**, never **savings**: `src/agent-stats/stats.ts:38` `costWeightedTokens` weights a session's token totals (cache-aware heuristic, `:30-37`), and the graph-build LLM spend is a single aggregate `{input, output}` threaded into GRAPH_REPORT (`src/report.ts:147`, plumbed via `src/skill-runtime.ts:400,431,1345`). No per-tool-call records exist on the serve path (`src/serve.ts:1146-1160` dispatches tools statelessly), and no counterfactual estimator exists anywhere. Joins required: (a) per-call hook in the MCP dispatch map (`src/serve.ts:1146`); (b) our own per-tool estimators over *our* response shapes (`query_graph` traversal text, `answer_graph` pack citations, `first_hop_summary`, `review_delta`); (c) an append-only sidecar ledger (files-first, e.g. `.graphify/stats/savings.jsonl` — NOT SQLite; our no-key/files posture) that `agent-stats report` can fold in.
+**Data joins & gaps.** We account **spend**, never **savings**: `src/agent-stats/stats.ts:38` `costWeightedTokens` weights a session's token totals (cache-aware heuristic, `:30-37`), and the graph-build LLM spend is a single aggregate `{input, output}` threaded into GRAPH_REPORT (`src/report.ts:147`, plumbed via `src/skill-runtime.ts:400,431,1345`). No per-tool-call records exist on the serve path (`src/serve.ts:1146-1160` dispatches tools statelessly), and no counterfactual estimator exists anywhere. Joins required: (a) per-call hook in the MCP dispatch map (`src/serve.ts:1146`); (b) our own per-tool estimators over *our* response shapes (`query_graph` traversal text, `answer_graph` pack citations, `first_hop_summary`, `review_delta`); (c) an append-only sidecar ledger (files-first, e.g. `.engram/stats/savings.jsonl` — NOT SQLite; our no-key/files posture) that `agent-stats report` can fold in.
 
 **Cost: S.** Estimators + ledger + a `saved`-style report section.
 
@@ -126,7 +126,7 @@ The full mechanism analysis (wiki-page corpus, `answer_cache`, confidence gating
 
 **Adoption target(s).** **`sentropic mesh/gateway` owns the ledger** (rows, pricing tables, `costs`-style reporting). `Engram core` only *emits usage events* — `{operation, schema, model, tokens}` — through the existing hooks seam; it never stores dollar amounts or pricing tables. Note the prior art on our side of the fence is thin and split: the aggregate `tokenCost {input, output}` reaches GRAPH_REPORT (`src/report.ts:147`) via `src/skill-runtime.ts:400,431,1345`; agent-stats accounts *transcript* spend (`src/agent-stats/stats.ts:38`); and `src/provider-registry.ts` carries an optional per-provider `pricing` field (`:37-40`) that nothing consumes (see §12). Consolidating all of that in Engram would grow a second accounting system inside a repo whose contract is to stay provider-neutral — hence mesh.
 
-**Data joins & gaps.** The seam exists and is idle: `src/llm-execution.ts:8` already declares mode `"mesh"`, and `src/llm-mesh-bridge.ts` imports `LlmMeshHooks` from `@sentropic/llm-mesh` (`:31`) — but the bridge is an explicit scaffold ("Provider live SDK calls are NOT performed here", `:16-21`), so *nothing flows through it yet*. Joins: (a) mesh-side — a cost-ledger sink behind `LlmMeshHooks` with pricing resolution per provider/model; (b) graphify-side — emit usage events from the direct-execution dispatch too (`DirectLlmProvider` union, `src/llm-execution.ts:9-11`), forwarded to the mesh sink when configured, dropped otherwise; (c) reporting stays mesh-side (or in the host assistant), not an Engram CLI surface.
+**Data joins & gaps.** The seam exists and is idle: `src/llm-execution.ts:8` already declares mode `"mesh"`, and `src/llm-mesh-bridge.ts` imports `LlmMeshHooks` from `@sentropic/llm-mesh` (`:31`) — but the bridge is an explicit scaffold ("Provider live SDK calls are NOT performed here", `:16-21`), so *nothing flows through it yet*. Joins: (a) mesh-side — a cost-ledger sink behind `LlmMeshHooks` with pricing resolution per provider/model; (b) engram-side — emit usage events from the direct-execution dispatch too (`DirectLlmProvider` union, `src/llm-execution.ts:9-11`), forwarded to the mesh sink when configured, dropped otherwise; (c) reporting stays mesh-side (or in the host assistant), not an Engram CLI surface.
 
 **Cost: S (mesh) + S (Engram event emission).** Gated on the bridge's live wiring (Track A follow-up), which is prerequisite work with its own schedule.
 
@@ -192,7 +192,7 @@ The full mechanism analysis (wiki-page corpus, `answer_cache`, confidence gating
 
 **Data joins & gaps — honesty finding.** We *already ported* a runtime-extensible provider registry (`src/provider-registry.ts`, F-0831-P2a: `providers.json` with base_url validation, env keys, optional pricing) — and it is **wired to nothing**: `loadCustomProviders` (`:82`) has zero call sites outside its own module and `security.ts` docs (grep-verified this pass). It is a ported-but-dormant surface. Any provider-union decision must first decide this artifact's fate: wire it into the direct dispatch, or deprecate it in favor of mesh adapters — carrying both would be two extension mechanisms for the same need.
 
-**Cost: S per adapter (mesh-side); S to wire-or-retire provider-registry.ts (graphify-side).**
+**Cost: S per adapter (mesh-side); S to wire-or-retire provider-registry.ts (engram-side).**
 
 **AGPL boundary.** A provider registry is unoriginal; nothing to copy. OpenRouter/LiteLLM-style gateways are third-party APIs with their own docs.
 
@@ -246,13 +246,13 @@ Phase-1 shape: three S-sized, decision-light lots (#1-#3) that are each independ
 
 **D1 — Open the git-intelligence axis?**
 *Subject:* §6 (Kamei features), §13 co-change/owners, coverage and reviewer rows all need derived git-history analytics (churn, entropy, co-change pairs, ownership) that `src/extract-git.ts` (topology only, 200-commit default window) does not produce. One axis decision, not four feature decisions.
-*Options:* (a) yes — derived-metrics sidecar (`.graphify/git-intel.json` or Commit-node attributes), extract-git walk extended; (b) yes, but attributes-on-nodes only (no new artifact class); (c) no — stay structural-only.
+*Options:* (a) yes — derived-metrics sidecar (`.engram/git-intel.json` or Commit-node attributes), extract-git walk extended; (b) yes, but attributes-on-nodes only (no new artifact class); (c) no — stay structural-only.
 *Reversibility:* high (additive artifacts, deletable).
 *Reco:* (a) — sidecar keeps the semantic graph clean and the window-size question local; it unblocks four table rows at once.
 
 **D2 — Savings ledger: location and scope.**
 *Subject:* §2 needs a store for `mcp:<tool>` counterfactual rows.
-*Options:* (a) append-only JSONL under `.graphify/stats/` folded into `agent-stats report`; (b) inside the agent-stats session store; (c) token-only vs also $-priced in graphify.
+*Options:* (a) append-only JSONL under `.engram/stats/` folded into `agent-stats report`; (b) inside the agent-stats session store; (c) token-only vs also $-priced in engram.
 *Reversibility:* high.
 *Reco:* (a) + token-only — dollars require pricing tables, which D3 assigns to the mesh; Engram reports tokens, the host or mesh prices them. (Supersedes open decision 5 of the curated-responses spec.)
 

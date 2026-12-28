@@ -9,7 +9,7 @@ Activation: explicit ontology profile workflow only. No behavior changes for nor
 ## Non-Goals
 
 - Do not turn `graph.html` into an ontology editor.
-- Do not edit `.graphify/graph.json` or `.graphify/ontology/*.json` directly.
+- Do not edit `.engram/graph.json` or `.engram/ontology/*.json` directly.
 - Do not introduce domain-specific ontology examples, customer examples, partner examples, or proprietary ontology examples.
 - Do not depend on MCP, embeddings, database storage, or remote services for the first studio design.
 - Do not implement the studio in this research lot.
@@ -110,7 +110,7 @@ Minimum tokens:
 Fallback adapter:
 
 - If `../sent-tech-design-system` is absent, ship a minimal local CSS variable adapter with the same token names.
-- Do not import private packages or real project tokens into Graphify.
+- Do not import private packages or real project tokens into Engram.
 
 ## Accessibility Risks
 
@@ -133,7 +133,7 @@ Fallback adapter:
 Implement MVP studio after patch core and MCP write mode are stable:
 
 - Svelte local package or module, not the existing HTML viewer.
-- Read-only launch first: `engram ontology studio --config graphify.yaml`.
+- Read-only launch first: `engram ontology studio --config engram.yaml`.
 - Write launch only with `--write`, localhost binding and local token.
 - Candidate queue, evidence panel, canonical entity panel, patch preview and audit trail.
 - Patch export always available.

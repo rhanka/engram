@@ -54,4 +54,4 @@ Ask questions from your AI coding assistant:
 - "which module has the most connections?"
 - "what does the architecture doc say about the storage design?"
 
-The graph lives in `.graphify/` and persists across sessions.
+The graph lives in `.engram/` and persists across sessions.

@@ -5,7 +5,7 @@
 > (Lot 1), the **viewer seam** (the contract the shared `@sentropic/pdf-*` lib consumes), and
 > the **per-consumer adapter** sketch. Companion to `WP_CITED_SOURCE_VIZ_DECISION_DOSSIER.md`.
 >
-> Status: DRAFT · Date: 2026-06-23 · graphify @ 0.16.0
+> Status: DRAFT · Date: 2026-06-23 · engram @ 0.16.0
 > Scope note: **Lot 0 + Lot 1 are being built in parallel by another agent.** This SPEC is the
 > formal record and the broader WP frame (seam + adapters + sequence), not a blocker for that build.
 > Increment (2026-06-23, principal): the shared viewer must support **five source modalities** —
@@ -242,10 +242,10 @@ Symmetric to `describe`/`label`/`update`: reads `graph.json`, walks nodes, groun
 
 - AC1.1 — **ia-aero 876/876 parity.** `engram cite --mode heuristic` over ia-aero's
   `converted/pdf/*.md` reproduces the **876/876** grounded matches of the reference `ground.py`
-  (`~/src/contribution-ia-aeronautique/.graphify/.cite/ground.py`). Golden = the existing
-  `~/.../.graphify/ontology/citations.json`.
+  (`~/src/contribution-ia-aeronautique/.engram/.cite/ground.py`). Golden = the existing
+  `~/.../.engram/ontology/citations.json`.
 - AC1.2 — **mystery byte-parity.** `cite` (re-grounding mode) over mystery `corpus/.../text.txt`
-  **byte-reproduces the already-shipped** `~/src/public-domaine-mystery-sagas-pack/.graphify/ontology/citations.json`
+  **byte-reproduces the already-shipped** `~/src/public-domaine-mystery-sagas-pack/.engram/ontology/citations.json`
   (`{source_file, section, quote}`, 1983 nodes) — exhaustive, contract-verified, public regression oracle.
 - AC1.3 — **anti-hallucination.** A test with a node whose label does not appear in the corpus emits
   **zero** citations. An assistant/api test where the LLM is fed a fabricated quote drops it (coverage gate).
@@ -479,7 +479,7 @@ UI to the viewer, (3) any auth/layout. No Engram coupling required for the viewe
 
 ### S.5 — RATIFIED_WITH_CONDITIONS (architect, 2026-07-04)
 
-Formal h2a trace `env:architect-s5-ratification-to-graphify-live-20260704T1147Z`; reconciles the
+Formal h2a trace `env:architect-s5-ratification-to-engram-live-20260704T1147Z`; reconciles the
 2026-06-26 double-consensus SPEC_EVOL_PDF_CANEVA_VIEWER (owner=architect, seam=Engram, seed=lift radar).
 
 - **Name/home AMENDED**: the viewer lib is **`@sentropic/cited-source-viewer`**, home = sentropic

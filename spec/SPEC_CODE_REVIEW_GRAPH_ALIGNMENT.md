@@ -12,7 +12,7 @@ This spec defines the TypeScript Engram alignment plan for selected `code-review
 
 ## Product Boundary
 
-Engram stays a generic multimodal knowledge graph product. CRG is a review-first code graph. This roadmap ports CRG review algorithms conceptually while keeping Engram's current source of truth as `.graphify/graph.json`.
+Engram stays a generic multimodal knowledge graph product. CRG is a review-first code graph. This roadmap ports CRG review algorithms conceptually while keeping Engram's current source of truth as `.engram/graph.json`.
 
 Engram must not adopt these CRG defaults in this lot:
 
@@ -73,7 +73,7 @@ F9 is not a user-facing command. It is the acceptance gate that keeps every CRG-
 
 | Feature | CRG source behavior | Engram target tests | Notes |
 | --- | --- | --- | --- |
-| F3 store adapter | `graph.py:GraphStore`, `tests/test_tools.py`, `tests/test_changes.py` | `tests/review-store.test.ts` | Uses Graphology fixtures instead of SQLite and preserves `.graphify/graph.json` as source of truth. |
+| F3 store adapter | `graph.py:GraphStore`, `tests/test_tools.py`, `tests/test_changes.py` | `tests/review-store.test.ts` | Uses Graphology fixtures instead of SQLite and preserves `.engram/graph.json` as source of truth. |
 | F7 execution flows | `flows.py`, `tests/test_flows.py` | `tests/flows.test.ts` | Ports entrypoint heuristics, BFS flow tracing, cycle/depth handling, test exclusion, criticality, list/get persistence, and directed-edge degradation. |
 | F8 affected flows | `flows.py:get_affected_flows`, MCP review wrappers | `tests/affected-flows.test.ts` | Keeps affected-flow expansion separate so agents only pay for it when needed. |
 | F5 review context | `tools/review.py:get_review_context`, `_extract_relevant_lines`, `_generate_review_guidance` | `tests/review-context.test.ts` | Covers minimal/standard output, snippets, sensitive-file caps, test gaps, and blast-radius guidance. |
@@ -98,7 +98,7 @@ No fixture may include a real customer, partner, proprietary ontology, private r
 
 ### Acceptance Rule
 
-For each algorithmic feature, the relevant Vitest fixture must exist in the same feature lot before the runtime implementation is accepted. When Engram intentionally deviates from CRG, the target test must encode the Graphify-specific behavior instead of silently dropping the CRG expectation.
+For each algorithmic feature, the relevant Vitest fixture must exist in the same feature lot before the runtime implementation is accepted. When Engram intentionally deviates from CRG, the target test must encode the Engram-specific behavior instead of silently dropping the CRG expectation.
 
 ## F3 ReviewGraphStoreLike Adapter
 
@@ -128,7 +128,7 @@ The TypeScript adapter is the seam that lets Engram reuse these review algorithm
 
 ### Engram Target
 
-Create `src/review-store.ts` with a read-only adapter over Graphology graphs loaded from `.graphify/graph.json`.
+Create `src/review-store.ts` with a read-only adapter over Graphology graphs loaded from `.engram/graph.json`.
 
 The initial adapter must not mutate graph artifacts and must not introduce a database. If later performance requires an index, it must be an optional sidecar described by a separate storage spec.
 
@@ -452,7 +452,7 @@ The final score is rounded to four decimals and clamped to `[0, 1]`.
 
 ### Engram Flow Artifact
 
-Engram persists derived flows to `.graphify/flows.json` by default. This artifact is generated state, not a new source of truth and not required for ordinary graph build/update commands.
+Engram persists derived flows to `.engram/flows.json` by default. This artifact is generated state, not a new source of truth and not required for ordinary graph build/update commands.
 
 Schema:
 
@@ -516,20 +516,20 @@ The functions consume `ReviewGraphStoreLike`; they must not import Graphology di
 Add public CLI commands:
 
 ```text
-engram flows build --graph .graphify/graph.json --out .graphify/flows.json [--max-depth 15] [--include-tests]
-engram flows list --flows .graphify/flows.json [--sort criticality|depth|node-count|file-count|name] [--limit 50] [--json]
-engram flows get <flow-id> --flows .graphify/flows.json --graph .graphify/graph.json [--json]
+engram flows build --graph .engram/graph.json --out .engram/flows.json [--max-depth 15] [--include-tests]
+engram flows list --flows .engram/flows.json [--sort criticality|depth|node-count|file-count|name] [--limit 50] [--json]
+engram flows get <flow-id> --flows .engram/flows.json --graph .engram/graph.json [--json]
 ```
 
 Add skill-runtime equivalents:
 
 ```text
-graphify-skill-runtime flows-build --graph <path> --out <path>
-graphify-skill-runtime flows-list --flows <path>
-graphify-skill-runtime flows-get --flows <path> --graph <path> --id <flow-id>
+engram-skill-runtime flows-build --graph <path> --out <path>
+engram-skill-runtime flows-list --flows <path>
+engram-skill-runtime flows-get --flows <path> --graph <path> --id <flow-id>
 ```
 
-F7 does not change existing `summary`, `review-delta`, `review-analysis`, or `recommend-commits` behavior. Later lots may consume `.graphify/flows.json` only when it exists.
+F7 does not change existing `summary`, `review-delta`, `review-analysis`, or `recommend-commits` behavior. Later lots may consume `.engram/flows.json` only when it exists.
 
 ### F7 Test Matrix
 
@@ -547,7 +547,7 @@ Port CRG `tests/test_flows.py` behaviors into Vitest:
 - criticality is bounded `[0, 1]`.
 - security-sensitive flow scores at least as high as a comparable non-security flow.
 - file-spread boosts multi-file flows.
-- store/list/get roundtrip works through `.graphify/flows.json`.
+- store/list/get roundtrip works through `.engram/flows.json`.
 - sort modes match CRG intent.
 - directed-edge degradation warning is emitted for undirected edges that lack preserved direction.
 
@@ -568,7 +568,7 @@ CRG behavior:
 
 ### Engram Target
 
-Engram must consume the F7 `.graphify/flows.json` artifact and F3 `ReviewGraphStoreLike`:
+Engram must consume the F7 `.engram/flows.json` artifact and F3 `ReviewGraphStoreLike`:
 
 - `flows.json` supplies derived flow memberships.
 - `graph.json` supplies node metadata and step details.
@@ -609,7 +609,7 @@ Mapping rules:
 Public CLI supports the same file discovery convention as existing review commands:
 
 ```text
-engram affected-flows [files...] --flows .graphify/flows.json --graph .graphify/graph.json
+engram affected-flows [files...] --flows .engram/flows.json --graph .engram/graph.json
 engram affected-flows --files src/a.ts,src/b.ts
 engram affected-flows --base main --head HEAD
 engram affected-flows --staged
@@ -624,7 +624,7 @@ Resolution order:
 Skill-runtime stays deterministic and requires explicit files:
 
 ```text
-graphify-skill-runtime affected-flows --flows <path> --graph <path> --files <csv>
+engram-skill-runtime affected-flows --flows <path> --graph <path> --files <csv>
 ```
 
 ### Output Contract
@@ -667,7 +667,7 @@ Create `src/review-context.ts` on top of F3 `ReviewGraphStoreLike`. Do not chang
 The new command is additive:
 
 ```text
-engram review-context [files...] --graph .graphify/graph.json
+engram review-context [files...] --graph .engram/graph.json
 ```
 
 Later lots may let existing `review-delta`/`review-analysis` delegate internally, but their public output must remain backward compatible until a separate compatibility spec changes it.
@@ -755,7 +755,7 @@ Rules:
 Public CLI:
 
 ```text
-engram review-context [files...] --graph .graphify/graph.json
+engram review-context [files...] --graph .engram/graph.json
 engram review-context --files src/a.ts,src/b.ts
 engram review-context --base main --head HEAD
 engram review-context --staged
@@ -769,7 +769,7 @@ File discovery follows F8: explicit files first, then git ref/staged/worktree di
 Skill runtime:
 
 ```text
-graphify-skill-runtime review-context --graph <path> --files <csv>
+engram-skill-runtime review-context --graph <path> --files <csv>
 ```
 
 Runtime requires explicit files for deterministic assistant orchestration.
@@ -867,7 +867,7 @@ Minimal output returns:
 
 F6 may accept an optional F7 `ReviewFlowArtifact`:
 
-- CLI option `--flows .graphify/flows.json`.
+- CLI option `--flows .engram/flows.json`.
 - if missing, risk score still works with flow factor `0`.
 - if provided, affected flows are computed with F8 `getAffectedFlows()`.
 - no implicit `flows build`.
@@ -877,11 +877,11 @@ F6 may accept an optional F7 `ReviewFlowArtifact`:
 Public CLI:
 
 ```text
-engram detect-changes [files...] --graph .graphify/graph.json
+engram detect-changes [files...] --graph .engram/graph.json
 engram detect-changes --files src/a.ts,src/b.ts
 engram detect-changes --base main --head HEAD
 engram detect-changes --staged
-engram detect-changes --flows .graphify/flows.json
+engram detect-changes --flows .engram/flows.json
 engram detect-changes --detail-level minimal|standard
 engram detect-changes --json
 ```
@@ -889,7 +889,7 @@ engram detect-changes --json
 Skill-runtime requires explicit files and optional precomputed ranges/flows:
 
 ```text
-graphify-skill-runtime detect-changes --graph <path> --files <csv> [--flows <path>]
+engram-skill-runtime detect-changes --graph <path> --files <csv> [--flows <path>]
 ```
 
 ### Dirty Worktree Behavior
@@ -938,7 +938,7 @@ Engram input sources:
 
 - F3 `ReviewGraphStoreLike.getGraphStats()`.
 - Graph attributes `community_labels` and node community counts for top communities.
-- F7 `.graphify/flows.json` when provided.
+- F7 `.engram/flows.json` when provided.
 - F6 `analyzeChanges()` when changed files are explicit or discovered by CLI.
 
 No source snippets, raw file reads, graph rebuilds, or flow rebuilds are allowed in F4.
@@ -999,8 +999,8 @@ When flow artifact is provided:
 Public CLI:
 
 ```text
-engram minimal-context --task "review PR" --graph .graphify/graph.json
-engram minimal-context --files src/a.ts --flows .graphify/flows.json
+engram minimal-context --task "review PR" --graph .engram/graph.json
+engram minimal-context --files src/a.ts --flows .engram/flows.json
 engram minimal-context --base main --head HEAD
 engram minimal-context --json
 ```
@@ -1008,7 +1008,7 @@ engram minimal-context --json
 Skill runtime:
 
 ```text
-graphify-skill-runtime minimal-context --graph <path> [--task <text>] [--files <csv>] [--flows <path>]
+engram-skill-runtime minimal-context --graph <path> [--task <text>] [--files <csv>] [--flows <path>]
 ```
 
 Runtime does not auto-detect git changes; public CLI may use the same changed-file discovery as F6 when no files are passed.
@@ -1044,7 +1044,7 @@ F10 ports the agent workflow guidance from CRG rather than a storage primitive:
 Distributed Engram skills must keep existing build/update/query behavior intact, but review-oriented workflows start with:
 
 ```text
-engram minimal-context --task "review PR" --graph .graphify/graph.json
+engram minimal-context --task "review PR" --graph .engram/graph.json
 ```
 
 Codex uses the `$engram` skill trigger. Shell examples use the `engram` executable.
@@ -1055,7 +1055,7 @@ The review workflow has five states:
 
 - orient: run `minimal-context` first, confirm graph freshness, and read the compact route.
 - detect: run `detect-changes` when files, refs, or a diff need risk scoring.
-- expand flows: run `flows build` if `.graphify/flows.json` is missing and flow expansion is needed, then `affected-flows`.
+- expand flows: run `flows build` if `.engram/flows.json` is missing and flow expansion is needed, then `affected-flows`.
 - expand snippets: run `review-context` only for risky or impacted files that need source snippets or radius detail.
 - final review: produce findings from graph evidence plus source diff, explicitly noting gaps when graph data is stale or incomplete.
 
@@ -1070,7 +1070,7 @@ get_review_context  -> engram review-context
 
 ### Stale And Dirty State
 
-Skills must warn before relying on review output when `.graphify/needs_update` exists or `.graphify/branch.json` has `stale=true`.
+Skills must warn before relying on review output when `.engram/needs_update` exists or `.engram/branch.json` has `stale=true`.
 
 Dirty worktree handling stays advisory: the skill may warn when the worktree is dirty, but Engram commands must not mutate git state. Explicit `--files`, `--base`, `--head`, or `--staged` inputs take precedence over unrelated dirty files.
 
@@ -1254,4 +1254,4 @@ Port/synthesize:
 - No real client, partner, project, proprietary ontology, or private dataset examples.
 - No MCP prompt/tool parity before CLI/runtime behavior is tested.
 - No generated report/wiki claims about flows unless F7/F8 artifacts exist.
-- Stale `.graphify` state must produce a warning before review conclusions are trusted.
+- Stale `.engram` state must produce a warning before review conclusions are trusted.

@@ -14,7 +14,7 @@
   and the non-Postgres store adapters remain unimplemented. T7 projects strictly local h2a *coordination evidence*
   into the agent-stats graph; authored-memory and h2a persona/knowledge semantics
   remain unapproved and out of scope.
-- State root: `.graphify/`
+- State root: `.engram/`
 - Companion design: `.graphify/scratch/DESIGN_AGENTSTATS_TIMEORIENTED_KNOWLEDGE.md`
   (audit + layouts + lot sequence). This SPEC fixes only the durable, reusable
   contract; the design doc carries the rationale, file:line audit, and Track lots.
@@ -93,7 +93,7 @@ without a rebuild), mirroring how force x/y is precomputed but pan/zoom is clien
   "bucket": "day",                 // "hour" | "day" | "week", auto from span
   "laneKey": "agent",              // "agent" | "branch" | "repo"
   "lanes": [                       // ordered lanes for the swimlane layout
-    { "key": "claude:graphify:17bd…", "label": "…", "order": 0 }
+    { "key": "claude:engram:17bd…", "label": "…", "order": 0 }
   ]
 }
 ```
@@ -302,10 +302,10 @@ Source selection is deterministic:
 
 1. An explicit `graph` selects that file source and cannot be combined with an
    explicit `store`.
-2. Otherwise an explicit store, `GRAPHIFY_STORE`, or the first configured
+2. Otherwise an explicit store, `ENGRAM_STORE`, or the first configured
    `storage.mirrors[]` backend selects the store source.
 3. Only when no store is selected does recall read the config state-dir
-   `graph.json`, or the default `.graphify/graph.json`.
+   `graph.json`, or the default `.engram/graph.json`.
 
 A selected store MUST expose both `capabilities.queryWindow === true` and a
 `queryWindow` function. Capability misses, connection/query failures, and empty

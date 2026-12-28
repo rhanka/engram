@@ -147,7 +147,7 @@ snippet pointer** (so the pack can attach the grounding span without re-fetching
 | --- | --- | --- |
 | Build-time emitter | none for search | `src/search-index-emitter.ts` (sibling of the existing class-hierarchies emitter), run in the same build pass that writes `graph.json` |
 | Static artifact | not emitted | `search-index.json` added to `GENERATED_DATA_FILES` (`src/studio-export.ts:89-102`), shipped next to `scene.json`/`graph.json` |
-| `file://` inlining | n/a | inlinable into `window.__GRAPHIFY_BUNDLE__` under key `search-index.json` by work-stream A's single-file path (composes with `SPEC_STUDIO_OFFLINE_EXPORT.md` C3) |
+| `file://` inlining | n/a | inlinable into `window.__ENGRAM_BUNDLE__` under key `search-index.json` by work-stream A's single-file path (composes with `SPEC_STUDIO_OFFLINE_EXPORT.md` C3) |
 | Determinism | n/a | **byte-identical rebuild** — sorted node order (mirror `writeCitationsSidecar`'s `Object.keys(map).sort()`, `citations.ts:377-381`), stable tokenizer, carries the **index/graph content `graph_signature`** of C10a (the signature *discipline* of `citations.ts:339-358`, but covering labels+descriptions+edges+communities+index params — NOT `computeCitationSignature`) |
 
 **Format** (`schema: "graphify_search_index_v1"`): a serialized Okapi-BM25/BM25F index — a postings map
@@ -227,7 +227,7 @@ to keep the byte-identical-rebuild invariant INV-3):
   pack's `communities[]` block.
 
 **Reconciliation with `SPEC_STUDIO_OFFLINE_EXPORT.md`:** offline answer mode inlines **only**
-`search-index.json` (under `window.__GRAPHIFY_BUNDLE__["search-index.json"]`) — it does **not** require
+`search-index.json` (under `window.__ENGRAM_BUNDLE__["search-index.json"]`) — it does **not** require
 `graph.json` in the bundle. The scene-only default (A's C3) is **unchanged**; A keeps inlining `scene.json`
 for first paint, the search index is one added sibling key, and the answer path reads adjacency/community
 from the index, never from a `file://` `graph.json` fetch. `--full-offline` (which also inlines `graph.json`)
@@ -238,7 +238,7 @@ Phase A's contract is **self-carried by default**.
 
 | Aspect | Today | Target |
 | --- | --- | --- |
-| Query runtime | Node/server only (`serve.ts`/`cli.ts`) | a small in-browser BM25 query module the studio loads, reading `search-index.json` (or the inlined `window.__GRAPHIFY_BUNDLE__["search-index.json"]`) |
+| Query runtime | Node/server only (`serve.ts`/`cli.ts`) | a small in-browser BM25 query module the studio loads, reading `search-index.json` (or the inlined `window.__ENGRAM_BUNDLE__["search-index.json"]`) |
 | Network | fetches data | **zero network** — index is inlined or fetched once and queried in-memory |
 | Tokenizer | server `queryTerms` | the **same** `queryTerms` shipped to the browser (one tokenizer, index = query) |
 
@@ -713,7 +713,7 @@ the research §2 design **plus the consensus's binding amendments** (`CODEX_GRAP
   labels, descriptions, edges, community membership **and `community_meta` (community labels + salience)**,
   plus the index params — and keep the citation signature as the separate `grounding_signature`.
 - `src/studio-export.ts:89-102` `GENERATED_DATA_FILES` (where `search-index.json` is added); composes with
-  `SPEC_STUDIO_OFFLINE_EXPORT.md` C3 (`window.__GRAPHIFY_BUNDLE__` inlining).
+  `SPEC_STUDIO_OFFLINE_EXPORT.md` C3 (`window.__ENGRAM_BUNDLE__` inlining).
 - `src/studio-assets.ts:355-389` `buildEntitySidecar` (the per-entity sidecar that already carries
   description+citations — the contextual-retrieval substrate).
 - `src/storage/vector/types.ts:83-90` `EmbeddingProvider` (no impl), `src/storage/vector/pgvector.ts:225-231`
