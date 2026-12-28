@@ -1,5 +1,5 @@
 // Qualified DS adapter/renderer refs for diagram-presentation@1
-// (frozen spec M3-R4 dd163ca8, §3.2.1). Pinned references parse, project to
+// (frozen spec M3-R4 d3614ce3, §3.2.1). Pinned references parse, project to
 // the DS executor Pin shape { id, version, contentDigest } and bind to
 // schemaPin f13d5957…; transitional/malformed pins refuse with
 // presentation-pin-mismatch. Entry-byte hashes read the DS clone at the
@@ -48,9 +48,9 @@ import type { Pin } from "../src/ontology-guardian/types.js";
 
 const SCHEMA_DIGEST = "f13d595793e17e1e4740c9203b19d8381fc55b90e37121d61f5037cb79f0281a";
 const CONTRACT_DIGEST = "74dadb9c31fff7653ca31692d8db3cfea782baea8d9268a3c20982ea8ab0aeae";
-const OLD_ENTRY_DIGEST = "6d0429d5e503d18d451e54b32edd999beb73253bda158eaf22e88cced59efe0c";
-const NEW_ENTRY_DIGEST = "0409a7ad74816c09648a9957ed389044b36434bb18276bdb1397a056a4110c93";
-const FOLD_ENTRY_DIGEST = "86c456e67c8979c94f37a8e68d948a339d32f70efc33dd01637f80ef14d274ad";
+const OLD_ENTRY_DIGEST = "8c2c8a9cdfe55f385b35fcb33e8eb58c98d928e81dcdac2c47861862c32c0a9d";
+const NEW_ENTRY_DIGEST = "6f2a1717a967eb5323fc8e01e74509adc18a43ac1fa410948284612b5440a812";
+const FOLD_ENTRY_DIGEST = "ca05b40ca8c62ff50852aabf8cb4fa8b97b266c6eff39d3000ea9f459fd48cd9";
 const ENTRY_2_COMMIT = "e3bc10cc9e59d48bb807afc41173ba83f6698940";
 const ENTRY_3_COMMIT = "7c5a8c82bf2abc71bf0963e3fcfc395c48fcf6af";
 const FOLD_PATH = "packages/diagram-core/src/fold.ts";

@@ -1,5 +1,5 @@
 // Engram G0 records and catalog envelopes for the diagram lot
-// (frozen spec M3-R4 dd163ca8, §7.4). Governed data, S1 draft stage:
+// (frozen spec M3-R4 d3614ce3, §7.4). Governed data, S1 draft stage:
 // no receipt exists, so every record is draft/superseded and every
 // admission test expects missing-receipt until U-QUAL resolves (DS + Engram).
 // Production namespace/owner lookups remain U-ID; "diagram"/"engram" below
@@ -36,8 +36,8 @@ import {
 export const DIAGRAM_NAMESPACE = "diagram" as const;
 export const DIAGRAM_OWNER = "engram" as const;
 export const DIAGRAM_PROVENANCE = {
-  sourceRef: "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md",
-  sourceRevision: "dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+  sourceRef: "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md",
+  sourceRevision: "d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
 } as const;
 
 /** Transitional executor/adapter refs: explicitly unqualified (U-QUAL). */
@@ -66,7 +66,7 @@ export const LOT_CORPUS_FIXTURES: readonly CorpusFixturePin[] = [
   { path: "tests/fixtures/pinned-sources/bpmn-canvas-canonical-ts.bytes", sha256: "287d8cb87beb7384fc89a8d6141681010dcba50ee895aaadc3b31345541191ba" },
   { path: "tests/fixtures/pinned-sources/m3-a3-serialization-specimen.json", sha256: "2f280be912e381881f3c8c68e7fb28189f95a515121927a64d4bbb04e9062c76" },
   { path: "tests/fixtures/generic-v1-minimal-document.json", sha256: "76bbe5b8f1323c85a141830156a6e47cce5aa3b9198988ad5c172b1f23fbbd16" },
-  { path: "tests/fixtures/pinned-sources/m3-r4-derived-oracle.json", sha256: "98fd0dda47973fcd18d04e4d44ab63fd3f27e3b0668168efdc062b586ac4c2af" },
+  { path: "tests/fixtures/pinned-sources/m3-r4-derived-oracle.json", sha256: "ca61e5ce539ebd81b7e0850ba7b4f1b44023b0b7070f82ba236c409a8b45015d" },
 ];
 
 export const LOT_CORPUS_REF = "engram:diagram-lot-corpus/1" as const;
@@ -399,7 +399,7 @@ export const CONTRACT_QUALIFIED_REVISION: CatalogRevisionLink = {
   predecessor: {
     id: "engram-diagram-presentation-1",
     entryVersion: "1",
-    entryDigest: "6d0429d5e503d18d451e54b32edd999beb73253bda158eaf22e88cced59efe0c",
+    entryDigest: "8c2c8a9cdfe55f385b35fcb33e8eb58c98d928e81dcdac2c47861862c32c0a9d",
   },
 };
 
@@ -408,7 +408,7 @@ export const CONTRACT_FOLD_REVISION: CatalogRevisionLink = {
   predecessor: {
     id: "engram-diagram-presentation-2",
     entryVersion: "2",
-    entryDigest: "0409a7ad74816c09648a9957ed389044b36434bb18276bdb1397a056a4110c93",
+    entryDigest: "6f2a1717a967eb5323fc8e01e74509adc18a43ac1fa410948284612b5440a812",
   },
 };
 

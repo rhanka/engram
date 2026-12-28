@@ -1,7 +1,7 @@
 {
  "source": {
   "file": "docs/ard/decision/focus/.generated/governance-scenes.json",
-  "sha256": "2ad436b6408e1609ba932cc7e0c447b51823a4e9b722dc89951755a8e8170831",
+  "sha256": "4cc1487a5cf48c1e7988b35479b610f6535ca776ebc89ef48d6bc46154cd0ad2",
   "scene": "S2-target"
  },
  "frozenFigure": "docs/architecture/navi/frozen-20261022/ (owner-validated 2026-10-22)",
@@ -20,8 +20,8 @@
   ]
  },
  "outputs": {
-  "S2-target.semantic.json": "aea6a7ecc2b71a1a5fd22bc60452e29530601b908ebe33256edf76b0e9fd2988",
-  "S2-target.view.json": "f01b08e0752269e01b3bcd1225a0d103e3e2d1833dac5484f649595c09c008f0"
+  "S2-target.semantic.json": "593ea88b1ba521ca3e7b975bd59ea9ba2c8fa34d6233e496007edfe9d4430258",
+  "S2-target.view.json": "f7a9155e9df78c1c0d1908e92e7c849e40598bd63831bb779a360d2903b91ebd"
  },
  "validation": {
   "status": "valid",
