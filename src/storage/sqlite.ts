@@ -5,7 +5,7 @@ import { normalizeStoreEdgeIdentity } from "./types.js";
 import { requireHostDriver } from "./host-driver.js";
 /**
  * SQLite GraphStore adapter (SPEC_STORAGE_BACKENDS.md, "Future Backends";
- * design dossier .graphify/scratch/SQLITE_STORE_RESEARCH.md, ratified 2026-08-09).
+ * SQLite design ratified 2026-08-09).
  *
  * A LOCAL, single-file GraphStore for the Mode-2 memory substrate. The driver
  * (`better-sqlite3`) is supplied by the host through `deps.driverModule`.

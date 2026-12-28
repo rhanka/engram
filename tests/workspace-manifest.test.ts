@@ -266,7 +266,7 @@ describe("emitWorkspaceManifest — owns the I/O, hashes real bytes", () => {
   });
 
   it("emits a portable manifest (relative paths only — passes portable-check)", () => {
-    // Emit into a .graphify-shaped tree and assert the manifest carries no
+    // Emit into a state tree and assert the manifest carries no
     // absolute/escaping paths (contract "portable-check").
     const root = makeTempDir();
     const bundleDir = join(root, "studio");

@@ -198,14 +198,19 @@ describe("project-scoped skill installs", () => {
 
   it("uninstall --project --platform codex removes only project-scoped files", () => {
     const project = makeTempDir("engram-project-codex-uninstall-");
+    const skill = join(project, ".agents", "skills", "engram");
+    const legacyVersion = join(skill, ".graphify_version");
     const restore = silenceConsole();
     try {
       projectInstall("codex", project);
+      writeFileSync(legacyVersion, "0.18.0");
       projectUninstall("codex", project);
     } finally {
       restore();
     }
-    expect(existsSync(join(project, ".agents", "skills", "engram", "SKILL.md"))).toBe(false);
+    expect(existsSync(join(skill, "SKILL.md"))).toBe(false);
+    expect(existsSync(join(skill, ".engram_version"))).toBe(false);
+    expect(readFileSync(legacyVersion, "utf-8")).toBe("0.18.0");
     expect(existsSync(join(project, "AGENTS.md"))).toBe(false);
     // .codex/hooks.json may still exist but engram hook must be gone.
     const hooksPath = join(project, ".codex", "hooks.json");

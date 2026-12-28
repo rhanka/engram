@@ -119,7 +119,6 @@ describe("skill cache examples", () => {
       expect(content).toContain("engram state prune");
       expect(content).toContain("engram migrate-state --dry-run");
       expect(content).not.toContain("git mv -f graphify-out .engram");
-      expect(content).toContain("engram migrate-state --dry-run");
     }
   });
 

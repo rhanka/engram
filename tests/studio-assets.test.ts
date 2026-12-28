@@ -3,7 +3,7 @@
  *
  * Covers the load-bearing helpers added to serve the SPA + its per-entity
  * data: the static-asset traversal guard and the entity sidecar assembly
- * (node description + occurrences) read from a `.graphify` state dir, including
+ * (node description + occurrences) read from an `.engram` state dir, including
  * the WP11 precedence where each graph.json node's own `description` wins over
  * the opt-in wiki sidecar.
  */

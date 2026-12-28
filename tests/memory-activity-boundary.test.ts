@@ -23,7 +23,7 @@ describe("activity evidence boundary", () => {
       .filter((file) => /from\s*["'][^"']*memory-[^"']+["']/.test(readFileSync(file, "utf8")))
       .map((file) => file.slice(root.length + 1));
 
-    expect(rootActivityFiles, "Graphify must not retain the h2a activity subsystem").toEqual([]);
+    expect(rootActivityFiles, "Engram must not retain the h2a activity subsystem").toEqual([]);
     expect(
       directLegacyMemoryEdges,
       "activity may reach capture only through ActivityEvidenceSource, never a legacy memory import",

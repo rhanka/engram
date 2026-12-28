@@ -217,7 +217,10 @@ function ambiguousShellLine(line: string): boolean {
   return Boolean(quote);
 }
 
-function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase: boolean, report: (message: string) => void): PlannedChange[] {
+function planRoot(
+  root: string, scope: "project" | "home" | "claude", git: GitIntegration[], ignoreCase: boolean,
+  report: (message: string) => void, claudeConfig: boolean,
+): PlannedChange[] {
   const changes: PlannedChange[] = [];
   const pinnedPaths = new Set<string>();
   const handledTargets = new Set<string>();
@@ -232,6 +235,7 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
   const location = (path: string) => join(root, path);
   const key = (path: string) => pathKey(path, ignoreCase);
   const selectedHomeFiles = new Set(homeFiles.map(key));
+  const selectedClaudeEntries = new Set(["skills", "CLAUDE.md", "settings.json"].map(key));
 
   let uncertainPins = false;
   let scanning = true;
@@ -372,13 +376,14 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     const name = key(path);
     if (name === ".git" || name.startsWith(".engram-migration-")) continue;
     const selectedUserEntry = homeTrees.has(name) || selectedHomeFiles.has(name) || kind !== "other";
-    scan(path, !home || selectedUserEntry);
+    const selectedClaudeEntry = claudeConfig && selectedClaudeEntries.has(name);
+    scan(path, scope === "project" || (scope === "home" && selectedUserEntry) || selectedClaudeEntry);
   }
 
   for (const { hooks } of git) {
     if (!hooks) continue;
     const top = key(hooks).split(sep)[0]!;
-    if (top === ".git" || (home && !homeTrees.has(top))) {
+    if (top === ".git" || (scope === "home" && !homeTrees.has(top))) {
       safely(() => { if (inspect(root, hooks, true)) scan(hooks, true); }, hooks);
     }
   }
@@ -414,8 +419,8 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     safely(() => {
       const info = inspect(root, source, true);
       if (!info) return;
-      if (uncertainPins && source !== target && !directory) {
-        report(`${location(source)}: pin coverage uncertain; retain the original file path`);
+      if (uncertainPins && source !== target) {
+        report(`${location(source)}: pin coverage uncertain; retain the original ${directory ? "directory" : "file"} path`);
         return;
       }
       if (source !== target && kind !== "assistant" && inspect(root, target, true)) collision(location(target));
@@ -430,7 +435,7 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
         const version = join(source, skillVersionFile);
         const allowed = new Set([source, skill, version].map(key));
         const skillBytes = inspect(root, skill)?.isFile() ? readRegular(root, skill) : undefined;
-        if (uncertainPins || inventory.some((item) => !allowed.has(key(item.path))) ||
+        if (inventory.some((item) => !allowed.has(key(item.path))) ||
             !skillBytes || !isUtf8(skillBytes) || !generatedSkill(skillBytes.toString("utf8")) ||
             isProtected(skill, skillBytes.toString("utf8")) ||
             (inspect(root, version) && (!inspect(root, version)?.isFile() ||
@@ -480,7 +485,8 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
         if (destinations.has(key(destination))) collision(location(destination));
         destinations.add(key(destination));
         renamed.set(key(item.path), destination);
-        const integrationPath = kind === "assistant" && directory ? join(source, "SKILL.md") : item.path;
+        const integrationPath = kind === "assistant" && directory ? join(source, "SKILL.md")
+          : claudeConfig && key(item.path) === key("settings.json") ? ".claude/settings.json" : item.path;
         let blocked = false;
         const modified = manualFile || !validText || uncertainPins || contentKind === "copy" ?
           text : migrateText(text, contentKind, location(item.path), (message, disposition) => {
@@ -514,7 +520,28 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     }, source);
   }
 
-  if (stateNames.filter((path) => inspect(root, path, true)).length > 1) collision(location(currentStateName));
+  function planSkill(base: string) {
+    plan(join(base, oldName), join(base, newName), "assistant", true);
+    const installed = join(base, newName);
+    const skill = join(installed, "SKILL.md");
+    plan(skill, skill, "assistant");
+    const version = join(installed, skillVersionFile);
+    safely(() => {
+      if (!inspect(root, version)?.isFile()) return;
+      if (!uncertainPins && inspect(root, skill)?.isFile() && generatedSkill(readRegular(root, skill).toString("utf8")) &&
+          readRegular(root, version).toString("utf8") === generatedSkillVersion) {
+        plan(version, version.replace(skillVersionFile, ".engram_version"), "copy");
+      } else report(`${location(version)}: review unverified assistant version marker`);
+    });
+  }
+  if (claudeConfig) plan("settings.json", "settings.json", "client-json");
+  if (scope === "claude") {
+    planSkill("skills");
+    plan("CLAUDE.md", "CLAUDE.md", "markdown");
+    return changes;
+  }
+
+  if (!uncertainPins && stateNames.filter((path) => inspect(root, path, true)).length > 1) collision(location(currentStateName));
   for (const source of stateNames) plan(source, currentStateName, "state", true);
   const currentConfigs = classifiedRoot.filter(({ name }) => name === "engram.yaml" || name === "engram.yml");
   if (classifiedRoot.some(({ kind, name }) => kind === "config" && /\.ya?ml$/.test(name)) && currentConfigs.length) {
@@ -552,9 +579,9 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     else planCurrentState(path);
   }
 
-  if (!home) {
+  if (scope === "project") {
     for (const { path, kind } of classifiedRoot) {
-      if (kind !== "other" || !/\.(?:json|ya?ml)$/i.test(path)) continue;
+      if (kind !== "other" || !/\.(?:json|ya?ml)$/i.test(path) || (claudeConfig && key(path) === key("settings.json"))) continue;
       safely(() => {
         if (inspect(root, path)?.isFile()) plan(path, path, "routing-schema");
       }, path);
@@ -564,20 +591,7 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
   for (const path of assistantFiles) {
     if (path !== openCodePlugin) plan(path, path.replace(oldName, newName), "assistant");
   }
-  for (const base of assistantSkillDirs) {
-    plan(join(base, oldName), join(base, newName), "assistant", true);
-    const installed = join(base, newName);
-    const skill = join(installed, "SKILL.md");
-    plan(skill, skill, "assistant");
-    const version = join(installed, skillVersionFile);
-    safely(() => {
-      if (!inspect(root, version)?.isFile()) return;
-      if (!uncertainPins && inspect(root, skill)?.isFile() && generatedSkill(readRegular(root, skill).toString("utf8")) &&
-          readRegular(root, version).toString("utf8") === generatedSkillVersion) {
-        plan(version, version.replace(skillVersionFile, ".engram_version"), "copy");
-      } else report(`${location(version)}: review unverified assistant version marker`);
-    });
-  }
+  for (const base of assistantSkillDirs) planSkill(base);
   for (const path of markdownFiles) plan(path, path, "markdown");
   for (const path of assistantTomlFiles) plan(path, path, "client-toml");
 
@@ -624,7 +638,7 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
   }
   for (const path of assistantJsonFiles) if (path !== openCodeConfig) plan(path, path, "client-json");
   const plannedHooks = new Set<string>();
-  if (!home) {
+  if (scope === "project") {
     plan(".gitignore", ".gitignore", "ignore");
     plan(".gitattributes", ".gitattributes", "attributes");
   }
@@ -655,6 +669,30 @@ function runMigration(options: LegacyStateOptions): LegacyStateResult {
   const reports = new Set<string>();
   const report = (message: string) => reports.add(message);
   const env = options.env ?? process.env;
+  const directories = home ? [...new Set([root, home])] : [root];
+  let claudeConfig: string | undefined;
+  if (home && env.CLAUDE_CONFIG_DIR) {
+    const configured = resolve(env.CLAUDE_CONFIG_DIR);
+    try {
+      const entry = lstatSync(configured, { throwIfNoEntry: false });
+      if (entry) {
+        if (!entry.isDirectory()) throw new UnsafePath(`${configured}: expected a Claude config directory`);
+        const checked = checkedRoot(configured);
+        // Both ordinary scopes already inspect their own .claude directory.
+        const alreadyCovered = directories.some((directory) => {
+          const usual = lstatSync(join(directory, ".claude"), { throwIfNoEntry: false });
+          return usual && sameEntry(entry, usual);
+        });
+        if (!alreadyCovered) {
+          claudeConfig = directories.find((directory) => sameEntry(entry, lstatSync(directory))) ?? checked;
+          if (!directories.includes(claudeConfig)) directories.push(claudeConfig);
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof UnsafePath) && !unreadable(error)) throw error;
+      report(`${configured}: could not safely inspect CLAUDE_CONFIG_DIR`);
+    }
+  }
   const envNames = Object.keys(env).filter((name) => legacyEnvironmentNames.has(name)).sort();
   if (envNames.length) report(`Process environment: migrate ${envNames.join(", ")} manually`);
   if (home) {
@@ -664,16 +702,16 @@ function runMigration(options: LegacyStateOptions): LegacyStateResult {
       report("Legacy Whisper model cache detected. Set ENGRAM_WHISPER_CACHE_DIR to reuse it or use the current default cache.");
     }
   }
-  const scopes = [...new Set(home ? [root, home] : [root])].map((directory) => {
+  const scopes = directories.map((directory) => {
     const ignoreCase = caseInsensitive(directory);
     const pending = readPending(directory);
     if (pending) verifyPending(directory, pending);
     const scopeReports = new Set<string>(pending?.journal.version === 2 ? pending.journal.reports : undefined);
-    const isHome = directory !== root;
+    const scope = directory === root ? "project" : directory === home ? "home" : "claude";
     const addReport = (message: string) => scopeReports.add(message);
-    const integrations = readGitIntegrations(directory, isHome, ignoreCase, addReport, pending);
-    if (sharedRoot) integrations.push(...readGitIntegrations(directory, true, ignoreCase, addReport, pending));
-    const plan = pending ? [] : planRoot(directory, isHome, integrations, ignoreCase, addReport);
+    const integrations = scope === "claude" ? [] : readGitIntegrations(directory, scope === "home", ignoreCase, addReport, pending);
+    if (sharedRoot && scope === "project") integrations.push(...readGitIntegrations(directory, true, ignoreCase, addReport, pending));
+    const plan = pending ? [] : planRoot(directory, scope, integrations, ignoreCase, addReport, directory === claudeConfig);
     const entries = pending?.journal.changes ?? plan;
     validateChanges(directory, entries, ignoreCase);
     verifyHookLocations(directory, integrations, entries, ignoreCase);
@@ -686,16 +724,17 @@ function runMigration(options: LegacyStateOptions): LegacyStateResult {
   if (changes.length || envNames.includes("GRAPHIFY_STORE")) {
     for (const note of databaseNotes) report(note);
   }
-  const projectPaths = changes.filter((change) => change.root === root)
-    .flatMap(({ source, target }) => [join(root, source), join(root, target)]);
-  const userPaths = home && home !== root ? changes.filter((change) => change.root === home)
-    .flatMap(({ source, target }) => [join(home, source), join(home, target)]) : [];
-  const ignoreCase = scopes.some((scope) => scope.ignoreCase);
-  if (home && home !== root && (hasAncestor(root, home) || hasAncestor(home, root)) &&
-      (projectPaths.some((path) => isInside(path, home, ignoreCase)) ||
-      userPaths.some((path) => isInside(path, root, ignoreCase) ||
-        projectPaths.some((other) => isInside(other, path, ignoreCase) || isInside(path, other, ignoreCase))))) {
-    collision("overlapping project and user directories");
+  const pathsByScope = new Map(scopes.map((scope) => [scope.root, changes.filter((change) => change.root === scope.root)
+    .flatMap(({ source, target }) => [join(scope.root, source), join(scope.root, target)])]));
+  for (const outer of scopes) {
+    for (const inner of scopes) {
+      if (outer === inner || !hasAncestor(inner.root, outer.root)) continue;
+      const ignoreCase = outer.ignoreCase || inner.ignoreCase;
+      const overlaps = pathsByScope.get(outer.root)!.some((path) =>
+        isInside(path, inner.root, ignoreCase) || (inner.root === root && isInside(inner.root, path, ignoreCase)) ||
+        pathsByScope.get(inner.root)!.some((other) => isInside(other, path, ignoreCase) || isInside(path, other, ignoreCase)));
+      if (overlaps) collision("overlapping project and user directories");
+    }
   }
   const backups: string[] = [];
   for (const scope of scopes) {
