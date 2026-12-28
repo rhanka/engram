@@ -77,18 +77,18 @@ Check declared D fields locally for stakeholder and motivation links. Require `g
 
 Keep one current version per O per snapshot. Each (ID, version) is immutable. Older versions remain in historical snapshots. Require a source file, language, text alternative, meaning and rights links. Give parts and regions stable keys unique within O. The nine kinds are closed per edition. Restrict `form` to charts, `role` to audio, `layers` to 2D objects, `scale` and `orientation` to 2D and 3D objects, and `action` and `staticResult` to interactive objects.
 
-For every file, including a fallback, require URI, media type, byte digest, origin reference and origin kind (`own-data`, `own-model`, `recorded`, `supplied`, `licensed`, `generated`). For file URIs and `E.sourceUri` accept HTTP(S) with a host or a relative reference without authority. Require a path with at least one nonempty segment other than `.` or `..`. Reject network paths (`//host/file`), bare roots, query-only and fragment-only references. Reject outer whitespace on locations and media types. Record capture details for recordings and service, terms reference and prompt for any generation.
+For every file, including a fallback, require URI, media type, byte digest, origin reference and origin kind (`own-data`, `own-model`, `recorded`, `supplied`, `licensed`, `generated`). For file URIs and `E.sourceUri` accept HTTP(S) with a host or a relative reference without authority. Require a path with at least one nonempty segment other than `.` or `..`. Reject network paths (`//host/file`), bare roots, query-only and fragment-only references. Reject whitespace, control characters and backslashes in locations, including paths that normalize to an empty path or root. Reject outer whitespace on media types. Record capture details for recordings and service, terms reference and prompt for any generation.
 
 | Kind | Additional rules |
 |---|---|
 | `chart`, `table` | Require a dataset or frozen query via `fedBy`. Bind each numeric point or cell once in `fedBy.points` with part, claim ID, measure, scope, period, unit and independently supplied display value. Chart form is `plot` (one or more points) or `callout` (exactly one overall). |
 | `diagram` | Reference exactly one existing Engram view or model document via `targetsSubject`. Never embed its graph. |
-| `object-2d`, `object-3d` | Name parts, link the represented entity via `targetsSubject` and give source scale and orientation when meaningful. A 2D map requires a nonempty `layers` list of `{component, source, date, credit}`. Use a valid ISO date and a distinct nonreserved key in O's `components` for each layer. |
+| `object-2d`, `object-3d` | Name parts, link the represented entity via `targetsSubject` and give source scale and orientation when meaningful. Optional 2D `layers` list `{component, source, date, credit}`. Use a valid ISO date and a distinct nonreserved key in O's `components` for each layer. |
 | `image`, `video-clip` | Name regions or clip segments as needed. |
 | `audio` | Role `voice`, `music` or `effect`. Voice uses the step transcript. Audio and clips may name segments as parts. Playback sets their timing. |
 | `interactive` | Describe the action and static result. Use a fixed rendition in films. |
 
-Declare `sourceAnimated` on visuals only. Provide a static fallback file for reading, printing and reduced motion for `object-2d`, `object-3d`, clips, interactive elements and any visual animated at source or in a use. Only a static `object-2d` used exclusively as a still with its source orientation may reuse its own source. Declare the fallback as AVIF, BMP, JPEG, PNG, SVG, TIFF, ICO or WebP and supply a still rendition in that format. The validator checks the declared media type. Inspect the output for embedded animation, including in SVG, WebP and AVIF.
+Declare `sourceAnimated` on visuals only. Provide a static fallback file for reading, printing and reduced motion for `object-2d`, `object-3d`, clips, interactive elements and any visual animated at source or in a use. Only a static `object-2d` used exclusively as a still with no `shows.projection` may reuse its own source. Declare the fallback as AVIF, BMP, JPEG, PNG, SVG, TIFF, ICO or WebP and supply a still rendition in that format. The validator checks the declared media type. Inspect the output for embedded animation, including in SVG, WebP and AVIF.
 
 Each R declares holder, status, allowed distributions and boolean `creditRequired`, with optional expiry and proof reference. Status is `owned`, `licensed`, `consent-given`, `freely-reusable`, `consent-needed`, `refused` or `unknown`. For `freely-reusable` require `licenceId` identifying the open licence or public-domain designation (e.g. `CC-BY-4.0` or `PDM-1.0`). When credit is mandatory require a nonblank `creditLine`. These are author declarations only. The check gives no legal opinion.
 
@@ -104,9 +104,9 @@ Bind each quantity depicted by a 2D or 3D part to its C via `illustrates`. Requi
 
 ### Framing
 
-On a visual `shows`, `visibleParts` specifies the set of named parts in frame (default all), `selection` identifies the target within it (default all visible) and `highlight` adds emphasis (default none). Require an explicit target when `visibleParts` omits any named part. Each supplied list is nonempty and duplicate-free. Check `highlight ⊆ selection ⊆ visibleParts ⊆ O.parts`. An unselected visible part supplies context. Retain optional visual `intent` (`static` or `animated`). Audio keeps segment selection only. Remove the free-form `crop` and `view` fields.
+On a visual `shows`, `visibleParts` lists exactly the identifiable parts (default all). On a chart or table, do not draw omitted parts. On a physical object, hide them or leave them out of frame and confirm this in output review. `selection` identifies the target within it (default all visible) and `highlight` adds emphasis (default none). Require an explicit target when `visibleParts` omits any named part. Each supplied list is nonempty and duplicate-free. Check `highlight ⊆ selection ⊆ visibleParts ⊆ O.parts`. An unselected visible part supplies context. Retain optional visual `intent` (`static` or `animated`). Audio keeps segment selection only. Remove the free-form `crop` and `view` fields.
 
-The source author declares `O.orientation`. The cut author decides which view the audience must see. Omission of `shows.projection` preserves the source orientation. Allow this key only on a 2D or 3D object with declared orientation. For a change name the intended view (e.g. `front-section`) on each affected use, including continuing shots. Never overwrite the source to describe a use. Check the actual projection and visible parts in output review, including stills. A different set of source bytes needs its own origin, digest and rights.
+The source author declares `O.orientation`. The cut author decides which view the audience must see. Omission of `shows.projection` preserves the source orientation. Allow this key only on a 2D or 3D object with declared orientation. Every supplied projection requests a change, independent of the source orientation text. Use one of `plan`, `front-section`, `side-section`, `front`, `side` or `perspective` on each affected use, including continuing shots. Never overwrite the source to describe a use. Check the actual projection and visible parts in output review, including stills. A different set of source bytes needs its own origin, digest and rights.
 
 ### Rendering boundary
 
@@ -135,11 +135,11 @@ Link every assertion to a shared claim. Direction cannot supply content, overrid
 
 ### State sequence
 
-Use one optional ordered collection `P.states` of closed records `{atMs, claimIds, transition?}`. Collect the quantity claims conveyed by P that have a §3 part binding on a 2D or 3D object shown during P. Require a nonempty sequence exactly when this set is nonempty. Each snapshot chooses from this set exactly one current C per (subject key, predicate). The script may also announce a later total for that measure. Only the chosen C describes the current state. Without states there is no quantitative state to animate. Chart points keep their independent figure check.
+Use one optional ordered collection `P.states` of closed records `{atMs, claimIds, transition?}`. Collect the quantity claims conveyed by P that have a §3 part binding on a 2D or 3D object shown during P. Require a nonempty sequence exactly when this set is nonempty. Each snapshot chooses from this set exactly one current C per (subject key, predicate). Quantities without a conveyed binding have no defined visual state. The script may also announce a later total for that measure. Only the chosen C describes the current state. Without states there is no quantitative state to animate. Chart points keep their independent figure check.
 
 1. Use integer offsets in milliseconds. Start at `atMs = 0`, then increase strictly up to and including `P.duration`. Use **story time in the step**, independent of trial dates, recording time or how long a speaker waits. A shot includes its start and excludes its end, except that the final endpoint belongs to the last shot. Never restart at a shot change. The next step supplies its own start, with no implicit carry or interpolation.
 2. Give each snapshot a nonempty list of distinct local C references in `claimIds`. Take value, unit and status from C alone. Keep the unit of each measure constant throughout the sequence. Scope and period identify the observation, including distinct stages on one day. A time offset cannot excuse contradictory claims. Each chosen C and all its E must be conveyed throughout P and each position must show an object binding that C. A frame may hide part of the system while its state continues.
-3. Forbid `transition` on the first snapshot. Require it on **each destination**. With `cut`, hold the preceding values until that instant. With `interpolate`, intermediate values of changing quantities are **illustrative**, even between two sourced observations. Require `intent: animated` on each use with a visible part bound to a changing quantity during any part of the open interval. Interpolate all quantities together by the same fraction between endpoints, preserving constant values and balances. The renderer chooses the easing. Never infer intermediate measurements or rates. Hold the last values to the end. Reduced motion may use stills of the declared states.
+3. Forbid `transition` on the first snapshot. Require it on **each destination**. With `cut`, hold the preceding values until that instant. With `interpolate`, intermediate values of changing quantities are **illustrative**, even between two sourced observations. Compare endpoint values using `canonDecimal(value, true)` and `compareDecimal`. A changing quantity keeps the same set of bound parts on each object. Require `intent: animated` on each use with a visible part bound to a changing quantity during any part of the open interval. Interpolate all quantities together by the same fraction between endpoints, preserving constant values and balances. The renderer chooses the easing with a monotone fraction in [0, 1]. Never infer intermediate measurements or rates. Hold the last values to the end. Reduced motion may use stills of the declared states.
 
 ### Publication checks
 
@@ -154,7 +154,7 @@ Block publication on violations of §§1–4. Report IDs and positions from decl
 | `comm-message-unconveyed` | Reject a core message absent without a reasoned `omits` edge. |
 | Invalid selection | Require at least one conveyed core message. Reject blank reasons, omissions of supporting or conveyed messages and cycles in `presupposes`. |
 | Broken cut | Close conveyed messages recursively over backing claims, prerequisites, incoming caveats, terms and sources. Require equality with the cut's `conveys` set even for a declared omission. Prerequisites must first appear strictly earlier, terms and caveats no later than first use. |
-| Contradictory cuts | Group delivered claims across and within cuts by canonical (subject key, predicate, scope, period), ignoring claim IDs. Reject different truth values, decimal values, value kinds or units. Unit symbols must match exactly, including case. Never convert units. |
+| Contradictory cuts | Group delivered claims across and within cuts by canonical (subject key, predicate, scope, period), ignoring claim IDs. Reject different truth values, decimal values, value kinds or units. Unit symbols must match exactly, including case. Equal values may have distinct epistemic statuses, which each claim retains. Never convert units. |
 | Time | Total step time plus question reserve must fit the budget. In films, shots must sum to their step duration, reserve must be zero and total duration must be within a required positive target ± tolerance. Reserve and tolerance are nonnegative integer milliseconds defaulting to zero. |
 | Language and channels | Apply exact tag selection independently to the four channels and shared text. Reject missing, blank, duplicate or undeclared entries. |
 | Voice | Require voice and captions on every spoken film step. Each voice requires a step transcript and `O.language = S.language`. |
@@ -165,7 +165,7 @@ Block publication on violations of §§1–4. Report IDs and positions from decl
 | Wrong rendition | Enforce §3 kind restrictions and distinct layer components. A diagram's sole `targetsSubject` edge must name a view or document. Each 2D or 3D object must target an entity. Films must show the static result of an interactive element. |
 | Part binding | Apply §3 to both ends of the join. Require declared keys on the pinned objects and the same C for a correspondence. Never join on measure name, value or label. |
 | Framing | Check the target, visible set, emphasis and projection against the pinned O and its kind (§3). |
-| Figure mismatch | Each point must reference an illustrated quantity C grounded in the same E. Match measure (predicate), scope, period, unit and decimal value. At each visible point's position require C and E in `conveys`, including context outside the selection. The declared display includes value, unit, period and source together. |
+| Figure mismatch | Each point must reference an illustrated quantity C grounded in the same E. Match measure (predicate), scope, period, unit and decimal value. At each visible point's position require C and E in `conveys`, including context outside the selection. The declared display includes value, unit, period and source together, with visible disclosure for illustrative figures. |
 | Missing fallback or part | Reject a missing still or a matching source digest outside the static 2D exception. Reject unknown selected, highlighted or bound parts, including point and subject bindings. |
 | Stale variant | Reject a `shows` version or digest differing from the current O, even if only an outgoing edge attribute changed. |
 
@@ -175,7 +175,7 @@ Count shot credits also in the parent step’s reading total, counting each exac
 
 Flag each step conveying an illustrative C or interpolating between states for **script fidelity** review. Its selected `text` must identify the illustration and distinguish invented values from any sourced observations. Neither words nor graphics may present inventions or intermediate values as measured. Reviewers check the wording, separation of instructions, actual view and fidelity of the output to the declared parts and states. The graph can identify the steps and check declarations. It cannot interpret prose or inspect pixels.
 
-Record three human reviews on S covering script fidelity, comprehension with sound off, and generated media (no real places, brands or people depicted and no names or figures in prompts). Require `pass` or reasoned `not-applicable` for each. A missing review or `fail` blocks release. Forbid `not-applicable` for script fidelity when a disclosure or changed projection is required, for sound off in every film and for generated media when any used O or its fallback is generated.
+Record three human reviews on S covering script fidelity, comprehension with sound off, and generated media (no real places, brands or people depicted and no names or figures in prompts). Require `pass` or reasoned `not-applicable` for each. A missing review or `fail` blocks release. Forbid `not-applicable` for script fidelity when a disclosure or any projection is supplied, for sound off in every film and for generated media when any used O or its fallback is generated.
 
 Require an **external owner receipt** per cut with owner, decision `approved`, cut ID and digest of `{profilePin, semanticsDigest, cutId, nodes, edges, outputDigest}`. Bind the exact template pin, `semantics.json` file digest and output file digest.
 
@@ -256,7 +256,7 @@ Keep **13 types and 22 relations**. The table lists changes to four types and fo
 | `PresentationObject` | Tighten file `uri` and `mediaType`, kind restrictions and layer key uniqueness. Reserve `orientation` for the source. | Location, Wrong rendition, Missing fallback or part, Framing |
 | `groundedIn` | Out 0..many with the §2 exception only. In stays 1..many. | Quantity provenance, Unsupported message |
 | `illustrates` | Add conditional `parts[]` of keys. | Part binding, State sequence, Stale variant |
-| `shows` | Remove `crop` and `view`. Add optional `visibleParts[]` of keys and `projection` (key). Use `selection` as target. | Framing, State sequence, Missing fallback or part |
+| `shows` | Remove `crop` and `view`. Add optional `visibleParts[]` of keys and `projection` (closed view family). Use `selection` as target. | Framing, State sequence, Missing fallback or part |
 | `fedBy` | Apply `*key` to `points[].unit`. Keep the existing point and claim references. | Figure mismatch, Part binding |
 
 Add **Quantity provenance**, **Part binding**, **State sequence**, **Language and channels** and **Framing**. Revise key and location validation, **Unsupported message** (exception per C only), **Wrong rendition**, **Missing fallback or part**, **Figure mismatch** (all visible points), **Pace** and the **script fidelity** requirement on `Scenario.reviews`. The shape of `Scenario` stays unchanged. Reuse `conveys` for state coverage and keep existing checks for contradictions across IDs, voice, credits, rights and pins.
@@ -286,19 +286,19 @@ Use §5 with the following data. Short names stand for the actual IDs. The quant
 
 For example, `(model, 1.1.0, cup)` and `(chart, 1.0.0, overflow)` share C4. The 12 L capacity has no chart point even though the retained total is also 12 L.
 
-**Uses.** Keep `plan.orientation = "Top view"`. Set `projection = "front-section"` on every plan use to show the waterline meeting the lower lip at capacity. Supply a separate front-section still with its own file digest and R1 coverage. Keep the model upright. Recompute the affected `shows` pins. In both film shots of U3 and both of U7, set `selection = ["outlet"]` and `visibleParts = ["tank","outlet","cup"]`. Both U8 shots highlight `["retained"]` with all three points visible. Elsewhere show all named parts and select the part named in the script table when specified.
+**Uses.** Keep `plan.orientation = "Top view"`. Set `projection = "front-section"` on every plan use to show the outlet and its relation to the tank. Supply a separate front-section still with its own file digest and R1 coverage. Keep the model upright. Recompute the affected `shows` pins. In both film shots of U3 and both of U7, set `selection = ["outlet"]` and `visibleParts = ["tank","outlet","cup"]`. Both U8 shots highlight `["retained"]` with all three points visible. Elsewhere show all named parts and select the part named in the script table when specified.
 
 **States in the two cuts.** Each entry below expands to one `{atMs, claimIds}` snapshot. Add `transition: "interpolate"` to each second entry. Include C8 and C9 in **every** snapshot of U4–U7. On P, `conveys` includes the union of these C, their E and the targets in the script table throughout the step. U numbers identify the corresponding step in each cut.
 
 | Step | At 0 ms | Next snapshot | Result |
 |---|---|---|---|
-| U1–U3 | C2–C4 | — | Preview the overflow before restarting empty. |
+| U1–U3 | C2–C4 | — | Preview the overflow before restarting empty. Capacity and outlet height are undefined here. |
 | U4 | C10–C12 | — | Start the trial empty. |
 | U5 | C10–C12 | 9000 ms · C13–C15 | Input reaches 12 L. The announced 20 L is the eventual total. |
 | U6 | C13–C15 | — | Hold the water at the outlet lip. |
 | U7 | C13–C15 | 6000 ms · C2–C4 | Retain 12 L while input reaches 20 L and overflow reaches 8 L. |
 | U8–U9 | — | — | Show the three static chart points. Omit `states`. |
-| U10 (talk) | C16 | 6000 ms · C17 | Empty the detached cup. |
+| U10 (talk) | C16 | 6000 ms · C17 | Empty the detached cup. Other quantities are undefined here. Use `selection = visibleParts = ["cup"]`. |
 
 Use `intent: animated` on the talk visuals in U5, U7 and U10, both film shots of U5 and the first of U7. The film fills from 40 to 49 s across the cut at 44 s, holds through 60 s and overflows from 60 to 66 s. At 66 s the next shot opens on the result. The talk can wait on each final state. Neither cut asserts a flow rate.
 
@@ -310,9 +310,9 @@ Use `intent: animated` on the talk visuals in U5, U7 and U10, both film shots of
 | U2 | M1, C1 | Plan inlet | Tank inlet [E1]. Illustration [E2]. | “Water enters here.” 10 |
 | U3 | M1, C1 | Plan outlet | Outlet to cup [E1]. Illustration [E2]. | “The outlet leads to a separate cup.” 5 + 5 |
 | U4 | M3, C5 | Model | No losses assumed [E1]. Illustration. The tank starts empty. Capacity 12 L. Outlet lip 0.30 m above the tank floor. | “This trial assumes no losses.” 10 |
-| U5 | M2, C2, C7 | Plan inlet | Visitors asked to trace the fill. [E3] Total input 20 L (2026-04-01) [E2]. Illustration with interpolated filling. | “Visitors asked where the water goes. Twenty litres enter.” 4 + 6 |
+| U5 | M2, C2, C7 | Plan inlet | Visitors asked to trace the fill. [E3] Total input 20 L (2026-04-01) [E2]. Illustration with interpolated filling. | “Visitors asked where the water goes. Final input totals twenty litres.” 4 + 6 |
 | U6 | M2, C3 | Model tank | Illustration. Retained 12 L (2026-04-01) [E2] | “Twelve litres stay in the tank.” 10 |
-| U7 | M2 | Model outlet | Illustration with interpolated filling. Overflow 8 L (2026-04-01) [E2] | “Eight litres reach the cup.” 6 + 4 |
+| U7 | M2 | Model outlet | Illustration with interpolated overflow. Overflow 8 L (2026-04-01) [E2] | “Eight litres reach the cup.” 6 + 4 |
 | U8 | M2, C2–C4 | Chart | Chart line above | “Twelve plus eight gives twenty litres.” 5 + 5 |
 | U9 | M2, C2–C4 | Chart | Chart line above | “The two amounts account for the whole fill.” 10 |
 | U10 | M4, C6 | Model cup | The cup detaches for separate emptying [E1]. Illustration. Its contents fall from 8 L to 0 L. | Talk only |
@@ -321,10 +321,12 @@ Film U5 has two `{lang, text}` records per channel. Direction applies to both sh
 
 | Channel | English (`en`) | French (`fr`) |
 |---|---|---|
-| `text` | U5 screen line above | Les visiteurs veulent suivre le remplissage. [E3] Entrée totale de 20 L (2026-04-01) [E2]. Illustration avec remplissage interpolé. |
-| `speech` | U5 speech above | Les visiteurs demandent où va l’eau. Vingt litres entrent. |
-| `captions` | U5 speech above | Les visiteurs demandent où va l’eau. Vingt litres entrent. |
+| `text` | U5 screen line above | Les visiteurs demandent de suivre le remplissage. [E3] Entrée totale de 20 L (2026-04-01) [E2]. Illustration avec remplissage interpolé. |
+| `speech` | U5 speech above | Les visiteurs demandent où va l’eau. Total final : vingt litres. |
+| `captions` | U5 speech above | Les visiteurs demandent où va l’eau. Total final : vingt litres. |
 | `direction` | Keep the inlet visible across the cut. | Garder l’entrée visible au changement de plan. |
+
+E2 describes fictional trial totals. The illustration disclosure applies to those totals as well as to the intervening states. P rights coverage applies to the whole step, including borrowed material in all its language entries.
 
 ### Acceptance cases
 
@@ -347,9 +349,18 @@ Make each change independently, refreshing dependent pins unless testing stalene
 | Add five English screen words to film U9 or drop only the film credit | Pace (31 > 30) or Missing source or rights in that film. |
 | Hide the selected outlet, highlight an unselected cup, omit the target of a restricted frame or use the former `crop` field | Framing or closed-record failure. |
 | Declare a projection on the voice, drop the plan's source orientation or reuse its source as its still | Framing or Missing fallback or part. |
-| Mark script fidelity `not-applicable` in either cut | Publication review. Both cuts use a changed projection and require disclosure. |
+| Mark script fidelity `not-applicable` in either cut | Publication review. Both cuts use a projection and require disclosure. |
 | Use `//host/file`, `#row` or `/` as a file or evidence location, or prefix the fallback media type with a space | Location or media type validation. |
 | Reuse a layer component, put layers on a model or give a table a chart form | Wrong rendition. |
 | Add a voice fallback without its reserved key, or cover a key twice with one refusing record | Missing source or rights. All applicable permissions must hold. |
+
+| Omit a visible point's C or E outside the selection | Figure mismatch. Visible context has the same evidence requirements. |
+| Bind parts on a nonphysical object or to a boolean claim | Part binding. |
+| Leave a boolean illustrative C, a derived or hypothesis C, or every C backing an M without evidence | Quantity provenance or Unsupported message. |
+| Add a first transition, duplicate a measure, decrease or fractionalize an offset, add states to U8/U9 or move a changing binding to another part | State sequence. |
+| Supply an undeclared tag, blank text or shared text missing the cut language | Language and channels. |
+| Supply visible parts, highlight, intent or source animation on audio, projection on chart, diagram or image, former view, or empty or duplicate framing lists | Framing or closed-record failure. |
+| Use `.`, `..`, `a/..`, `?query`, `ftp://host/file`, `https://example.invalid`, whitespace, controls or backslashes in a location, or outer whitespace in a source media type | Location or media type validation. |
+| Supply role, scale, orientation, action or staticResult on a kind that disallows it | Wrong rendition. |
 
 In **output review**, refuse a front section under the default top view, a hidden required cup, an animated fallback, direction printed as copy, a reset at 44 s, or interpolated litres presented as readings. These failures require inspection even when the graph passes.
