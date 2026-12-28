@@ -423,7 +423,7 @@ The studio's dense-graph renderer and layout registry come from `@sentropic/grap
 
 ## Acknowledgments
 
-Thanks to engram by Safi Shamsi as a source of inspiration.
+Thanks to Safi Shamsi for the original project that inspired Engram.
 
 ## License
 

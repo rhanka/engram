@@ -11,8 +11,8 @@
 > `01KX4HFAWA726WEDD1HFRTXQRZ`. Builds on the already-DONE **layout registry
 > (Lot 0) + Variant A typed-layer** (`01KW89F4KC6KNF487KJMAXPYCR`) and the shipped
 > **WebGL2 renderer** (dual-render switch, `@sentropic/graph`). Companion drafts:
-> `.engram/scratch/SPEC_GRAPH_DISPLAY_VARIANTS.md` +
-> `.engram/scratch/BRAINSTORM_GRAPH_DISPLAY_VARIANTS.md`.
+> `SPEC_GRAPH_DISPLAY_VARIANTS.md` in the former scratch directory +
+> `BRAINSTORM_GRAPH_DISPLAY_VARIANTS.md` in the former scratch directory.
 >
 > **Double-consensus (2026-07-09): DONE, both peers `feasible-with-caveats`.**
 > Peer A (Opus) + Peer B (Opus 4.8, xhigh) reviewed against source and converge.

@@ -8,7 +8,7 @@
 - Strict conductor result: no WP is accepted-DONE at this HEAD under `track report --commit HEAD --decisions --require-accepted`.
 - Track changed during this audit from `92` to `107` events; this report reflects the final rerun after those concurrent conductor/subagent events landed.
 - Graph freshness: `.engram/branch.json` reports `stale:false`; no `.engram/needs_update` was present during this check. Final local code changes were followed by `npx engram hook-rebuild`: `5639` nodes, `10882` edges, `245` communities.
-- Public UAT direction: the public demo route is `/engram/studio/`; `.engram/graph.html` is legacy/local, not the public route.
+- The public demo route is `/engram/studio/`. The historical standalone export was a local viewer.
 
 ## Track Board
 
@@ -40,7 +40,7 @@ Delegation is effective in track, but not accepted:
 - Wave 2: Codex subagents spawned for WP2 Header DS, WP6 Public UAT/mysterypack, WP8 Harness runbook, and WP1 parity tests. A engram_subagent mandate was also deposited for SG1 renderer P0, SG2 process-std-AM G1/G2/G4, SG3 storage backends, and SG4 Track F/release residuals.
 - Correction recorded during this audit: one `claude:engram_subagent` workstream only; process-std-AM is reviewer/interface partner rather than concurrent worker. A mistakenly spawned local process-std-AM Codex subagent was shut down before deliverable.
 - `claude:engram_subagent` wave2 report received: SG1 renderer PR #113, SG3 storage PR #112, SG4 Track F PR #114 merged; SG2 ontology is read-only so far and awaits incremental ownership confirmation. Conductor sent confirmation for engram_subagent to own ontology logic/artefacts/reconciliation and take F-0820-0827 outside #996 next.
-- Current liveness check: repo `.h2a` returned `[]`; shared h2a returned live `codex:engram:f64a071db3a8` and `codex:engram:a30c53dd2294`; `h2a subagents` is not a supported command in this CLI; tmux required elevated read access and confirmed `remote-engram:0.0 /home/antoinefa/src/engram node`.
+- Liveness check at the time: repo `.h2a` returned `[]`; shared h2a returned live `codex:engram:f64a071db3a8` and `codex:engram:a30c53dd2294`; `h2a subagents` is not a supported command in this CLI; tmux required elevated read access and confirmed `remote-engram:0.0 /home/antoinefa/src/engram node`.
 
 ## Blockers And Risks
 
@@ -56,13 +56,13 @@ Delegation is effective in track, but not accepted:
 - Treat `track` as authority; specs, h2a messages, tmux panes, CI and chat are evidence until linked or reflected in track.
 - Count DONE only when `realization=done` and `acceptance=pass`, unless the user explicitly waives acceptance.
 - For product changes, conductor acceptance must include scope review, diff review, local verification, CI, track acceptance and graph freshness after code changes.
-- Public UAT should keep targeting `https://rhanka.github.io/engram/studio/`; `graph.html` remains a local standalone legacy export.
+- Use `https://rhanka.github.io/engram/studio/` for public UAT.
 
 ## Validations Run
 
 - `engram summary --graph .engram/graph.json`: ok after rebuild, graph loaded (`5639` nodes, `10882` edges, `245` communities).
 - `npx engram hook-rebuild`: ok after sandbox escalation; known optional grammar warnings for Kotlin, Swift, and Zig fixtures.
-- `engram query "WP0 WP8 conductor UAT track status delegation studio legacy graph.html harness"`: ok, returned graph orientation.
+- The graph query for WP0–WP8 conductor UAT status, delegation, Studio, and the legacy HTML harness returned graph orientation.
 - `track report --commit HEAD --decisions --require-accepted`: ok, strict report described above.
 - `track report --commit HEAD --decisions`: ok, non-strict report described above.
 - `track validate --commit HEAD`: final rerun `OK: 107 events, integrity + desync clean`.

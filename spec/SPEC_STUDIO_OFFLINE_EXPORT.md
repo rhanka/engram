@@ -8,7 +8,7 @@ no server, no static host. It restores the legacy `graph.html` double-click affo
 eradicated in #183 (`feat!: eradicate legacy vis-network graph.html — static Ontology Studio only`),
 this time on the real DS-native ForceGraph studio.
 
-The architecture study (`.engram/scratch/STUDY_offline_studio.md`) **already decided the approach**.
+The architecture study (`STUDY_offline_studio.md` in the former scratch directory) **already decided the approach**.
 This spec is the implementable contract derived from that decision and verified against the current
 code. It is framed current-vs-target the way `SPEC_ENGRAM.md`'s *Enrichment Stages* section is:
 every clause states what exists today (with `file:line` evidence) versus what must be built.
@@ -327,4 +327,4 @@ These are the acceptance gates; double-consensus review checks them against the 
   command to extend with the two flags.
 - `src/studio-assets.ts:62-72` — `resolveStudioAppDir` (how the exporter resolves the prebuilt SPA;
   the single-file template is resolved the same way).
-- Measured byte sizes: `.engram/scratch/mystery-studio*/` and `docs/studio/` exports (see C5 table).
+- Measured byte sizes: `mystery-studio*/` in the former scratch directory and `docs/studio/` exports (see C5 table).

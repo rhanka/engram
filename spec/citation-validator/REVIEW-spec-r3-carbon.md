@@ -2,8 +2,8 @@ VERDICT: CHANGES-REQUIRED
 
 # Spec Review — Engram Citation Validator (r3 FINAL · Reviewer: Carbon · Author: Neon)
 
-- **Target:** `.engram/scratch/design/citation-validator/SPEC_ENGRAM_CITATION_VALIDATOR.md` (v0.3.0, 1,575 lines)
-- **Briefs:** `.engram/scratch/design/citation-validator/BRIEF-spec.md` (with 29/11 & 28/11 evening addenda) and `.engram/scratch/design/citation-validator/BRIEF-fold-spec-r3.md` (including its late-added 28/11 DS-agreement & Studio-switch paragraph at `:5`)
+- **Target:** `design/citation-validator/SPEC_ENGRAM_CITATION_VALIDATOR.md` in the former scratch directory (v0.3.0, 1,575 lines)
+- **Briefs:** `design/citation-validator/BRIEF-spec.md` in the former scratch directory (with 29/11 & 28/11 evening addenda) and `design/citation-validator/BRIEF-fold-spec-r3.md` in the former scratch directory (including its late-added 28/11 DS-agreement & Studio-switch paragraph at `:5`)
 - **Prior Reviews:** `REVIEW-spec-r1-carbon.md`, `REVIEW-spec-r2-carbon.md`
 - **Verified read-only against:**
   - `E/` — `@sentropic/engram@0.28.0` (`4745f71fc` and `origin/main` @ `c7ac6db02`)

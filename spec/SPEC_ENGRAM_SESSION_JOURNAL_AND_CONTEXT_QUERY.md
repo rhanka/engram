@@ -10,7 +10,7 @@
 
 ## 0. How to read this spec
 
-Short names for sources. Paths are relative to this repository unless absolute. `SCR` stands for `/home/antoinefa/src/engram/.engram/scratch/design`.
+Short names for sources. Paths are relative to this repository unless absolute. `SCR` stands for `design` in the former scratch directory.
 
 | Short name | File | Short name | File |
 |---|---|---|---|

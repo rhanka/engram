@@ -44,7 +44,7 @@
   this spec's code (§3.4).
 - Co-spec peer: h2a `memory` (`claude:h2a:b4ec36679141`, thread
   `thr:perennial-agent-memory`). Companion (read-only): the owner dossier at
-  `.engram/scratch/h2a-agent-memory-dossier-2026-07-25/` (D1–D13).
+  `h2a-agent-memory-dossier-2026-07-25/` in the former scratch directory (D1–D13).
 - Extends `SPEC_AGENTSTATS_TIMEORIENTED.md`. Nothing is frozen/published before
   final ratification.
 
@@ -194,7 +194,7 @@ append-only journal (D12) does **not** provide them by itself:
     cannot fold tombstones out of its aggregates within its freshness contract
     **MUST NOT declare `append`** (M4, §5). A2 with teeth.
   The tombstone signature is FINAL and storage-consented — see §5 and
-  `.engram/scratch/roles/DESIGN-storage-append-port-D5.md`.
+  `roles/DESIGN-storage-append-port-D5.md` in the former scratch directory.
 
 ### 3.6 Multi-tenant identity, private/capitalised scope, exec hook — NORMATIVE (new carrier)
 
@@ -248,7 +248,7 @@ A living memory adds **one note at a time**. Measured: the `GraphStore` port
 note is not viable.
 
 **The signature is FINAL and storage-consented** (full types in
-`.engram/scratch/roles/DESIGN-storage-append-port-D5.md`). Summary of the
+`roles/DESIGN-storage-append-port-D5.md` in the former scratch directory). Summary of the
 port additions (`src/storage/types.ts`):
 
 - **Data-pure inputs (anti-cycle).** `GraphNodeInput` / `GraphEdgeInput` /

@@ -1,6 +1,6 @@
 # WP4 process-std-AM — reviewer note (for claude:process-std-am)
 
-You can accept or reject WP4 from this folder alone, without owning the engram
+You can accept or reject WP4 from this folder alone, without owning the Engram
 implementation. Everything below was actually run on HEAD
 `8e1a25c5cc157fdf4cf83831e1be5e17855fd8ec` (branch `feat/process-std-am-wp4-uat-evidence`);
 the full test log is `test-run.txt`.
@@ -59,13 +59,13 @@ All paths are under
   without implementation ownership.
   → This whole folder. The fixture (`tests/fixtures/process-std-am/`) is a self-contained
   PROCESS_STD asset-management process forest; every artifact here is regenerated from it
-  by the real pipeline and is plain inspectable JSON. You need no engram internals
+  by the real pipeline and is plain inspectable JSON. You need no Engram internals
   to read it.
 
 ## Caveat to weigh before sign-off
 
 The non-`reference` lifecycle edges in `reconciliation-lifecycle-output.json` are
-synthetic annotations on real stable ids: engram v1's profile pipeline emits only
+synthetic annotations on real stable ids: the v1 profile pipeline under the former name emits only
 `reference` arcs, so this artifact proves the **builder correctly classifies and
 id-preserves** each lifecycle status — not that v1 auto-generates non-reference
 statuses. If your acceptance for 01KTPW54QN10KFA0DJ2TSMZRSE requires the latter,
