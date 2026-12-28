@@ -1,4 +1,4 @@
-// Spec-anchored vectors/oracles (frozen M3-R4 dd163ca8, §§7.3.5/7.4, A.1/A.3/A.4)
+// Spec-anchored vectors/oracles (frozen M3-R4 06417d02, §§7.3.5/7.4, A.1/A.3/A.4)
 // and separately labelled implementation regression snapshots.
 // Only the four V-* cases in §7.3.5 count as spec vectors; snapshots do not.
 // Spec digests are recomputed through src/ontology-guardian and must match

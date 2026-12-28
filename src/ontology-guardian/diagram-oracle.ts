@@ -1,5 +1,5 @@
 // Engram acceptance oracle and deterministic case builders for the diagram
-// lot (frozen spec M3-R4 dd163ca8, §§8.4/8.7, A.1/A.2, C.6).
+// lot (frozen spec M3-R4 06417d02, §§8.4/8.7, A.1/A.2, C.6).
 // Governed data plus pure builders only. Full corpus execution and receipt
 // issuance stay owner-side (U-QUAL); the hashes below are the specified
 // expected values the builders must reproduce from pinned bytes.
@@ -30,8 +30,8 @@ export const SEALED_STABLE_ID_ALLOCATIONS: readonly { readonly owner: string; re
 
 export const ORACLE_SCHEMA_VERSION = "m3-r4-oracle/1" as const;
 export const ORACLE_SOURCE = {
-  sourceRef: "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md",
-  sourceRevision: "dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+  sourceRef: "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md",
+  sourceRevision: "06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
 } as const;
 
 /** Derived-projection digests (§8.7): the specified expected values. */

@@ -1,5 +1,5 @@
 // Engram corpus manifest for the diagram lot (frozen spec M3-R4
-// dd163ca8, §8). Every §8 item is listed: A1–A5 instances, HRPN frozen
+// 06417d02, §8). Every §8 item is listed: A1–A5 instances, HRPN frozen
 // fixtures and producer snapshots, S2-target, the §8.7 derived oracle,
 // the sealed identity vectors and the BPMN corpus items assigned to
 // Engram (§6.3). Each entry carries its immutable source (repository
@@ -9,6 +9,7 @@
 // Source metadata records their origin using neutral repository aliases;
 // sha256 pins the local bytes, which can differ from the external revision.
 // Cross-repository pins requiring coordination are recorded in .scrub/REPORT.md.
+// The two PNG renders are invented drawings, not copies of the source renders.
 import type { Digest } from "./types.js";
 
 export interface CorpusSource {
@@ -145,7 +146,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/ard/decision/focus/.generated/figures/S2-target.png"
     },
-    "sha256": "5dffb39dd10551ae83b35fd256ccc3c65911d5aa731cdccb253605c3ac5d1c9a",
+    "sha256": "ac714bba19b32ee8e8fa758c31248f1cfbf11d0944fd0474cfcb9634cb20e2b3",
     "expectation": "frozen S2-target render witness"
   },
   {
@@ -156,7 +157,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/hrpn/ds-fixtures/reference/S2-target.png"
     },
-    "sha256": "f606ac163c5202c8cddb7caaba97e4d748d767865a2abfb1bb2f57a7bb4ad542",
+    "sha256": "077b1008118f8c75370fd7979c485bc5504608437e5d41f940bea15a365dfdbd",
     "expectation": "frozen ds-fixtures reference render"
   },
   {
@@ -222,7 +223,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/ard/decision/focus/.generated/figures/S2-target.png"
     },
-    "sha256": "5dffb39dd10551ae83b35fd256ccc3c65911d5aa731cdccb253605c3ac5d1c9a",
+    "sha256": "ac714bba19b32ee8e8fa758c31248f1cfbf11d0944fd0474cfcb9634cb20e2b3",
     "expectation": "producer render witness"
   },
   {
@@ -233,7 +234,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/hrpn/ds-fixtures/MANIFEST.md"
     },
-    "sha256": "81e96ecc27cf4fb6eaa159d3e255020cd2ea833228551fddacfa78ce98890c55",
+    "sha256": "211f6a9855e215ecf715574854312396167dede05943c64779cdde3b0d567e78",
     "expectation": "frozen fixture manifest; historical pins are provenance only"
   },
   {
@@ -244,7 +245,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/hrpn/ds-fixtures/reference-renders.json"
     },
-    "sha256": "e5236b7c30e576c8905b2d1c91d24dc1dc96159d935259b317606899cecb0540",
+    "sha256": "03146fa1274f858ef3cf984111113affaaa539b75dd56e40b8637ebd7d025702",
     "expectation": "frozen reference render index"
   },
   {
@@ -285,8 +286,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/oracle:derived-json"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/oracle:derived-json"
     },
     "sha256": "98fd0dda47973fcd18d04e4d44ab63fd3f27e3b0668168efdc062b586ac4c2af",
     "expectation": "oracle schemaVersion m3-r4-oracle/1; instances A1 A2 A3 A4a A4b A5"
@@ -296,8 +297,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/oracle:whole"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/oracle:whole"
     },
     "sha256": "2059896c05ace5e70ec987068f4304d01b67a5d647a836df7d8038fe43393b48",
     "expectation": "33429 canonical bytes of the whole derived oracle"
@@ -307,8 +308,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/oracle:categoryTokens"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/oracle:categoryTokens"
     },
     "sha256": "a77e2a62ddd6d576f06005969361ee15c241789fe8a571e6195dfb5c2782b3bf",
     "expectation": "432 canonical bytes of the token table"
@@ -318,8 +319,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/oracle:a1Summaries"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/oracle:a1Summaries"
     },
     "sha256": "e363601a0c116197a471a599e92dc94da16147f0e7e78346c1ab7c7df9a49018",
     "expectation": "2110 canonical bytes; ten authored A1 summaries"
@@ -329,8 +330,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/oracle:a5EntitiesPresentation"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/oracle:a5EntitiesPresentation"
     },
     "sha256": "97b1ed1e2d221936a9bf1980efc81438a62806b22c81d325f24b33e55118e833",
     "expectation": "20532 canonical bytes; every A5 authored string placed"
@@ -1055,10 +1056,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "evidence",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md"
     },
-    "sha256": "dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+    "sha256": "06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
     "expectation": "Frozen binding source; raw bytes and every source pin remain immutable."
   },
   {
@@ -1066,8 +1067,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#C.6"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#C.6"
     },
     "sha256": "a08ed44d699f8dd1a4aa04bd368bf6dd25485486d7344869781a1c0d77a13453",
     "expectation": "Verbatim Appendix C.6 cases; exact diagnostics and source-bound mutations."
@@ -4047,8 +4048,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A1"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A1"
     },
     "sha256": "5ff8b524a0d44418c8c0671811f29eda12cab0d48f4e89182348b688ec3c7c56",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
@@ -4058,8 +4059,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A2"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A2"
     },
     "sha256": "9fe2c648f3afc12cfcf7d74a2012d561d6dee7d26bb0395febdcc29d0d3a1f1d",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
@@ -4069,8 +4070,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A3"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A3"
     },
     "sha256": "5ab5f0d70f8976990ce4d0df9f8a5c05cc5c425733fedb8347b0cda97b56fb0f",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
@@ -4080,8 +4081,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A4a"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A4a"
     },
     "sha256": "1f8933b3f4992712969bffdfc508688e6f9b117d78fa028775076834edb52651",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
@@ -4091,8 +4092,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A4b"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A4b"
     },
     "sha256": "2f3131a57b8f0de5cf123df4a3658d68ce9ad309f3fcd1884888fae6af0b92fc",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
@@ -4102,8 +4103,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A5"
+      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A5"
     },
     "sha256": "d5451ce4b3729cc4fadae0939d0c700f69af9ac4900b73abb107dd3fc93a589f",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
