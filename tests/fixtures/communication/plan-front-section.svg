@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 192" role="img" aria-labelledby="title">
+  <title id="title">Front section of the tank, inlet, outlet and separate cup</title>
+  <g fill="none" stroke="#23435a" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
+    <path id="tank" d="M28 50v110h154V50"/>
+    <path id="inlet" d="M42 25h50v31"/>
+    <path id="outlet" d="M182 74h75v26m-75-14h63v14"/>
+    <path id="cup" d="m224 120 8 40h47l8-40"/>
+  </g>
+</svg>

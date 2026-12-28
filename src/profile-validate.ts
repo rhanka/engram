@@ -524,7 +524,7 @@ function isProfileEdge(
 ): boolean {
   const relation = stringValue(edge.relation);
   return Boolean(
-    profile.relation_types[relation] ||
+    Object.hasOwn(profile.relation_types, relation) ||
     stringValue(sourceNode?.node_type) ||
     stringValue(targetNode?.node_type) ||
     stringValue(edge.status) ||
@@ -549,7 +549,7 @@ function validateEdge(
   validateCitations(edge, profile, issues, { edgeIndex: index, path: edgePath });
 
   const relation = stringValue(edge.relation);
-  const relationSpec = profile.relation_types[relation];
+  const relationSpec = Object.hasOwn(profile.relation_types, relation) ? profile.relation_types[relation] : undefined;
   if (!relationSpec) {
     addIssue(issues, {
       severity: "error",
