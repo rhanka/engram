@@ -5,7 +5,7 @@ import { fromInternalDigest } from "../ontology-guardian/digests.js";
 import { isRecord } from "../profile-validate.js";
 import type { Extraction, GraphEdge } from "../types.js";
 import { validateExtraction } from "../validate.js";
-import { checkAttributes, digestPattern, edgeName, fields, nonblank } from "./attributes.js";
+import { checkAttributes, digestPattern, edgeName, fields, nonblank, validDate } from "./attributes.js";
 import { validateCuts } from "./cuts.js";
 import { validateCommunicationShape, type CommunicationProfile } from "./profile.js";
 
@@ -22,12 +22,6 @@ const motivationTypes = new Map([
 ]);
 const canonicalKey = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-function validDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(value);
-  return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value;
-}
-
 function validPeriod(value: string): boolean {
   const [start, end, ...extra] = value.split("/");
   return validDate(start) && (end === undefined || (extra.length === 0 && validDate(end) && end > start));
@@ -40,7 +34,7 @@ function groupEdges(edges: GraphEdge[], endpoint: "source" | "target") {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(edge);
   }
-  return (id: string, relation: string) => (groups.get(id) ?? []).filter(edge => edge.relation === relation);
+  return (id: string, relation?: string) => (groups.get(id) ?? []).filter(edge => relation === undefined || edge.relation === relation);
 }
 
 function indexGraph({ nodes, edges }: Extraction) {

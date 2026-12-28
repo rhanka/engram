@@ -27,7 +27,7 @@ describe("communication semantics", () => {
     const g = fixture();
     const p = step(g, "film", "p1");
     const shot = g.edges.find(e => e.source === p.id && e.relation === "hasShot")!.target;
-    edge(g, p, "conveys", find(g, "m1")).attributes = { shotIds: [shot] };
+    edge(g, p, "conveys", find(g, "e1")).attributes = { shotIds: [shot] };
     expect(run(g)).toEqual({ errors: [], warnings: [] });
   });
 

@@ -9,6 +9,12 @@ export const strings = (value: unknown): string[] => Array.isArray(value) ? valu
 export const fields = (item: GraphNode | GraphEdge): Record<string, unknown> => isRecord(item.attributes) ? item.attributes : {};
 export const edgeName = (edge: GraphEdge) => `${edge.source} ${edge.relation} ${edge.target}`;
 
+export function validDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value;
+}
+
 type Declarations = Readonly<Record<string, AttributeDecl>>;
 
 export function checkAttributes(value: unknown, declarations: Declarations, nodeType: (id: string) => string | undefined): string[] {
