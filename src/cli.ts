@@ -1331,7 +1331,7 @@ export function getAgentsMdSection(platformName: string): string {
     "Rules:",
     "- For codebase or architecture questions, when `.engram/graph.json` exists, first run `engram query \"<question>\"` (or `engram path \"<A>\" \"<B>\"` / `engram explain \"<concept>\"`); these return a scoped subgraph, usually much smaller than `GRAPH_REPORT.md` or raw grep output",
     "- If .engram/wiki/index.md exists, navigate it instead of reading raw files",
-    "For older projects, preview the conversion with engram migrate-state --dry-run.",
+    "- For older projects, preview the conversion with engram migrate-state --dry-run.",
     "- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run the engram skill with --update when appropriate",
     "- If the user asks to build, update, query, path, or explain the graph, use the installed `engram` skill instead of ad-hoc file traversal",
     PORTABLE_GRAPH_RULE,
@@ -1821,11 +1821,9 @@ function removeProjectSkill(platformName: string, projectDir: string): boolean {
     removed = true;
   }
   const versionFile = join(dirname(skillDst), ".engram_version");
-  for (const path of [versionFile, legacyWorkingFilePath(versionFile)]) {
-    if (existsSync(path)) {
-      unlinkSync(path);
-      removed = true;
-    }
+  if (existsSync(versionFile)) {
+    unlinkSync(versionFile);
+    removed = true;
   }
   // Collapse empty parent dirs, bounded by projectDir.
   const stopAt = resolve(projectDir);

@@ -194,6 +194,8 @@ export function migrateGeneratedTemplate(value: string): string {
       (_, prefix: string) => prefix + "For older projects, preview the conversion with engram migrate-state --dry-run.")
     .replace(/^.*An existing `\.engram\/` state dir[^\n]*\n/gm, "")
     .replace(/ \(alias `\/engram`\)/g, "")
+    .replaceAll("# plan .engram -> .engram migration", "# preview legacy state migration")
+    .replaceAll("`.engram/` or `.engram/`", "`.engram/`")
     .replace(/ \(or `\.engram\/\.engram_uncached\.txt` if resuming and the current file is missing\)/g, "")
     .replace(/ \.engram\/\.engram_(?:cached\.json|uncached\.txt|semantic_new\.json)/g, "")
     .replace(/    const current = '\.engram\/\.engram_' \+ name;\n    const legacy[^\n]*\n    return [^\n]*\n/g,
@@ -260,12 +262,17 @@ export const generatedSkills = [
   "34aa83784d9788fe4a7798e8f687d5de5ae7062f72ca204f2e15dbd0aecedf50",
   "708b2da9e27a186d6281bd2e7fe68fcc3464916b3c21731ea8c2dbc72aeb211f"
 ] as const;
+// Markdown rendered by v0.36.0, plus the Codex variant at 360b03e12 and
+// earlier templates headed "engram".
 export const generatedMarkdown = [
   "5bc9084a157cd41077df9a0aa8d7b3c0b600e08c1b1528a47bb357ef1a5ccfea",
   "67385c92fdb87d3a3980bcbd0ac0b88f36417b4d92e2d3ffef96faa234525b21",
   "fe431dfd76658d69d9c67fc84bb2819c3c81a1c7f741154a66161e8cd532dd26",
   "59e959c8f035cfa0c0c399ffa29aa202002008183ce5a837b6be6e669edc4346",
   "e5c66a8dd5fe469508dbb28acde4ae44853eeb605da2decbe548b2394f01ef3a",
+  "6de91caa61da37be1b13ad852914b540e26ec1ce78be46eabf09797ddc8f0511", // generic AGENTS.md
+  "61f8c69f06f522fd8417fa09671775ad9510625cc2edee03b631ff4e9e53315e", // v0.36.0 Codex
+  "567c343783b0f20540b08464ec19fe2f5bc23d247084a0816868d12c8e567d56", // 360b03e12 Codex
   "f1be5e5f09d062050620b191f9fc33a6337407c9e69d0107a3609e2e412b8e35",
   "80b02e17ac0037db5f4137067260deb768732422f608a2def642816ca6cebe87",
   "7d5c4a3ccfa994f5921ccc37476205fcfcf5a909675c0cfef5f0519dc5e45da7",
