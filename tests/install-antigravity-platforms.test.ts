@@ -180,7 +180,7 @@ describe("Antigravity registers the Read/Glob PreToolUse hook", () => {
     // The command should check for the graph file before nudging.
     expect(cmd).toContain(".engram/graph.json");
     // The additionalContext must include Engram guidance.
-    expect(cmd).toContain("engram");
+    expect(cmd).toContain("engram query");
   });
 
   it("installClaudeHook idempotently deduplicates both hooks on re-install", () => {

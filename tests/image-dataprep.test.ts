@@ -43,7 +43,7 @@ describe("image dataprep", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "engram/profile.yaml" },
+        profile: { path: "profile/profile.yaml" },
         inputs: { corpus: ["raw"] },
       },
       join(root, "engram.yaml"),
@@ -133,7 +133,7 @@ describe("image dataprep", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "engram/profile.yaml" },
+        profile: { path: "profile/profile.yaml" },
         inputs: { corpus: ["raw"] },
         dataprep: {
           image_analysis: { enabled: true, mode: "assistant" },

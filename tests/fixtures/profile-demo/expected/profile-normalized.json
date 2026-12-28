@@ -2,7 +2,7 @@
   "id": "equipment-maintenance-demo",
   "version": "1",
   "default_language": "en",
-  "sourcePath": "__FIXTURE_ROOT__/engram/ontology-profile.yaml",
+  "sourcePath": "__FIXTURE_ROOT__/profile/ontology-profile.yaml",
   "node_types": {
     "MaintenanceProcess": {
       "aliases": ["process", "maintenance step"],

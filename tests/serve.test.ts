@@ -14,13 +14,11 @@ import { ONTOLOGY_PATCH_SCHEMA, type OntologyPatch } from "../src/ontology-patch
 
 const tempDirs: string[] = [];
 const tsRoot = fileURLToPath(new URL("..", import.meta.url));
-const engramOutRoot = join(tsRoot, ".engram");
 const cliPath = join(tsRoot, "dist/cli.js");
 const packageVersion = JSON.parse(readFileSync(join(tsRoot, "package.json"), "utf-8")).version as string;
 
 function makeTempDir(): string {
-  mkdirSync(engramOutRoot, { recursive: true });
-  const dir = mkdtempSync(join(engramOutRoot, "serve-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-serve-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -215,7 +213,7 @@ function writeOntologyPatchFixture(root: string): {
   const profileDir = join(stateDir, "profile");
   const ontologyDir = join(stateDir, "ontology");
   const reconciliationDir = join(ontologyDir, "reconciliation");
-  const decisionsPath = join(root, "engram", "reconciliation", "decisions.jsonl");
+  const decisionsPath = join(root, "profile", "reconciliation", "decisions.jsonl");
   const candidatesPath = join(reconciliationDir, "candidates.json");
   const auditPath = join(reconciliationDir, "applied-patches.jsonl");
   mkdirSync(profileDir, { recursive: true });
@@ -231,7 +229,7 @@ function writeOntologyPatchFixture(root: string): {
       profile_version: "1",
       profile_hash: profileHash,
       project_config_path: join(root, "engram.yaml"),
-      ontology_profile_path: join(root, "engram", "ontology-profile.yaml"),
+      ontology_profile_path: join(root, "profile", "ontology-profile.yaml"),
       state_dir: stateDir,
       detect_roots: [join(root, "docs")],
       exclude_roots: [],
@@ -279,7 +277,7 @@ function writeOntologyPatchFixture(root: string): {
       version: 1,
       sourcePath: join(root, "engram.yaml"),
       configDir: root,
-      profile: { path: "engram/ontology-profile.yaml", resolvedPath: join(root, "engram", "ontology-profile.yaml") },
+      profile: { path: "profile/ontology-profile.yaml", resolvedPath: join(root, "profile", "ontology-profile.yaml") },
       inputs: { corpus: [join(root, "docs")], scope: "all", scope_source: "configured-default", registries: [], registrySources: {}, generated: [], exclude: [] },
       dataprep: {
         pdf_ocr: "auto",
@@ -347,7 +345,7 @@ function writeOntologyPatchFixture(root: string): {
 
 function writeOntologyReconciliationFixture(root: string): ReturnType<typeof writeOntologyPatchFixture> {
   const fixture = writeOntologyPatchFixture(root);
-  mkdirSync(join(root, "engram", "reconciliation"), { recursive: true });
+  mkdirSync(join(root, "profile", "reconciliation"), { recursive: true });
   mkdirSync(join(fixture.stateDir, "ontology", "reconciliation"), { recursive: true });
   writeFileSync(
     fixture.candidatesPath,
@@ -624,7 +622,7 @@ describe("MCP stdio server", () => {
       expect(stats).toContain("Edges: 3");
       expect(stats).toContain("Communities: 2");
 
-      expect(resourceText(await client.readResource({ uri: "engram://stats" }))).toBe(stats);
+      await expect(client.readResource({ uri: "engram://stats" })).rejects.toThrow(/Unknown resource/);
       const godNodes = resourceText(await client.readResource({ uri: "engram://god-nodes" }));
       expect(godNodes).toContain("God nodes (most connected):");
       expect(godNodes).toContain("BetaRepository");
@@ -1088,7 +1086,7 @@ describe("MCP stdio server", () => {
     expect(readFileSync(fixture.auditPath, "utf-8")).toBe(beforeAudit);
   });
 
-  it("accepts a graph path outside the local .engram directory", async () => {
+  it("accepts a graph path outside the working directory", async () => {
     const dir = makeExternalTempDir();
     const graphPath = writeFixtureGraph(dir);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -1318,7 +1316,7 @@ cliSmoke("starts ontology serve in read-only mode without --write", async () => 
     [
       "version: 1",
       "profile:",
-      "  path: engram/profile.yaml",
+      "  path: profile/profile.yaml",
       "inputs:",
       "  corpus:",
       "    - .",
@@ -1326,7 +1324,7 @@ cliSmoke("starts ontology serve in read-only mode without --write", async () => 
       "  state_dir: .engram",
       "  ontology:",
       "    reconciliation:",
-      "      decisions_path: engram/reconciliation/decisions.jsonl",
+      "      decisions_path: profile/reconciliation/decisions.jsonl",
       "",
     ].join("\n"),
     "utf-8",

@@ -3,7 +3,7 @@
 # ne plus re-refiner sauf faux-verdict REEL constate.
 #
 # CHEMIN CANONIQUE: scripts/gate4.sh — versionne, non-gitignore, une seule copie.
-# N EN FAITES PAS DE COPIE. Un doublon sous .engram/scratch/ a deja coute a la
+# N EN FAITES PAS DE COPIE. Un doublon a deja coute a la
 # flotte deux verifications et une correction publique erronee: les deux copies
 # etaient correctes, mais l une AFFICHAIT l index de colonne resolu, ce qui se lit
 # comme un hardcode. Si vous devez lire le gate, lisez CE fichier.

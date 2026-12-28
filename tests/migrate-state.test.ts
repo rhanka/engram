@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { migrateEngramOut, migrationResultToText, planEngramOutMigration } from "../src/migrate-state.js";
+import { migrateLegacyOutput, migrationResultToText, planLegacyOutputMigration } from "../src/migrate-state.js";
 
 const cleanupDirs: string[] = [];
 
@@ -33,7 +33,7 @@ describe(".engram to .engram migration", () => {
   it("reports a no-op when the legacy directory is absent", () => {
     const root = makeTempDir();
 
-    const result = migrateEngramOut({ root, dryRun: true });
+    const result = migrateLegacyOutput({ root, dryRun: true });
 
     expect(result.sourceExists).toBe(false);
     expect(result.entries).toEqual([]);
@@ -46,7 +46,7 @@ describe(".engram to .engram migration", () => {
     writeFileSync(join(root, ".engram", "graph.json"), "{}", "utf-8");
     writeFileSync(join(root, ".engram", "cache", "semantic.json"), "{}", "utf-8");
 
-    const result = migrateEngramOut({ root, dryRun: true });
+    const result = migrateLegacyOutput({ root, dryRun: true });
 
     expect(result.sourceExists).toBe(true);
     expect(result.copied).toBeGreaterThanOrEqual(2);
@@ -62,7 +62,7 @@ describe(".engram to .engram migration", () => {
     writeFileSync(join(root, ".engram", "cache", "semantic.json"), "cache", "utf-8");
     writeFileSync(join(root, ".engram", "graph.json"), "current", "utf-8");
 
-    const result = migrateEngramOut({ root });
+    const result = migrateLegacyOutput({ root });
 
     expect(readFileSync(join(root, ".engram", "graph.json"), "utf-8")).toBe("current");
     expect(readFileSync(join(root, ".engram", "cache", "semantic.json"), "utf-8")).toBe("cache");
@@ -77,7 +77,7 @@ describe(".engram to .engram migration", () => {
     writeFileSync(join(root, ".engram", "graph.json"), "legacy", "utf-8");
     writeFileSync(join(root, ".engram", "graph.json"), "current", "utf-8");
 
-    const result = migrateEngramOut({ root, force: true });
+    const result = migrateLegacyOutput({ root, force: true });
 
     expect(result.overwritten).toBe(1);
     expect(readFileSync(join(root, ".engram", "graph.json"), "utf-8")).toBe("legacy");
@@ -94,7 +94,7 @@ describe(".engram to .engram migration", () => {
     git(root, ["add", ".gitignore", ".engram/graph.json"]);
     git(root, ["commit", "-q", "-m", "initial graph state"]);
 
-    const result = planEngramOutMigration({ root });
+    const result = planLegacyOutputMigration({ root });
     const text = migrationResultToText({
       ...result,
       dryRun: true,

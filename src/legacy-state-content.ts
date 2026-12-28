@@ -6,14 +6,15 @@ import { isAlias, isMap, isScalar, isSeq, parseDocument, visit, type YAMLSeq } f
 import {
   codexHookCommand, currentGitAttribute, currentGitDriverHeader, currentMarkdownSection,
   earlyGeminiMcpEntry, geminiMcpEntry, generatedAssistantFiles, generatedClaudeCommands, generatedGitHooks, generatedMarkdown,
+  generatedReferenceTransaction, installedMarkdownSection, migrateGeneratedTemplate, previousGeneratedGitHooks,
   generatedReplacement, generatedSkills, gitAttribute, gitDriverCommand, gitDriverHeader, gitDriverLabel,
-  hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyImageRoutingSchemas, legacyProvenanceKeys, legacyStudioBundleKey, legacyMarkdownHeading, legacyOutputName, markdownSection,
+  hookBlock, hookFiles, hookMarker, jsonKeyNames, legacyImageRoutingSchemas, legacyProvenanceKeys, legacyStudioBundleKey, legacyMarkdownHeading, markdownSection,
   ignoreCountKey, legacyIgnoreCountKey, newName, oldGitAttribute, oldName,
   openCodeConfig, openCodePlugin, openCodePluginTarget, persistedValue, requiresSchemaReview, slashPath, stateDirectoryReference, statePathKeys, stateReference,
 } from "./legacy-state-names.js";
 
 export type ContentKind = "state" | "yaml" | "ignore" | "assistant" | "markdown" |
-  "converted-markdown" | "routing-schema" | "studio-html" | "client-json" | "client-toml" | "attributes" | "git-config" | "hook" | "copy";
+  "converted-markdown" | "routing-schema" | "studio-html" | "client-json" | "client-toml" | "attributes" | "git-config" | "hook" | "reference-hook" | "copy";
 type MigrationReport = (message: string, disposition?: "advisory") => void;
 
 export function collision(location: string): never {
@@ -240,7 +241,7 @@ export function migrateJson(
           ? value.matcher === "Bash" && command.value === codexHookCommand
           : generatedClaudeCommands.some(([matcher, hash]) =>
             value.matcher === matcher && templateDigest(command.value as string) === hash);
-        if (knownCommand && isDeepStrictEqual(value, expected)) edit(command, generatedReplacement(command.value));
+        if (knownCommand && isDeepStrictEqual(value, expected)) edit(command, migrateGeneratedTemplate(command.value));
         else report(`${location}: review custom assistant hook hooks.PreToolUse[${index}]`);
       }
     }
@@ -346,7 +347,7 @@ function migrateYaml(text: string, location: string, report: MigrationReport, st
   return additions.length ? output + (output.endsWith("\n") ? "" : newline) + additions.join(newline) + newline : output;
 }
 
-function hasYamlIntegrityFields(document: ReturnType<typeof parseDocument>): boolean {
+export function hasYamlIntegrityFields(document: ReturnType<typeof parseDocument>): boolean {
   let sealed = false;
   visit(document, {
     Pair(_, pair) {
@@ -403,12 +404,13 @@ function migrateRoutingSchema(text: string, location: string, report: (message: 
 }
 
 function isStudioRefusalGuard(script: string): boolean {
-  const keyLiteral = `["']${legacyStudioBundleKey}["']`;
+  const keyLiteral = `(?:"${legacyStudioBundleKey}"|'${legacyStudioBundleKey}'|\`${legacyStudioBundleKey}\`)`;
   const declaration = new RegExp(`(?:\\b(?:const|let|var)\\s+|,\\s*)([$\\w]+)\\s*=\\s*${keyLiteral}(?=\\s*[,;])`);
   const alias = declaration.exec(script)?.[1];
   const identifier = alias?.replaceAll("$", "\\$");
   const key = identifier ? `(?:${keyLiteral}|${identifier})` : keyLiteral;
-  const refusal = new RegExp(`\\bif\\s*\\(\\s*Object\\.hasOwn\\(\\s*window\\s*,\\s*${key}\\s*\\)\\s*\\)\\s*(?:\\{\\s*)?throw\\b`, "g");
+  const browserCheck = '(?:typeof\\s+window\\s*(?:!==?\\s*["\']undefined["\']|<\\s*["\']u["\'])\\s*&&\\s*)?';
+  const refusal = new RegExp(`\\bif\\s*\\(\\s*${browserCheck}Object\\.hasOwn\\(\\s*window\\s*,\\s*${key}\\s*\\)\\s*\\)\\s*(?:\\{\\s*)?throw\\b`, "g");
   if (!script.match(refusal)) return false;
   const cleanup = new RegExp(`\\bdelete\\s+window\\[\\s*${key}\\s*\\]`, "g");
   const rest = script.replace(declaration, "").replace(refusal, "").replace(cleanup, "");
@@ -508,25 +510,37 @@ export function migrateText(text: string, kind: ContentKind, location: string, r
     case "assistant": {
       const path = integrationPath && slashPath(integrationPath);
       const expected = path && Object.entries(generatedAssistantFiles).find(([name]) => name === path)?.[1];
-      if ((expected && templateDigest(text) === expected) || (path?.endsWith("/SKILL.md") && generatedSkill(text))) {
-        return generatedReplacement(text);
+      if ((expected && templateDigest(text) === expected) ||
+          (path && /\/(?:SKILL\.md|(?:engram|engram)\.toml)$/.test(path) && generatedSkill(text))) {
+        return migrateGeneratedTemplate(text);
       }
       report(`${location}: review custom or unverified assistant file`);
       return text;
     }
     case "markdown": {
       if (!text.toLowerCase().includes(oldName)) return text;
-      const sections = [...text.matchAll(markdownSection)];
+      if (/^[ \t]*(?:```|~~~)|<!--|^ {4}\S|^\t\S/m.test(text)) {
+        report(`${location}: review custom or ambiguous Markdown instructions`);
+        return text;
+      }
       const headings = text.match(legacyMarkdownHeading);
-      if (headings?.length !== 1 || /^[ \t]*(?:```|~~~)|<!--|^ {4}\S|^\t\S/m.test(text) || sections.length !== 1 ||
+      if (!headings) {
+        const sections = [...text.matchAll(installedMarkdownSection)].filter(([body]) => body.toLowerCase().includes(oldName));
+        if (sections.length === 1 && matchesTemplate(sections[0]![0].trimEnd(), generatedMarkdown)) {
+          return text.replace(installedMarkdownSection, (body) => matchesTemplate(body.trimEnd(), generatedMarkdown)
+            ? migrateGeneratedTemplate(body) : body);
+        }
+        report(`${location}: review custom or ambiguous Markdown instructions`);
+        return text;
+      }
+      const sections = [...text.matchAll(markdownSection)];
+      if (headings.length !== 1 || sections.length !== 1 ||
           !matchesTemplate(sections[0]![0].trimEnd(), generatedMarkdown)) {
         report(`${location}: review custom or ambiguous Markdown instructions`);
         return text;
       }
       if (currentMarkdownSection.test(text)) collision(location);
-      return text.replace(markdownSection, (section) => generatedReplacement(section)
-        .replace("but .engram/graph.json exists", `but ${legacyOutputName}/graph.json exists`)
-        .replace("git mv -f .engram .engram", `git mv -f ${legacyOutputName} .engram`));
+      return text.replace(markdownSection, migrateGeneratedTemplate);
     }
     case "attributes": {
       const lines = text.split(/(?<=\n)/);
@@ -573,12 +587,19 @@ export function migrateText(text: string, kind: ContentKind, location: string, r
       if (!text.toLowerCase().includes(oldName)) return text;
       const blocks = [...text.matchAll(hookBlock)];
       const expected = hookFiles.findIndex((name) => location.endsWith("/" + name) || location.endsWith("\\" + name));
-      if (blocks.length !== 1 || expected < 0 || templateDigest(blocks[0]![0]) !== generatedGitHooks[expected] ||
+      if (blocks.length !== 1 || expected < 0 ||
+          !matchesTemplate(blocks[0]![0], [generatedGitHooks[expected]!, previousGeneratedGitHooks[expected]!]) ||
           hookMarker.test(text.replace(hookBlock, ""))) {
         report(`${location}: review custom or incomplete hook`);
         return text;
       }
-      return text.replace(hookBlock, generatedReplacement);
+      return text.replace(hookBlock, migrateGeneratedTemplate);
+    }
+    case "reference-hook": {
+      if (!text.toLowerCase().includes(oldName)) return text;
+      if (templateDigest(text) === generatedReferenceTransaction) return generatedReplacement(text);
+      report(`${location}: review custom reference-transaction hook`);
+      return text;
     }
     case "client-toml": {
       // The historical CLI did not write a Codex MCP table. Even plausible

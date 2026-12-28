@@ -457,7 +457,7 @@ describe("profile CLI commands", () => {
 
   it("loads bound registries when compiling profile-declared hierarchies", async () => {
     const dir = tempProfileProject();
-    const profilePath = join(dir, "engram", "ontology-profile.yaml");
+    const profilePath = join(dir, "profile", "ontology-profile.yaml");
     const componentsPath = join(dir, "references", "components.csv");
     const statePath = join(dir, ".engram", "profile", "profile-state.json");
     const extractionPath = join(dir, ".engram", "profile", "registry-extraction.json");

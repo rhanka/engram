@@ -76,7 +76,7 @@
   //
   // Threshold raised 1000 → 6000 from a Skia/Canvas2D bench (Skia is the SAME
   // rasterizer Chrome's 2D canvas uses), median per-frame full render() at
-  // 1440×900 DPR1 (.engram/scratch/edge-skip-bench.mjs):
+  // 1440×900 DPR1:
   //   ·   1000 obj (old threshold): ~2.9 ms  (~343 fps) — skipping was absurdly
   //       over-conservative for graphs this cheap.
   //   ·   mystery 5676 obj (1983n/3693e): ~17 ms (~58 fps), ~13 ms of it edges.

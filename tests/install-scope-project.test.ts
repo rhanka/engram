@@ -1,4 +1,5 @@
 /** Project-scoped skill installation is idempotent and leaves user-scope files untouched. */
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   existsSync,
@@ -197,14 +198,19 @@ describe("project-scoped skill installs", () => {
 
   it("uninstall --project --platform codex removes only project-scoped files", () => {
     const project = makeTempDir("engram-project-codex-uninstall-");
+    const skill = join(project, ".agents", "skills", "engram");
+    const legacyVersion = join(skill, ".engram_version");
     const restore = silenceConsole();
     try {
       projectInstall("codex", project);
+      writeFileSync(legacyVersion, "0.18.0");
       projectUninstall("codex", project);
     } finally {
       restore();
     }
-    expect(existsSync(join(project, ".agents", "skills", "engram", "SKILL.md"))).toBe(false);
+    expect(existsSync(join(skill, "SKILL.md"))).toBe(false);
+    expect(existsSync(join(skill, ".engram_version"))).toBe(false);
+    expect(readFileSync(legacyVersion, "utf-8")).toBe("0.18.0");
     expect(existsSync(join(project, "AGENTS.md"))).toBe(false);
     // .codex/hooks.json may still exist but engram hook must be gone.
     const hooksPath = join(project, ".codex", "hooks.json");
@@ -238,17 +244,18 @@ describe("project-scoped skill installs", () => {
     expect(existsSync(join(project, ".agents", "skills", "engram", "SKILL.md"))).toBe(false);
   });
 
-  it("project opencode install replaces a legacy engram.js plugin file", () => {
+  it("project opencode install uses the converted OpenCode plugin", () => {
     const project = makeTempDir("engram-project-opencode-legacy-");
     const restore = silenceConsole();
     try {
       mkdirSync(join(project, ".opencode", "plugins"), { recursive: true });
-      writeFileSync(join(project, ".opencode", "plugins", "engram.js"), "// legacy\n", "utf-8");
+      writeFileSync(join(project, ".opencode", "plugins", "engram.js"), readFileSync(new URL("./fixtures/legacy-state/opencode.txt", import.meta.url), "utf8"), "utf-8");
       writeFileSync(
         join(project, ".opencode", "opencode.json"),
         JSON.stringify({ plugin: [".opencode/plugins/engram.js"] }),
         "utf-8",
       );
+      migrateLegacyState({ root: project, apply: true, env: {} });
       projectInstall("opencode", project);
     } finally {
       restore();

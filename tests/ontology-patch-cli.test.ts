@@ -27,7 +27,7 @@ function tempProfileProject(): string {
         "  write_profile_report: true",
         "  ontology:",
         "    reconciliation:",
-        "      decisions_path: engram/reconciliation/decisions.jsonl",
+        "      decisions_path: profile/reconciliation/decisions.jsonl",
         "",
       ].join("\n"),
     ),
@@ -142,7 +142,7 @@ async function prepareProject(): Promise<{ root: string; profileStatePath: strin
     root,
     profileStatePath: join(root, ".engram", "profile", "profile-state.json"),
     patchPath,
-    decisionsPath: join(root, "engram", "reconciliation", "decisions.jsonl"),
+    decisionsPath: join(root, "profile", "reconciliation", "decisions.jsonl"),
   };
 }
 

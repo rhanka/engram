@@ -189,27 +189,20 @@ The build is driven from the skill; common flags:
 `engram watch [path]` keeps the graph live in a background terminal: code saves trigger an **instant AST rebuild (no LLM)**, while doc/image changes set a flag and **notify** you to run `--update` for the LLM re-pass. For cross-repo work, `engram clone <url>` builds a graph for a remote repo and `engram merge-graphs <graphs...>` stitches several graphs together.
 
 
-## Migrating from engram
+## Migrating older projects
 
-Engram is the renamed product line. The old names keep working as deprecated
-aliases for at least two minor versions or 12 months — new writes always go
-to the new names, and nothing is renamed in place automatically.
+Run `engram migrate-state --dry-run` from the project root to review the
+conversion. Add `--user` to include supported personal assistant and Git
+configuration. Run `engram migrate-state --apply` with the same options to
+convert the recognized files and keep a dated backup. If interrupted, rerun
+the apply command to resume from the verified journal. The command uses hard
+links for exclusive file publication and requires filesystem support for them.
 
-| What | New (use this) | Deprecated alias (still works) |
-|---|---|---|
-| CLI / bin | `engram` | `engram` (prints a deprecation notice; silence with `ENGRAM_QUIET_DEPRECATION=1`) |
-| Env vars | `ENGRAM_*` | `ENGRAM_*` (read as fallback) |
-| State dir | `.engram/` | `.engram/`, `.engram/` (read fallback) |
-| Config files | `engram.yaml`, `engram.yml`, `.engram/config.yaml|yml` | `engram.yaml`, `engram.yaml`, `.engram/config.yaml|yml` |
-| Schema ids | `engram_*_v1` (written) | `engram_*_v1` (accepted on read) |
-| DB tables (Spanner) | `engram_*` | `engram_*` (read fallback) |
-| Skill trigger | `/engram` (`$engram` in Codex) | `/engram` (`$engram` in Codex) |
-
-`engram migrate-state` previews the legacy project conversion. Use `--apply`
-to run it and `--user` to include your user configuration. Apply keeps a dated
-backup with the original files. If interrupted, rerun with `--apply` to resume
-from the verified journal. The command uses hard links for exclusive file
-publication and requires filesystem support for them.
+Update scripts to call `engram`, use `ENGRAM_*` environment variables, and
+point MCP clients at `engram://` resources. Use `/engram` in your assistant
+or `$engram` in Codex. The converter reports customized installations for
+manual review. Follow the [storage migration guide](docs/operations/storage-name-migration.md)
+for database mirrors.
 
 Pause other tools that write to the project during apply. Engram migrations
 hold a claim while switching paths and check each destination immediately
@@ -219,7 +212,7 @@ contents and nonempty directories are protected from that overwrite, and
 Engram retains the verified originals. Engram flushes staged files and the
 journal on every platform and flushes directory metadata where supported.
 
-New working files in `.engram/` use the `.engram_*` prefix. Engram reads files with the previous prefix when their current counterparts are absent.
+New working files in `.engram/` use the `.engram_*` prefix. Run the converter before using a project with older working files.
 
 ## The ontology layer
 
@@ -394,7 +387,7 @@ Scope-aware commands default to `--scope auto` (committed files plus `.engram/me
 engram scope inspect . --scope auto
 ```
 
-Add an `.engramignore` file using `.gitignore` syntax to exclude folders. Engram also reads an existing `.engramignore` file when `.engramignore` is absent.
+Add an `.engramignore` file using `.gitignore` syntax to exclude folders.
 
 ### MCP server
 

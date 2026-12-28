@@ -233,7 +233,7 @@ Rules:
 ## Config Resolution
 
 - Config discovery follows the existing project config search order:
-  `engram.yaml`, `engram.yaml`, `.engram/config.yaml`,
+  `engram.yaml`, `engram.yml`, `.engram/config.yaml`,
   `.engram/config.yml`.
 - Relative paths in a target resolve from the config file directory.
 - `--target <id>` selects `quality.targets.<id>`.

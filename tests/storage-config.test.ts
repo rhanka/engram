@@ -14,7 +14,7 @@ import { resolveStoreConfig } from "../src/storage/config.js";
 function makeMinimalConfig(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     version: 1,
-    profile: { path: "engram/ontology-profile.yaml" },
+    profile: { path: "profile/ontology-profile.yaml" },
     inputs: { corpus: ["raw"] },
     ...overrides,
   };
@@ -60,7 +60,7 @@ describe("validateProjectConfig – storage block", () => {
       [
         "version: 1",
         "profile:",
-        "  path: engram/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "storage:",
@@ -85,7 +85,7 @@ describe("validateProjectConfig – storage block", () => {
       [
         "version: 1",
         "profile:",
-        "  path: engram/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "storage:",
@@ -109,7 +109,7 @@ describe("validateProjectConfig – storage block", () => {
       [
         "version: 1",
         "profile:",
-        "  path: engram/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "storage:",
@@ -130,7 +130,7 @@ describe("validateProjectConfig – storage block", () => {
       [
         "version: 1",
         "profile:",
-        "  path: engram/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "storage:",
@@ -151,7 +151,7 @@ describe("validateProjectConfig – storage block", () => {
       [
         "version: 1",
         "profile:",
-        "  path: engram/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "storage:",
@@ -172,7 +172,7 @@ describe("validateProjectConfig – storage block", () => {
       [
         "version: 1",
         "profile:",
-        "  path: engram/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "storage:",
@@ -193,7 +193,7 @@ describe("validateProjectConfig – storage block", () => {
       [
         "version: 1",
         "profile:",
-        "  path: engram/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "storage:",
@@ -216,7 +216,7 @@ describe("validateProjectConfig – storage block", () => {
       [
         "version: 1",
         "profile:",
-        "  path: engram/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "",
@@ -233,7 +233,7 @@ describe("validateProjectConfig – storage block", () => {
       [
         "version: 1",
         "profile:",
-        "  path: engram/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "storage: {}",
@@ -251,7 +251,7 @@ describe("validateProjectConfig – storage block", () => {
       [
         "version: 1",
         "profile:",
-        "  path: engram/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "storage:",
@@ -278,7 +278,7 @@ describe("normalizeProjectConfig – storage field", () => {
     const normalized = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "engram/ontology-profile.yaml" },
+        profile: { path: "profile/ontology-profile.yaml" },
         inputs: { corpus: ["raw"] },
         storage: {
           mirrors: [{ backend: "neo4j", uri: "bolt://localhost:7687", user: "neo4j" }],
@@ -298,7 +298,7 @@ describe("normalizeProjectConfig – storage field", () => {
     const normalized = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "engram/ontology-profile.yaml" },
+        profile: { path: "profile/ontology-profile.yaml" },
         inputs: { corpus: ["raw"] },
         storage: {
           mirrors: [{ backend: "neo4j", autoPush: true }],
@@ -315,7 +315,7 @@ describe("normalizeProjectConfig – storage field", () => {
     const normalized = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "engram/ontology-profile.yaml" },
+        profile: { path: "profile/ontology-profile.yaml" },
         inputs: { corpus: ["raw"] },
       },
       "engram.yaml",

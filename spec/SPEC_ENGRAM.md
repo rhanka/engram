@@ -6,8 +6,7 @@
 - npm package: `@sentropic/engram`
 - Maintained product branch: main
 - Runtime state root: .engram/
-- Legacy read fallback: .engram/graph.json is still accepted for compatibility, but new writes target .engram/
-- Legacy migration: engram migrate-state plans/copies .engram/ into .engram/ and advises git mv for tracked artifacts
+- Older projects require conversion with `engram migrate-state`.
 
 This document describes the implemented TypeScript product.
 
@@ -59,13 +58,8 @@ Canonical state under .engram/:
 - needs_update: stale marker
 - .engram_*.json scratch files under .engram/, not repo root
 
-Legacy compatibility:
-
-- .engram/graph.json remains a read fallback for implicit graph consumers during the compatibility window.
-- .engram/ is not the current write target.
-- engram migrate-state --dry-run prints a non-destructive migration plan and git advice.
-- engram migrate-state copies legacy local state into .engram/ without deleting .engram/.
-- If .engram/ is tracked in a committed repo, the migration advice recommends reviewing git mv -f .engram .engram and a commit message before mutating Git history.
+Migrate older projects with `engram migrate-state --dry-run`, then use
+`engram migrate-state --apply` to convert files and keep a dated backup.
 
 ## Core Build Pipeline
 
@@ -129,7 +123,7 @@ On finalization paths that run the description stage, a graph with zero descript
 
 ## Configured Ontology Dataprep Profiles
 
-Configured ontology dataprep profiles are an additive layer over the existing pipeline. They activate only through a discovered project config (`engram.yaml`, `engram.yaml`, `.engram/config.yaml`, `.engram/config.yml`) or an explicit `--config`/`--profile` option. Without that activation, the normal non-profile Engram behavior and base `validateExtraction()` contract remain unchanged.
+Configured ontology dataprep profiles are an additive layer over the existing pipeline. They activate only through a discovered project config (`engram.yaml`, `engram.yml`, `.engram/config.yaml`, `.engram/config.yml`) or an explicit `--config`/`--profile` option. Without that activation, the normal non-profile Engram behavior and base `validateExtraction()` contract remain unchanged.
 
 Project config owns physical inputs: corpus paths, generated semantic sidecars, registry files, exclusions, PDF/OCR policy, and `.engram/` output state. Ontology profiles own semantic constraints: allowed node types, relation types, citation policy, hardening statuses, and named registry bindings. CSV, JSON, and YAML registries are normalized into ordinary Engram extraction fragments.
 
