@@ -3,7 +3,7 @@ import type { Extraction, GraphEdge, GraphNode } from "../src/types.js";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
 import { loadCommunicationProfile } from "../src/communication/profile.js";
 import { validateCommunication } from "../src/communication/validate.js";
-import { draft, fixture, isolatedCut } from "./helpers/communication-fixture.js";
+import { draft, fixture, isolatedCut, repin } from "./helpers/communication-fixture.js";
 
 const profile = loadCommunicationProfile(draft);
 const attributes = (item: GraphNode | GraphEdge) => item.attributes as Record<string, unknown>;
@@ -96,9 +96,9 @@ describe("communication semantics", () => {
     ["invalid day", { period: "2026-02-29" }, "period must be a valid ISO date or increasing date range"],
     ["reversed range", { period: "2026-04-02/2026-04-01" }, "period must be a valid ISO date or increasing date range"],
     ["invalid XOR", { truthValue: false }, "expected exactly one of truthValue and quantity"],
-    ["open record", { quantity: { value: "20", unit: "L", extra: true } }, "quantity.extra is unknown"],
-    ["invalid decimal", { quantity: { value: "2e1", unit: "L" } }, "quantity.value must be string"],
-    ["blank nested field", { quantity: { value: "20", unit: " " } }, "quantity.unit must be string"],
+    ["open record", { quantity: { value: "20", unit: "L", extra: true } }, "comm-quantity quantity.extra is unknown"],
+    ["invalid decimal", { quantity: { value: "2e1", unit: "L" } }, "comm-quantity quantity.value must be string"],
+    ["blank nested field", { quantity: { value: "20", unit: " " } }, "comm-quantity quantity.unit has leading or trailing whitespace"],
   ] as const)("rejects %s", (_name, patch, message) => {
     const g = fixture(), c = find(g, "c2");
     Object.assign(attributes(c), patch);
@@ -279,7 +279,7 @@ describe("communication semantics", () => {
     ["value kind", undefined],
   ] as const)("rejects disagreement by %s across cuts", (_name, quantity) => {
     const g = agreementExample();
-    const first = find(g, "c6"), second = find(g, "c8");
+    const first = find(g, "c6"), second = find(g, "agreement-claim");
     if (quantity) attributes(second).quantity = quantity;
     else {
       delete attributes(second).quantity;
@@ -300,13 +300,13 @@ function agreementExample(): Extraction {
     g.nodes.push(node);
     return node;
   };
-  const c8 = clone(c6, "c8", "C", { quantity: { value: "01.00", unit: "L" } });
+  const comparison = clone(c6, "agreement-claim", "C", { quantity: { value: "01.00", unit: "L" } });
   const m5 = clone(find(g, "m3"), "m5", "M", { order: 5 });
   link(g, m5, "belongsToArtifact", find(g, "water"));
-  link(g, m5, "backedByClaim", c8);
-  link(g, c8, "groundedIn", find(g, "e1"));
+  link(g, m5, "backedByClaim", comparison);
+  link(g, comparison, "groundedIn", find(g, "e1"));
   link(g, step(g, "film", "p4"), "conveys", m5);
-  link(g, step(g, "film", "p4"), "conveys", c8);
+  link(g, step(g, "film", "p4"), "conveys", comparison);
   return g;
 }
 
@@ -375,7 +375,7 @@ describe("communication timing and voice", () => {
     attributes(a!).creditLines = ["credit ".repeat(13).trim()];
     expect(errors(g)).toEqual(expect.arrayContaining([
       `${a!.id}: reading pace exceeded (13 words in 4000 ms at 180 wpm)`,
-      `${p.id}: reading pace exceeded (38 words in 10000 ms at 180 wpm)`,
+      `${p.id}: reading pace exceeded (43 words in 10000 ms at 180 wpm)`,
     ]));
   });
 
@@ -421,10 +421,10 @@ it("rejects leading and trailing spaces in keys and language tags without trimmi
   attributes(chart).parts = ["input ", "retained", "overflow"];
   const result = errors(g);
   expect(result).toEqual(expect.arrayContaining([
-    `${artifact.id}: languages[1] must be string`,
-    `${message.id}: localKey must be string`,
-    `${message.id}: statement[1].lang must be string`,
-    `${chart.id}: parts[0] must be string`,
+    `${artifact.id}: languages[1] has leading or trailing whitespace`,
+    `${message.id}: localKey has leading or trailing whitespace`,
+    `${message.id}: statement[1].lang has leading or trailing whitespace`,
+    `${chart.id}: parts[0] has leading or trailing whitespace`,
   ]));
   expect(result).not.toContain(`${message.id}: statement[0].text must be string`);
 });
@@ -442,18 +442,23 @@ it.each(["reported", "derived", "hypothesis", "illustrative"])("checks invented 
 });
 
 it("requires state snapshots for a conveyed quantity bound to a physical object", () => {
-  const g = fixture(), plan = find(g, "plan"), claim = find(g, "c2"), p = step(g, "film", "p5");
-  link(g, plan, "illustrates", claim, { parts: ["inlet"] });
+  const g = fixture(), p = step(g, "film", "p5");
+  delete attributes(p).states;
   expect(errors(g)).toContain(`${p.id}: comm-state-sequence requires states for the depicted quantities`);
 });
 
 it("refuses a script-fidelity exemption for a projection alone", () => {
   const g = fixture(), cut = find(g, "film"), plan = find(g, "plan");
   const p = step(g, "film", "p1");
-  const shot = g.edges.find(e => e.source === p.id && e.relation === "hasShot")!.target;
-  attributes(g.edges.find(e => e.source === shot && e.target === plan.id && e.relation === "shows")!).projection = "plan";
+  for (const key of ["c2", "c3", "c4"]) drop(g, edge(g, p, "conveys", find(g, key)));
+  delete attributes(p).states;
+  const frames = shotsOf(g, p).map(shot => edge(g, shot, "shows", plan));
+  for (const frame of frames) delete attributes(frame).projection;
   attributes(cut).reviews = [{ kind: "script-fidelity", status: "not-applicable", reason: "No change" }];
-  expect(errors(g)).toContain(`${cut.id}: comm-script-fidelity review is required for ${p.id}`);
+  const diagnostic = `${cut.id}: comm-script-fidelity review is required for ${p.id}`;
+  expect(errors(g)).not.toContain(diagnostic);
+  attributes(frames[0]!).projection = "plan";
+  expect(errors(g)).toContain(diagnostic);
 });
 
 it("counts the cut language independently and never counts direction", () => {
@@ -480,4 +485,24 @@ it("refuses an undeclared tag even on shared text outside the cut language", () 
   const g = fixture(), plan = find(g, "plan");
   (attributes(plan).alternative as unknown[]).push({ lang: "de", text: "Überlauf." });
   expect(errors(g)).toContain(`${plan.id}: alternative[1].lang is outside artifact languages`);
+});
+
+it("applies the audience pace when French is the selected language", () => {
+  const g = fixture(), p = step(g, "film", "p9");
+  for (const node of g.nodes) {
+    if (attributes(node).language === "en") attributes(node).language = "fr";
+    for (const value of Object.values(attributes(node))) {
+      if (!Array.isArray(value)) continue;
+      for (const entry of value) {
+        if (entry?.lang === "en") entry.lang = "fr";
+        else if (entry?.lang === "fr") entry.lang = "en";
+      }
+    }
+    if (node.node_type === "PresentationObject") repin(g, node);
+  }
+  const lines = attributes(p).text as { lang: string; text: string }[];
+  lines.push({ lang: "en", text: "word ".repeat(100).trim() });
+  expect(errors(g)).toEqual([]);
+  attributes(find(g, "visitors")).readingWpm = 150;
+  expect(errors(g)).toContain(`${p.id}: reading pace exceeded (26 words in 10000 ms at 150 wpm)`);
 });

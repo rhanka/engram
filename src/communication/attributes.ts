@@ -16,8 +16,11 @@ export function validLocation(value: unknown): boolean {
   if (!nonblank(value) || /[\s\p{Cc}\\]/u.test(value)) return false;
   if (value.startsWith("//")) return false;
   if (/^[^/?#]*:/.test(value) && !/^https?:\/\/[^/?#]/i.test(value)) return false;
-  const url = URL.parse(value, "https://example.invalid/");
-  return url !== null && url.pathname.split("/").some(segment => segment !== "");
+  try {
+    return new URL(value, "https://example.invalid/").pathname.split("/").some(segment => segment !== "");
+  } catch {
+    return false;
+  }
 }
 
 export function validDate(value: unknown): value is string {

@@ -19,7 +19,7 @@ describe("communication draft shape", () => {
     expect(state.profile.citation_policy).toMatchObject({ minimum_granularity: "file", require_source_file: false });
 
     const graph = fixture();
-    expect(graph.nodes).toHaveLength(71);
+    expect(graph.nodes).toHaveLength(81);
     expect(validateCommunicationShape(graph, state)).toEqual([]);
     for (const [keep, duration, shots] of [["talk", 150_000, 0], ["film", 90_000, 14]] as const) {
       const cut = isolatedCut(keep);
