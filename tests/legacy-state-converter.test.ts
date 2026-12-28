@@ -1187,6 +1187,21 @@ it("reports linked Git metadata and custom hook references without leaking value
   expect(metadata).not.toContain("missing-private-directory");
 });
 
+it("migrates the verified repository gate without touching an unrelated hook", () => {
+  const root = project();
+  git(root, "init", "-q");
+  const file = ".git/hooks/reference-transaction";
+  const original = fixture("reference-transaction.txt");
+  put(root, file, original, 0o755);
+  put(root, ".git/hooks/commit-msg", "#!/bin/sh\nexit 0\n", 0o755);
+
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result.changes).toEqual([{ root, source: join(file), target: join(file) }]);
+  expect(read(root, file)).toBe(original.replaceAll("ENGRAM_GATE", "ENGRAM_GATE"));
+  expect(read(root, ".git/hooks/commit-msg")).toBe("#!/bin/sh\nexit 0\n");
+  expect(migrateLegacyState({ root, env: {} }).changes).toEqual([]);
+});
+
 it.each(["staged", "original", "published"])("refuses resume when the %s bytes are modified", (kind) => {
   const root = project();
   put(root, "engram.yaml", "state_dir: .engram\n");

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { geminiInstall, getInvocationExample } from "../src/cli.js";
 
 const tempDirs: string[] = [];
@@ -41,13 +42,13 @@ describe("Gemini integration contract", () => {
     expect(settings.mcpServers).not.toHaveProperty("engram");
   });
 
-  it("replaces a legacy engram MCP entry and GEMINI.md section in place", () => {
+  it("installs after converting legacy Gemini configuration", () => {
     const dir = mkdtempSync(join(tmpdir(), "engram-gemini-legacy-"));
     tempDirs.push(dir);
 
     writeFileSync(
       join(dir, "GEMINI.md"),
-      "# Project\n\n## engram\n\nlegacy section\n",
+      "# Project\n\n" + readFileSync(new URL("./fixtures/legacy-state/agents.md", import.meta.url), "utf8"),
       "utf-8",
     );
     mkdirSync(join(dir, ".gemini"), { recursive: true });
@@ -59,12 +60,14 @@ describe("Gemini integration contract", () => {
             command: "engram",
             args: ["serve", ".engram/graph.json"],
             trust: false,
+            description: "engram knowledge graph MCP server",
           },
         },
       }),
       "utf-8",
     );
 
+    migrateLegacyState({ root: dir, apply: true, env: {} });
     geminiInstall(dir);
 
     const geminiMd = readFileSync(join(dir, "GEMINI.md"), "utf-8");

@@ -5,6 +5,7 @@ import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, 
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { install, uninstall, status } from "../src/hooks.js";
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { main } from "../src/cli.js";
 
 describe("hooks", () => {
@@ -118,8 +119,7 @@ describe("hooks", () => {
     expect(postCommit).toContain("nohup");
     expect(postCommit).toContain("command -v nohup");
     expect(postCommit).toContain("disown");
-    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toContain(".engram/graph.json merge=engram-json");
-    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toContain(".engram/graph.json merge=engram-json");
+    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toBe(".engram/graph.json merge=engram-json\n");
     expect(git(tmpDir, ["config", "--local", "--get", "merge.engram-json.driver"])).toContain("engram merge-driver %O %A %B");
   });
 
@@ -154,18 +154,20 @@ describe("hooks", () => {
     expect(result).toContain("post-rewrite: already installed");
   });
 
-  it("updates stale engram hook blocks", () => {
+  it("updates a verified hook block after conversion", () => {
     writeFileSync(
       hookPath(tmpDir, "post-commit"),
-      "#!/bin/sh\n# engram-hook-start\necho stale\n# engram-hook-end\n",
+      "#!/bin/sh\n" + readFileSync(new URL("./fixtures/legacy-state/post-commit.txt", import.meta.url), "utf8"),
       "utf-8",
     );
 
+    const migrated = migrateLegacyState({ root: tmpDir, apply: true, env: {} });
+    expect(migrated.changes).toHaveLength(1);
     const result = install(tmpDir);
     const content = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
 
     expect(result).toContain("post-commit: updated");
-    expect(content).not.toContain("echo stale");
+    expect(content).not.toContain("ENGRAM_");
     expect(content).not.toContain("# engram-hook-start");
     expect(content).toContain("engram_mark_stale");
   });
@@ -194,7 +196,7 @@ describe("hooks", () => {
     expect(after).toContain("merge.engram-json.driver: installed");
   });
 
-  it("reports legacy attributes and merge driver until hook install migrates them", () => {
+  it("recognizes attributes and the merge driver after conversion", () => {
     writeFileSync(join(tmpDir, ".gitattributes"), [
       ".engram/graph.json merge=engram-json",
       ".engram/graph.json merge=engram-json",
@@ -203,11 +205,12 @@ describe("hooks", () => {
     git(tmpDir, ["config", "--local", "merge.engram-json.driver", "engram merge-driver %O %A %B"]);
 
     const before = status(tmpDir);
-    expect(before).toContain(".gitattributes: legacy (run engram hook install)");
-    expect(before).toContain("merge.engram-json.driver: legacy (run engram hook install)");
+    expect(before).toContain(".gitattributes: not installed");
+    expect(before).toContain("merge.engram-json.driver: not installed");
 
-    install(tmpDir);
+    migrateLegacyState({ root: tmpDir, apply: true, env: {} });
     const after = status(tmpDir);
+    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf8")).toBe(".engram/graph.json merge=engram-json\n");
     expect(after).toContain(".gitattributes: installed");
     expect(after).toContain("merge.engram-json.driver: installed");
   });
@@ -333,7 +336,7 @@ describe("hooks", () => {
       const content = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
       // The detect function must assign only the safe, static value.
       expect(content).toContain('ENGRAM_CMD="engram"');
-      expect(content).toContain('ENGRAM_CMD="engram"');
+      expect(content).not.toContain('ENGRAM_CMD="engram"');
       // The implicit package-manager fallback must never be distributed.
       expect(content).not.toContain("npx");
       // Shell metacharacters must not appear in any ENGRAM_CMD assignment.
@@ -388,7 +391,7 @@ describe("hooks", () => {
 
     interface LivePathsApi {
       hasEngramState(root: string): boolean;
-      detectWorktreeStateKind(root: string): "engram" | "engram" | ".engram" | null;
+      detectWorktreeStateKind(root: string): "engram" | null;
     }
 
     async function liveHooks(): Promise<LiveHooksApi> {
@@ -953,7 +956,7 @@ describe("hooks", () => {
       install(tmpDir);
       for (const name of ["post-commit", "post-checkout", "post-merge", "post-rewrite"]) {
         const content = readFileSync(hookPath(tmpDir, name), "utf-8");
-        expect(content).toContain('ENGRAM_CMD="engram"');
+        expect(content).not.toContain('ENGRAM_CMD="engram"');
         expect(content).not.toContain("npx");
       }
 
