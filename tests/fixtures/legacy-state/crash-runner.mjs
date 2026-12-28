@@ -59,7 +59,9 @@ fs.openSync = (path, flags, ...args) => {
 const lstat = fs.lstatSync;
 fs.lstatSync = (path, ...args) => {
   const stat = lstat(path, ...args);
-  if (stat && platform === "unreadable" && basename(path) === "00-unreadable") stat.mode &= ~0o444;
+  if (stat && platform === "unreadable" && basename(path) === "00-unreadable") {
+    stat.mode = typeof stat.mode === "bigint" ? stat.mode & ~0o444n : stat.mode & ~0o444;
+  }
   return stat;
 };
 syncBuiltinESMExports();
