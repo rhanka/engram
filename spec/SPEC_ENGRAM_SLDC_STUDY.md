@@ -6,7 +6,7 @@ This document is the completed SLDC study after implementation. It records what 
 
 - Product branch: main
 - Runtime state root: .engram/
-- Older projects require conversion with `engram migrate-state` from the published 0.36.0
+- Older projects require conversion with `engram migrate-state` from 0.37.0, the only release with the full converter
 - Commit recommendations: advisory-only
 
 ## Implemented Outcomes
@@ -46,7 +46,7 @@ Implemented:
 
 Residual compatibility:
 
-- none in the current version. The published 0.36.0 converts older projects with `engram migrate-state`.
+- none in the current version. Only 0.37.0 converts older projects in full, with `engram migrate-state`; it reports older environment variables and does not rewrite them.
 - explicit user paths are respected.
 
 ### 3. Git Hooks And Worktree Lifecycle
@@ -176,7 +176,7 @@ Known acceptable hook-rebuild warnings:
 | Topic | Current contract |
 |---|---|
 | State root | .engram/ |
-| Legacy project state | Convert with `engram migrate-state` from the published 0.36.0 |
+| Legacy project state | Convert with `engram migrate-state` from 0.37.0 |
 | Product branch | main |
 | Distribution | npm package `@sentropic/engram` |
 | Transcription | TypeScript-local faster-whisper-ts + ffmpeg |

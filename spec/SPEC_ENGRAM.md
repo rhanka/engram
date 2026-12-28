@@ -6,7 +6,7 @@
 - npm package: `@sentropic/engram`
 - Maintained product branch: main
 - Runtime state root: .engram/
-- Older projects require conversion with `engram migrate-state` from the published 0.36.0.
+- Older projects require conversion with `engram migrate-state` from 0.37.0, the only release with the full converter.
 
 This document describes the implemented TypeScript product.
 
@@ -58,9 +58,10 @@ Canonical state under .engram/:
 - needs_update: stale marker
 - .engram_*.json scratch files under .engram/, not repo root
 
-Convert older projects with the published 0.36.0: preview with
-`npx @sentropic/engram@0.36.0 migrate-state --dry-run`, then use `--apply` to
-convert files and keep a dated backup.
+Convert older projects with 0.37.0, the only release with the full converter:
+preview with `npx @sentropic/engram@0.37.0 migrate-state --dry-run`, then use
+`--apply` to convert files and keep a dated backup. The converter reports older
+environment variables and does not rewrite them.
 
 ## Core Build Pipeline
 
