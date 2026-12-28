@@ -945,11 +945,13 @@ In the RED lists, a case marked "RED at baseline" fails on `c96fc01e` for the st
 
 ### 6.2 Amendment to `plan/08-BRANCH_MEMORY_FINALIZATION.md` (lines `198–222`)
 
+Both excerpts omit the owner journal’s absolute path, marked `[…]`.
+
 **Before (`plan/08-BRANCH_MEMORY_FINALIZATION.md:198-222`):**
 ```markdown
 ### F13 closure addendum — 0.20.0 delivered, MCP chain remaining (2026-10-18)
 
-This addendum records evidence and owner decisions only. It introduces no new design rule. Sources: owner journal `design/memory-finalization/PIPELINE.md` in the former scratch directory (entries marked `OWNER` / `DÉCISION OWNER`), merged pull requests and commits on `origin/main`, `CHANGELOG.md` 0.20.0, tag `v0.20.0`, and `spec/SPEC_MEMORY_MCP_V2.md` (lots MCP-L0 through MCP-L10).
+This addendum records evidence and owner decisions only. It introduces no new design rule. Sources: owner journal […] (entries marked `OWNER` / `DÉCISION OWNER`), merged pull requests and commits on `origin/main`, `CHANGELOG.md` 0.20.0, tag `v0.20.0`, and `spec/SPEC_MEMORY_MCP_V2.md` (lots MCP-L0 through MCP-L10).
 
 **Delivered in `@sentropic/engram` 0.20.0 (option B).** Owner decision 2026-10-17 (`PIPELINE.md` 15:05, `DÉCISION OWNER`): 0.20.0 ships without the MCP adapter; the adapter (MCP-L4) follows in a later release after MCP-L5 qualification. The 0.20.0 artifact therefore delivers the memory substrate and six in-process tools, disabled by default, with no MCP provider, loader, or registry entry (`CHANGELOG.md` 0.20.0; `package.json` export `./memory-tools`). Publication evidence: PR #396 (`af60f9d7`, `chore(release): prepare 0.20.0 version metadata and changelog` `1922b539`), tag `v0.20.0` on `af60f9d7`, CI trusted-publisher publication with Sigstore provenance, and post-publication install check green (`PIPELINE.md` 2026-10-18 02:56–04:02; `CHANGELOG.md` 0.20.0 date 2026-10-18). Delivered lots on `main`:
 
@@ -978,7 +980,7 @@ MCP-L9 (cross-repository qualification) and MCP-L10 (publication and closure for
 ```markdown
 ### F13 closure addendum — 0.20.0 delivered, MCP chain remaining (2026-10-18)
 
-This addendum records evidence and owner decisions only. It introduces no new design rule. Sources: owner journal `design/memory-finalization/PIPELINE.md` in the former scratch directory (entries marked `OWNER` / `DÉCISION OWNER`), merged pull requests and commits on `origin/main`, `CHANGELOG.md` 0.20.0, tag `v0.20.0`, and `spec/SPEC_MEMORY_MCP_V2.md` (lots MCP-L0 through MCP-L10).
+This addendum records evidence and owner decisions only. It introduces no new design rule. Sources: owner journal […] (entries marked `OWNER` / `DÉCISION OWNER`), merged pull requests and commits on `origin/main`, `CHANGELOG.md` 0.20.0, tag `v0.20.0`, and `spec/SPEC_MEMORY_MCP_V2.md` (lots MCP-L0 through MCP-L10).
 
 **Delivered in `@sentropic/engram` 0.20.0 (option B).** Owner decision 2026-10-17 (`PIPELINE.md` 15:05, `DÉCISION OWNER`): 0.20.0 ships without the MCP adapter; the adapter (MCP-L4) follows in a later release after MCP-L5 qualification. The 0.20.0 artifact therefore delivers the memory substrate and six in-process tools, disabled by default, with no MCP provider, loader, or registry entry (`CHANGELOG.md` 0.20.0; `package.json` export `./memory-tools`). Publication evidence: PR #396 (`af60f9d7`, `chore(release): prepare 0.20.0 version metadata and changelog` `1922b539`), tag `v0.20.0` on `af60f9d7`, CI trusted-publisher publication with Sigstore provenance, and post-publication install check green (`PIPELINE.md` 2026-10-18 02:56–04:02; `CHANGELOG.md` 0.20.0 date 2026-10-18). Delivered lots on `main`:
 

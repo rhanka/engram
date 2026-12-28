@@ -601,7 +601,7 @@ the research §2 design **plus the consensus's binding amendments** (`CODEX_GRAP
   it to avoid colliding with **both** registrations (e.g. `engram bench` or a `benchmark --retrieval`
   mode). It loads a gold set, runs each config's retrieval + pack assembler,
   computes the metrics, and writes a deterministic `bench-report.json` + a Markdown table under
-  a workspace-local `bench/` directory. Byte-identical index-rebuild assertion (reuse
+  the ignored `.engram/scratch/bench/` directory. Byte-identical index-rebuild assertion (reuse
   the signature discipline).
 - **Two gold sets** (research §2.1): **mystery** (~120 Qs stratified into the GraphRAG-Bench task types:
   fact / multi-hop / summarization / creative; gold answers + gold supporting **quote spans** →
