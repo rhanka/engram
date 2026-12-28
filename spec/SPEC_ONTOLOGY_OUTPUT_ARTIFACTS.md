@@ -78,7 +78,7 @@ Synthetic ontology profile extension:
 outputs:
   ontology:
     enabled: true
-    artifact_schema: graphify_ontology_outputs_v1
+    artifact_schema: engram_ontology_outputs_v1
     canonical_node_types:
       - Component
       - Procedure
@@ -144,7 +144,7 @@ Both commands are inert unless the loaded ontology profile declares `outputs.ont
 
 ```json
 {
-  "schema": "graphify_ontology_outputs_v1",
+  "schema": "engram_ontology_outputs_v1",
   "graph_hash": "sha256",
   "profile_hash": "sha256",
   "generated_at": "ISO-8601",
@@ -334,7 +334,7 @@ Rules:
 
 ```json
 {
-  "schema": "graphify_ontology_index_v1",
+  "schema": "engram_ontology_index_v1",
   "entries": [
     {
       "id": "stable-node-id",
@@ -385,7 +385,7 @@ Validation output goes to `.engram/ontology/validation.json` and profile reports
 
 ```json
 {
-  "schema": "graphify_ontology_validation_v1",
+  "schema": "engram_ontology_validation_v1",
   "issues": [
     {
       "code": "ALIAS_AMBIGUOUS",

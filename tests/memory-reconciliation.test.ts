@@ -235,9 +235,9 @@ describe("engine proposeReconciliation (L5b)", () => {
         revalidation_receipt_digest: revalidationReceipts.get(id)!,
       })),
     };
-    expect(value.eligibility_digest).toBe(domainDigest("graphify-memory/reconciliation-eligibility/v1\0", eligibilityBody));
+    expect(value.eligibility_digest).toBe(domainDigest("engram-memory/reconciliation-eligibility/v1\0", eligibilityBody));
     const { receipt_digest, ...outcomeBody } = value;
-    expect(receipt_digest).toBe(domainDigest("graphify-memory/reconciliation-outcome/v1\0", outcomeBody));
+    expect(receipt_digest).toBe(domainDigest("engram-memory/reconciliation-outcome/v1\0", outcomeBody));
   });
 
   it("an uninstalled registry version refuses reconciliation while recall stays available", async () => {

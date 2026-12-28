@@ -5,7 +5,7 @@
   "node": "v22.22.1",
   "nodeBinary": "/usr/bin/node",
   "environmentSha256": "156c03305e105811685204c52696a3f83979067d825f8ed1a390a913c62de082",
-  "npmCache": "/home/antoinefa/src/graphify-wt-openerp/.graphify/scratch/openerp-suite/npm-cache",
+  "npmCache": "/home/antoinefa/src/engram-wt-openerp/.engram/scratch/openerp-suite/npm-cache",
   "environment": "test-openerp",
   "lockfiles": {
     "package-lock.json": {
@@ -23,16 +23,16 @@
   },
   "symlinks": {
     "node_modules": {
-      "baseline": "/home/antoinefa/src/graphify-wt-openerp/.baseline/node_modules",
-      "target": "/home/antoinefa/src/graphify-wt-openerp/node_modules"
+      "baseline": "/home/antoinefa/src/engram-wt-openerp/.baseline/node_modules",
+      "target": "/home/antoinefa/src/engram-wt-openerp/node_modules"
     },
     "engram-memory/node_modules": {
-      "baseline": "/home/antoinefa/src/graphify-wt-openerp/.baseline/engram-memory/node_modules",
-      "target": "/home/antoinefa/src/graphify-wt-openerp/engram-memory/node_modules"
+      "baseline": "/home/antoinefa/src/engram-wt-openerp/.baseline/engram-memory/node_modules",
+      "target": "/home/antoinefa/src/engram-wt-openerp/engram-memory/node_modules"
     },
     "studio/node_modules": {
-      "baseline": "/home/antoinefa/src/graphify-wt-openerp/.baseline/studio/node_modules",
-      "target": "/home/antoinefa/src/graphify-wt-openerp/studio/node_modules"
+      "baseline": "/home/antoinefa/src/engram-wt-openerp/.baseline/studio/node_modules",
+      "target": "/home/antoinefa/src/engram-wt-openerp/studio/node_modules"
     }
   },
   "commands": [
@@ -40,10 +40,10 @@
       "label": "shared-installation-top-lock-8b93ba6b",
       "command": "cmp",
       "args": [
-        "/home/antoinefa/src/graphify-wt-openerp/package-lock.json",
-        "/home/antoinefa/src/graphify-wt-dpadapter/package-lock.json"
+        "/home/antoinefa/src/engram-wt-openerp/package-lock.json",
+        "/home/antoinefa/src/engram-wt-dpadapter/package-lock.json"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/shared-installation-top-lock-8b93ba6b.log.gz",
       "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -53,10 +53,10 @@
       "label": "shared-installation-memory-lock-8b93ba6b",
       "command": "cmp",
       "args": [
-        "/home/antoinefa/src/graphify-wt-openerp/engram-memory/package-lock.json",
-        "/home/antoinefa/src/graphify-wt-dpadapter/engram-memory/package-lock.json"
+        "/home/antoinefa/src/engram-wt-openerp/engram-memory/package-lock.json",
+        "/home/antoinefa/src/engram-wt-dpadapter/engram-memory/package-lock.json"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/shared-installation-memory-lock-8b93ba6b.log.gz",
       "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -67,10 +67,10 @@
       "command": "cp",
       "args": [
         "-a",
-        "/home/antoinefa/src/graphify-wt-dpadapter/engram-memory/node_modules/.",
-        "/home/antoinefa/src/graphify-wt-openerp/engram-memory/node_modules/"
+        "/home/antoinefa/src/engram-wt-dpadapter/engram-memory/node_modules/.",
+        "/home/antoinefa/src/engram-wt-openerp/engram-memory/node_modules/"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/shared-installation-copy-8b93ba6b.log.gz",
       "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -264,7 +264,7 @@
         "https://registry.npmjs.org/zod/-/zod-4.6.7.tgz",
         "--ignore-scripts"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/shared-offline-cache-8b93ba6b.log.gz",
       "rawSha256": "543a2bf31014feed5dd3c45316032f8cbcca381dbfc8207a2b03effc93370b0c",
@@ -279,10 +279,10 @@
         "worktree",
         "add",
         "--detach",
-        "/home/antoinefa/src/graphify-wt-openerp/.baseline",
+        "/home/antoinefa/src/engram-wt-openerp/.baseline",
         "8b93ba6b834f83fddbcf76091054efea2e188cf1"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/baseline-create-8b93ba6b.log.gz",
       "rawSha256": "e8aecffcf4058d94cc4fe1f8aa8332199d739144b2677a185e3d9d5c85ea36a9",
@@ -296,7 +296,7 @@
         "-e",
         "import {createRequire} from \"node:module\"; import path from \"node:path\"; const require=createRequire(path.join(process.cwd(),\"engram-memory/package.json\")); const fs=require(\"fs-ext\"); const DB=require(\"better-sqlite3\"); const db=new DB(\":memory:\"); console.log(JSON.stringify({node:process.version,fsExt:typeof fs.flockSync,sqlite:db.prepare(\"select 1 as ok\").get()})); db.close();"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp/.baseline",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp/.baseline",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/base-8b93ba6b-native-probe.log.gz",
       "rawSha256": "1f744f4a0627884d55a71a6944b9a7684429bcf52ab3e158d96d48a2d8ea4c72",
@@ -311,7 +311,7 @@
         "run",
         "build"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp/.baseline",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp/.baseline",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/base-8b93ba6b-engram-memory-build.log.gz",
       "rawSha256": "b214978eb80ba2029d825a9466a244dda27af338668b3f2ff26f387ce8983e37",
@@ -324,11 +324,11 @@
         "run",
         "build"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp/.baseline",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp/.baseline",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/base-8b93ba6b-build.log.gz",
-      "rawSha256": "a5825c24ea40095a96944f922c4953c6778fd52fc4853b65617751c535f15d63",
-      "compressedSha256": "15e8804a25edf6683a95e5e5bb644600e38d960c08012f9572c7945446334f9c"
+      "rawSha256": "5c47b7cc34ab3a5aaa8ac12dcff5662162b3aac1713a9fadeab5ba1d3d637589",
+      "compressedSha256": "ead06c1be5ee087e7761f1dbcb4f4c47c80cccbf66497ae883eade5462f6a882"
     },
     {
       "label": "branch-8b93ba6b-native-probe",
@@ -338,7 +338,7 @@
         "-e",
         "import {createRequire} from \"node:module\"; import path from \"node:path\"; const require=createRequire(path.join(process.cwd(),\"engram-memory/package.json\")); const fs=require(\"fs-ext\"); const DB=require(\"better-sqlite3\"); const db=new DB(\":memory:\"); console.log(JSON.stringify({node:process.version,fsExt:typeof fs.flockSync,sqlite:db.prepare(\"select 1 as ok\").get()})); db.close();"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/branch-8b93ba6b-native-probe.log.gz",
       "rawSha256": "1f744f4a0627884d55a71a6944b9a7684429bcf52ab3e158d96d48a2d8ea4c72",
@@ -353,7 +353,7 @@
         "run",
         "build"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/branch-8b93ba6b-engram-memory-build.log.gz",
       "rawSha256": "b214978eb80ba2029d825a9466a244dda27af338668b3f2ff26f387ce8983e37",
@@ -366,11 +366,11 @@
         "run",
         "build"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/branch-8b93ba6b-build.log.gz",
-      "rawSha256": "ff437ab59fbe35738bd9925427f12ca67cc6c97c17dd210c88c4854bc2605467",
-      "compressedSha256": "ea41adba7abf2616ec5a780dcbf6ae761d3de4cca4c2ed486c3e38bd55cffeb5"
+      "rawSha256": "e74383631fb5076e55ce658f4a9644bafbb68d6665e63ac3c41e85b2d44ef6cc",
+      "compressedSha256": "27f7e90197c01e548090ce8e05a81b2ef49466837d9b2ecb5302c9960caa8e61"
     },
     {
       "label": "base-8b93ba6b-suite",
@@ -381,13 +381,13 @@
         "--configLoader",
         "runner",
         "--reporter=json",
-        "--outputFile=/home/antoinefa/src/graphify-wt-openerp/.graphify/scratch/openerp-suite/base-vitest.json"
+        "--outputFile=/home/antoinefa/src/engram-wt-openerp/.engram/scratch/openerp-suite/base-vitest.json"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp/.baseline",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp/.baseline",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/base-8b93ba6b-suite.log.gz",
-      "rawSha256": "288d6653775c750a888f4f557dc5baf6378b51c4cb2a449726800031b105674f",
-      "compressedSha256": "f787a85f2210f4643563d982d8d35715e6950151ec1f5ba8ff6de04c7aa6357f"
+      "rawSha256": "30b465f33c5e3abececdd320de23042e4095d1de80c90dd9885d48e6bcba83d8",
+      "compressedSha256": "d61fb7989853c3f738652d9554407fca46f465625a43535999a6d128d1503ad8"
     },
     {
       "label": "base-8b93ba6b-types",
@@ -396,7 +396,7 @@
         "node_modules/typescript/bin/tsc",
         "--noEmit"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp/.baseline",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp/.baseline",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/base-8b93ba6b-types.log.gz",
       "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -411,13 +411,13 @@
         "--configLoader",
         "runner",
         "--reporter=json",
-        "--outputFile=/home/antoinefa/src/graphify-wt-openerp/.graphify/scratch/openerp-suite/branch-vitest.json"
+        "--outputFile=/home/antoinefa/src/engram-wt-openerp/.engram/scratch/openerp-suite/branch-vitest.json"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/branch-8b93ba6b-suite.log.gz",
-      "rawSha256": "dbb8cb965f33013427561862e4f2c5818d046e16f6da284767b35281efd2fbe0",
-      "compressedSha256": "d26ffcb234d3425f9db181455f419579ae803462b77a5634dbcac24a244acd7b"
+      "rawSha256": "6feac4342da8dd25e88c26458c139fbd4d0e26354eb10b048bbf55ac23f4b556",
+      "compressedSha256": "dc6c74a9503f3a5f6fd7c937d392b37abdee0c335f6b670028d477dfaa63d354"
     },
     {
       "label": "branch-8b93ba6b-types",
@@ -426,7 +426,7 @@
         "node_modules/typescript/bin/tsc",
         "--noEmit"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/branch-8b93ba6b-types.log.gz",
       "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -437,14 +437,14 @@
       "command": "/usr/bin/node",
       "args": [
         "tests/compare-openerp-full-suite.mjs",
-        "/home/antoinefa/src/graphify-wt-openerp/.graphify/scratch/openerp-suite/base-vitest.json",
-        "/home/antoinefa/src/graphify-wt-openerp/.graphify/scratch/openerp-suite/branch-vitest.json",
-        "/home/antoinefa/src/graphify-wt-openerp/.graphify/scratch/openerp-suite/base-8b93ba6b-types.log",
-        "/home/antoinefa/src/graphify-wt-openerp/.graphify/scratch/openerp-suite/branch-8b93ba6b-types.log",
+        "/home/antoinefa/src/engram-wt-openerp/.engram/scratch/openerp-suite/base-vitest.json",
+        "/home/antoinefa/src/engram-wt-openerp/.engram/scratch/openerp-suite/branch-vitest.json",
+        "/home/antoinefa/src/engram-wt-openerp/.engram/scratch/openerp-suite/base-8b93ba6b-types.log",
+        "/home/antoinefa/src/engram-wt-openerp/.engram/scratch/openerp-suite/branch-8b93ba6b-types.log",
         "8b93ba6b834f83fddbcf76091054efea2e188cf1",
         "tests/ontology-guardian-openerp-full-suite-comparison-8b93ba6b.json"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/comparison-8b93ba6b.log.gz",
       "rawSha256": "c4998e74e2af353f1b4e0ed27f25fdc09454468c6beb3c88bbc83fbbc6919a1d",
@@ -459,9 +459,9 @@
         "worktree",
         "remove",
         "--force",
-        "/home/antoinefa/src/graphify-wt-openerp/.baseline"
+        "/home/antoinefa/src/engram-wt-openerp/.baseline"
       ],
-      "cwd": "/home/antoinefa/src/graphify-wt-openerp",
+      "cwd": "/home/antoinefa/src/engram-wt-openerp",
       "exitCode": 0,
       "log": "tests/fixtures/openerp-full-suite-evidence/baseline-remove-8b93ba6b.log.gz",
       "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -469,7 +469,7 @@
     }
   ],
   "installation": {
-    "source": "/home/antoinefa/src/graphify-wt-dpadapter",
+    "source": "/home/antoinefa/src/engram-wt-dpadapter",
     "method": "cp -a",
     "lockfilesByteIdentical": true,
     "nativeBinaries": {

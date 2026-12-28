@@ -5,7 +5,7 @@
     "sha256": "a295eef8a1733fd8c00f72ccd6938a5ea11678fdf33848f8849c4d531bd43af8",
     "integrity": "sha512-vzIjuznMAk9IXdzBJdJgSAe7Lf0pLxC1UGK6LrSoXcYYbFIR2BVL20e6Eej4YY4MZxZTljmnn5xdYO4l7MXBSA=="
   },
-  "artifactPath": ".graphify/scratch/l4-r2-artifacts/sentropic-engram-0.21.2.tgz",
+  "artifactPath": ".engram/scratch/l4-r2-artifacts/sentropic-engram-0.21.2.tgz",
   "inputs": {
     "specSha256": "18c697c1cd91287fd9f814c059910ffb4b39ddb1be46af547f384c7d912177b2",
     "preCandidateSha256": "2b85ff28b6fe06bda0abcdc19255f61a1ed1e4b7cfbb40c2e881c98dd234424b"
@@ -143,47 +143,47 @@
       },
       {
         "test": "memory-mcp-l2-canonical-recovery.test.ts::MCP-L2 canonical recovery: withdraw should consult canonical proof before expired guards when committed=false",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-canonical-recovery.test.ts::MCP-L2 canonical recovery: withdraw should consult canonical proof before expired guards when committed=true",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-canonical-recovery.test.ts::MCP-L2 canonical recovery: forget should consult canonical proof before expired guards when committed=false",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-canonical-recovery.test.ts::MCP-L2 canonical recovery: forget should consult canonical proof before expired guards when committed=true",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-canonical-recovery.test.ts::MCP-L2 canonical recovery: requestAdmission should consult canonical proof before expired guards when committed=false",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-canonical-recovery.test.ts::MCP-L2 canonical recovery: requestAdmission should consult canonical proof before expired guards when committed=true",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-canonical-recovery.test.ts::MCP-L2 canonical recovery: capture should consult canonical proof before expired guards when committed=false",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-canonical-recovery.test.ts::MCP-L2 canonical recovery: capture should consult canonical proof before expired guards when committed=true",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-canonical-recovery.test.ts::MCP-L2 first effect after claim recovery: withdraw should report replayed false when an unknown reservation commits its first effect after reopening",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-canonical-recovery.test.ts::MCP-L2 first effect after claim recovery: forget should report replayed false when an unknown reservation commits its first effect after reopening",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-canonical-recovery.test.ts::MCP-L2 first effect after claim recovery: requestAdmission should report replayed false when an unknown reservation commits its first effect after reopening",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-durable-admission.test.ts::MCP-L2 durable admission replay proof M5 should persist the replay proof in a file-backed store across close and reopen",
@@ -191,51 +191,51 @@
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: withdraw should recheck host policy and confirmation after asynchronous dependencies before committing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: withdraw should refuse committed disclosure after SQLite reopen when host authority is revoked",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: withdraw should refuse committed disclosure after SQLite reopen when neutral authority is revoked",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: forget should recheck host policy and confirmation after asynchronous dependencies before committing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: forget should refuse committed disclosure after SQLite reopen when host authority is revoked",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: forget should refuse committed disclosure after SQLite reopen when neutral authority is revoked",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: requestAdmission should recheck host policy and confirmation after asynchronous dependencies before committing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: requestAdmission should refuse committed disclosure after SQLite reopen when host authority is revoked",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: requestAdmission should refuse committed disclosure after SQLite reopen when neutral authority is revoked",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: capture should recheck host policy and confirmation after asynchronous dependencies before committing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: capture should refuse committed disclosure after SQLite reopen when host authority is revoked",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-mcp-l2-effect-guard.test.ts::MCP-L2 effect guard: capture should refuse committed disclosure after SQLite reopen when neutral authority is revoked",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "memory-projection-adapters.test.ts::memory projection adapters file writers in separate processes serialize and recover a killed writer without losing records",
@@ -283,59 +283,59 @@
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite corrupt registry at open refuses JOURNAL_CORRUPT: malformed digest",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite corrupt registry at open refuses JOURNAL_CORRUPT: different content",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite corrupt registry at open refuses JOURNAL_CORRUPT: invalid JSON",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite Opus a1: logical restore preserves exact replay and content conflicts without writes",
-        "signature": "Error: {\"source\":{\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}},\"target\":{\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}}"
+        "signature": "Error: {\"source\":{\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}},\"target\":{\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite pending: durable reopen, exact replay and isolated content conflicts write nothing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite pending_adjudication: durable reopen, exact replay and isolated content conflicts write nothing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite rejected: durable reopen, exact replay and isolated content conflicts write nothing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite withdrawn: durable reopen, exact replay and isolated content conflicts write nothing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite accepted_current: durable reopen, exact replay and isolated content conflicts write nothing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite accepted_disputed: durable reopen, exact replay and isolated content conflicts write nothing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite historical: durable reopen, exact replay and isolated content conflicts write nothing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite expired: durable reopen, exact replay and isolated content conflicts write nothing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite trust_invalid: durable reopen, exact replay and isolated content conflicts write nothing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::X1 lifecycle backend matrix / SQLite tombstoned: durable reopen, exact replay and isolated content conflicts write nothing",
-        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/graphify-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
+        "signature": "Error: {\"ok\":false,\"error\":{\"code\":\"CAPABILITY_UNAVAILABLE\",\"operation\":\"admin\",\"message\":\"the SQLite writer fence was refused: Cannot find module './build/Release/fs_ext.node'\\nRequire stack:\\n- /home/antoinefa/src/engram-wt-mcpl4/engram-memory/node_modules/fs-ext/fs-ext.js\",\"retryable\":false}}"
       },
       {
         "test": "sqlite-memory-broker.native.test.ts::native SQLite memory broker second process is refused and stale epoch fails before its first SQL statement",
@@ -444,7 +444,7 @@
   "review": {
     "round1": {
       "reviewer": "Muse",
-      "sourceLog": "/home/antoinefa/src/graphify/.graphify/scratch/design/memory-finalization/L4-review-muse-sa1.log",
+      "sourceLog": "/home/antoinefa/src/engram/.engram/scratch/design/memory-finalization/L4-review-muse-sa1.log",
       "sha256": "8febace89593dbf1184da8bfccdf77c17db016a6e5cbed08c6a0907ccf651832",
       "verdict": "SOLID",
       "remainingMinors": 3,

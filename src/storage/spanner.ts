@@ -1,4 +1,3 @@
-import { legacySpannerNames } from "../legacy-state-names.js";
 import { assertionIdentityOf, edgeKey } from "../graph.js";
 import { assertSupportedGraphFormat } from "../graph.js";
 import { mirrorObservationWarnings } from "./mirror-diagnostics.js";
@@ -15,8 +14,7 @@ import { requireHostDriver } from "./host-driver.js";
  * (`@google-cloud/spanner`) is NEVER imported statically: it is always
  * supplied by the host through `deps.driverModule`. Importing this module evaluates no driver.
  *
- * The adapter checks for legacy table and graph names before using the
- * `engram_*` tables. It uses a `namespace` column and namespaced
+ * The adapter uses the `engram_*` tables, with a `namespace` column and namespaced
  * primary keys for multi-project isolation, mirroring the neo4j namespace
  * model, plus a snapshot-meta row carrying the snapshot signature for
  * staleness detection. User tables are never renamed or dropped.
@@ -48,19 +46,12 @@ export const SPANNER_NODE_TABLE = "engram_nodes";
 export const SPANNER_EDGE_TABLE = "engram_edges";
 export const SPANNER_META_TABLE = "engram_meta";
 export const SPANNER_PROPERTY_GRAPH = "engram";
-/** Historical Spanner names, exposed for migration diagnostics. */
-export const LEGACY_SPANNER_NODE_TABLE = legacySpannerNames.node;
-export const LEGACY_SPANNER_EDGE_TABLE = legacySpannerNames.edge;
-export const LEGACY_SPANNER_META_TABLE = legacySpannerNames.meta;
-export const LEGACY_SPANNER_PROPERTY_GRAPH = legacySpannerNames.propertyGraph;
 
 export interface SpannerTableNames {
   node: string;
   edge: string;
   meta: string;
   propertyGraph: string;
-  /** Kept for callers constructing their own DDL descriptions. */
-  legacy: boolean;
 }
 
 const ENGRAM_SPANNER_TABLES: SpannerTableNames = {
@@ -68,38 +59,7 @@ const ENGRAM_SPANNER_TABLES: SpannerTableNames = {
   edge: SPANNER_EDGE_TABLE,
   meta: SPANNER_META_TABLE,
   propertyGraph: SPANNER_PROPERTY_GRAPH,
-  legacy: false,
 };
-
-const legacyTableNames = [LEGACY_SPANNER_NODE_TABLE, LEGACY_SPANNER_EDGE_TABLE, LEGACY_SPANNER_META_TABLE];
-const legacyObjectNames = new Set<string>([...legacyTableNames, LEGACY_SPANNER_PROPERTY_GRAPH]);
-
-/** Return current names or refuse a database that contains a legacy table or graph. */
-export function resolveSpannerTables(existingTableNames: Iterable<string>): SpannerTableNames {
-  for (const name of existingTableNames) {
-    if (legacyObjectNames.has(name.toLowerCase())) {
-      throw new Error(`Spanner has legacy object '${name}'. Copy its data to the Engram schema first. See docs/operations/storage-name-migration.md.`);
-    }
-  }
-  return { ...ENGRAM_SPANNER_TABLES };
-}
-
-async function assertCurrentSpannerSchema(database: SpannerDatabase): Promise<void> {
-  const result = await database.run({
-    sql: `SELECT TABLE_NAME AS name FROM INFORMATION_SCHEMA.TABLES
-          WHERE LOWER(TABLE_NAME) IN UNNEST(@tableNames)
-          UNION ALL
-          SELECT PROPERTY_GRAPH_NAME AS name FROM INFORMATION_SCHEMA.PROPERTY_GRAPHS
-          WHERE LOWER(PROPERTY_GRAPH_NAME) IN UNNEST(@graphNames)`,
-    params: { tableNames: legacyTableNames, graphNames: [LEGACY_SPANNER_PROPERTY_GRAPH] },
-    json: true,
-  });
-  const rows = Array.isArray(result) ? result[0] : undefined;
-  if (!Array.isArray(rows) || rows.some((row) => typeof row?.name !== "string")) {
-    throw new Error("Spanner catalog check returned an invalid result.");
-  }
-  resolveSpannerTables(rows.map((row) => row.name));
-}
 
 /** Schema columns lifted into typed Spanner columns; the rest go into props. */
 const NODE_SCHEMA_COLS = ["id", "label", "node_type", "community"];
@@ -169,8 +129,8 @@ function deriveNamespace(config: GraphStoreConfig): string {
     config.database ??
     config.instance ??
     config.project ??
-    "graphify";
-  return raw.replace(/[^A-Za-z0-9_]/g, "_") || "graphify";
+    "engram";
+  return raw.replace(/[^A-Za-z0-9_]/g, "_") || "engram";
 }
 
 /** Extract only scalar properties (string/number/boolean) from an attribute map. */
@@ -555,7 +515,6 @@ async function createSpannerGraphStoreBody(config: SpannerGraphStoreConfig, deps
     },
 
     async verifyConnection(): Promise<void> {
-      await assertCurrentSpannerSchema(database);
     },
 
     async pushGraph(
@@ -570,7 +529,6 @@ async function createSpannerGraphStoreBody(config: SpannerGraphStoreConfig, deps
       const nodeCount = G.order;
       const edgeCount = G.size;
 
-      await assertCurrentSpannerSchema(database);
       if (options.dryRun) {
         return {
           nodes: nodeCount,
@@ -603,7 +561,6 @@ async function createSpannerGraphStoreBody(config: SpannerGraphStoreConfig, deps
     },
 
     async readSnapshotMeta(): Promise<GraphStoreSnapshotMeta | undefined> {
-      await assertCurrentSpannerSchema(database);
       if (localMeta.has(namespace)) {
         return localMeta.get(namespace);
       }
@@ -618,7 +575,6 @@ async function createSpannerGraphStoreBody(config: SpannerGraphStoreConfig, deps
         );
       }
       const targetNamespace = opts.namespace ?? namespace;
-      await assertCurrentSpannerSchema(database);
       await deleteNamespaceRows(tables.node, targetNamespace);
       await deleteNamespaceRows(tables.edge, targetNamespace);
       await deleteNamespaceRows(tables.meta, targetNamespace);
@@ -629,7 +585,6 @@ async function createSpannerGraphStoreBody(config: SpannerGraphStoreConfig, deps
       statement: string,
       params?: unknown[] | Record<string, unknown>,
     ): Promise<unknown> {
-      await assertCurrentSpannerSchema(database);
       const namedParams =
         params !== undefined && !Array.isArray(params)
           ? (params as Record<string, unknown>)

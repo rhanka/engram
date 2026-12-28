@@ -20,11 +20,8 @@ function refuse<T>(operation: MemoryOperation, code: "STORE_UNAVAILABLE" | "CAPA
  * the in-process mark below, never on this constant. `adapter_build_digest` is a build-time constant.
  */
 export const ENGRAM_MEMORY_ADAPTER_IDENTITY: CapabilityAttestationIdentityV1 = {
-  // Engram rename: the adapter_id VALUE is deliberately kept as "graphify-memory/fenced-store" (a stable declared
-  // identity) for back-compat — it is informational (never compared for admission) but IS bound by the
-  // factory-recomputed receipt_digest, so a consumer that read it before the rename still sees the same value.
-  // Only the constant's NAME changed.
-  adapter_id: "graphify-memory/fenced-store",
+  // Informational: never compared for admission, but bound by the factory-recomputed receipt_digest.
+  adapter_id: "engram-memory/fenced-store",
   adapter_version: "1",
   adapter_build_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000001",
 };
@@ -104,12 +101,12 @@ export function verifyStoreProvenance(
 export type FencedStoreOpenerV1 = (input: FencedStoreConstructionV1) => Promise<Result<CanonicalMemoryStorePort>>;
 
 export interface CanonicalMemoryStoreFactoryOptionsV1 {
-  /** Graphify wires its own sqlite/postgres openers here; the factory never re-implements the broker (§5.7). */
+  /** Engram wires its own sqlite/postgres openers here; the factory never re-implements the broker (§5.7). */
   readonly open: FencedStoreOpenerV1;
 }
 
 /**
- * Graphify-owned fenced-store factory (§5.7). Enforces the single-broker-instance rule (a second live holder is
+ * Engram-owned fenced-store factory (§5.7). Enforces the single-broker-instance rule (a second live holder is
  * refused STORE_UNAVAILABLE, never queued; released on graceful close()). It PROPAGATES the opener's §5.9 fence
  * mark to the wrapper it returns (the opener stamps only after a real kernel fence) and makes readiness() declare
  * this module's compiled adapter identity; the underlying sqlite/postgres opener owns the fence and the stamp.

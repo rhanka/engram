@@ -394,7 +394,7 @@ The runner’s intended evidence flow is `verify → calibration run → signed 
 [archi-mode]: https://github.com/rhanka/engram/blob/811a24a37ea9c1496087727cc8a68cc400189fba/src/ontology-guardian/archi-archimate.ts#L961-L975
 [archi-tuples]: https://github.com/rhanka/engram/blob/811a24a37ea9c1496087727cc8a68cc400189fba/src/ontology-guardian/archi-profile.ts#L52-L84
 [app]: https://github.com/rhanka/engram/blob/811a24a37ea9c1496087727cc8a68cc400189fba/profiles/app-context/v1/profile.yaml#L5-L240
-[demo]: https://github.com/rhanka/engram/blob/811a24a37ea9c1496087727cc8a68cc400189fba/tests/fixtures/profile-demo/graphify/ontology-profile.yaml#L5-L62
+[demo]: https://github.com/rhanka/engram/blob/1ff4182eef91917cc37c73b1a53bd67c37cb4cf4/tests/fixtures/profile-demo/profile/ontology-profile.yaml#L5-L62
 [prompts]: https://github.com/rhanka/engram/blob/811a24a37ea9c1496087727cc8a68cc400189fba/src/profile-prompts.ts#L145-L154
 [batch]: https://github.com/rhanka/engram/blob/811a24a37ea9c1496087727cc8a68cc400189fba/src/extraction-batch.ts#L2975-L2990
 [merge]: https://github.com/rhanka/engram/blob/811a24a37ea9c1496087727cc8a68cc400189fba/src/extract-git.ts#L1034-L1055

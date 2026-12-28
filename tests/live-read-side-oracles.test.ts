@@ -237,7 +237,7 @@ it("rejects shortened pins missing cases disclosure grants invented reasons and 
 
 it("case 7 targets a declared fixture worktree built by the harness and never an owner worktree", () => {
   const manifest = load();
-  expect(JSON.stringify(manifest)).not.toContain("graphify-wt-livegit");
+  expect(JSON.stringify(manifest)).not.toContain("engram-wt-livegit");
   const revisionFwt = manifest.revisions["F_WT"];
   expect(revisionFwt).toBeDefined();
   expect(revisionFwt!.repository).toBe("F_WT");
@@ -247,7 +247,7 @@ it("case 7 targets a declared fixture worktree built by the harness and never an
   const case7 = manifest.cases.find((c) => c.id === 7);
   expect(case7).toBeDefined();
   expect(case7!.question).toContain("F_WT");
-  expect(case7!.question).not.toContain("graphify-wt-livegit");
+  expect(case7!.question).not.toContain("engram-wt-livegit");
   expect(case7!.pins).toEqual({ F_WT: { algorithm: "sha1", oid: revisionFwt!.oid } });
   expect(case7!.permissions.repositories).toEqual(["F_WT"]);
   expect(case7!.oracles.length).toBeGreaterThan(0);

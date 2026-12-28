@@ -5,7 +5,7 @@ Base : `origin/main 5a8018e35f895995ae0299021aa4902dbd45cdcc`, engram **0.21.2**
 Spec SHA-256 : `18c697c1cd91287fd9f814c059910ffb4b39ddb1be46af547f384c7d912177b2`.
 Pré-candidat P2 SHA-256 : `2b85ff28b6fe06bda0abcdc19255f61a1ed1e4b7cfbb40c2e881c98dd234424b`.
 
-La revue indépendante du tour 1 (Muse, `/home/antoinefa/src/graphify/.graphify/scratch/design/memory-finalization/L4-review-muse-sa1.log`) conclut **SOLID**, avec trois points mineurs. Les constats précédemment clos restent couverts par les suites du candidat. Le présent document consigne les corrections et leur vérification par l'auteur ; la revue indépendante du tour 2 reste `unverified`.
+La revue indépendante du tour 1 (Muse, `/home/antoinefa/src/engram/.engram/scratch/design/memory-finalization/L4-review-muse-sa1.log`) conclut **SOLID**, avec trois points mineurs. Les constats précédemment clos restent couverts par les suites du candidat. Le présent document consigne les corrections et leur vérification par l'auteur ; la revue indépendante du tour 2 reste `unverified`.
 
 | Point mineur | Correction et preuve |
 | --- | --- |
@@ -21,7 +21,7 @@ Vérification après rebase :
 - Suites ciblées : **135 réussites / 0 échec / 12 fichiers**. Acceptation packée : réussie séparément et dans la suite complète. Installation désactivée ordinaire, dépendances optionnelles présentes : **0 chargement fournisseur / 0 ouverture de store / 0 bootstrap / 0 compilation native mémoire**.
 - Suite complète du candidat : **5430 réussites / 64 échecs / 37 ignorés**. Base exacte : **5391 / 64 / 37**. Les **64 identités et signatures d'échec dans 14 fichiers sont identiques**, sans ajout, retrait ni modification. Les signatures proviennent du module natif `fs_ext.node` absent, de ses conséquences SQLite et du contrôle npm >=10 sous le npm système **9.2.0**. La compilation ordinaire de la base reproduit l'absence de `fs_ext.node` ; `tsup --external fs-ext` produit ses bundles de comparaison, sans modification de ses sources. Les deux suites partagent les mêmes arbres de dépendances.
 
-Tarball conservé dans `.graphify/scratch/l4-r2-artifacts/sentropic-engram-0.21.2.tgz` :
+Tarball conservé dans `.engram/scratch/l4-r2-artifacts/sentropic-engram-0.21.2.tgz` :
 
 - SHA-256 : `a295eef8a1733fd8c00f72ccd6938a5ea11678fdf33848f8849c4d531bd43af8`
 - Intégrité : `sha512-vzIjuznMAk9IXdzBJdJgSAe7Lf0pLxC1UGK6LrSoXcYYbFIR2BVL20e6Eej4YY4MZxZTljmnn5xdYO4l7MXBSA==`

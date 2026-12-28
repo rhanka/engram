@@ -1,4 +1,3 @@
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -129,23 +128,7 @@ describe("portable Engram artifacts", () => {
     expect(portable.scope?.root).toBe(".");
     expect(portable.scope?.git_root).toBe(".");
     expect(portable).toHaveProperty("engramignore_patterns", 2);
-    expect(portable).not.toHaveProperty("graphifyignore_patterns");
     expect(JSON.stringify(portable)).not.toContain(root);
-  });
-
-  it.each([{}, { engramignore_patterns: 3 }])("refuses detection with the legacy key alongside %j", (currentCount) => {
-    const root = tempProject();
-    const detection = {
-      files: {},
-      total_files: 0,
-      total_words: 0,
-      needs_graph: false,
-      warning: null,
-      skipped_sensitive: [],
-      graphifyignore_patterns: 3,
-      ...currentCount,
-    };
-    expect(() => makeDetectionPortable(detection, root)).toThrow(/graphifyignore_patterns.*engram migrate-state.*--apply/);
   });
 
   it("fails when commit-safe artifacts contain absolute paths", () => {
@@ -223,7 +206,7 @@ describe("portable Engram artifacts", () => {
       join(engramDir, "graph.html"),
       [
         "<!doctype html>",
-        "<title>graphify - graph.html</title>",
+        "<title>engram - graph.html</title>",
         "<script>",
         "// Build vis datasets",
         "const endpoint = '/api/ontology/graph.json';",
@@ -249,30 +232,22 @@ describe("portable Engram artifacts", () => {
     expect(result.ignoredLocalFiles).toEqual(["scratch/notes.md", "uat/routes.md"]);
   });
 
-  it("requires conversion of the describe-pending marker and keeps it local", () => {
+  it("keeps the describe-pending marker local", () => {
     const root = tempProject();
     const engramDir = join(root, ".engram");
     mkdirSync(engramDir, { recursive: true });
     writeFileSync(join(engramDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
-      join(engramDir, ".graphify_describe_pending"),
+      join(engramDir, ".engram_describe_pending"),
       `Graph rebuilt by the fast git hook without descriptions/labels. (${join(root, "src")})\n`,
       "utf-8",
     );
 
-    expect(() => scanPortableEngramArtifacts(engramDir)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root, apply: true });
     const result = scanPortableEngramArtifacts(engramDir);
 
     expect(result.ok).toBe(true);
     expect(result.checkedFiles).toEqual(["graph.json"]);
     expect(result.ignoredLocalFiles).toContain(".engram_describe_pending");
-  });
-
-  it("checks the project of an absolute current state path", () => {
-    const root = tempProject();
-    mkdirSync(join(root, ".graphify"));
-    expect(() => scanPortableEngramArtifacts(join(root, ".", ".engram"))).toThrow(/engram migrate-state/);
   });
 
   it("ignores dated local snapshots with preexisting absolute manifest keys", () => {

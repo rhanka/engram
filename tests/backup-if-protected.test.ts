@@ -5,10 +5,9 @@
  * graph cost real LLM tokens or has been human-curated.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { backupIfProtected } from "../src/export.js";
 
 describe("backupIfProtected", () => {
@@ -33,12 +32,10 @@ describe("backupIfProtected", () => {
     expect(backupIfProtected(tmpDir)).toBeNull();
   });
 
-  it("backs up a semantic graph after conversion of its marker", () => {
+  it("backs up a semantic graph with its marker", () => {
     writeFileSync(join(tmpDir, "graph.json"), '{"nodes":[],"edges":[]}');
     writeFileSync(join(tmpDir, "GRAPH_REPORT.md"), "# Report");
-    writeFileSync(join(tmpDir, ".graphify_semantic_marker"), '{"output_tokens":1234}');
-    expect(() => backupIfProtected(tmpDir)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root: tmpDir, apply: true });
+    writeFileSync(join(tmpDir, ".engram_semantic_marker"), '{"output_tokens":1234}');
     const backup = backupIfProtected(tmpDir);
     expect(backup).not.toBeNull();
     expect(existsSync(backup!)).toBe(true);
@@ -49,9 +46,8 @@ describe("backupIfProtected", () => {
 
   it("keeps a single dated backup folder per day for identical content (no _N accumulation)", () => {
     writeFileSync(join(tmpDir, "graph.json"), '{"nodes":[],"edges":[]}');
-    writeFileSync(join(tmpDir, ".graphify_semantic_marker"), "{}");
+    writeFileSync(join(tmpDir, ".engram_semantic_marker"), "{}");
 
-    migrateLegacyState({ root: tmpDir, apply: true });
     const b1 = backupIfProtected(tmpDir);
     const b2 = backupIfProtected(tmpDir);
 
@@ -63,8 +59,7 @@ describe("backupIfProtected", () => {
 
   it("overwrites today's backup in place when graph.json content changed", () => {
     writeFileSync(join(tmpDir, "graph.json"), '{"nodes":[],"edges":[]}');
-    writeFileSync(join(tmpDir, ".graphify_semantic_marker"), "{}");
-    migrateLegacyState({ root: tmpDir, apply: true });
+    writeFileSync(join(tmpDir, ".engram_semantic_marker"), "{}");
     const b1 = backupIfProtected(tmpDir);
 
     writeFileSync(join(tmpDir, "graph.json"), '{"nodes":[{"id":"x"}],"edges":[]}');
@@ -76,14 +71,12 @@ describe("backupIfProtected", () => {
     expect(dated).toHaveLength(1);
   });
 
-  it("creates a backup when .graphify_labels.json has at least one non-default label", () => {
+  it("creates a backup when .engram_labels.json has at least one non-default label", () => {
     writeFileSync(join(tmpDir, "graph.json"), '{"nodes":[],"edges":[]}');
     writeFileSync(
-      join(tmpDir, ".graphify_labels.json"),
+      join(tmpDir, ".engram_labels.json"),
       JSON.stringify({ "0": "Auth Pipeline", "1": "Community 1" }),
     );
-    expect(() => backupIfProtected(tmpDir)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root: tmpDir, apply: true });
     const backup = backupIfProtected(tmpDir);
     expect(backup).not.toBeNull();
   });
@@ -91,11 +84,9 @@ describe("backupIfProtected", () => {
   it("does not back up when all labels are the default 'Community N'", () => {
     writeFileSync(join(tmpDir, "graph.json"), '{"nodes":[],"edges":[]}');
     writeFileSync(
-      join(tmpDir, ".graphify_labels.json"),
+      join(tmpDir, ".engram_labels.json"),
       JSON.stringify({ "0": "Community 0", "1": "Community 1" }),
     );
-    expect(() => backupIfProtected(tmpDir)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root: tmpDir, apply: true });
     expect(backupIfProtected(tmpDir)).toBeNull();
   });
 

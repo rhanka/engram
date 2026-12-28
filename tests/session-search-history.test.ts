@@ -78,7 +78,7 @@ describe('tests/session-search-history.test.ts', () => {
     }));
     expect(onRecording.length).toBeGreaterThan(0);
     expect(onRecording[0]).toMatchObject({ disclosure: 'text', text: EXPECTED_PROMPT_1_TEXT, digest: sha(EXPECTED_PROMPT_1_TEXT) });
-    expect(onRecording[0]).toMatchObject({ event_record_id: 'raw_s5cpzv5awk2ipnra2caulfa7i4mt5vnkwzt2cfo3rxzfu3q2wbdq', locator: 'entry:a3e2cabd-e7da-49d8-8c41-1ff12d365fa5' });
+    expect(onRecording[0]).toMatchObject({ event_record_id: 'raw_lyuai2vbvqz4e5fnca7r7cgu4uzmocsojzhq74zprkr3j3ll6moa', locator: 'entry:a3e2cabd-e7da-49d8-8c41-1ff12d365fa5' });
   });
 
   it('t2: another role, workspace or tenant gives no match, and a session with no role searches its own journal only', async () => {

@@ -59,7 +59,7 @@ function expectedQueryIdOf(k: TestKey): string {
   const scope = k.roleRef === undefined ? { kind: "session", sessionId: k.sessionId } : { kind: "role", roleRef: k.roleRef };
   const digest = jcsSha256(
     { tenantId: k.tenantId, workspaceId: k.workspaceId, worktreeId: k.derivedWorktreeId, ...scope },
-    "graphify-memory/session-context-query-id/v1\0",
+    "engram-memory/session-context-query-id/v1\0",
   );
   return `query_${base32FromHex(digest.slice("sha256:".length)).slice(0, 16)}`;
 }
@@ -94,7 +94,7 @@ function expectedNeutralFields(k: TestKey, version: number, pinnedRefs: readonly
 }
 
 function expectedNeutralDigest(k: TestKey, version: number, pinnedRefs: readonly string[]): string {
-  return jcsSha256(expectedNeutralFields(k, version, pinnedRefs), "graphify-memory/session-context-query/v1\0");
+  return jcsSha256(expectedNeutralFields(k, version, pinnedRefs), "engram-memory/session-context-query/v1\0");
 }
 
 interface CapturedEventCommit {

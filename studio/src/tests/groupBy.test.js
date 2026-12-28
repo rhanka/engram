@@ -421,10 +421,10 @@ describe("B2 §4/§5 — scope-local ungroup-all (disabled when nothing grouped)
 
 describe("B2 — real served mystery artifact (if present) folds a Domain end-to-end", () => {
   const candidates = [
-    resolve(process.env.HOME ?? "", "src/graphify/.graphify/uat/b2-mystery"),
+    resolve(process.env.HOME ?? "", "src/engram/.engram/uat/b2-mystery"),
     resolve(
       process.env.HOME ?? "",
-      "src/public-domaine-mystery-sagas-pack/.graphify/studio",
+      "src/public-domaine-mystery-sagas-pack/.engram/studio",
     ),
   ];
   const base = candidates.find(

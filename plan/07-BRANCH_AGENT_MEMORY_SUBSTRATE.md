@@ -10,7 +10,7 @@
 ## Scope
 
 - [ ] Allowed: new `engram-memory/contracts` + memory engine modules, `src/memory-*.ts`, `src/retrieval/**`, `src/temporal-recall.ts`, `src/graph-time-slice.ts`, `src/storage/**`, `src/studio-scene.ts`, `studio/src/lib/graphAdapter.js` (temporal renderer defect), `spec/SPEC_EVOL_AGENT_MEMORY_SUBSTRATE.md`, this plan, `tests/**`.
-- [ ] Forbidden: any import/type/field/name of a consumer (h2a/Sentropic), any `.h2a` path, `H2aInstance`, coordination types; keeping the legacy activity subsystem inside Engram; merge/push; `.graphify/scratch/**`.
+- [ ] Forbidden: any import/type/field/name of a consumer (h2a/Sentropic), any `.h2a` path, `H2aInstance`, coordination types; keeping the legacy activity subsystem inside Engram; merge/push; `.engram/scratch/**`.
 - [ ] Conditional: removal/relocation of `@sentropic/*` dependencies and importing bridges (required before the neutrality gate can pass); `package.json`/`package-lock.json` for that removal and a coherent post-gate release.
 
 ## Lot 0 — Baseline, Package Boundary, Extraction (boxes aligned 2026-10-06 to `c96fc01e` + CI run `37177756444`: `spec/SPEC_MEMORY_FINALIZATION.md` §3.1; remainder in `plan/08-BRANCH_MEMORY_FINALIZATION.md`)

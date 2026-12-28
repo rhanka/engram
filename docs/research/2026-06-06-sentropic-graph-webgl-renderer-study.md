@@ -67,7 +67,7 @@ de lock-in React).
 ## 5. Placement in-repo (pragmatique)
 
 Le repo n'a pas de workspaces. Options :
-1. **npm workspaces** : `packages/graph` (`@sentropic/graph`) + `packages/graphify`
+1. **npm workspaces** : `packages/graph` (`@sentropic/graph`) + `packages/engram`
    (actuel) + `studio/`. Propre, mais refactor de la racine.
 2. **Dossier `graph/` autonome** (package indépendant publié séparément), importé par
    `studio/` comme dépendance. Moins invasif.

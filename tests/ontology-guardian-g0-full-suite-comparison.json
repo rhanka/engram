@@ -9,7 +9,7 @@
     "correctedCodeHead": "bba774231ebe18967a9d42aaaabe54fde6b6632a",
     "evidenceCommit": "Commit suivant correctedCodeHead, limité au présent journal ; aucun fichier exécutable modifié.",
     "reviewLogSha256": "adc64ab5240e2a290d2382ed014c00071f0a389a56ab923fb054ed85aad8c528",
-    "frozenSpecSha256": "e6362445f87d6581ac31224c2dc44e15214b3a7debc2afff2b3d25b8b37ff8f6",
+    "frozenSpecSha256": "e51ccb061531e285621f874017f395df0f2dbff9a951d636ca57156db3b6fe3e",
     "changedFromBase": [
       "package.json",
       "src/ontology-guardian/admission.ts",
@@ -86,7 +86,7 @@
       },
       {
         "file": "tests/ontology-guardian-g0-evidence.md",
-        "sha256": "4bb66b907995c12ef3340576daf5f76e705d8706940f007b508130120f5ed482"
+        "sha256": "729a7506351080e00e9552a083a5ea94e7880d10697ea8bcf7f675bf5cda1f4b"
       },
       {
         "file": "tests/ontology-guardian-g0-typeproof.test.ts",
@@ -167,14 +167,14 @@
       "label": "base",
       "commit": "5a8018e35f895995ae0299021aa4902dbd45cdcc",
       "tree": "17608ff656bdbd554f3e6cf0eb8030a8369d76fa",
-      "command": "npm_config_cache=/home/antoinefa/src/graphify-wt-g0/.graphify/scratch/ontology-guardian-round2/npm-cache-base rtk npm test -- --reporter=json --outputFile=/home/antoinefa/src/graphify-wt-g0/.graphify/scratch/ontology-guardian-round2/base-full.json",
+      "command": "npm_config_cache=/home/antoinefa/src/engram-wt-g0/.engram/scratch/ontology-guardian-round2/npm-cache-base rtk npm test -- --reporter=json --outputFile=/home/antoinefa/src/engram-wt-g0/.engram/scratch/ontology-guardian-round2/base-full.json",
       "startedAt": "2026-10-26T16:07:09.453Z",
       "finishedAt": "2026-10-26T16:07:51.957Z",
       "exitCode": 1,
       "rawJsonSha256": "e8ece6a4cc18a70c166ba267347a4e830fa15e58b2ac105bd53f23dd14c7a0c1",
       "rawConsoleSha256": "ed6e7a9b25630faebac96ce556c4fd1030e990787feb798e260485829ad20f2e",
-      "rawJson": ".graphify/scratch/ontology-guardian-round2/base-full.json",
-      "rawConsole": ".graphify/scratch/ontology-guardian-round2/base-full.log",
+      "rawJson": ".engram/scratch/ontology-guardian-round2/base-full.json",
+      "rawConsole": ".engram/scratch/ontology-guardian-round2/base-full.log",
       "generatedArtifacts": {
         "directories": [
           "engram-memory/dist",
@@ -198,14 +198,14 @@
       "label": "reviewed",
       "commit": "868c3beb5e22551f126eb299a4e7f6e7f7cbbded",
       "tree": "460e441464d48124ce13906d9e74a1c69f26f9a4",
-      "command": "npm_config_cache=/home/antoinefa/src/graphify-wt-g0/.graphify/scratch/ontology-guardian-round2/npm-cache-reviewed rtk npm test -- --reporter=json --outputFile=/home/antoinefa/src/graphify-wt-g0/.graphify/scratch/ontology-guardian-round2/reviewed-full.json",
+      "command": "npm_config_cache=/home/antoinefa/src/engram-wt-g0/.engram/scratch/ontology-guardian-round2/npm-cache-reviewed rtk npm test -- --reporter=json --outputFile=/home/antoinefa/src/engram-wt-g0/.engram/scratch/ontology-guardian-round2/reviewed-full.json",
       "startedAt": "2026-10-26T16:07:51.983Z",
       "finishedAt": "2026-10-26T16:08:38.273Z",
       "exitCode": 1,
       "rawJsonSha256": "560fb1b482678e1d73ce7ecc27043a462cdca0b0856c0a589ec0b537efa6eeb2",
       "rawConsoleSha256": "494e4047d77a11c39de81f4f8e53a11111e38eee160b71ff77bc5b933d3b5724",
-      "rawJson": ".graphify/scratch/ontology-guardian-round2/reviewed-full.json",
-      "rawConsole": ".graphify/scratch/ontology-guardian-round2/reviewed-full.log",
+      "rawJson": ".engram/scratch/ontology-guardian-round2/reviewed-full.json",
+      "rawConsole": ".engram/scratch/ontology-guardian-round2/reviewed-full.log",
       "generatedArtifacts": {
         "directories": [
           "engram-memory/dist",
@@ -229,14 +229,14 @@
       "label": "corrected",
       "commit": "bba774231ebe18967a9d42aaaabe54fde6b6632a",
       "tree": "ac797e7b7ba5f9bb5ebd9cac8afb71afb807397b",
-      "command": "npm_config_cache=/home/antoinefa/src/graphify-wt-g0/.graphify/scratch/ontology-guardian-round2/npm-cache-corrected rtk npm test -- --reporter=json --outputFile=/home/antoinefa/src/graphify-wt-g0/.graphify/scratch/ontology-guardian-round2/corrected-full.json",
+      "command": "npm_config_cache=/home/antoinefa/src/engram-wt-g0/.engram/scratch/ontology-guardian-round2/npm-cache-corrected rtk npm test -- --reporter=json --outputFile=/home/antoinefa/src/engram-wt-g0/.engram/scratch/ontology-guardian-round2/corrected-full.json",
       "startedAt": "2026-10-26T16:08:38.296Z",
       "finishedAt": "2026-10-26T16:09:22.354Z",
       "exitCode": 1,
       "rawJsonSha256": "8cb8bafdc1f9ce16b2995eac4ff4ead4009280e813349d9e4bd896857aa69a4f",
       "rawConsoleSha256": "90d93a8ab2c77be265b3b02fd850fcf9cc85775f34e4e12a6011b1583b2f736c",
-      "rawJson": ".graphify/scratch/ontology-guardian-round2/corrected-full.json",
-      "rawConsole": ".graphify/scratch/ontology-guardian-round2/corrected-full.log",
+      "rawJson": ".engram/scratch/ontology-guardian-round2/corrected-full.json",
+      "rawConsole": ".engram/scratch/ontology-guardian-round2/corrected-full.log",
       "generatedArtifacts": {
         "directories": [
           "engram-memory/dist",
@@ -1763,7 +1763,7 @@
       }
     },
     {
-      "file": "tests/cli-cluster-only-missing-graphify-out.test.ts",
+      "file": "tests/cli-cluster-only-missing-engram-out.test.ts",
       "base": {
         "status": "passed",
         "counts": {

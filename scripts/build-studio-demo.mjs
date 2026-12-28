@@ -220,7 +220,7 @@ function buildResolvedTargetManifest(target, targetHash, context) {
     schema: RESOLVED_TARGET_MANIFEST_SCHEMA,
     target_id: target.id,
     target_hash: targetHash,
-    graphify_version: "0.14.0",
+    engram_version: "0.14.0",
     producer: {
       command: "scripts/build-studio-demo.mjs",
       cwd: process.cwd(),

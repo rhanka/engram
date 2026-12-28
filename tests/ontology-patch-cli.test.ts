@@ -95,7 +95,7 @@ async function prepareProject(): Promise<{ root: string; profileStatePath: strin
   mkdirSync(ontologyDir, { recursive: true });
   writeFileSync(
     join(ontologyDir, "manifest.json"),
-    JSON.stringify({ schema: "graphify_ontology_outputs_v1", profile_hash: result.profile.profile_hash, graph_hash: "graph-hash" }, null, 2),
+    JSON.stringify({ schema: "engram_ontology_outputs_v1", profile_hash: result.profile.profile_hash, graph_hash: "graph-hash" }, null, 2),
     "utf-8",
   );
   writeFileSync(

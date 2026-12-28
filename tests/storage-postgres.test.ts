@@ -4,7 +4,7 @@
  * StoreTestDeps — no real Postgres connection is required. A gated live suite
  * at the bottom runs only when ENGRAM_TEST_POSTGRES_URL is set.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -217,10 +217,10 @@ describe("Postgres adapter: schema ensure-exists", () => {
 
   it("schema-qualifies tables when a schema is configured", async () => {
     const { postgresDdlStatements } = await import("../src/storage/postgres.js");
-    const stmts = postgresDdlStatements("graphify");
+    const stmts = postgresDdlStatements("engram");
     const joined = stmts.join("\n");
-    expect(joined).toContain('CREATE SCHEMA IF NOT EXISTS "graphify"');
-    expect(joined).toContain('CREATE TABLE IF NOT EXISTS "graphify".graph_nodes');
+    expect(joined).toContain('CREATE SCHEMA IF NOT EXISTS "engram"');
+    expect(joined).toContain('CREATE TABLE IF NOT EXISTS "engram".graph_nodes');
   });
 
   it("ensures schema only once across multiple pushes", async () => {
@@ -427,18 +427,6 @@ describe("Postgres adapter: queryNeighbors single JOIN", () => {
 // ---------------------------------------------------------------------------
 
 describe("Postgres adapter: latest.json artifact (S3 replay)", () => {
-  it("checks default output state before opening the mirror", async () => {
-    const base = freshArtifactBase();
-    mkdirSync(join(base, ".graphify"));
-    const cwd = vi.spyOn(process, "cwd").mockReturnValue(base);
-    try {
-      await expect(makePostgresStore(freshState()).then(store => store.close()))
-        .rejects.toThrow(/engram migrate-state/);
-      expect(existsSync(join(base, ".engram"))).toBe(false);
-    } finally {
-      cwd.mockRestore();
-    }
-  });
 
   it("refreshes the .engram mirror when no target is configured", async () => {
     const base = freshArtifactBase();
@@ -503,10 +491,10 @@ describe("Postgres adapter: latest.json artifact (S3 replay)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// GraphifyMeta stamping + read-back
+// EngramMeta stamping + read-back
 // ---------------------------------------------------------------------------
 
-describe("Postgres adapter: GraphifyMeta", () => {
+describe("Postgres adapter: EngramMeta", () => {
   it("upserts a graph_meta row on push", async () => {
     const state = freshState();
     const { G, communities } = contractFixture();
@@ -720,7 +708,7 @@ describe.skipIf(!process.env.ENGRAM_TEST_POSTGRES_URL)(
   "Postgres adapter: live round-trip",
   () => {
     const connectionString = process.env.ENGRAM_TEST_POSTGRES_URL as string;
-    const citySlug = `graphify_test_${Date.now()}`;
+    const citySlug = `engram_test_${Date.now()}`;
 
     it("push → readSnapshotMeta → queryNeighbors → clear round-trip", async () => {
       const { createPostgresGraphStore } = await import("../src/storage/postgres.js");

@@ -135,7 +135,7 @@ Requirements: EVOL §6 (l.1113–1163), D5 (l.132), §9 L5 row (l.1306); `plan/0
 | occurrence keys | `occurrenceKey` (l.293–305) over family, version, key version, scope, subject, predicate (l.128–147) | `done` |
 | pure comparators | finite table `relateBinaryStatus` (l.163–176) | `done`, with defect L5-D2 |
 | eligibility preconditions | `compare` checks opt-in on both sides, equal scope, equal trust class, `recorded_cursor <= comparison_system_as_of` (l.195–207, 319); no test covers the visibility condition. Lifecycle state at the cursor (accepted current, not expired, not tombstoned, not trust-invalid) exists only in `evaluateReconciliationEligibilityV1` with caller-supplied statuses (l.224–240): exported, untested, unused by the engine; `compare` receives no status by contract (`AssertionComparisonInputV1`). "Citations sufficient for the descriptor" (EVOL l.1159) is not defined for the family | `partial` |
-| stable identity | digest of the seven EVOL fields (l.65–80), computed with `receiptDigest("reconciliation-proposal-id", …)` = domain `graphify-memory/reconciliation-proposal-id/v1\0` (`engram-memory/digests.ts:21–25`) instead of EVOL D5 `graphify-memory/proposal/v1\0` (EVOL l.132) | `defect` L5-D1 |
+| stable identity | digest of the seven EVOL fields (l.65–80), computed with `receiptDigest("reconciliation-proposal-id", …)` = domain `engram-memory/reconciliation-proposal-id/v1\0` (`engram-memory/digests.ts:21–25`) instead of EVOL D5 `engram-memory/proposal/v1\0` (EVOL l.132) | `defect` L5-D1 |
 | stable order and duplicate collapse | `sortReconciliationProposals` (l.86–96); no test calls it | `partial` (untested) |
 | version drift | unknown family or version → `REGISTRY_VERSION_UNAVAILABLE` (l.283–291), untested; a new registry version stamps a new family version (l.268–269), so new identities (third named test, green). The coupling `family_version := registry_version` is not stated in EVOL | `partial` |
 | authorized application | none: `assertion_registry?` is declared (`engram-memory/contracts/index.ts:1055`, EVOL l.1031) but `engine.ts` never reads it; no binding links a proposal to the `dispute`/`supersede`/`resolve_dispute` event that applies it; checkpoint `registry_versions: []` is hard-coded (`engram-memory/memory-store.ts:799`); no reconciliation readiness surface | `missing` |
@@ -150,7 +150,7 @@ Defects:
 
 #### 3.2.2 Target — L5a (no contract change)
 
-- **T5.1** `proposal_id = SHA-256("graphify-memory/proposal/v1\0" || JCS(identity_7))` exactly (EVOL D5); `proposal_digest` keeps the receipt-digest convention.
+- **T5.1** `proposal_id = SHA-256("engram-memory/proposal/v1\0" || JCS(identity_7))` exactly (EVOL D5); `proposal_digest` keeps the receipt-digest convention.
 - **T5.2** Tests cover ordering and collapse, the uninstalled-version refusal, the exported eligibility gate, the intrinsic visibility gate of `compare`, and the evidence citation union.
 - **T5.3** EVOL §6 states the coupling: "A registry stamps each family descriptor's `version` with its own `registry_version`; installing a new registry version therefore always yields new proposal identities."
 - **T5.4** EVOL §6 states per-family citation sufficiency; for `binary-status`: the primary component's citations (at least one, guaranteed by record validation), and `evidence_citation_ids` is the sorted unique union of both primary components' citation ids (already the behaviour of l.242–249).
@@ -198,12 +198,12 @@ Status: T5.5–T5.6 implemented in F8; T5.7 and T5.10 implemented in F9 (2026-10
   ```
   Digests (EVOL D5 gains both formulas):
   ```text
-  eligibility_digest = SHA-256("graphify-memory/reconciliation-eligibility/v1\0" || JCS({
+  eligibility_digest = SHA-256("engram-memory/reconciliation-eligibility/v1\0" || JCS({
                          comparison_system_as_of,
                          records: [{ record_id, record_digest, authorization_receipt_digest,
                                      revalidation_receipt_digest }]  // both records, UTF-8 ascending record_id
                        }))
-  receipt_digest     = SHA-256("graphify-memory/reconciliation-outcome/v1\0" || JCS(outcome_without_receipt_digest))
+  receipt_digest     = SHA-256("engram-memory/reconciliation-outcome/v1\0" || JCS(outcome_without_receipt_digest))
   ```
   `revalidation_receipt_digest` is the `receipt_digest` of the record's `RevalidationPacketV1`, which binds the store's verdict. Both digests use the existing `receiptDigest` helper (`engram-memory/digests.ts:21–25`).
 - **T5.8 Authorized application.** `LifecycleCommandV1` for `dispute`, `supersede`, `resolve_dispute` gains an optional `reconciliation?: { proposal: ReconciliationProposalV1; registry_id: OpaqueRef; registry_version: string }`. On `transition`, before any cursor allocation:
@@ -479,7 +479,7 @@ interface ActivityIngestionReceiptV1 {
 ```
 
 `MemoryPortV2.ingestActivity(request: ActivityIngestionRequestV1): Promise<Result<ActivityIngestionReceiptV1>>` reads one page and converts each item, in page order, to a `CaptureRequestV2` handed to `capture` (fencing, authorization, trust classification and idempotency unchanged):
-- `idempotency_key` = `"activity:"` + lowercase hex of `SHA-256("graphify-memory/activity-idempotency/v1\0" || JCS({ source_id, sequence, evidence_id }))` — 73 bytes, inside the 16..256-byte `IdempotencyKey` bound (EVOL l.148); `source_order` = `{ source_ref: source_id, sequence }`. The key leaves out `evidence_digest` on purpose: changed content under the same `(source_id, sequence, evidence_id)` is then a `DIGEST_CONFLICT` with no write (EVOL l.605), not a second capture.
+- `idempotency_key` = `"activity:"` + lowercase hex of `SHA-256("engram-memory/activity-idempotency/v1\0" || JCS({ source_id, sequence, evidence_id }))` — 73 bytes, inside the 16..256-byte `IdempotencyKey` bound (EVOL l.148); `source_order` = `{ source_ref: source_id, sequence }`. The key leaves out `evidence_digest` on purpose: changed content under the same `(source_id, sequence, evidence_id)` is then a `DIGEST_CONFLICT` with no write (EVOL l.605), not a second capture.
 - `payload` = `{ schema_version: 2, scope_ref, purpose_ref, valid_time, components, primary_component_id, primary_event, citations, retention, reconciliation }`; `subject_ref` has no payload field and stays bound only through `evidence_digest`.
 - `evidence` = `{ evidence_ref: evidence_id, evidence_digest, citation_ids: sorted citation ids }`.
 - The first failing capture stops the page and its error is returned; earlier items are durable and idempotent, so the host retries from the same `after`. The source cannot admit: items stay `pending` until `requestAdmission`.

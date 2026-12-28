@@ -11,7 +11,7 @@
 - [x] Allowed: `src/serve.ts`, focused MCP tests, vector import-guard test, WP6 spec/plan, release metadata, generated graph artifacts, Track CLI events.
 - [x] Forbidden: `studio/**`, `src/storage/postgres.ts`, `src/storage/types.ts`, provider-specific embedding adapters, gateway wire code, unrelated Track items, unrelated local WIP.
 - [x] Conditional: `package.json`, `package-lock.json`, `CHANGELOG.md` only for a coherent patch release after implementation gates.
-- [x] Conditional: `.graphify/GRAPH_REPORT.md` and `.graphify/graph.json` only from the required hook rebuild, preserving pre-existing graph changes.
+- [x] Conditional: `.engram/GRAPH_REPORT.md` and `.engram/graph.json` only from the required hook rebuild, preserving pre-existing graph changes.
 
 ## Lot 0 — Spec And Dependency Plan
 

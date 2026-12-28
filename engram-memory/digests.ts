@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { canonicalizeJcs } from "./canonical-json.js";
 import type { CandidatePayloadV2, Digest, MemoryRecordV2 } from "./contracts/index.js";
 
-const PAYLOAD_DOMAIN = "graphify-memory/payload/v2\0";
-const RECORD_DOMAIN = "graphify-memory/record/v2\0";
+const PAYLOAD_DOMAIN = "engram-memory/payload/v2\0";
+const RECORD_DOMAIN = "engram-memory/record/v2\0";
 
 function digest(domain: string, value: unknown): Digest {
   const hash = createHash("sha256");
@@ -21,17 +21,17 @@ function digest(domain: string, value: unknown): Digest {
 export function receiptDigest(kind: string, receipt: Record<string, unknown>, digestField = "receipt_digest"): Digest {
   const bound = { ...receipt };
   delete bound[digestField];
-  return digest(`graphify-memory/${kind}/v1\0`, bound);
+  return digest(`engram-memory/${kind}/v1\0`, bound);
 }
 
 /** Binds an opaque policy-evidence reference without interpreting its content. */
 export function policyEvidenceDigest(policyEvidenceRef: string): Digest {
-  return digest("graphify-memory/policy-evidence/v1\0", { policy_evidence_ref: policyEvidenceRef });
+  return digest("engram-memory/policy-evidence/v1\0", { policy_evidence_ref: policyEvidenceRef });
 }
 
 /** Binds an authorization request's operation and data-only resource carrier. */
 export function authorizationResourceDigest(operation: string, resource: Record<string, unknown>): Digest {
-  return digest("graphify-memory/authorization-resource/v1\0", { operation, resource });
+  return digest("engram-memory/authorization-resource/v1\0", { operation, resource });
 }
 
 /** Digest of caller-submitted, immutable knowledge fields only. */

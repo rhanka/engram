@@ -149,8 +149,8 @@ async function runRecallSuite(
   expect(ranked.value.rank_receipt.profile).toBe(profile);
   expect(ranked.value.rank_receipt.scoring_formula_ref).toBe(
     profile === "semantic_v1"
-      ? "graphify-memory:semantic-rrf-recency:v1"
-      : "graphify-memory:offline-lexical-recency:v1",
+      ? "engram-memory:semantic-rrf-recency:v1"
+      : "engram-memory:offline-lexical-recency:v1",
   );
   // Offline: five corpus documents carry the query terms and the unrelated
   // sixth is filtered. Semantic: the vector channel admits every eligible id,

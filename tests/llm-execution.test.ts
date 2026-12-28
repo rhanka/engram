@@ -253,7 +253,7 @@ describe("LLM execution ports", () => {
     });
 
     await client.generateJson({
-      schema: "graphify_extraction_v1",
+      schema: "engram_extraction_v1",
       prompt: "small output",
       maxOutputTokens: 64,
     });
@@ -300,7 +300,7 @@ describe("LLM execution ports", () => {
     });
 
     const result = await client.generateJson({
-      schema: "graphify_extraction_v1",
+      schema: "engram_extraction_v1",
       prompt: "Return an empty graph fragment.",
       outputPath,
     });
@@ -333,7 +333,7 @@ describe("LLM execution ports", () => {
     process.env.GEMINI_BASE_URL = "https://gemini-proxy.example.test/v1beta";
     const client = createDirectTextJsonClient({ provider: "gemini", model: "gemini-test" });
 
-    await client.generateJson({ schema: "graphify_extraction_v1", prompt: "Return JSON only." });
+    await client.generateJson({ schema: "engram_extraction_v1", prompt: "Return JSON only." });
 
     expect(directProviderBaseUrlEnv("gemini")).toEqual(["GEMINI_BASE_URL", "GOOGLE_GENERATIVE_AI_BASE_URL"]);
     expect(createGoogleGenerativeAIMock).toHaveBeenCalledWith({
@@ -355,7 +355,7 @@ describe("LLM execution ports", () => {
     const client = createDirectTextJsonClient({ provider: "mistral" });
 
     await expect(client.generateJson({
-      schema: "graphify_extraction_v1",
+      schema: "engram_extraction_v1",
       prompt: "Return JSON only.",
     })).rejects.toThrow("Direct LLM response was not valid JSON");
   });
@@ -406,7 +406,7 @@ describe("LLM execution ports", () => {
     const client = createDirectTextJsonClient({ provider: "mistral" });
 
     await expect(client.generateJson({
-      schema: "graphify_extraction_v1",
+      schema: "engram_extraction_v1",
       prompt: "Return JSON only.",
     })).rejects.toThrow("Direct LLM response exceeds");
   });

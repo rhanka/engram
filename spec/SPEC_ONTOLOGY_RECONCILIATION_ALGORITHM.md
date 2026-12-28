@@ -161,7 +161,7 @@ The reconciliation engine talks to a `GraphStore` interface, never to graphology
 - deterministic engine (lexical fuzzy-TS + structural + evidence scoring) with blocking,
 - `GraphStore` interface + in-memory adapter,
 - confidence tiers with the studio **batch-review queue** (auto-merge `apply`+undo default, `confirm` available),
-- candidate output extends `graphify_ontology_reconciliation_candidates_v1` with per-signal score breakdown + tier,
+- candidate output extends `engram_ontology_reconciliation_candidates_v1` with per-signal score breakdown + tier,
 - consumed by the studio review surface (**ties to `SPEC_TRACK_G_WORKSPACE.md` → G-studio-lot4 / #7**).
 
 **Phase 2 / Backlog:**
@@ -172,7 +172,7 @@ The reconciliation engine talks to a `GraphStore` interface, never to graphology
 
 # Outputs
 
-- Extend `graphify_ontology_reconciliation_candidates_v1`: add `score_breakdown` (per-signal contributions), `tier`, and the resolved `canonical_ref` / `alias_refs`.
+- Extend `engram_ontology_reconciliation_candidates_v1`: add `score_breakdown` (per-signal contributions), `tier`, and the resolved `canonical_ref` / `alias_refs`.
 - Audit log and decision-log formats unchanged (`SPEC_ONTOLOGY_LIFECYCLE_RECONCILIATION.md`).
 - The studio review queue renders the breakdown so the user sees why a pair was proposed.
 

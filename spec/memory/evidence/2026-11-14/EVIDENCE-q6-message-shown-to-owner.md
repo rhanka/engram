@@ -1,6 +1,6 @@
 # Conductor chat message shown to the owner right before the 14/11 question (2026-11-14T21:41:43.079Z)
 
-Le tour rapide est terminé. Voici les 6 questions détaillées, consolidées à partir des versions de Fable 5.2, de Carbon et de la position d'h2a. Aucun de tes choix D1 à D34 n'est rouvert, sauf la divergence signalée au point 1. Les versions complètes sont dans `.graphify/scratch/design/memory-finalization/q6-round/` (Fable 73 Ko, Carbon 85 Ko).
+Le tour rapide est terminé. Voici les 6 questions détaillées, consolidées à partir des versions de Fable 5.2, de Carbon et de la position d'h2a. Aucun de tes choix D1 à D34 n'est rouvert, sauf la divergence signalée au point 1. Les versions complètes sont dans `.engram/scratch/design/memory-finalization/q6-round/` (Fable 73 Ko, Carbon 85 Ko).
 
 **0. D'abord, ma lecture de ta règle Track**, dont les 6 points dépendent :
 

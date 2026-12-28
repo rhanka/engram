@@ -37,7 +37,7 @@ function writeCandidateQueue(fixture: ReturnType<typeof writeOntologyWriteFixtur
   writeFileSync(
     join(reconciliationDir, "candidates.json"),
     JSON.stringify({
-      schema: "graphify_ontology_reconciliation_candidates_v1",
+      schema: "engram_ontology_reconciliation_candidates_v1",
       graph_hash: "graph-hash",
       profile_hash: "profile-hash",
       generated_at: "2026-05-21T00:00:00.000Z",

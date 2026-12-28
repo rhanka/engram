@@ -33,7 +33,6 @@ engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/de
 /engram add <url>                                   # fetch URL, save to ./raw, update graph
 /engram add <url> --author "Name"                   # tag who wrote it
 /engram add <url> --contributor "Name"              # tag who added it to the corpus
-/engram migrate-state --dry-run                    # preview legacy project conversion
 /engram query "<question>"                          # BFS traversal - broad context
 /engram query "<question>" --dfs                    # DFS - trace a specific path
 /engram query "<question>" --budget 1500            # cap answer at N tokens
@@ -70,7 +69,7 @@ Follow these steps in order. Do not skip steps.
 ### Step 1 - Ensure engram is installed
 
 ```powershell
-if ((-not (Get-Command engram -ErrorAction SilentlyContinue)) -and (-not (Get-Command engram -ErrorAction SilentlyContinue))) { npm install -g @sentropic/engram 2>&1 | Select-Object -Last 3 }
+if (-not (Get-Command engram -ErrorAction SilentlyContinue)) { npm install -g @sentropic/engram 2>&1 | Select-Object -Last 3 }
 New-Item -ItemType Directory -Force -Path .engram | Out-Null
 ```
 
@@ -1336,7 +1335,6 @@ Do not add embeddings, databases, a resident LLM backend, or a forked OCR/PDF pi
 ## Lifecycle State
 
 - Runtime state lives under `.engram/`; do not create legacy visible state directories.
-- For older projects, preview the conversion with `engram migrate-state --dry-run`.
 - For architecture or codebase questions, when `.engram/graph.json` exists, first run `engram query "<question>"` (or `engram path "<A>" "<B>"` / `engram explain "<concept>"`); these return a scoped subgraph, usually much smaller than `GRAPH_REPORT.md` or raw grep output.
 - Use `.engram/wiki/index.md` first when present; read `.engram/GRAPH_REPORT.md` only for broad architecture review or when `query` / `path` / `explain` do not surface enough context.
 - If `.engram/needs_update` exists or `.engram/branch.json` has `"stale": true`, tell the user the graph is stale and run the platform Engram command with `--update` before relying on semantic results.

@@ -1,4 +1,3 @@
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -68,14 +67,12 @@ describe("input scope inventory", () => {
     expect(inventory.scope.recommendation).toContain("--scope all");
   });
 
-  it("requires conversion of memory state and recognises the converted memory path", () => {
+  it("recognises the memory path", () => {
     initRepo();
     write("src/a.ts", "export const a = 1;\n");
     commit("src/a.ts");
     write("scratch.ts", "export const scratch = true;\n");
-    write(".graphify/memory/question.md", "# Memory\n");
-    expect(() => inspectInputScope(tmpDir)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root: tmpDir, apply: true });
+    write(".engram/memory/question.md", "# Memory\n");
     write(".engram/memoryX/evil.md", "# Not memory\n");
 
     const inventory = inspectInputScope(tmpDir, {
@@ -83,7 +80,7 @@ describe("input scope inventory", () => {
       source: "default-auto",
     });
 
-    // Converted memory is a candidate without counting as an untracked input.
+    // Memory is a candidate without counting as an untracked input.
     // The near-miss directory is ordinary untracked input.
     expect(inventory.candidateFiles).toEqual([
       "src/a.ts",

@@ -42,27 +42,6 @@ node_modules
 .engram-migration-pending/
 .engram-migration-preparing-*/
 .engram-migration-backup-*/
-# Keep legacy generated files out of Git until lot 6.
-.graphify/*
-!.graphify/
-!.graphify/GRAPH_REPORT.md
-!.graphify/graph.json
-!.graphify/graph.html
-!.graphify/flows.json
-!.graphify/wiki/
-!.graphify/wiki/**
-.graphify/branch.json
-.graphify/worktree.json
-.graphify/needs_update
-.graphify/cache/
-.graphify/converted/
-.graphify/memory/
-.graphify/profile/
-.graphify/transcripts/
-.graphify/.graphify_*.json
-graphify-out/
-.graphify_*.json
-.graphify_python
 .claude/
 .h2a/
 CLAUDE.md

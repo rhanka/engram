@@ -510,7 +510,7 @@ Les numéros renvoient au registre des décisions du 08/11. Ils n'ont aucun rapp
 |---|---|
 | L'article : régimes, bancs, modèles, seuils ; réussite, jetons, prix publics, prix modélisé et nombre de reconstructions ; modèles ouverts ; ce qui fait une bonne fiche ; consignes de relève | `context-strategy-2611.05306/source/2611.05306.txt`, pages 1 à 14 et 20 à 31 ; bibliographie non relue ; original PDF non ouvert |
 | Compte des réglages où la facture aux prix publics monte ou baisse : tâches longues, 21 sur 22 en hausse pour GPT 5.6 Sol, 15 sur 22 en baisse pour Opus 4.5 ; longs documents, 13 cas sur 14 en baisse | calcul de l'auteur sur les tableaux 3 à 8 et 11 à 17 |
-| Ton export `responseLine: "D1 A · D2 A · D3 A"` et ses trois libellés ; dossier de suite en attente | `spec/memory/OWNER-DECISIONS-2026-11-14.md`, lignes 43-56, copie de travail `graphify-wt-memfinal` |
+| Ton export `responseLine: "D1 A · D2 A · D3 A"` et ses trois libellés ; dossier de suite en attente | `spec/memory/OWNER-DECISIONS-2026-11-14.md`, lignes 43-56, copie de travail `engram-wt-memfinal` |
 | Gemini CLI, version installée : remise à zéro du contexte après un tour ; avant une requête, remplacement de « parties » de la requête, sans mention explicite des messages ; compactage : prévenu, sans pouvoir | documentation embarquée, `@google/gemini-cli/bundle/docs/hooks/reference.md`, lignes 178-179, 187-202 et 287-297 |
 | Hermes : moteur de contexte remplaçable, écrit en Python ; il rend la nouvelle liste de messages ; un seul moteur actif | `~/.hermes/hermes-agent/agent/context_engine.py`, lignes 1-26 et 86-99 |
 | h2a, copie de travail récente : huit outils (claude, codex, gemini, agy, hermes, opencode, muse, vibe) | `h2a/tmp/worktrees/llmmesh-038/packages/h2a/src/hosts/plugin.ts`, lignes 84-150 |
@@ -518,7 +518,7 @@ Les numéros renvoient au registre des décisions du 08/11. Ils n'ont aucun rapp
 | llm-mesh 0.38.0 : liste ordonnée de préférences ; pas de substitution entre modèles par défaut ; 3 essais ; mise à l'écart de 5 minutes | `sentropic/tmp/worktrees/smoke-restore-fix/packages/llm-mesh/package.json`, ligne 3 ; `src/routing-policy.ts`, lignes 14-17 et 53-63 |
 | llm-mesh 0.38.0 : 38 modèles exclus de toute équivalence, motif cité | même copie, `src/generated-model-council.ts`, lignes 2-48 |
 | llm-mesh 0.38.0, catalogue : `muse-ember-1.0`, `gpt-6-luna`, `gemini-3.8-flash`, `mistral-small-2603` présents ; aucun Haiku ; un modèle local, `laneformer-2b-it` | même copie, `src/providers.ts`, lignes 13-81 |
-| Commande parapluie `stp` : ne livre que `stp app` ; `stp graphify`, `stp h2a` et `stp remote` réservés | `sentropic/packages/cli/README.md`, lignes 3-35 |
+| Commande parapluie `stp` : ne livre que `stp app` ; `stp engram`, `stp h2a` et `stp remote` réservés | `sentropic/packages/cli/README.md`, lignes 3-35 |
 | Bibliothèque chat-core : fonctions extraites pour qu'un futur programme en ligne de commande s'y branche | `sentropic/packages/chat-core/src/context-budget.ts`, lignes 27-32 |
 
 **Repris des deux analyses, non relu par l'auteur.**

@@ -12,7 +12,7 @@ const evidence = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(evidence, "../../..");
 const baseline = path.join(root, ".baseline");
 const pin = "8b93ba6b834f83fddbcf76091054efea2e188cf1";
-const scratch = path.join(root, ".graphify/scratch/openerp-suite");
+const scratch = path.join(root, ".engram/scratch/openerp-suite");
 const env = { ...process.env, ENV: "test-openerp", npm_config_cache: path.join(scratch, "npm-cache") };
 fs.mkdirSync(scratch, { recursive: true });
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -53,7 +53,7 @@ for (const file of ["package-lock.json", "engram-memory/package-lock.json", "stu
 save();
 // The conductor-provided installation is copied, never linked to or rebuilt in
 // the sibling checkout. Stop on either lockfile difference before any copy.
-const installationSource = "/home/antoinefa/src/graphify-wt-dpadapter";
+const installationSource = "/home/antoinefa/src/engram-wt-dpadapter";
 for (const [label, file] of [["top", "package-lock.json"], ["memory", "engram-memory/package-lock.json"]]) {
   await run("shared-installation-" + label + "-lock-8b93ba6b", "cmp", [path.join(root, file), path.join(installationSource, file)], root);
 }

@@ -73,7 +73,7 @@ function refCanonical(value: unknown): string {
 /** Independent SHA/JCS calculation; no recall constants or digest helpers. */
 function refProfileDigest(profile: "offline_lexical_v1" | "semantic_v1", systemAsOf: string): Digest {
   const config = {
-    profile, tokenizer_version: "graphify-memory:tokenizer:v1",
+    profile, tokenizer_version: "engram-memory:tokenizer:v1",
     bm25: { k1: BM25_K1, b: BM25_B }, field_weights: FIELD_WEIGHTS,
     rrf_k: RRF_K, max_lexical_variants: 8, half_life_ms: HALF_LIFE_MS,
     weights: { lexical: LEXICAL_WEIGHT, recency: RECENCY_WEIGHT },
@@ -83,7 +83,7 @@ function refProfileDigest(profile: "offline_lexical_v1" | "semantic_v1", systemA
       projection_cursors: { adjacency: systemAsOf, vector: "1" },
     } : {}),
   };
-  return `sha256:${createHash("sha256").update("graphify-memory/recall-profile-config/v1\0" + refCanonical(config)).digest("hex")}` as Digest;
+  return `sha256:${createHash("sha256").update("engram-memory/recall-profile-config/v1\0" + refCanonical(config)).digest("hex")}` as Digest;
 }
 
 /* Independent reference: unicode-word tokenizer (SPEC §7). */
@@ -326,7 +326,7 @@ function expectOfflineGolden(corpus: GoldenCorpus, packet: {
   expect(packet.rank_receipt.profile).toBe("offline_lexical_v1");
   expect(packet.rank_receipt.profile_config_digest).toBe(refProfileDigest("offline_lexical_v1", packet.rank_receipt.system_as_of));
   expect(packet.rank_receipt.profile_version).toBe("1.0.0");
-  expect(packet.rank_receipt.scoring_formula_ref).toBe("graphify-memory:offline-lexical-recency:v1");
+  expect(packet.rank_receipt.scoring_formula_ref).toBe("engram-memory:offline-lexical-recency:v1");
   expect(packet.rank_receipt.candidate_count).toBe(2);
   expect(packet.records.map((entry) => entry.record.record_id)).toEqual(expected.map((entry) => entry.id));
   expect(packet.records.map((entry) => entry.rank)).toEqual([1, 2]);
@@ -364,7 +364,7 @@ function expectSemanticGolden(corpus: GoldenCorpus, packet: {
   expect(packet.rank_receipt.profile).toBe("semantic_v1");
   expect(packet.rank_receipt.profile_config_digest).toBe(refProfileDigest("semantic_v1", packet.rank_receipt.system_as_of));
   expect(packet.rank_receipt.profile_version).toBe("1.0.0");
-  expect(packet.rank_receipt.scoring_formula_ref).toBe("graphify-memory:semantic-rrf-recency:v1");
+  expect(packet.rank_receipt.scoring_formula_ref).toBe("engram-memory:semantic-rrf-recency:v1");
   expect(packet.rank_receipt.projection_receipt_digests).toHaveLength(2);
   expect(packet.rank_receipt.candidate_count).toBe(3);
   expect(packet.records.map((entry) => entry.record.record_id)).toEqual(expected.map((entry) => entry.id));

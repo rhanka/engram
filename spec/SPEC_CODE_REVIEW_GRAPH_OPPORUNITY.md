@@ -128,7 +128,7 @@ Implemented previews include:
 - hook config files
 - MCP config files
 - plugin config files
-- global skill file and .graphify_version marker
+- global skill file and .engram_version marker
 
 Reason:
 

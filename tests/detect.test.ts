@@ -1,4 +1,3 @@
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdirSync, readFileSync, writeFileSync, rmSync, statSync, symlinkSync, utimesSync } from "node:fs";
 import { join } from "node:path";
@@ -146,34 +145,24 @@ describe("detect", () => {
     expect(result.files.code).toHaveLength(1);
   });
 
-  it("requires conversion and excludes generated state even when both spellings exist", () => {
-    mkdirSync(join(tmpDir, ".graphify"));
-    writeFileSync(join(tmpDir, ".graphify", "generated.ts"), "export const hidden = true;");
-    writeFileSync(join(tmpDir, "main.ts"), "export const kept = true;");
-    expect(() => detect(tmpDir)).toThrow(/engram migrate-state/);
-    const migration = migrateLegacyState({ root: tmpDir, apply: true });
-
-    mkdirSync(join(tmpDir, "graphify-out"));
-    const old = join(tmpDir, "graphify-out", "generated.ts");
-    writeFileSync(old, "export const legacy = true;");
-    const kept = join(tmpDir, "main.ts");
-    expect(detect(tmpDir).files.code).toEqual([kept]);
-    const backup = join(migration.backups[0], "originals", ".graphify", "generated.ts");
-    expect(detect(tmpDir, { candidateFiles: [kept, old, backup] }).files.code).toEqual([kept]);
-  });
-
-  it("requires conversion of memory that is missing from current state", () => {
+  it("excludes generated state and state migration backups", () => {
     mkdirSync(join(tmpDir, ".engram"));
-    mkdirSync(join(tmpDir, ".graphify", "memory"), { recursive: true });
-    writeFileSync(join(tmpDir, ".graphify", "memory", "notes.md"), "legacy notes");
-    expect(() => detect(tmpDir)).toThrow(/memory.*engram migrate-state/);
+    writeFileSync(join(tmpDir, ".engram", "generated.ts"), "export const hidden = true;");
+    const backupDir = join(tmpDir, ".engram-migration-backup-1", "originals");
+    mkdirSync(backupDir, { recursive: true });
+    const backup = join(backupDir, "generated.ts");
+    writeFileSync(backup, "export const saved = true;");
+    const kept = join(tmpDir, "main.ts");
+    writeFileSync(kept, "export const kept = true;");
+    expect(detect(tmpDir).files.code).toEqual([kept]);
+    expect(detect(tmpDir, { candidateFiles: [kept, backup] }).files.code).toEqual([kept]);
   });
 
   it("does not mistake external or nested candidates for workspace state", () => {
     mkdirSync(join(tmpDir, ".git"));
     const root = join(tmpDir, "src");
-    const nested = join(root, "fixtures", "graphify-out");
-    const external = join(tmpDir, "fixtures", ".graphify");
+    const nested = join(root, "fixtures", ".engram");
+    const external = join(tmpDir, "fixtures", ".engram");
     mkdirSync(nested, { recursive: true });
     mkdirSync(external, { recursive: true });
     const candidates = [join(nested, "nested.ts"), join(external, "external.ts")].sort();
@@ -290,7 +279,6 @@ describe("detect", () => {
     expect(result.files.code).toHaveLength(1);
     expect(result.files.code[0]).toContain("main.py");
     expect(result.engramignore_patterns).toBe(1);
-    expect(result).not.toHaveProperty("graphifyignore_patterns");
   });
 
   it("includes .engramignore from ancestor directories inside a repo", () => {

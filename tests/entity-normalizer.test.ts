@@ -225,31 +225,31 @@ describe("typed-linking normalizer contract", () => {
   });
 });
 
-describe("legacy v0.18.0 normalizer descriptors", () => {
-  const LEGACY_CONTRACT = "graphify_entity_normalizer_v1" as const;
+describe("stored normalizer descriptors", () => {
+  const CONTRACT = "engram_entity_normalizer_v1" as const;
 
-  function legacyDescriptor(preimage: Record<string, unknown>): EntityNormalizerDescriptor {
+  function storedDescriptor(preimage: Record<string, unknown>): EntityNormalizerDescriptor {
     return {
       ...(preimage as Omit<EntityNormalizerDescriptor, "normalizer_hash">),
-      contract: LEGACY_CONTRACT,
-      normalizer_hash: createHash("sha256").update(JSON.stringify({ contract: LEGACY_CONTRACT, ...preimage })).digest("hex"),
+      contract: CONTRACT,
+      normalizer_hash: createHash("sha256").update(JSON.stringify({ contract: CONTRACT, ...preimage })).digest("hex"),
     };
   }
 
-  function storeLegacyDescriptor(profile: NormalizedOntologyProfile, descriptor: EntityNormalizerDescriptor): void {
+  function storeDescriptor(profile: NormalizedOntologyProfile, descriptor: EntityNormalizerDescriptor): void {
     profile.node_types.Zone.linking!.normalizer = descriptor;
   }
 
-  it("accepts an unchanged built-in-only v0.18.0 descriptor", () => {
+  it("accepts an unchanged built-in-only descriptor", () => {
     const root = tempDir();
     const profile = normalizedProfile(root, {});
-    storeLegacyDescriptor(profile, legacyDescriptor({ builtins: ["normalize_for_match@1"] }));
+    storeDescriptor(profile, storedDescriptor({ builtins: ["normalize_for_match@1"] }));
 
     const normalizers = compileNormalizerByNodeType(profile);
     expect(normalizers.Zone?.("Café")).toBe("cafe");
   });
 
-  it("accepts an unchanged module-backed v0.18.0 descriptor", () => {
+  it("accepts an unchanged module-backed descriptor", () => {
     const root = tempDir();
     copyNormalizer(root);
     const profile = normalizedProfile(root, {
@@ -258,7 +258,7 @@ describe("legacy v0.18.0 normalizer descriptors", () => {
     });
     const moduleBytes = readFileSync(join(root, "zone-normalize.mjs"));
     const moduleSha256 = createHash("sha256").update(moduleBytes).digest("hex");
-    storeLegacyDescriptor(profile, legacyDescriptor({
+    storeDescriptor(profile, storedDescriptor({
       builtins: ["case_fold@1", "dash_fold@1", "collapse_ws@1"],
       export: "normalizeZoneCode",
       module_sha256: moduleSha256,
@@ -267,7 +267,7 @@ describe("legacy v0.18.0 normalizer descriptors", () => {
     expect(compileNormalizerByNodeType(profile).Zone?.("20  HA")).toBe("ha-20");
   });
 
-  it("still refuses a v0.18.0 descriptor after a real module byte change", () => {
+  it("refuses a descriptor after a real module byte change", () => {
     const root = tempDir();
     copyNormalizer(root);
     const profile = normalizedProfile(root, {
@@ -275,7 +275,7 @@ describe("legacy v0.18.0 normalizer descriptors", () => {
       fn: "./zone-normalize.mjs#normalizeZoneCode",
     });
     const moduleSha256 = createHash("sha256").update(readFileSync(join(root, "zone-normalize.mjs"))).digest("hex");
-    storeLegacyDescriptor(profile, legacyDescriptor({
+    storeDescriptor(profile, storedDescriptor({
       builtins: ["case_fold@1", "dash_fold@1", "collapse_ws@1"],
       export: "normalizeZoneCode",
       module_sha256: moduleSha256,

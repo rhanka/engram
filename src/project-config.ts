@@ -1,8 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { projectConfigNames, requireMigratedConfig, requireMigratedState, requireMigratedStatePath } from "./legacy-state-guard.js";
-import { DEFAULT_ENGRAM_STATE_DIR } from "./paths.js";
+import { DEFAULT_ENGRAM_STATE_DIR, projectConfigNames } from "./paths.js";
 import { listGraphStoreIds } from "./storage/registry.js";
 
 import type {
@@ -225,7 +224,6 @@ export function discoverProjectConfig(root: string = "."): ProjectConfigDiscover
   for (const candidate of searched) {
     if (existsSync(candidate)) return { found: true, path: candidate, searched };
   }
-  requireMigratedConfig(resolvedRoot);
   return { found: false, path: null, searched };
 }
 
@@ -337,7 +335,6 @@ export function normalizeProjectConfig(
 
   const resolvedSourcePath = resolve(sourcePath);
   const configDir = dirname(resolvedSourcePath);
-  requireMigratedState(basename(configDir) === DEFAULT_ENGRAM_STATE_DIR ? dirname(configDir) : configDir);
   const defaultStateRoot = basename(configDir) === DEFAULT_ENGRAM_STATE_DIR
     ? configDir
     : join(configDir, DEFAULT_ENGRAM_STATE_DIR);
@@ -927,7 +924,6 @@ function normalizeEmbeddingConfig(
 
 export function loadProjectConfig(configPath: string): NormalizedProjectConfig {
   const resolved = resolve(configPath);
-  requireMigratedStatePath(resolved);
   const raw = readFileSync(resolved, "utf-8");
   return normalizeProjectConfig(parseProjectConfig(raw, resolved), resolved);
 }

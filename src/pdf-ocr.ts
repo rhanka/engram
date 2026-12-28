@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join, resolve } from "node:path";
 import type { DetectionResult } from "./types.js";
 import { engramEnv } from "./env.js";
-import { requireMigratedStatePath } from "./legacy-state-guard.js";
 import { extractPdfTextLayer, pdfOcrSidecarStem, parsePdfOcrMode, preflightPdf, type PdfOcrMode, type PdfPreflightResult } from "./pdf-preflight.js";
 import { buildPdfOcrPagesSidecar } from "./pdf-ocr-refs.js";
 
@@ -284,7 +283,6 @@ export async function augmentDetectionWithPdfPreflight(
   }
 
   const outputDir = resolve(options.outputDir ?? join(".engram", "converted", "pdf"));
-  requireMigratedStatePath(outputDir);
   mkdirSync(outputDir, { recursive: true });
 
   const pdfArtifacts: PdfPreparationArtifact[] = [];

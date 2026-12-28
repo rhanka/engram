@@ -1219,7 +1219,7 @@ function makeBaselineRecord(
   const trustBody = {
     class: "asserted" as const,
     evidence_digest: engramMemory.receiptDigest("ev-test", { text }),
-    verifier_id: "graphify-memory:asserted",
+    verifier_id: "engram-memory:asserted",
     verifier_version: "1.0.0",
     issued_at: T0_INSTANT,
     revocation_epoch: "0",

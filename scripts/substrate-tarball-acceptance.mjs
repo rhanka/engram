@@ -844,7 +844,7 @@ export function createTarballAcceptanceBackend({ scope, contractDigest }) {
 
 export function profileDigest(name) {
   const hash = createHash("sha256");
-  hash.update("graphify-memory/l3a-profile/v1\0", "utf8");
+  hash.update("engram-memory/l3a-profile/v1\0", "utf8");
   hash.update(name, "utf8");
   hash.update("\0", "utf8");
   hash.update("1", "utf8");

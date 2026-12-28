@@ -1,13 +1,14 @@
 # Changelog
 
 ## Unreleased
-- **Update Studio export imports.** The `LEGACY_BUNDLE_KEY` export was removed. Use `ENGRAM_BUNDLE_KEY` for the current offline bundle global.
+- **Read the offline bundle from `window.__ENGRAM_BUNDLE__`.** Exported Studio pages no longer set the older duplicate of this global, so a script that read the duplicate must switch to `window.__ENGRAM_BUNDLE__`. In the source code, `LEGACY_BUNDLE_KEY` was removed and `ENGRAM_BUNDLE_KEY` remains. Both are internal to `src/studio-export.ts`: no entry point of `@sentropic/engram` exports them, so there is no import to update.
 - **Use the Engram Whisper model cache.** Audio transcription now uses the Engram cache by default. Set `ENGRAM_WHISPER_CACHE_DIR=/path/to/faster-whisper` before running `engram extract` to reuse an existing model cache.
-- **Convert older assistant and Git installations before refreshing them.** Run `engram migrate-state --dry-run --user` and then `engram migrate-state --apply --user`. Use `engram install --platform <name>`, `engram hook install`, `engram://` MCP resource URIs, and `ENGRAM_GATE=1` for the repository merge gate. The converter reports custom integration references for manual review.
-- **Use Engram names in TypeScript imports.** Update imports to `resolveEngramPaths`, `scanPortableEngramArtifacts`, `planLegacyOutputMigration`, `migrateLegacyOutput`, `createEngramMesh` and the corresponding Engram types. Read working paths from the `scratch` property of `resolveEngramPaths()`. Run `npx tsc --noEmit` in the consuming project after updating the imports.
-- **Preserve protected project files during conversion.** Run `engram migrate-state --dry-run` to preview the migration. The converter recognizes current minified Studio refusal guards, preserves YAML with integrity fields, and keeps original project file and directory paths when pin coverage is uncertain.
+- **Convert older projects with 0.36.0 before updating.** Engram now reads and writes only the `engram` names, and the `engram migrate-state` converter is no longer part of the package. In each project that still has an older state directory, configuration file or assistant installation, run `npx @sentropic/engram@0.36.0 migrate-state --dry-run --user`, review the report, then run it again with `--apply` instead of `--dry-run`. After updating, refresh the integrations with `engram install --platform <name>` and `engram hook install`, use `engram://` MCP resource URIs, and set `ENGRAM_GATE=1` for the repository merge gate.
+- **Rebuild ontology profiles saved by 0.18.0.** The entity normalizer no longer accepts the `normalizer_hash` fingerprints that 0.18.0 stored in normalized profiles; versions 0.21.2 to 0.36.0 still accepted them on read. Commands that read such a profile now stop with `module bytes changed since this profile was loaded`, even when the normalizer module is unchanged. Run `engram profile dataprep` in the project to write the normalized profile again.
+- **Rebuild memory stores and push database mirrors again.** Memory digests, the identifiers derived from them and lock keys now use the `engram-memory` prefix, so a memory store written by an earlier version must be rebuilt, and two versions must not share one store. A host that pins `MEMORY_CONTRACT_DIGEST` or the storage profile digests must take the new values. Database mirrors without a configured namespace now use `engram`: run `engram store push` again, or set the namespace of the existing mirror. Adapter versions in graph provenance are now `engram-git/1`, `engram-gh/1` and `engram-conversations/0.1.0`.
+- **Use Engram names in TypeScript imports.** Update imports to `resolveEngramPaths`, `scanPortableEngramArtifacts`, `createEngramMesh` and the corresponding Engram types. Read working paths from the `scratch` property of `resolveEngramPaths()`. Call `engramEnv(key, env?)`, `engramEnvNumber(key, fallback, env?)`, `engramEnvBoolean(key, fallback, env?)` and `pushEngramEnv(key, value, env?)`: they no longer take a second variable name. The exports `planLegacyOutputMigration`, `migrateLegacyOutput`, `migrationResultToText`, `LEGACY_QUALITY_TARGET_CONFIG_CANDIDATES`, `clearEngramEnvWarningsForTests` and `clearPathWarningsForTests` were removed. Run `npx tsc --noEmit` in the consuming project after updating the imports.
 
-- **Use the Engram package and command.** The deprecated CLI alias and the two forwarding packages have been retired from this repository. Install with `npm install @sentropic/engram`, run `engram --help`, and preview legacy project conversion with `engram migrate-state --dry-run`.
+- **Use the Engram package and command.** The deprecated CLI alias and the two forwarding packages have been retired from this repository. Install with `npm install @sentropic/engram` and run `engram --help`.
 
 - **Compare evaluation scores across paired clusters.** The new `@sentropic/engram/evaluation` entry provides precision, recall, F1, Clopper–Pearson intervals, paired cluster bootstrap comparisons, and a configurable acceptance rule. See [the evaluation guide](docs/evaluation.md).
 
@@ -170,8 +171,8 @@
 ## 0.21.2 (2026-10-25)
 
 - **Dropped Ollama backend (owner decision 2026-10-25, security).** Removes the `ollama-ai-provider` dependency, which pinned `@ai-sdk/provider-utils` 2.x and its zod 3 line (GHSA-mrhx-c7xc-m3w5, high). The `ollama` direct backend is refused with the standard `--backend must be one of …` error; `@sentropic/llm-mesh` has no Ollama provider, so nothing replaces it. `validateOllamaBaseUrl` and its tests are removed with the backend.
-- **Legacy normalizer fingerprints accepted on read (owner and consumer agreement 2026-10-25).** Descriptors persisted by v0.18.0 under the `graphify_entity_normalizer_v1` contract now compile when their bytes are unchanged; a real module byte change is still refused. Writers keep emitting only `engram_entity_normalizer_v1`.
-- **Forwarding package.** The `forward/graphify` shim is bumped to 0.19.2 and pins `@sentropic/engram@0.21.2`. It now forwards the full consumer surface: an `exports` map for `.` (`types`, `import`, `require`) and `./llm-mesh` (`types`, `import`), backed by `index.mjs`/`index.d.ts`/`llm-mesh.mjs`/`llm-mesh.d.ts` re-exports. It is published separately, not by the tag workflow.
+- **Legacy normalizer fingerprints accepted on read (owner and consumer agreement 2026-10-25).** Descriptors persisted by v0.18.0 under the earlier contract name now compile when their bytes are unchanged; a real module byte change is still refused. Writers keep emitting only `engram_entity_normalizer_v1`.
+- **Forwarding package.** The forwarding shim for the earlier package name is bumped to 0.19.2 and pins `@sentropic/engram@0.21.2`. It now forwards the full consumer surface: an `exports` map for `.` (`types`, `import`, `require`) and `./llm-mesh` (`types`, `import`), backed by `index.mjs`/`index.d.ts`/`llm-mesh.mjs`/`llm-mesh.d.ts` re-exports. It is published separately, not by the tag workflow.
 - **zod 4 floor.** Engram now depends on `zod@^4.6.6`, so the installed production tree resolves zod 4 for every consumer (AI SDK, MCP SDK, zod-to-json-schema, Mistral).
 
 ## 0.21.1 (2026-10-21)
@@ -212,67 +213,67 @@ First Engram memory release (option B: no MCP adapter — L4 ships in a later re
 
 - **Published graph renderer.** Depends on the published `@sentropic/graph` 0.3.0 instead of the local copy (#341). The renderer is published from the Sent Tech design system; engram no longer carries `packages/graph`, and the studio and tests resolve the npm package.
 - **Fenced SQLite store: refuse a multiply-linked database file.** Opening the fenced store now fails with `CAPABILITY_UNAVAILABLE` when the database inode has more than one hard link (for example after `cp -al` on the live volume), because SQLite derives its `-wal`/`-shm` sidecars from the path and two names would mean two sidecar sets. The check runs at open, not per operation; the operator message names the remediation (#338).
-- **Forwarding package.** The `forward/graphify` shim is bumped to 0.19.1 and pins `@sentropic/engram@0.19.1`. It is published separately, not by the tag workflow.
+- **Forwarding package.** The forwarding shim for the earlier package name is bumped to 0.19.1 and pins `@sentropic/engram@0.19.1`. It is published separately, not by the tag workflow.
 
 ## 0.19.0 (2026-09-24)
 
-- **Engram rename (clean break).** Product and CLI are now Engram (`@sentropic/engram`, bin `engram`), repositioned as an agent memory substrate — not a `graphify` continuation. Heritage: concepts originate in `graphify`; that line is archived under deprecated `@sentropic/graphify`.
-- **Back-compat aliases.** The `graphify` bin, `GRAPHIFY_*` env vars, `.graphify/` state dir, `graphify.yaml`, `graphify_*_v1` schema ids, `graphify_*` DB tables, and `window.__GRAPHIFY_BUNDLE__` remain accepted via aliases with deprecation warnings, kept for at least two minor versions or 12 months from this release. Migration: prefer `engram`, `ENGRAM_*`, `.engram/` for all new work.
-- **Memory package rename.** `graphify-memory` is now `engram-memory`; memory contracts ship as `@engram/memory-contracts`.
-- **Repository rename.** `rhanka/graphify` is now `rhanka/engram` (GitHub redirects the old name). GitHub Pages moved from `https://rhanka.github.io/graphify/` to `https://rhanka.github.io/engram/` with no redirect from the old Pages URL.
-- **Forwarding package.** `@sentropic/graphify@0.19.0` is a deprecated forwarding shim that installs and re-exports `@sentropic/engram@0.19.0`; install `@sentropic/engram` instead.
+- **Engram rename (clean break).** Product and CLI are now Engram (`@sentropic/engram`, bin `engram`), repositioned as an agent memory substrate. The earlier package is deprecated and its line is archived.
+- **Back-compat aliases.** The earlier command, environment variables, state directory, configuration file, schema ids, database tables and Studio bundle global remain accepted via aliases with deprecation warnings, kept for at least two minor versions or 12 months from this release. Migration: prefer `engram`, `ENGRAM_*`, `.engram/` for all new work.
+- **Memory package rename.** The memory package is now `engram-memory`; memory contracts ship as `@engram/memory-contracts`.
+- **Repository rename.** The repository is now `rhanka/engram` (GitHub redirects the earlier name). GitHub Pages moved to `https://rhanka.github.io/engram/` with no redirect from the earlier Pages URL.
+- **Forwarding package.** Version 0.19.0 of the earlier package is a deprecated forwarding shim that installs and re-exports `@sentropic/engram@0.19.0`; install `@sentropic/engram` instead.
 
 ## 0.18.0 (2026-09-13)
 
-- **Routed LLM mesh integration.** Graphify can construct an owner-bound `@sentropic/llm-mesh` runtime, adapt it to the shared `TextJsonGenerationClient`, and classify transport, provider, rate-limit, authentication, request, and cancellation failures for bounded candidate fallback. Consumer-owned response validation now runs before route completion, so malformed JSON records a failed attempt and can fall back instead of crediting the route as healthy.
-- **ESM-only mesh entry point.** Mesh values (`createGraphifyMesh`, `meshTextJsonClient`, `classifyRouteFailure`, `textClientToCallLlm`) and option types (`CreateGraphifyMeshOptions`, `MeshTextJsonClientOptions`) ship from `@sentropic/graphify/llm-mesh` with real declarations. The package root no longer imports the ESM-only mesh dependency, preserving `require("@sentropic/graphify")`; the mesh subpath intentionally has no CommonJS `require` condition.
+- **Routed LLM mesh integration.** Engram can construct an owner-bound `@sentropic/llm-mesh` runtime, adapt it to the shared `TextJsonGenerationClient`, and classify transport, provider, rate-limit, authentication, request, and cancellation failures for bounded candidate fallback. Consumer-owned response validation now runs before route completion, so malformed JSON records a failed attempt and can fall back instead of crediting the route as healthy.
+- **ESM-only mesh entry point.** Mesh values (`createEngramMesh`, `meshTextJsonClient`, `classifyRouteFailure`, `textClientToCallLlm`) and option types (`CreateEngramMeshOptions`, `MeshTextJsonClientOptions`) ship from `@sentropic/engram/llm-mesh` with real declarations. The package root no longer imports the ESM-only mesh dependency, preserving `require("@sentropic/engram")`; the mesh subpath intentionally has no CommonJS `require` condition.
 - **One text-JSON client seam, with stage identity preserved.** Semantic extraction accepts an injected text client, and the public shared finalizer exposes distinct `labelTextClient` and `descriptionTextClient` inputs. A description-only client can never receive community-label prompts.
-- **Direct output caps are honored per call.** `TextJsonGenerationInput.maxOutputTokens` overrides the direct client's construction default and rejects invalid per-call caps before generation. Invalid `GRAPHIFY_MAX_OUTPUT_TOKENS` environment values continue to be ignored.
-- **BREAKING — remove `llm_execution.mesh.adapter`.** The key never resolved against an adapter registry and is now rejected instead of silently ignored. Migration: remove `llm_execution.mesh.adapter`, construct the mesh explicitly with `createGraphifyMesh(...)`, wrap it with `meshTextJsonClient(...)`, and inject that client into the intended text-JSON stage.
+- **Direct output caps are honored per call.** `TextJsonGenerationInput.maxOutputTokens` overrides the direct client's construction default and rejects invalid per-call caps before generation. Invalid `ENGRAM_MAX_OUTPUT_TOKENS` environment values continue to be ignored.
+- **BREAKING — remove `llm_execution.mesh.adapter`.** The key never resolved against an adapter registry and is now rejected instead of silently ignored. Migration: remove `llm_execution.mesh.adapter`, construct the mesh explicitly with `createEngramMesh(...)`, wrap it with `meshTextJsonClient(...)`, and inject that client into the intended text-JSON stage.
 
 ## 0.17.2 (2026-06-24)
 
-- **Mistral OCR v4 default.** Bumps `mistral-ocr` to `^0.1.3` and pins Graphify's default PDF OCR model to `mistral-ocr-4-0` instead of the moving `mistral-ocr-latest` alias. `GRAPHIFY_PDF_OCR_MODEL` still overrides the model when needed.
+- **Mistral OCR v4 default.** Bumps `mistral-ocr` to `^0.1.3` and pins Engram's default PDF OCR model to `mistral-ocr-4-0` instead of the moving `mistral-ocr-latest` alias. `ENGRAM_PDF_OCR_MODEL` still overrides the model when needed.
 - **Bounded MCP parity responses.** `get_neighbors` and `get_community` now accept a `token_budget` (default 2,000), truncate only at line boundaries, and report shown/omitted counts plus narrowing hints. Traversal output uses the same honest truncation, while edge output preserves relation-site `source_file` and `source_location` provenance when available.
 - **Embedding-provider neutrality guard.** Vector storage remains behind the injected `EmbeddingProvider` contract, with a repository guard preventing direct provider SDK or LLM gateway imports. A mesh adapter remains deliberately deferred until `@sentropic/llm-mesh` or its gateway publishes a versioned embedding request/response and error contract.
-- **Auditable upstream intake.** WP6 records source-locked adopt/defer/reject decisions for Python Graphify, CodeReviewGraph, and Repowise in `SPEC_EVOL_WP6_PLATFORM_PARITY` and `UPSTREAM_GAP.md`; broad source ports remain deferred in favor of evidence-backed TypeScript increments.
+- **Auditable upstream intake.** WP6 records source-locked adopt/defer/reject decisions for Python Engram, CodeReviewGraph, and Repowise in `SPEC_EVOL_WP6_PLATFORM_PARITY` and `UPSTREAM_GAP.md`; broad source ports remain deferred in favor of evidence-backed TypeScript increments.
 
 ## 0.17.1 (2026-06-23)
 
-- **SKILL — `graphify cite`.** The skill workflow (all 10 variants) now documents `graphify cite` in the Step-5 enrichment step (run before studio/wiki export for grounded `node.citations[]`; heuristic + no-key by default, `--mode heuristic|assistant|api`, anti-hallucination; symmetric to `describe`/`label`). Docs-only.
+- **SKILL — `engram cite`.** The skill workflow (all 10 variants) now documents `engram cite` in the Step-5 enrichment step (run before studio/wiki export for grounded `node.citations[]`; heuristic + no-key by default, `--mode heuristic|assistant|api`, anti-hallucination; symmetric to `describe`/`label`). Docs-only.
 
 ## 0.17.0 (2026-06-23)
 
-- **`graphify cite` — citation grounding (new producer command).** Scans a corpus and populates `node.citations[]` `{quote, source_file, source_location}` per entity — symmetric to `describe`/`label` (alias `ground-citations`). **Heuristic-first, no API key by default** (`--mode heuristic|assistant|api`); LLM-assisted modes are opt-in and gated by the same structural anti-hallucination invariant — every emitted `quote` is a verified verbatim substring of the source. Modality-aware (OCR-markdown sections + page resolution, plain-text), unions with existing citations (never clobbers the exhaustive `citations.json` tail), reuses the 0.14.0 citation tiering. Opt-in (not auto-run). Verified on a real corpus: 792/876 nodes grounded, 2854/2854 quotes verbatim, zero hallucinations, zero API calls.
+- **`engram cite` — citation grounding (new producer command).** Scans a corpus and populates `node.citations[]` `{quote, source_file, source_location}` per entity — symmetric to `describe`/`label` (alias `ground-citations`). **Heuristic-first, no API key by default** (`--mode heuristic|assistant|api`); LLM-assisted modes are opt-in and gated by the same structural anti-hallucination invariant — every emitted `quote` is a verified verbatim substring of the source. Modality-aware (OCR-markdown sections + page resolution, plain-text), unions with existing citations (never clobbers the exhaustive `citations.json` tail), reuses the 0.14.0 citation tiering. Opt-in (not auto-run). Verified on a real corpus: 792/876 nodes grounded, 2854/2854 quotes verbatim, zero hallucinations, zero API calls.
 - **`OntologyCitation` contract.** Promoted `quote?`, `confidence?`, `source_location?` to first-class optional fields — additive, backward-compatible (already de-facto present on the sibling evidence record and consumed by the studio); reverses the old SPEC_CITATIONS "no quote" non-goal. Storage/tiering unchanged.
 - **Renderer regression coverage.** Expanded the graph renderer's golden pixel oracle from a smoke subset to comprehensive non-regression coverage (per-type shapes, labelled/recon boxes + the pixel-fit label ellipsis, community colours, node borders, edges, selection) — test-only, no renderer change.
 
 ## 0.16.0 (2026-06-23)
 
 - **Studio group-by (B2).** Per-item group-by checkboxes on every groupable row (ontology Domain / Sub-domain / Type and communities) with tri-state bulk buttons ("Group all to: Domain / Sub-domain / Type" + scoped "Ungroup all") and nesting absorption — DS-native, no horizontal overflow.
-- **Single-file offline studio fix.** `graphify studio export --full-offline` / `--single-file` again produces a real, self-contained `studio.html`: the build dependency guard now restores `vite-plugin-singlefile` (its absence had silently no-op'd the single-file build).
+- **Single-file offline studio fix.** `engram studio export --full-offline` / `--single-file` again produces a real, self-contained `studio.html`: the build dependency guard now restores `vite-plugin-singlefile` (its absence had silently no-op'd the single-file build).
 - **Per-source description & label language.** `--description-lang auto|fr|en|…` on `describe`/`update` and `--label-lang` on `label`/`update`; the language is detected per source/node and injected into every prompt (assistant-batch and direct paths) so a single-language corpus stays in that language. LLM-free deterministic detector; default `auto` = the source's language.
 - **Graph label fit.** Box labels on the main graph are pixel-fitted to a capped width with a glyph-aware ellipsis (no more overflow); character hubs render as labelled boxes.
 - **De-orphan topology.** Orphan nodes now join the giant connected component through a high-degree work node — no 2-node islands, no synthetic hub-spoke stars.
 - **Studio right-rail polish.** The entity-detail panel wraps long source paths / quotes (no horizontal clipping) and scrolls inside its own column, consistent with the left rail.
-- **Description-coverage signal + rationale fallback.** Studio / wiki export warns when description coverage is ~0% (pointing to `graphify describe`), and falls back to a node's `rationale` as a clearly-marked provisional description so the studio is never empty when the data already exists.
-- **Agent-stats project/conversation graph (`graphify agent-stats project-graph`).** Builds a rename-aware graphify `graph.json` from agent-stats session facts — nodes = project / repo / agent / session / branch / commit; edges = `belongs-to`, `rename-lineage`, `worked-in`, `conducted-by`, `touched-branch`, `produced`, `derived-from` (codex sub-agent lineage). The headline feature is **rename reconciliation**: a project that was renamed/moved on disk (e.g. `~/src/sentropic` → `~/src/graphify`) fragments into several cwd-path identities (agent-stats keys repo membership off the path, not the git remote); a `ProjectIdentity` (canonical id + ordered path/remote aliases) collapses those incarnations into ONE project node, chains them with `rename-lineage` edges, and rolls every session up to the single project. `--studio` exports a renderable static studio next to the graph (pinned force-layout positions). Stable schema `graphify.agent-stats.project-graph/v1`. Defaults to the sentropic→graphify lineage; `--config <identity.json>` for any project.
+- **Description-coverage signal + rationale fallback.** Studio / wiki export warns when description coverage is ~0% (pointing to `engram describe`), and falls back to a node's `rationale` as a clearly-marked provisional description so the studio is never empty when the data already exists.
+- **Agent-stats project/conversation graph (`engram agent-stats project-graph`).** Builds a rename-aware engram `graph.json` from agent-stats session facts — nodes = project / repo / agent / session / branch / commit; edges = `belongs-to`, `rename-lineage`, `worked-in`, `conducted-by`, `touched-branch`, `produced`, `derived-from` (codex sub-agent lineage). The headline feature is **rename reconciliation**: a project that was renamed/moved on disk (e.g. `~/src/sentropic` → `~/src/engram`) fragments into several cwd-path identities (agent-stats keys repo membership off the path, not the git remote); a `ProjectIdentity` (canonical id + ordered path/remote aliases) collapses those incarnations into ONE project node, chains them with `rename-lineage` edges, and rolls every session up to the single project. `--studio` exports a renderable static studio next to the graph (pinned force-layout positions). Stable schema `engram.agent-stats.project-graph/v1`. Defaults to the sentropic→engram lineage; `--config <identity.json>` for any project.
 
-### Agent stats — `graphify agent-stats` (shipped 0.10.1 + 0.13.1)
+### Agent stats — `engram agent-stats` (shipped 0.10.1 + 0.13.1)
 
-Retroactive note: the agent-stats subsystem shipped incrementally without its own changelog line. It indexes agentic-CLI conversation transcripts already on disk (Claude, Codex, agy/Antigravity) and attributes branches/commits/work-packages to agent *sessions* by ranked evidence (commit-sha printed in tool output > Codex thread-ids > h2a registry > worktree×branch×time-window > PR-merge), because git authorship is uniform and uninformative here. Re-derivable store at `.graphify/agents/facts.jsonl`; anonymized citation excerpts as evidence. Surface: `graphify agent-stats` (per-agent table), `agent-stats report`, `agent-stats sync`, `agent-stats sessions`, `agent-stats wp <trackItemId>`; stable `graphify.agent-stats/v1` + `graphify.agent-stats.sessions/v1` schemas. MVP through Phase 1.5 (transcript parsing, evidence attribution, Track-WP join, privacy/correctness fixes — PRs #129/#130/#133/#134/#135) landed in **0.10.1**; Phase 2 (versioned JSON, agy/Gemini parser parity, `report` command, committer-precedence, attribution-quality tests — PR #142) landed in **0.13.1**.
+Retroactive note: the agent-stats subsystem shipped incrementally without its own changelog line. It indexes agentic-CLI conversation transcripts already on disk (Claude, Codex, agy/Antigravity) and attributes branches/commits/work-packages to agent *sessions* by ranked evidence (commit-sha printed in tool output > Codex thread-ids > h2a registry > worktree×branch×time-window > PR-merge), because git authorship is uniform and uninformative here. Re-derivable store at `.engram/agents/facts.jsonl`; anonymized citation excerpts as evidence. Surface: `engram agent-stats` (per-agent table), `agent-stats report`, `agent-stats sync`, `agent-stats sessions`, `agent-stats wp <trackItemId>`; stable `engram.agent-stats/v1` + `engram.agent-stats.sessions/v1` schemas. MVP through Phase 1.5 (transcript parsing, evidence attribution, Track-WP join, privacy/correctness fixes — PRs #129/#130/#133/#134/#135) landed in **0.10.1**; Phase 2 (versioned JSON, agy/Gemini parser parity, `report` command, committer-precedence, attribution-quality tests — PR #142) landed in **0.13.1**.
 
 ## 0.15.0 (2026-06-19)
 
-**BREAKING** — Removed the legacy vis-network `graph.html` output and all of its code (the `export html` command, the `--html` / `--no-viz` flags, `toHtml` / `buildGraphHtml`, the `outputs.write_html` config knob). The visual output is now a **static Ontology Studio export**: the default pipeline writes `.graphify/studio/`, and the new `graphify studio export <out>` command produces a self-contained static studio (SPA + data JSONs with force-layout positions) that opens with any static file server. Existing projects migrate automatically — a stale legacy graph viz is deleted on the next run. All skill variants were rewritten to point to the studio export.
+**BREAKING** — Removed the legacy vis-network `graph.html` output and all of its code (the `export html` command, the `--html` / `--no-viz` flags, `toHtml` / `buildGraphHtml`, the `outputs.write_html` config knob). The visual output is now a **static Ontology Studio export**: the default pipeline writes `.engram/studio/`, and the new `engram studio export <out>` command produces a self-contained static studio (SPA + data JSONs with force-layout positions) that opens with any static file server. Existing projects migrate automatically — a stale legacy graph viz is deleted on the next run. All skill variants were rewritten to point to the studio export.
 
 ## 0.14.0 (2026-06-13)
 
 Exhaustive per-entity citations with tiered lazy storage and a corpus-type-aware citation policy — on by default, no API key required.
 
 - **Exhaustive citation capture — true `citation_count`.** Every entity now accumulates *all* of its supporting source spans across extraction, reconciliation, and merge. Duplicate-entity citations are unioned at every assembly/merge boundary (standalone `merge-semantic`/`merge-extraction`, `finalize-update`, and the git merge-driver — which now unions node citations instead of last-write-wins), so re-runs and concurrent branches no longer drop the exhaustive tail. `node.citation_count` reflects the real number of distinct supporting spans, not just the inlined sample.
-- **Tiered lazy storage.** `graph.json` stays small: each entity carries a K-bounded, deterministic top-K `citations` sample plus the true `citation_count`. The full citation list is co-derived into `.graphify/ontology/citations.json` (written atomically alongside `graph.json` via `persistGraphWithCitations`) and served on demand through the entity sidecar (`buildEntitySidecar` Level-2 store) — so the graph loads fast and the complete evidence is one lazy fetch away.
-- **Corpus-type-aware describe cap.** The per-node citation cap auto-resolves by corpus type (3 for code / 10 default / all for long-docs & entity corpora), with precedence CLI > config > corpus > global. New `--citation-cap` (`describe`/`label`/`update`) and `--citations-top-k` (`extract`/`update`/`watch`) flags override it, and `graphify backfill-citations` retro-projects exhaustive counts onto a legacy graph (lossy lower-bound, idempotent).
+- **Tiered lazy storage.** `graph.json` stays small: each entity carries a K-bounded, deterministic top-K `citations` sample plus the true `citation_count`. The full citation list is co-derived into `.engram/ontology/citations.json` (written atomically alongside `graph.json` via `persistGraphWithCitations`) and served on demand through the entity sidecar (`buildEntitySidecar` Level-2 store) — so the graph loads fast and the complete evidence is one lazy fetch away.
+- **Corpus-type-aware describe cap.** The per-node citation cap auto-resolves by corpus type (3 for code / 10 default / all for long-docs & entity corpora), with precedence CLI > config > corpus > global. New `--citation-cap` (`describe`/`label`/`update`) and `--citations-top-k` (`extract`/`update`/`watch`) flags override it, and `engram backfill-citations` retro-projects exhaustive counts onto a legacy graph (lossy lower-bound, idempotent).
 - **Studio shows the truth immediately.** The entity panel renders the real `citation_count` from `graph.json` on open and lazy-loads the full grouped-by-file list from the sidecar only when expanded — no blank/under-count while the full list streams in.
 - **No-key by default; safe migration.** The whole pipeline runs without an API key via the assistant/skill path. A legacy graph (inline-only citations) is handled with a warn + legacy-inline fallback; the LLM-free `hook-rebuild` re-projects citations deterministically with a no-shrink guard, so a fast git-hook rebuild never silently shrinks a previously exhaustive count.
 
@@ -280,12 +281,12 @@ Minor bump (new default-on exhaustive-citations feature + tiered storage; `@sent
 
 ## 0.13.2 (2026-06-13)
 
-New non-destructive `graphify describe [path]` top-level command: stamps `node.description` onto an existing `graph.json` without re-extracting from source. Mirrors `graphify label [path]`. Use when `graphify update` would re-extract and destroy a curated graph (e.g. the mystery corpus: 1 193 curated nodes).
+New non-destructive `engram describe [path]` top-level command: stamps `node.description` onto an existing `graph.json` without re-extracting from source. Mirrors `engram label [path]`. Use when `engram update` would re-extract and destroy a curated graph (e.g. the mystery corpus: 1 193 curated nodes).
 
-- **`graphify describe [path]`** loads the existing graph.json, runs the same `generateNodeDescriptions` pipeline as `graphify update --description`, and writes back — preserving node IDs, edges, communities, and all other node attributes unchanged. Only `description` is added/updated.
-- **Flags**: `--description-backend <provider>`, `--description-model <id>`, `--description-mode assistant|direct` (same resolution as `graphify update`), `--fill-missing` (idempotent gap-fill).
-- **Assistant mode** (default no-key): emits `.graphify/description-instructions/` batches for the host assistant; ingests on re-run; lifecycle cleanup from 0.13.1 applies.
-- **Skill.md updated** to document `graphify describe` as the non-destructive counterpart to `graphify label`.
+- **`engram describe [path]`** loads the existing graph.json, runs the same `generateNodeDescriptions` pipeline as `engram update --description`, and writes back — preserving node IDs, edges, communities, and all other node attributes unchanged. Only `description` is added/updated.
+- **Flags**: `--description-backend <provider>`, `--description-model <id>`, `--description-mode assistant|direct` (same resolution as `engram update`), `--fill-missing` (idempotent gap-fill).
+- **Assistant mode** (default no-key): emits `.engram/description-instructions/` batches for the host assistant; ingests on re-run; lifecycle cleanup from 0.13.1 applies.
+- **Skill.md updated** to document `engram describe` as the non-destructive counterpart to `engram label`.
 
 Patch bump (new command, no schema change). `@sentropic/graph` unchanged at 0.1.3.
 
@@ -295,8 +296,8 @@ Description-contract correction: `graph.json` `node.description` is the canonica
 
 - **Exports honor `node.description`.** `export wiki`, `export html`, and `export obsidian` now render a node's `description` from `graph.json` when no fresh `generated` wiki sidecar exists (previously they showed a Description only when a sidecar was passed, so a correctly-described graph rendered blank). Precedence is `node.description` > fresh `generated` sidecar > none, consistent with the Studio entity panel. `insufficient_evidence`/stale sidecars never blank a node that has a canonical description.
 - **Per-node sidecar freshness.** A wiki sidecar is staled by a change to *its own* node's describe-relevant attributes, not by any unrelated byte change to `graph.json`.
-- **Bigger default describe coverage.** `graphify wiki describe` defaults to the top **100** node + **100** community targets (was 10/12); `--max-nodes 0` / `--max-communities 0` = unlimited. The canonical `graphify update` describe path already covers all describable nodes by default.
-- **Honest assistant-mode pending state.** When `graphify update` runs in no-key assistant mode and emits instruction files that are never answered, `check-update` now reports the pending work (instead of falsely "current"); instruction files are cleaned up on a completing run, so a stale orphan no longer causes a permanent false-pending. The `--no-description` opt-out still never marks the graph stale.
+- **Bigger default describe coverage.** `engram wiki describe` defaults to the top **100** node + **100** community targets (was 10/12); `--max-nodes 0` / `--max-communities 0` = unlimited. The canonical `engram update` describe path already covers all describable nodes by default.
+- **Honest assistant-mode pending state.** When `engram update` runs in no-key assistant mode and emits instruction files that are never answered, `check-update` now reports the pending work (instead of falsely "current"); instruction files are cleaned up on a completing run, so a stale orphan no longer causes a permanent false-pending. The `--no-description` opt-out still never marks the graph stale.
 - **Ungrounded-node visibility.** The describe coverage report now counts entity nodes that have no citations/evidence (left undescribed by the anti-hallucination policy) instead of silently excluding them.
 
 Patch bump (export/render + describe-flow correctness; no graph-schema or CLI-contract change). `@sentropic/graph` unchanged at 0.1.3.
@@ -305,10 +306,10 @@ Patch bump (export/render + describe-flow correctness; no graph-schema or CLI-co
 
 Node descriptions and community labels now work **by default without any API key** — via the assistant/skill (CLI) path — for both code and non-code nodes.
 
-- **No-key default — emit/ingest two-step for descriptions.** When no API key or LLM backend is configured, `graphify update` emits per-batch instruction `.md` files under `.graphify/description-instructions/` (one per ~40-node batch). The host assistant fills each `batch-NNN.json` answer file; the next `graphify update` ingests them and stamps `source: "assistant"`. With a key the direct path is used as before.
-- **No-key default — emit/ingest for community labels.** Same pattern for community naming: `.graphify/label-instructions/communities.md` lists all communities; the assistant fills `communities.json` with 2-5 word names; the next run ingests and applies them (`source: "assistant"`). The `applySalientCommunityLabels` merge now accepts `source === "assistant"` in addition to `"llm"`.
+- **No-key default — emit/ingest two-step for descriptions.** When no API key or LLM backend is configured, `engram update` emits per-batch instruction `.md` files under `.engram/description-instructions/` (one per ~40-node batch). The host assistant fills each `batch-NNN.json` answer file; the next `engram update` ingests them and stamps `source: "assistant"`. With a key the direct path is used as before.
+- **No-key default — emit/ingest for community labels.** Same pattern for community naming: `.engram/label-instructions/communities.md` lists all communities; the assistant fills `communities.json` with 2-5 word names; the next run ingests and applies them (`source: "assistant"`). The `applySalientCommunityLabels` merge now accepts `source === "assistant"` in addition to `"llm"`.
 - **Auto-mode selection.** `DescriptionMode` and `LabelMode` are auto-resolved: "direct" when an API key or injected `callLlm` is present, "assistant" otherwise. Override with `--description-mode direct` / `--label-mode direct` CLI flags.
-- **skill.md updated.** Step 5 in the graphify skill now documents the full emit → fill answer files → ingest cycle, with example JSON formats, so the host assistant knows exactly what to write.
+- **skill.md updated.** Step 5 in the engram skill now documents the full emit → fill answer files → ingest cycle, with example JSON formats, so the host assistant knows exactly what to write.
 
 Minor bump (new no-key assistant/skill default; `@sentropic/graph` unchanged at 0.1.3).
 
@@ -316,7 +317,7 @@ Minor bump (new no-key assistant/skill default; `@sentropic/graph` unchanged at 
 
 Two reliability guarantees for the semantic layer, both on by default.
 
-- **Descriptions on by default, everywhere — reliable and grounded.** Every `graphify update` now generates node descriptions by default (opt out with `--no-description`). Descriptions are entity-aware and citation/evidence-grounded against the source, transient backend errors are retried, and a coverage report tells you exactly how many describable nodes were described. `graphify update --fill-missing` is an idempotent gap-fill that only (re)describes nodes whose `description` is still empty — so a run interrupted by a missing key or a flaky backend can be completed later without re-spending tokens on already-described nodes. The fast git-hook rebuild stays LLM-free and drops a `.graphify_describe_pending` marker that the next default-on `update` consumes (surfaced by `check-update`), so no graph ever ships silently bare.
+- **Descriptions on by default, everywhere — reliable and grounded.** Every `engram update` now generates node descriptions by default (opt out with `--no-description`). Descriptions are entity-aware and citation/evidence-grounded against the source, transient backend errors are retried, and a coverage report tells you exactly how many describable nodes were described. `engram update --fill-missing` is an idempotent gap-fill that only (re)describes nodes whose `description` is still empty — so a run interrupted by a missing key or a flaky backend can be completed later without re-spending tokens on already-described nodes. The fast git-hook rebuild stays LLM-free and drops a `.engram_describe_pending` marker that the next default-on `update` consumes (surfaced by `check-update`), so no graph ever ships silently bare.
 - **Salient community labels systematic by default — opt out with `--no-label`.** After Louvain clustering, communities are named with concise salient LLM labels by default instead of generic `Community N` placeholders, persisted to `graph.json` and `GRAPH_REPORT.md`. Degrades gracefully (keeps the generic names plus a one-line stderr note) when no LLM backend is configured, and never re-spends tokens when every community already has a non-generic name.
 
 Minor bump (new default-on describe + label behaviour; `@sentropic/graph` unchanged at 0.1.3).
@@ -351,26 +352,26 @@ Patch bump (rendering-parity fixes, no API or schema change).
 
 ## 0.10.0 (2026-05-26)
 
-Package rename: the npm package is now **`@sentropic/graphify`** (previously `graphifyy`). The CLI and skill command are unchanged — still `graphify`.
+Package rename: the npm package is now published under the `@sentropic` scope. The CLI and skill command are unchanged.
 
-- `package.json` name → `@sentropic/graphify` with `publishConfig.access: public` (scoped public package).
-- Install/uninstall guidance, embedded `require(...)` snippets, README (en/zh/ja), and the CI smoke/post-publish checks now reference `@sentropic/graphify`. Historical `graphifyy@x.y.z` version labels in CHANGELOG/PLAN/UPSTREAM_GAP are left as-is (those releases were published under the old name).
-- A forwarding shim is published as `graphifyy` (`forward/graphifyy/`): it depends on `@sentropic/graphify` and re-exports it, so `npm i -g graphifyy` and `require('graphifyy')` keep working. `graphifyy` is then `npm deprecate`d with a "moved to @sentropic/graphify" notice.
+- `package.json` now uses the scoped name with `publishConfig.access: public` (scoped public package).
+- Install/uninstall guidance, embedded `require(...)` snippets, README (en/zh/ja), and the CI smoke/post-publish checks now reference the scoped package. Historical version labels in CHANGELOG/PLAN/UPSTREAM_GAP keep their version numbers.
+- A forwarding shim is published under the unscoped name: it depends on the scoped package and re-exports it, so existing global installs and `require` calls keep working. The unscoped package is then deprecated on npm with a notice that names the scoped package.
 
 Minor bump (rename is a packaging change, not a behavior change). No CLI contract change, no graph schema change.
 
 ## 0.9.8 (2026-05-26)
 
-Track F 0.8.18 drift closure. Advances the closest audited upstream parity point to `graphify@0.8.18`. Bilan #3 + cadrage recorded the 12-commit `v0.8.16..v0.8.18` drift; this release ports the lots accepted for the TypeScript line:
+Track F 0.8.18 drift closure. Advances the closest audited upstream parity point to `engram@0.8.18`. Bilan #3 + cadrage recorded the 12-commit `v0.8.16..v0.8.18` drift; this release ports the lots accepted for the TypeScript line:
 
 - **F-0818-P1** — case-sensitive call resolution (upstream `4dce16f`, `#993`/`#991`): `_extractGeneric` now resolves callee names case-sensitively, keeping case-insensitive resolution only for PHP. A lowercase `render()` call no longer phantom-links to a `Render` class/function that merely differs by case.
-- **F-0818-M1** — hook/skill hygiene (upstream `71b4e57`): `graphify hook install` targets the user-editable `.husky/` instead of Husky 9's auto-generated `.husky/_` wrapper dir (`#987`); the bundled skills no longer pass the unsubstituted `INPUT_PATH` literal to `generateReport` (`#986`), which previously titled `GRAPH_REPORT.md` literally "INPUT_PATH".
+- **F-0818-M1** — hook/skill hygiene (upstream `71b4e57`): `engram hook install` targets the user-editable `.husky/` instead of Husky 9's auto-generated `.husky/_` wrapper dir (`#987`); the bundled skills no longer pass the unsubstituted `INPUT_PATH` literal to `generateReport` (`#986`), which previously titled `GRAPH_REPORT.md` literally "INPUT_PATH".
 - **F-0818-M2** — `backupIfProtected` is rate-limited to one dated folder per day (upstream `3efae38`): identical `graph.json` skips the re-copy; changed content overwrites the dated folder in place instead of accumulating `_N` suffixes.
-- **F-0818-M3** — constrained query expansion skill guidance (upstream `238702b` + Unicode vocab regex from `a4a615d`, `#998`): the `/graphify query` workflow now expands the question against the actual node-label vocabulary (`.graphify/.vocab.txt`, captured with the Unicode regex so Cyrillic/CJK labels survive) and forbids inventing tokens.
+- **F-0818-M3** — constrained query expansion skill guidance (upstream `238702b` + Unicode vocab regex from `a4a615d`, `#998`): the `/engram query` workflow now expands the question against the actual node-label vocabulary (`.engram/.vocab.txt`, captured with the Unicode regex so Cyrillic/CJK labels survive) and forbids inventing tokens.
 
 Already-covered upstream fixes (no port needed, verified against `main`): per-worker semantic-extraction exception isolation (`#943`), community reconstruction from per-node attributes when the analysis sidecar is missing (`#1001`), and Java `extends`→`inherits` canonicalization.
 
-Non-target: upstream tag `v1.0.0` is a lightweight tag on a divergent "git commit hook" commit (not a `v8`-line release); its auto-rebuild-after-commit feature is already covered by `graphify hook-rebuild`. Parked: F-0818 bash extractor hardening (no bash extractor yet) and the `#996` cross-language semantic-contexts feature (deferred pending a sizing mini-spec). See `spec/SPEC_TRACK_F_0818_BILAN.md` and `UPSTREAM_GAP.md > Active 0.8.18 Drift Intake`.
+Non-target: upstream tag `v1.0.0` is a lightweight tag on a divergent "git commit hook" commit (not a `v8`-line release); its auto-rebuild-after-commit feature is already covered by `engram hook-rebuild`. Parked: F-0818 bash extractor hardening (no bash extractor yet) and the `#996` cross-language semantic-contexts feature (deferred pending a sizing mini-spec). See `spec/SPEC_TRACK_F_0818_BILAN.md` and `UPSTREAM_GAP.md > Active 0.8.18 Drift Intake`.
 
 Patch bump only; no breaking CLI contract, no graph schema change.
 
@@ -380,8 +381,8 @@ Track F 0.8.16 drift closure.
 
 Ports / closes the 0.8.16 intake lots that were accepted for the TypeScript line:
 
-- Project-scoped skill installs (`graphify install --project` and per-platform `--project`) so assistants can be installed into the current repo instead of only user-global locations.
-- Unicode / CJK correctness and query hygiene: non-ASCII labels survive dedup, non-English search terms remain searchable, all-chunk semantic extraction failure exits non-zero, `GRAPHIFY_MAX_OUTPUT_TOKENS` is honored, and `cluster-only` creates its missing output dir gracefully.
+- Project-scoped skill installs (`engram install --project` and per-platform `--project`) so assistants can be installed into the current repo instead of only user-global locations.
+- Unicode / CJK correctness and query hygiene: non-ASCII labels survive dedup, non-English search terms remain searchable, all-chunk semantic extraction failure exits non-zero, `ENGRAM_MAX_OUTPUT_TOKENS` is honored, and `cluster-only` creates its missing output dir gracefully.
 - Security hardening: 512 MiB `graph.json` loader/writer guard, bounded `sanitizeMetadata`, vis-network CDN SRI pin, wiki export sanitization, `--exclude` detect/extract flag, `.gitignore` fallback, and NAT64 / IPv4-mapped SSRF handling.
 - Parser / graph-quality fixes: `.ets` extension support, env(1) shebang option parsing, Swift extension dedup, JS/TS barrel `re_exports` graph edges, and stale-code-node pruning during rebuild/finalize.
 - Review impact: `review-delta --depth` and `review-delta --affected` now cover deeper import-resolution flows without adding a parallel top-level `affected` verb.
@@ -402,17 +403,17 @@ Ports from `upstream/v8`:
 - `2d783e5` — cohesion unrounding so `GRAPH_REPORT.md` no longer rounds away near-perfect community cohesion, `save_manifest` no longer seeds with the wrong cache state, and the cluster CLI exposes `--resolution` / `--exclude-hubs`.
 - `d84f07c` — node-ID dedup so two distinct nodes can no longer collide on the same canonical id, `extract` cache fastpath when the semantic cache is byte-identical to the previous run, and absolute `source_file` paths get relativized to the scan root before persistence.
 - `f5fea13` — LLM provider responses with empty / filtered `choices` or `null` `message` no longer crash the extract; a clear warning is logged and the chunk is recorded in the failed-chunk manifest.
-- `6939494` — `backupIfProtected` writes a snapshot of `.graphify/graph.json` before overwriting it whenever the previous graph carried semantic/curated content.
-- `2209a9c` — bare `graphify <path>` is now treated as `graphify extract <path>` instead of failing with "unknown command".
+- `6939494` — `backupIfProtected` writes a snapshot of `.engram/graph.json` before overwriting it whenever the previous graph carried semantic/curated content.
+- `2209a9c` — bare `engram <path>` is now treated as `engram extract <path>` instead of failing with "unknown command".
 - `850c545` — large-corpus gate `FILE_COUNT_UPPER` raised from 200 to 500 files so typical 200-500 file codebases no longer hit the warning on a fresh extraction.
 
 Also released in this version (was the `Unreleased` block before):
 
-- **Track C-3.5** — profile-aware visual encoding per ontology node type. `ontology-profile.yaml` may now declare a vis.js `shape` and a `color_hex` per `node_types.*.visual_encoding` (validated against `dot / square / triangle / box / diamond / star / hexagon` and `^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$`). `graphify export html` and the implicit HTML re-export consume the profile in priority over `inferNodeShape(file_type, source_file)`. `--profile <path>` lets a profile be applied ad-hoc. No graph schema change.
+- **Track C-3.5** — profile-aware visual encoding per ontology node type. `ontology-profile.yaml` may now declare a vis.js `shape` and a `color_hex` per `node_types.*.visual_encoding` (validated against `dot / square / triangle / box / diamond / star / hexagon` and `^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$`). `engram export html` and the implicit HTML re-export consume the profile in priority over `inferNodeShape(file_type, source_file)`. `--profile <path>` lets a profile be applied ad-hoc. No graph schema change.
 
 Intentional deltas vs upstream (recorded in `UPSTREAM_GAP.md`):
 
-- The skill-level `scan_root` subdirectory breakdown from upstream `a234c52` is not ported: the TypeScript skill runtime does not consume the same dictionary shape as the Python skill, and the fast-path "run `graphify query` when `graph.json` exists" guidance is already shipped here via PR #891 (port to 0.9.2).
+- The skill-level `scan_root` subdirectory breakdown from upstream `a234c52` is not ported: the TypeScript skill runtime does not consume the same dictionary shape as the Python skill, and the fast-path "run `engram query` when `graph.json` exists" guidance is already shipped here via PR #891 (port to 0.9.2).
 - Numerical: the patch bump advances closest audited parity to upstream `v0.8.13`. The remaining `0.8.x` rows recorded in `UPSTREAM_GAP.md` are intentional-delta (skill subfolder docs) and `F-Opt` deferrals (hypergraph data layer is queued as Lot F-H1+F-H2, separate PR).
 
 ## 0.9.5 (2026-05-19)
@@ -421,7 +422,7 @@ Track F upstream parity follow-up — Rust cross-crate `INFERRED` suppression.
 
 - Port upstream `f7160c8` / `v0.8.10`: Rust `scoped_identifier` calls now resolve against an in-file local `Type::method` index, instead of being collapsed onto any same-named symbol in the corpus. Eliminates spurious cross-crate `INFERRED` call edges between sibling impls that share method names.
 - Plain identifier and field-expression call sites keep the label-based fallback; only the over-broad `scoped_identifier` path is narrowed.
-- Advances the closest audited upstream parity point to `graphify@0.8.10`. Only `2d783e5` (cohesion unrounding + hook/detect follow-ups) remains as the next recommended `upstream/v8` parity row before any stronger `v0.8.x` parity claim.
+- Advances the closest audited upstream parity point to `engram@0.8.10`. Only `2d783e5` (cohesion unrounding + hook/detect follow-ups) remains as the next recommended `upstream/v8` parity row before any stronger `v0.8.x` parity claim.
 - Patch bump only; no graph schema change.
 
 ## 0.9.4 (2026-05-17)
@@ -445,7 +446,7 @@ Track E major-upgrade follow-up.
 
 Track F / E patch release.
 
-- Port upstream PR #891's query-first assistant guidance to the TypeScript installer surfaces. Installed project files, hooks, OpenCode plugin text, bundled skills, README, `CLAUDE.md`, and `AGENTS.md` now prefer `graphify query` / `graphify path` / `graphify explain` and keep `GRAPH_REPORT.md` as broad-context fallback.
+- Port upstream PR #891's query-first assistant guidance to the TypeScript installer surfaces. Installed project files, hooks, OpenCode plugin text, bundled skills, README, `CLAUDE.md`, and `AGENTS.md` now prefer `engram query` / `engram path` / `engram explain` and keep `GRAPH_REPORT.md` as broad-context fallback.
 - Existing installs are refreshed in place instead of keeping stale report-first sections for Claude, Gemini, AGENTS-based platforms, VS Code Copilot instructions, Cursor, Kiro, and Antigravity.
 - Add Node 24 to the main TypeScript CI matrix and move direct-LLM/smoke release validation to Node 24.
 - Patch bump only; no graph schema change.
@@ -454,14 +455,14 @@ Track F / E patch release.
 
 Track A finalisation — additive proof.
 
-- Adds an end-to-end test wiring `@sentropic/llm-mesh` into `generateWikiDescriptionSidecars` mode `mesh` via `meshTextJsonClient(createGraphifyMesh(...))`. The A3 scaffold shipped in `0.8.x` was plug-compatible; this release makes the bridge provably exercised in CI (PR #33).
+- Adds an end-to-end test wiring `@sentropic/llm-mesh` into `generateWikiDescriptionSidecars` mode `mesh` via `meshTextJsonClient(createEngramMesh(...))`. The A3 scaffold shipped in `0.8.x` was plug-compatible; this release makes the bridge provably exercised in CI (PR #33).
 - No source change, no public surface change. Pure confidence release.
 
 ## 0.9.0 (2026-05-16)
 
 Track E Lot 1 — install footprint cut.
 
-**Default `npm install graphifyy` footprint: 1.7 GB → 512 MB (−1.2 GB / −71%).** Users who actually need rare languages or audio transcription opt in with one explicit `npm install`. The user-facing surface changes (some grammars now require explicit install) is the reason for the minor bump.
+**Default `npm install @sentropic/engram` footprint: 1.7 GB → 512 MB (−1.2 GB / −71%).** Users who actually need rare languages or audio transcription opt in with one explicit `npm install`. The user-facing surface changes (some grammars now require explicit install) is the reason for the minor bump.
 
 ### Moved from `optionalDependencies` → `peerDependencies` + `peerDependenciesMeta { optional: true }`
 
@@ -485,9 +486,9 @@ Track E Lot 1 — install footprint cut.
 ### User opt-in pattern
 
 ```bash
-npm install graphifyy                                          # core, ~512 MB
-npm install graphifyy tree-sitter-julia                        # + Julia
-npm install graphifyy tree-sitter-julia faster-whisper-ts      # + audio/video
+npm install @sentropic/engram                                          # core, ~512 MB
+npm install @sentropic/engram tree-sitter-julia                        # + Julia
+npm install @sentropic/engram tree-sitter-julia faster-whisper-ts      # + audio/video
 ```
 
 Existing `src/extract.ts` `await import(...)` + try/catch path already degrades gracefully when a grammar package is missing, so no source change is needed for the runtime fallback.
@@ -505,7 +506,7 @@ Track E hygiene — install ergonomy and dep-bump pass.
 
 ## 0.8.1 (2026-05-15)
 
-Track C3 — non-color-only visual encoding for `graphify export html`.
+Track C3 — non-color-only visual encoding for `engram export html`.
 
 - `inferNodeShape(fileType, sourceFile)` maps file_type and path to vis.js shape: tests → `square`, `.d.ts` → `diamond`, `.yaml/.toml/...` → `triangle`, document/paper → `box`, image → `star`, video → `hexagon`, default code → `dot`. Hardcoded code-corpus defaults; profile-aware override is the C3.5 follow-up.
 - `inferEdgeDashes(relation, confidenceTier)` maps relation to dash pattern: `imports_from` → `[6, 4]`, `tested_by`/`validated_by` → `[2, 4]`, `inherits`/`extends`/`implements` → `[10, 4]`. Falls back to confidence (solid for EXTRACTED, dashed otherwise) for unknown relations.
@@ -522,14 +523,14 @@ Post-`0.7.19` minor: review-precision CLI, mesh bridge scaffold, office libs swa
 ### Track C1 — review-precision CLI
 
 - New module `src/review-store.ts` exposes `ReviewGraphStoreLike` (read-only Graphology adapter modelled after the CRG `GraphStore`): node/edge lookup, kind filtering, impact radius, transitive tests, community lookup, graph stats, path normalisation (Windows backslashes + leading `./`), dedupe on multi-range hits.
-- New CLI commands: `graphify review-context`, `graphify detect-changes`, `graphify minimal-context`, `graphify affected-flows`, `graphify flows build`, `graphify review-eval`.
+- New CLI commands: `engram review-context`, `engram detect-changes`, `engram minimal-context`, `engram affected-flows`, `engram flows build`, `engram review-eval`.
 - New review pipeline modules: `review-context`, `detect-changes`, `minimal-context`, `flows`, `review-benchmark`. 34 vitest cases cover F3..F12 of the CRG alignment matrix.
 - Edge-relation canonicalisation: `extends` → `INHERITS`, `implements_interface` → `IMPLEMENTS`, etc.
 
 ### Track A3 — `@sentropic/llm-mesh` bridge (scaffold)
 
 - New dep `@sentropic/llm-mesh@0.1.0`.
-- New module `src/llm-mesh-bridge.ts`: `createGraphifyMesh()` builds a mesh from default provider adapters, `meshTextJsonClient(mesh)` wraps it as a graphify `TextJsonGenerationClient` for the wiki-description-generation `mesh` mode. Wiring of wiki-description-generation against the bridge follows in a future commit.
+- New module `src/llm-mesh-bridge.ts`: `createEngramMesh()` builds a mesh from default provider adapters, `meshTextJsonClient(mesh)` wraps it as an engram `TextJsonGenerationClient` for the wiki-description-generation `mesh` mode. Wiring of wiki-description-generation against the bridge follows in a future commit.
 
 ### Track E Lot 2 — office libs swap
 
@@ -541,7 +542,7 @@ Post-`0.7.19` minor: review-precision CLI, mesh bridge scaffold, office libs swa
 
 ### Track C2 — HTML accessibility
 
-- `graphify export html` (`toHtml` in `src/export.ts`) ships WCAG-AA-friendly accessibility patterns: skip link to controls, ARIA live region announcing graph state and selection, graph container with `role=application` and descriptive `aria-label`, search as ARIA combobox with labelled input and `role=listbox` results, vis.js keyboard navigation (arrows pan, +/- zoom, Enter selects, Esc deselects), F1/`?` help dialog (`role=dialog`, `aria-modal=true`), high-contrast toggle (`aria-pressed`) + `body.high-contrast` overrides + `@media (prefers-contrast: more)` pickup, `:focus-visible` outline rings, WCAG-AA contrast bumps.
+- `engram export html` (`toHtml` in `src/export.ts`) ships WCAG-AA-friendly accessibility patterns: skip link to controls, ARIA live region announcing graph state and selection, graph container with `role=application` and descriptive `aria-label`, search as ARIA combobox with labelled input and `role=listbox` results, vis.js keyboard navigation (arrows pan, +/- zoom, Enter selects, Esc deselects), F1/`?` help dialog (`role=dialog`, `aria-modal=true`), high-contrast toggle (`aria-pressed`) + `body.high-contrast` overrides + `@media (prefers-contrast: more)` pickup, `:focus-visible` outline rings, WCAG-AA contrast bumps.
 
 ### Tests
 
@@ -551,33 +552,33 @@ Post-`0.7.19` minor: review-precision CLI, mesh bridge scaffold, office libs swa
 
 Promote `0.7.19-rc.1` to stable after the real-corpus smoke run:
 
-- `graphify update` regenerated the local repo graph (2570 nodes, 4987 edges, 110 communities) and the public mystery pack graph (60 nodes, 81 edges, 7 communities) without regressions.
-- `portable-check` stays green on the graphify repo. Two pre-existing false positives on `graph.html` comment lines in the public pack are recorded as an intentional-delta in the scanner and tracked separately.
+- `engram update` regenerated the local repo graph (2570 nodes, 4987 edges, 110 communities) and the public mystery pack graph (60 nodes, 81 edges, 7 communities) without regressions.
+- `portable-check` stays green on the engram repo. Two pre-existing false positives on `graph.html` comment lines in the public pack are recorded as an intentional-delta in the scanner and tracked separately.
 - `npm test` 574 passed / 7 skipped / 0 failed; build OK.
 
 No code changes versus `0.7.19-rc.1`; see that section for the feature list.
 
 ## 0.7.19-rc.1 (2026-05-14)
 
-Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Graphify `v0.7.11..v0.7.19` and product accelerators on Descriptions and Reconciliation.
+Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Engram `v0.7.11..v0.7.19` and product accelerators on Descriptions and Reconciliation.
 
 ### Drift parity (`0.7.11..0.7.19`)
 
 - Port `.astro` extraction with regex-rescue for frontmatter + `<script>` block static and dynamic imports, tsconfig path aliases resolved (upstream `#850`, `#852`).
 - Port watch `.rebuild.lock` lifecycle: single PID line on acquire, unlink on release, live-PID `kill -0` check, stale-PID overwrite (upstream `#858`, `#859`).
-- Port `--no-cluster` flag for `graphify update` plus topology short-circuit that reuses existing community ids when the merged AST topology is unchanged (upstream `#824`).
-- Port `graphify extract --backend claude-cli` (writes assistant instructions, no provider API key read or persisted; upstream `#855`).
+- Port `--no-cluster` flag for `engram update` plus topology short-circuit that reuses existing community ids when the merged AST topology is unchanged (upstream `#824`).
+- Port `engram extract --backend claude-cli` (writes assistant instructions, no provider API key read or persisted; upstream `#855`).
 - `graph.json` now embeds `topology_signature` so writers and the watcher agree on the same recipe.
 
 ### Reconciliation (Track B infra)
 
-- `graphify ontology studio --write` exposes `POST /api/ontology/patch/{validate,dry-run,apply}` behind a loopback bind and a random hex24 bearer token (or `--token <value>`). All routes reuse the patch core; 401 without token, 405 without `--write`, 413 above 256 KB.
-- Public-pack ontology UAT config (`graphify.yaml`, ontology profile, decision log path) committed to the external `public-domaine-mystery-sagas-pack` repository.
+- `engram ontology studio --write` exposes `POST /api/ontology/patch/{validate,dry-run,apply}` behind a loopback bind and a random hex24 bearer token (or `--token <value>`). All routes reuse the patch core; 401 without token, 405 without `--write`, 413 above 256 KB.
+- Public-pack ontology UAT config (`engram.yaml`, ontology profile, decision log path) committed to the external `public-domaine-mystery-sagas-pack` repository.
 
 ### Descriptions (Track A infra + UI)
 
 - Cache invalidation: `checkWikiDescriptionFreshness` / `selectFreshWikiDescriptions` detect `graph_hash`, `prompt_version`, `mode`, `provider` and `model` divergence; the export pipeline filters stale sidecars at load time with a `console.warn` listing how many were dropped.
-- Ontology entity wiki pages now render validated description sidecars when `compileOntologyOutputs({ descriptions })` (or `graphify profile ontology-output --descriptions`) is invoked. `insufficient_evidence` sidecars are silently omitted.
+- Ontology entity wiki pages now render validated description sidecars when `compileOntologyOutputs({ descriptions })` (or `engram profile ontology-output --descriptions`) is invoked. `insufficient_evidence` sidecars are silently omitted.
 
 ### CRG (Track C spec only, no implementation in this release)
 
@@ -596,18 +597,18 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Graph
 
 ## 0.3.16 (2026-04-08)
 
-- Fix: `graphify query`, `serve`, and `benchmark` now work on NetworkX < 3.4 — version-safe shim for `node_link_graph()` at all call sites (#95)
+- Fix: `engram query`, `serve`, and `benchmark` now work on NetworkX < 3.4 — version-safe shim for `node_link_graph()` at all call sites (#95)
 - Fix: `.jsx` files now detected and extracted via the JS extractor — added to `CODE_EXTENSIONS` and `_DISPATCH` (#94)
-- Fix: `.graphify_python` no longer deleted in Step 9 cleanup across all 6 skill files — pipx users no longer hit `ModuleNotFoundError` on follow-up commands (#92)
+- Fix: `.engram_python` no longer deleted in Step 9 cleanup across all 6 skill files — pipx users no longer hit `ModuleNotFoundError` on follow-up commands (#92)
 
 ## 0.3.15 (2026-04-08)
 
-- Feat: Trae and Trae CN platform support (`graphify install --platform trae` / `trae-cn`)
+- Feat: Trae and Trae CN platform support (`engram install --platform trae` / `trae-cn`)
 - Fix: `skill-droid.md` was missing from PyPI package data — Factory Droid users couldn't install the skill
 - Fix: XSS in HTML legend — community labels now HTML-escaped before `innerHTML` injection
 - Fix: Shebang allowlist validation in `hooks.py` and all 6 skill files — prevents metacharacter injection from malicious binaries
 - Fix: `louvain_communities()` kwargs now inspected at runtime for cross-version NetworkX compatibility
-- Fix: pipx installs now detected correctly in git hooks (reads shebang from graphify binary)
+- Fix: pipx installs now detected correctly in git hooks (reads shebang from engram binary)
 - Fix: graspologic ANSI escape codes no longer corrupt PowerShell 5.1 scroll buffer
 - Docs: Japanese README added
 - Docs: `graph.json` + LLM workflow example added to README
@@ -615,7 +616,7 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Graph
 
 ## 0.3.14 (2026-04-08)
 
-- Fix: `graphify codex install` now also writes a PreToolUse hook to `.codex/hooks.json` so the graph reminder fires before every Bash tool call (#86)
+- Fix: `engram codex install` now also writes a PreToolUse hook to `.codex/hooks.json` so the graph reminder fires before every Bash tool call (#86)
 - Fix: `--update` now prunes ghost nodes from deleted files before merging new extraction (#51)
 
 ## 0.3.13 (2026-04-08)
@@ -624,7 +625,7 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Graph
 - Fix: Go AST method receivers and type declarations now use package directory scope, eliminating disconnected duplicate type nodes across files in the same package (#85)
 - Fix: PDFs inside Xcode asset catalogs (`.imageset`, `.xcassets`) are no longer misclassified as academic papers (#52)
 - Fix: `_resolve_cross_file_imports` is now guarded with `if py_paths` and wrapped in try/except so a Python parser crash can't abort extraction for non-Python files (#52)
-- Fix: Skill intermediate files (`.graphify_*.json`) now live in `graphify-out/` instead of project root, preventing git pollution (#81)
+- Fix: Skill intermediate files (`.engram_*.json`) now live in `engram-out/` instead of project root, preventing git pollution (#81)
 
 ## 0.3.12 (2026-04-07)
 
@@ -637,26 +638,26 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Graph
 
 ## 0.3.10 (2026-04-07)
 
-- Fix: Windows UnicodeEncodeError during `graphify install` — replaced arrow character with `->` in all print statements (#47)
+- Fix: Windows UnicodeEncodeError during `engram install` — replaced arrow character with `->` in all print statements (#47)
 - Add: skill version staleness check — warns when installed skill is older than the current package, across all platforms (#46)
 
 ## 0.3.9 (2026-04-07)
 
 - Add: `follow_symlinks` parameter to `detect()` and `collect_files()` — opt-in symlink following with circular symlink cycle detection (#33)
 - Fix: `watch.py` now uses `collect_files()` instead of manual rglob loop for consistency
-- Docs: Codex uses `$graphify .` not `/graphify .` (#36)
+- Docs: Codex uses `$engram .` not `/engram .` (#36)
 - Test: 5 new symlink tests (367 total)
 
 ## 0.3.8 (2026-04-07)
 
 - Add: C# inheritance and interface implementation extraction — `base_list` now emits `inherits` edges for both simple (`identifier`) and generic (`generic_name`) base types (#45)
-- Add: `graphify query "<question>"` CLI command — BFS/DFS traversal of `graph.json` without needing Claude Code skill (`--dfs`, `--budget N`, `--graph <path>` flags)
+- Add: `engram query "<question>"` CLI command — BFS/DFS traversal of `graph.json` without needing Claude Code skill (`--dfs`, `--budget N`, `--graph <path>` flags)
 - Test: 2 new C# inheritance tests (362 total)
 
 ## 0.3.7 (2026-04-07)
 
 - Add: Objective-C support (`.m`, `.mm`) — `@interface`, `@implementation`, `@protocol`, method declarations, `#import` directives, message-expression call edges
-- Add: `--obsidian-dir <path>` flag — write Obsidian vault to a custom directory instead of `graphify-out/obsidian`
+- Add: `--obsidian-dir <path>` flag — write Obsidian vault to a custom directory instead of `engram-out/obsidian`
 - Fix: semantic cache was only saving 4/17 files — relative paths from subagents now resolved against corpus root before existence check
 - Fix: 75 validation warnings per run for `file_type: "rationale"` — added `"rationale"` to `VALID_FILE_TYPES`
 - Test: 6 Objective-C tests; `.m`/`.mm` added to `test_collect_files_from_dir` supported set (360 total)
@@ -664,9 +665,9 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Graph
 ## 0.3.0 (2026-04-06)
 
 - Add: multi-platform support — Codex (`skill-codex.md`), OpenCode (`skill-opencode.md`), OpenClaw (`skill-claw.md`)
-- Add: `graphify install --platform <codex|opencode|claw>` routes skill to correct config directory
-- Add: `graphify codex install` / `opencode install` / `claw install` — writes AGENTS.md for always-on graph-first behaviour
-- Add: `graphify claude uninstall` / `codex uninstall` / `opencode uninstall` / `claw uninstall`
+- Add: `engram install --platform <codex|opencode|claw>` routes skill to correct config directory
+- Add: `engram codex install` / `opencode install` / `claw install` — writes AGENTS.md for always-on graph-first behaviour
+- Add: `engram claude uninstall` / `codex uninstall` / `opencode uninstall` / `claw uninstall`
 - Add: MIT license
 - Fix: `build()` was silently dropping hyperedges when merging multiple extractions
 - Refactor: `extract.py` 2527 → 1588 lines — replaced 12 copy-pasted language extractors with `LanguageConfig` dataclass + `_extract_generic()`
@@ -675,24 +676,24 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Graph
 
 ## 0.2.2 (2026-04-06)
 
-- Add: `graphify claude install` — writes graphify section to local CLAUDE.md + PreToolUse hook in `.claude/settings.json`
-- Add: `graphify claude uninstall` — removes section and hook
-- Add: `graphify hook install` — installs post-commit and post-checkout git hooks (platform-agnostic)
-- Add: `graphify hook uninstall` / `hook status`
-- Add: `graphify benchmark` CLI command
+- Add: `engram claude install` — writes engram section to local CLAUDE.md + PreToolUse hook in `.claude/settings.json`
+- Add: `engram claude uninstall` — removes section and hook
+- Add: `engram hook install` — installs post-commit and post-checkout git hooks (platform-agnostic)
+- Add: `engram hook uninstall` / `hook status`
+- Add: `engram benchmark` CLI command
 - Fix: node deduplication documented at all three layers
 
 ## 0.1.8 (2026-04-05)
 
-- Fix: follow-up questions now check for wiki first (graphify-out/wiki/index.md) before falling back to graph.json
-- Fix: --update now auto-regenerates wiki if graphify-out/wiki/ exists
+- Fix: follow-up questions now check for wiki first (engram-out/wiki/index.md) before falling back to graph.json
+- Fix: --update now auto-regenerates wiki if engram-out/wiki/ exists
 - Fix: community articles show truncation notice ("... and N more nodes") when > 25 nodes
-- UX: pipeline completion message now lists all available flags and commands so users know what graphify can do
+- UX: pipeline completion message now lists all available flags and commands so users know what engram can do
 
 ## 0.1.7 (2026-04-05)
 
 - Add: `--wiki` flag — generates Wikipedia-style agent-crawlable wiki from the graph (index.md + community articles + god node articles)
-- Add: `graphify/wiki.py` module with `to_wiki()` — cross-community wikilinks, cohesion scores, audit trail, navigation footer
+- Add: `engram/wiki.py` module with `to_wiki()` — cross-community wikilinks, cohesion scores, audit trail, navigation footer
 - Add: 14 wiki tests (245 total)
 - Fix: follow-up question example code now correctly splits node labels by `_` to extract verb prefixes (previous version used `def`/`fn` prefix matching which always returned zero results)
 
@@ -717,7 +718,7 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Graph
 - Token reduction benchmark auto-runs after every pipeline on corpora over 5,000 words
 - Fix: 292 edge warnings per run eliminated - stdlib/external edges now silently skipped
 - Fix: `build()` cross-extraction edges were silently dropped - now merged before assembly
-- Fix: `pip install graphify` → `pip install graphifyy` in skill Step 1 (critical install bug)
+- Fix: use the published package name in the `pip install` command of skill Step 1 (critical install bug)
 - Add: `--graphml` flag implemented in skill pipeline (was documented but not wired up)
 - Remove: pyvis dependency, dead lib/ folder, misplaced eval reports from tests/
 - Add: 5 HTML renderer tests (223 total)
@@ -737,7 +738,7 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Graph
 - Add: `worked/` directory with eval reports (karpathy-repos 71.5x benchmark, httpx, mixed-corpus)
 - Fix: pytest not found in CI - added explicit `pip install pytest` step
 - Fix: README test count (163 → 212), language table, worked examples links
-- Docs: README reframed as Claude Code skill; Karpathy problem → graphify answer framing
+- Docs: README reframed as Claude Code skill; Karpathy problem → engram answer framing
 
 ## 0.1.0 (2026-04-03)
 
@@ -747,8 +748,8 @@ Initial release.
 - Leiden community detection via graspologic with oversized community splitting
 - SHA256 semantic cache - warm re-runs skip unchanged files
 - MCP stdio server - `query_graph`, `get_node`, `get_neighbors`, `shortest_path`, `god_nodes`
-- Memory feedback loop - Q&A results saved to `graphify-out/memory/`, extracted on `--update`
+- Memory feedback loop - Q&A results saved to `engram-out/memory/`, extracted on `--update`
 - Obsidian vault export with wikilinks, community tags, Canvas layout
 - Security module - URL validation, safe fetch with size cap, path guards, label sanitisation
-- `graphify install` CLI - copies skill to `~/.claude/skills/` and registers in `CLAUDE.md`
+- `engram install` CLI - copies skill to `~/.claude/skills/` and registers in `CLAUDE.md`
 - Parallel subagent extraction for docs, papers, and images

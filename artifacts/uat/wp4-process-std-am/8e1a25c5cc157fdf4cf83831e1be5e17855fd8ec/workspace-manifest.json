@@ -1,5 +1,5 @@
 {
-  "schema": "graphify_workspace_manifest_v1",
+  "schema": "engram_workspace_manifest_v1",
   "schema_version": 1,
   "contract": "workspace-bundle-contract-v1",
   "generated_at": "2026-06-27T14:45:57.028Z",
@@ -27,7 +27,7 @@
     {
       "name": "reconciliation-candidates",
       "path": "reconciliation-candidates.json",
-      "schema": "graphify_ontology_reconciliation_candidates_v1",
+      "schema": "engram_ontology_reconciliation_candidates_v1",
       "present": true,
       "sha256": "7b4fefa0ed2d3e72c16d73eb5857e4f19fd5ac8f4fe621d9b70b1d7ae2da1f81",
       "size_bytes": 563,
@@ -45,10 +45,10 @@
     {
       "name": "scene-hierarchies",
       "path": "scene-hierarchies.json",
-      "schema": "graphify_scene_hierarchies_v1",
+      "schema": "engram_scene_hierarchies_v1",
       "present": true,
-      "sha256": "3f1ef31f5ef7be719cfc96861bcbe619e5af2c3ae7040b8d9d7b034ad3ae43cf",
-      "size_bytes": 1573,
+      "sha256": "952b7bc7f0e3c5f56ae0eef9134971535323b6a85a29e3b39fc3eccc6d85805e",
+      "size_bytes": 1571,
       "role": "hierarchy"
     }
   ]

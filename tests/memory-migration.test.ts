@@ -79,7 +79,7 @@ function refCanonical(value: unknown): string {
   return JSON.stringify(value);
 }
 function refReceipt(kind: string, value: unknown): Digest {
-  return ("sha256:" + createHash("sha256").update("graphify-memory/" + kind + "/v1\0" + refCanonical(value)).digest("hex")) as Digest;
+  return ("sha256:" + createHash("sha256").update("engram-memory/" + kind + "/v1\0" + refCanonical(value)).digest("hex")) as Digest;
 }
 
 describe("pinned-intake migration matrix", () => {

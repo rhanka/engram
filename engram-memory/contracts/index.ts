@@ -1273,7 +1273,7 @@ export interface AdminBootstrapRequestV1 {
   store_id: OpaqueRef;
   // §5.5(b): MUST equal the live storage fence epoch; the engine refuses FENCE_LOST before any dispatch otherwise.
   storage_epoch: Cursor;
-  // graphify never interprets admin_credential_ref (§5.10) — it is opaque and handed to the AdminProviderPort verbatim.
+  // engram never interprets admin_credential_ref (§5.10) — it is opaque and handed to the AdminProviderPort verbatim.
   admin_credential_ref: OpaqueRef;
   deadline_at: Instant;
 }
@@ -1354,7 +1354,7 @@ export interface MemoryPortV2 {
   proposeReconciliation(request: ReconciliationRequestV1): Promise<Result<ReconciliationOutcomeV1>>;
   invalidateProjections(request: ProjectionInvalidationRequestV1): Promise<Result<ProjectionInvalidationReceiptV1>>;
   readiness(): Promise<Result<OperationalCapabilityReceiptV1>>;
-  // §5.5: the single graphify-mediated admin entry point. Engine steps: no admin_provider => CAPABILITY_UNAVAILABLE;
+  // §5.5: the single engram-mediated admin entry point. Engine steps: no admin_provider => CAPABILITY_UNAVAILABLE;
   // shape-invalid => INVALID_SCHEMA; bootstrap => FENCE_LOST unless request.storage_epoch equals the live fence epoch (before dispatch);
   // then dispatch to admin_provider per discriminant and pass its Result through (a port denial surfaces as UNAUTHORIZED).
   admin(request: AdminOperationRequestV1): Promise<Result<AdminEpochReceiptV1>>;

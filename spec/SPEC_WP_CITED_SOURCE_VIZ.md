@@ -30,7 +30,7 @@
 - `OntologyEvidenceRecord` (`src/types.ts:510`) **already declares** `quote?: string` and
   `confidence?: number`. The omission on `OntologyCitation` is drift, not a boundary.
 - `src/citations.ts` already ships the full downstream machinery the producer reuses:
-  `CITATIONS_INLINE_TOP_K = 8`, schema `graphify_ontology_citations_v1`, sidecar relpath
+  `CITATIONS_INLINE_TOP_K = 8`, schema `engram_ontology_citations_v1`, sidecar relpath
   `ontology/citations.json`, `citationKey`, `unionCitations`, `foldCitationsInto`,
   `selectTopCitations`, `aggregateCitations`, `backfillCitations`, `computeCitationSignature`,
   `writeCitationsSidecar`, `reprojectCitationsLLMFree`.
@@ -137,7 +137,7 @@ So a `pdf` ref is **invalid without a `page`**, whereas an `md`/`txt`/`web` ref 
   render unchanged. `citationKey` identity is unaffected by the new fields (key still derived from
   locators, NOT from `quote`/`confidence`) — otherwise union dedup would break.
 - AC0.3 — SPEC_CITATIONS gets a delta note: the "no verbatim-quote capture" v1 non-goal is reversed;
-  `quote?`/`confidence?` are now first-class optional; `graphify_ontology_citations_v1` is declared
+  `quote?`/`confidence?` are now first-class optional; `engram_ontology_citations_v1` is declared
   the public cited-source contract.
 - AC0.4 — Golden: re-projecting an existing sidecar (`reprojectCitationsLLMFree`) is byte-stable
   before/after the type change for graphs that have no `quote` field.

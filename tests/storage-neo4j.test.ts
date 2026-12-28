@@ -4,7 +4,7 @@
  * real Neo4j connection is required. A gated live suite at the bottom runs
  * only when ENGRAM_TEST_NEO4J_URI is set.
  */
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import Graph from "graphology";
 import { contractFixture, describeGraphStoreContract } from "./helpers/graph-store-contract.js";
 import type { GraphStore, StoreTestDeps } from "../src/storage/types.js";
@@ -27,8 +27,6 @@ interface InMemoryNeo4jState {
   allStatements: RecordedStatement[];
   closed: boolean;
   driverClosed: boolean;
-  legacyMeta?: boolean;
-  catalogError?: Error;
 }
 
 function makeFakeDriver(state: InMemoryNeo4jState) {
@@ -37,10 +35,6 @@ function makeFakeDriver(state: InMemoryNeo4jState) {
       const entry = { text, params: params ?? {} };
       state.statements.push(entry);
       state.allStatements.push(entry);
-      if (text.startsWith("MATCH (:GraphifyMeta)")) {
-        if (state.catalogError) return Promise.reject(state.catalogError);
-        return Promise.resolve({ records: state.legacyMeta ? [{}] : [] });
-      }
       return Promise.resolve({ records: [] });
     },
     close() {
@@ -331,7 +325,6 @@ describe("Neo4j adapter: EngramMeta", () => {
         (s.text.includes("MERGE") || s.text.includes("CREATE") || s.text.includes("SET")),
     );
     expect(metaStatement).toBeDefined();
-    expect(metaStatement?.text).not.toContain("GraphifyMeta");
     expect(metaStatement?.text).toContain("SET current += $metadata");
     expect(metaStatement?.params).toMatchObject({
       namespace: "meta_test",
@@ -373,49 +366,7 @@ describe("Neo4j adapter: EngramMeta", () => {
     const readStatement = state.allStatements.find(
       (s) => s.text.includes("MATCH (m:EngramMeta"),
     );
-    expect(readStatement?.text).not.toContain("GraphifyMeta");
     expect(readStatement?.text).toContain("LIMIT 1");
-  });
-});
-
-describe("Neo4j adapter: legacy label refusal", () => {
-  it.each(["verify", "read", "push", "dry-run", "replace", "clear", "query"])(
-    "refuses to %s before running any ordinary statement",
-    async (operation) => {
-      const state: InMemoryNeo4jState = {
-        legacyMeta: true, statements: [], allStatements: [], closed: false, driverClosed: false,
-      };
-      const store = await makeNeo4jStore(state);
-      const { G, communities } = contractFixture();
-      const actions = {
-        verify: () => store.verifyConnection(),
-        read: () => store.readSnapshotMeta(),
-        push: () => store.pushGraph(G, communities),
-        "dry-run": () => store.pushGraph(G, communities, { dryRun: true }),
-        replace: () => store.pushGraph(G, communities, { mode: "replace" }),
-        clear: () => store.clear!({ force: true }),
-        query: () => store.query!("MATCH (n) RETURN n"),
-      };
-      try {
-        await expect(actions[operation as keyof typeof actions]()).rejects.toThrow(/GraphifyMeta.*EngramMeta/);
-        expect(state.allStatements.map(({ text }) => text)).toEqual(["MATCH (:GraphifyMeta) RETURN 1 LIMIT 1"]);
-      } finally {
-        await store.close();
-      }
-    },
-  );
-
-  it("propagates catalog probe failures to the caller", async () => {
-    const state: InMemoryNeo4jState = {
-      catalogError: new Error("catalog unavailable"),
-      statements: [], allStatements: [], closed: false, driverClosed: false,
-    };
-    const store = await makeNeo4jStore(state);
-    try {
-      await expect(store.readSnapshotMeta()).rejects.toThrow("catalog unavailable");
-    } finally {
-      await store.close();
-    }
   });
 });
 
@@ -501,7 +452,7 @@ describe("Neo4j adapter: label/relation sanitization", () => {
 // ---------------------------------------------------------------------------
 
 describe("Neo4j adapter: dryRun", () => {
-  it("returns correct counts and only runs the read-only legacy probe", async () => {
+  it("returns correct counts without running a statement", async () => {
     const state: InMemoryNeo4jState = {
       statements: [],
       allStatements: [],
@@ -516,7 +467,7 @@ describe("Neo4j adapter: dryRun", () => {
 
     expect(result.nodes).toBe(G.order);
     expect(result.edges).toBe(G.size);
-    expect(state.allStatements.map(({ text }) => text)).toEqual(["MATCH (:GraphifyMeta) RETURN 1 LIMIT 1"]);
+    expect(state.allStatements).toEqual([]);
   });
 
   it("dryRun after a real push leaves snapshot meta unchanged", async () => {
@@ -537,8 +488,7 @@ describe("Neo4j adapter: dryRun", () => {
 
     await store.pushGraph(altG, new Map(), { dryRun: true });
 
-    expect(state.allStatements.slice(countAfterReal).map(({ text }) => text))
-      .toEqual(["MATCH (:GraphifyMeta) RETURN 1 LIMIT 1"]);
+    expect(state.allStatements).toHaveLength(countAfterReal);
     await store.close();
   });
 });
@@ -701,7 +651,7 @@ describe.skipIf(!process.env.ENGRAM_TEST_NEO4J_URI)(
     const uri = process.env.ENGRAM_TEST_NEO4J_URI!;
     const user = process.env.ENGRAM_NEO4J_USER ?? "neo4j";
     const password = process.env.ENGRAM_NEO4J_PASSWORD ?? "password";
-    const namespace = `graphify_test_${Date.now()}`;
+    const namespace = `engram_test_${Date.now()}`;
 
     it("push → readSnapshotMeta → clear round-trip against a real Neo4j", async () => {
       const { createNeo4jGraphStore } = await import("../src/storage/neo4j.js");

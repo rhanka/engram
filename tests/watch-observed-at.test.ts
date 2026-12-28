@@ -26,8 +26,7 @@ it("ignores state directories by segment while watching ordinary filenames", asy
     const ignored = (observe.mock.calls[0]![1]!.ignored as Array<(path: string) => boolean | RegExp>)
       .find((rule) => typeof rule === "function")!;
     expect(ignored(join(root, ".engram", "graph.json"))).toBe(true);
-    expect(ignored(join(root, "graphify-out", "graph.json"))).toBe(true);
-    expect(ignored(join(root, "parser.graphify-out.ts"))).toBe(false);
+    expect(ignored(join(root, "parser.engram.ts"))).toBe(false);
   } finally {
     vi.clearAllTimers();
     vi.useRealTimers();
@@ -72,7 +71,6 @@ async function rebuild(root: string, options: Parameters<typeof rebuildCode>[2] 
 beforeEach(() => {
   vi.stubEnv("SOURCE_DATE_EPOCH", undefined);
   vi.stubEnv("ENGRAM_CHANGED", undefined);
-  vi.stubEnv("GRAPHIFY_CHANGED", undefined);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(FIRST);
 });
@@ -94,7 +92,7 @@ describe("Git observation provenance on real rebuilds", () => {
       source_hash: git(root, "rev-parse", "HEAD"),
       observed_at: FIRST,
       source_id: expect.any(String),
-      adapter_version: "graphify-git/1",
+      adapter_version: "engram-git/1",
     });
     vi.setSystemTime(SECOND);
     await rebuild(root);

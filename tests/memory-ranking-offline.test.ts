@@ -89,7 +89,7 @@ describe("offline lexical recall", () => {
 
     expect(recalled.value.rank_receipt.profile).toBe("offline_lexical_v1");
     expect(recalled.value.rank_receipt.profile_version).toBe("1.0.0");
-    expect(recalled.value.rank_receipt.scoring_formula_ref).toBe("graphify-memory:offline-lexical-recency:v1");
+    expect(recalled.value.rank_receipt.scoring_formula_ref).toBe("engram-memory:offline-lexical-recency:v1");
     expect(recalled.value.rank_receipt.profile_config_digest).toMatch(/^sha256:[0-9a-f]{64}$/);
 
     const ids = recalled.value.records.map((entry) => entry.record.record_id);

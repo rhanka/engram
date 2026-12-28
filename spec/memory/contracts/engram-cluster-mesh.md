@@ -34,7 +34,7 @@
 - `ClusterMeshCutoverStore`, `ClusterMeshBackfillPort`, `ClusterMeshRollbackVerificationPort`, and `ClusterMeshPersistencePorts` (`sentropic repository (origin/main 913e3bcbc): packages/cluster-mesh/src/persistence/ports.ts:80-101`) `[FACT: sentropic repository (origin/main 913e3bcbc): packages/cluster-mesh/src/persistence/ports.ts:80-101]`.
 
 ### 2.2 Legacy Interfaces Retired by MCP-L7 (`plan/08-BRANCH_MEMORY_FINALIZATION.md:219`)
-- `H2aGraphifyMemoryPort` (`sentropic repository (origin/main 913e3bcbc): packages/cluster-mesh/src/memory.ts:24-42`): Pre-R15 shadow-query stub retired in `MCP-L7` once `MCP-L4`–`MCP-L6` are in place `[FACT: plan/08-BRANCH_MEMORY_FINALIZATION.md:219; sentropic repository (origin/main 913e3bcbc): packages/cluster-mesh/src/memory.ts:24-42]`.
+- `H2aEngramMemoryPort` (`sentropic repository (origin/main 913e3bcbc): packages/cluster-mesh/src/memory.ts:24-42`): Pre-R15 shadow-query stub retired in `MCP-L7` once `MCP-L4`–`MCP-L6` are in place `[FACT: plan/08-BRANCH_MEMORY_FINALIZATION.md:219; sentropic repository (origin/main 913e3bcbc): packages/cluster-mesh/src/memory.ts:24-42]`.
 - `CapabilityGatedError('memory_replication')` throw in `MemoryReplicationPort` (`sentropic repository (origin/main 913e3bcbc): packages/cluster-mesh/src/memory.ts:5-16`, « Future W-C cache seam »): Replaced by the transactional DB-cluster sync implementation below `[FACT: sentropic repository (origin/main 913e3bcbc): packages/cluster-mesh/src/memory.ts:5-16]`.
 
 ### 2.3 Proposed Interfaces (`proposed` / `new` — to be built under R15 Spec Plan)

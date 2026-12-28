@@ -1,4 +1,3 @@
-import { legacyNeo4jMetaLabel } from "../legacy-state-names.js";
 import { assertionIdentityOf, edgeKey } from "../graph.js";
 import { assertSupportedGraphFormat } from "../graph.js";
 import { mirrorObservationWarnings } from "./mirror-diagnostics.js";
@@ -121,9 +120,9 @@ function computeTopologySignature(G: Graph): string {
 function deriveNamespace(target: string): string {
   try {
     const url = new URL(target);
-    return url.hostname.replace(/[^A-Za-z0-9_]/g, "_") || "graphify";
+    return url.hostname.replace(/[^A-Za-z0-9_]/g, "_") || "engram";
   } catch {
-    return "graphify";
+    return "engram";
   }
 }
 
@@ -226,14 +225,6 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
   // ---------------------------------------------------------------------------
   // Internal Cypher helpers
   // ---------------------------------------------------------------------------
-
-  async function assertCurrentMetaLabel(session: Neo4jSession): Promise<void> {
-    const result = await session.run(`MATCH (:${legacyNeo4jMetaLabel}) RETURN 1 LIMIT 1`) as { records: unknown[] };
-    if (!Array.isArray(result?.records)) throw new Error("Neo4j metadata label check returned no result.");
-    if (result.records.length) {
-      throw new Error(`Neo4j has legacy ${legacyNeo4jMetaLabel} metadata. Copy it to EngramMeta first. See docs/operations/storage-name-migration.md.`);
-    }
-  }
 
   async function runStatement(
     session: Neo4jSession,
@@ -403,7 +394,6 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
       await driver.verifyConnectivity();
       const session = driver.session(config.database ? { database: config.database } : undefined);
       try {
-        await assertCurrentMetaLabel(session);
       } finally {
         await session.close();
       }
@@ -426,7 +416,6 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
       );
 
       try {
-        await assertCurrentMetaLabel(session);
         if (options.dryRun) {
           return { nodes: nodeCount, edges: edgeCount, warnings: [], durationMs: Date.now() - start };
         }
@@ -463,7 +452,6 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
         config.database ? { database: config.database } : undefined,
       );
       try {
-        await assertCurrentMetaLabel(session);
         return localMeta.get(namespace) ?? await readSnapshotMetaFromBackend(session);
       } finally {
         await session.close();
@@ -487,7 +475,6 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
         config.database ? { database: config.database } : undefined,
       );
       try {
-        await assertCurrentMetaLabel(session);
         await runStatement(
           session,
           `MATCH (n {namespace: $namespace}) DETACH DELETE n`,
@@ -504,7 +491,6 @@ async function createNeo4jGraphStoreBody(config: Neo4jGraphStoreConfig, deps: St
         config.database ? { database: config.database } : undefined,
       );
       try {
-        await assertCurrentMetaLabel(session);
         return await session.run(statement, params ?? {});
       } finally {
         await session.close();

@@ -88,7 +88,7 @@ describe("MemoryRecordV2 contract", () => {
     if (!validatedCandidate.ok) return;
 
     expect(validatedCandidate.value.payload_digest).toBe(
-      "sha256:df5abcbf1d1091794c1f37efcd89e5f7bd6b91afa631e29f084178d35c55e913",
+      "sha256:a752e2c4532ac29252727c654b01ec2944c13469abda2f6645b2a270da41dfe1",
     );
     expect(knowledgePayloadDigest({ ...candidate, components: [...candidate.components] })).toBe(
       validatedCandidate.value.payload_digest,

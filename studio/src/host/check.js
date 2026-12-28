@@ -9,5 +9,5 @@ export function active(signal) {
 export const text = v => typeof v === "string" && v.length > 0;
 export const count = n => Number.isSafeInteger(n) && n >= 0;
 export const strings = v => Array.isArray(v) && v.every(text);
-export const schema = (value, name) => [`engram_${name}_v1`, `graphify_${name}_v1`].includes(value);
+export const schema = (value, name) => value === `engram_${name}_v1`;
 export const compact = data => Object.fromEntries(Object.entries(data).filter(([,v]) => v != null));

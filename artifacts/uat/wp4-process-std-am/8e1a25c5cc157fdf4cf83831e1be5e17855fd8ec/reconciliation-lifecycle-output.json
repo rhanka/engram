@@ -1,6 +1,6 @@
 {
   "_note": "Lifecycle states on hierarchy edges, routed by the REAL buildSceneHierarchySidecar. Stable IDs = raw PROCESS_STD registry ids (verbatim, D2). Reference/validated -> authoritative tree lane; candidate/proposed/inferred/guessed/rejected/superseded -> overlay lane.",
-  "schema": "graphify_scene_hierarchies_v1",
+  "schema": "engram_scene_hierarchies_v1",
   "graph_hash": "uat-lifecycle",
   "input_arcs": [
     {
@@ -156,7 +156,7 @@
     }
   ],
   "sidecar": {
-    "schema": "graphify_scene_hierarchies_v1",
+    "schema": "engram_scene_hierarchies_v1",
     "generated_at": "2026-06-27T14:45:57.028Z",
     "graph_hash": "uat-lifecycle",
     "hierarchies": {

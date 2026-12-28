@@ -63,9 +63,9 @@
       "src/ontology-guardian/openerp-constraints.ts": "905521cc1e2c7386f2ce74f7fe60fceaa7a00d099f345676415b6e76330e99ba",
       "src/ontology-guardian/openerp-governed.ts": "57adcb8289340c6a2d05c8f65579e7b483e47e09551763ccc5fd9ecab2212074",
       "src/ontology-guardian/openerp-mappings.ts": "9d74fc3d642c3fee38a581ed4d860c6098b0f6a369f655fc9be507664bc6899e",
-      "src/ontology-guardian/openerp-profile.ts": "d276bb10f1aea577b1f8040dbacba97f8ca9b8f3e915fdc9f5f85c4bbbefde05",
-      "src/ontology-guardian/openerp-registry.ts": "4b48a86596ebe882485e137c9190733c89075ea0b120474a2550666691a73a42",
-      "tests/compare-openerp-full-suite.mjs": "3e753cd77f8db87167c0a492e151dea3cb593aaeeff885d664154d5f5478f323",
+      "src/ontology-guardian/openerp-profile.ts": "d5e526f3a50e1fccb711111e5fc09c89d08d9a3a47c6c2d68a81af82d694eed2",
+      "src/ontology-guardian/openerp-registry.ts": "f57a39bbbfe3a65acfc2e2c7dd27cfff1abc638937fdda1d3ca6092ad92bd7cc",
+      "tests/compare-openerp-full-suite.mjs": "3bc62d0245d43ff240e9aeb16b2df9eeec61d2dd021f3cfc640879aabed0fbf0",
       "tests/compare-openerp-full-suite.self-test.mjs": "1e07acb23765d7f3230438d2ced750300c93219a6292c312160dda055dff16b2",
       "tests/fixtures/openerp/RETROCESSION-openerp-ontology.md": "c655288b478b1d18acdfb1a9ab35f632c948f37745225d84adead2f93df6ab45",
       "tests/fixtures/openerp/SHA256SUMS": "f74f34b829eb25ee248f21db76ed85a2a4c117e13594dcb845fd5303b65b032a",
@@ -75,22 +75,22 @@
       "tests/ontology-guardian-openerp-admission.test.ts": "0de50c487431a8abae2db66968e4e3f2052a09297c3c62351796897d64077f85",
       "tests/ontology-guardian-openerp-migrations.test.ts": "a1d23f1a128ad56bc6fec419769289188d5b7743ecb0b4deffe74bc3d2679b3a",
       "tests/ontology-guardian-openerp-typeproof.test.ts": "30cce74a6cf9b77f811e42f92d88cedf76f6e8886ae72261be96dc2145a68cbd",
-      "tests/ontology-guardian-openerp-vectors.test.ts": "b24a0cf5003e207e9d46fde2166f7749f9dcf6de69214d1d1c4e9e363a3c83a7",
+      "tests/ontology-guardian-openerp-vectors.test.ts": "08b29a14b92c37a45438c0b63187cafc3bcd5807450ae05ff85529cade76bccb",
       "tests/openerp-mutant-proof.mjs": "0c23b121d1a4d1e4ff1bcf34a9ef88678afd05d6908fac9a45a95e6f5299d0e5",
       "tsconfig.openerp-types.json": "c3573bf6cde41f6072b8346478378af22feea7ec4dfb9112726eb1a56bc912e3"
     },
     "inputSetSha256": "e63f90b5259318bb77e7359b514f9f419ce3ba7e3c62b8069f7dc645d608c495",
-    "comparisonToolSha256": "3e753cd77f8db87167c0a492e151dea3cb593aaeeff885d664154d5f5478f323",
-    "frozenSpec": "SPEC-openerp-ontology-FROZEN-761beb41.md",
-    "frozenSpecSha256": "761beb417cc33c9181b0d1a74a8a59ca4350bf7970f99076d4ec5874250bbd93"
+    "comparisonToolSha256": "3bc62d0245d43ff240e9aeb16b2df9eeec61d2dd021f3cfc640879aabed0fbf0",
+    "frozenSpec": "SPEC-openerp-ontology-FROZEN-4ab37c53.md",
+    "frozenSpecSha256": "4ab37c5361421a5aabff06cb922dea8a93c3ec453b4e9b458958ecccc8195cf1"
   },
   "environment": {
     "node": "v22.22.1",
     "nodeBinary": "/usr/bin/node",
     "platform": "linux",
     "arch": "x64",
-    "nodeModules": "/home/antoinefa/src/graphify-wt-openerp/node_modules",
-    "npmCache": "/home/antoinefa/src/graphify-wt-openerp/.graphify/scratch/openerp-suite/npm-cache"
+    "nodeModules": "/home/antoinefa/src/engram-wt-openerp/node_modules",
+    "npmCache": "/home/antoinefa/src/engram-wt-openerp/.engram/scratch/openerp-suite/npm-cache"
   },
   "scope": "Pinned .baseline detached worktree; one installation shared by symlinks; same Node/environment/npm cache; top-level and engram-memory builds on both sides. See retained setup.json and full command logs.",
   "base": {
@@ -133,15 +133,15 @@
   "artifacts": {
     "base-8b93ba6b-vitest.json.gz": {
       "path": "tests/fixtures/openerp-full-suite-evidence/base-8b93ba6b-vitest.json.gz",
-      "rawSha256": "2ba3e1328e20e4b0f9b98dc531b278f7946b407c846178418529d6a232bd4281",
-      "compressedSha256": "63898243380f0df8102ea2a1bd0fb44faa98c5faddaea8479c78a8d1faff54e7",
-      "rawBytes": 2683755
+      "rawSha256": "ec2ca8513ba255ffd1fa365a22d9b09bc912bdf8fa33d56fe8340b9184dfe84a",
+      "compressedSha256": "38091d7e6ac561b94220e710f5f3957bd507d0e276e55a7b427c3882a27b0a3f",
+      "rawBytes": 2682077
     },
     "branch-8b93ba6b-vitest.json.gz": {
       "path": "tests/fixtures/openerp-full-suite-evidence/branch-8b93ba6b-vitest.json.gz",
-      "rawSha256": "8469a1d0fc842df96c3f100f922f8d999f497e2d3b8383f694c3206d407875ce",
-      "compressedSha256": "2b5f2831a2a6150cd0c16e3ca1d7af471560a6c8ce0c89408c575ca67aaa7168",
-      "rawBytes": 2704105
+      "rawSha256": "bcf46e1973d71c3f1dcc5ab0dddfd1db58ccfd09a2208de4bdf60e9fe28ce1ca",
+      "compressedSha256": "e2b7617751dfc168db6daabada236e4c793cd047e0c560ac0d88aa65b2464e62",
+      "rawBytes": 2702417
     },
     "base-8b93ba6b-typescript.txt.gz": {
       "path": "tests/fixtures/openerp-full-suite-evidence/base-8b93ba6b-typescript.txt.gz",

@@ -88,7 +88,7 @@ describe("profile prompt builder", () => {
   it("builds a discovery prompt that requires reviewable proposals", () => {
     const state = promptState();
     const sample: OntologyDiscoverySample = {
-      schema: "graphify_ontology_discovery_sample_v1",
+      schema: "engram_ontology_discovery_sample_v1",
       profile_id: state.profile.id,
       profile_version: state.profile.version,
       profile_hash: state.profile.profile_hash,

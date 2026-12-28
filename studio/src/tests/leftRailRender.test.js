@@ -65,7 +65,7 @@ function buildTypeTree(graph, classHierarchies) {
 function loadMysteryHierarchies() {
   const packPath = resolve(
     process.env.HOME ?? "",
-    "src/public-domaine-mystery-sagas-pack/.graphify/studio/class-hierarchies.json",
+    "src/public-domaine-mystery-sagas-pack/.engram/studio/class-hierarchies.json",
   );
   if (existsSync(packPath)) {
     try {

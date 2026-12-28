@@ -259,7 +259,7 @@ function writeOntologyPatchFixture(root: string): {
       outputs: {
         ontology: {
           enabled: true,
-          artifact_schema: "graphify_ontology_outputs_v1",
+          artifact_schema: "engram_ontology_outputs_v1",
           canonical_node_types: ["Component"],
           source_node_types: [],
           occurrence_node_types: [],
@@ -350,7 +350,7 @@ function writeOntologyReconciliationFixture(root: string): ReturnType<typeof wri
   writeFileSync(
     fixture.candidatesPath,
     JSON.stringify({
-      schema: "graphify_ontology_reconciliation_candidates_v1",
+      schema: "engram_ontology_reconciliation_candidates_v1",
       graph_hash: "graph-hash",
       profile_hash: "profile-hash",
       generated_at: "2026-05-09T00:00:00.000Z",
@@ -622,7 +622,6 @@ describe("MCP stdio server", () => {
       expect(stats).toContain("Edges: 3");
       expect(stats).toContain("Communities: 2");
 
-      await expect(client.readResource({ uri: "graphify://stats" })).rejects.toThrow(/Unknown resource/);
       const godNodes = resourceText(await client.readResource({ uri: "engram://god-nodes" }));
       expect(godNodes).toContain("God nodes (most connected):");
       expect(godNodes).toContain("BetaRepository");

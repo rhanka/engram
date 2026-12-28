@@ -159,7 +159,7 @@ On `MUTATION_OUTCOME_UNKNOWN` at step 3 or 4, resend the identical call with the
 
 ## Sources
 
-Candidate `graphify-wt-mcpl4` `HEAD` `fb223377`:
+Candidate `engram-wt-mcpl4` `HEAD` `fb223377`:
 - `src/mcp/memory/contracts.ts`: 142-156 (ids, names), 164-191 (neutral bindings), 196-223 (excluded ops), 229-246 (disclosable states), 260-306 (limits, default policy; 269-270 opaque-ref bytes, 284 instant pattern, 295 argument ceiling), 311-355 (inputs), 360-417 (outputs; 370-376 capture statuses), 437-458 (envelope).
 - `src/mcp/memory/schemas.ts`: 81-82, 112-115, 845-853 (instants), 88-92, 873-884, 1009-1021 (opaque refs, NFC, 1-512 bytes), 890-893 (candidate id), 940-960 (argument ceiling), 127-213 (sub-schemas; 155-165, 190-198 `observed_at`/`expires_at` as Instant), 219-357 (input schemas), 497-522, 2699-2705 (admission `record_id`), 579-678 (outputs), 895-904 (key bytes), 1323-1345 (component `citation_ids` 1-256 distinct), 1425-1523 (cross-references; 1451-1463 unique `component_id`), 1526-1600 (retention, reconciliation), 1634-1662 (evidence `citation_ids` 1-256 distinct, resolving).
 - `src/mcp/memory/errors.ts`: 84-397 (codes, retriable, messages), 424-435 (constant messages), 404-422 and 583-595 (`NOT_FOUND` normalization), 437-440 (protocol error), 669-720 (unknown outcome).

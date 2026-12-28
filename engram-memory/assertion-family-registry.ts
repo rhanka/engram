@@ -256,7 +256,7 @@ export interface AssertionFamilyRegistryOptionsV1 {
   registry_version?: string;
 }
 
-export const RECONCILIATION_REGISTRY_ID: OpaqueRef = "registry:graphify-assertions";
+export const RECONCILIATION_REGISTRY_ID: OpaqueRef = "registry:engram-assertions";
 
 /**
  * Builds the versioned assertion-family registry. Every proposal stores the

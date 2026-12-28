@@ -92,7 +92,7 @@ export interface DisplayModel {
   kind: "entity" | "type" | "taxonomy" | "candidate" | "overview" | string;
   /**
    * Description Track A integration: when `kind === "entity"` and the entity
-   * has a wiki description sidecar entry (graphify_wiki_description_v1), the
+   * has a wiki description sidecar entry (engram_wiki_description_v1), the
    * sidecar markdown MUST be rendered as part of `description`. This is the
    * "description in central reading surface" rule.
    */
@@ -100,7 +100,7 @@ export interface DisplayModel {
 }
 ```
 
-**Description integration rule (Track A native):** `resolveDisplayModel` reads the wiki descriptions sidecar (`.engram/wiki/descriptions.json` schema `graphify_wiki_description_v1`) when present, and concatenates the entity description + registry facts in the same Markdown block. Track A descriptions are not a separate display mode; they are the body of the entity display.
+**Description integration rule (Track A native):** `resolveDisplayModel` reads the wiki descriptions sidecar (`.engram/wiki/descriptions.json` schema `engram_wiki_description_v1`) when present, and concatenates the entity description + registry facts in the same Markdown block. Track A descriptions are not a separate display mode; they are the body of the entity display.
 
 ## Contract: workspace shell layout
 
@@ -186,7 +186,7 @@ Until the DS ships these, the workspace runs on the local fallback adapter (`tok
 ## Resolved decisions (2026-05-19)
 
 1. **Profile view extensions slot** — locked at `outputs.workspace.view_state` in `ontology-profile.yaml`. Convention parity with the already-shipping `outputs.html.*` and `outputs.wiki.*` blocks. Profile declares its own sub-keys (e.g. `processes`, `evidence_modes`) and a profile adapter under `src/workspace/profile-adapters/` resolves them. Engram core does not interpret these sub-keys; an unknown adapter falls through to the generic display.
-2. **`displayRef` candidate scheme** — locked at `candidate:<id>` where `<id>` is the reconciliation candidate identifier from `graphify_ontology_reconciliation_candidates_v1`. Stale-fallback policy: when the referenced entity is absent from the current graph (refresh between candidate generation and display), the candidate stays visible with a `entity absente du graphe courant — rebuild requis` banner; queue navigation is not auto-skipped, so drift is loud, not hidden.
+2. **`displayRef` candidate scheme** — locked at `candidate:<id>` where `<id>` is the reconciliation candidate identifier from `engram_ontology_reconciliation_candidates_v1`. Stale-fallback policy: when the referenced entity is absent from the current graph (refresh between candidate generation and display), the candidate stays visible with a `entity absente du graphe courant — rebuild requis` banner; queue navigation is not auto-skipped, so drift is loud, not hidden.
 3. **Track A `insufficient_evidence` rendering** — hide the description block entirely, parity with the current wiki rendering (`SPEC_WIKI_ENTITY_DESCRIPTIONS.md > insufficient-evidence behavior`). The rest of the entity central view (graph context, evidence list, audit trail) stays rendered. No placeholder, no status badge: zero visual noise for profiles that have not generated descriptions yet.
 
 All Lot 1 open questions are now closed. Implementation may proceed.
@@ -197,9 +197,9 @@ All Lot 1 open questions are now closed. Implementation may proceed.
 - process-std-am display model: `/home/antoinefa/src/process-std-am/viewer/src/lib/displayModel.js`
 - process-std-am shell: `/home/antoinefa/src/process-std-am/viewer/src/App.svelte`
 - process-std-am components: `/home/antoinefa/src/process-std-am/viewer/src/components/`
-- Track A sidecar schema: `spec/SPEC_WIKI_ENTITY_DESCRIPTIONS.md > graphify_wiki_description_v1`
+- Track A sidecar schema: `spec/SPEC_WIKI_ENTITY_DESCRIPTIONS.md > engram_wiki_description_v1`
 - Track C visual encoding: `spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md`
-- Reconciliation queue schema: `spec/SPEC_ONTOLOGY_LIFECYCLE_RECONCILIATION.md > graphify_ontology_reconciliation_candidates_v1`
+- Reconciliation queue schema: `spec/SPEC_ONTOLOGY_LIFECYCLE_RECONCILIATION.md > engram_ontology_reconciliation_candidates_v1`
 - Patch core: `src/ontology-patch.ts`, `src/ontology-reconciliation.ts`
 
 ## Studio UI target — process-std-AM alignment (recorded 2026-05-27, user UAT on the public pack)

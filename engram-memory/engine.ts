@@ -408,7 +408,7 @@ function defaultTrust(payloadDigest: Digest, evidenceDigest: Digest, issuedAt: s
   const fields = {
     class: "asserted" as const,
     evidence_digest: evidenceDigest,
-    verifier_id: "graphify-memory:asserted",
+    verifier_id: "engram-memory:asserted",
     verifier_version: "1",
     issued_at: issuedAt,
     revocation_epoch: "0",
@@ -1686,7 +1686,7 @@ export function createMemoryPortV2(dependencies: MemoryEngineDependenciesV2): Gu
         reconciliation: { family_refs: [] },
         derivation: {
           source_record_ids: [request.source_record_id],
-          transform_ref: "graphify-memory:capitalise:v1",
+          transform_ref: "engram-memory:capitalise:v1",
           transform_receipt_digest: transformReceipt,
         },
       };
@@ -1936,7 +1936,7 @@ export function createMemoryPortV2(dependencies: MemoryEngineDependenciesV2): Gu
     },
     admin: async (request): Promise<Result<AdminEpochReceiptV1>> => {
       const provider = dependencies.admin_provider;
-      // §5.5(a): absent provider refuses before any other check — graphify never ships a default administrator (§5.10).
+      // §5.5(a): absent provider refuses before any other check — engram never ships a default administrator (§5.10).
       if (provider === undefined) return unavailable("admin", "no admin_provider is injected");
       const checked = validateAdminOperationRequest(request);
       if (!checked.ok) return operationFailure("admin", checked);

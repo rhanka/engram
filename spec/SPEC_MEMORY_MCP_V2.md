@@ -26,7 +26,7 @@ Four existing surfaces require explicit treatment:
 
 | Existing surface | Evidence, relative to its repository | Required disposition |
 |---|---|---|
-| Mesh memory shadow protocol | Sentropic: `packages/cluster-mesh/src/memory.ts`, exported by `src/index.ts` | Retire the public `H2aGraphifyMemoryPort` / `createGraphifyMemoryAdapter` channel in the coordinated migration. |
+| Mesh memory shadow protocol | Sentropic: `packages/cluster-mesh/src/memory.ts`, exported by `src/index.ts` | Retire the public `H2aEngramMemoryPort` / `createEngramMemoryAdapter` channel in the coordinated migration. |
 | h2a memory clients, compatibility adapters, vendored contracts, and D11 | h2a: `packages/h2a/src/runtime/memory/` | Retire legacy dispatch; re-anchor D11 in host-owned `AdmissionPolicy` and `EvidenceVerifierPort` implementations. |
 | Read-only canonical revalidation | Engram: `engram-memory/contracts/index.ts`, `memory-store.ts`, `sqlite.ts`, `postgres.ts` | Reuse `revalidateReadOnly`; add the missing scope enforcement and pure scoped snapshot behavior. |
 | X2b memory graph projection | Engram: `src/storage/memory-projection.ts`, `src/storage/file.ts` | Preserve X2b persistence and invalidation guarantees; integrate authorized memory envelopes into the graph only through a controlled assembly that preserves foreign objects and refuses uncontrolled replacement of the assembled graph. |
@@ -766,7 +766,7 @@ h2a MUST consume public cluster-mesh exports. Direct product imports MUST NOT by
 
 ### Existing mesh surface
 
-The existing `H2aGraphifyMemoryPort`, `createGraphifyMemoryAdapter`, and associated shadow-query protocol form an alternative memory channel.
+The existing `H2aEngramMemoryPort`, `createEngramMemoryAdapter`, and associated shadow-query protocol form an alternative memory channel.
 
 The memory-delivering mesh release MUST retire that public channel and its active consumers. It MUST NOT retain a separately usable shadow protocol alongside the six-tool route.
 
@@ -783,7 +783,7 @@ packages/h2a/src/runtime/memory/promote-client.ts
 packages/h2a/src/runtime/memory/port-v1.ts
 packages/h2a/src/runtime/memory/port-v2-adapter.ts
 packages/h2a/src/runtime/memory/port-v2-compat.ts
-packages/h2a/src/runtime/memory/graphify-contracts-v2.vendored.ts
+packages/h2a/src/runtime/memory/engram-contracts-v2.vendored.ts
 packages/h2a/src/runtime/memory/d11-ceremony.ts
 ```
 

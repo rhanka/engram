@@ -1,8 +1,8 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { execGit } from "../src/git.js";
 import { WIKI_DESCRIPTION_PROMPT_VERSION, buildWikiDescriptionCacheKey } from "../src/wiki-descriptions.js";
 
@@ -233,75 +233,17 @@ async function runMain(
 }
 
 describe("public CLI runtime commands", () => {
-  it.each([".graphify", "graphify-out"])("refuses to read the implicit graph in %s and queries the converted graph", async (legacy) => {
+
+  it("reports current and explicit project paths from the skill runtime", async () => {
     const root = tempProject();
     writeGraph(root);
-    renameSync(join(root, ".engram"), join(root, legacy));
-
-    const failed = await runCli(["explain", "BetaRepository"], root, { interceptExit: true });
-    expect(failed.exitCode).toBe(1);
-    expect(failed.errors).toEqual([expect.stringContaining("engram migrate-state")]);
-    expect(existsSync(join(root, ".engram"))).toBe(false);
-
-    const migration = await runCli(["migrate-state", "--apply"], root);
-    expect(migration.exitCode).toBe(0);
-    const result = await runCli(["explain", "BetaRepository"], root);
-    expect(result.exitCode).toBe(0);
-    expect(result.logs.join("\n")).toContain("Node: BetaRepository");
-  });
-
-  it("reads a project graph independently of legacy user state", async () => {
-    const root = tempProject();
-    writeGraph(root);
-    const home = tempProject();
-    vi.stubEnv("HOME", home);
-    vi.stubEnv("USERPROFILE", home);
-    mkdirSync(join(home, ".graphify"));
-    try {
-      const result = await runCli(["explain", "BetaRepository"], root);
-      expect(result.exitCode).toBe(0);
-      expect(result.errors).toEqual([]);
-      expect(result.logs.join("\n")).toContain("Node: BetaRepository");
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-
-  it("rejects a used legacy dotenv key without installing or printing its value", async () => {
-    const dir = tempProject();
-    writeFileSync(join(dir, ".env"), "GRAPHIFY_STORE=private-value\n");
-    writeGraph(dir);
-    try {
-      const result = await runCli(["store", "push"], dir, { interceptExit: true });
-      expect(result.exitCode).toBe(1);
-      expect(result.errors).toEqual([expect.stringContaining("GRAPHIFY_STORE is set. Use ENGRAM_STORE instead.")]);
-      expect(result.errors.join("\n")).not.toContain("private-value");
-      expect(process.env.GRAPHIFY_STORE).toBeUndefined();
-      expect((await runCli(["explain", "BetaRepository"], dir)).exitCode).toBe(0);
-    } finally {
-      delete process.env.GRAPHIFY_STORE;
-    }
-  });
-
-  it("requires migration before the skill runtime reports current paths", async () => {
-    const root = tempProject();
-    writeGraph(root);
-    renameSync(join(root, ".engram"), join(root, ".graphify"));
-
-    const failed = await runSkillRuntime(["paths"], root, { interceptExit: true });
-    expect(failed.exitCode).toBe(1);
-    expect(failed.errors).toEqual([expect.stringContaining("engram migrate-state")]);
-
     const explicit = tempProject();
     writeGraph(explicit);
-    const converted = await runSkillRuntime(["paths", explicit], root, { interceptExit: true });
-    expect(converted.exitCode).toBe(0);
-    expect(JSON.parse(converted.logs.join("\n"))).toMatchObject({ stateDir: join(explicit, ".engram") });
 
-    expect((await runCli(["migrate-state", "--apply"], root)).exitCode).toBe(0);
-    const result = await runSkillRuntime(["paths"], root);
+    const result = await runSkillRuntime(["paths"], root, { interceptExit: true });
     expect(JSON.parse(result.logs.join("\n"))).toMatchObject({ stateDir: join(root, ".engram") });
-    expect(result.logs.join("\n")).not.toContain(".graphify");
+    const other = await runSkillRuntime(["paths", explicit], root, { interceptExit: true });
+    expect(JSON.parse(other.logs.join("\n"))).toMatchObject({ stateDir: join(explicit, ".engram") });
   });
 
   it("supports path and explain commands", async () => {
@@ -500,13 +442,13 @@ describe("public CLI runtime commands", () => {
     writeFileSync(
       descriptionsPath,
       JSON.stringify({
-        schema: "graphify_wiki_description_index_v1",
+        schema: "engram_wiki_description_index_v1",
         graph_hash: graphHash,
         prompt_version: WIKI_DESCRIPTION_PROMPT_VERSION,
         nodes: {},
         communities: {
           "0": {
-            schema: "graphify_wiki_description_v1",
+            schema: "engram_wiki_description_v1",
             target_id: "community:0",
             target_kind: "community",
             graph_hash: graphHash,
@@ -548,13 +490,13 @@ describe("public CLI runtime commands", () => {
     writeFileSync(
       descriptionsPath,
       JSON.stringify({
-        schema: "graphify_wiki_description_index_v1",
+        schema: "engram_wiki_description_index_v1",
         graph_hash: "stale-graph",
         prompt_version: WIKI_DESCRIPTION_PROMPT_VERSION,
         nodes: {},
         communities: {
           "0": {
-            schema: "graphify_wiki_description_v1",
+            schema: "engram_wiki_description_v1",
             target_id: "community:0",
             target_kind: "community",
             graph_hash: "stale-graph",
@@ -1631,7 +1573,7 @@ describe("skill runtime artifact parity", () => {
     const samplesRoot = join(dir, ".engram", "calibration");
     const deepJsonl = join(imageDir, "batch", "deep.jsonl");
     writeFileSync(manifestPath, JSON.stringify({
-      schema: "graphify_image_dataprep_manifest_v1",
+      schema: "engram_image_dataprep_manifest_v1",
       source_state_hash: "state",
       mode: "batch",
       artifact_count: 1,
@@ -1745,7 +1687,7 @@ describe("skill runtime artifact parity", () => {
     ], dir);
     const discoverySample = JSON.parse(readFileSync(discoverySamplePath, "utf-8"));
     writeFileSync(discoveryProposalsPath, JSON.stringify({
-      schema: "graphify_ontology_discovery_proposals_v1",
+      schema: "engram_ontology_discovery_proposals_v1",
       profile_hash: discoverySample.profile_hash,
       sample_hash: discoverySample.sample_hash,
       proposals: [{

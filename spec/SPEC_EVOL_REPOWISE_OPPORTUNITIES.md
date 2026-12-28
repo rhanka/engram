@@ -20,7 +20,7 @@ The 2026-07-06 intake produced a 31-row bucketed table (4 adopt / 8 must-audit /
 
 ## 1. Curated responses — pointer (not duplicated)
 
-The full mechanism analysis (wiki-page corpus, `answer_cache`, confidence gating, `human_notes`, lifecycle) and the three-target adoption design (Engram code corpora / process-std-am / nc-fullstack) live in **`spec/SPEC_EVOL_CURATED_RESPONSES.md`** (DRAFT, 5 open decisions). Join point on our side: the `answer: null` offline seam of `graphify_answer_pack_v1` (`src/retrieval/answer-pack.ts:33`, slot at `:150`, assembler at `:235`; CLI `answer` `src/cli.ts:5601`; MCP `answer_graph` `src/serve.ts:905`). Its open decisions are **not** repeated in §15; the two lists are disjoint by construction (§15.D2 touches the savings-accounting decision that spec already flagged as separable — it is folded here, superseding that spec's open decision 5).
+The full mechanism analysis (wiki-page corpus, `answer_cache`, confidence gating, `human_notes`, lifecycle) and the three-target adoption design (Engram code corpora / process-std-am / nc-fullstack) live in **`spec/SPEC_EVOL_CURATED_RESPONSES.md`** (DRAFT, 5 open decisions). Join point on our side: the `answer: null` offline seam of `engram_answer_pack_v1` (`src/retrieval/answer-pack.ts:33`, slot at `:150`, assembler at `:235`; CLI `answer` `src/cli.ts:5601`; MCP `answer_graph` `src/serve.ts:905`). Its open decisions are **not** repeated in §15; the two lists are disjoint by construction (§15.D2 touches the savings-accounting decision that spec already flagged as separable — it is folded here, superseding that spec's open decision 5).
 
 ## 2. Counterfactual savings accounting
 
@@ -94,7 +94,7 @@ The full mechanism analysis (wiki-page corpus, `answer_cache`, confidence gating
 
 **Adoption target(s).** `Engram core` (review lane). Not mesh, not process-std-am.
 
-**Data joins & gaps.** We already extract git *topology*: `src/extract-git.ts` builds Commit/Branch/File nodes with PARENT_OF / ON_BRANCH / MODIFIES edges (adapter `graphify-git/1`, `:6`), default window 200 commits (`:8`), powering the git-flow view (#265). What's missing is the *derived features layer*: no per-commit diffstat (lines±), no entropy, no subsystem count, no author-experience accumulation, no is_fix classifier, and no join from those to `review-analysis` (`buildBlastRadius`, `src/review-analysis.ts:159`, counts only structural facts). Joins: (a) extend the extract-git walk with `--numstat`-derived features (one pass, same subprocess posture); (b) store as a derived sidecar or Commit-node attributes (decision §15.D1 — this is the git-intelligence axis, shared with co-change/ownership §13); (c) surface raw features + per-feature explanation in `review-delta` output.
+**Data joins & gaps.** We already extract git *topology*: `src/extract-git.ts` builds Commit/Branch/File nodes with PARENT_OF / ON_BRANCH / MODIFIES edges (adapter `engram-git/1`, `:6`), default window 200 commits (`:8`), powering the git-flow view (#265). What's missing is the *derived features layer*: no per-commit diffstat (lines±), no entropy, no subsystem count, no author-experience accumulation, no is_fix classifier, and no join from those to `review-analysis` (`buildBlastRadius`, `src/review-analysis.ts:159`, counts only structural facts). Joins: (a) extend the extract-git walk with `--numstat`-derived features (one pass, same subprocess posture); (b) store as a derived sidecar or Commit-node attributes (decision §15.D1 — this is the git-intelligence axis, shared with co-change/ownership §13); (c) surface raw features + per-feature explanation in `review-delta` output.
 
 **Cost: M.** The feature extraction is S; the axis decision, storage, and review-lane surfacing make it M.
 
@@ -142,7 +142,7 @@ The full mechanism analysis (wiki-page corpus, `answer_cache`, confidence gating
 
 **Adoption target(s).** `Engram core` (Studio + wiki) **and** `process-std-am` (tours over validated hierarchies: "walk the AM lot structure in ratification order" is the same mechanism on a different corpus). `nc-fullstack` consumes tours shipped in packs.
 
-**Data joins & gaps.** We have the sidecar substrate (two-lane `graphify_scene_hierarchies_v1`, `src/scene-hierarchies.ts:39`, WP4 G2 signed 2/2 — contract **frozen**, so tours must NOT be jammed into it), Studio group-by/collapse, community labels, and wiki pages (`src/wiki.ts`). We have **no** entry-point ranking (no `is_entry_point` flag in `GraphNode`, `src/types.ts:46-75`), no tour artifact, no per-node curated overlay class. Joins: (a) entry-point scoring from our own signals (package.json `bin`/`main`, filename stems, in/out-degree, PageRank); (b) a standalone `graphify_tour_v1` sidecar (schema mirroring the hierarchy sidecar's id discipline); (c) Studio tour player (walks the scene, highlights per step); (d) optionally a wiki "onboarding" page narrating the ordered stops (one LLM call, respecting no-key: skip narration offline, serve the deterministic order).
+**Data joins & gaps.** We have the sidecar substrate (two-lane `engram_scene_hierarchies_v1`, `src/scene-hierarchies.ts:39`, WP4 G2 signed 2/2 — contract **frozen**, so tours must NOT be jammed into it), Studio group-by/collapse, community labels, and wiki pages (`src/wiki.ts`). We have **no** entry-point ranking (no `is_entry_point` flag in `GraphNode`, `src/types.ts:46-75`), no tour artifact, no per-node curated overlay class. Joins: (a) entry-point scoring from our own signals (package.json `bin`/`main`, filename stems, in/out-degree, PageRank); (b) a standalone `engram_tour_v1` sidecar (schema mirroring the hierarchy sidecar's id discipline); (c) Studio tour player (walks the scene, highlights per step); (d) optionally a wiki "onboarding" page narrating the ordered stops (one LLM call, respecting no-key: skip narration offline, serve the deterministic order).
 
 **Cost: M.** Ranking S, sidecar S, Studio player is the M.
 
@@ -275,8 +275,8 @@ Phase-1 shape: three S-sized, decision-light lots (#1-#3) that are each independ
 *Reco:* (a) now; (c) only if a defect-corpus opportunity appears (e.g. via the public-pack or radar histories).
 
 **D6 — Tours: standalone sidecar or WP4 contract addendum?**
-*Subject:* §9 — where the guided-tour artifact lives relative to the frozen, signed `graphify_scene_hierarchies_v1` contract.
-*Options:* (a) new standalone `graphify_tour_v1` sidecar (same id discipline, separate file, no peer renegotiation); (b) addendum to the WP4 G2 bundle contract (peer negotiation, one bundle).
+*Subject:* §9 — where the guided-tour artifact lives relative to the frozen, signed `engram_scene_hierarchies_v1` contract.
+*Options:* (a) new standalone `engram_tour_v1` sidecar (same id discipline, separate file, no peer renegotiation); (b) addendum to the WP4 G2 bundle contract (peer negotiation, one bundle).
 *Reversibility:* (a) high; (b) medium (contract changes are signed).
 *Reco:* (a) — the signed contract stays frozen; process-std-am adopts the tour sidecar later by reference if it proves out on code corpora.
 

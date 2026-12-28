@@ -63,11 +63,11 @@ Source files under `src/` are cited by path and line. Paths start at the Engram 
 | 8 | Writers | The Studio "writes only through the same patch core used by CLI and MCP" (LC:365). | Three callers of `applyOntologyPatch` (`src/cli.ts:3304–3309`, `src/serve.ts:1368–1376`, `src/ontology-studio.ts:543`). A bare `appendFileSync` (`src/ontology-patch.ts:573–576`). | §13 |
 | 9 | Trust | The reconciliation algorithm "MUST reject any candidate pair whose two members are of different trust tiers" so a note "can never be merged into or over ground truth". The application point is the ontology lot (MEM:157–163). | A queue-time predicate only (`src/ontology-reconciliation.ts:264–267`). `accept_match` validation checks existence only (`src/ontology-patch.ts:386–391`). | §12 |
 | 10 | Stale marker | "mark derived artifacts stale or run an explicit rebuild" (LC:216). | Apply writes `needs_update` (`src/ontology-patch.ts:650`). Queue staleness reads it (`src/ontology-reconciliation-api.ts:72–79`). | §14 |
-| 11 | Existing logs | Malformed-line warnings (LC:335). | The reader skips malformed and non-object lines with a warning and unwraps `{ patch }` records (`src/ontology-patch.ts:239–258`). Legacy `graphify_*` identifiers are accepted (`src/schema-ids.ts:46–48`). | §15 |
+| 11 | Existing logs | Malformed-line warnings (LC:335). | The reader skips malformed and non-object lines with a warning and unwraps `{ patch }` records (`src/ontology-patch.ts:239–258`). | §15 |
 | 12 | Empty graph hash | — | The context falls back to `""` (`src/ontology-patch-context.ts:107`). A patch without `graph_hash` normalizes to `""`, and the equality test then passes (`src/ontology-patch.ts:497,524`). | §13 |
 | 13 | Input status | Example patch has `status: "proposed"` (LC:159). | The audit file is chosen from the verb or the input status, the record status from the verb alone (`src/ontology-patch.ts:579,642`). A patch of another verb whose input status is `rejected` therefore lands in the audit file of the `reject_*` verbs with the record status `applied`. | §13 |
 
-LC and ALG examples predate the rename and show `engram_*` identifiers (LC:156,278,294). This amendment uses the shipped `engram_*` identifiers (`src/ontology-patch.ts:8–10`; `src/schema-ids.ts:4–8`).
+LC and ALG examples show `engram_*` identifiers (LC:156,278,294). This amendment uses the same shipped identifiers (`src/ontology-patch.ts:8–10`).
 
 ## 4. Exact changes to the lifecycle specification
 
@@ -232,7 +232,7 @@ The decision context also carries the compiled per-type normalizer map, which ex
 | LOG-4 | A record is a **decision** when its effective patch has a non-empty string `operation` and its `status` is `applied` or `rejected`. The status is read on the effective patch, or on the record when the effective patch has none. `rejected` is the status the engine writes for the two `reject_*` verbs (`src/ontology-patch.ts:642`). It does not mean that the patch was refused. |
 | LOG-5 | Order is entry order in the file. `applied_at` and `created_at` are data and never order entries. |
 | LOG-6 | Identity is the `id` of the effective patch. The first decision with a given `id` is the decision. Every later one has no effect (`duplicate_id`). |
-| LOG-7 | Schema identifiers `engram_ontology_patch_v1` and `graphify_ontology_patch_v1` are both accepted (`src/schema-ids.ts:46–48`). No record is rewritten (`:4–8`). The identifier is checked on new writes only: a stored record with another `schema` value is still read (§7). |
+| LOG-7 | Only the schema identifier `engram_ontology_patch_v1` is accepted. No record is rewritten. The identifier is checked on new writes only: a stored record with another `schema` value is still read (§7). |
 | LOG-8 | No sequence number and no chained hash is stored in a record. The log is a git-tracked file that merges by union. A stored chain would break at every merge. |
 | LOG-9 | Every scalar string member that the fold or the validator reads (`id`, `operation`, `status`, the target identifiers, `alias`, `label`, `type`, the statuses, `decision_id`) is read as the shipped helper reads it: trimmed, and missing when it is empty after trimming or is not a string (`src/ontology-patch.ts:322–324,485–504`). Array members are read as the shipped helper reads them too: an entry that is not a string or holds only whitespace is dropped, and a kept entry is **not** trimmed (`:326–330`). Evidence references therefore compare by exact string, as at the pin (`:369–371`). Created-identifier derivation (§8) hashes the trimmed patch `id`. |
 | LOG-10 | The fold expects at most one base node per `id`. If a base repeats an `id`, the first occurrence in base order is the node, as in the shipped lookup (`src/ontology-patch.ts:344–346`). Later occurrences are ignored and reported once in `issues` with the warning code `duplicate_base_node_id`. The fold stays total (PRJ-3). A relation `id` may be absent, and it may repeat: the compiled `id` is derived from the triple, so two equal triples share one (`src/ontology-output.ts:389–402`). `reject_relation` by `relation_id` rejects **every** relation that carries the identifier. |
@@ -566,7 +566,7 @@ Artifact entries reuse the member names of the workspace manifest (`src/workspac
 | Rule | Statement |
 |---|---|
 | CMP-1 | No shipped reader gives a decision an effect on a derived artifact (§3 row 1). This amendment therefore defines effects for the first time, and that **is** an observable change on upgrade. Recorded decisions take effect in every view: a merged node leaves the scene. Write-time validation tightens from the base state to the projected state: a patch that is valid at the pin, such as a second `accept_match` of one candidate (`src/ontology-patch.ts:386–391`), can be refused as `conflict`, `not_admitted` or `trust_refused`. The release notes of the lots that land L3 and L7 state both. Log reading does not regress: listing, digest and preview (CMP-2, CMP-5). |
-| CMP-2 | Every tolerance of the shipped reader stays: skipped malformed and non-object lines, unwrapped `{ patch }` records, both identifier families (`src/ontology-patch.ts:239–258`; `src/schema-ids.ts:46–48`). |
+| CMP-2 | Every tolerance of the shipped reader stays: skipped malformed and non-object lines, unwrapped `{ patch }` records (`src/ontology-patch.ts:239–258`). |
 | CMP-3 | Opaque entries never block a write. They have no effect, are listed with their line number, and enter the digest. A log that kept conflict markers after a merge stays usable. Publication refuses a log that holds an opaque entry (Port §8). |
 | CMP-4 | A record without `summary` follows RBS-4. A record with a repeated `id` follows LOG-6. |
 | CMP-5 | Records written under this amendment stay readable by the pinned engine: its reader lists them and gives them no meaning (`src/ontology-patch.ts:204–267`). `summary` is an added member of an open record (`:37`). |
@@ -589,7 +589,7 @@ Files live under `contracts/ontology-studio-data-port/v1/vectors/` (Port §10). 
 | LV-LOG-05 | Two records swapped. | Digest differs. |
 | LV-LOG-06 | A malformed line and three merge conflict markers. | Four `opaque`. Digest differs. Other dispositions unchanged. |
 | LV-LOG-07 | A wrapped `{ patch }` record, then the same with another `recorded_at`. | `effective`. Digest differs. Projection equal. |
-| LV-LOG-08 | A record with `graphify_ontology_patch_v1`. | `effective`. |
+| LV-LOG-08 | A record with `engram_ontology_patch_v1`. | `effective`. |
 | LV-LOG-09 | A record holding the number `1e999`. | `opaque`. |
 | LV-LOG-10 | A record with `status: "proposed"`. | `not_a_decision`. |
 | LV-LOG-11 | Two records with one `id`. | Second is `duplicate_id`. |

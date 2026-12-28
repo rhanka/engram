@@ -4,7 +4,7 @@ Status: validated for implementation
 
 Date: 2026-07-22
 
-Local baseline: `main` at `d9d2b23` (pending, untagged `@sentropic/graphify@0.17.2`; npm `latest` was `0.17.1` on 2026-07-22)
+Local baseline: `main` at `d9d2b23` (pending, untagged `@sentropic/engram@0.17.2`; npm `latest` was `0.17.1` on 2026-07-22)
 
 Track parent: `01KW89F1ZD6TSXAWRXYQQPSD9Y`
 

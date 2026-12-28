@@ -257,7 +257,7 @@ it("proposal_id is SHA-256 over the D5 proposal domain and exactly the seven ide
     "right_record_id",
   ]);
   const expected = `sha256:${createHash("sha256")
-    .update("graphify-memory/proposal/v1\0", "utf8")
+    .update("engram-memory/proposal/v1\0", "utf8")
     .update(canonicalizeJcs(identity), "utf8")
     .digest("hex")}`;
   expect(proposal.proposal_id).toBe(expected);

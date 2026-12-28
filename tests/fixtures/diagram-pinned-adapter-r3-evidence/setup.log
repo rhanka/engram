@@ -38,7 +38,7 @@ npm warn Unknown env config "globalignorefile". This will stop working in the ne
 > @sentropic/engram@0.21.3 build
 > node scripts/gen-st-tokens.mjs && tsup && npm run build:studio
 
-gen-st-tokens: wrote /home/antoinefa/src/graphify-wt-dpadapter/src/workspace/tokens-st-css.generated.ts (108614 bytes css)
+gen-st-tokens: wrote /home/antoinefa/src/engram-wt-dpadapter/src/workspace/tokens-st-css.generated.ts (108614 bytes css)
 CLI Building entry: {"index":"src/index.ts","llm-mesh":"src/llm-mesh.ts","memory-tools":"src/memory-tools/index.ts","time-reference":"src/time-reference/index.ts","memory-substrate":"src/memory-substrate/index.ts"}
 CLI Using tsconfig: tsconfig.json
 CLI Building entry: {"cli":"src/cli.ts"}
@@ -48,13 +48,13 @@ CLI Using tsconfig: tsconfig.json
 CLI Building entry: {"skill-runtime":"src/skill-runtime.ts"}
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
-CLI Using tsup config: /home/antoinefa/src/graphify-wt-dpadapter/tsup.config.ts
+CLI Using tsup config: /home/antoinefa/src/engram-wt-dpadapter/tsup.config.ts
 CLI tsup v8.5.1
-CLI Using tsup config: /home/antoinefa/src/graphify-wt-dpadapter/tsup.config.ts
+CLI Using tsup config: /home/antoinefa/src/engram-wt-dpadapter/tsup.config.ts
 CLI tsup v8.5.1
-CLI Using tsup config: /home/antoinefa/src/graphify-wt-dpadapter/tsup.config.ts
+CLI Using tsup config: /home/antoinefa/src/engram-wt-dpadapter/tsup.config.ts
 CLI tsup v8.5.1
-CLI Using tsup config: /home/antoinefa/src/graphify-wt-dpadapter/tsup.config.ts
+CLI Using tsup config: /home/antoinefa/src/engram-wt-dpadapter/tsup.config.ts
 CLI Target: node20
 CLI Target: node20
 ESM Build start
@@ -188,7 +188,7 @@ npm warn Unknown env config "globalignorefile". This will stop working in the ne
 npm warn Unknown builtin config "globalignorefile". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 npm warn Unknown env config "globalignorefile". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 
-> graphify-ontology-studio-app@0.1.0 build
+> engram-ontology-studio-app@0.1.0 build
 > vite build
 
 vite v7.3.3 building client environment for production...
@@ -223,7 +223,7 @@ dist/assets/index-DPuV5bz5.js              384.38 kB │ gzip: 127.96 kB
 npm warn Unknown builtin config "globalignorefile". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 npm warn Unknown env config "globalignorefile". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 
-> graphify-ontology-studio-app@0.1.0 build
+> engram-ontology-studio-app@0.1.0 build
 > vite build
 
 vite v7.3.3 building client environment for production...
@@ -254,8 +254,8 @@ computing gzip size...
 dist-singlefile/layoutWorker-R3M9r_h0.js      3.32 kB
 dist-singlefile/index.html                2,678.60 kB │ gzip: 851.86 kB
 ✓ built in 9.65s
-build-studio-app: single-file template -> /home/antoinefa/src/graphify-wt-dpadapter/studio/dist/studio-template.html
-build-studio-app: /home/antoinefa/src/graphify-wt-dpadapter/studio/dist -> /home/antoinefa/src/graphify-wt-dpadapter/dist/studio-app
+build-studio-app: single-file template -> /home/antoinefa/src/engram-wt-dpadapter/studio/dist/studio-template.html
+build-studio-app: /home/antoinefa/src/engram-wt-dpadapter/studio/dist -> /home/antoinefa/src/engram-wt-dpadapter/dist/studio-app
 exit:0
 -rwxr-xr-x 1 antoinefa antoinefa     703 Oct 28 09:43 dist/cli-compat.js
 -rwxr-xr-x 1 antoinefa antoinefa 5147990 Oct 28 09:43 dist/cli.js
@@ -297,7 +297,7 @@ npm warn Unknown env config "globalignorefile". This will stop working in the ne
 > @sentropic/engram@0.21.3 build
 > node scripts/gen-st-tokens.mjs && tsup && npm run build:studio
 
-gen-st-tokens: wrote /home/antoinefa/src/graphify-wt-dpadapter/.baseline/src/workspace/tokens-st-css.generated.ts (108614 bytes css)
+gen-st-tokens: wrote /home/antoinefa/src/engram-wt-dpadapter/.baseline/src/workspace/tokens-st-css.generated.ts (108614 bytes css)
 CLI Building entry: {"index":"src/index.ts","llm-mesh":"src/llm-mesh.ts","memory-tools":"src/memory-tools/index.ts","time-reference":"src/time-reference/index.ts","memory-substrate":"src/memory-substrate/index.ts"}
 CLI Using tsconfig: tsconfig.json
 CLI Building entry: {"cli":"src/cli.ts"}
@@ -307,13 +307,13 @@ CLI Using tsconfig: tsconfig.json
 CLI Building entry: {"skill-runtime":"src/skill-runtime.ts"}
 CLI Using tsconfig: tsconfig.json
 CLI tsup v8.5.1
-CLI Using tsup config: /home/antoinefa/src/graphify-wt-dpadapter/.baseline/tsup.config.ts
+CLI Using tsup config: /home/antoinefa/src/engram-wt-dpadapter/.baseline/tsup.config.ts
 CLI tsup v8.5.1
-CLI Using tsup config: /home/antoinefa/src/graphify-wt-dpadapter/.baseline/tsup.config.ts
+CLI Using tsup config: /home/antoinefa/src/engram-wt-dpadapter/.baseline/tsup.config.ts
 CLI tsup v8.5.1
-CLI Using tsup config: /home/antoinefa/src/graphify-wt-dpadapter/.baseline/tsup.config.ts
+CLI Using tsup config: /home/antoinefa/src/engram-wt-dpadapter/.baseline/tsup.config.ts
 CLI tsup v8.5.1
-CLI Using tsup config: /home/antoinefa/src/graphify-wt-dpadapter/.baseline/tsup.config.ts
+CLI Using tsup config: /home/antoinefa/src/engram-wt-dpadapter/.baseline/tsup.config.ts
 CLI Target: node20
 CLI Target: node20
 ESM Build start
@@ -469,7 +469,7 @@ npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install
 npm warn Unknown builtin config "globalignorefile". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 npm warn Unknown env config "globalignorefile". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 
-> graphify-ontology-studio-app@0.1.0 build
+> engram-ontology-studio-app@0.1.0 build
 > vite build
 
 vite v7.3.3 building client environment for production...
@@ -504,7 +504,7 @@ dist/assets/index-DPuV5bz5.js              384.38 kB │ gzip: 127.96 kB
 npm warn Unknown builtin config "globalignorefile". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 npm warn Unknown env config "globalignorefile". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 
-> graphify-ontology-studio-app@0.1.0 build
+> engram-ontology-studio-app@0.1.0 build
 > vite build
 
 vite v7.3.3 building client environment for production...
@@ -535,8 +535,8 @@ computing gzip size...
 dist-singlefile/layoutWorker-R3M9r_h0.js      3.32 kB
 dist-singlefile/index.html                2,678.60 kB │ gzip: 851.86 kB
 ✓ built in 10.14s
-build-studio-app: single-file template -> /home/antoinefa/src/graphify-wt-dpadapter/.baseline/studio/dist/studio-template.html
-build-studio-app: /home/antoinefa/src/graphify-wt-dpadapter/.baseline/studio/dist -> /home/antoinefa/src/graphify-wt-dpadapter/.baseline/dist/studio-app
+build-studio-app: single-file template -> /home/antoinefa/src/engram-wt-dpadapter/.baseline/studio/dist/studio-template.html
+build-studio-app: /home/antoinefa/src/engram-wt-dpadapter/.baseline/studio/dist -> /home/antoinefa/src/engram-wt-dpadapter/.baseline/dist/studio-app
 exit:0
 -rwxr-xr-x 1 antoinefa antoinefa     703 Oct 28 09:44 dist/cli-compat.js
 -rwxr-xr-x 1 antoinefa antoinefa 5148457 Oct 28 09:44 dist/cli.js
@@ -550,7 +550,7 @@ cmp package-lock.json .baseline/package-lock.json  # identical
 cmp engram-memory/package-lock.json .baseline/engram-memory/package-lock.json  # identical (via git show)
 ln -sfn ../node_modules .baseline/node_modules
 ln -sfn ../../engram-memory/node_modules .baseline/engram-memory/node_modules
-export npm_config_cache=/home/antoinefa/src/graphify-wt-dpadapter/.tmp/r3-npm-cache
+export npm_config_cache=/home/antoinefa/src/engram-wt-dpadapter/.tmp/r3-npm-cache
 npm --prefix engram-memory run build   # branch, exit 0; then in .baseline, exit 0
 npm run build                          # branch, exit 0; then in .baseline, exit 0
 npx vitest run --configLoader runner --reporter=json --outputFile=<evdir>/base-vitest.json    # cwd .baseline

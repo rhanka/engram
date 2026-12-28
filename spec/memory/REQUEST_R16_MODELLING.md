@@ -40,7 +40,7 @@ On `2026-11-11`, remarks on dossier presentation and diagram review (`owner-r15/
 
 *(Note per `owner-r15/owner-rebuild-2026-11-10.md:28`: `[nom retiré à ta demande]` masks a third-party product name removed from the dossier at the owner's request, without altering any other word of the owner's verbatim.)*
 
-## Owner words (verbatim, 2026-11-14 — status: `unverified — conductor relay, no primary file`; `.graphify/scratch/design/memory-finalization/q6-round/BRIEF.md:6-7`, `sha256:ff4b4e346b61065b7be8f7e587831bcb5d1ea4dca5f7e770048170d9c73162ab`, gitignored per `.gitignore:60`, holds two normalized fragments only)
+## Owner words (verbatim, 2026-11-14 — status: `unverified — conductor relay, no primary file`; `.engram/scratch/design/memory-finalization/q6-round/BRIEF.md:6-7`, `sha256:ff4b4e346b61065b7be8f7e587831bcb5d1ea4dca5f7e770048170d9c73162ab`, gitignored per `.gitignore:60`, holds two normalized fragments only)
 
 > « Les question sont pas assez detaillees. Pose les ici. On est en train de faire des modif coté track sjr les ontologies de son domaine, il fdoit en rester maitre au moins piur les templates et engram pour leur metamodel et application track pour leur controle. Mene un tour avec h2a rapide en fable 5.2 + carbon et repose les 6 quesfion a l issi »
 

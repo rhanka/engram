@@ -70,7 +70,7 @@ Every projection/export MUST retain the tier and provenance.
 
 ## 2. Substrate — additive, no new store
 
-Realized on `graphify.agent-stats.project-graph/v1`, additive (no version bump).
+Realized on `engram.agent-stats.project-graph/v1`, additive (no version bump).
 An agent-memory node is a normal graph node carrying the shared `t`/`t_end`/
 `t_src` contract, so it is born window-queryable (T5) and recall-addressable
 (T6) with no new reader.

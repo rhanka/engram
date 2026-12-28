@@ -6,7 +6,7 @@
 > same `packages/graph` directory). Engram no longer carries a copy; it consumes the
 > published package. Line numbers refer to the code as it was when this spec was written.
 
-> Status: **SHIPPED** — PR [#265](https://github.com/rhanka/graphify/pull/265), merge commit
+> Status: **SHIPPED** — PR [#265](https://github.com/rhanka/engram/pull/265), merge commit
 > `b32e44f` (`feat(graph): git-flow view — port-based flow edges, merged-as grammar,
 > lane-reuse layout + label legibility policy (P1+P2)`).
 >

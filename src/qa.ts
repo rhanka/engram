@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { schemaIdAccepted } from "./schema-ids.js";
 
 import {
   CITATION_EXTRACTION_CONTRACT_SCHEMA,
@@ -29,7 +28,7 @@ export interface ResolvedTargetManifest {
   schema: typeof RESOLVED_TARGET_MANIFEST_SCHEMA;
   target_id: string;
   target_hash?: string;
-  graphify_version?: string;
+  engram_version?: string;
   producer?: Record<string, unknown>;
   artifacts: Record<string, ResolvedTargetArtifact>;
   resolved_policy?: {
@@ -354,7 +353,7 @@ function evaluateManifest(
     return null;
   }
   const manifestHash = sortedJsonHash(manifest);
-  add(checks, !schemaIdAccepted(manifest.schema, RESOLVED_TARGET_MANIFEST_SCHEMA), "manifest.schema", "manifest schema must match", {
+  add(checks, manifest.schema !== RESOLVED_TARGET_MANIFEST_SCHEMA, "manifest.schema", "manifest schema must match", {
     expected: RESOLVED_TARGET_MANIFEST_SCHEMA,
     actual: manifest.schema,
   });
@@ -398,7 +397,7 @@ function evaluateManifest(
       );
       add(
         checks,
-        !schemaIdAccepted(contract.schema, CITATION_EXTRACTION_CONTRACT_SCHEMA),
+        contract.schema !== CITATION_EXTRACTION_CONTRACT_SCHEMA,
         "manifest.citations.contract_schema",
         "manifest contract schema must be structured citation contract",
       );
@@ -765,7 +764,7 @@ function evaluateCitations(
   const sidecarRecord = asRecord(sidecar);
   add(
     checks,
-    !schemaIdAccepted(sidecarRecord.schema, "engram_ontology_citations_v1"),
+    sidecarRecord.schema !== "engram_ontology_citations_v1",
     "citations.sidecar.schema",
     "citation sidecar schema must match",
     { expected: "engram_ontology_citations_v1", actual: sidecarRecord.schema ?? null },
@@ -796,7 +795,7 @@ function evaluateCitations(
 
 function candidateArrayFromReconciliation(reconciliation: unknown, graph: unknown | null, checks: QualityQaCheck[]): Array<Record<string, unknown>> {
   const rec = asRecord(reconciliation);
-  if (schemaIdAccepted(rec.schema, "engram_ontology_reconciliation_candidates_v1")) {
+  if (rec.schema === "engram_ontology_reconciliation_candidates_v1") {
     const candidates = Array.isArray(rec.candidates) ? rec.candidates.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null) : [];
     add(
       checks,
@@ -807,7 +806,7 @@ function candidateArrayFromReconciliation(reconciliation: unknown, graph: unknow
     );
     return candidates;
   }
-  if (schemaIdAccepted(rec.schema, "engram_ontology_reconciliation_candidates_response_v1")) {
+  if (rec.schema === "engram_ontology_reconciliation_candidates_response_v1") {
     const items = Array.isArray(rec.items) ? rec.items.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null) : [];
     const complete = rec.offset === 0 && rec.total === items.length && rec.stale === false;
     add(

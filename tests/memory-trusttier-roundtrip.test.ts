@@ -119,7 +119,7 @@ describe("storage trust-tier WRITE-PATH preservation (offline, driver-injected)"
       const G = new graphology.default({ type: "directed", multi: true });
       // An EARNED node (Project) as the agent-stats projection stamps it.
       G.addNode("proj:1", {
-        label: "graphify",
+        label: "engram",
         node_type: "Project",
         trust: "earned",
         t: 1_700_000_000_000,

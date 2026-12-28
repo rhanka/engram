@@ -27,7 +27,7 @@ it("distinguishes unavailable, scene-only, graph-only, stale evidence and parall
   expect(await d.entity("a", signal)).toMatchObject({ id: "a", type: "Person" });
   const { links, nodes } = bundle.graph;
   const graph = { nodes, edges: [...links, { ...links[0], id: "r2" }] };
-  const raw = { schema: "graphify_ontology_citations_v1", graph_signature: "old", nodes: { a: bundle.entities.a.citations } };
+  const raw = { schema: "engram_ontology_citations_v1", graph_signature: "old", nodes: { a: bundle.entities.a.citations } };
   const g = studioDataset(meta, { graph, citations: raw });
   expect(await g.scene(signal)).toBeNull();
   expect((await g.graph(signal))!.edges.map(e => e.id)).toEqual(["r", "r2"]);

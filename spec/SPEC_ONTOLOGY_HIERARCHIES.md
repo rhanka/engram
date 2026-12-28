@@ -100,7 +100,7 @@ surface is the `source:"extracted"` lane and registry→canonical unification
 
 ---
 
-## Proposed Artifact Schema `graphify_ontology_hierarchies_v1`
+## Proposed Artifact Schema `engram_ontology_hierarchies_v1`
 
 ### `hierarchies.json`
 
@@ -108,7 +108,7 @@ Path: `.engram/ontology/hierarchies.json`
 
 ```json
 {
-  "schema": "graphify_ontology_hierarchies_v1",
+  "schema": "engram_ontology_hierarchies_v1",
   "graph_hash": "<sha256>", "profile_hash": "<sha256>",
   "generated_at": "<ISO-8601>", "hierarchy_count": 1, "entry_count": 42,
   "entries": [
@@ -132,7 +132,7 @@ Path: `.engram/ontology/hierarchy-index.json`
 
 ```json
 {
-  "schema": "graphify_ontology_hierarchies_v1", "generated_at": "<ISO-8601>",
+  "schema": "engram_ontology_hierarchies_v1", "generated_at": "<ISO-8601>",
   "hierarchies": {
     "genre_taxonomy": {
       "root_ids": ["fiction", "non_fiction"], "depth": 3,
@@ -290,10 +290,10 @@ key `registry_record_id`, no id_map. (Signed via `workspace-bundle-contract-v1`,
 
 ## Bundle relationship — core `hierarchies.json` → process-std-am `scene-hierarchies.json`
 
-The core `hierarchies.json` (schema `graphify_ontology_hierarchies_v1`, a flat
+The core `hierarchies.json` (schema `engram_ontology_hierarchies_v1`, a flat
 list of directed arcs) is the **upstream** artifact. The WP4 G2 bundle emitter
 reshapes it into the process-std-am-facing `scene-hierarchies.json` (schema
-`graphify_scene_hierarchies_v1`); the bundle is the downstream consumption
+`engram_scene_hierarchies_v1`); the bundle is the downstream consumption
 artifact, not a replacement for the core sidecar.
 
 Per the approved decisions:
@@ -376,7 +376,7 @@ scene passthrough already reads).
 
 ```text
 .engram/ontology/
-  hierarchies.json        # arc list (graphify_ontology_hierarchies_v1)
+  hierarchies.json        # arc list (engram_ontology_hierarchies_v1)
   hierarchy-index.json    # root_ids, depth, ancestor paths per hierarchy
   manifest.json           # extended with hierarchy_count, hierarchy_entry_count
   validation.json         # extended with cycle detection errors

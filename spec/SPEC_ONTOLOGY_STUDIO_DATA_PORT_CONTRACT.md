@@ -80,12 +80,12 @@ The model identifier inside the scope is an Engram value. It is the `id` of an e
 |---|---|
 | CNV-1 | Schemas use JSON Schema draft 2020-12. They live in one bundle file, `data-port.schema.json`, as members of `$defs`. A DTO is addressed `data-port.schema.json#/$defs/<name>`. |
 | CNV-2 | **Shipped shapes are carried verbatim.** A DTO that exists at the pin keeps its member names, its casing and its `schema` identifier. The scene and the profile bundle are camelCase at the pin. The patch envelopes are snake_case (`src/studio-scene.ts:174–192`; `src/profile-bundle.ts:41–53`; `src/ontology-patch.ts:126–133`). |
-| CNV-3 | **New members are snake_case.** New envelopes take a `schema` member from the shipped family `engram_<name>_v<N>` (`src/schema-ids.ts:11–18`). |
+| CNV-3 | **New members are snake_case.** New envelopes take a `schema` member from the shipped family `engram_<name>_v<N>`. |
 | CNV-4 | **Closure.** Each DTO is `closed` or `open-additive` (§7.1). A closed DTO has `additionalProperties: false`. An open-additive DTO states a required core and accepts other members. |
 | CNV-5 | A consumer ignores a member it does not know in an open-additive DTO, and renders a vocabulary value it does not know as unknown. It never rejects either. |
 | CNV-6 | An absent optional member stays absent. A producer does not write `null` or a default in its place, except where the shipped shape is nullable (G0A:165,348). |
 | CNV-7 | **No absolute path.** No DTO carries an absolute filesystem path, a home-relative path or a parent traversal (LC:245,326). §7.10 lists the shipped members that break this today, or that may. |
-| CNV-8 | Writers emit `engram_*` identifiers. A patch received by the port may carry the legacy `graphify_*` identifier (`src/schema-ids.ts:4–8,46–48`). |
+| CNV-8 | Writers emit `engram_*` identifiers. The port accepts only that family in a received patch. |
 | CNV-9 | Timestamps are ISO-8601 strings as `toISOString` writes them. Intervals are epoch milliseconds under the `closed-v1` convention (`src/temporal-interval.ts:2,24–34`). |
 
 Names that revisions r1 to r7 of the split used for Engram-owned shapes were placeholders (Review:244; Split:152). §7.11 maps each to the name minted here.
@@ -970,7 +970,7 @@ SRC-3 is not met at the pin. An original that escapes every root "keeps its ABSO
     "type": "object",
     "required": ["schema", "id", "operation", "status", "profile_hash", "graph_hash", "target", "evidence_refs", "reason", "author", "created_at"],
     "properties": {
-      "schema": { "enum": ["engram_ontology_patch_v1", "graphify_ontology_patch_v1"] },
+      "schema": { "const": "engram_ontology_patch_v1" },
       "id": { "$ref": "#/$defs/token" }, "operation": { "$ref": "#/$defs/token" }, "status": { "type": "string" },
       "profile_hash": { "type": "string" }, "graph_hash": { "type": "string" }, "target": { "type": "object" },
       "evidence_refs": { "type": "array", "items": { "type": "string" } },

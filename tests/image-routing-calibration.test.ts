@@ -11,7 +11,6 @@ import {
   routeImageWithRules,
   writeImageRoutingCalibrationSamples,
 } from "../src/image-routing-calibration.js";
-import { migrateLegacyState } from "../src/migrate-state.js";
 import type { ImageDataprepManifest } from "../src/image-dataprep.js";
 
 const cleanupDirs: string[] = [];
@@ -29,14 +28,14 @@ afterEach(() => {
 });
 
 describe("image routing calibration", () => {
-  it("refuses project-owned routing artifacts until migrate-state converts them", () => {
+  it("loads routing labels and rules from YAML", () => {
     const root = makeTempDir();
     const state = join(root, ".engram");
     mkdirSync(state);
     const labelsPath = join(state, "labels.yaml");
     const rulesPath = join(root, "rules.yaml");
     writeFileSync(labelsPath, [
-      'schema: "graphify_image_routing_labels_v1" # retained',
+      'schema: "engram_image_routing_labels_v1" # retained',
       "labels:",
       "  - artifact_id: a",
       "    label: deep_required",
@@ -44,7 +43,7 @@ describe("image routing calibration", () => {
       "",
     ].join("\n"));
     writeFileSync(rulesPath, [
-      "schema: graphify_image_routing_rules_v1",
+      "schema: engram_image_routing_rules_v1",
       "decision: accept_matrix",
       "routes:",
       "  deep:",
@@ -56,31 +55,17 @@ describe("image routing calibration", () => {
       "",
     ].join("\n"));
 
-    expect(() => loadImageRoutingLabels(labelsPath)).toThrow(/engram migrate-state/);
-    expect(() => loadImageRoutingRules(rulesPath)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root, apply: true });
-    const migratedLabels = join(root, ".engram", "labels.yaml");
-    expect(readFileSync(migratedLabels, "utf8"))
-      .toContain('schema: "engram_image_routing_labels_v1" # retained');
-    expect(loadImageRoutingLabels(migratedLabels).labels[0]).toMatchObject({
+    expect(loadImageRoutingLabels(labelsPath).labels[0]).toMatchObject({
       artifact_id: "a",
       label: "deep_required",
     });
     expect(loadImageRoutingRules(rulesPath).decision).toBe("accept_matrix");
   });
 
-  it("converts a root JSON routing file and preserves a pinned YAML routing file", () => {
-    const root = makeTempDir();
-    const labelsPath = join(root, "labels.json");
-    const rulesPath = join(root, "rules.yml");
-    const rules = "schema: graphify_image_routing_rules_v1\ndecision: accept_matrix\nroutes: {}\n";
-    writeFileSync(labelsPath, '{"schema":"graphify_image_routing_labels_v1","labels":[]}');
-    writeFileSync(rulesPath, rules);
-    writeFileSync(rulesPath + ".sig", "external signature");
-    expect(() => loadImageRoutingLabels(labelsPath)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root, apply: true });
-    expect(loadImageRoutingLabels(labelsPath).schema).toBe("engram_image_routing_labels_v1");
-    expect(readFileSync(rulesPath, "utf8")).toBe(rules);
+  it("loads routing labels from JSON", () => {
+    const labelsPath = join(makeTempDir(), "labels.json");
+    writeFileSync(labelsPath, '{"schema":"engram_image_routing_labels_v1","labels":[]}');
+    expect(loadImageRoutingLabels(labelsPath)).toMatchObject({ schema: "engram_image_routing_labels_v1", labels: [] });
   });
 
   it("routes with deterministic rules instead of model-selected routes", () => {
@@ -179,7 +164,7 @@ describe("image routing calibration", () => {
     const outDir = join(root, ".engram", "calibration");
     mkdirSync(captionsDir, { recursive: true });
     const manifest: ImageDataprepManifest = {
-      schema: "graphify_image_dataprep_manifest_v1",
+      schema: "engram_image_dataprep_manifest_v1",
       source_state_hash: "state",
       mode: "assistant",
       artifact_count: 3,

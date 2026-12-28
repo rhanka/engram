@@ -51,7 +51,7 @@ function fullSidecar(dir: string, count: number): void {
   writeFileSync(
     join(dir, "ontology", "citations.json"),
     JSON.stringify({
-      schema: "graphify_ontology_citations_v1",
+      schema: "engram_ontology_citations_v1",
       graph_signature: "stale",
       nodes: { sherlock: { count, citations } },
     }),

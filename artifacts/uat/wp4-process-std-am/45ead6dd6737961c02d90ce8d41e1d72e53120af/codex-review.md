@@ -8,7 +8,7 @@ PASS_WITH_NOTES
 
 Test result actually observed:
 
-- Ran from an archived copy of commit `45ead6dd6737961c02d90ce8d41e1d72e53120af` at `/tmp/graphify-review-45ead6d`: `npm test -- --run tests/process-std-am-wp4-uat.test.ts tests/scene-hierarchies.test.ts tests/scene-hierarchies-emitter.test.ts`
+- Ran from an archived copy of commit `45ead6dd6737961c02d90ce8d41e1d72e53120af` at `/tmp/engram-review-45ead6d`: `npm test -- --run tests/process-std-am-wp4-uat.test.ts tests/scene-hierarchies.test.ts tests/scene-hierarchies-emitter.test.ts`
 - Result: 3 test files passed, 22 tests passed, 0 failed.
 
 Explicit lifecycle/routing/id verdict:

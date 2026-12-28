@@ -50,8 +50,6 @@ describe("Antigravity project install writes rules and workflows", () => {
 
     const rulesPath = join(projectDir, ".agents", "rules", "engram.md");
     expect(existsSync(rulesPath)).toBe(true);
-    // A rule under the former name must not linger next to the new one.
-    expect(existsSync(join(projectDir, ".agents", "rules", "graphify.md"))).toBe(false);
   });
 
   it("projectInstall('antigravity') writes .agents/workflows/engram.md", () => {
@@ -66,7 +64,6 @@ describe("Antigravity project install writes rules and workflows", () => {
 
     const workflowPath = join(projectDir, ".agents", "workflows", "engram.md");
     expect(existsSync(workflowPath)).toBe(true);
-    expect(existsSync(join(projectDir, ".agents", "workflows", "graphify.md"))).toBe(false);
   });
 
   it("projectInstall('antigravity') writes project-local SKILL.md under .agents/", () => {
