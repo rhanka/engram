@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.38.0 (2026-12-28)
 
 - **Convert older projects with 0.37.0 before updating.** Engram now reads and writes only the `engram` names, and the `engram migrate-state` converter is no longer part of the package. The full converter ships only in 0.37.0: the command in 0.36.0 converts only the oldest output folder. In each project that still has an older state directory, configuration file or assistant installation, run `npx @sentropic/engram@0.37.0 migrate-state --dry-run --user`, review the report, then run it again with `--apply` instead of `--dry-run`. This version no longer detects an older project: it ignores the older files instead of stopping. After updating, refresh the integrations with `engram install --platform <name>` and `engram hook install`, use `engram://` MCP resource URIs, and set `ENGRAM_GATE=1` for the repository merge gate.
 - **Rename environment variables yourself before updating.** The converter reports the older names it finds and does not rewrite them. 0.37.0 stops on an older name and gives you the new one. This version ignores it, and the setting takes its default value.

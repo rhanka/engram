@@ -30,7 +30,7 @@ const bad = "0".repeat(64);
 const draft = {
   admitted: false,
   code: "missing-receipt",
-  reason: "required receipt family-corpus from @sentropic/engram@0.36.0 missing: no candidate",
+  reason: "required receipt family-corpus from @sentropic/engram@0.38.0 missing: no candidate",
 };
 const sha = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
 const packIssue = {
