@@ -9,7 +9,7 @@
     "correctedCodeHead": "bba774231ebe18967a9d42aaaabe54fde6b6632a",
     "evidenceCommit": "Commit suivant correctedCodeHead, limité au présent journal ; aucun fichier exécutable modifié.",
     "reviewLogSha256": "adc64ab5240e2a290d2382ed014c00071f0a389a56ab923fb054ed85aad8c528",
-    "frozenSpecSha256": "e6362445f87d6581ac31224c2dc44e15214b3a7debc2afff2b3d25b8b37ff8f6",
+    "frozenSpecSha256": "e51ccb061531e285621f874017f395df0f2dbff9a951d636ca57156db3b6fe3e",
     "changedFromBase": [
       "package.json",
       "src/ontology-guardian/admission.ts",
@@ -86,7 +86,7 @@
       },
       {
         "file": "tests/ontology-guardian-g0-evidence.md",
-        "sha256": "4bb66b907995c12ef3340576daf5f76e705d8706940f007b508130120f5ed482"
+        "sha256": "729a7506351080e00e9552a083a5ea94e7880d10697ea8bcf7f675bf5cda1f4b"
       },
       {
         "file": "tests/ontology-guardian-g0-typeproof.test.ts",
@@ -1763,7 +1763,7 @@
       }
     },
     {
-      "file": "tests/cli-cluster-only-missing-.engram.test.ts",
+      "file": "tests/cli-cluster-only-missing-engram-out.test.ts",
       "base": {
         "status": "passed",
         "counts": {

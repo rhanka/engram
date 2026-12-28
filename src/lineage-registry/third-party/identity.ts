@@ -21,7 +21,7 @@ export const BUILTIN_LINEAGE_IDS: readonly BuiltinLineageId[] = Object.freeze(["
 
 /** Reserved `<publisher>` tokens (§1.3 item 2): built-ins/families, then governance/runtime names. */
 export const THIRD_PARTY_RESERVED_PUBLISHER_TOKENS: readonly string[] = Object.freeze([
-  "archi", "archimate", "h2a", "track", "trk", "engram", "eng", "engram", "mem", "memory", "hrn", "rpk", "dia",
+  "archi", "archimate", "h2a", "track", "trk", "engram", "eng", "mem", "memory", "hrn", "rpk", "dia",
   "mech", "d2d", "system", "core", "meta", "metamodel", "bridge", "bridges", "internal", "builtin", "default",
   "global", "local", "root", "admin", "owner", "control", "mandate", "registry", "catalog", "catalogue", "public",
   "private", "ext", "self", "test", "tests", "example", "sample", "mock", "stub", "null", "undefined", "true",

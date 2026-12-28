@@ -1,4 +1,3 @@
-import { legacyStudioBundleKey } from "../../../src/studio-bundle-key.ts";
 
 /**
  * Studio server client.
@@ -84,9 +83,6 @@ const BUNDLE_ABSENT = Symbol("bundle-absent");
 
 function activeBundle() {
   if (typeof window === "undefined") return null;
-  if (Object.hasOwn(window, legacyStudioBundleKey)) {
-    throw new Error("Legacy Studio bundle. Run engram migrate-state and re-export Studio if needed.");
-  }
   const fresh = window.__ENGRAM_BUNDLE__;
   if (fresh != null && typeof fresh === "object") return fresh;
   return null;
@@ -120,7 +116,6 @@ function bundleGet(file) {
 export function __resetBundle() {
   if (typeof window !== "undefined") {
     delete window.__ENGRAM_BUNDLE__;
-    delete window[legacyStudioBundleKey];
   }
 }
 

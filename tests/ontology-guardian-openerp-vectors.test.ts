@@ -1,4 +1,4 @@
-// OpenERP spec vectors (SPEC-openerp-ontology-FROZEN-761beb41, §§1.6/2.9/4/6b).
+// OpenERP spec vectors (SPEC-openerp-ontology-FROZEN-4ab37c53, §§1.6/2.9/4/6b).
 // Spec digests recompute through src/ontology-guardian and must match the
 // spec byte for byte; expected values are never adjusted to fit code.
 import { describe, expect, it } from "vitest";

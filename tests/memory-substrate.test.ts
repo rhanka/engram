@@ -245,7 +245,7 @@ describe("substrate composition (amendment §5.1, binding §10.1 negotiation)", 
     ]);
     expect(MEMORY_CONTRACT_DIGEST).toMatch(/^sha256:[0-9a-f]{64}$/);
     // Pinned literal: any descriptor drift breaks this test loudly (freeze discipline, C2).
-    expect(MEMORY_CONTRACT_DIGEST).toBe("sha256:dd0cccbd6e5e29766fbc9c48351ffe58f5b0a3162152f5ff02da0798c3244fee");
+    expect(MEMORY_CONTRACT_DIGEST).toBe("sha256:56225f52c736ecc90ffe25dca7fee7cce144f75bf43bed4c7ab5190b79dd3cd9");
   });
 
   it("pins the complete contract manifest in the digest (binding §2.2.3)", () => {

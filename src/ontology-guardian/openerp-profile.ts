@@ -1,4 +1,4 @@
-// OpenERP native profile openerp@1 (frozen SPEC-openerp-ontology-FROZEN-761beb41, §2.9).
+// OpenERP native profile openerp@1 (frozen SPEC-openerp-ontology-FROZEN-4ab37c53, §2.9).
 // Governed data + pure derivation only. Digests and admission run through
 // src/ontology-guardian and src/ontology-profile (never re-implemented).
 // No tier-G or tier-X content enters this module: entity existence and
@@ -8,11 +8,11 @@ import { pinsDigestOf, resultDigestOf, stableForHash } from "./digests.js";
 import type { Digest, Pin } from "./types.js";
 import type { NormalizedOntologyProfile, OntologyNodeType, OntologyProfile, OntologyRelationType } from "../types.js";
 
-export const OPENERP_SPEC_SHA256 = "761beb417cc33c9181b0d1a74a8a59ca4350bf7970f99076d4ec5874250bbd93" as const;
+export const OPENERP_SPEC_SHA256 = "4ab37c5361421a5aabff06cb922dea8a93c3ec453b4e9b458958ecccc8195cf1" as const;
 export const OPENERP_ONT_SHA256 = "dcee5c9da1fdca908e56a049a4af80e289a61beeda14ca9b155993152f2b1213" as const;
 export const OPENERP_RET_SHA256 = "c655288b478b1d18acdfb1a9ab35f632c948f37745225d84adead2f93df6ab45" as const;
 export const OPENERP_EXP_SHA256 = "5ddf004260695ef53067083bdf253eb4e8dbaf71cba2c299f1e8dcccdcea9f4d" as const;
-export const OPENERP_G0_SHA256 = "e6362445f87d6581ac31224c2dc44e15214b3a7debc2afff2b3d25b8b37ff8f6" as const;
+export const OPENERP_G0_SHA256 = "e51ccb061531e285621f874017f395df0f2dbff9a951d636ca57156db3b6fe3e" as const;
 export const OPENERP_NAMESPACE = "openerp" as const;
 export const OPENERP_OWNER = "openerp" as const;
 export const OPENERP_VERSION = "1" as const;

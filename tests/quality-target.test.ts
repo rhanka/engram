@@ -1,4 +1,3 @@
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -156,40 +155,14 @@ describe("quality target config", () => {
     expect(validateQualityTarget(target)).toEqual([]);
   });
 
-  it.each(["config.yaml", "config.yml"])("requires conversion of nested %s before discovering targets", (name) => {
+  it.each([
+    ["engram.yaml"],
+    [join(".engram", "config.yaml")],
+    [join(".engram", "config.yml")],
+  ])("discovers targets in %s", (name) => {
     const root = tempDir();
-    mkdirSync(join(root, ".engram"));
-    writeFileSync(join(root, ".engram", name), "quality: {}\n", "utf-8");
-    expect(() => discoverQualityTargetsConfig(root)).toThrow(/engram migrate-state/);
-
-    migrateLegacyState({ root, apply: true });
-    const found = discoverQualityTargetsConfig(root);
-    expect(found.found).toBe(true);
-    expect(found.path).toBe(join(root, ".engram", name));
-  });
-
-  it("prefers engram.yaml over legacy engram.yaml", () => {
-    const root = tempDir();
-    writeFileSync(join(root, "engram.yaml"), "quality: {}\n", "utf-8");
-    writeFileSync(join(root, "engram.yaml"), "quality: {}\n", "utf-8");
-
-    const found = discoverQualityTargetsConfig(root);
-
-    expect(found.found).toBe(true);
-    expect(found.path).toBe(join(root, "engram.yaml"));
-  });
-
-  it("discovers .engram/config.yaml before legacy .engram/config.yaml", () => {
-    const root = tempDir();
-    mkdirSync(join(root, ".engram"), { recursive: true });
-    mkdirSync(join(root, ".engram"), { recursive: true });
-    writeFileSync(join(root, ".engram", "config.yaml"), "quality: {}\n", "utf-8");
-    writeFileSync(join(root, ".engram", "config.yaml"), "quality: {}\n", "utf-8");
-
-    const found = discoverQualityTargetsConfig(root);
-
-    expect(found.found).toBe(true);
-    expect(found.path).toBe(join(root, ".engram", "config.yaml"));
+    write(join(root, name), "quality: {}\n");
+    expect(discoverQualityTargetsConfig(root)).toMatchObject({ found: true, path: join(root, name) });
   });
 
   it("rejects data-only chrome self comparison", () => {

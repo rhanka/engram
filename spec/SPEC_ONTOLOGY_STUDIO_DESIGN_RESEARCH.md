@@ -38,7 +38,7 @@ OpenRefine Reconciliation
 - https://openrefine.org/docs/technical-reference/reconciliation-api
 - https://openrefine.org/docs/technical-reference/clustering-in-depth
 - Relevant patterns: candidate ranking, score facets, judgment facets, match/create/reject actions, bulk actions over filtered records, iterative reconciliation batches, preview-on-hover.
-- Engram adaptation: candidate queue with facets by status, score, type, evidence coverage and operation; every action exports or applies a `engram_ontology_patch_v1`.
+- Engram adaptation: candidate queue with facets by status, score, type, evidence coverage and operation; every action exports or applies an `engram_ontology_patch_v1`.
 
 WebVOWL / VOWL
 

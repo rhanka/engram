@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SKILL_RELATIVE = "skills/engram-memory/SKILL.md";
-const EXPECTED_SHA256 = "dd4f17695844a65ae10fa7c9b023578f0c9f8688b446e5ba790fbb39f3abfbaf";
+const EXPECTED_SHA256 = "bd12d2cd7a29d789eeb76f2c369d231d071ac0857108652e8a0aa505b40de2f3";
 
 function frontmatter(text: string): string {
   const match = text.match(/^---\n([\s\S]*?)\n---/);

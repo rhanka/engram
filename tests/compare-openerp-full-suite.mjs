@@ -216,7 +216,7 @@ async function main() {
     format: "openerp-full-suite-comparison/2", generatedAt: new Date().toISOString(), baseCommit,
     binding: { branch: git("branch", "--show-current"), testedCommit: branchCommit, changedFromBase, inputSha256,
       inputSetSha256: sha256Hex(canonicalBytes(inputSha256)), comparisonToolSha256: sha256Hex(fs.readFileSync(fileURLToPath(import.meta.url))),
-      frozenSpec: "SPEC-openerp-ontology-FROZEN-761beb41.md", frozenSpecSha256: "761beb417cc33c9181b0d1a74a8a59ca4350bf7970f99076d4ec5874250bbd93" },
+      frozenSpec: "SPEC-openerp-ontology-FROZEN-4ab37c53.md", frozenSpecSha256: "4ab37c5361421a5aabff06cb922dea8a93c3ec453b4e9b458958ecccc8195cf1" },
     environment: { node: process.version, nodeBinary: process.execPath, platform: process.platform, arch: process.arch,
       nodeModules: fs.realpathSync(path.join(root, "node_modules")), npmCache: process.env.npm_config_cache },
     scope: "Pinned .baseline detached worktree; one installation shared by symlinks; same Node/environment/npm cache; top-level and engram-memory builds on both sides. See retained setup.json and full command logs.",

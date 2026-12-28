@@ -18,8 +18,6 @@
  * artifact. Two forests bound to one class stay TWO root sets — never merged.
  */
 
-import { schemaIdAccepted } from "../../../src/schema-ids.ts";
-
 /** A taxonomy must cover this share of the scene's nodes to be trusted. */
 export const TAXONOMY_MIN_COVERAGE = 0.5;
 
@@ -42,7 +40,7 @@ export const SCENE_HIERARCHIES_SCHEMA = "engram_scene_hierarchies_v1";
  */
 function declaresSchema(doc, expected) {
   const declared = doc?.schema;
-  return declared == null || schemaIdAccepted(declared, expected);
+  return declared == null || declared === expected;
 }
 
 /** A forest entry must be a plain object that actually carries a forest. */

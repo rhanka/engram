@@ -60,8 +60,8 @@ const modelFile = "tests/llm-mesh-bridge.test.ts";
 const modelFailures = baseResult.failingIdentities.files.filter(file => file === modelFile);
 const { failingIdentities, ...baseSummary } = baseResult;
 const { failingIdentities: _branchIdentities, ...branchSummary } = branchResult;
-const frozenSpecBytes = fs.readFileSync(path.join(root, "tests/fixtures/pinned-sources/corpus/d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789.bytes"));
-assert.equal(sha256Hex(frozenSpecBytes), "d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789");
+const frozenSpecBytes = fs.readFileSync(path.join(root, "tests/fixtures/pinned-sources/corpus/dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655.bytes"));
+assert.equal(sha256Hex(frozenSpecBytes), "dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655");
 const frozenSpec = frozenSpecBytes.toString("utf8");
 assert.ok(specVectorIds.every(id => frozenSpec.includes(id)));
 const unverifiedRegister = frozenSpec.slice(frozenSpec.indexOf("### 11.2 unverified register"), frozenSpec.indexOf("## Appendix A"))
@@ -73,7 +73,7 @@ assert.equal(unverifiedRegister.length, 10);
 const report = {
   format: "diagram-full-suite-comparison/2", generatedAt: new Date().toISOString(), baseCommit,
   binding: { branch: git("branch", "--show-current"), testedCommit: git("rev-parse", "HEAD"),
-    frozenSpec: "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md", frozenSpecSha256: "d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
+    frozenSpec: "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md", frozenSpecSha256: "dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
     changedFromBase, inputSha256, inputSetSha256: sha256Hex(canonicalBytes(inputSha256)), comparisonToolSha256: sha256Hex(fs.readFileSync(fileURLToPath(import.meta.url))),
     note: "Evidence-only commits may follow; inputSha256 binds the complete changed execution inputs independently of the evidence commit identity." },
   environment: { node: process.version, npm: execFileSync(process.env.SUBSTRATE_NPM_BIN ?? "npm", ["--version"], { encoding: "utf8" }).trim(), platform: process.platform, arch: process.arch, nodeModules: fs.realpathSync(path.join(root, "node_modules")), lockfileSha256: sha256Hex(fs.readFileSync(path.join(root, "package-lock.json"))), env: "test-g2" },

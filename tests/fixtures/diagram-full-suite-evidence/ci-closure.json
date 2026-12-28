@@ -61,20 +61,20 @@
     },
     "artifacts": {
       "substrate-node20.log.gz": {
-        "rawSha256": "9dc02c70539ea3cec0a04c6a041af837aa287d126f2520faea04aa4c94c6b4e7",
-        "compressedSha256": "7e2efbe3b43c36d7f797807d118bde089e93bed385b35152728fc4375bd82ea8"
+        "rawSha256": "a98c468213192c8285ad1bb1938fc80cb090bcfd7cae8add6bad1d67fb27e357",
+        "compressedSha256": "8caf475149f85243e144d4def47710eedf9e6c42c7d48bd16c340a7df5c2add2"
       },
       "substrate-node22.log.gz": {
-        "rawSha256": "8e4e10a913504854e8d2d2c481917219527fa6b0a07a575d18e6556d8441f815",
-        "compressedSha256": "11dca66c5991363cda125b769cd244b84f86f8f0413c8f58da807c4103bb5e95"
+        "rawSha256": "c086de164bfa38c647df763d24539622cfea6caf5b9bbf4e1eb5d4e4f72674f4",
+        "compressedSha256": "255c438bde5b452f0da012491b9d9e5f8a68b6aae568c3d5c99243ea0fbd701b"
       },
       "substrate-node24.log.gz": {
-        "rawSha256": "8a309e580cf6d1193371adae4f6fb08fb5d43c9c02c1fa4f67fa86668c9f2a01",
-        "compressedSha256": "265e22c7db98758b148fc5484056332c60cf61689b3a175c8d35cd83004fc746"
+        "rawSha256": "8b843a6d830970111b9a0d5c53b7804afa7d108a404a87457aca41b15def2dd0",
+        "compressedSha256": "0b933a438d624371462551491d85e3310fea76008963910d322adf319152ad83"
       },
       "diagram-lot.log.gz": {
-        "rawSha256": "51087d4fbe508558caf2cf38f6cae74774d5c57a1b7f4a5a6d3612f5cdd22b02",
-        "compressedSha256": "cd214a0e76e489e696e0005e38832906f6f5e6d6639b1b4621f542adb6feff69"
+        "rawSha256": "7f2a390b405aac6204f9569076fb408ab09c07b0a8fd410c9f2486568f173a86",
+        "compressedSha256": "26b8dea119eb8dced5e294b6af9bba6f7088a26f172277a6698bedeee6120db6"
       }
     }
   }

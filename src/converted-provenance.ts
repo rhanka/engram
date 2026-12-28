@@ -31,7 +31,6 @@ import {
   readSync,
   writeFileSync,
 } from "node:fs";
-import { legacyProvenanceKeys } from "./legacy-state-names.js";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** Schema stamp of the emitted `sources/provenance.json`. */
@@ -153,9 +152,6 @@ export function parseConvertedFrontmatter(head: string): {
     const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/.exec(line);
     if (!match) continue;
     const key = match[1] ?? "";
-    if (legacyProvenanceKeys.has(key)) {
-      throw new Error(`Legacy converted provenance field ${key}. Run engram migrate-state to convert the project.`);
-    }
     const value = decodeScalar(match[2] ?? "");
     if (!value) continue;
     if (key === FRONTMATTER_SOURCE_KEY) out.source_file = value;

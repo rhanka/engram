@@ -36,7 +36,7 @@ describe("install mutation previews", () => {
       resolve("/repo/.codex/hooks.json"),
     ]);
     expect(preview.hooks).toEqual([".codex/hooks.json: PreToolUse Bash engram hook-check"]);
-    expect(JSON.stringify(preview)).not.toContain(".engram");
+    expect(JSON.stringify(preview)).not.toContain("engram-out");
   });
 
   it("lists Gemini project files and MCP config", () => {

@@ -17,7 +17,6 @@
  * schema and its guard land first so the shape is pinned before anything
  * depends on it.
  */
-import { legacySchemaId } from "./schema-ids.js";
 import { citationKey } from "./citations.js";
 import type { CitationConfidence, OntologyCitation } from "./types.js";
 
@@ -175,9 +174,7 @@ export function validateCitationEvidenceStore(value: unknown): CitationEvidenceV
   if (!isPlainObject(value)) {
     return { ok: false, problems: ["store: expected an object"] };
   }
-  if (value.schema === legacySchemaId(CITATION_EVIDENCE_SCHEMA)) {
-    problems.push("store: legacy citation evidence schema. Run engram migrate-state to convert the project artifact.");
-  } else if (value.schema !== CITATION_EVIDENCE_SCHEMA) {
+  if (value.schema !== CITATION_EVIDENCE_SCHEMA) {
     problems.push(`store: schema must be \`${CITATION_EVIDENCE_SCHEMA}\`, got \`${String(value.schema)}\``);
   }
   if (typeof value.graph_signature !== "string") {

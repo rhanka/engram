@@ -79,9 +79,6 @@ describe("public API compatibility", () => {
     expect(typeof api.reviewBenchmarkToMarkdown).toBe("function");
     expect(typeof api.buildCommitRecommendation).toBe("function");
     expect(typeof api.commitRecommendationToText).toBe("function");
-    expect(typeof api.planLegacyOutputMigration).toBe("function");
-    expect(typeof api.migrateLegacyOutput).toBe("function");
-    expect(typeof api.migrationResultToText).toBe("function");
     expect(typeof api.validateProfileExtraction).toBe("function");
     expect(typeof api.profileValidationResultToMarkdown).toBe("function");
     expect(typeof api.profileValidationResultToJson).toBe("function");

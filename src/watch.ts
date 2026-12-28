@@ -7,11 +7,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { resolve as pathResolve, extname, basename, dirname, join, relative, sep } from "node:path";
-import {
-  resolveEngramPaths,
-  resolveWorkingFileInput,
-} from "./paths.js";
-import { currentStateName, isMigrationDirectory, stateNames } from "./legacy-state-names.js";
+import { DEFAULT_ENGRAM_STATE_DIR, isMigrationDirectory, resolveEngramPaths } from "./paths.js";
 import {
   CODE_EXTENSIONS,
   DOC_EXTENSIONS,
@@ -22,7 +18,6 @@ import {
 } from "./detect.js";
 import { inspectInputScope } from "./input-scope.js";
 import { markLifecycleAnalyzed, markLifecycleStale, readLifecycleMetadata } from "./lifecycle.js";
-import { requireMigratedState, requireMigratedStateEntry, requireMigratedStatePath, StateMigrationRequired } from "./legacy-state-guard.js";
 import { engramEnv } from "./env.js";
 import { safeGitRevParse } from "./git.js";
 import {
@@ -213,10 +208,8 @@ export async function rebuildCode(
     enrichment?: RebuildEnrichmentOptions;
   } = {},
 ): Promise<boolean> {
-  requireMigratedStateEntry(watchPath, "graph.json");
   const paths = resolveEngramPaths({ root: watchPath });
-  requireMigratedStatePath(paths.manifest);
-  const extractionPath = options.citationsReproject ? resolveWorkingFileInput(paths.scratch.extract) : undefined;
+  const extractionPath = options.citationsReproject ? paths.scratch.extract : undefined;
   try {
     let previousProvenance: ExtractionProvenance | undefined;
     if (existsSync(paths.graph)) {
@@ -684,8 +677,7 @@ export async function rebuildCode(
     );
     return true;
   } catch (err) {
-    if (err instanceof UnsupportedGraphFormatError || err instanceof RelationEdgeInvariantError ||
-        err instanceof StateMigrationRequired) throw err;
+    if (err instanceof UnsupportedGraphFormatError || err instanceof RelationEdgeInvariantError) throw err;
     console.log(
       `[engram watch] Rebuild failed: ${err instanceof Error ? err.message : err}`,
     );
@@ -700,7 +692,6 @@ export interface CheckUpdateResult {
 }
 
 export function checkUpdate(root: string): CheckUpdateResult {
-  requireMigratedState(root);
   const paths = resolveEngramPaths({ root });
   const metadata = readLifecycleMetadata(root);
   const reasons: string[] = [];
@@ -708,7 +699,7 @@ export function checkUpdate(root: string): CheckUpdateResult {
   if (existsSync(paths.needsUpdate)) {
     reasons.push(".engram/needs_update exists");
   }
-  const describePending = existsSync(resolveWorkingFileInput(paths.describePending));
+  const describePending = existsSync(paths.describePending);
   if (describePending) {
     reasons.push(
       "graph was rebuilt by the fast git hook without descriptions/labels (.engram_describe_pending)",
@@ -842,7 +833,6 @@ export async function rebuildWatchBatch(
   changedPaths: string[],
   options: WatchBatchOptions = {},
 ): Promise<WatchBatchOutcome> {
-  requireMigratedState(watchPath);
   const codeChanged = changedPaths.some((p) =>
     CODE_EXTENSIONS.has(extname(p).toLowerCase()),
   );
@@ -908,7 +898,7 @@ export function releaseRebuildLock(watchPath: string): void {
 }
 
 function isStateDirectory(name: string): boolean {
-  return name === currentStateName || stateNames.includes(name) || isMigrationDirectory(name);
+  return name === DEFAULT_ENGRAM_STATE_DIR || isMigrationDirectory(name);
 }
 
 export async function watch(
@@ -921,7 +911,6 @@ export async function watch(
     citationsTopK?: number;
   } = {},
 ): Promise<void> {
-  requireMigratedState(watchPath);
   let chokidar: typeof import("chokidar");
   try {
     chokidar = await import("chokidar");

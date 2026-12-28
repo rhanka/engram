@@ -36,7 +36,7 @@ The brief also supplies the sentence « Tout diagramme est un graph et toute rep
 | G2 | /home/antoinefa/src/sentropic/.tmp/governance-unification/decisions.md:9, 731ecd6c0907332ad10ce4f7ae44e7eb812a91767ce60558fe9fb3847df7bcb8 | Engram data governance; DS executor ownership. |
 | OWNER | /home/antoinefa/src/sentropic/.tmp/governance-unification/owner-diagram-decisions-via-hcond.md, 76eee3b4e91b34027c030c8c4c48006e0d387d224ffd4bd990085b557aa2a985 | Three layers, nested/openable diagrams, own JS, offline, atomicity. |
 | REQUIREMENTS | /home/antoinefa/src/sentropic/.tmp/governance-unification/DS-DIAGRAM-MODULES-REQUIREMENTS.md, c65f5f3afc752b387d3ee2498f894fb6a8637fa7a845b9e0608b450b4325e944 | Owner-validated #711 geometry and behaviour; line 65 preserves 600 interactions and 240 stress toggles, worst interaction below 1.8 s, no idle work. |
-| G0 | /home/antoinefa/src/engram/.engram/scratch/design/ontology-guardian/SPEC-G0-guardian-contracts.md, e6362445f87d6581ac31224c2dc44e15214b3a7debc2afff2b3d25b8b37ff8f6 | Closed record/catalog/lineage, receipts, §5.5 admission, exact preimages. |
+| G0 | /home/antoinefa/src/engram/.engram/scratch/design/ontology-guardian/SPEC-G0-guardian-contracts.md, e51ccb061531e285621f874017f395df0f2dbff9a951d636ca57156db3b6fe3e | Closed record/catalog/lineage, receipts, §5.5 admission, exact preimages. |
 | DS | sent-tech-design-system f6f3ba3790696754b6e08b13b62148ef3556bc4e; per-file hashes §8.5 | Read using git show revision:path. Historical M2 and A′ contracts are transcribed before extension below. |
 | PARITY | sent-tech-design-system 610c0353d899befeb59634b46b9d90f578661731 | PR #193 uniqueness order. This remains the parity baseline, never replaced by a moving main. |
 | KIT | sentropic 4138a0ecba9c5b37409abb5ac00f732d02b7dc8d:docs/governance/kit/src; file hashes §8.5 | The merged #711 bytes; scratch kit bytes are not this source. |
@@ -1321,7 +1321,7 @@ A source pin is SHA-256 over exact file bytes; it is not a G0 profile contentDig
 | sentropic `4138a0ecba9c5b37409abb5ac00f732d02b7dc8d` | `docs/governance/kit/src/governance-summary-layouts.json` | `44a43b5e1ee3d05968a6baf8d2731076dfb048d0cfc7ddca4ac86f8fc1b10e65` |
 | sentropic `4138a0ecba9c5b37409abb5ac00f732d02b7dc8d` | `docs/governance/kit/src/governance-layout.js` | `98ca434d422a0685c68c418594452d8f768ecfd491764df992cf6c9dcb823430` |
 | sentropic `4138a0ecba9c5b37409abb5ac00f732d02b7dc8d` | `docs/governance/kit/src/architecture-routing.js` | `4a181ba51080426ec77bc3dbf07ccfab1e6363f9bf5ce1363a659b0a7c47198e` |
-| sentropic `4138a0ecba9c5b37409abb5ac00f732d02b7dc8d` | `docs/governance/kit/src/presentation-scenes.json` | `fce2bd5fd1805a46e4c0d7066e61c4706f52dd96a8d80808b6fab946e1744e61` |
+| sentropic `4138a0ecba9c5b37409abb5ac00f732d02b7dc8d` | `docs/governance/kit/src/presentation-scenes.json` | `f75d51e21ea3fa93c1bdb988786e2d83463aa1bf19ca7e6e63dac6d6d5177148` |
 | sentropic `4138a0ecba9c5b37409abb5ac00f732d02b7dc8d` | `docs/governance/kit/src/FrameToggle.svelte` | `9ad3b30b8ccaaf37157f13adf8feb53c1f3d1a1c3dca4b4f436166879ef45cc6` |
 | engram `618977a86a25c35e426a87f97cb9f3391cd1c654` | `src/ontology-guardian/types.ts` | `e6f9e1627bcdca53c837466424c3deb853f72e5be208b6ddaa6e07e2baa0a631` |
 | engram `618977a86a25c35e426a87f97cb9f3391cd1c654` | `src/ontology-guardian/catalog.ts` | `bd5b5d290472009196e073d0f8694774d17c263a796fcf2bc9e46b1cbffe32d8` |
@@ -1367,15 +1367,15 @@ Additional raw-byte pins, measured directly or retained from the unchanged seale
 | tests/fixtures/unicode-case-15.0.0.pin.json | 989aa11b6c138115a356c39867a26d8da281d2fd4b926508c72199b87fa4b762 |
 | tests/fixtures/parity-corpus/index.json | 40284149ca3538b35250e5896694e7d15c80d3c3233241e0d7ac3d91266df03a |
 | tests/fixtures/parity-corpus/canonical-vectors.json (workbench only) | f238aef110a43381416fd0025326f883f760dc75510a9f0cc5817415eb02d1c6 |
-| #711 portable, sentropic 4138a0ec:docs/governance/governance-r11-portable.html | 831cbdee9bb5820e7e19ed55c942522a5848c402db9be0c89d87d02559bf6f35 |
+| #711 portable, sentropic 4138a0ec:docs/governance/governance-r11-portable.html | 1da48fef846a37c3628af2c804bc9207a60780b7cde6bafd5cd8482a4a092619 |
 | Frozen ds-fixtures/reference/S2-target.png | f606ac163c5202c8cddb7caaba97e4d748d767865a2abfb1bb2f57a7bb4ad542 |
 
 | Additional source path (under /home/antoinefa/src) | Raw SHA-256 |
 | --- | --- |
 | `sentropic/.tmp/governance-unification/evidence-astra/threads/ontology/d2d.md` | `ad956900e9ddf79e639dc26332e1380961cbce88dce878527de02d188c7a97c0` |
 | `engram/.engram/scratch/design/ontology-guardian/m3/CONSOLIDATED-M3-r3.md` | `0a022c50f77f40acb866b6c7a793de87809538a9146063ce655e856374db414d` |
-| `engram/.engram/scratch/design/ontology-guardian/m3/review-M3-sol-r3.out` | `3fb3bf2d22fcad2c3de3a2d83322fdab7c35c3e10021debfa150882b5ffb37a5` |
-| `engram/.engram/scratch/design/ontology-guardian/m3/review-M3-astra-r3.out` | `eb2017236c70714e4a6691d8dbaba1c650d892700af0e237b69ab89c0b383b5e` |
+| `engram/.engram/scratch/design/ontology-guardian/m3/review-M3-sol-r3.out` | `561da0faac73ff0c4c6505de71087914784ec205039fa17080b696d477b2a7f6` |
+| `engram/.engram/scratch/design/ontology-guardian/m3/review-M3-astra-r3.out` | `aeba231c59281811d6e83ebf7552ed69b52dae0138bf1f33be18d4bcb040030e` |
 | `sent-tech-design-system/scratchpad/rev/dmodel-rev3.out` | `00d0571581e847181fe694e9e85e982af13e3637d8b9598b9868198f0261cd38` |
 | `bpmn-canvas/src/profile/canonical.ts` | `287d8cb87beb7384fc89a8d6141681010dcba50ee895aaadc3b31345541191ba` |
 | `bpmn-canvas/tests/fixtures/corpus/comments.bpmn` | `0f3b5609248ed3eb3cb6f63b8cf2c7f2ee8f4036fb9de8d52ff3d9732f731d30` |

@@ -252,11 +252,11 @@ async function loadFasterWhisperModule(): Promise<FasterWhisperModule> {
 }
 
 function envNumber(newKey: string, fallback: number): number {
-  return engramEnvNumber(newKey, undefined, fallback);
+  return engramEnvNumber(newKey, fallback);
 }
 
 function envBoolean(newKey: string, fallback: boolean): boolean {
-  return engramEnvBoolean(newKey, undefined, fallback);
+  return engramEnvBoolean(newKey, fallback);
 }
 
 async function getWhisperModel(modelName?: string): Promise<{ model: FasterWhisperModel; artifacts: WhisperArtifacts }> {
@@ -483,7 +483,7 @@ export async function augmentDetectionWithTranscripts(
   }
 
   const restoreWhisperModel = options?.whisperModel
-    ? pushEngramEnv("ENGRAM_WHISPER_MODEL", undefined, options.whisperModel)
+    ? pushEngramEnv("ENGRAM_WHISPER_MODEL", options.whisperModel)
     : undefined;
 
   try {
