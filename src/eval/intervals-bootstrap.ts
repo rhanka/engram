@@ -44,7 +44,7 @@ export function bootstrapSeedHex(seed: BootstrapSeedInput): string {
 
 // mulberry32: 32-bit state from the first 8 seed hex chars. Math.imul and >>>
 // make the stream bit-identical in every JS engine; no clock either.
-function mulberry32(seedHexValue: string): () => number {
+export function mulberry32(seedHexValue: string): () => number {
   let state = parseInt(seedHexValue.slice(0, 8), 16) >>> 0;
   return () => {
     state = (state + 0x6D2B79F5) >>> 0;

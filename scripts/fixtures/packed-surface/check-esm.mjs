@@ -14,6 +14,7 @@ import {
 } from "@sentropic/engram/session-front-contracts";
 import * as rootNamespace from "@sentropic/engram";
 import * as dreamingNamespace from "@sentropic/engram/dreaming";
+import { acceptanceRule, clopperPearson, pairedClusterBootstrap, scores } from "@sentropic/engram/evaluation";
 import * as lineageRegistryNamespace from "@sentropic/engram/lineage-registry";
 import * as h2aLineageNamespace from "@sentropic/engram/h2a-lineage";
 import {
@@ -192,6 +193,16 @@ function readDeclarationClosure(entryRel) {
     }
   }
   return combined;
+}
+
+const evaluationDecl = readDeclarationClosure("dist/evaluation.d.ts");
+for (const [name, value] of Object.entries({ acceptanceRule, clopperPearson, pairedClusterBootstrap, scores })) {
+  if (typeof value !== "function" || !evaluationDecl.includes(name)) {
+    throw new Error(`Missing evaluation runtime or declaration export: ${name}`);
+  }
+}
+if (scores({ tp: 1, fp: 0, fn: 0 }).f1 !== 1) {
+  throw new Error("Installed evaluation scored a perfect match incorrectly");
 }
 
 const lineageDecl = readDeclarationClosure("dist/lineage-registry.d.ts");
