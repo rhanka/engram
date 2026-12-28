@@ -22,7 +22,7 @@ const PAGE = "https://drive.example/file/1Eip4GEQ";
 
 /** A three-rung chain whose preferred target is the PDF, not the web page. */
 const MULTILEVEL = {
-  schema: "graphify_cited_source_provenance_v1",
+  schema: "engram_cited_source_provenance_v1",
   documents: {
     [CITED]: {
       original: PDF,

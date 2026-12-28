@@ -10,7 +10,7 @@ import type { Extraction, NormalizedOntologyProfile, TypedEntityOccurrenceV1 } f
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-ontology-output-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-ontology-output-"));
   cleanupDirs.push(dir);
   return dir;
 }

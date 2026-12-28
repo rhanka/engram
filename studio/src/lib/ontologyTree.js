@@ -2,10 +2,10 @@
  * THE ontology tree of the left rail — one tree, built from the two artifacts
  * that describe an ontology:
  *
- *   - `class-hierarchies.json` (graphify_ontology_class_hierarchies_v1): the
+ *   - `class-hierarchies.json` (engram_ontology_class_hierarchies_v1): the
  *     CLASS taxonomy. A class gathers node types (`member_node_types`) and may
  *     DECLARE that it owns a registry hierarchy (`member_hierarchies`).
- *   - `scene-hierarchies.json` (graphify_scene_hierarchies_v1): the registry
+ *   - `scene-hierarchies.json` (engram_scene_hierarchies_v1): the registry
  *     FORESTS themselves (ABP / PROCESS_STD / org unit trees).
  *
  * The rail used to show these as two sibling accordions, which made a class

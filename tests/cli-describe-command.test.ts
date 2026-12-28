@@ -45,7 +45,7 @@ function makeGraphJson(extraNodeAttrs: Record<string, Record<string, unknown>> =
 }
 
 function setupProjectDir(graphJson: string): string {
-  const root = join(tmpdir(), `graphify-describe-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const root = join(tmpdir(), `engram-describe-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const stateDir = join(root, ".engram");
   mkdirSync(stateDir, { recursive: true });
   writeFileSync(join(stateDir, "graph.json"), graphJson, "utf-8");
@@ -89,7 +89,7 @@ async function runDescribeCommand(
   const paths = resolveEngramPaths({ root: resolvedRoot });
 
   if (!existsSync(paths.graph)) {
-    process.stderr.write(`error: no graph found at ${paths.graph} - run /graphify first\n`);
+    process.stderr.write(`error: no graph found at ${paths.graph} - run /engram first\n`);
     spy.mockRestore();
     return { exitCode: 1, stderr: stderrLines.join("") };
   }
@@ -295,7 +295,7 @@ describe("engram describe [path]", () => {
   });
 
   it("exits with error when graph.json does not exist", async () => {
-    const emptyRoot = join(tmpdir(), `graphify-describe-noexist-${Date.now()}`);
+    const emptyRoot = join(tmpdir(), `engram-describe-noexist-${Date.now()}`);
     mkdirSync(emptyRoot, { recursive: true });
     try {
       const { exitCode, stderr } = await runDescribeCommand(emptyRoot);

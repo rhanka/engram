@@ -4,7 +4,7 @@
  * #5 Left column = accordion, COLLAPSED by default: Type, Facets, Results
  *    (parity with process-std-am LeftWorkbench).
  * #6 A COMMUNITIES panel in the left column, ABOVE Facets, collapsed by
- *    default (Graphify-specific; communities come from graph clustering /
+ *    default (Engram-specific; communities come from graph clustering /
  *    community_labels).
  *
  * Profile-neutral: no corpus-specific strings.

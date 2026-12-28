@@ -139,7 +139,7 @@ afterEach(() => {
   }
 });
 
-describe("graphify llm-mesh bridge", () => {
+describe("engram llm-mesh bridge", () => {
   it("createEngramMesh returns an LlmMesh-shaped routed runtime", () => {
     const planner = routePlanner([]);
     const mesh = createEngramMesh({
@@ -153,7 +153,7 @@ describe("graphify llm-mesh bridge", () => {
     expect(typeof mesh.stream).toBe("function");
   });
 
-  it("meshTextJsonClient exposes the graphify TextJsonGenerationClient shape", () => {
+  it("meshTextJsonClient exposes the Engram TextJsonGenerationClient shape", () => {
     const client = meshTextJsonClient(fakeMesh(), {
       provider: "anthropic",
       model: "claude-sonnet-5",
@@ -173,7 +173,7 @@ describe("graphify llm-mesh bridge", () => {
     });
 
     await client.generateJson({
-      schema: "graphify_test_v1",
+      schema: "engram_test_v1",
       prompt: "Return JSON",
       maxOutputTokens: 321,
     });
@@ -187,7 +187,7 @@ describe("graphify llm-mesh bridge", () => {
     });
     expect(generate.mock.calls[0]?.[0]).not.toHaveProperty("model");
     const userMessage = generate.mock.calls[0]?.[0].messages.find((message) => message.role === "user");
-    expect(userMessage?.content).toContain("Schema: graphify_test_v1");
+    expect(userMessage?.content).toContain("Schema: engram_test_v1");
     expect(userMessage?.content).toContain("Return JSON");
   });
 
@@ -199,7 +199,7 @@ describe("graphify llm-mesh bridge", () => {
     });
 
     await client.generateJson({
-      schema: "graphify_test_v1",
+      schema: "engram_test_v1",
       prompt: "Return JSON",
       outputPath,
     });
@@ -229,7 +229,7 @@ describe("graphify llm-mesh bridge", () => {
     });
 
     await expect(client.generateJson({
-      schema: "graphify_test_v1",
+      schema: "engram_test_v1",
       prompt: "Return valid JSON",
       validateResponse: (text) => {
         JSON.parse(text);
@@ -335,7 +335,7 @@ describe("graphify llm-mesh bridge", () => {
     const outputPath = join(makeTempDir(), "validated.json");
 
     await expect(client.generateJson({
-      schema: "graphify_test_v1",
+      schema: "engram_test_v1",
       prompt: "Return valid JSON",
       outputPath,
       validateResponse: (text) => {

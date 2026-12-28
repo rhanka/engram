@@ -16,7 +16,7 @@ afterEach(() => {
 
 describe("Cursor integration contract", () => {
   it("writes a project-scoped Cursor rule", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cursor-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cursor-"));
     tempDirs.push(dir);
 
     cursorInstall(dir);
@@ -29,7 +29,7 @@ describe("Cursor integration contract", () => {
   });
 
   it("replaces a legacy graphify rule in place instead of leaving both", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cursor-legacy-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cursor-legacy-"));
     tempDirs.push(dir);
 
     const legacyRulePath = join(dir, ".cursor", "rules", "graphify.mdc");
@@ -46,7 +46,7 @@ describe("Cursor integration contract", () => {
   });
 
   it("is idempotent and does not overwrite an existing rule", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cursor-idem-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cursor-idem-"));
     tempDirs.push(dir);
 
     cursorInstall(dir);
@@ -59,7 +59,7 @@ describe("Cursor integration contract", () => {
   });
 
   it("removes the Cursor rule on uninstall", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cursor-uninstall-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cursor-uninstall-"));
     tempDirs.push(dir);
 
     cursorInstall(dir);
@@ -69,7 +69,7 @@ describe("Cursor integration contract", () => {
   });
 
   it("uninstalls a converted rule", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cursor-legacy-uninstall-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cursor-legacy-uninstall-"));
     tempDirs.push(dir);
 
     const legacyRulePath = join(dir, ".cursor", "rules", "graphify.mdc");
@@ -84,7 +84,7 @@ describe("Cursor integration contract", () => {
   });
 
   it("is a no-op when the Cursor rule is absent", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-cursor-noop-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-cursor-noop-"));
     tempDirs.push(dir);
 
     expect(() => cursorUninstall(dir)).not.toThrow();

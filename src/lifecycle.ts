@@ -1,4 +1,4 @@
-/** Branch/worktree lifecycle metadata stored under .graphify/. */
+/** Branch/worktree lifecycle metadata stored under .engram/. */
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { resolveGitContext, safeExecGit, safeGitRevParse } from "./git.js";

@@ -10,7 +10,7 @@ describe("detect .gitignore fallback", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = join(tmpdir(), `graphify-detect-gitignore-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    tmpDir = join(tmpdir(), `engram-detect-gitignore-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     mkdirSync(tmpDir, { recursive: true });
   });
 
@@ -19,7 +19,7 @@ describe("detect .gitignore fallback", () => {
   });
 
   it("honors .gitignore when no .engramignore exists", () => {
-    // Mark this as a repo root so loadGraphifyignore walks stop here
+    // Mark this as a repo root so loadEngramignore walks stop here
     mkdirSync(join(tmpDir, ".git"));
     writeFileSync(join(tmpDir, ".gitignore"), "vendor/\n*.generated.py\n");
     mkdirSync(join(tmpDir, "vendor"));

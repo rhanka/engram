@@ -1,7 +1,7 @@
 version: 1
 
 profile:
-  path: graphify/ontology-profile.yaml
+  path: profile/ontology-profile.yaml
 
 inputs:
   registries:

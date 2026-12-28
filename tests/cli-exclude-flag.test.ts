@@ -9,7 +9,7 @@ describe("detect --exclude / extraExcludes", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = join(tmpdir(), `graphify-detect-exclude-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    tmpDir = join(tmpdir(), `engram-detect-exclude-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     mkdirSync(tmpDir, { recursive: true });
   });
 

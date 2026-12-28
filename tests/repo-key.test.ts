@@ -105,7 +105,7 @@ describe("repoKey — non-GitHub remote fallback", () => {
 describe("repoKey — no remote local fallback", () => {
   it("returns repo:local/<basename>@<8-hex> when no remote", () => {
     const runner = fakeRunner(null);
-    const absPath = resolve("/tmp/graphify-workspace/myproject");
+    const absPath = resolve("/tmp/engram-workspace/myproject");
     const expectedHash = createHash("sha256").update(absPath).digest("hex").slice(0, 8);
     const key = repoKey(absPath, runner);
     expect(key).toBe(`repo:local/myproject@${expectedHash}`);
@@ -113,20 +113,20 @@ describe("repoKey — no remote local fallback", () => {
 
   it("never returns bare basename without a hash suffix", () => {
     const runner = fakeRunner(null);
-    const key = repoKey("/home/user/graphify", runner);
-    expect(key).not.toBe("graphify");
-    expect(key).not.toBe("repo:local/graphify");
-    expect(key).toMatch(/^repo:local\/graphify@[0-9a-f]{8}$/);
+    const key = repoKey("/home/user/engram", runner);
+    expect(key).not.toBe("engram");
+    expect(key).not.toBe("repo:local/engram");
+    expect(key).toMatch(/^repo:local\/engram@[0-9a-f]{8}$/);
   });
 
   it("two paths with same basename but different paths produce different keys", () => {
     const runner = fakeRunner(null);
-    const key1 = repoKey("/a/graphify", runner);
-    const key2 = repoKey("/b/graphify", runner);
+    const key1 = repoKey("/a/engram", runner);
+    const key2 = repoKey("/b/engram", runner);
     expect(key1).not.toBe(key2);
     // Both must include a hash suffix
-    expect(key1).toMatch(/^repo:local\/graphify@[0-9a-f]{8}$/);
-    expect(key2).toMatch(/^repo:local\/graphify@[0-9a-f]{8}$/);
+    expect(key1).toMatch(/^repo:local\/engram@[0-9a-f]{8}$/);
+    expect(key2).toMatch(/^repo:local\/engram@[0-9a-f]{8}$/);
   });
 
   it("is deterministic for the same path", () => {
@@ -173,8 +173,8 @@ describe("merge-graphs — homonym repo collision prevention", () => {
     const dir = tempDir();
 
     // Both repos are named "Engram" but belong to different GitHub owners
-    const repoA = join(dir, "user-a", "graphify");
-    const repoB = join(dir, "user-b", "graphify");
+    const repoA = join(dir, "user-a", "engram");
+    const repoB = join(dir, "user-b", "engram");
     mkdirSync(join(repoA, ".engram"), { recursive: true });
     mkdirSync(join(repoB, ".engram"), { recursive: true });
 
@@ -187,8 +187,8 @@ describe("merge-graphs — homonym repo collision prevention", () => {
 
     // Build a runner that maps each repo root to its remote
     const runner = remoteRunner({
-      [resolve(repoA)]: "https://github.com/user-a/graphify.git",
-      [resolve(repoB)]: "https://github.com/user-b/graphify.git",
+      [resolve(repoA)]: "https://github.com/user-a/engram.git",
+      [resolve(repoB)]: "https://github.com/user-b/engram.git",
     });
 
     mergeGraphsFromFiles({ inputs: [graphA, graphB], out, runner });
@@ -199,16 +199,16 @@ describe("merge-graphs — homonym repo collision prevention", () => {
     };
 
     const repoTags = merged.nodes.map((n) => n.repo);
-    expect(repoTags[0]).toBe("repo:github.com/user-a/graphify");
-    expect(repoTags[1]).toBe("repo:github.com/user-b/graphify");
+    expect(repoTags[0]).toBe("repo:github.com/user-a/engram");
+    expect(repoTags[1]).toBe("repo:github.com/user-b/engram");
     expect(repoTags[0]).not.toBe(repoTags[1]);
   });
 
   it("two repos with same basename but no remote get different deterministic local keys", () => {
     const dir = tempDir();
 
-    const repoA = join(dir, "team-x", "graphify");
-    const repoB = join(dir, "team-y", "graphify");
+    const repoA = join(dir, "team-x", "engram");
+    const repoB = join(dir, "team-y", "engram");
     mkdirSync(join(repoA, ".engram"), { recursive: true });
     mkdirSync(join(repoB, ".engram"), { recursive: true });
 
@@ -236,14 +236,14 @@ describe("merge-graphs — homonym repo collision prevention", () => {
     // Both have same basename "Engram" but MUST differ (different absolute paths)
     expect(repoTags[0]).not.toBe(repoTags[1]);
     // Both must follow the local fallback pattern
-    expect(repoTags[0]).toMatch(/^repo:local\/graphify@[0-9a-f]{8}$/);
-    expect(repoTags[1]).toMatch(/^repo:local\/graphify@[0-9a-f]{8}$/);
+    expect(repoTags[0]).toMatch(/^repo:local\/engram@[0-9a-f]{8}$/);
+    expect(repoTags[1]).toMatch(/^repo:local\/engram@[0-9a-f]{8}$/);
   });
 
   it("existing repo tag on node is preserved (not overwritten by runner)", () => {
     const dir = tempDir();
 
-    const repoA = join(dir, "org", "graphify");
+    const repoA = join(dir, "org", "engram");
     mkdirSync(join(repoA, ".engram"), { recursive: true });
 
     const graphPath = join(repoA, ".engram", "graph.json");

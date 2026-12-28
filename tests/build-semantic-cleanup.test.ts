@@ -9,7 +9,7 @@ import { cleanupStaleNodes } from "../src/semantic-cleanup.js";
 
 const cleanupDirs: string[] = [];
 
-function tempDir(prefix: string = "graphify-semantic-cleanup-"): string {
+function tempDir(prefix: string = "engram-semantic-cleanup-"): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   cleanupDirs.push(dir);
   return dir;
@@ -24,7 +24,7 @@ afterEach(() => {
 
 describe("cleanupStaleNodes", () => {
   it("drops nodes whose source_file no longer exists on disk", () => {
-    const root = tempDir("graphify-cleanup-root-");
+    const root = tempDir("engram-cleanup-root-");
     // a.ts still exists; b.ts has been deleted.
     writeFileSync(join(root, "a.ts"), "export const a = 1;\n", "utf-8");
 
@@ -41,7 +41,7 @@ describe("cleanupStaleNodes", () => {
   });
 
   it("also drops edges adjacent to a pruned node", () => {
-    const root = tempDir("graphify-cleanup-root-");
+    const root = tempDir("engram-cleanup-root-");
     writeFileSync(join(root, "a.ts"), "export const a = 1;\n", "utf-8");
 
     const G = new Graph({ type: "undirected" });
@@ -67,7 +67,7 @@ describe("cleanupStaleNodes", () => {
   });
 
   it("accepts a caller-supplied aliveSourceFiles set and skips fs probing", () => {
-    const root = tempDir("graphify-cleanup-root-");
+    const root = tempDir("engram-cleanup-root-");
     // No files written. Liveness is decided entirely by the alive set.
     const G = new Graph({ type: "undirected" });
     G.mergeNode("keep", { label: "keep", source_file: "src/keep.ts", file_type: "code" });
@@ -84,7 +84,7 @@ describe("cleanupStaleNodes", () => {
   });
 
   it("normalises Windows-style source paths before checking liveness", () => {
-    const root = tempDir("graphify-cleanup-root-");
+    const root = tempDir("engram-cleanup-root-");
     mkdirSync(join(root, "src"), { recursive: true });
     writeFileSync(join(root, "src", "keep.ts"), "export {};\n", "utf-8");
 
@@ -100,7 +100,7 @@ describe("cleanupStaleNodes", () => {
   });
 
   it("leaves nodes with empty/missing source_file alone (untracked entities)", () => {
-    const root = tempDir("graphify-cleanup-root-");
+    const root = tempDir("engram-cleanup-root-");
     const G = new Graph({ type: "undirected" });
     G.mergeNode("untracked", { label: "Untracked", file_type: "concept" });
     G.mergeNode("empty", { label: "empty", source_file: "", file_type: "concept" });
@@ -117,7 +117,7 @@ describe("cleanupStaleNodes", () => {
     // semantic chunks, external papers). The existing graph.json merge
     // contract treats them as user-curated until an explicit pruneSources
     // removes them — semantic_cleanup must respect that.
-    const root = tempDir("graphify-cleanup-root-");
+    const root = tempDir("engram-cleanup-root-");
     const G = new Graph({ type: "undirected" });
     G.mergeNode("code_dead", { label: "dead", source_file: "missing.ts", file_type: "code" });
     G.mergeNode("doc_dead", { label: "doc", source_file: "missing.md", file_type: "document" });
@@ -134,7 +134,7 @@ describe("cleanupStaleNodes", () => {
   });
 
   it("emits a single log line with the dropped-node count when nodes were pruned", () => {
-    const root = tempDir("graphify-cleanup-root-");
+    const root = tempDir("engram-cleanup-root-");
     const G = new Graph({ type: "undirected" });
     G.mergeNode("a", { label: "a", source_file: "a.ts", file_type: "code" });
     G.mergeNode("b", { label: "b", source_file: "b.ts", file_type: "code" });
@@ -150,7 +150,7 @@ describe("cleanupStaleNodes", () => {
   });
 
   it("is silent when no nodes are stale", () => {
-    const root = tempDir("graphify-cleanup-root-");
+    const root = tempDir("engram-cleanup-root-");
     writeFileSync(join(root, "a.ts"), "// alive\n", "utf-8");
     writeFileSync(join(root, "b.ts"), "// alive\n", "utf-8");
 

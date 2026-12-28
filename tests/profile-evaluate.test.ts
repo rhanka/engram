@@ -208,7 +208,7 @@ async function runCli(args: string[]): Promise<{ logs: string[]; errors: string[
   const logs: string[] = [];
   const errors: string[] = [];
   process.exitCode = undefined;
-  process.argv = ["node", "graphify", ...args];
+  process.argv = ["node", "engram", ...args];
   console.log = (...items: unknown[]) => { logs.push(items.join(" ")); };
   console.error = (...items: unknown[]) => { errors.push(items.join(" ")); };
   try {
@@ -224,7 +224,7 @@ async function runCli(args: string[]): Promise<{ logs: string[]; errors: string[
   }
 }
 
-describe("graphify profile evaluate CLI", () => {
+describe("engram profile evaluate CLI", () => {
   // Acceptance criterion 10: a generic NON-geo fixture passes the runner.
   it("criterion 10: a generic registry-bound fixture passes the runner with no domain code", async () => {
     const out = mkdtempSync(join(tmpdir(), "engram-eval-"));

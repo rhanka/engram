@@ -8,7 +8,7 @@ import { buildMerge } from "../src/build.js";
 const cleanupDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-build-merge-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-build-merge-"));
   cleanupDirs.push(dir);
   return dir;
 }

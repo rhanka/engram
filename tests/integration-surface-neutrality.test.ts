@@ -32,7 +32,7 @@ describe("engram-memory/integration surface (§1 D1, R1e)", () => {
 
   it("exports no value implementing AdminProviderPort and no admin-provider/administrator factory (Decision B, symbol-level)", () => {
     // Module-agnostic: the import allowlist cannot tell a harness from a provider lodged in the same module,
-    // so encode Decision B on the exported symbols directly — graphify ships no administrator, only the type.
+    // so encode Decision B on the exported symbols directly — Engram ships no administrator, only the type.
     const isProviderShape = (v: unknown): boolean => {
       if (typeof v !== "object" || v === null) return false;
       const o = v as Record<string, unknown>;

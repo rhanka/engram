@@ -124,7 +124,7 @@ function makeContext(root: string, overrides: Partial<OntologyPatchContext> = {}
       profile_version: profile.version,
       profile_hash: profile.profile_hash,
       project_config_path: join(root, "engram.yaml"),
-      ontology_profile_path: join(root, "graphify", "ontology-profile.yaml"),
+      ontology_profile_path: join(root, "profile", "ontology-profile.yaml"),
       state_dir: join(root, ".engram"),
       detect_roots: [join(root, "docs")],
       exclude_roots: [],
@@ -233,7 +233,7 @@ describe("ontology patch core", () => {
 
   it("dry-runs apply without mutating files and reports changed-file preview", () => {
     const root = makeTempDir();
-    const decisionsPath = join(root, "graphify", "reconciliation", "decisions.jsonl");
+    const decisionsPath = join(root, "profile", "reconciliation", "decisions.jsonl");
     const result = applyOntologyPatch(makePatch(), makeContext(root, { decisionsPath }), { dryRun: true });
 
     expect(result.valid).toBe(true);
@@ -249,7 +249,7 @@ describe("ontology patch core", () => {
 
   it("writes only configured in-repository paths and appends applied audit logs", () => {
     const root = makeTempDir();
-    const decisionsPath = join(root, "graphify", "reconciliation", "decisions.jsonl");
+    const decisionsPath = join(root, "profile", "reconciliation", "decisions.jsonl");
     mkdirSync(root, { recursive: true });
 
     const result = applyOntologyPatch(makePatch(), makeContext(root, { decisionsPath }), { write: true });
@@ -283,7 +283,7 @@ describe("ontology patch core", () => {
 
   it("reads authoritative and audit decision logs as a bounded read-only preview", () => {
     const root = makeTempDir();
-    const authoritativePath = join(root, "graphify", "reconciliation", "decisions.jsonl");
+    const authoritativePath = join(root, "profile", "reconciliation", "decisions.jsonl");
     const auditPath = join(root, ".engram", "ontology", "reconciliation", "applied-patches.jsonl");
     mkdirSync(dirname(authoritativePath), { recursive: true });
     mkdirSync(dirname(auditPath), { recursive: true });
@@ -324,12 +324,12 @@ describe("ontology patch core", () => {
       "authoritative",
       "audit",
     ]);
-    expect(result.items[0].path).toBe("graphify/reconciliation/decisions.jsonl");
+    expect(result.items[0].path).toBe("profile/reconciliation/decisions.jsonl");
     expect(result.items[0].recorded_at).toBe("2026-05-01T10:00:00.000Z");
     expect(result.items[1].path).toBe(".engram/ontology/reconciliation/applied-patches.jsonl");
     expect(result.issues.map((issue) => issue.message)).toEqual(
       expect.arrayContaining([
-        "authoritative has malformed JSON at line 3: graphify/reconciliation/decisions.jsonl",
+        "authoritative has malformed JSON at line 3: profile/reconciliation/decisions.jsonl",
       ]),
     );
     expect(result.issues.map((issue) => issue.message).join("\n")).not.toContain("blank line");

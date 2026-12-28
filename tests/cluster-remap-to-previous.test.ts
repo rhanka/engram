@@ -140,7 +140,7 @@ describeIntegration("cluster-only CLI — remapCommunitiesToPrevious integration
       throw new Error("__exit__");
     }) as typeof process.exit;
 
-    process.argv = ["node", "graphify", "cluster-only", tmpDir];
+    process.argv = ["node", "engram", "cluster-only", tmpDir];
     process.chdir(tmpDir);
     try {
       await main();

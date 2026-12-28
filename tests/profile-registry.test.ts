@@ -34,7 +34,7 @@ describe("profile registry loader", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "graphify/ontology-profile.yaml" },
+        profile: { path: "profile/ontology-profile.yaml" },
         inputs: {
           corpus: ["raw/manuals"],
           registries: ["references/components.csv", "references/tooling.csv"],
@@ -212,12 +212,12 @@ describe("profile registry loader", () => {
     ).toThrow("registries.components is not bound to a source file");
   });
 
-  it("converts registry records to a base-valid Graphify extraction", () => {
+  it("converts registry records to a base-valid Engram extraction", () => {
     const root = join(process.cwd(), "tests", "fixtures", "profile-demo");
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "graphify/ontology-profile.yaml" },
+        profile: { path: "profile/ontology-profile.yaml" },
         inputs: {
           corpus: ["raw/manuals"],
           registries: ["references/components.csv", "references/tooling.csv"],

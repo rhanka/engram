@@ -44,7 +44,7 @@ import type {
 // ---------------------------------------------------------------------------
 
 const fixtureRoot = join(process.cwd(), "tests", "fixtures", "process-std-am");
-const profilePath = join(fixtureRoot, "graphify", "ontology-profile.yaml");
+const profilePath = join(fixtureRoot, "profile", "ontology-profile.yaml");
 const registryPath = join(fixtureRoot, "references", "processes.csv");
 const forestRegistryPath = join(fixtureRoot, "references", "forest.csv");
 

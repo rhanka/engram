@@ -13,7 +13,7 @@ describe("anchored gitignore patterns (M15 already-covered proof, cca13aa #1087)
 
   beforeEach(() => {
     tmpDir = mkdtempSync(join(tmpdir(), "engram-m15-anchor-"));
-    // Make it look like a repo root so graphifyignore loading stops here.
+    // Make it look like a repo root so engramignore loading stops here.
     mkdirSync(join(tmpDir, ".git"));
   });
 

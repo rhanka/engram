@@ -16,7 +16,7 @@ const cleanupDirs: string[] = [];
 const fixtureModule = join(process.cwd(), "tests", "fixtures", "normalizers", "zone-normalize.mjs");
 
 function tempDir(): string {
-  const root = mkdtempSync(join(tmpdir(), "graphify-normalizer-"));
+  const root = mkdtempSync(join(tmpdir(), "engram-normalizer-"));
   cleanupDirs.push(root);
   return root;
 }

@@ -4,7 +4,7 @@ import { citationToCitedSourceRef, validateCitedSourceRef } from "../src/cited-s
 import type { OntologyCitation } from "../src/types.js";
 
 describe("cited-source refs projection", () => {
-  it("projects Graphify citations to Radar-compatible PDF refs", () => {
+  it("projects Engram citations to Radar-compatible PDF refs", () => {
     const citation: OntologyCitation = {
       source_file: "proces-verbaux/montreal.pdf",
       source_url: "https://example.test/pv.pdf",

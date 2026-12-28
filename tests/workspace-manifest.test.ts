@@ -26,7 +26,7 @@ import {
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-ws-manifest-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-ws-manifest-"));
   tempDirs.push(dir);
   return dir;
 }

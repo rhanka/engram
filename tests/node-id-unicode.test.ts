@@ -107,7 +107,7 @@ describe("Unicode-safe node ids", () => {
 describe("Unicode-safe node ids — prose extraction path", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "graphify-uid-"));
+    dir = mkdtempSync(join(tmpdir(), "engram-uid-"));
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -225,7 +225,7 @@ describe("Unicode-safe node ids — entity registry seeds", () => {
 
 describe("CLI query tokenisation shares the central rule", () => {
   it("keeps two-character non-ASCII terms that the CLI path used to drop", () => {
-    // The `graphify query` command used to run
+    // The `engram query` command used to run
     // `normalizeSearchText(q).split(/\s+/).filter((t) => t.length > 2)`,
     // applying the short-token gate to every script.
     const question = "前端 依赖 install";

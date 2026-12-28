@@ -121,7 +121,7 @@ export interface BuildStaticStudioOptions {
    * structure-blind force disc over a known structure throws away the one thing
    * that would make it readable), everything else keeps `force`.
    *
-   * Omitted keeps the historical behaviour — `GRAPHIFY_LAYOUT` or `force` — so
+   * Omitted keeps the historical behaviour — `ENGRAM_LAYOUT` or `force` — so
    * no existing export changes shape by upgrading.
    */
   layoutId?: string;
@@ -148,7 +148,7 @@ export interface BuildStaticStudioOptions {
   includeSources?: boolean;
   /**
    * Also copy the ORIGINAL documents the cited markdown was CONVERTED from (the
-   * PDFs behind `.graphify/converted/pdf/*.md`) into `<out>/sources/<rel>`, so
+   * PDFs behind `.engram/converted/pdf/*.md`) into `<out>/sources/<rel>`, so
    * the viewer can open the paper itself rather than its OCR transcript.
    *
    * Separate from {@link includeSources} and default `false` on purpose: the
@@ -162,7 +162,7 @@ export interface BuildStaticStudioOptions {
    * Root the relative `source_file` locators resolve against (typically the
    * project root the graph was extracted from). Default: the parent of
    * `stateDir` (source_file values like `corpus/x.pdf` or
-   * `.graphify/converted/pdf/x.md` are project-root-relative).
+   * `.engram/converted/pdf/x.md` are project-root-relative).
    */
   sourcesRoot?: string;
   /** Emit a warning (non-fatal). Defaults to console.warn. */
@@ -309,7 +309,7 @@ function assertSafeExportTarget(stateDir: string, outDir: string): void {
   }
 }
 
-// The legacy graph-viz HTML file an older graphify version wrote into the state
+// The legacy graph-viz HTML file an older version wrote into the state
 // dir. The product no longer GENERATES it; this name is assembled by string
 // concatenation (so it never re-surfaces in a source scan) and exists ONLY so the
 // migration cleanup below can ERASE a stale one — the static studio supersedes it.
@@ -317,7 +317,7 @@ const LEGACY_GRAPH_VIZ_FILE = "graph" + ".html";
 
 /**
  * Migration cleanup: delete a stale legacy graph viz left in `stateDir` by an
- * older graphify version, so existing projects switch cleanly to the studio with
+ * older version, so existing projects switch cleanly to the studio with
  * no orphaned artifact. Called by every DEFAULT studio emit (not the explicit
  * `studio export <out>`, which must not touch the source state dir).
  */
@@ -693,9 +693,9 @@ export function buildStaticStudio(
 
   // 3. scene.json: the light Studio scene, with pinned positions (x,y + fx,fy)
   //    so the SPA renders the settled layout without re-running the O(n^2) sim at
-  //    mount. The layout is SELECTABLE (display Lot-1): `GRAPHIFY_LAYOUT=typed-layer`
+  //    mount. The layout is SELECTABLE (display Lot-1): `ENGRAM_LAYOUT=typed-layer`
   //    opts into Variant A (swimlane by type, stamps layout_id="typed-layer");
-  //    unset ⇒ the DEFAULT force layout (Barnes-Hut FA2, honors GRAPHIFY_FAST_LAYOUT),
+  //    unset ⇒ the DEFAULT force layout (Barnes-Hut FA2, honors ENGRAM_FAST_LAYOUT),
   //    byte-identical to before. The bound profile's per-type visual_encoding
   //    (shape/fill/border) drives the scene encoding; absent a profile the
   //    built-in type defaults apply.

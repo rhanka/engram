@@ -34,7 +34,7 @@ describe("Aider integration contract", () => {
   });
 
   it("installs project-scoped Aider instructions via AGENTS.md only", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-aider-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-aider-"));
     tempDirs.push(dir);
 
     agentsInstall(dir, "aider");
@@ -47,7 +47,7 @@ describe("Aider integration contract", () => {
   });
 
   it("installs Aider snippets that resume semantic extraction after converting legacy state", async () => {
-    const home = mkdtempSync(join(tmpdir(), "graphify-aider-home-"));
+    const home = mkdtempSync(join(tmpdir(), "engram-aider-home-"));
     tempDirs.push(home);
 
     const previousHome = process.env.HOME;
@@ -56,7 +56,7 @@ describe("Aider integration contract", () => {
 
     try {
       const { main } = await import("../src/cli.js");
-      process.argv = ["node", "graphify", "install", "--platform", "aider"];
+      process.argv = ["node", "engram", "install", "--platform", "aider"];
       await main();
 
       const skillPath = join(home, ".aider", "engram", "SKILL.md");

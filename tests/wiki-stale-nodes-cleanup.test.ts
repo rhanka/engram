@@ -26,7 +26,7 @@ describe("toWiki stale community node filter", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = join(tmpdir(), `graphify-wiki-stale-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    tmpDir = join(tmpdir(), `engram-wiki-stale-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     mkdirSync(tmpDir, { recursive: true });
   });
 

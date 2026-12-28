@@ -56,7 +56,7 @@ async function runCli(args: string[], cwd: string) {
   process.exit = ((code?: string | number | null) => {
     throw new Error(`process.exit ${code ?? 0}`);
   }) as typeof process.exit;
-  process.argv = ["node", "graphify", ...args];
+  process.argv = ["node", "engram", ...args];
   process.chdir(cwd);
   try {
     await main();

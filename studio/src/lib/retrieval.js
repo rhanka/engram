@@ -60,7 +60,7 @@ import { assembleAnswerPack } from "@engram/retrieval";
  *   structural,       // true when the type is a structural/document container
  * }
  *
- * @param {object} index   a parsed `search-index.json` (graphify_search_index_v1)
+ * @param {object} index   a parsed `search-index.json` (engram_search_index_v1)
  * @param {string} question
  * @param {object} [options]  forwarded to assembleAnswerPack (neighborhoodSize,
  *                            subQueries, structuralDemotion, specificityPrior…)

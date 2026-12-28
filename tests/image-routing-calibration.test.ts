@@ -31,7 +31,7 @@ afterEach(() => {
 describe("image routing calibration", () => {
   it("refuses project-owned routing artifacts until migrate-state converts them", () => {
     const root = makeTempDir();
-    const state = join(root, ".graphify");
+    const state = join(root, ".engram");
     mkdirSync(state);
     const labelsPath = join(state, "labels.yaml");
     const rulesPath = join(root, "rules.yaml");

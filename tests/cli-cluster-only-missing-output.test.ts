@@ -120,7 +120,7 @@ describe("cluster-only when output dir is missing", () => {
       throw new Error("__exit__");
     }) as typeof process.exit;
 
-    process.argv = ["node", "graphify", "cluster-only", root];
+    process.argv = ["node", "engram", "cluster-only", root];
     process.chdir(root);
     try {
       await main();

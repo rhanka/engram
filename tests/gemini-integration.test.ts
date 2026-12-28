@@ -20,7 +20,7 @@ describe("Gemini integration contract", () => {
   });
 
   it("installs GEMINI.md instructions and project MCP config", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-gemini-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-gemini-"));
     tempDirs.push(dir);
 
     geminiInstall(dir);
@@ -43,7 +43,7 @@ describe("Gemini integration contract", () => {
   });
 
   it("installs after converting legacy Gemini configuration", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-gemini-legacy-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-gemini-legacy-"));
     tempDirs.push(dir);
 
     writeFileSync(
@@ -82,7 +82,7 @@ describe("Gemini integration contract", () => {
   });
 
   it("skips Gemini MCP registration when .gemini is a file", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-gemini-file-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-gemini-file-"));
     tempDirs.push(dir);
     writeFileSync(join(dir, ".gemini"), "");
 

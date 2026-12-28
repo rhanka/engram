@@ -22,7 +22,7 @@ import type { CsrAdjacency } from "../search-index.js";
 export const DEFAULT_ALPHA = 0.85;
 /**
  * Power-iteration cap. At α=0.85 with L1 tolerance 1e-6, convergence on a
- * graphify-scale graph takes well under 100 iterations (sparse iteration is
+ * engram-scale graph takes well under 100 iterations (sparse iteration is
  * cheap — within the C7 latency budget); 100 leaves headroom over the worst
  * case so `converged` is true on real corpora.
  */

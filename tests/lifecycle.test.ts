@@ -17,8 +17,8 @@ describe("lifecycle metadata", () => {
   beforeEach(() => {
     tmpDir = mkdtempSync(join(tmpdir(), "engram-test-lifecycle-"));
     execGit(tmpDir, ["init", "-q"]);
-    execGit(tmpDir, ["config", "user.email", "graphify@example.test"]);
-    execGit(tmpDir, ["config", "user.name", "Graphify Test"]);
+    execGit(tmpDir, ["config", "user.email", "engram@example.test"]);
+    execGit(tmpDir, ["config", "user.name", "Engram Test"]);
     writeFileSync(join(tmpDir, "README.md"), "# test\n", "utf-8");
     execGit(tmpDir, ["add", "README.md"]);
     execGit(tmpDir, ["commit", "-q", "-m", "initial"]);
@@ -61,7 +61,7 @@ describe("lifecycle metadata", () => {
 
   it("resolves linked worktree git directories without assuming .git is a directory", () => {
     const worktreeDir = join(tmpDir, "linked-worktree");
-    execGit(tmpDir, ["worktree", "add", "-q", worktreeDir, "-b", "graphify-lifecycle-worktree"]);
+    execGit(tmpDir, ["worktree", "add", "-q", worktreeDir, "-b", "engram-lifecycle-worktree"]);
 
     const metadata = refreshLifecycleMetadata(worktreeDir);
 
@@ -69,7 +69,7 @@ describe("lifecycle metadata", () => {
     expect(metadata.worktree.worktreePath).toBe(worktreeDir);
     expect(metadata.worktree.gitDir).toContain(join(".git", "worktrees"));
     expect(metadata.worktree.commonGitDir).toBe(join(tmpDir, ".git"));
-    expect(readLifecycleMetadata(worktreeDir)?.branch.branchName).toBe("graphify-lifecycle-worktree");
+    expect(readLifecycleMetadata(worktreeDir)?.branch.branchName).toBe("engram-lifecycle-worktree");
   });
 
   it("plans stale cleanup without deleting files", () => {

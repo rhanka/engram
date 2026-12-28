@@ -357,7 +357,7 @@ describe("MCP-L3 filtered memory projection (M10 l.1368; MCP-L3 l.1675)", () => 
   });
 
   it("buildMerge reconciles memory on regeneration without tripping the shrink guard on memory-only shrinkage", () => {
-    const dir = tempDir("graphify-l3-merge-");
+    const dir = tempDir("engram-l3-merge-");
     const graphPath = join(dir, "graph.json");
     const stale = new Graph();
     stale.addNode("alpha_fn", { label: "alpha_fn()", file_type: "code", source_file: "src/sample.ts" });
@@ -374,7 +374,7 @@ describe("MCP-L3 filtered memory projection (M10 l.1368; MCP-L3 l.1675)", () => 
   });
 
   it("buildMerge conserves no memory without a fresh projection (M10 l.1399)", () => {
-    const dir = tempDir("graphify-l3-merge-noproj-");
+    const dir = tempDir("engram-l3-merge-noproj-");
     const graphPath = join(dir, "graph.json");
     writeFileSync(graphPath, JSON.stringify({ directed: false, graph: {}, nodes: [{ id: "alpha_fn", label: "alpha_fn()", file_type: "code", source_file: "src/sample.ts" }, { id: "memory:mem:stale:001", label: "mem:stale:001", file_type: "memory", source_file: "" }], links: [{ source: "memory:mem:stale:001", target: "alpha_fn", relation: "memory_about", confidence: "EXTRACTED", source_file: "" }] }), "utf-8");
 
@@ -387,7 +387,7 @@ describe("MCP-L3 filtered memory projection (M10 l.1368; MCP-L3 l.1675)", () => 
   });
 
   it("buildMerge refuses a supplied projection behind its own high-water cursor (M10 l.1399)", () => {
-    const dir = tempDir("graphify-l3-merge-stale-");
+    const dir = tempDir("engram-l3-merge-stale-");
     const graphPath = join(dir, "graph.json");
     const staleSupplied = assembleMemoryGraphProjection({
       ...assembleInput([candidate({ projection_cursor: "7" })]),
@@ -422,7 +422,7 @@ describe("MCP-L3 filtered memory projection (M10 l.1368; MCP-L3 l.1675)", () => 
     expect(G.hasEdge("memory:mem:private:009", "alpha_fn")).toBe(false);
 
     const communities = new Map([[0, ["alpha_fn", "beta_fn", "memory:mem:admitted:001"]]]);
-    const dir = tempDir("graphify-l3-surfaces-");
+    const dir = tempDir("engram-l3-surfaces-");
     const graphPath = join(dir, "graph.json");
     expect(toJson(G, communities, graphPath, { force: true, memoryHighWaterCursor: "7" })).toBe(true);
     const persisted = readFileSync(graphPath, "utf-8");
@@ -455,7 +455,7 @@ describe("MCP-L3 filtered memory projection (M10 l.1368; MCP-L3 l.1675)", () => 
     const G = buildFromJson(codeExtraction());
     attachMemoryProjectionToGraph(G, admitted.value);
     const communities = new Map([[0, ["alpha_fn", "beta_fn", "memory:mem:admitted:001"]]]);
-    const dir = tempDir("graphify-l3-surfaces-stale-");
+    const dir = tempDir("engram-l3-surfaces-stale-");
 
     // Fresh high-water serves the view on every surface.
     expect(() => checkGraphMemoryFreshness(G, "7")).not.toThrow();
@@ -483,7 +483,7 @@ describe("MCP-L3 filtered memory projection (M10 l.1368; MCP-L3 l.1675)", () => 
     if (!admitted.ok) return;
     const G = buildFromJson(codeExtraction());
     attachMemoryProjectionToGraph(G, admitted.value);
-    const dir = tempDir("graphify-l3-reload-");
+    const dir = tempDir("engram-l3-reload-");
     const graphPath = join(dir, "graph.json");
     expect(toJson(G, new Map([[0, ["alpha_fn", "beta_fn", "memory:mem:admitted:001"]]]), graphPath, { force: true, memoryHighWaterCursor: "7" })).toBe(true);
 
@@ -505,7 +505,7 @@ describe("MCP-L3 filtered memory projection (M10 l.1368; MCP-L3 l.1675)", () => 
     const G = buildFromJson(codeExtraction());
     attachMemoryProjectionToGraph(G, admitted.value);
     const communities = new Map([[0, ["alpha_fn", "beta_fn", "memory:mem:admitted:001"]]]);
-    const dir = tempDir("graphify-l3-noproof-");
+    const dir = tempDir("engram-l3-noproof-");
 
     // Called exactly as existing callers do today: no high-water proof is
     // supplied. A projection at cursor 7 against a live high-water of 12
@@ -562,7 +562,7 @@ describe("MCP-L3 filtered memory projection (M10 l.1368; MCP-L3 l.1675)", () => 
   });
 
   it("a revocation reaches disk: memory-only shrinkage is written, not refused (M10 l.1368)", () => {
-    const dir = tempDir("graphify-l3-revocation-");
+    const dir = tempDir("engram-l3-revocation-");
     const graphPath = join(dir, "graph.json");
     const admitted = assembleMemoryGraphProjection(assembleInput([candidate()]));
     expect(admitted.ok).toBe(true);

@@ -46,7 +46,7 @@ export interface ResolveStoreConfigInput {
    * Accepting an explicit map makes tests fully hermetic.
    */
   env?: NodeJS.ProcessEnv;
-  /** Normalized project config (from graphify.yaml). Lowest precedence. */
+  /** Normalized project config (from engram.yaml). Lowest precedence. */
   projectConfig?: Pick<NormalizedProjectConfig, "storage">;
 }
 

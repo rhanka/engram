@@ -274,7 +274,7 @@ export function serveStudioSource(
  *
  * A relative `state_dir` is resolved against the project root recorded next to
  * it, then against the profile dir's parent, mirroring how the state dir sits at
- * `<root>/.graphify` with the profile inside it.
+ * `<root>/.engram` with the profile inside it.
  */
 export function resolveStudioStateDir(profileStatePath: string): string {
   const statePath = resolve(profileStatePath);

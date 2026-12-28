@@ -12,7 +12,7 @@
  * Auth: a Google OAuth access token is read from `GOOGLE_OAUTH_ACCESS_TOKEN`.
  * If a long-lived refresh token is configured instead (`GOOGLE_OAUTH_REFRESH_TOKEN`
  * plus `GOOGLE_OAUTH_CLIENT_ID` + `GOOGLE_OAUTH_CLIENT_SECRET`) the access
- * token is exchanged on demand. No credentials are persisted in `.graphify/`.
+ * token is exchanged on demand. No credentials are persisted in `.engram/`.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

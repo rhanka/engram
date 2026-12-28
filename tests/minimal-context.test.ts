@@ -60,7 +60,7 @@ describe("minimal context", () => {
     expect(result.nextToolSuggestions).toEqual(["summary", "flows list", "path"]);
   });
 
-  it("routes review/debug/refactor tasks to CRG-style next Graphify commands", () => {
+  it("routes review/debug/refactor tasks to CRG-style next Engram commands", () => {
     const { store } = makeStore();
 
     expect(buildMinimalContext(store, { task: "review PR #42" }).nextToolSuggestions).toEqual([

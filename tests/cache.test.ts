@@ -16,7 +16,7 @@ describe("cache", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = join(tmpdir(), `graphify-test-cache-${Date.now()}`);
+    tmpDir = join(tmpdir(), `engram-test-cache-${Date.now()}`);
     mkdirSync(tmpDir, { recursive: true });
     _resetStatIndexForTesting();
   });

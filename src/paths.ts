@@ -42,15 +42,6 @@ export interface EngramScratchPaths {
   runtimeScript: string;
 }
 
-export interface EngramLegacyRootScratchPaths {
-  detect: string;
-  extract: string;
-  analysis: string;
-  labels: string;
-  incremental: string;
-  oldGraph: string;
-}
-
 export interface EngramProfilePaths {
   dir: string;
   projectConfig: string;
@@ -114,8 +105,6 @@ export interface EngramPaths {
   imageDataprep: EngramImageDataprepPaths;
   ontologyOutput: EngramOntologyOutputPaths;
   scratch: EngramScratchPaths;
-  /** @deprecated Historical filenames retained for TypeScript API compatibility. */
-  legacyRootScratch: EngramLegacyRootScratchPaths;
 }
 
 function statePath(root: string, stateDir: string): string {
@@ -200,14 +189,6 @@ export function resolveEngramPaths(options: EngramPathOptions = {}): EngramPaths
       wikiDir: join(ontologyOutputDir, "wiki"),
     },
     scratch,
-    legacyRootScratch: {
-      detect: legacyWorkingFilePath(join(root, ".engram_detect.json")),
-      extract: legacyWorkingFilePath(join(root, ".engram_extract.json")),
-      analysis: legacyWorkingFilePath(join(root, ".engram_analysis.json")),
-      labels: legacyWorkingFilePath(join(root, ".engram_labels.json")),
-      incremental: legacyWorkingFilePath(join(root, ".engram_incremental.json")),
-      oldGraph: legacyWorkingFilePath(join(root, ".engram_old.json")),
-    },
   };
 }
 

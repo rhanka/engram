@@ -17,7 +17,7 @@ import { validateExtraction } from "../src/validate.js";
 import type { Extraction } from "../src/types.js";
 
 const FIXTURES_DIR = resolve(__dirname, "fixtures");
-const TMP_OUT = join(tmpdir(), `graphify-pipeline-test-${Date.now()}`);
+const TMP_OUT = join(tmpdir(), `engram-pipeline-test-${Date.now()}`);
 
 describe("End-to-end pipeline", () => {
   afterAll(() => {

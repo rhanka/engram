@@ -559,7 +559,7 @@ describe("assistant-mode generation behavior", () => {
     expect((persisted.generator as { mode: string }).mode).toBe("mesh");
   });
 
-  it("wraps completed client output with Graphify sidecar metadata", async () => {
+  it("wraps completed client output with Engram sidecar metadata", async () => {
     const graph = mkGraph();
     const outputDir = makeTempDir();
     const result = await generateWikiDescriptionSidecars(graph, {

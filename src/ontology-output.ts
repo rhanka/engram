@@ -35,7 +35,7 @@ export interface CompileOntologyOutputsOptions {
   profile: NormalizedOntologyProfile;
   config: OntologyOutputConfig;
   /**
-   * Optional sidecar index loaded from `.graphify/wiki-descriptions.json`.
+   * Optional sidecar index loaded from `.engram/wiki-descriptions.json`.
    * When provided, ontology entity wiki pages render the validated
    * `generated` description for the canonical entity id. Stale or
    * `insufficient_evidence` sidecars are silently skipped, matching the

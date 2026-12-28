@@ -496,7 +496,7 @@ export interface BuildMergeOptions extends BuildOptions {
    * The wiki-level equivalent for the render path is the F-0816-P4
    * stale-node filter in `src/wiki.ts > toWiki`. The two layers are
    * deliberately overlapping (defence-in-depth): this pre-render cleanup
-   * keeps `.graphify/graph.json` itself dangling-reference-free; the
+   * keeps `.engram/graph.json` itself dangling-reference-free; the
    * wiki filter still defends the render path against any drift between
    * graph.json and the analysis JSON.
    */

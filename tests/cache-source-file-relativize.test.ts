@@ -38,7 +38,7 @@ describe("cache source_file relativization", () => {
   let srcFile: string;
 
   beforeEach(() => {
-    tmpDir = join(tmpdir(), `graphify-test-relpath-${Date.now()}`);
+    tmpDir = join(tmpdir(), `engram-test-relpath-${Date.now()}`);
     mkdirSync(tmpDir, { recursive: true });
     mkdirSync(join(tmpDir, "src"), { recursive: true });
     srcFile = join(tmpDir, "src", "foo.ts");

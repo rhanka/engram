@@ -104,7 +104,7 @@ describe("loadCustomProviders", () => {
   beforeEach(() => {
     tmpDir = join(
       os.tmpdir(),
-      `graphify-test-providers-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      `engram-test-providers-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     );
     mkdirSync(tmpDir, { recursive: true });
   });

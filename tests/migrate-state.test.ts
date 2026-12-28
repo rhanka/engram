@@ -9,7 +9,7 @@ import { migrateLegacyOutput, migrationResultToText, planLegacyOutputMigration }
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-migrate-state-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-migrate-state-"));
   cleanupDirs.push(dir);
   return dir;
 }
@@ -86,8 +86,8 @@ describe("graphify-out to .engram migration", () => {
   it("advises git mv when legacy artifacts are tracked in a committed repo", () => {
     const root = makeTempDir();
     if (git(root, ["init", "-q"]) === null) return;
-    git(root, ["config", "user.email", "graphify@example.test"]);
-    git(root, ["config", "user.name", "Graphify Test"]);
+    git(root, ["config", "user.email", "engram@example.test"]);
+    git(root, ["config", "user.name", "Engram Test"]);
     mkdirSync(join(root, "graphify-out"), { recursive: true });
     writeFileSync(join(root, ".gitignore"), ".engram/\n", "utf-8");
     writeFileSync(join(root, "graphify-out", "graph.json"), "{}", "utf-8");

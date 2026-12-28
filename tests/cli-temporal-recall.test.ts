@@ -19,7 +19,7 @@ import type { GraphStore, GraphStoreConfig } from "../src/storage/types.js";
 const tempDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-recall-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-recall-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -197,7 +197,7 @@ describe("temporal recall configured store", () => {
       [
         "version: 1",
         "profile:",
-        "  path: graphify/profile.yaml",
+        "  path: profile/profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "storage:",

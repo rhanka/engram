@@ -32,7 +32,7 @@
   let {
     graph,
     classHierarchies = null,
-    // The scene-hierarchies sidecar (graphify_scene_hierarchies_v1) — the
+    // The scene-hierarchies sidecar (engram_scene_hierarchies_v1) — the
     // registry process forests (ABP / PROCESS_STD / org unit trees). Spliced INTO the
     // ontology tree under the class that declares them (never a separate
     // accordion). null on repos without registry hierarchies.

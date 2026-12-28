@@ -137,8 +137,8 @@ function writeLargeGraph(dir: string, nodeCount: number = 5001): string {
 
 function initGitRepo(dir: string): void {
   execGit(dir, ["init", "-q"]);
-  execGit(dir, ["config", "user.email", "graphify@example.test"]);
-  execGit(dir, ["config", "user.name", "Graphify Test"]);
+  execGit(dir, ["config", "user.email", "engram@example.test"]);
+  execGit(dir, ["config", "user.name", "Engram Test"]);
 }
 
 // Every env var that could trigger a live LLM/describe/label round-trip. Tests
@@ -175,7 +175,7 @@ async function withApiKeysCleared<T>(fn: () => Promise<T>): Promise<T> {
 
 async function runCli(args: string[], cwd: string, options: { interceptExit?: boolean } = {}) {
   const { main } = await import("../src/cli.js");
-  return runMain(() => main(), ["node", "graphify", ...args], cwd, options);
+  return runMain(() => main(), ["node", "engram", ...args], cwd, options);
 }
 
 async function runSkillRuntime(args: string[], cwd: string, options: { interceptExit?: boolean } = {}) {
@@ -1239,16 +1239,16 @@ describe("public CLI runtime commands", () => {
 
   it("checks portable .engram artifacts while ignoring local lifecycle metadata", async () => {
     const dir = tempProject();
-    const graphifyDir = join(dir, ".engram");
-    mkdirSync(graphifyDir, { recursive: true });
-    writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
+    const engramDir = join(dir, ".engram");
+    mkdirSync(engramDir, { recursive: true });
+    writeFileSync(join(engramDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
-      join(graphifyDir, "branch.json"),
+      join(engramDir, "branch.json"),
       JSON.stringify({ branch: "feature", worktreePath: dir }, null, 2),
       "utf-8",
     );
     writeFileSync(
-      join(graphifyDir, "worktree.json"),
+      join(engramDir, "worktree.json"),
       JSON.stringify({ gitDir: join(dir, ".git", "worktrees", "feature") }, null, 2),
       "utf-8",
     );
@@ -1259,7 +1259,7 @@ describe("public CLI runtime commands", () => {
     expect(ok.logs.join("\n")).toContain("Portable artifacts OK");
 
     writeFileSync(
-      join(graphifyDir, "GRAPH_REPORT.md"),
+      join(engramDir, "GRAPH_REPORT.md"),
       // Use a known local absolute prefix independently of TMPDIR.
       `Leaked absolute source: ${join("/tmp", "portable-check-fixture", "src", "alpha.ts")}\n`,
       "utf-8",

@@ -17,7 +17,7 @@ import {
 const tempDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-quality-target-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-quality-target-"));
   tempDirs.push(dir);
   return dir;
 }

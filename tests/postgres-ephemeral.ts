@@ -16,7 +16,7 @@ function docker(args: string[], timeoutMs = 60_000): { status: number; stdout: s
 
 /** True only when a working Docker daemon is reachable; the Postgres lane is gated on it. */
 export function dockerAvailable(): boolean {
-  if (process.env.GRAPHIFY_MEMORY_SKIP_DOCKER === "1") return false;
+  if (process.env.ENGRAM_MEMORY_SKIP_DOCKER === "1") return false;
   const probe = docker(["version", "--format", "{{.Server.Version}}"], 15_000);
   return probe.status === 0 && probe.stdout.trim().length > 0;
 }
@@ -106,8 +106,8 @@ export async function startEphemeralPostgres(version: string): Promise<Ephemeral
   const container = `engram-memory-pg-${version}-${process.pid}-${Date.now()}-${counter++}`;
   const run = docker([
     "run", "--pull=never", "-d", "--name", container,
-    "-e", "POSTGRES_PASSWORD=graphify",
-    "-e", "POSTGRES_DB=graphify",
+    "-e", "POSTGRES_PASSWORD=engram",
+    "-e", "POSTGRES_DB=engram",
     "-e", "POSTGRES_USER=postgres",
     "-p", "127.0.0.1:0:5432",
     reference,
@@ -122,7 +122,7 @@ export async function startEphemeralPostgres(version: string): Promise<Ephemeral
     const match = mapping.stdout.trim().split("\n")[0]?.match(/:(\d+)\s*$/);
     if (match === null || match === undefined) throw new Error(`could not resolve host port: ${mapping.stdout}${mapping.stderr}`);
     const port = Number(match[1]);
-    const connection = `postgresql://postgres:graphify@127.0.0.1:${port}/graphify`;
+    const connection = `postgresql://postgres:engram@127.0.0.1:${port}/engram`;
     const pg = await import("pg");
     await waitForAcceptingConnections(pg, connection, container);
     return { version, connection, container, stop };

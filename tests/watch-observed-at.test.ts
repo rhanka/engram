@@ -44,7 +44,7 @@ function git(root: string, ...args: string[]): string {
   }).trim();
 }
 
-function repository(prefix = "graphify-observed-at-"): string {
+function repository(prefix = "engram-observed-at-"): string {
   const root = mkdtempSync(join(tmpdir(), prefix));
   roots.push(root);
   git(root, "init", "-q", "-b", "main");
@@ -111,7 +111,7 @@ describe("Git observation provenance on real rebuilds", () => {
     const previousCwd = process.cwd();
     try {
       process.chdir(root);
-      process.argv = ["node", "graphify", "hook-rebuild"];
+      process.argv = ["node", "engram", "hook-rebuild"];
       await main();
       const first = readFileSync(graphPath(root));
       expect(provenance(root).observed_at).toBe(FIRST);
@@ -127,18 +127,18 @@ describe("Git observation provenance on real rebuilds", () => {
   });
 
   it("should preserve complete graph bytes and observations through public hooks when the repository basename contains &", async () => {
-    const root = repository("graphify-observed-at&-");
+    const root = repository("engram-observed-at&-");
     const { main } = await import("../src/cli.js");
     const previousArgv = process.argv;
     const previousCwd = process.cwd();
     try {
       process.chdir(root);
-      process.argv = ["node", "graphify", "hook-rebuild"];
+      process.argv = ["node", "engram", "hook-rebuild"];
       await main();
       const first = readFileSync(graphPath(root));
       const observed = provenance(root);
       const rawIdentity = extractGit(root).provenance!.source_id;
-      expect(rawIdentity).toContain("graphify-observed-at&-");
+      expect(rawIdentity).toContain("engram-observed-at&-");
       expect(observed.source_id).toBe(rawIdentity.replace(/&/g, "&amp;"));
       expect(observed.observed_at).toBe(FIRST);
       vi.setSystemTime(SECOND);

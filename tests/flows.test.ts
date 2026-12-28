@@ -154,7 +154,7 @@ describe("execution flows", () => {
     }
   });
 
-  it("roundtrips .graphify flow artifacts and returns detailed flow steps", () => {
+  it("roundtrips .engram flow artifacts and returns detailed flow steps", () => {
     const G = new Graph({ type: "directed" });
     const entry = addFunction(G, "entry");
     const callee = addFunction(G, "callee");

@@ -79,7 +79,7 @@ export function validateUrlSync(url: string): string {
  * legitimate on-prem corporate LLM gateways. Instead we reject non-http(s)
  * schemes outright and warn loudly when the corpus would leave over plaintext
  * http to a non-loopback host. The primary control against trusting injected
- * config is the GRAPHIFY_ALLOW_LOCAL_PROVIDERS gate in loadCustomProviders().
+ * config is the ENGRAM_ALLOW_LOCAL_PROVIDERS gate in loadCustomProviders().
  *
  */
 export function providerBaseUrlOk(

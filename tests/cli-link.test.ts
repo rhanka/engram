@@ -42,7 +42,7 @@ function setupProject(): string {
       },
     },
     outputs: { ontology: { occurrence_node_types: ["Zone"] } },
-  }, join(root, "graphify", "ontology-profile.yaml"));
+  }, join(root, "profile", "ontology-profile.yaml"));
   const document = join(root, "docs", "compton.md");
   writeFileSync(document, "---\nmunicipality: compton\n---\n\nC-15\n", "utf-8");
   const records: RegistryRecord[] = [{
@@ -73,7 +73,7 @@ function setupProject(): string {
     profile_version: profile.version,
     profile_hash: profile.profile_hash,
     project_config_path: join(root, "engram.yaml"),
-    ontology_profile_path: join(root, "graphify", "ontology-profile.yaml"),
+    ontology_profile_path: join(root, "profile", "ontology-profile.yaml"),
     state_dir: join(root, ".engram"),
     detect_roots: [join(root, "docs")],
     exclude_roots: [],
@@ -91,7 +91,7 @@ async function runCli(args: string[], cwd: string): Promise<string[]> {
   const previousCwd = process.cwd();
   const log = console.log;
   const logs: string[] = [];
-  process.argv = ["node", "graphify", ...args];
+  process.argv = ["node", "engram", ...args];
   console.log = (...items: unknown[]) => { logs.push(items.join(" ")); };
   process.chdir(cwd);
   try {

@@ -54,7 +54,7 @@ describe("toWiki sanitizes free-form description metadata", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = join(tmpdir(), `graphify-wiki-sanitize-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    tmpDir = join(tmpdir(), `engram-wiki-sanitize-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     mkdirSync(tmpDir, { recursive: true });
   });
 

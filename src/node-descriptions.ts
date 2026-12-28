@@ -8,7 +8,7 @@ import { compareCodeUnits } from "./graph-json-serialization.js";
  * previously had no `description` at all.
  *
  * Unlike `wiki describe` (which writes provenance-rich sidecars under
- * `.graphify/wiki/descriptions/` and never mutates `graph.json`), this module
+ * `.engram/wiki/descriptions/` and never mutates `graph.json`), this module
  * writes a short natural-language `description` attribute *directly onto the
  * graph node* so it round-trips through `toJson` into `graph.json`. That is the
  * field reviewers, the Studio node-info panel, and `engram query` read.
@@ -62,7 +62,7 @@ import {
 // ---------------------------------------------------------------------------
 
 /**
- * Sub-directory under `.graphify/` where description instruction files are
+ * Sub-directory under `.engram/` where description instruction files are
  * emitted (one per batch) and where the assistant writes back its JSON answers.
  */
 export const DESCRIPTION_INSTRUCTIONS_DIR = "description-instructions";

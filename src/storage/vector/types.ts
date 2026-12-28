@@ -5,7 +5,7 @@
  * A VectorStore is a pushed projection of graph-derived embeddings into a
  * vector-capable backend (e.g. pgvector). It mirrors the GraphStore design:
  * a narrow port, capability gating, env-only secrets, and a test-injection
- * point so the backend driver is never imported statically. `.graphify/` stays
+ * point so the backend driver is never imported statically. `.engram/` stays
  * the source of truth; vectors are derived projections, never a source.
  *
  * These shapes are normative for the pgvector adapter (a separate PR that

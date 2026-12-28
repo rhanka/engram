@@ -56,7 +56,7 @@ export interface FinalizeEnrichedGraphBuildOptions {
   labels: Map<number, string>;
   /** Absolute path of the graph.json output. */
   graphPath: string;
-  /** `.graphify/` state dir — anchors the label/description instruction dirs. */
+  /** `.engram/` state dir — anchors the label/description instruction dirs. */
   stateDir: string;
   /** Persisted-labels JSON path (`<stateDir>/.engram_labels.json`). */
   labelsPath: string;

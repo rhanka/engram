@@ -82,7 +82,7 @@ describe("Codex integration contract", () => {
   });
 
   it("skips hook registration when .codex is a file", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-codex-hook-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-codex-hook-"));
     tempDirs.push(dir);
     writeFileSync(join(dir, ".codex"), "");
 
@@ -91,7 +91,7 @@ describe("Codex integration contract", () => {
   });
 
   it("repairs a missing Codex hook when AGENTS.md already exists", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-codex-agents-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-codex-agents-"));
     tempDirs.push(dir);
 
     agentsInstall(dir, "codex");
@@ -102,7 +102,7 @@ describe("Codex integration contract", () => {
   });
 
   it("replaces an existing Engram Codex hook instead of keeping stale config", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-codex-hook-reinstall-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-codex-hook-reinstall-"));
     tempDirs.push(dir);
     mkdirSync(join(dir, ".codex"), { recursive: true });
     writeFileSync(
@@ -139,7 +139,7 @@ describe("Codex integration contract", () => {
   });
 
   it("writes the corrected Codex hook JSON contract", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-codex-hook-json-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-codex-hook-json-"));
     tempDirs.push(dir);
 
     agentsInstall(dir, "codex");

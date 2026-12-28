@@ -458,7 +458,7 @@ export interface CiteGraphOptions {
   types?: string[];
   /** Only ground nodes that currently have NO citations (additive 2nd pass). */
   onlyMissing?: boolean;
-  /** Extra source search roots (e.g. `.graphify/converted`). */
+  /** Extra source search roots (e.g. `.engram/converted`). */
   searchRoots?: string[];
 }
 

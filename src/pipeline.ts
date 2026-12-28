@@ -240,7 +240,7 @@ export async function buildProject(
 
   // SPEC_ENGRAM § Enrichment Stages: run the shared finalization step
   // (salient labels → node descriptions → citation projection writer) so this
-  // path converges with `graphify update` / `extract`. Previously buildProject
+  // path converges with `engram update` / `extract`. Previously buildProject
   // described but only resolved existing labels and never applied salient names.
   //
   // The finalizer runs BEFORE report/question generation: it mutates `labels`
@@ -311,7 +311,7 @@ export async function buildProject(
         onWarning: (message) => warnings.push({ code: "studio_skipped", message }),
       });
       studioDir = result.outDir;
-      // Migration: erase a stale legacy graph viz left by an older graphify version.
+      // Migration: erase a stale legacy graph viz left by an older version.
       removeLegacyGraphViz(paths.stateDir);
     } catch (err) {
       const message =

@@ -132,7 +132,7 @@ describe("A4 bridge — falls back to the loaded snapshot, like sourceHrefFor", 
         status: 200,
         statusText: "OK",
         headers: new Headers({ "content-type": "application/json" }),
-        json: async () => ({ schema: "graphify_cited_source_provenance_v1", documents: DOCUMENTS }),
+        json: async () => ({ schema: "engram_cited_source_provenance_v1", documents: DOCUMENTS }),
         text: async () => "",
       })),
     );

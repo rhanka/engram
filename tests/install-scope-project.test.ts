@@ -240,7 +240,7 @@ describe("project-scoped skill installs", () => {
   });
 
   it("project opencode install uses the converted OpenCode plugin", () => {
-    const project = makeTempDir("graphify-project-opencode-legacy-");
+    const project = makeTempDir("engram-project-opencode-legacy-");
     const restore = silenceConsole();
     try {
       mkdirSync(join(project, ".opencode", "plugins"), { recursive: true });

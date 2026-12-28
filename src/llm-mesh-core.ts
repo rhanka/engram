@@ -375,7 +375,7 @@ function abortReason(signal: AbortSignal): unknown {
 
 export interface MeshTextJsonClientOptions {
   /**
-   * The graphify-side LlmExecutionMode marker. Stored on the
+   * The engram-side LlmExecutionMode marker. Stored on the
    * generation result so consumers can tell mesh-mode apart from
    * direct/assistant/batch in the same audit pipeline.
    */
@@ -498,7 +498,7 @@ function meshTextJsonClient(
       }
       const text = response.text ?? "";
       // Mirror direct-backend behaviour: when an outputPath is provided,
-      // graphify-side helpers expect the raw JSON written to disk so the
+      // engram-side helpers expect the raw JSON written to disk so the
       // surrounding sidecar wrapper logic can read it back.
       if (input.outputPath) {
         const { writeFileSync } = await import("node:fs");

@@ -198,7 +198,7 @@ function makeFakePgModule(state: InMemoryPgState) {
 const tempDirs: string[] = [];
 
 function artifactBase(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-pgtime-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-pgtime-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -418,7 +418,7 @@ describe.skipIf(timeLane.lane !== "run")(
   () => {
     let connectionString = EXPLICIT_TIME_URL as string;
     let stopEphemeral: (() => void) | undefined;
-    const citySlug = `graphify_time_test_${Date.now()}`;
+    const citySlug = `engram_time_test_${Date.now()}`;
 
     beforeAll(async () => {
       if (EXPLICIT_TIME_URL !== undefined && EXPLICIT_TIME_URL.length > 0) return;

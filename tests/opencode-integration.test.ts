@@ -15,7 +15,7 @@ afterEach(() => {
 
 describe("OpenCode integration contract", () => {
   it("writes the OpenCode plugin and registers it in .opencode/opencode.json", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-opencode-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-opencode-"));
     tempDirs.push(dir);
 
     agentsInstall(dir, "opencode");
@@ -37,7 +37,7 @@ describe("OpenCode integration contract", () => {
   });
 
   it("merges with existing OpenCode config and stays idempotent", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-opencode-config-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-opencode-config-"));
     tempDirs.push(dir);
     mkdirSync(join(dir, ".opencode"), { recursive: true });
     writeFileSync(
@@ -59,7 +59,7 @@ describe("OpenCode integration contract", () => {
   });
 
   it("migrates an existing root opencode.json into .opencode/opencode.json", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-opencode-migrate-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-opencode-migrate-"));
     tempDirs.push(dir);
     writeFileSync(join(dir, "opencode.json"), JSON.stringify({ model: "legacy-root", plugin: [] }, null, 2), "utf-8");
 
@@ -75,7 +75,7 @@ describe("OpenCode integration contract", () => {
   });
 
   it("repairs a missing OpenCode plugin when AGENTS.md already exists", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-opencode-repair-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-opencode-repair-"));
     tempDirs.push(dir);
 
     agentsInstall(dir, "opencode");
@@ -86,7 +86,7 @@ describe("OpenCode integration contract", () => {
   });
 
   it("removes the plugin even when AGENTS.md is already gone", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-opencode-uninstall-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-opencode-uninstall-"));
     tempDirs.push(dir);
 
     agentsInstall(dir, "opencode");
@@ -96,7 +96,7 @@ describe("OpenCode integration contract", () => {
     const previousArgv = process.argv;
     const previousCwd = process.cwd();
     process.chdir(dir);
-    process.argv = ["node", "graphify", "opencode", "uninstall"];
+    process.argv = ["node", "engram", "opencode", "uninstall"];
     try {
       await main();
     } finally {
@@ -112,7 +112,7 @@ describe("OpenCode integration contract", () => {
   });
 
   it("skips OpenCode plugin registration when .opencode is a file", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-opencode-file-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-opencode-file-"));
     tempDirs.push(dir);
     writeFileSync(join(dir, ".opencode"), "");
 

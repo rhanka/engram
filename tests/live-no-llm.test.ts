@@ -595,7 +595,7 @@ describe("L1a — code-only execution without LLM", () => {
       process.exit = ((code?: number | string | null): never => {
         throw new Error(`process.exit ${code ?? 0}`);
       }) as typeof process.exit;
-      process.argv = ["node", "graphify", ...args];
+      process.argv = ["node", "engram", ...args];
       process.chdir(dir);
       try {
         await main();

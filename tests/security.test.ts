@@ -75,24 +75,24 @@ describe("sanitizeLabel", () => {
 });
 
 describe("validateGraphPath", () => {
-  const tmpDir = join(tmpdir(), "graphify-test-security-" + Date.now());
-  const graphifyOut = join(tmpDir, ".engram");
+  const tmpDir = join(tmpdir(), "engram-test-security-" + Date.now());
+  const engramOut = join(tmpDir, ".engram");
 
   it("rejects when base directory does not exist", () => {
     expect(() => validateGraphPath(".engram/graph.json", join(tmpDir, "nope"))).toThrow("does not exist");
   });
 
   it("rejects path traversal", () => {
-    mkdirSync(graphifyOut, { recursive: true });
-    writeFileSync(join(graphifyOut, "graph.json"), "{}");
-    expect(() => validateGraphPath("../../../etc/passwd", graphifyOut)).toThrow("escapes");
+    mkdirSync(engramOut, { recursive: true });
+    writeFileSync(join(engramOut, "graph.json"), "{}");
+    expect(() => validateGraphPath("../../../etc/passwd", engramOut)).toThrow("escapes");
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("accepts valid path inside graphify state dir", () => {
-    mkdirSync(graphifyOut, { recursive: true });
-    writeFileSync(join(graphifyOut, "graph.json"), "{}");
-    const result = validateGraphPath(join(graphifyOut, "graph.json"), graphifyOut);
+  it("accepts valid path inside engram state dir", () => {
+    mkdirSync(engramOut, { recursive: true });
+    writeFileSync(join(engramOut, "graph.json"), "{}");
+    const result = validateGraphPath(join(engramOut, "graph.json"), engramOut);
     expect(result).toContain("graph.json");
     rmSync(tmpDir, { recursive: true, force: true });
   });

@@ -241,7 +241,7 @@ async function emitSkillStaticStudio(stateDir: string): Promise<void> {
         onWarning: (message) => console.warn(message),
       });
       console.log(`Static studio written to ${result.outDir} (open index.html via any static server).`);
-      // Migration: erase a stale legacy graph viz left by an older graphify version.
+      // Migration: erase a stale legacy graph viz left by an older version.
       if (removeLegacyGraphViz(stateDir)) {
         console.log("Removed a stale legacy graph viz (superseded by the static studio).");
       }
@@ -659,11 +659,6 @@ function findBestMatchingNode(G: Graph, term: string): string | null {
   return bestNodeId;
 }
 
-function runtimePaths(root = ".") {
-  const { legacyRootScratch: _, ...paths } = resolveEngramPaths({ root });
-  return paths;
-}
-
 function runtimeInfo(): Record<string, unknown> {
   return {
     runtime: "typescript",
@@ -672,7 +667,7 @@ function runtimeInfo(): Record<string, unknown> {
     script: __filename,
     module: join(__dirname, "index.js"),
     cli: join(__dirname, "cli.js"),
-    paths: runtimePaths(),
+    paths: resolveEngramPaths(),
   };
 }
 
@@ -693,7 +688,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .argument("[root]", "Workspace root", ".")
     .action((root) => {
       requireMigratedState(root);
-      console.log(JSON.stringify(runtimePaths(root), null, 2));
+      console.log(JSON.stringify(resolveEngramPaths({ root }), null, 2));
     });
 
   program

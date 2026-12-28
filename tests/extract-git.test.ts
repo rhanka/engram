@@ -13,11 +13,11 @@ import type { Extraction, GraphNode } from "../src/types.js";
 const tempDirs: string[] = [];
 
 function tempRepo(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-extract-git-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-extract-git-"));
   tempDirs.push(dir);
   git(dir, ["init", "-q", "-b", "main"]);
-  git(dir, ["config", "user.name", "Graphify Test"]);
-  git(dir, ["config", "user.email", "graphify@example.test"]);
+  git(dir, ["config", "user.name", "Engram Test"]);
+  git(dir, ["config", "user.email", "engram@example.test"]);
   return dir;
 }
 
@@ -45,7 +45,7 @@ function fastImportHistory(repo: string, count: number): void {
     const content = `history ${index}\n`;
     commands.push(
       `commit refs/heads/main\nmark :${index}\n` +
-        `committer Graphify Test <graphify@example.test> ${1700000000 + index} +0000\n` +
+        `committer Engram Test <engram@example.test> ${1700000000 + index} +0000\n` +
         `data ${Buffer.byteLength(message)}\n${message}` +
         (index === 1 ? "" : `from :${index - 1}\n`) +
         `M 100644 inline history.txt\ndata ${Buffer.byteLength(content)}\n${content}\n`,

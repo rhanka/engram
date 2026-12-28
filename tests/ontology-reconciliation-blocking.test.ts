@@ -442,7 +442,7 @@ function naiveQueue(
  * copy the next time a field breaks the golden — legitimate here, wrong for a
  * field that ought to match.
  *
- *   `trust_tier_gate`  · owner: graphify-ontology
+ *   `trust_tier_gate`  · owner: engram-ontology
  *      motive: `naiveQueue` does not compute it, so the comparison would fail
  *              unconditionally and for a reason unrelated to blocking; and it
  *              reports how many pairs the guard EXAMINED, which blocking exists

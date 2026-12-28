@@ -103,7 +103,7 @@ function context(): OntologyPatchContext {
 
 describe("ontology reconciliation candidates", () => {
   it("loads and pages filtered candidate responses deterministically", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-ontology-candidates-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-ontology-candidates-"));
     const path = join(dir, "candidates.json");
     const queue = {
       schema: "graphify_ontology_reconciliation_candidates_v1" as const,
@@ -178,7 +178,7 @@ describe("ontology reconciliation candidates", () => {
   });
 
   it("supports score/id sort direction and query-based candidate search", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-ontology-candidates-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-ontology-candidates-"));
     const path = join(dir, "candidates.json");
     const queue = {
       schema: "graphify_ontology_reconciliation_candidates_v1" as const,

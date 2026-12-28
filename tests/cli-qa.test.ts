@@ -43,7 +43,7 @@ async function runCli(args: string[], cwd: string, options: { interceptExit?: bo
     }) as typeof process.exit;
   }
 
-  process.argv = ["node", "graphify", ...args];
+  process.argv = ["node", "engram", ...args];
   process.chdir(cwd);
   try {
     await main();

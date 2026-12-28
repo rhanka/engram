@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const graphifyActivityDirectory = join(root, "src", "agent-stats");
+const engramActivityDirectory = join(root, "src", "agent-stats");
 const extractedActivityDirectory = join(root, "_extracted", "agent-stats-h2a-module", "src");
 
 function activityFiles(directory: string): string[] {
@@ -18,7 +18,7 @@ function activityFiles(directory: string): string[] {
 
 describe("activity evidence boundary", () => {
   it("activity reaches capture only through ActivityEvidenceSource", () => {
-    const rootActivityFiles = activityFiles(graphifyActivityDirectory);
+    const rootActivityFiles = activityFiles(engramActivityDirectory);
     const directLegacyMemoryEdges = activityFiles(extractedActivityDirectory)
       .filter((file) => /from\s*["'][^"']*memory-[^"']+["']/.test(readFileSync(file, "utf8")))
       .map((file) => file.slice(root.length + 1));

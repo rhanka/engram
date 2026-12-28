@@ -33,7 +33,7 @@ const tempDirs: string[] = [];
 const fixtureRoot = join(process.cwd(), "tests", "fixtures", "process-std-am");
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-process-std-wp4-uat-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-process-std-wp4-uat-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -56,7 +56,7 @@ function makeSpaDir(): string {
 }
 
 function compileProcessStdForestFixture(): { arcs: OntologyHierarchyArc[]; index: OntologyHierarchyIndex } {
-  const profilePath = join(fixtureRoot, "graphify", "ontology-profile.yaml");
+  const profilePath = join(fixtureRoot, "profile", "ontology-profile.yaml");
   const profile = loadOntologyProfile(profilePath);
   const spec: NormalizedOntologyRegistrySpec = {
     ...profile.registries.processes,
@@ -118,7 +118,7 @@ describe("WP4 process-std-AM UAT — hierarchy bundle and studio routes", () => 
     writeFileSync(join(ontologyDir, "hierarchies.json"), JSON.stringify(arcs, null, 2), "utf-8");
     writeFileSync(join(ontologyDir, "hierarchy-index.json"), JSON.stringify(index, null, 2), "utf-8");
 
-    // Minimal representative PROCESS_STD graph: ids are graphify-native, while
+    // Minimal representative PROCESS_STD graph: ids are engram-native, while
     // registry_record_id carries the raw PROCESS_STD join key consumed by the hierarchy
     // sidecar. Includes enough nodes for a deep branch and a reconciliation pair.
     writeFileSync(

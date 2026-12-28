@@ -147,9 +147,9 @@ describe("image dataprep batch import/export", () => {
     };
     writeFileSync(join(captionsDir, "artifact-a.caption.json"), JSON.stringify(dense), "utf-8");
     writeFileSync(join(captionsDir, "artifact-b.caption.json"), JSON.stringify(simple), "utf-8");
-    const graphifyManifest = manifest(root);
-    graphifyManifest.artifacts.push({ ...graphifyManifest.artifacts[0]!, id: "artifact-b" });
-    graphifyManifest.artifact_count = 2;
+    const engramManifest = manifest(root);
+    engramManifest.artifacts.push({ ...engramManifest.artifacts[0]!, id: "artifact-b" });
+    engramManifest.artifact_count = 2;
     const rules: ImageRoutingRulesFile = {
       schema: "graphify_image_routing_rules_v1",
       decision: "accept_matrix",
@@ -160,7 +160,7 @@ describe("image dataprep batch import/export", () => {
     };
 
     const result = exportImageDataprepBatchRequests({
-      manifest: graphifyManifest,
+      manifest: engramManifest,
       outputPath: join(outputDir, "batch", "deep.jsonl"),
       schema: "generic_image_caption_v1",
       prompt: "Deep pass.",

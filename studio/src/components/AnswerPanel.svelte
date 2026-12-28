@@ -21,7 +21,7 @@
   import { renderInlineMarkdown } from "../lib/markdown.js";
 
   let {
-    /** Parsed search-index.json (graphify_search_index_v1), or null when absent. */
+    /** Parsed search-index.json (engram_search_index_v1), or null when absent. */
     searchIndex = null,
     /** Open an entity in the graph view (highlight + detail, no reload). */
     onOpenEntity,

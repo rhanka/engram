@@ -15,7 +15,7 @@ afterEach(() => {
 
 describe("Claude integration contract", () => {
   it("replaces an existing Engram Claude hook instead of keeping stale config", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-claude-hook-reinstall-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-claude-hook-reinstall-"));
     tempDirs.push(dir);
     mkdirSync(join(dir, ".claude"), { recursive: true });
     writeFileSync(

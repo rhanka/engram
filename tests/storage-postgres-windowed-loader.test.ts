@@ -250,7 +250,7 @@ function makeFakePgModule(state: InMemoryPgState) {
 
 const tempDirs: string[] = [];
 function freshArtifactBase(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-pgwindow-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-pgwindow-"));
   tempDirs.push(dir);
   return dir;
 }

@@ -94,7 +94,7 @@ describe("query_graph end-to-end seed diversity", () => {
   });
 
   it("reaches the second term's cluster despite a dominant first term", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-seed-diversity-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-seed-diversity-"));
     tempDirs.push(dir);
     const graphPath = join(dir, "graph.json");
     writeFileSync(
@@ -118,7 +118,7 @@ describe("query_graph end-to-end seed diversity", () => {
 
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const serverPromise = serve(graphPath, serverTransport);
-    const client = new Client({ name: "graphify-seed-test", version: "0.0.0" });
+    const client = new Client({ name: "engram-seed-test", version: "0.0.0" });
     try {
       await client.connect(clientTransport);
       const result = await client.callTool({

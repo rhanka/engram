@@ -10,7 +10,7 @@ import * as extractionBatchApi from "../src/extraction-batch.js";
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-public-api-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-public-api-"));
   cleanupDirs.push(dir);
   return dir;
 }

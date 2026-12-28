@@ -80,7 +80,7 @@ describe("F4 unit: collectNodeContext citationsByNode override", () => {
 describe("F4 e2e: describe --citation-cap all reads citations.json on the existing-graph path", () => {
   async function runDescribe(root: string, citationCap: string | undefined): Promise<void> {
     const { main } = await import("../src/cli.js");
-    const argv = ["node", "graphify", "describe", root, "--description-mode", "assistant"];
+    const argv = ["node", "engram", "describe", root, "--description-mode", "assistant"];
     if (citationCap !== undefined) argv.push("--citation-cap", citationCap);
     const originalArgv = process.argv;
     const originalLog = console.log;
