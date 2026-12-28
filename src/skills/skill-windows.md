@@ -69,7 +69,7 @@ Follow these steps in order. Do not skip steps.
 ### Step 1 - Ensure engram is installed
 
 ```powershell
-if ((-not (Get-Command engram -ErrorAction SilentlyContinue)) -and (-not (Get-Command engram -ErrorAction SilentlyContinue))) { npm install -g @sentropic/engram 2>&1 | Select-Object -Last 3 }
+if (-not (Get-Command engram -ErrorAction SilentlyContinue)) { npm install -g @sentropic/engram 2>&1 | Select-Object -Last 3 }
 New-Item -ItemType Directory -Force -Path .engram | Out-Null
 ```
 
