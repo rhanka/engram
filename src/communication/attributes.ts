@@ -8,11 +8,16 @@ export const nonblank = (value: unknown): value is string => typeof value === "s
 export const strings = (value: unknown): string[] => Array.isArray(value) ? value.filter(nonblank) : [];
 export const fields = (item: GraphNode | GraphEdge): Record<string, unknown> => isRecord(item.attributes) ? item.attributes : {};
 export const edgeName = (edge: GraphEdge, relation = edge.relation) => `${edge.source} ${relation} ${edge.target}`;
+export const isPhysical = (kind: unknown) => kind === "object-2d" || kind === "object-3d";
+export const visibleParts = (object: Record<string, unknown>, use: Record<string, unknown>) =>
+  strings(use.visibleParts ?? object.parts);
 
 export function validLocation(value: unknown): boolean {
   if (!nonblank(value) || /[\s\p{Cc}\\]/u.test(value)) return false;
-  if (/^[^/?#]*:/.test(value)) return /^https?:\/\/[^/]/i.test(value) && URL.canParse(value);
-  return URL.canParse(value, "https://example.invalid/");
+  if (value.startsWith("//")) return false;
+  if (/^[^/?#]*:/.test(value) && !/^https?:\/\/[^/?#]/i.test(value)) return false;
+  const url = URL.parse(value, "https://example.invalid/");
+  return url !== null && url.pathname.split("/").some(segment => segment !== "");
 }
 
 export function validDate(value: unknown): value is string {
@@ -72,6 +77,10 @@ export function checkAttributes(value: unknown, declarations: Declarations, node
         break;
       case "digest": valid = typeof value === "string" && SHA256_DIGEST_RE.test(value); break;
       case "string":
+        if (typeof value === "string" && decl.pattern === "^\\S$|^\\S[\\s\\S]*\\S$" && value !== value.trim()) {
+          errors.push(`${path} has leading or trailing whitespace`);
+          return;
+        }
         valid = nonblank(value) && value.length >= (decl.minLength ?? 0) && value.length <= (decl.maxLength ?? Infinity) &&
           (!decl.pattern || new RegExp(decl.pattern, "u").test(value));
         break;

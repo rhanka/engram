@@ -4,7 +4,7 @@
   "profilePin": {
     "id": "communication",
     "version": "0.1.0",
-    "contentDigest": "33b40f6b7d7e49582692a7286d33f5f4d92f0d13d9a03b0b30f4e4ad9047988f"
+    "contentDigest": "bca323064c7ae27174ee4f47ccd597ad1507bf554324845eef3af1810ee83246"
   },
   "partitions": {
     "framing": { "rank": 1, "types": ["CommunicationArtifact", "Audience", "GlossaryTerm", "DomainSubjectRef"] },

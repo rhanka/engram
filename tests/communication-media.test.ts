@@ -388,3 +388,22 @@ it("checks expiry of rights used only for borrowed material on a delivery step",
   g.edges.push({ ...cover, source: step.id, target: record.id, attributes: { covers: ["translated-caption"] } });
   expect(errors(g)).toEqual([`${film.id}: rights ${record.id} expire before release 2026-05-01`]);
 });
+
+it("rejects an unbound physical quantity with a stable part binding code", () => {
+  const g = fixture(), plan = find(g, "plan"), claim = find(g, "c2");
+  g.edges.push({ ...binding(g, "plan", "illustrates"), target: claim.id });
+  expect(errors(g)).toContain(`${plan.id} illustrates ${claim.id}: comm-part-binding requires parts for a physical quantity`);
+});
+
+it("requires an explicit target for a restricted frame", () => {
+  const g = fixture(), use = chartUse(g);
+  delete attrs(use).selection;
+  attrs(use).visibleParts = ["input"];
+  expect(errors(g)).toContain(`${use.source} shows ${use.target}: comm-framing restricted visibleParts require selection`);
+});
+
+it("refuses a projection on a chart with a stable diagnostic", () => {
+  const g = fixture(), use = chartUse(g);
+  attrs(use).projection = "plan";
+  expect(errors(g)).toContain(`${use.source} shows ${use.target}: comm-framing projection requires an oriented physical object`);
+});
