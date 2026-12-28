@@ -502,7 +502,7 @@ export {
 export type { LoadValidatedResult, SemanticFragment } from "./semantic-fragment-validation.js";
 export { validateUrl, safeFetch, safeFetchText, validateGraphPath, sanitizeLabel } from "./security.js";
 export { engramEnv, engramEnvNumber, engramEnvBoolean, pushEngramEnv, clearEngramEnvWarningsForTests } from "./env.js";
-export { DEFAULT_ENGRAM_STATE_DIR, ALL_KNOWN_STATE_DIRS, DEFAULT_ENGRAM_STATE_DIR, LEGACY_ENGRAM_STATE_DIR, NEXT_ENGRAM_STATE_DIR, resolveEngramPaths, defaultGraphPath, legacyGraphPath, engramCompatGraphPath, resolveGraphInputPath, defaultManifestPath, defaultTranscriptsDir, clearPathWarningsForTests } from "./paths.js";
+export { DEFAULT_ENGRAM_STATE_DIR, resolveEngramPaths, defaultGraphPath, resolveGraphInputPath, defaultManifestPath, defaultTranscriptsDir, clearPathWarningsForTests } from "./paths.js";
 export { createGraph, isDirectedGraph, loadGraphFromData, serializeGraph,
   assertionIdentityOf, edgeKey, normalizeSourceFilePath, prepareFreshExtraction,
   observationFromEmission, legacyObservationFromRawLink, observationKey,
@@ -650,8 +650,8 @@ export {
 export type { BuildMinimalContextOptions, MinimalContextResult, MinimalContextRisk } from "./minimal-context.js";
 export { buildCommitRecommendation, commitRecommendationToText } from "./recommend.js";
 export type { CommitRecommendation, CommitRecommendationGroup, CommitRecommendationStaleness, CommitRecommendationConfidence, CommitRecommendationOptions } from "./recommend.js";
-export { planEngramOutMigration, migrateEngramOut, migrationResultToText } from "./migrate-state.js";
-export type { MigrationAction, MigrationEntryType, MigrationEntry, MigrationGitAdvice, EngramOutMigrationPlan, EngramOutMigrationResult, MigrationOptions } from "./migrate-state.js";
+export { planLegacyOutputMigration, migrateLegacyOutput, migrationResultToText } from "./migrate-state.js";
+export type { MigrationAction, MigrationEntryType, MigrationEntry, MigrationGitAdvice, LegacyOutputMigrationPlan, LegacyOutputMigrationResult, MigrationOptions } from "./migrate-state.js";
 export {
   makeDetectionPortable,
   makeExtractionPortable,

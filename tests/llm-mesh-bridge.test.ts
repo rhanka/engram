@@ -153,7 +153,7 @@ describe("engram llm-mesh bridge", () => {
     expect(typeof mesh.stream).toBe("function");
   });
 
-  it("meshTextJsonClient exposes the engram TextJsonGenerationClient shape", () => {
+  it("meshTextJsonClient exposes the Engram TextJsonGenerationClient shape", () => {
     const client = meshTextJsonClient(fakeMesh(), {
       provider: "anthropic",
       model: "claude-sonnet-5",

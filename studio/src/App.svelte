@@ -1008,7 +1008,7 @@
             <!-- Cited-source viewer as a CENTRAL OVERLAY (qualified UX, immo
                  parity): covers the graph canvas area ONLY — no backdrop, the
                  left rail + right selection panel stay visible and interactive.
-                 The component is PURE: refs + resolvers only; all engram
+                 The component is PURE: refs + resolvers only; all Engram
                  glue stays in this file. -->
             <div class="source-overlay" role="region" aria-label="Cited source">
               <CitedSourceViewer

@@ -7,14 +7,9 @@ import {
   clearPathWarningsForTests,
   detectWorktreeStateKind,
   DEFAULT_ENGRAM_STATE_DIR,
-  DEFAULT_ENGRAM_STATE_DIR,
-  LEGACY_ENGRAM_STATE_DIR,
-  NEXT_ENGRAM_STATE_DIR,
   defaultGraphPath,
   defaultManifestPath,
   defaultTranscriptsDir,
-  engramCompatGraphPath,
-  legacyGraphPath,
   resolveGraphInputPath,
   resolveEngramPaths,
   resolveWorkingFileInput,
@@ -29,9 +24,6 @@ describe("engram path contract", () => {
     const paths = resolveEngramPaths({ root });
 
     expect(DEFAULT_ENGRAM_STATE_DIR).toBe(".engram");
-    expect(DEFAULT_ENGRAM_STATE_DIR).toBe(".engram");
-    expect(LEGACY_ENGRAM_STATE_DIR).toBe(".engram");
-    expect(NEXT_ENGRAM_STATE_DIR).toBe(".engram");
     expect(ALL_KNOWN_STATE_DIRS).toEqual([".engram", ".engram", ".engram"]);
     expect(paths.stateDir).toBe(join(root, ".engram"));
     expect(paths.graph).toBe(join(root, ".engram", "graph.json"));
@@ -64,12 +56,11 @@ describe("engram path contract", () => {
     expect(paths.profile.dataprepReport).toBe(join(root, ".engram", "profile", "dataprep-report.md"));
   });
 
-  it("preserves legacy root scratch paths for the current standalone build behavior", () => {
+  it("keeps the removed scratch alias out of the path contract", () => {
     const root = resolve("/tmp/engram-path-contract");
     const paths = resolveEngramPaths({ root });
 
-    expect(paths.legacyRootScratch.detect).toBe(join(root, ".engram_detect.json"));
-    expect(paths.legacyRootScratch.extract).toBe(join(root, ".engram_extract.json"));
+    expect(paths).not.toHaveProperty("legacyRootScratch");
   });
 
   it("accepts a custom state root without changing callers", () => {
@@ -102,8 +93,6 @@ describe("engram path contract", () => {
     const root = resolve("/tmp/engram-path-contract");
 
     expect(defaultGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
-    expect(engramCompatGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
-    expect(legacyGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
     expect(defaultManifestPath(root)).toBe(join(root, ".engram", "manifest.json"));
     expect(defaultTranscriptsDir(root)).toBe(join(root, ".engram", "transcripts"));
   });

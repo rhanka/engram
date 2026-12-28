@@ -90,7 +90,7 @@ Engram should auto-detect a root-level project config in this order:
 
 ```text
 engram.yaml
-engram.yaml
+engram.yml
 .engram/config.yaml
 .engram/config.yml
 ```

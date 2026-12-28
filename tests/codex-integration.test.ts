@@ -101,7 +101,7 @@ describe("Codex integration contract", () => {
     expect(existsSync(join(dir, ".codex", "hooks.json"))).toBe(true);
   });
 
-  it("replaces an existing engram Codex hook instead of keeping stale config", () => {
+  it("replaces an existing Engram Codex hook instead of keeping stale config", () => {
     const dir = mkdtempSync(join(tmpdir(), "engram-codex-hook-reinstall-"));
     tempDirs.push(dir);
     mkdirSync(join(dir, ".codex"), { recursive: true });

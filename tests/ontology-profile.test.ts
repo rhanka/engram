@@ -77,7 +77,7 @@ afterEach(() => {
 describe("ontology profile loader", () => {
   it("loads and normalizes a YAML profile", () => {
     const root = makeTempDir();
-    const profilePath = join(root, "engram", "ontology-profile.yaml");
+    const profilePath = join(root, "profile", "ontology-profile.yaml");
     write(profilePath, validProfileYaml());
 
     const profile = loadOntologyProfile(profilePath);
@@ -366,7 +366,7 @@ describe("ontology profile loader", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "engram/ontology-profile.yaml" },
+        profile: { path: "profile/ontology-profile.yaml" },
         inputs: {
           corpus: ["raw"],
           registries: ["references/components.csv"],
@@ -386,7 +386,7 @@ describe("ontology profile loader", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "engram/ontology-profile.yaml" },
+        profile: { path: "profile/ontology-profile.yaml" },
         inputs: {
           corpus: ["raw"],
           registries: ["references/tooling.csv"],

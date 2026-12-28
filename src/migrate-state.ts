@@ -2,7 +2,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node
 import { dirname, join, relative, resolve } from "node:path";
 
 import { resolveGitContext, safeExecGit } from "./git.js";
-import { DEFAULT_ENGRAM_STATE_DIR, LEGACY_ENGRAM_STATE_DIR, resolveEngramPaths } from "./paths.js";
+import { DEFAULT_ENGRAM_STATE_DIR, resolveEngramPaths } from "./paths.js";
+import { legacyOutputName } from "./legacy-state-names.js";
 
 export type MigrationAction = "copy" | "overwrite" | "skip";
 export type MigrationEntryType = "file" | "directory";
@@ -28,7 +29,7 @@ export interface MigrationGitAdvice {
   notes: string[];
 }
 
-export interface EngramOutMigrationPlan {
+export interface LegacyOutputMigrationPlan {
   root: string;
   sourceDir: string;
   targetDir: string;
@@ -39,7 +40,7 @@ export interface EngramOutMigrationPlan {
   git: MigrationGitAdvice;
 }
 
-export interface EngramOutMigrationResult extends EngramOutMigrationPlan {
+export interface LegacyOutputMigrationResult extends LegacyOutputMigrationPlan {
   dryRun: boolean;
   copied: number;
   overwritten: number;
@@ -98,7 +99,7 @@ function gitAdvice(root: string, sourceDir: string, targetDir: string): Migratio
       isGitRepository: false,
       hasCommits: false,
       legacyTrackedCount: 0,
-      legacyPath: LEGACY_ENGRAM_STATE_DIR,
+      legacyPath: legacyOutputName,
       targetPath: DEFAULT_ENGRAM_STATE_DIR,
       targetIgnored: false,
       status: [],
@@ -141,11 +142,11 @@ function gitAdvice(root: string, sourceDir: string, targetDir: string): Migratio
   };
 }
 
-export function planEngramOutMigration(options: MigrationOptions = {}): EngramOutMigrationPlan {
+export function planLegacyOutputMigration(options: MigrationOptions = {}): LegacyOutputMigrationPlan {
   const root = resolve(options.root ?? ".");
   const force = options.force === true;
   const paths = resolveEngramPaths({ root });
-  const sourceDir = resolve(root, LEGACY_ENGRAM_STATE_DIR);
+  const sourceDir = resolve(root, legacyOutputName);
   const targetDir = paths.stateDir;
   const sourceExists = existsSync(sourceDir) && statSync(sourceDir).isDirectory();
   const targetExists = existsSync(targetDir);
@@ -173,8 +174,8 @@ function applyEntry(entry: MigrationEntry): void {
   copyFileSync(entry.source, entry.target);
 }
 
-export function migrateEngramOut(options: MigrationOptions = {}): EngramOutMigrationResult {
-  const plan = planEngramOutMigration(options);
+export function migrateLegacyOutput(options: MigrationOptions = {}): LegacyOutputMigrationResult {
+  const plan = planLegacyOutputMigration(options);
   if (!options.dryRun && plan.sourceExists) {
     mkdirSync(plan.targetDir, { recursive: true });
     for (const entry of plan.entries) {
@@ -191,7 +192,7 @@ export function migrateEngramOut(options: MigrationOptions = {}): EngramOutMigra
   };
 }
 
-export function migrationResultToText(result: EngramOutMigrationResult): string {
+export function migrationResultToText(result: LegacyOutputMigrationResult): string {
   const lines: string[] = [];
   lines.push(result.dryRun ? "engram state migration dry-run" : "engram state migration");
   lines.push("source: " + result.sourceDir);

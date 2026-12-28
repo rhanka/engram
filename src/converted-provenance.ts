@@ -217,7 +217,7 @@ function sidecarPath(documentPath: string, suffix: string): string {
  *      richest and the one written for every provider;
  *   2. `<stem>.ocr.json` — the OCR page-geometry sidecar;
  *   3. the markdown's own YAML frontmatter.
- * All three are optional in the field: a corpus converted by an older engram
+ * All three are optional in the field: a corpus converted by an older Engram version
  * (or copied without its sidecars) frequently has only 2 and 3, which is why
  * every carrier is tried rather than trusting the canonical one.
  *

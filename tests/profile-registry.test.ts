@@ -34,7 +34,7 @@ describe("profile registry loader", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "engram/ontology-profile.yaml" },
+        profile: { path: "profile/ontology-profile.yaml" },
         inputs: {
           corpus: ["raw/manuals"],
           registries: ["references/components.csv", "references/tooling.csv"],
@@ -217,7 +217,7 @@ describe("profile registry loader", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "engram/ontology-profile.yaml" },
+        profile: { path: "profile/ontology-profile.yaml" },
         inputs: {
           corpus: ["raw/manuals"],
           registries: ["references/components.csv", "references/tooling.csv"],

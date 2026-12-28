@@ -60,16 +60,16 @@ export function executeSnippet(source: string, raw: Row, fresh: Row) {
   const logs: string[] = [], writes: Row[] = [];
   const fs = {
     readFileSync(path: string) {
-      if (/\/\.(?:engram|engram)_extract\.json$/.test(path)) return JSON.stringify(fresh);
+      if (/\/\.engram_extract\.json$/.test(path)) return JSON.stringify(fresh);
       if (/\/\.engram_incremental\.json$/.test(path)) return JSON.stringify({ deleted_files: [] });
       if (/\/\.engram_analysis\.json$/.test(path)) return JSON.stringify({ communities: {} });
       if (/\/graph\.json$/.test(path)) return JSON.stringify(raw);
       return readFileSync(path, "utf8"); // e.g. an explicitly referenced authored portable module
     },
-    existsSync(path: string) { return /\/(?:graph|\.(?:engram|engram)_(?:extract|incremental|analysis))\.json$/.test(path) || existsSync(path); },
+    existsSync(path: string) { return /\/(?:graph|\.engram_(?:extract|incremental|analysis))\.json$/.test(path) || existsSync(path); },
     writeFileSync(path: string, contents: string) { writes.push({ path, contents }); },
   };
-  const require = (name: string) => name === "fs" || name === "node:fs" ? fs : name === "@sentropic/engram" || name === "@sentropic/engram" ? api : localRequire(name);
+  const require = (name: string) => name === "fs" || name === "node:fs" ? fs : name === "@sentropic/engram" ? api : localRequire(name);
   const names = ["loadGraphFromData", "serializeGraph", "mergeEdgeEvidence", "upsertRelationEdge", "getPairEdges", "observationKey", "assertionIdentityOf", "prepareFreshExtraction", "legacyObservationFromRawLink", "canonicalBytes"];
   const capture = names.map(n => n + ": typeof " + n + " === 'undefined' ? undefined : " + n).join(",");
   const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -114,7 +114,7 @@ export async function executePushSnippet(skill: SkillCode, fresh: Row) {
     if (property !== "pushToNeo4j") return Reflect.get(target, property);
     return (...args: Parameters<typeof api.pushToNeo4j>) => { const result = api.pushToNeo4j(...args); pending.push(result); return result; };
   } });
-  const require = (name: string) => name === "fs" ? { readFileSync: (path: string) => JSON.stringify(path.includes("analysis") ? { communities: {} } : fresh) } : name === "@sentropic/engram" || name === "@sentropic/engram" ? exposedApi : localRequire(name);
+  const require = (name: string) => name === "fs" ? { readFileSync: (path: string) => JSON.stringify(path.includes("analysis") ? { communities: {} } : fresh) } : name === "@sentropic/engram" ? exposedApi : localRequire(name);
   const code = source.trim().replace(/^\(async\s*\(\)\s*=>/, "return (async () =>");
   await new Function("require", "console", "process", code)(require, { log: (...args: unknown[]) => logs.push(args.map(String).join(" ")), warn: (...args: unknown[]) => logs.push(args.map(String).join(" ")), error: (...args: unknown[]) => logs.push(args.map(String).join(" ")) }, { exit(code: number) { throw new Error("shipped push exited with code " + code); } });
   await Promise.all(pending);

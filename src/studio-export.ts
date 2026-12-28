@@ -309,7 +309,7 @@ function assertSafeExportTarget(stateDir: string, outDir: string): void {
   }
 }
 
-// The legacy graph-viz HTML file an older engram version wrote into the state
+// The legacy graph-viz HTML file an older version wrote into the state
 // dir. The product no longer GENERATES it; this name is assembled by string
 // concatenation (so it never re-surfaces in a source scan) and exists ONLY so the
 // migration cleanup below can ERASE a stale one — the static studio supersedes it.
@@ -317,7 +317,7 @@ const LEGACY_GRAPH_VIZ_FILE = "graph" + ".html";
 
 /**
  * Migration cleanup: delete a stale legacy graph viz left in `stateDir` by an
- * older engram version, so existing projects switch cleanly to the studio with
+ * older version, so existing projects switch cleanly to the studio with
  * no orphaned artifact. Called by every DEFAULT studio emit (not the explicit
  * `studio export <out>`, which must not touch the source state dir).
  */
@@ -521,7 +521,6 @@ export function escapeBundleJsonLiteral(jsonText: string): string {
 }
 
 export const ENGRAM_BUNDLE_KEY = "__ENGRAM_BUNDLE__";
-export { legacyStudioBundleKey as LEGACY_BUNDLE_KEY } from "./legacy-state-names.js";
 
 /**
  * Build the inline classic `<script>` that sets `window.__ENGRAM_BUNDLE__`

@@ -5,15 +5,10 @@ import { currentStateName, legacyOutputName, legacyStateName, legacyWorkingPrefi
 import { requireMigratedState, requireMigratedStateEntry, requireMigratedStatePath, requireMigratedWorkingFile } from "./legacy-state-guard.js";
 
 export const DEFAULT_ENGRAM_STATE_DIR = currentStateName;
-/** @deprecated Historical state name, retained for API compatibility. */
-export const DEFAULT_ENGRAM_STATE_DIR = legacyStateName;
-export const LEGACY_ENGRAM_STATE_DIR = legacyOutputName;
-export const NEXT_ENGRAM_STATE_DIR = DEFAULT_ENGRAM_STATE_DIR;
-/** @deprecated Includes historical names for API compatibility. */
 export const ALL_KNOWN_STATE_DIRS = [
   DEFAULT_ENGRAM_STATE_DIR,
-  DEFAULT_ENGRAM_STATE_DIR,
-  LEGACY_ENGRAM_STATE_DIR,
+  legacyStateName,
+  legacyOutputName,
 ] as const;
 
 /** @deprecated Legacy warnings are no longer issued. */
@@ -45,15 +40,6 @@ export interface EngramScratchPaths {
   runtime: string;
   node: string;
   runtimeScript: string;
-}
-
-export interface EngramLegacyRootScratchPaths {
-  detect: string;
-  extract: string;
-  analysis: string;
-  labels: string;
-  incremental: string;
-  oldGraph: string;
 }
 
 export interface EngramProfilePaths {
@@ -119,8 +105,6 @@ export interface EngramPaths {
   imageDataprep: EngramImageDataprepPaths;
   ontologyOutput: EngramOntologyOutputPaths;
   scratch: EngramScratchPaths;
-  /** @deprecated Historical filenames retained for TypeScript API compatibility. */
-  legacyRootScratch: EngramLegacyRootScratchPaths;
 }
 
 function statePath(root: string, stateDir: string): string {
@@ -205,28 +189,11 @@ export function resolveEngramPaths(options: EngramPathOptions = {}): EngramPaths
       wikiDir: join(ontologyOutputDir, "wiki"),
     },
     scratch,
-    legacyRootScratch: {
-      detect: legacyWorkingFilePath(join(root, ".engram_detect.json")),
-      extract: legacyWorkingFilePath(join(root, ".engram_extract.json")),
-      analysis: legacyWorkingFilePath(join(root, ".engram_analysis.json")),
-      labels: legacyWorkingFilePath(join(root, ".engram_labels.json")),
-      incremental: legacyWorkingFilePath(join(root, ".engram_incremental.json")),
-      oldGraph: legacyWorkingFilePath(join(root, ".engram_old.json")),
-    },
   };
 }
 
 export function defaultGraphPath(root?: string): string {
   return resolveEngramPaths({ root }).graph;
-}
-
-export function legacyGraphPath(root?: string): string {
-  return resolveEngramPaths({ root, stateDir: LEGACY_ENGRAM_STATE_DIR }).graph;
-}
-
-/** graph.json under the legacy `.engram/` default (pre-rename). */
-export function engramCompatGraphPath(root?: string): string {
-  return resolveEngramPaths({ root, stateDir: DEFAULT_ENGRAM_STATE_DIR }).graph;
 }
 
 /** The pre-rename spelling of an Engram working file, in the same directory. */
@@ -260,8 +227,7 @@ export function defaultTranscriptsDir(root?: string): string {
   return resolveEngramPaths({ root }).transcriptsDir;
 }
 
-/** Historical state kinds are retained in this type for API compatibility. */
-export type WorktreeStateKind = "engram" | "engram" | ".engram" | null;
+export type WorktreeStateKind = "engram" | null;
 
 export function detectWorktreeStateKind(root: string): WorktreeStateKind {
   requireMigratedState(root);
