@@ -191,20 +191,26 @@ The build is driven from the skill; common flags:
 
 ## Migrating older projects
 
-Version 0.36.0 is the last release that converts projects created before the
-Engram names. Later versions read only the `engram` names. Run
-`npx @sentropic/engram@0.36.0 migrate-state --dry-run` from the project root
+The full converter for projects created before the Engram names ships only in
+0.37.0. The command in 0.36.0 converts only the oldest output folder, and later
+versions read only the `engram` names. Run
+`npx @sentropic/engram@0.37.0 migrate-state --dry-run` from the project root
 to review the conversion. Add `--user` to include supported personal
 assistant and Git configuration. Run the same command with `--apply` instead
 of `--dry-run` to convert the recognized files and keep a dated backup. If
 interrupted, rerun the apply command. Pause other tools that write to the
 project during apply. Then install the current version.
 
-Update scripts to call `engram`, use `ENGRAM_*` environment variables, and
-point MCP clients at `engram://` resources. Use `/engram` in your assistant
-or `$engram` in Codex. The converter reports customized installations for
-manual review. Run `engram store push` again to refresh database mirrors, and
-rebuild memory stores written by 0.36.0 or earlier.
+The converter reports the older environment variables it finds in `.env`
+files, shell scripts and the process environment, but does not rewrite them.
+Rename each one to its `ENGRAM_*` equivalent yourself: the current version
+ignores the older names without a warning.
+
+Update scripts to call `engram` and point MCP clients at `engram://`
+resources. Use `/engram` in your assistant or `$engram` in Codex. The
+converter reports customized installations for manual review. Run
+`engram store push` again to refresh database mirrors, and rebuild memory
+stores written by 0.37.0 or earlier.
 
 ## The ontology layer
 
