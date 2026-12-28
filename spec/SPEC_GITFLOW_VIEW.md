@@ -37,7 +37,7 @@ Implementation surfaces:
 | Route-style codes / string mapping | `packages/graph/src/types.ts:72-77,142`, `packages/graph/src/styles.ts:91-99` |
 | Branch-label legibility policy | `packages/graph/src/gitflow-labels.ts` (spec: SPEC_GITFLOW_LABELS.md) |
 | Historical data producer | `src/agent-stats/project-graph.ts`. Agent-stats now lives in the h2a package `@sentropic/agent-stats`. |
-| All-repos build script | `.engram/scratch/build-multi-gitflow.mjs` |
+| Tracked historical all-repos script | `.engram/scratch/build-multi-gitflow.mjs` |
 | Live UAT page | `.engram/uat/gitflow-live/index.html` |
 
 ## 2. Visual grammar
@@ -246,6 +246,7 @@ Two sizing knobs live on this view's boundary and are worth naming:
 ## 6. Data pipeline
 
 The historical pipeline used the former agent-stats commands shown below.
+Git tracks the historical orchestration script even though the scratch directory is ignored.
 The Engram CLI still provides the merge step.
 
 ```

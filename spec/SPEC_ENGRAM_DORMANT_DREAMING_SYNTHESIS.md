@@ -945,11 +945,13 @@ In the RED lists, a case marked "RED at baseline" fails on `c96fc01e` for the st
 
 ### 6.2 Amendment to `plan/08-BRANCH_MEMORY_FINALIZATION.md` (lines `198–222`)
 
+Both excerpts omit the owner journal’s absolute path, marked `[…]`.
+
 **Before (`plan/08-BRANCH_MEMORY_FINALIZATION.md:198-222`):**
 ```markdown
 ### F13 closure addendum — 0.20.0 delivered, MCP chain remaining (2026-10-18)
 
-This addendum records evidence and owner decisions only. It introduces no new design rule. Sources: owner journal `/home/antoinefa/src/engram/.engram/scratch/design/memory-finalization/PIPELINE.md` (entries marked `OWNER` / `DÉCISION OWNER`), merged pull requests and commits on `origin/main`, `CHANGELOG.md` 0.20.0, tag `v0.20.0`, and `spec/SPEC_MEMORY_MCP_V2.md` (lots MCP-L0 through MCP-L10).
+This addendum records evidence and owner decisions only. It introduces no new design rule. Sources: owner journal […] (entries marked `OWNER` / `DÉCISION OWNER`), merged pull requests and commits on `origin/main`, `CHANGELOG.md` 0.20.0, tag `v0.20.0`, and `spec/SPEC_MEMORY_MCP_V2.md` (lots MCP-L0 through MCP-L10).
 
 **Delivered in `@sentropic/engram` 0.20.0 (option B).** Owner decision 2026-10-17 (`PIPELINE.md` 15:05, `DÉCISION OWNER`): 0.20.0 ships without the MCP adapter; the adapter (MCP-L4) follows in a later release after MCP-L5 qualification. The 0.20.0 artifact therefore delivers the memory substrate and six in-process tools, disabled by default, with no MCP provider, loader, or registry entry (`CHANGELOG.md` 0.20.0; `package.json` export `./memory-tools`). Publication evidence: PR #396 (`af60f9d7`, `chore(release): prepare 0.20.0 version metadata and changelog` `1922b539`), tag `v0.20.0` on `af60f9d7`, CI trusted-publisher publication with Sigstore provenance, and post-publication install check green (`PIPELINE.md` 2026-10-18 02:56–04:02; `CHANGELOG.md` 0.20.0 date 2026-10-18). Delivered lots on `main`:
 
@@ -978,7 +980,7 @@ MCP-L9 (cross-repository qualification) and MCP-L10 (publication and closure for
 ```markdown
 ### F13 closure addendum — 0.20.0 delivered, MCP chain remaining (2026-10-18)
 
-This addendum records evidence and owner decisions only. It introduces no new design rule. Sources: owner journal `/home/antoinefa/src/engram/.engram/scratch/design/memory-finalization/PIPELINE.md` (entries marked `OWNER` / `DÉCISION OWNER`), merged pull requests and commits on `origin/main`, `CHANGELOG.md` 0.20.0, tag `v0.20.0`, and `spec/SPEC_MEMORY_MCP_V2.md` (lots MCP-L0 through MCP-L10).
+This addendum records evidence and owner decisions only. It introduces no new design rule. Sources: owner journal […] (entries marked `OWNER` / `DÉCISION OWNER`), merged pull requests and commits on `origin/main`, `CHANGELOG.md` 0.20.0, tag `v0.20.0`, and `spec/SPEC_MEMORY_MCP_V2.md` (lots MCP-L0 through MCP-L10).
 
 **Delivered in `@sentropic/engram` 0.20.0 (option B).** Owner decision 2026-10-17 (`PIPELINE.md` 15:05, `DÉCISION OWNER`): 0.20.0 ships without the MCP adapter; the adapter (MCP-L4) follows in a later release after MCP-L5 qualification. The 0.20.0 artifact therefore delivers the memory substrate and six in-process tools, disabled by default, with no MCP provider, loader, or registry entry (`CHANGELOG.md` 0.20.0; `package.json` export `./memory-tools`). Publication evidence: PR #396 (`af60f9d7`, `chore(release): prepare 0.20.0 version metadata and changelog` `1922b539`), tag `v0.20.0` on `af60f9d7`, CI trusted-publisher publication with Sigstore provenance, and post-publication install check green (`PIPELINE.md` 2026-10-18 02:56–04:02; `CHANGELOG.md` 0.20.0 date 2026-10-18). Delivered lots on `main`:
 
@@ -1096,7 +1098,7 @@ Every code, schema, script, Make target, and contract claim in this specificatio
 
 | Claim in Spec 3 | Verification Command Executed | Observed Result | Grounded Anchor or `new` Status |
 |---|---|---|---|
-| Zero dreaming, lesson-drafting, or memory-consolidation scheduler exists in `engram-memory/` or `src/` today; `Spec 6B` absent in `spec/` | `rg -n "dream\|dormant\|lesson\|scheduler\|cron" engram-memory src && git -C /home/antoinefa/src/engram-wt-memfinal ls-tree -r --name-only 2856a6cc spec/` | Only prose comments (`sqlite.ts:89`, `ontology-patch-context.ts:56`) and `"acronym"` matches; `Spec 6B` absent (`unknown`) in `spec/` | All Spec 3 dreaming modules explicitly marked **`new`** (`Lots 3-E1..3-E4`); remote triggers fail closed `503 MISSING_GRAPH_SYNC_BARRIER` until `Spec 6B` ships |
+| Zero dreaming, lesson-drafting, or memory-consolidation scheduler exists in `engram-memory/` or `src/` today; `Spec 6B` absent in `spec/` | `rg -n "dream\|dormant\|lesson\|scheduler\|cron" engram-memory src && git ls-tree -r --name-only 2856a6cc spec/` | Only prose comments (`sqlite.ts:89`, `ontology-patch-context.ts:56`) and `"acronym"` matches; `Spec 6B` absent (`unknown`) in `spec/` | All Spec 3 dreaming modules explicitly marked **`new`** (`Lots 3-E1..3-E4`); remote triggers fail closed `503 MISSING_GRAPH_SYNC_BARRIER` until `Spec 6B` ships |
 | `engram-memory` 30-day recency half-life, `RRF_K`, and `PPR_ALPHA` constants | `rg -n "HALF_LIFE\|RRF_K\|PPR_ALPHA" engram-memory/recall.ts` | `HALF_LIFE_MS = 2_592_000_000` (`:34`), `RRF_K = 60` (`:38`), `PPR_ALPHA = 0.85` (`:44`), decay formula (`:173`) | `engram@f0c2928e:engram-memory/recall.ts:34,38,44,173` |
 | `DerivationLineageV1`, `RetentionV1`, `MemoryRecordV2`, `MemoryState`, `CapitalisationRequestV1`, `MemoryPortV2`, & injected `ClockPort` | `read_file` on `engram-memory/contracts/index.ts` (`:1-120,415-490,1335-1389`) | Exact interfaces and union literals verified | `engram@f0c2928e:engram-memory/contracts/index.ts:41-54,83-99,419-443,1342-1389` |
 | L5 read-only assertion-family reconciliation proposal generator | `rg -n "AssertionFamily\|reconcil" engram-memory/assertion-family-registry.ts` | `reconciliationProposalIdV1` (`:66`), `createAssertionFamilyRegistryV1` (`:267-365`) | `engram@f0c2928e:engram-memory/assertion-family-registry.ts:66,267-365` |
