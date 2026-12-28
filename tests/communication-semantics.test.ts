@@ -309,3 +309,105 @@ function agreementExample(): Extraction {
   link(g, step(g, "film", "p4"), "conveys", c8);
   return g;
 }
+
+const shotsOf = (g: Extraction, p: GraphNode) => g.edges.filter(e => e.source === p.id && e.relation === "hasShot")
+  .map(e => g.nodes.find(n => n.id === e.target)!);
+
+describe("communication timing and voice", () => {
+  it.each(["talk", "film"] as const)("accepts the authored %s timing and language", cut => {
+    expect(errors(isolatedCut(cut))).toEqual([]);
+  });
+
+  it("rejects a 91 s film against a 90 s target", () => {
+    const g = fixture(), cut = find(g, "film"), p = step(g, "film", "p9");
+    attributes(p).duration = 11000;
+    expect(errors(g)).toContain(`${cut.id}: film duration 91000 ms is outside 90000 ± 0 ms`);
+  });
+
+  it("accepts the tolerance boundary", () => {
+    const g = fixture(), cut = find(g, "film");
+    attributes(cut).target = 89000;
+    expect(errors(g)).toContain(`${cut.id}: film duration 90000 ms is outside 89000 ± 0 ms`);
+    attributes(cut).tolerance = 1000;
+    expect(errors(g)).toEqual([]);
+  });
+
+  it("includes question time in the talk budget", () => {
+    const g = fixture(), cut = find(g, "talk");
+    attributes(cut).questionReserve = 1000;
+    expect(errors(g)).toContain(`${cut.id}: duration 151000 ms including questions exceeds budget 150000 ms`);
+  });
+
+  it("rejects a film question reserve", () => {
+    const g = fixture(), cut = find(g, "film");
+    attributes(cut).questionReserve = 1;
+    expect(errors(g)).toContain(`${cut.id}: film question reserve must be zero`);
+  });
+
+  it("rejects a film step whose shot lengths do not add up", () => {
+    const g = fixture(), p = step(g, "film", "p1");
+    attributes(shotsOf(g, p)[0]!).duration = 3999;
+    expect(errors(g)).toContain(`${p.id}: shots total 9999 ms for step duration 10000 ms`);
+  });
+
+  it("rejects manually advanced film steps", () => {
+    const g = fixture(), p = step(g, "film", "p1");
+    attributes(p).advance = "user";
+    expect(errors(g)).toContain(`${p.id}: film step must advance by clock`);
+  });
+
+  it.each([
+    ["text", 31, "reading pace exceeded (37 words in 10000 ms at 180 wpm)"],
+    ["speech", 25, "listening pace exceeded (25 words in 10000 ms at 145 wpm)"],
+  ] as const)("checks the %s word count against the audience pace", (field, words, message) => {
+    const g = fixture(), p = step(g, "film", "p1");
+    attributes(p)[field] = [{ lang: "en", text: "word\t".repeat(words) }];
+    expect(errors(g)).toContain(`${p.id}: ${message}`);
+  });
+
+  it("counts repeated credits once per step and checks individual shot credits", () => {
+    const g = fixture(), p = step(g, "film", "p1"), [a, b] = shotsOf(g, p);
+    const line = "credit ".repeat(12).trim();
+    attributes(a!).creditLines = [line];
+    attributes(b!).creditLines = [line];
+    attributes(p).creditLines = [line];
+    expect(errors(g)).toEqual([]);
+    attributes(a!).creditLines = ["credit ".repeat(13).trim()];
+    expect(errors(g)).toEqual(expect.arrayContaining([
+      `${a!.id}: reading pace exceeded (13 words in 4000 ms at 180 wpm)`,
+      `${p.id}: reading pace exceeded (38 words in 10000 ms at 180 wpm)`,
+    ]));
+  });
+
+  it("uses the declared audience rate", () => {
+    const g = fixture(), p = step(g, "film", "p1");
+    attributes(find(g, "visitors")).listeningWpm = 35;
+    expect(errors(g)).toContain(`${p.id}: listening pace exceeded (6 words in 10000 ms at 35 wpm)`);
+  });
+
+  it("requires voice on a spoken film step", () => {
+    const g = fixture(), p = step(g, "film", "p1");
+    drop(g, edge(g, p, "shows", find(g, "voice")));
+    expect(errors(g)).toContain(`${p.id}: spoken film step requires voice`);
+  });
+
+  it("requires a transcript for a voice use", () => {
+    const g = fixture(), p = step(g, "film", "p1"), voice = find(g, "voice");
+    delete attributes(p).speech;
+    expect(errors(g)).toContain(`${p.id}: voice ${voice.id} requires a step transcript`);
+  });
+
+  it("requires captions on a spoken film step", () => {
+    const g = fixture(), p = step(g, "film", "p1");
+    delete attributes(p).captions;
+    expect(errors(g)).toContain(`${p.id}: spoken film step requires captions`);
+  });
+
+  it("checks the language of captions and voice against the cut", () => {
+    const g = fixture(), p = step(g, "film", "p1"), cut = find(g, "film"), voice = find(g, "voice");
+    attributes(p).captions = [{ lang: "fr", text: "Le trop-plein." }];
+    expect(errors(g)).toContain(`${p.id}: captions must use the language of cut ${cut.id}`);
+    attributes(voice).language = "fr";
+    expect(errors(g)).toContain(`${p.id}: voice ${voice.id} must use the language of cut ${cut.id}`);
+  });
+});
