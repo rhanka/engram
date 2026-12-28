@@ -79,7 +79,7 @@ describeIf("Mistral OCR real integration", () => {
     expect(existsSync(markdownPath)).toBe(true);
     const markdown = readFileSync(markdownPath, "utf-8");
     expect(markdown).toContain("engram_conversion: mistral-ocr");
-    expect(markdown).toMatch(/Graphify scanned PDF OCR validation/i);
+    expect(markdown).toMatch(/Engram scanned PDF OCR validation/i);
     expect(markdown).toMatch(/Mistral OCR should recover these words/i);
   });
 });

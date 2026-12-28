@@ -27,9 +27,9 @@ import type {
 export const OFFLINE_PROFILE = "offline_lexical_v1" as const;
 export const SEMANTIC_PROFILE = "semantic_v1" as const;
 export const PROFILE_VERSION = "1.0.0";
-export const OFFLINE_FORMULA_REF = "graphify-memory:offline-lexical-recency:v1";
-export const SEMANTIC_FORMULA_REF = "graphify-memory:semantic-rrf-recency:v1";
-export const TOKENIZER_VERSION = "graphify-memory:tokenizer:v1";
+export const OFFLINE_FORMULA_REF = "engram-memory:offline-lexical-recency:v1";
+export const SEMANTIC_FORMULA_REF = "engram-memory:semantic-rrf-recency:v1";
+export const TOKENIZER_VERSION = "engram-memory:tokenizer:v1";
 
 const HALF_LIFE_MS = 2_592_000_000; // 30 days
 const CANDIDATE_HARD_CAP = 2000;

@@ -153,7 +153,7 @@ quality:
         data_only_chrome: true
         chrome_reference_path: .engram/baselines/public-studio-0.14.1
         deny_source_path_patterns:
-          - ".graphify/scratch/**"
+          - ".engram/scratch/**"
         data_allowlist:
           - graph.json
           - scene.json
@@ -165,7 +165,7 @@ quality:
         extraction:
           mode: all_extracted   # all_extracted | bounded_sample | unknown
           require_producer_proof: true
-          contract_id: graphify_all_extracted_entity_citations_v1
+          contract_id: engram_all_extracted_entity_citations_v1
           allowed_contract_hashes:
             - "sha256:..."
           require_batch_coverage: true
@@ -258,8 +258,8 @@ structured and canonicalized:
 
 ```json
 {
-  "schema": "graphify_citation_extraction_contract_v1",
-  "id": "graphify_all_extracted_entity_citations_v1",
+  "schema": "engram_citation_extraction_contract_v1",
+  "id": "engram_all_extracted_entity_citations_v1",
   "mode": "all_extracted",
   "requirements": {
     "emit_all_extracted_citations_per_entity": true,
@@ -299,10 +299,10 @@ omit it, but then they cannot pass a blocking publication target.
 
 ```json
 {
-  "schema": "graphify_resolved_target_v1",
+  "schema": "engram_resolved_target_v1",
   "target_id": "mystery_public_studio",
   "target_hash": "sha256:...",
-  "graphify_version": "0.14.x",
+  "engram_version": "0.14.x",
   "producer": {
     "command": "engram studio bundle",
     "cwd": "/path/to/project",
@@ -339,11 +339,11 @@ omit it, but then they cannot pass a blocking publication target.
     "citations": {
       "extraction": {
         "mode": "all_extracted",
-        "contract_id": "graphify_all_extracted_entity_citations_v1",
+        "contract_id": "engram_all_extracted_entity_citations_v1",
         "contract_hash": "sha256:...",
         "contract": {
-          "schema": "graphify_citation_extraction_contract_v1",
-          "id": "graphify_all_extracted_entity_citations_v1",
+          "schema": "engram_citation_extraction_contract_v1",
+          "id": "engram_all_extracted_entity_citations_v1",
           "mode": "all_extracted"
         },
         "assembly": {
@@ -366,7 +366,7 @@ omit it, but then they cannot pass a blocking publication target.
     {
       "id": "batch-000",
       "source_path": ".engram/extraction/batch-000.json",
-      "contract_id": "graphify_all_extracted_entity_citations_v1",
+      "contract_id": "engram_all_extracted_entity_citations_v1",
       "contract_hash": "sha256:...",
       "citation_mode": "all_extracted"
     }
@@ -420,7 +420,7 @@ Output:
 
 ```json
 {
-  "schema": "graphify_qa_report_v1",
+  "schema": "engram_qa_report_v1",
   "target_id": "mystery_public_studio",
   "target_hash": "sha256:...",
   "manifest_hash": "sha256:...",
@@ -478,10 +478,10 @@ changed artifact or changed chrome/reference tree invalidates the report.
 Accepted reconciliation file shapes:
 
 - response shape:
-  `graphify_ontology_reconciliation_candidates_response_v1`, counted from a
+  `engram_ontology_reconciliation_candidates_response_v1`, counted from a
   complete response only;
 - queue shape:
-  `graphify_ontology_reconciliation_candidates_v1`, counted from
+  `engram_ontology_reconciliation_candidates_v1`, counted from
   `candidate_count` and `candidates[]`.
 
 The endpoint IDs used for type grouping are `candidate_id` and `canonical_id`.
@@ -576,7 +576,7 @@ fails closed on QA errors and refuses to operate without:
 - QA executed in-process on the staged bundle, or a precomputed QA report whose
   target hash, manifest hash, artifact hashes, and `data_only_chrome` tree
   hashes match the final staged bytes and current chrome reference bytes
-- no provenance denial such as `.graphify/scratch/**`
+- no provenance denial such as `.engram/scratch/**`
 
 Experimental scratch commands may still run without a target, but they must not
 serve, copy, or push a bundle through a publication command.
@@ -722,7 +722,7 @@ not a substitute for full-store coverage.
   - reconciliation total check
   - truncated/paginated reconciliation response rejection
   - groupable-by-type check
-  - artifact provenance rejection for denied `.graphify/scratch/**` sources
+  - artifact provenance rejection for denied `.engram/scratch/**` sources
   - stale QA report rejection after an artifact hash changes
   - stale QA report rejection after the chrome reference tree or staged
     non-data tree changes under `data_only_chrome`
@@ -750,7 +750,7 @@ not a substitute for full-store coverage.
   publication target even if `total` is high enough.
 - Running QA against the Opus incident bundle fails for citation count and
   reconciliation count, and for provenance if it is sourced from
-  `.graphify/scratch/**`.
+  `.engram/scratch/**`.
 - Running QA against the previous UAT bundle passes the configured mystery
   thresholds except any explicitly waived sidecar/community-label checks.
 - A blocking publication target cannot be served/copied/pushed without a

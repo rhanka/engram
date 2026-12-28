@@ -1,5 +1,5 @@
 {
-  "schema": "graphify_typed_linking_gold_v1",
+  "schema": "engram_typed_linking_gold_v1",
   "documents": {
     "manual/setup.md": { "strata": { "layout": "native", "ocr_quality": "high" } },
     "manual/api.md": { "strata": { "layout": "native", "spelling_family": "canonical" } }

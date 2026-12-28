@@ -403,24 +403,13 @@ describe("offline bundle short-circuit (window.__ENGRAM_BUNDLE__)", () => {
     });
   }
 
-  it("resolves from the new key without fetch", async () => {
+  it("resolves from the bundle without fetch", async () => {
     const scene = { nodes: [{ id: "a", x: 1, y: 2 }], edges: [], stats: { nodeCount: 1 } };
     window.__ENGRAM_BUNDLE__ = { "scene.json": scene };
     const fetchMock = throwingFetch();
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(fetchScene()).resolves.toEqual(scene);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it.each([false, true])("refuses legacy data with canonical bundle present = %s", async (both) => {
-    const scene = { nodes: [], edges: [] };
-    if (both) window.__ENGRAM_BUNDLE__ = { "scene.json": scene };
-    window.__GRAPHIFY_BUNDLE__ = { "scene.json": scene };
-    const fetchMock = throwingFetch();
-    vi.stubGlobal("fetch", fetchMock);
-
-    await expect(fetchScene()).rejects.toThrow(/engram migrate-state/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

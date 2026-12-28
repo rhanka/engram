@@ -21,11 +21,11 @@ function canonical(value: any): string {
 }
 function receipt(kind: string, value: any, digestField: string): string {
   const { [digestField]: _digest, ...body } = value;
-  return "sha256:" + createHash("sha256").update(`graphify-memory/${kind}/v1\0` + canonical(body)).digest("hex");
+  return "sha256:" + createHash("sha256").update(`engram-memory/${kind}/v1\0` + canonical(body)).digest("hex");
 }
 function fingerprint(value: any): string {
   const { ledger_digest: _digest, signature: _signature, ...body } = value;
-  return "sha256:" + createHash("sha256").update("graphify-memory/migration-ledger/v1\0" + canonical(body)).digest("hex");
+  return "sha256:" + createHash("sha256").update("engram-memory/migration-ledger/v1\0" + canonical(body)).digest("hex");
 }
 async function signedLedger(host = exclusionLedgerHost()) {
   const result = await migrateRetainedNeutralRecordsV1(records, "pin:target", host);

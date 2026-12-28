@@ -13,10 +13,10 @@
     },
     "mutationProof": {
       "path": "tests/fixtures/l4-full-suite-evidence/detector-mutants.json.gz",
-      "rawSha256": "d2ae6149149688e50c182e3709bef87a4d41f0d17893d5f017f9b059d46d6d3c",
-      "compressedSha256": "fc64077e37c8d3dd4c1340e99ba53eccf9a386cd473a5d0d85fcaed3c572c301",
-      "rawBytes": 1112,
-      "compressedBytes": 455
+      "rawSha256": "c285c2c9f2d7b06f2f52e98a93b0ac126e2126bb093d1774a4f148434e9fa95f",
+      "compressedSha256": "a6503c681e9089db3fae04a8005574f8ad918352cf8ee1f3e3ad516384483e22",
+      "rawBytes": 1110,
+      "compressedBytes": 453
     },
     "preloadProof": "Actual generated preload evaluated with in-memory filesystem and child-process stubs; successful-prebuild dispatch is accepted; node-gyp for each memory module is rejected."
   },
@@ -45,17 +45,17 @@
     "reason": "SUITE-COMPARISON-METHOD.md step 1 stops on differing root lockfiles. Conductor exception E1 (tests/fixtures/l4-full-suite-evidence/DESIGN-NOTE-L4-carry-round3.md.gz, Addendum E1, note sha256 9744be7fc6ed55265d706af55eafbfa4b57cfd49dc2a6f8a0848be2b7cc32701) accepts the documented root lockfile delta (engram-memory lock identical) and the committed R2 historical reports on the shared native installation as the full-suite evidence, compared with the ported occurrence-level comparator (historicalRound2). No fresh full-suite run was performed.",
     "setup": {
       "path": "tests/fixtures/l4-full-suite-evidence/blocked-setup.json.gz",
-      "rawSha256": "34cf2e1df1b315372a8cc8f05806dfc8f13427d210cd65f4b218308dea21148f",
-      "compressedSha256": "2feff9729b1cbb929197841b1a08b040baaa9d007a9bc370d9867a43adaaff7a",
-      "rawBytes": 1365,
-      "compressedBytes": 773
+      "rawSha256": "5f4dbcbd9f2c44a51bdb433f1bf5ca173f9fbfacc0a766bc2ec7074a0cfc18fe",
+      "compressedSha256": "cc0bb3075223145ae266944c7f4f5717e43c778a13a4427c39648e09649d8b3a",
+      "rawBytes": 1357,
+      "compressedBytes": 768
     },
     "stop": {
       "path": "tests/fixtures/l4-full-suite-evidence/lockfile-stop.log.gz",
-      "rawSha256": "bcaf6995824834f7f00a86f3ebbccbc622fa7da9d73051436df679776656b6b5",
-      "compressedSha256": "3f63b94ddc8fe8cde89c893240c34685703312b7051ce88077ee7340345287e9",
-      "rawBytes": 880,
-      "compressedBytes": 535
+      "rawSha256": "2ba644fb971f94a21d2382ab22f35741b68c0aa487c634465ea20443d5611d8e",
+      "compressedSha256": "ab7f4ca2cd2930263b786bd672b5c05d8eed93409b4bc7365fa9d0cb09ddfeb3",
+      "rawBytes": 876,
+      "compressedBytes": 533
     },
     "lockDelta": {
       "path": "tests/fixtures/l4-full-suite-evidence/lock-delta.log.gz",
@@ -78,8 +78,8 @@
         "compressedBytes": 2773
       },
       "provenance": {
-        "conductorCheckout": "/home/antoinefa/src/graphify",
-        "conductorPath": ".graphify/scratch/design/memory-finalization/DESIGN-NOTE-L4-carry-round3.md"
+        "conductorCheckout": "/home/antoinefa/src/engram",
+        "conductorPath": ".engram/scratch/design/memory-finalization/DESIGN-NOTE-L4-carry-round3.md"
       }
     }
   },
@@ -116,7 +116,7 @@
         "category": "unclassified",
         "modules": [],
         "cause": "Error: STACK_TRACE_ERROR\n    at task (file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1784:27)\n    at Object.<anonymous> (file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1817:16)\n    at Object.<anonymous> (file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1563:28)\n    at chain (file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:599:14)\n    at <checkout>/tests/memory-substrate-closure.test.ts:243:3\n    at file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1889:40\n    at runWithSuite (file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2258:8)\n    at Object.collect (file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1889:10)\n    at Object.collect (file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:54)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)",
-        "diagnostic": "Error: STACK_TRACE_ERROR\n    at task (file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1784:27)\n    at Object.<anonymous> (file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1817:16)\n    at Object.<anonymous> (file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1563:28)\n    at chain (file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:599:14)\n    at /home/antoinefa/src/graphify-wt-mcpl4/.baseline/tests/memory-substrate-closure.test.ts:243:3\n    at file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1889:40\n    at runWithSuite (file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2258:8)\n    at Object.collect (file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1889:10)\n    at Object.collect (file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:54)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)",
+        "diagnostic": "Error: STACK_TRACE_ERROR\n    at task (file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1784:27)\n    at Object.<anonymous> (file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1817:16)\n    at Object.<anonymous> (file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1563:28)\n    at chain (file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:599:14)\n    at /home/antoinefa/src/engram-wt-mcpl4/.baseline/tests/memory-substrate-closure.test.ts:243:3\n    at file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1889:40\n    at runWithSuite (file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2258:8)\n    at Object.collect (file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1889:10)\n    at Object.collect (file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:54)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)",
         "originalCategory": "unclassified",
         "resolution": "unresolved"
       },
@@ -132,38 +132,38 @@
         "category": "unclassified",
         "modules": [],
         "cause": "AssertionError: expected 19029.739627000003 to be less than 5000\n    at <checkout>/tests/ontology-reconciliation-blocking.test.ts:648:23\n    at file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file://<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64",
-        "diagnostic": "AssertionError: expected 19029.739627000003 to be less than 5000\n    at /home/antoinefa/src/graphify-wt-mcpl4/.baseline/tests/ontology-reconciliation-blocking.test.ts:648:23\n    at file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///home/antoinefa/src/graphify-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64",
+        "diagnostic": "AssertionError: expected 19029.739627000003 to be less than 5000\n    at /home/antoinefa/src/engram-wt-mcpl4/.baseline/tests/ontology-reconciliation-blocking.test.ts:648:23\n    at file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///home/antoinefa/src/engram-wt-mcpl4/.baseline/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64",
         "originalCategory": "unclassified",
         "resolution": "unresolved"
       }
     ],
     "report": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-comparison.json.gz",
-      "rawSha256": "80ababbf3e4d1cafc80cb1397d3c83b1399ea5085267f75dab39aa0bd4f1af9a",
-      "compressedSha256": "089843c586c9704c2784547daa32b41cc22d5f329486dcaceae4c701ee44970b",
-      "rawBytes": 3706434,
-      "compressedBytes": 323038
+      "rawSha256": "b3c6a9730365b332078879433bcad3f2f0a81238e065c99199a8debe63a618bb",
+      "compressedSha256": "ecb40ff5c055973317a331f583cf79d90728a1d93ee1bc5bf90908a8d96ea6a9",
+      "rawBytes": 3705508,
+      "compressedBytes": 322921
     },
     "baseReport": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-base-vitest.json.gz",
-      "rawSha256": "228bca3a6c840d9b855d50ae91e990b256405987919530e6f0ecd768019544cd",
-      "compressedSha256": "3f3a4142160c71feff9905daf101cf2239c48c31ba10c013dbfccf4c283474da",
-      "rawBytes": 2685337,
-      "compressedBytes": 280775
+      "rawSha256": "54e651b06b53aab6d7cc71dadc4903ffeec3a85796ee8636d2b70a6bd091b788",
+      "compressedSha256": "eaac485a1a49219ba4e9ab5727a8664e5d77e7b064abeabd6d0cafea6d84214c",
+      "rawBytes": 2683625,
+      "compressedBytes": 280641
     },
     "branchReport": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-branch-vitest.json.gz",
-      "rawSha256": "e56560090b3bffc29a355dc96856c003fcc5ed7cbaaeb01454dea69962432670",
-      "compressedSha256": "782206100f56548e03312ea4de41b68c49aa06418c200f7fec213fbf2900547b",
-      "rawBytes": 2697762,
-      "compressedBytes": 282348
+      "rawSha256": "27825c239408048c7215bc1f3fd0b239b43c15bee68a15f6a8d03a3da279e880",
+      "compressedSha256": "dc907c873fb8e7e5cb7c33ca41db3710bd50b59b9ca224943ccf45e6757e5994",
+      "rawBytes": 2696076,
+      "compressedBytes": 282209
     },
     "replayLog": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-replay.log.gz",
-      "rawSha256": "2ef93586ccabaec8ee5942ed1e0dc4a3853e8a3481ce6ac368dd251cc5a76dbd",
-      "compressedSha256": "b090d16db4a44e249ccf5ea3180503c3d4519eb6ba57ef43ffd594eaf379ff87",
-      "rawBytes": 3210,
-      "compressedBytes": 1271
+      "rawSha256": "61ce83e582ee4f2b69fe53dd366d7504583593bfa27bb183a954d876dcc1589e",
+      "compressedSha256": "1e358a1b1dbdc25763de119e883efc7131b3640c0ef49c8336421723371fd60c",
+      "rawBytes": 3202,
+      "compressedBytes": 1269
     }
   },
   "repack": {
@@ -185,23 +185,23 @@
       "unchanged": true
     },
     "backup": "dec7c55d557b3a291a6fbfb10e794b687c2ea9c2",
-    "historicalValidationSha256": "270deff419fa88411c05c90075525d5b86d66c9b7899f10a71166dce24453a70",
+    "historicalValidationSha256": "26fcd228deb4127c857b80f09ddb664ff3466543e13e77a39e09daf0aee62af7",
     "candidateManifestSha256": "5c26148652fe18d7e77a0400ef361e879388b7482423827b610fc67817cadbb2"
   },
   "evidence": {
     "detector-tests.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/detector-tests.log.gz",
-      "rawSha256": "7cf23ad33662fe39ce7f7f7f0e60d84447eb1ecb80541ef481e2b44c7226f98d",
-      "compressedSha256": "044bd15d5a4d1982a8f10b75950407f45eddfc417712b1323423904cf9f802ec",
-      "rawBytes": 3394,
-      "compressedBytes": 731
+      "rawSha256": "d53bddef4c9759fabdc88f91ac22765efb1b8b02f7a2394af1f47bd849fca238",
+      "compressedSha256": "9e959963bde05bd6ee859234f16438e08f15f792ad489205b005ecb832c88d1f",
+      "rawBytes": 3390,
+      "compressedBytes": 729
     },
     "detector-mutants.json": {
       "path": "tests/fixtures/l4-full-suite-evidence/detector-mutants.json.gz",
-      "rawSha256": "d2ae6149149688e50c182e3709bef87a4d41f0d17893d5f017f9b059d46d6d3c",
-      "compressedSha256": "fc64077e37c8d3dd4c1340e99ba53eccf9a386cd473a5d0d85fcaed3c572c301",
-      "rawBytes": 1112,
-      "compressedBytes": 455
+      "rawSha256": "c285c2c9f2d7b06f2f52e98a93b0ac126e2126bb093d1774a4f148434e9fa95f",
+      "compressedSha256": "a6503c681e9089db3fae04a8005574f8ad918352cf8ee1f3e3ad516384483e22",
+      "rawBytes": 1110,
+      "compressedBytes": 453
     },
     "comparator-self-test.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/comparator-self-test.log.gz",
@@ -212,17 +212,17 @@
     },
     "lockfile-stop.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/lockfile-stop.log.gz",
-      "rawSha256": "bcaf6995824834f7f00a86f3ebbccbc622fa7da9d73051436df679776656b6b5",
-      "compressedSha256": "3f63b94ddc8fe8cde89c893240c34685703312b7051ce88077ee7340345287e9",
-      "rawBytes": 880,
-      "compressedBytes": 535
+      "rawSha256": "2ba644fb971f94a21d2382ab22f35741b68c0aa487c634465ea20443d5611d8e",
+      "compressedSha256": "ab7f4ca2cd2930263b786bd672b5c05d8eed93409b4bc7365fa9d0cb09ddfeb3",
+      "rawBytes": 876,
+      "compressedBytes": 533
     },
     "blocked-setup.json": {
       "path": "tests/fixtures/l4-full-suite-evidence/blocked-setup.json.gz",
-      "rawSha256": "34cf2e1df1b315372a8cc8f05806dfc8f13427d210cd65f4b218308dea21148f",
-      "compressedSha256": "2feff9729b1cbb929197841b1a08b040baaa9d007a9bc370d9867a43adaaff7a",
-      "rawBytes": 1365,
-      "compressedBytes": 773
+      "rawSha256": "5f4dbcbd9f2c44a51bdb433f1bf5ca173f9fbfacc0a766bc2ec7074a0cfc18fe",
+      "compressedSha256": "cc0bb3075223145ae266944c7f4f5717e43c778a13a4427c39648e09649d8b3a",
+      "rawBytes": 1357,
+      "compressedBytes": 768
     },
     "lock-delta.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/lock-delta.log.gz",
@@ -233,31 +233,31 @@
     },
     "r2-historical-base-vitest.json": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-base-vitest.json.gz",
-      "rawSha256": "228bca3a6c840d9b855d50ae91e990b256405987919530e6f0ecd768019544cd",
-      "compressedSha256": "3f3a4142160c71feff9905daf101cf2239c48c31ba10c013dbfccf4c283474da",
-      "rawBytes": 2685337,
-      "compressedBytes": 280775
+      "rawSha256": "54e651b06b53aab6d7cc71dadc4903ffeec3a85796ee8636d2b70a6bd091b788",
+      "compressedSha256": "eaac485a1a49219ba4e9ab5727a8664e5d77e7b064abeabd6d0cafea6d84214c",
+      "rawBytes": 2683625,
+      "compressedBytes": 280641
     },
     "r2-historical-branch-vitest.json": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-branch-vitest.json.gz",
-      "rawSha256": "e56560090b3bffc29a355dc96856c003fcc5ed7cbaaeb01454dea69962432670",
-      "compressedSha256": "782206100f56548e03312ea4de41b68c49aa06418c200f7fec213fbf2900547b",
-      "rawBytes": 2697762,
-      "compressedBytes": 282348
+      "rawSha256": "27825c239408048c7215bc1f3fd0b239b43c15bee68a15f6a8d03a3da279e880",
+      "compressedSha256": "dc907c873fb8e7e5cb7c33ca41db3710bd50b59b9ca224943ccf45e6757e5994",
+      "rawBytes": 2696076,
+      "compressedBytes": 282209
     },
     "r2-historical-setup.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-setup.log.gz",
-      "rawSha256": "d567ebfb0d77cfa3a5271efe6975eb27cc269af730470cdfa55e3f4dec95f815",
-      "compressedSha256": "f0f7cb7967e41458fb137efd08cbbf6cc6c49320c5cbdded5dcb73c27c00d30c",
-      "rawBytes": 2038,
-      "compressedBytes": 806
+      "rawSha256": "a505bf4f4cf135e9ab12d33bb314c0ad76c379ca49d3b99e6d3d25f9efe4c3bb",
+      "compressedSha256": "185e89a87751d1e77087b4de9bd4f84cd489bc04b4e2b9c4addfa6ca9d16cc91",
+      "rawBytes": 2020,
+      "compressedBytes": 802
     },
     "r2-historical-branch-build.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-branch-build.log.gz",
-      "rawSha256": "5d94112da318551cb6330ce755fa59a3fafd31eed2a0645e531fb65e90643280",
-      "compressedSha256": "84e0239c84b5c2da2fea0a84bba66f4ee574044a7ea2d8095aef75f59277b53a",
-      "rawBytes": 15276,
-      "compressedBytes": 3028
+      "rawSha256": "9a258543bafdd34f0898207bf159fb281d8c116247d8e1b1a9a7685eb2705784",
+      "compressedSha256": "e61e9c192872e167fb780140a0d4554bbf0c8d02833b8df2f8c47b61a4786f7c",
+      "rawBytes": 15256,
+      "compressedBytes": 3023
     },
     "r2-historical-branch-engram-build.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-branch-engram-build.log.gz",
@@ -268,10 +268,10 @@
     },
     "r2-historical-baseline-build.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-baseline-build.log.gz",
-      "rawSha256": "dfa848292b9b0c574913f304584b8c39366a7e5161b7afc859d97e52943d82da",
-      "compressedSha256": "f2405c9ba28bb063bc9b66c2b6b995d56d9b3ebe56fff5dea5a8d939bb84b76c",
-      "rawBytes": 12260,
-      "compressedBytes": 2651
+      "rawSha256": "2276ea31d43a3d11113a190a937d9dfa696509b748190f52a0a29cac58cd09c6",
+      "compressedSha256": "496d3e7954614078b72802bb8c3eb8eeb03dc8663108f3c071929c7ecaa80543",
+      "rawBytes": 12240,
+      "compressedBytes": 2645
     },
     "r2-historical-baseline-engram-build.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-baseline-engram-build.log.gz",
@@ -282,38 +282,38 @@
     },
     "r2-historical-branch.stderr.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-branch.stderr.log.gz",
-      "rawSha256": "337091c6a13ebdad88c1573a32fc431dfe1ae2e38a9fa11cf331fb35c92b38bc",
-      "compressedSha256": "137432470b05322e71a16239e08957df1bb86f75ed2e551d32e00aa11b88ad95",
-      "rawBytes": 25706,
-      "compressedBytes": 1646
+      "rawSha256": "5fda43518efade7c3c73bda798b2e72ae2bf534482bcf9f0ef0055d248e31ded",
+      "compressedSha256": "6c6d5ceae8c045944138032236052c2170596e24c89bf3256fd9c9c976611904",
+      "rawBytes": 25444,
+      "compressedBytes": 1638
     },
     "r2-historical-branch.stdout.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-branch.stdout.log.gz",
-      "rawSha256": "14af3da818f1ea2af4bd5c96a78a35729764b15ea6915eb5e7ab6af758b8b152",
-      "compressedSha256": "f3d7b674291c670c5502aab661c25468f5417945074dbc28a3eae51cef9e895f",
-      "rawBytes": 1402,
-      "compressedBytes": 538
+      "rawSha256": "e16d4f0e5ba1b0e3eecccf76c25009dd95fd23d419d81eed1d4bdb6c38ccfa8e",
+      "compressedSha256": "cb0b3787c270ba4ee0f492e188a841301c9deca8e0add17542d683485b2bd777",
+      "rawBytes": 1398,
+      "compressedBytes": 534
     },
     "r2-historical-baseline.stderr.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-baseline.stderr.log.gz",
-      "rawSha256": "55399972a531de84627aa4a120d84129053051f46d4e65abd96da94becfdc6ff",
-      "compressedSha256": "502130398fee5ad5010887fdcccec1d4bb43945079bac137ce0e8c67da9f0352",
-      "rawBytes": 25706,
-      "compressedBytes": 1651
+      "rawSha256": "2d29769806b570764a06451dcec4a4d4f01aaa1edc353e9a2f2713b10803df6e",
+      "compressedSha256": "0cb64c90ce6c97bcb41b1caa4737b1ba245e9e6bd263c2a451398608766282ed",
+      "rawBytes": 25444,
+      "compressedBytes": 1643
     },
     "r2-historical-baseline.stdout.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-baseline.stdout.log.gz",
-      "rawSha256": "b0d5dbd6aab76968739baf121df6826109edee96e4471963bac707576879e953",
-      "compressedSha256": "e9072b9f32108c13f176fc462cddd456766e7e921b5605ed4b6689385e3e6bcd",
-      "rawBytes": 1404,
-      "compressedBytes": 539
+      "rawSha256": "8b5c8b2ce9220a23cddfe2ad6e0b9ff2f7cfe4e87cb3d2aa2cc9fb43f92c5ec8",
+      "compressedSha256": "fa88ab5b0f295b534962096068ac179122fe90792dfc0301bbc81e8a17bf0ddf",
+      "rawBytes": 1400,
+      "compressedBytes": 535
     },
     "r2-historical-comparison.json": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-comparison.json.gz",
-      "rawSha256": "80ababbf3e4d1cafc80cb1397d3c83b1399ea5085267f75dab39aa0bd4f1af9a",
-      "compressedSha256": "089843c586c9704c2784547daa32b41cc22d5f329486dcaceae4c701ee44970b",
-      "rawBytes": 3706434,
-      "compressedBytes": 323038
+      "rawSha256": "b3c6a9730365b332078879433bcad3f2f0a81238e065c99199a8debe63a618bb",
+      "compressedSha256": "ecb40ff5c055973317a331f583cf79d90728a1d93ee1bc5bf90908a8d96ea6a9",
+      "rawBytes": 3705508,
+      "compressedBytes": 322921
     },
     "compare-l4-full-suite.mjs": {
       "path": "tests/fixtures/l4-full-suite-evidence/compare-l4-full-suite.mjs.gz",
@@ -331,10 +331,10 @@
     },
     "setup.mjs": {
       "path": "tests/fixtures/l4-full-suite-evidence/setup.mjs.gz",
-      "rawSha256": "a429e43b951393902a8400f04e45069d7b40007035ba1894ddebf0b8fb1ea847",
-      "compressedSha256": "a76b8309c165be95bcea19b8e85357c09c495151b1cc672f43160bc3482e8942",
-      "rawBytes": 9269,
-      "compressedBytes": 3502
+      "rawSha256": "e6bcc5d855d335c7405eca70b0f99b3aba2cfd70aa1924cdc6967b9b5df58b21",
+      "compressedSha256": "741049c95e576c81a26b9341cae5e5eb5ef0987650a1338364490b790cf32af9",
+      "rawBytes": 9265,
+      "compressedBytes": 3499
     },
     "l4-disabled-detector-cases.mjs": {
       "path": "tests/fixtures/l4-full-suite-evidence/l4-disabled-detector-cases.mjs.gz",
@@ -366,10 +366,10 @@
     },
     "graph-hook.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/graph-hook.log.gz",
-      "rawSha256": "92cc1e8d2d07e9b69d04e368459b724993574e5fd2fd487c8aa94e3a1c5d2fd4",
-      "compressedSha256": "f97d40d5c6b9bc22f4913d78cd7051c5254a337072c87bc2cbe6fb71aa2384a7",
-      "rawBytes": 436,
-      "compressedBytes": 322
+      "rawSha256": "f2bd5b80b565c40d3c93b2cac5fd546f4e44b06dcd81697e8ad7caf85580da2d",
+      "compressedSha256": "e2f9420a888d82bbe646476e559436276bf62cb420383eeb51cdf73821a978ba",
+      "rawBytes": 428,
+      "compressedBytes": 318
     },
     "DESIGN-NOTE-L4-carry-round3.md": {
       "path": "tests/fixtures/l4-full-suite-evidence/DESIGN-NOTE-L4-carry-round3.md.gz",
@@ -380,10 +380,10 @@
     },
     "r2-historical-replay.log": {
       "path": "tests/fixtures/l4-full-suite-evidence/r2-historical-replay.log.gz",
-      "rawSha256": "2ef93586ccabaec8ee5942ed1e0dc4a3853e8a3481ce6ac368dd251cc5a76dbd",
-      "compressedSha256": "b090d16db4a44e249ccf5ea3180503c3d4519eb6ba57ef43ffd594eaf379ff87",
-      "rawBytes": 3210,
-      "compressedBytes": 1271
+      "rawSha256": "61ce83e582ee4f2b69fe53dd366d7504583593bfa27bb183a954d876dcc1589e",
+      "compressedSha256": "1e358a1b1dbdc25763de119e883efc7131b3640c0ef49c8336421723371fd60c",
+      "rawBytes": 3202,
+      "compressedBytes": 1269
     }
   },
   "rules": {
@@ -394,9 +394,9 @@
   },
   "historicalNote": "fresh r3 run waived under conductor exception E1 (Addendum E1 §2); R2 historical pair accepted",
   "summaryOutput": {
-    "path": ".graphify/scratch/design/memory-finalization/L4-carry-r3.out",
+    "path": ".engram/scratch/design/memory-finalization/L4-carry-r3.out",
     "originalBriefPathNotWritten": true,
-    "reason": "Direct user instruction forbids modifying /home/antoinefa/src/graphify.",
+    "reason": "Direct user instruction forbids modifying /home/antoinefa/src/engram.",
     "evidence": false,
     "retained": false,
     "retention": "Local scratch output; excluded from committed comparison evidence."
@@ -405,14 +405,14 @@
     "passed": true,
     "evidence": {
       "path": "tests/fixtures/l4-full-suite-evidence/graph-hook.log.gz",
-      "rawSha256": "92cc1e8d2d07e9b69d04e368459b724993574e5fd2fd487c8aa94e3a1c5d2fd4",
-      "compressedSha256": "f97d40d5c6b9bc22f4913d78cd7051c5254a337072c87bc2cbe6fb71aa2384a7",
-      "rawBytes": 436,
-      "compressedBytes": 322
+      "rawSha256": "f2bd5b80b565c40d3c93b2cac5fd546f4e44b06dcd81697e8ad7caf85580da2d",
+      "compressedSha256": "e2f9420a888d82bbe646476e559436276bf62cb420383eeb51cdf73821a978ba",
+      "rawBytes": 428,
+      "compressedBytes": 318
     },
     "generatedStateRetained": false,
     "generatedState": {
-      "path": ".graphify/scratch/l4-r3-generated-graph",
+      "path": ".engram/scratch/l4-r3-generated-graph",
       "evidence": false,
       "retained": false,
       "retention": "Local generated state; excluded from committed comparison evidence."

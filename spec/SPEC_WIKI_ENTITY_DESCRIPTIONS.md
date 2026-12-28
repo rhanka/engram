@@ -169,7 +169,7 @@ Sidecar schema:
 
 ```json
 {
-  "schema": "graphify_wiki_description_v1",
+  "schema": "engram_wiki_description_v1",
   "target_id": "node-id",
   "target_kind": "node",
   "status": "generated",
@@ -191,7 +191,7 @@ When evidence is insufficient:
 
 ```json
 {
-  "schema": "graphify_wiki_description_v1",
+  "schema": "engram_wiki_description_v1",
   "target_id": "node-id",
   "target_kind": "node",
   "status": "insufficient_evidence",

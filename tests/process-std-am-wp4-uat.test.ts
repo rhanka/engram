@@ -144,7 +144,7 @@ describe("WP4 process-std-AM UAT — hierarchy bundle and studio routes", () => 
     writeFileSync(
       join(reconciliationDir, "candidates.json"),
       JSON.stringify({
-        schema: "graphify_ontology_reconciliation_candidates_v1",
+        schema: "engram_ontology_reconciliation_candidates_v1",
         graph_hash: "uat-graph",
         profile_hash: "uat-profile",
         generated_at: "2026-06-26T00:00:00.000Z",

@@ -67,7 +67,7 @@ A mirror is a pushed projection of the file graph into one backend, identified b
 - **Modes.**
   - `merge` (default): idempotent upsert of nodes and edges into the namespace.
   - `replace`: clear the namespace, then load the full projection.
-- **Snapshot metadata.** Every push stamps the backend with a `GraphifyMeta` record so staleness is detectable later (see Staleness).
+- **Snapshot metadata.** Every push stamps the backend with an `EngramMeta` record so staleness is detectable later (see Staleness).
 
 ### Pushed Projection Contents
 
@@ -76,7 +76,7 @@ A push projects the loaded `graph.json` as-is:
 - nodes with their scalar attributes (id, label, file_type, source_file, description when present)
 - edges with relation type and provenance attributes (confidence: EXTRACTED / INFERRED / AMBIGUOUS, scores when available)
 - community membership as a node attribute, derived from the same communities map the exporters already consume
-- the `GraphifyMeta` snapshot record
+- the `EngramMeta` snapshot record
 
 Non-scalar attributes are dropped with a warning in `GraphPushResult.warnings`, matching the existing `pushToNeo4j` scalar filtering. The projection never enriches, dedupes or reinterprets the graph: a mirror is byte-faithful to what `graph.json` says, within the backend's type system.
 
@@ -186,8 +186,8 @@ export interface GraphStoreFactory {
 
 Mirrors drift. The product must detect drift cheaply, from both sides:
 
-- **Backend side.** Every push writes a `GraphifyMeta` record into the backend (a node in Neo4j, a row in tabular backends) carrying `{namespace, topology_signature, pushed_at, tool_version}`. `readSnapshotMeta()` returns it.
-- **File side.** `graph.json` already embeds `topology_signature` (computed in `src/export.ts:411` and written at serialization, `src/export.ts:490`). `engram store status` compares the file signature with the backend `GraphifyMeta` and reports `in-sync`, `stale`, or `never-pushed`.
+- **Backend side.** Every push writes an `EngramMeta` record into the backend (a node in Neo4j, a row in tabular backends) carrying `{namespace, topology_signature, pushed_at, tool_version}`. `readSnapshotMeta()` returns it.
+- **File side.** `graph.json` already embeds `topology_signature` (computed in `src/export.ts:411` and written at serialization, `src/export.ts:490`). `engram store status` compares the file signature with the backend `EngramMeta` and reports `in-sync`, `stale`, or `never-pushed`.
 - **Local state.** Push bookkeeping is cached in `.engram/store-state.json` — store id, namespace, last pushed signature and timestamp. It never contains a URI, user, password or any secret. The file is added to the `LOCAL_LIFECYCLE_FILES` contract in `src/portable-artifacts.ts` (line 25) so it is treated as local lifecycle state, exactly like `branch.json` and `worktree.json`, and never flagged as a portability issue nor committed.
 
 Staleness is advisory: a stale mirror never blocks builds, queries or exports.
@@ -250,7 +250,7 @@ The first real backend, built by extracting and fixing the legacy push:
 
 Spanner Graph is schema-first; the adapter design is staged accordingly.
 
-- **Schema.** Two tables, `graphify_nodes` and `graphify_edges` (interleaved or foreign-keyed on node ids, namespaced), plus a `CREATE PROPERTY GRAPH` statement projecting them as a queryable graph.
+- **Schema.** Two tables, `engram_nodes` and `engram_edges` (interleaved or foreign-keyed on node ids, namespaced), plus a `CREATE PROPERTY GRAPH` statement projecting them as a queryable graph.
 - **Writes.** Batched `insertOrUpdate` mutations map directly onto the `merge` mode; `replace` deletes the namespace rows first.
 - **Reads.** GQL statements run through `database.run()`; `capabilities.query` is `true` once the live adapter lands.
 - **v1 scope: export artifacts only.** `engram export spanner` writes pure-file DDL/DML artifacts (schema statements plus batched mutation files) under `.engram/`. Zero driver, zero network, zero credentials — same product shape as `engram export neo4j` producing `cypher.txt`.
@@ -277,7 +277,7 @@ Secrets must not be:
 
 - written in the `storage:` YAML block (validation error)
 - written to `.engram/`, including `store-state.json`
-- embedded in `GraphifyMeta` records pushed to backends
+- embedded in `EngramMeta` records pushed to backends
 - included in reports or `GraphPushResult`
 - printed in command output, including error messages
 
@@ -293,7 +293,7 @@ Secrets must not be:
 
 ## Tests
 
-- **Unit (driver-injected).** Adapters are tested with fake drivers through `StoreTestDeps`, capturing emitted statements: batch UNWIND shapes, sanitized labels, merge vs replace statements, GraphifyMeta stamping, dry-run short-circuit.
+- **Unit (driver-injected).** Adapters are tested with fake drivers through `StoreTestDeps`, capturing emitted statements: batch UNWIND shapes, sanitized labels, merge vs replace statements, EngramMeta stamping, dry-run short-circuit.
 - **Shared contract tests.** A `describeGraphStoreContract()` suite runs against `FileGraphStore` and an `InMemoryGraphStore`: idempotent merge, replace clears the namespace, dryRun makes no writes, snapshot meta round-trip, capability gating. Every future backend must pass the same suite.
 - **Gated live suites.** Real-backend tests are skip-by-default and activate only with `ENGRAM_TEST_NEO4J_URI` (Neo4j) or `SPANNER_EMULATOR_HOST` (Spanner emulator). CI does not require them.
 - **Import guard.** A test asserts that importing `src/index.ts` never evaluates `neo4j-driver` (or any store driver). This makes the Compatibility Contract enforceable instead of aspirational.

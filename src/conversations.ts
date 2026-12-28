@@ -5,7 +5,7 @@ import { commitId, repoKey as defaultRepoKey } from "./repo-key.js";
 import type { Extraction, GraphEdge, GraphNode, OntologyProfile } from "./types.js";
 
 // Persisted in extraction provenance.
-export const CONVERSATIONS_ADAPTER_VERSION = "graphify-conversations/0.1.0";
+export const CONVERSATIONS_ADAPTER_VERSION = "engram-conversations/0.1.0";
 export const AGENT_STATS_CORE_VERSION = "0.3.0";
 
 export type ConversationTool = "claude" | "codex" | "cursor" | "gemini";

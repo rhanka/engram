@@ -58,7 +58,7 @@ describeIf("Direct LLM real provider integration", () => {
     });
 
     const result = await client.generateJson({
-      schema: "graphify_extraction_v1",
+      schema: "engram_extraction_v1",
       prompt: [
         "Return the following JSON object verbatim and no prose.",
         "Do not rename fields. Do not change file_type. Do not add, remove, or infer anything.",

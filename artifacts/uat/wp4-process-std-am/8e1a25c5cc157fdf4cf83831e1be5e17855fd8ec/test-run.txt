@@ -5,21 +5,21 @@
 
 npm warn Unknown builtin config "globalignorefile". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 
- RUN  v4.1.6 /home/antoinefa/src/graphify
+ RUN  v4.1.6 /home/antoinefa/src/engram
 
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > returns the envelope with hierarchies:{} for empty arcs 2ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > stamps graph_hash when provided 0ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > builds a simple lane-1 tree: roots, levels, child_ids, max_depth, kind 1ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > lane-splits by status: reference/validated → tree, the rest → overlay_arcs 1ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > enforces mono-parent deterministically: first wins by stable sort, losers → conflicts + overlay 1ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > collapses exact duplicate arcs without a conflict 0ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > promotes orphans to roots (parent absent from sceneNodeIds) and lists orphan_ids 0ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > promotes a leaf orphan (no children) to a level-0 root entry 0ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > counts dangling arcs: unknown child, or absent parent when the child already has one 0ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > reports cycles with buildHierarchyIndex parity and excludes cycle nodes from the tree 0ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > splits multiple hierarchies sharing ids into independent trees 0ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > keeps raw ids verbatim lossless as join keys (D2: no `.`/`-`→`_`) 0ms
- ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — graphify_scene_hierarchies_v1 > round-trips through JSON cleanly (the artifact is pure data) 0ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > returns the envelope with hierarchies:{} for empty arcs 2ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > stamps graph_hash when provided 0ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > builds a simple lane-1 tree: roots, levels, child_ids, max_depth, kind 1ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > lane-splits by status: reference/validated → tree, the rest → overlay_arcs 1ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > enforces mono-parent deterministically: first wins by stable sort, losers → conflicts + overlay 1ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > collapses exact duplicate arcs without a conflict 0ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > promotes orphans to roots (parent absent from sceneNodeIds) and lists orphan_ids 0ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > promotes a leaf orphan (no children) to a level-0 root entry 0ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > counts dangling arcs: unknown child, or absent parent when the child already has one 0ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > reports cycles with buildHierarchyIndex parity and excludes cycle nodes from the tree 0ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > splits multiple hierarchies sharing ids into independent trees 0ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > keeps raw ids verbatim lossless as join keys (D2: no `.`/`-`→`_`) 0ms
+ ✓ tests/scene-hierarchies.test.ts > buildSceneHierarchySidecar — engram_scene_hierarchies_v1 > round-trips through JSON cleanly (the artifact is pure data) 0ms
  ✓ tests/scene-hierarchies-emitter.test.ts > emitSceneHierarchies — standalone scene-hierarchies.json (D1) > writes scene-hierarchies.json next to scene.json when hierarchies.json exists 5ms
  ✓ tests/scene-hierarchies-emitter.test.ts > emitSceneHierarchies — standalone scene-hierarchies.json (D1) > writes NO file (not null) when hierarchies.json is absent 1ms
  ✓ tests/scene-hierarchies-emitter.test.ts > emitSceneHierarchies — standalone scene-hierarchies.json (D1) > reuses the cache when hierarchies.json is unchanged (same mtime) 1ms
@@ -49,13 +49,13 @@ npm warn Unknown builtin config "globalignorefile". This will stop working in th
  ✓ tests/ontology-hierarchies.test.ts > compileOntologyOutputs — hierarchy integration > adds hierarchy files to manifest when they exist 1ms
  ✓ tests/ontology-hierarchies.test.ts > compileOntologyOutputs — hierarchy integration > returns hierarchyArcCount in result when hierarchies present 0ms
  ✓ tests/ontology-hierarchies.test.ts > compileOntologyOutputs — hierarchy integration > does not write hierarchy files when compilation is disabled 0ms
- ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (graphify_workspace_manifest_v1) > stamps the schema id, numeric schema_version, and signed contract 2ms
- ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (graphify_workspace_manifest_v1) > records present:true with sha256 + size for supplied bytes 2ms
- ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (graphify_workspace_manifest_v1) > records present:false (NOT dropped) for null/undefined bytes 0ms
- ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (graphify_workspace_manifest_v1) > sorts artifacts by logical name (stable, deterministic ordering) 0ms
- ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (graphify_workspace_manifest_v1) > is byte-identical for identical inputs modulo generated_at 0ms
- ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (graphify_workspace_manifest_v1) > throws on a duplicate logical name (no silent shadowing) 0ms
- ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (graphify_workspace_manifest_v1) > stamps the supplied graph hash 0ms
+ ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (engram_workspace_manifest_v1) > stamps the schema id, numeric schema_version, and signed contract 2ms
+ ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (engram_workspace_manifest_v1) > records present:true with sha256 + size for supplied bytes 2ms
+ ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (engram_workspace_manifest_v1) > records present:false (NOT dropped) for null/undefined bytes 0ms
+ ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (engram_workspace_manifest_v1) > sorts artifacts by logical name (stable, deterministic ordering) 0ms
+ ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (engram_workspace_manifest_v1) > is byte-identical for identical inputs modulo generated_at 0ms
+ ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (engram_workspace_manifest_v1) > throws on a duplicate logical name (no silent shadowing) 0ms
+ ✓ tests/workspace-manifest.test.ts > buildWorkspaceManifest — pure builder (engram_workspace_manifest_v1) > stamps the supplied graph hash 0ms
  ✓ tests/workspace-manifest.test.ts > emitWorkspaceManifest — owns the I/O, hashes real bytes > writes workspace-manifest.json into the bundle dir 2ms
  ✓ tests/workspace-manifest.test.ts > emitWorkspaceManifest — owns the I/O, hashes real bytes > hashes the REAL bytes on disk (sha256 + size correctness) 1ms
  ✓ tests/workspace-manifest.test.ts > emitWorkspaceManifest — owns the I/O, hashes real bytes > records present:false for absent artifacts (not silently dropped) 1ms

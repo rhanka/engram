@@ -1,9 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import os from "node:os";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { requireMigratedStateEntry } from "./legacy-state-guard.js";
 
 export interface CloneRepoOptions {
   url: string;
@@ -79,10 +78,6 @@ export function cloneRepo(options: CloneRepoOptions): CloneRepoResult {
   const remote = github?.cloneUrl ?? options.url.trim();
   const repo = github?.repo ?? repoNameFromUrl(options.url);
   const destination = resolve(options.outDir ?? defaultCloneDestination(options.url, options.cacheRoot));
-  if (options.outDir === undefined && options.cacheRoot === undefined) {
-    const home = os.homedir();
-    requireMigratedStateEntry(home, relative(join(home, ".engram"), destination), true);
-  }
 
   if (existsSync(destination)) {
     if (!statSync(destination).isDirectory()) {

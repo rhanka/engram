@@ -786,7 +786,7 @@ Long-lived database transactions across arbitrary client pagination are not the 
 
 > **Leased snapshots: `leased-snapshots-v1` preserved as published, `leased-snapshots-v2` added.**
 >
-> **(a) `leased-snapshots-v1` — compatibility baseline: `@sentropic/cluster-mesh` 0.30.1 (CTD-1b).** The catalogue entry, the K5-domain claim (`fa8c5d8b…`, Rule 7.1), the memory-domain pin (`sha256:66bbb70f…`), and the runtime behaviour of `generations.ts:238-302` at `origin/main` (0.30.1) are preserved, the typed reasons of `:260` and `:265` included. Nothing in (b)–(f) applies to v1.
+> **(a) `leased-snapshots-v1` — compatibility baseline: `@sentropic/cluster-mesh` 0.30.1 (CTD-1b).** The catalogue entry, the K5-domain claim (`fa8c5d8b…`, Rule 7.1), the memory-domain pin (`sha256:66bbb70f…` in 0.30.1, `sha256:80e3ed81…` with the `engram-memory` digest domain, Rule 7.1), and the runtime behaviour of `generations.ts:238-302` at `origin/main` (0.30.1) are preserved, the typed reasons of `:260` and `:265` included. Nothing in (b)–(f) applies to v1.
 
 ```typescript
 // generations.ts:29, unchanged
@@ -1684,7 +1684,7 @@ export interface GenerationBackendPort {
 > - 7.1 *Three distinct digest domains; none substitutes for another.*
 >   - **K3 ordinary** (`scope-runtime.ts:51-75`): `` `k3-ordinary-v1:${profile}:${PROFILE_DEFINITIONS[profile]}` ``. Unchanged.
 >   - **K5 kernel claim** (`generations.ts:43-52`): `` `k5-generations-v1:${profile}:${MEANINGS[profile]}` ``, version `'1'`. `generations-v1` = `a958cb116bed0bfda13c27920017da5dba1ff3674887886cb7b082cc9c1d34d7`, `leased-snapshots-v1` = `fa8c5d8bafe904a7be33b9826c0a061d068b5d13ba4754f9e4e3f3135bd5c058` (recomputed with node on 2026-12-09). Unchanged by 0.30.1: the `reason` field is not part of `MEANINGS` (`:44-45`).
->   - **Memory profile identity** (`engram-memory/manifest.ts:32-41`): `sha256:` + SHA-256 of `graphify-memory/l3a-profile/v1` NUL name NUL version. v1 = `sha256:66bbb70f8645b21707f5635e9544dd806d67f8b9d19ecb7be7413ac33d995b51` (recomputed; pinned at `contract-manifest.json:74`, `equivalence.json:33`, `contract-vectors.spec.ts:38`).
+>   - **Memory profile identity** (`engram-memory/manifest.ts:32-41`): `sha256:` + SHA-256 of `engram-memory/l3a-profile/v1` NUL name NUL version. v1 = `sha256:80e3ed819f0b8aa30f035417faf5835323a7b8cad447c060f6d6819089ecbc09` (recomputed on 2026-12-28 for the `engram-memory` domain; `contract-manifest.json:74`, `equivalence.json:33` and `contract-vectors.spec.ts:38` still pin the previous value `sha256:66bbb70f…` and must take this one).
 >
 >   **Relationship:** mapping a memory identity to a backend K5-domain claim is a **qualification obligation** of the memory bridge (`equivalence.json:36-45`, with `backendMapping.sqlite.status` and `.postgres.status` = `"pending-qualification"`, `:38`, `:42`). It is not evidence that a qualified memory bridge exists today. r7 changes neither the v1 MEANING nor the v1 claim, so that future qualification starts from an unchanged v1 claim.
 > - 7.2 *Revised kernel claims (K5b domain), bound to Q1/Q2.* Digest = hex SHA-256 of `` `k5b-generations:${profile}:${M}` ``. Recomputed with node on 2026-12-09:

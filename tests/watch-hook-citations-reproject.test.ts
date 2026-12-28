@@ -45,7 +45,7 @@ describe("hook-rebuild citations re-projection", () => {
     const full = Array.from({ length: 214 }, (_v, i) => ({ source_file: `w${i % 25}.txt`, page: i, section: `c${i % 7}` }));
     writeFileSync(
       join(stateDir, "ontology", "citations.json"),
-      JSON.stringify({ schema: "graphify_ontology_citations_v1", graph_signature: "stale", nodes: { sherlock: { count: 214, citations: full } } }),
+      JSON.stringify({ schema: "engram_ontology_citations_v1", graph_signature: "stale", nodes: { sherlock: { count: 214, citations: full } } }),
       "utf-8",
     );
 

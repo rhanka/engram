@@ -12,7 +12,7 @@ export const sessionA = "sess_pseudo:aaaa000011112222", sessionB = "sess_pseudo:
 export const now = "2026-12-18T17:00:00.000Z", deadlineAt = "2026-12-18T17:05:00.000Z";
 export const digestA: Sha256Digest = `sha256:${"a".repeat(64)}`, digestB: Sha256Digest = `sha256:${"b".repeat(64)}`;
 export const key = { tenantId, workspaceId, derivedWorktreeId, sessionId: sessionA, roleRef: "AGENTS" };
-export const roleQueryId = "query_hrnh5maz24hvpvsa";
+export const roleQueryId = "query_l36z5ym2zpnrufi7";
 export const trackScope = [{ repoKey: "sentropic/engram", workspace: "infra", aggregateId: "US-42", role: "builder", aggregateKind: "custom_story" }];
 export const loop = { objectiveLoopId: "objective-7", trackScope };
 export const restart = { reset: "restart" } as const;

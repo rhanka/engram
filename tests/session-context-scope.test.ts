@@ -88,8 +88,8 @@ it("t4: binding supplies mandate and role, with inheritance only for the shared 
   expect(changed.contextDelivery?.watermark).toMatchObject({ queryId: roleQueryId, queryVersion: 2 });
   expect(engine.getQuery(roleQueryId, 1)).toMatchObject({ roleRef: "AGENTS", mandateDigest: digestA });
   expect(engine.getQuery(roleQueryId, 2)).toMatchObject({ roleRef: "AGENTS", mandateDigest: digestB });
-  expect(unboundA.contextDelivery?.watermark.queryId).toBe("query_z2xczztrj5ytteyj");
-  expect(unboundB.contextDelivery?.watermark.queryId).toBe("query_oqkvizb3hcfz5d6r");
-  expect(engine.getQuery("query_z2xczztrj5ytteyj", 1)).not.toHaveProperty("roleRef");
-  expect(engine.getQuery("query_oqkvizb3hcfz5d6r", 1)).not.toHaveProperty("mandateDigest");
+  expect(unboundA.contextDelivery?.watermark.queryId).toBe("query_psi4yu36kiuatmo7");
+  expect(unboundB.contextDelivery?.watermark.queryId).toBe("query_tp2bczisal5fj5er");
+  expect(engine.getQuery("query_psi4yu36kiuatmo7", 1)).not.toHaveProperty("roleRef");
+  expect(engine.getQuery("query_tp2bczisal5fj5er", 1)).not.toHaveProperty("mandateDigest");
 });

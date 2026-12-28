@@ -44,12 +44,12 @@ All artifacts were produced by the production modules — `compileHierarchies` /
 (`src/studio-export.ts`) which internally calls `emitSceneHierarchies`
 (`src/scene-hierarchies-emitter.ts` → pure builder `src/scene-hierarchies.ts`) and
 `emitWorkspaceManifest` (`src/workspace-manifest-emitter.ts`), fed from the
-checked-in fixture `tests/fixtures/process-std-am/` (profile `graphify/ontology-profile.yaml`,
+checked-in fixture `tests/fixtures/process-std-am/` (profile `engram/ontology-profile.yaml`,
 registry `references/forest.csv`). No artifact was hand-edited.
 
 - `hierarchies.json`, `hierarchy-index.json` — compiled ontology hierarchy + index.
-- `scene-hierarchies.json` — `graphify_scene_hierarchies_v1` studio sidecar.
-- `workspace-manifest.json` — `graphify_workspace_manifest_v1` bundle descriptor.
+- `scene-hierarchies.json` — `engram_scene_hierarchies_v1` studio sidecar.
+- `workspace-manifest.json` — `engram_workspace_manifest_v1` bundle descriptor.
 - `reconciliation-candidates.json` — candidate set as the studio reads it.
 - `scene-and-sidecars.json` — consolidated bundle (scene + sidecars).
 - `reconciliation-lifecycle-output.json` — lifecycle states on hierarchy edges.
@@ -71,7 +71,7 @@ registry `references/forest.csv`). No artifact was hand-edited.
   registry_record_id: "AM0104.01.10.02", status: "reference" }`.
 
 - **Manifest discoverability.** `workspace-manifest.json` lists `present_count: 5`
-  with `scene-hierarchies` present, `schema: graphify_scene_hierarchies_v1`,
+  with `scene-hierarchies` present, `schema: engram_scene_hierarchies_v1`,
   `role: hierarchy`, plus `scene`, `graph`, `entities`,
   `reconciliation-candidates` (each with sha256 + size_bytes).
 

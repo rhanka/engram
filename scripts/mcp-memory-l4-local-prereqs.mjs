@@ -41,9 +41,9 @@ export const FROZEN_P3_RAW_SHA256 = '1c96bada2a749155f29aae763fa73ea6379c385d619
  */
 export const P3_BASE = process.env.MCP_L4_P3_BASE ?? '/home/antoinefa/src/sentropic/.tmp/engram-l4-handoff-p2/tools/memory-mcp-l5/artifacts';
 /** Frozen L4 archives under test: r5 (pre-fix) must refuse, r9 (fix) must capture. */
-export const L4_R5_TARBALL_REL = '.graphify/scratch/l4-r5-artifacts/sentropic-engram-0.22.0.tgz';
+export const L4_R5_TARBALL_REL = '.engram/scratch/l4-r5-artifacts/sentropic-engram-0.22.0.tgz';
 export const L4_R5_SHA256 = '965c93e326df9866584261061f4e49571cfd74dfe1dc258c0c6894eea121a4e9';
-export const L4_R9_TARBALL_REL = '.graphify/scratch/l4-r9-artifacts/sentropic-engram-0.22.0.tgz';
+export const L4_R9_TARBALL_REL = '.engram/scratch/l4-r9-artifacts/sentropic-engram-0.22.0.tgz';
 export const L4_R9_SHA256 = '238cc00ec37ecc12036adfcea07727432eb56911cf319e76bb9fd516c592050c';
 
 /**

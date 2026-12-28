@@ -155,7 +155,7 @@ Generated artifacts live under `.engram/image-dataprep/`:
 
 ```json
 {
-  "schema": "graphify_image_dataprep_manifest_v1",
+  "schema": "engram_image_dataprep_manifest_v1",
   "source_state_hash": "sha256",
   "mode": "assistant",
   "artifact_count": 0,
@@ -277,7 +277,7 @@ Labels live in a versioned project file referenced by `calibration.labels_path`.
 Generic label taxonomy:
 
 ```yaml
-schema: graphify_image_routing_labels_v1
+schema: engram_image_routing_labels_v1
 labels:
   - artifact_id: stable-artifact-id
     label: primary_sufficient
@@ -309,7 +309,7 @@ Accepted rules live in a versioned project file referenced by `calibration.rules
 Synthetic shape:
 
 ```yaml
-schema: graphify_image_routing_rules_v1
+schema: engram_image_routing_rules_v1
 decision: accept_matrix
 caption_schema: generic_image_caption_v1
 routing_profile: generic_image_routing_v1

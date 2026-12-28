@@ -7,8 +7,7 @@
  * These exercise the resolution layer the describe/label/extract/update/watch
  * actions call; the precedence itself is covered in citation-policy.test.ts.
  */
-import { migrateLegacyState } from "../src/migrate-state.js";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
@@ -69,25 +68,9 @@ describe("parseTopKFlag", () => {
 });
 
 describe("resolveCitationPolicyForRoot", () => {
-  it("reads detect.json from current state after reporting and converting an old copy", () => {
-    const root = projectWithDetect(null);
-    const current = join(root, ".engram");
-    const legacy = join(root, ".graphify");
-    writeFileSync(join(current, "config.yml"), "{}");
-    mkdirSync(legacy);
-    writeFileSync(join(legacy, "detect.json"), JSON.stringify(buckets({ code: 30 }, 9_000)));
-    expect(() => resolveCitationPolicyForRoot(root, {})).toThrow(/detect\.json.*engram migrate-state/);
 
-    renameSync(current, join(root, "saved-engram"));
-    migrateLegacyState({ root, apply: true });
-    expect(resolveCitationPolicyForRoot(root, {})).toMatchObject({ describeCap: 3, inlineTopK: 3 });
-  });
-
-  it("uses the corpus-type default after converting the detect file (code → cap 3, K 3)", () => {
+  it("uses the corpus-type default (code → cap 3, K 3)", () => {
     const root = projectWithDetect(buckets({ code: 30 }, 9_000));
-    renameSync(join(root, ".engram", ".engram_detect.json"), join(root, ".engram", ".graphify_detect.json"));
-    expect(() => resolveCitationPolicyForRoot(root, {})).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root, apply: true });
     const p = resolveCitationPolicyForRoot(root, {});
     expect(p.describeCap).toBe(3);
     expect(p.inlineTopK).toBe(3);

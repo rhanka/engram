@@ -1,5 +1,5 @@
 {
-  "schema": "graphify_ontology_reconciliation_candidates_response_v1",
+  "schema": "engram_ontology_reconciliation_candidates_response_v1",
   "generated_at": "2026-06-26T00:00:00.000Z",
   "graph_hash": "uat-graph",
   "profile_hash": "uat-profile",

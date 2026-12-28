@@ -188,8 +188,8 @@ function deriveCitySlug(config: GraphStoreConfig): string {
     config.namespace ??
     config.database ??
     config.schema ??
-    "graphify";
-  return raw.replace(/[^A-Za-z0-9_-]/g, "_") || "graphify";
+    "engram";
+  return raw.replace(/[^A-Za-z0-9_-]/g, "_") || "engram";
 }
 
 /** Serialise the non-schema attributes into a JSON-stringifiable props bag. */

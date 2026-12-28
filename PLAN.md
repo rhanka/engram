@@ -14,8 +14,8 @@ Each lane carries six independent dimensions. "Infra" = library / CLI / MCP / AP
 
 | Lane | Spec | Plan | Infra | UI utilisateur | UAT réel | Release | Overall |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | ---: |
-| **C** CRG `v2.3.3` | ✅ 2/2 | ✅ 3/3 (C1/C2/C3 lots landed) | 🟡 3/4 (C1 review-precision, C2 a11y, C3 visual encoding shipped; C4 review UAT outstanding) | 🟡 1/2 (HTML a11y shipped; review surface live-walk pending) | ❌ 0/1 (live user UAT pending) | ✅ 1/1 (C-3.5 visual encoding released in `graphifyy@0.9.6` CHANGELOG) | **10/13 = 77 %** |
-| **E** Install footprint | ✅ 1/1 | ✅ 6/6 (Lots 1/2/3/4-safe/5 + Lot 4-risky dep majors @0.9.3 + Lot 6 Node 24 CI @0.9.2 all landed) | ✅ 6/6 | n/a | ✅ 1/1 (smoke + portable-check green at each lot) | ✅ 1/1 (`graphifyy@0.9.0` minor for Lot 1; 0.9.2/0.9.3 patch follow-ups) | **15/15 = 100 % — DONE** |
+| **C** CRG `v2.3.3` | ✅ 2/2 | ✅ 3/3 (C1/C2/C3 lots landed) | 🟡 3/4 (C1 review-precision, C2 a11y, C3 visual encoding shipped; C4 review UAT outstanding) | 🟡 1/2 (HTML a11y shipped; review surface live-walk pending) | ❌ 0/1 (live user UAT pending) | ✅ 1/1 (C-3.5 visual encoding released in `engram@0.9.6` CHANGELOG) | **10/13 = 77 %** |
+| **E** Install footprint | ✅ 1/1 | ✅ 6/6 (Lots 1/2/3/4-safe/5 + Lot 4-risky dep majors @0.9.3 + Lot 6 Node 24 CI @0.9.2 all landed) | ✅ 6/6 | n/a | ✅ 1/1 (smoke + portable-check green at each lot) | ✅ 1/1 (`engram@0.9.0` minor for Lot 1; 0.9.2/0.9.3 patch follow-ups) | **15/15 = 100 % — DONE** |
 
 **Tracks A and B are complete.** See the Git history and CHANGELOG.md.
 
@@ -30,7 +30,7 @@ Each lane carries six independent dimensions. "Infra" = library / CLI / MCP / AP
 
 ### Track A: Descriptions — DONE (archived 2026-05-16)
 
-A1 schema + A1 render + assistant + direct + cache invalidation + ontology pages + A2 batch scaffold + **A3 mesh bridge** all landed. Bridge `@sentropic/llm-mesh` proven E2E via `tests/wiki-description-generation.test.ts > "A-final"` (PR #33). Released as `graphifyy@0.9.1`. See `CHANGELOG.md` 0.9.1 and earlier 0.7.x entries for details.
+A1 schema + A1 render + assistant + direct + cache invalidation + ontology pages + A2 batch scaffold + **A3 mesh bridge** all landed. Bridge `@sentropic/llm-mesh` proven E2E via `tests/wiki-description-generation.test.ts > "A-final"` (PR #33). Released as `engram@0.9.1`. See `CHANGELOG.md` 0.9.1 and earlier 0.7.x entries for details.
 
 ### Track B: Reconciliation — DONE (archived 2026-05-16)
 
@@ -133,7 +133,7 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 - Modify: `src/skill-runtime.ts`
 - Modify/Add: tests
 
-- [x] Define `graphify_ontology_patch_v1`.
+- [x] Define `engram_ontology_patch_v1`.
 - [x] Implement patch validation with profile hash, graph hash, operation, evidence and path-jail checks.
 - [x] Implement dry-run previews with changed-file summaries.
 - [x] Implement write apply to configured authoritative files only.
@@ -181,7 +181,7 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 
 **Status:** Candidate queue first. The studio must consume a deterministic reconciliation queue and emit patch JSON or patch API calls; it must not infer write behavior directly from graph visualization state.
 
-- [x] Define stable `graphify_ontology_reconciliation_candidates_v1` queue schema.
+- [x] Define stable `engram_ontology_reconciliation_candidates_v1` queue schema.
 - [x] Generate deterministic entity-match candidates from ontology output nodes and evidence refs.
 - [x] Expose candidate generation through CLI and skill runtime.
 - [x] Expose read-only candidate APIs before any browser write UI.
@@ -237,7 +237,7 @@ Patch core + candidate queue + read-only MCP/HTTP/CLI + write-enabled studio + d
 - [x] Add optional local UAT instructions for `../matchID/deces-ui/` and a small synthetic text corpus using keys from local `.env`.
 - [x] Update README translations for the new direct-backend contract; skills remain assistant-orchestration-first and do not need a command-flow change in this lot.
 - [x] Run `npm run build`, targeted Vitest tests, full `npm test`, `npx engram hook-rebuild`, and `portable-check` before final commit.
-- [x] Publish direct-backend release as `graphifyy@0.7.5` after merge to `main` and tag CI pass.
+- [x] Publish direct-backend release as `engram@0.7.5` after merge to `main` and tag CI pass.
 
 **Optional local UAT after build:**
 

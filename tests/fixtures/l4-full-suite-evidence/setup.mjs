@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 assert.equal(process.cwd(), root);
 const pin = '8b93ba6b834f83fddbcf76091054efea2e188cf1';
 const baseline = path.join(root, '.baseline');
-const scratch = path.join(root, '.graphify/scratch/l4-r3-compare');
+const scratch = path.join(root, '.engram/scratch/l4-r3-compare');
 fs.mkdirSync(scratch, { recursive: true });
 const env = { ...process.env, ENV: 'test-l4-r3', npm_config_cache: path.join(scratch, 'npm-cache') };
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -70,7 +70,7 @@ for (const file of ['fs-ext/build/Release/fs_ext.node', 'better-sqlite3/build/Re
   assert.ok(fs.existsSync(location), 'native addon missing; cmp locks before any cp -a repair: ' + file);
   setup.nativeBinaries[file] = { path: location, sha256: hash(fs.readFileSync(location)) };
 }
-const packedPaths = execFileSync('tar', ['-tzf', '.graphify/scratch/l4-r5-artifacts/sentropic-engram-0.22.0.tgz'], { cwd: root, encoding: 'utf8' })
+const packedPaths = execFileSync('tar', ['-tzf', '.engram/scratch/l4-r5-artifacts/sentropic-engram-0.22.0.tgz'], { cwd: root, encoding: 'utf8' })
   .trim().split('\n').filter(file => !file.endsWith('/')).map(file => file.replace(/^package\//, ''));
 const packedBefore = Object.fromEntries(packedPaths.map(file => [file, hash(fs.readFileSync(path.join(root, file)))]));
 setup.packedBefore = packedBefore;

@@ -97,7 +97,7 @@ export function createMemoryReadFacetsV1(dependencies: MemoryEngineDependenciesV
   async function trust(record: MemoryRecordV2, now: string): Promise<Result<boolean>> {
     const t = record.trust;
     if (!t || !instant(t.issued_at) || Date.parse(t.issued_at) > Date.parse(now) || (t.expires_at !== undefined && (!instant(t.expires_at) || Date.parse(now) >= Date.parse(t.expires_at)))) return { ok: true, value: false };
-    if (t.class === 'asserted' && t.verifier_id === 'graphify-memory:asserted') {
+    if (t.class === 'asserted' && t.verifier_id === 'engram-memory:asserted') {
       return { ok: true, value: t.receipt_digest === receiptDigest('asserted-trust', { ...t, payload_digest: record.payload_digest }) };
     }
     const verifier = dependencies.evidence_verifier;

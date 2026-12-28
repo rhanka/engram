@@ -1,7 +1,6 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import os, { tmpdir } from "node:os";
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultCloneDestination, cloneRepo } from "../src/repo-clone.js";
 import { execGit } from "../src/git.js";
@@ -70,7 +69,7 @@ describe("repo clone helpers", () => {
     expect(readFileSync(join(destination, "CHANGELOG.md"), "utf-8")).toContain("v2");
   });
 
-  it("requires migration and reuses the converted default clone", () => {
+  it("reuses the default clone", () => {
     const source = tempDir("engram-clone-source-");
     initRepo(source);
     writeFileSync(join(source, "README.md"), "# hello\n");
@@ -79,11 +78,7 @@ describe("repo clone helpers", () => {
 
     const home = tempDir("engram-clone-home-");
     vi.spyOn(os, "homedir").mockReturnValue(home);
-    const legacy = defaultCloneDestination(source, join(home, ".graphify", "repos"));
-    cloneRepo({ url: source, outDir: legacy });
-    expect(() => cloneRepo({ url: source })).toThrow(/engram migrate-state --user/);
-
-    migrateLegacyState({ root: home, apply: true });
+    expect(cloneRepo({ url: source }).reused).toBe(false);
     const result = cloneRepo({ url: source });
     expect(result.reused).toBe(true);
     expect(result.path).toBe(join(home, ".engram", "repos", "external", basename(source)));

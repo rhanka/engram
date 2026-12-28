@@ -3,8 +3,8 @@ VERDICT: CHANGES-REQUESTED
 # Peer Review (r1) — `SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md`
 
 - **Reviewer:** Gemini 4 Carbon (High) — Adversarial Design & Data-Science Review
-- **Target:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md` (`v0.1.0`, author GPT-6.2 Astra)
-- **Brief:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/BRIEF-ner-qualification.md`
+- **Target:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md` (`v0.1.0`, author GPT-6.2 Astra)
+- **Brief:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/BRIEF-ner-qualification.md`
 - **Architect References:**
   - `r3` snapshot: `/home/antoinefa/src/sentropic/.tmp/rv/llm-mesh-ner-decision.r3.snapshot.md` (`SHA-256: 4ea1f086957acc09caa92565b95cf10a7f87577f82ce31f5a4ae2355365f6148`)
   - Live `r4`: `/home/antoinefa/src/sentropic/spec/SPEC_EVOL_LLM_MESH_NER_AND_DECISION_CHOICE.md` (`Revision r4 · 2026-11-21`)
@@ -30,7 +30,7 @@ All seven findings below fit comfortably within the remaining 91-line budget (`4
 
 ### B1 · BLOCKING — Statistical threshold derivation (`L95` / `U95`) fails mechanically at `P_reference = 1.0` (zero-FP collapse) and `q_reference = 0` (`direct-llm-extract.ts` emits no UTF-16 offsets)
 
-- **Location:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:263-283`
+- **Location:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:263-283`
 - **Evidence:**
   1. **Zero-offset comparator on E-docs (`q_reference = 0`):** Line 263–265 mandates running `src/pipeline.ts:195-199` + `src/direct-llm-extract.ts:185-223` on calibration to set strict P/R/F1 floors (`Q`, lines 269–270, 282). In `engram` `2ed59880...:src/direct-llm-extract.ts:147-153`, `buildExtractionPrompt` asks the LLM for `'{"nodes":[],"edges":[],"hyperedges":[],"input_tokens":0,"output_tokens":0}'` with `file_type` (`code|document|paper|image|concept|rationale`) and `source_file` only — it emits **zero `Extraction.mentions`, zero UTF-16 `[charStart, charEnd)` intervals, and zero `App` types** (`ApiEndpoint`, `Spec`, `Requirement`, `DataEntity`, `DataField`). Thus strict span `q_reference === 0` across E-docs. Line 272's zero-floor fallback (`require L95(candidate − reference) > 0 on blind`) then admits a candidate with e.g. `2%` recall (`F1 = 0.04`) as "qualified" so long as `L95 > 0`.
   2. **Deterministic `P_reference = 1.0` collapse:** Conversely, for L (`src/entity-linking.ts:696-706`, exact `lexicon`/`pattern`) and AST symbol/file declarations in E, deterministic comparators routinely achieve `FP = 0` (`P_reference = 1.000`) on calibration for multiple `(type, language)` cells. Because every family resample of `TP > 0, FP = 0` has `P* = 1.000`, the 2,000-resample bootstrap lower bound in lines 269 & 273 yields `L95(P_reference) === 1.000`. Under lines 278 & 282 (*"candidate point estimates must satisfy every frozen bound in both FR and EN. Apply quality floors per required supported type"* across all 32 `(type, language)` cells), **a single false positive on 100 blind families (`P_cand = 0.992 < 1.000`) mechanically fails qualification**, even if recall jumps from `0.45` to `0.95`.
@@ -42,7 +42,7 @@ All seven findings below fit comfortably within the remaining 91-line budget (`4
 
 ### B2 · BLOCKING — Window-boundary metrics (`primary window cut`, `513`-probe placement, `W`, `clipped`) are underspecified and conflict with E/M/L corpus document counts and `Q` denominators
 
-- **Location:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:82-85, 107, 114-116, 180-181, 209-220, 282-283`
+- **Location:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:82-85, 107, 114-116, 180-181, 209-220, 282-283`
 - **Evidence:**
   1. **Corpus-count & `Q`-denominator contradiction on sealed `W` controls:** Lines 282–283 require **W** (*"the matched seam-excess ceiling"*) on **every** cell in FR and EN, and line 115 states *"Fresh seam/interior controls in the sealed use-case corpora supply empirical boundary scores."* Yet for L (lines 84 & 107), `200` families × `1 passage per language` = `200 FR / 200 EN` (`40 / 160 / 200`), leaving **zero room** for matched `(interior, seam)` twin documents with *"identical entity/context labels"* (line 210). Adding twin documents inside the same split would either change the `400/400` and `200/200` table totals or double-weight seam families in `Q` under line 181 (*"all scheduled, authorized content documents, counted once"*). Conversely, without guaranteed `> 512`-subtoken twin controls in calibration and blind, short repo/journal/manual texts yield `all eligible pairs = 0` (`0/0` in `W` -> `insufficient evidence` on all 9 cells per line 283).
   2. **Undefined `"primary window cut"` under 64-subtoken overlap (line 209):** With overlapped windows `[w_k.start, w_k.end)` (`w_{k+1}.start < w_k.end`, `R3:383`), there is no disjoint partition of text. Line 209 does not state whether a gold span `[s, e)` *"crosses a primary window cut"* iff `∃ k < K - 1 : s < w_k.end && e > w_k.end` (truncated at the right edge of window `k`), `∃ k > 0 : s < w_k.start && e > w_k.start` (truncated at the left edge of window `k`), or falls inside `[w_{k+1}.start, w_k.end)`.
@@ -60,7 +60,7 @@ All seven findings below fit comfortably within the remaining 91-line budget (`4
 
 ### B3 · BLOCKING — `grapheme-safe endpoints`, determinism tuple/denominator, L linked-tuple FP accounting, and partial bipartite tie-breaking are not uniquely computable
 
-- **Location:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:186-188, 199-202, 225-226, 244-246`
+- **Location:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:186-188, 199-202, 225-226, 244-246`
 - **Evidence:**
   1. **`grapheme-safe endpoints` disagrees across standard JS definitions on line 201's own test vector:** Line 200 requires `"grapheme-safe endpoints"` and line 201 tests `"isolated marks"` (such as `R3:368, 700`'s `"l'\u0301"`). Verified in Node 24: `new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment("l'\u0301")` produces boundaries **`[0, 1, 3]`** (UAX #29 GB9 attaches `\u0301` to `'`, forbidding index `2`) and `[0, 5, ...]` on ZWJ `"👩‍💻"`, whereas `R3:367-368, 374`'s regex rule (`[\p{L}\p{N}]\p{M}*` + non-split UTF-16 surrogate pair) treats index `2` in `"l'\u0301"` and internal ZWJ code points as legal boundaries. Without naming the exact boundary predicate, Lot 5 (`Offset oracle`) and `@sentropic/llm-mesh/ner` can reject each other's valid spans.
   2. **Determinism hashes local-only fields and leaves `"repeat comparisons"` ambiguous (lines 244–245):** Line 245 hashes `(label,start,end,text,wordStart,wordEnd,windowIndex)`. Neither black-box SaaS adapters nor `r4`'s `NerSpan` (`R4:90`: `{ labelId, charStart, charEnd, text, confidence }`) expose `wordStart`, `wordEnd`, or `windowIndex`. Moreover, for $N$ documents replayed $R \ge 3$ times, `"changed-doc count / repeat comparisons"` could mean $\frac{1}{N(R-1)}\sum_{d=1}^N\sum_{r=2}^R \mathbf{1}[S_{d,r}\neq S_{d,1}]$, pairwise $\binom{R}{2}N$, or document-level $\frac{1}{N}\sum_d \mathbf{1}[\exists r > 1 : S_{d,r}\neq S_{d,1}]$, which differ by $1.5\times$–$2\times$ at $R=3$.
@@ -76,7 +76,7 @@ All seven findings below fit comfortably within the remaining 91-line budget (`4
 
 ### M1 · MAJOR — Lot 4 / Lot 6 `<= 150`-line total-diff cap conflicts with atomic 16-placement `511/512/513` probes and blind custody; Lots 1–13 omit paths, `vitest` gates, and CLI ownership
 
-- **Location:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:114, 166, 170-175, 355-360, 368-387`
+- **Location:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:114, 166, 170-175, 355-360, 368-387`
 - **Evidence:**
   1. **150-LOC cap vs readable multi-window fixtures (lines 114, 166, 369–370, 377, 379):** Line 369 counts *"all added and removed source, fixture, test and documentation lines across the whole lot"* (`<= 150` lines) while line 370 requires *"normal readable records"* and line 166 forbids splitting a family across commits/splits. One window-probe family (`2 languages × 2 NFC/NFD forms × 4 placements` at `511/512/513` subtokens, line 114) spans ~5,000+ words (`400–560` readable lines before gold/tests), exceeding Lot 6's `135`-line budget (`L379`) by `> 3×`. Likewise, committing `2,000` E/M/L documents + dual annotations + adjudication + rights receipts in `140`-line Lot 4 slices (`L377`) would require `150–300+` editorial commits.
   2. **Sealed blind custody vs repo commits (lines 170–175 vs 377):** Committing all E/M/L tranches directly into the repository under Lot 4 would expose the `1,000` sealed blind documents and gold to repo readers/agents, violating lines 170–171 & 175 (*"Keep public and sealed files in their respective custody"*).
@@ -90,7 +90,7 @@ All seven findings below fit comfortably within the remaining 91-line budget (`4
 
 ### M2 · MAJOR — Local ONNX section assumes `glibc` `onnxruntime-node` despite monolith Alpine `musl` (`BRIEF:8`), omits `R3:411,426` ORT guards, and misses concrete `r4` breaking moves
 
-- **Location:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:63, 200, 245, 256-258, 298-315, 332, 378, 388-401`
+- **Location:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:63, 200, 245, 256-258, 298-315, 332, 378, 388-401`
 - **Evidence:**
   1. **Monolith Alpine `musl` consequence (`BRIEF:8` vs `SPEC:312, 396`):** `BRIEF:8` states *"the same contract runs inside the monolith or is delegated to a separate service."* In `sentropic` (`R3:7, 390`), `api/Dockerfile` runs on `node:24-alpine3.23` (`musl`), where `glibc`-linked `onnxruntime-node@1.24.3` cannot load. Consequently, `r4` (`SPEC_EVOL_LLM_MESH_NER_AND_DECISION_CHOICE.md:106, 153, 204`) switched `local-onnx` to **`onnxruntime-web/wasm` under Node (1 WASM thread in a worker pool)** and added API event-loop lag and Alpine RSS qualification checks, while promoting first-party **`knowledgator/gliner-x-small` FP32** ahead of community `dilys-ai/gliner-x-base-int8` (`R4:131-133`) and dropping `V1Compat` (`R4:121`). Even if `onnxruntime-node@1.24.3` were kept on `glibc`, `SPEC:312-314` omits `R3:411`'s ORT `1.31.1` opset fallback for `dilys-ai/gliner-x-base-int8` and `R3:426`'s `enableCpuMemArena: false` / `enableMemPattern: false` RSS bounds.
   2. **Concrete `r4` contract shifts missing from `Decisions to reconcile with r4` (lines 388–401):** Comparing against live `r4` (`SPEC_EVOL_LLM_MESH_NER_AND_DECISION_CHOICE.md:72, 84-99, 108, 142-144, 197-198`):
@@ -106,7 +106,7 @@ All seven findings below fit comfortably within the remaining 91-line budget (`4
 
 ### m1 · MINOR — Cost per 1,000 documents and all-terminal-call latency quantiles can be biased downward by fast unbilled errors
 
-- **Location:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:230-240`
+- **Location:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:230-240`
 - **Evidence:**
   - Line 233 includes timeouts at observed elapsed time in *"all-terminal-call quantiles"*, and line 237 computes `1000 × Σcost / N` over scheduled documents `N`. Unlike timeouts (`>= budgetMs`), fast terminal failures (e.g., `2 ms` HTTP `429`/`503` or validation refusals with `$0` provider charge) pull raw all-call `p50`/`p95` **downward** and dilute `Σcost / N_scheduled`, making a partially failing route appear faster and cheaper than a 100%-completing route when completion floor `< 1.0`.
 - **Fix:**
@@ -116,7 +116,7 @@ All seven findings below fit comfortably within the remaining 91-line budget (`4
 
 ### m2 · MINOR — Seed L tuple format (`id | null`) and prose nesting rule leave `ambiguous` vs `unlinked` and nested profile pairs implicit
 
-- **Location:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:126, 156-160`
+- **Location:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:126, 156-160`
 - **Evidence:**
   - Line 126 encodes Seed L mentions as `[label, start, end, idOrNull]` (`null` in `l4` for missing `DFC-999`), whereas full L gold (lines 159–160) must separate `unlinked` (`candidateIds: []`) from `ambiguous` (`candidateIds: [id1, id2, ...]`, `tests/entity-linking.test.ts:142-145`).
   - Line 156–157 states *"Use independent nested labels only if both referents are in scope. Treat the filename inside a whole file path as part of that single File mention"*, leaving other common overlaps (e.g., `DataEntity` or `CodeSymbol` inside an `ApiEndpoint` path `/api/users`, or `TrackWorkpackage` prefix inside `TrackItem`) open to annotator drift prior to IAA.
@@ -141,18 +141,18 @@ All seven findings below fit comfortably within the remaining 91-line budget (`4
 
 ## Anchor Spot-Checks (16 Verified Anchors; >= 12 Required)
 
-All `engram` anchors were verified via `git -C /home/antoinefa/src/graphify show 2ed59880e6b106e131bdf80b4d9a9dc3064a70f1:<path>`; `R3` anchors via `/home/antoinefa/src/sentropic/.tmp/rv/llm-mesh-ner-decision.r3.snapshot.md`; `sentropic` anchors via `d8151a38fcda0422f6910e64a695f74e653d7859`.
+All `engram` anchors were verified via `git -C /home/antoinefa/src/engram show 2ed59880e6b106e131bdf80b4d9a9dc3064a70f1:<path>`; `R3` anchors via `/home/antoinefa/src/sentropic/.tmp/rv/llm-mesh-ner-decision.r3.snapshot.md`; `sentropic` anchors via `d8151a38fcda0422f6910e64a695f74e653d7859`.
 
 | # | Spec Citation | Target Anchor Verified | Verification Result |
 |---:|---|---|---|
-| 1 | `SPEC:17` | `engram` `package.json:2-7` | **Exact:** `"name": "@sentropic/engram"`, `"version": "0.28.0"` (working tree checkout is older `@sentropic/graphify`, justifying `SPEC:16`'s `2ed59880...` rule). |
+| 1 | `SPEC:17` | `engram` `package.json:2-7` | **Exact:** `"name": "@sentropic/engram"`, `"version": "0.28.0"` (the working tree checkout is older and still has the earlier package name, justifying `SPEC:16`'s `2ed59880...` rule). |
 | 2 | `SPEC:22` | `sentropic` `.tmp/rv/llm-mesh-ner-decision.r3.snapshot.md` | **Exact:** SHA-256 `4ea1f086957acc09caa92565b95cf10a7f87577f82ce31f5a4ae2355365f6148` matches byte-for-byte; live `spec/SPEC_EVOL_LLM_MESH_NER_AND_DECISION_CHOICE.md` is indeed `r4`. |
 | 3 | `SPEC:127, 338-346` | Seed JSONL block (`SPEC:130-143`) | **Exact:** Executed in Node; SHA-256 equals `7f296825ac51c26f809242ebdb326bb74cc038affc98088df6d0760c5a648c85`; 12 rows, 16 mentions, 2 empty docs; `e2` `[11,17)` = `"Écluse"`, `e3` `[11,18)` = `"E\u0301cluse"`, `m3` second `"TASK-12"` = `[27,34)`. |
 | 4 | `SPEC:33, 56-58` | `engram` `src/cli.ts:533-558, 3844-3862, 3874` | **Exact:** `mergeCliAstAndSemantic` returns `{ nodes, edges, hyperedges, input_tokens, output_tokens }`, silently dropping `Extraction.mentions` and `occurrences`. |
 | 5 | `SPEC:37, 265` | `engram` `src/direct-llm-extract.ts:83-95, 119-125, 147-153, 185-223` | **Exact line citation, exposes `B1`:** `mergeExtractions` preserves `mentions`/`occurrences` across chunks (`L122-123`), but `buildExtractionPrompt` (`L147-153`) never requests `mentions` or character offsets. |
 | 6 | `SPEC:51, 57-59` | `engram` `src/entity-linking.ts:65-74, 275-306, 538-561, 647-706` & `src/types.ts:676-688` | **Exact:** `LlmSpanProposal` has no offsets; `relocateProposal` (`L291`) calls `region.indexOf(span)` (misciting repeated strings); `resolveEntityCandidate` (`L538-561`) revalidates `registry_record_id` against `registryIndex.ids.has(...)`; `TypedEntityOccurrenceV1.detector` (`L684`) is `"lexicon" \| "pattern" \| "llm"`. |
 | 7 | `SPEC:26, 36, 46, 54` | `engram` `profiles/app-context/v1/profile.yaml:5-139` | **Exact:** All 7 E types (`Spec`, `Requirement`, `DataEntity`, `DataField`, `ApiEndpoint`, `CodeSymbol`, `File`), 7 M types (`TrackWorkpackage`, `TrackItem`, `TrackDecision`, `File`, `CodeSymbol`, `Branch`, `Commit`), and UI `Component` (`L87-95`) match declared line ranges. |
-| 8 | `SPEC:26, 54, 87, 105` | `engram` `tests/fixtures/profile-demo/{graphify/ontology-profile.yaml:5-49, references/components.csv:1-3, references/tooling.csv:1-3, raw/manuals/manual.md:1-9}` | **Exact:** `Component` (`CMP-001`/`DFC-001`, `CMP-002`/`DPS-002`) and `Tool` (`TOOL-001`/`DTF-001`, `TOOL-002`/`Demo Inspection Light`/`DIL-002`) match Seed `l1..l3` verbatim. |
+| 8 | `SPEC:26, 54, 87, 105` | `engram` `tests/fixtures/profile-demo/{profile/ontology-profile.yaml:5-49, references/components.csv:1-3, references/tooling.csv:1-3, raw/manuals/manual.md:1-9}` | **Exact:** `Component` (`CMP-001`/`DFC-001`, `CMP-002`/`DPS-002`) and `Tool` (`TOOL-001`/`DTF-001`, `TOOL-002`/`Demo Inspection Light`/`DIL-002`) match Seed `l1..l3` verbatim. |
 | 9 | `SPEC:63-66` | `engram` `plan/10-BRANCH_MEMORY_SESSION_JOURNAL.md:141-145, 173, 200-201, 1335-1363` | **Exact:** `X-NER`, rows `71b` (`SJ-9-L1`), `71c` (`SJ-9-L2`), `72` (`SJ-9`), and `R-S3` match exact roles, dependencies, and split contingency (`L173`). |
 | 10 | `SPEC:42, 69-71, 253` | `engram` `spec/SPEC_ENGRAM_SESSION_JOURNAL_AND_CONTEXT_QUERY.md:139-164, 449-498, 591-604, 675, 868-870` | **Exact:** Five `AnnotationRoutePolicyV1.mode` values (`llm, heuristic, finetuned, rl, off`, `L462`), D6 reader disclosure table (`L486-491`), `ModelContentAuthorizationPolicyV1` (`L868-870`), and Gate A owner-set thresholds (`L604`) all match. |
 | 11 | `SPEC:46, 70-71, 153` | `engram` `spec/SPEC_ENGRAM_METAMODEL_AND_LINEAGE_REGISTRY.md:29-34, 645` & `SPEC_ENGRAM_SESSION_FRONT_AND_EXTRACTION.md:380-400, 877-894` | **Exact:** T-M-C rule (`S0:29-34`), `MM_PRIVACY_DENYLIST_VIOLATION` (`S0:645`), `ExtractedCandidateItem` (`S1:380-400`), and `D6=refs` / `D7` `ConfidentialityDenyListV1` / `D8=bounded` `PiiArmorStamp` (`S1:878-894`) match. |

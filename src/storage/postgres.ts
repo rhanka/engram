@@ -29,7 +29,6 @@ import { fileURLToPath } from "node:url";
 import { mkdirSync, readFileSync } from "node:fs";
 import type Graph from "graphology";
 import { engramEnv } from "../env.js";
-import { requireMigratedStatePath } from "../legacy-state-guard.js";
 import { toJson } from "../export.js";
 import { TEMPORAL_INTERVAL_CONVENTION } from "../temporal-interval.js";
 import type {
@@ -169,8 +168,8 @@ function deriveCitySlug(config: GraphStoreConfig): string {
     config.namespace ??
     config.database ??
     config.schema ??
-    "graphify";
-  return raw.replace(/[^A-Za-z0-9_-]/g, "_") || "graphify";
+    "engram";
+  return raw.replace(/[^A-Za-z0-9_-]/g, "_") || "engram";
 }
 
 /** Validate a schema identifier so it is safe to interpolate into DDL. */
@@ -678,7 +677,6 @@ export async function createPostgresGraphStorePrepared(config: PostgresGraphStor
 async function createPostgresGraphStoreBody(config: PostgresGraphStoreConfig, deps: StoreTestDeps | undefined, unionEvidence: boolean): Promise<PostgresGraphStore> {
   // Artifact base for the S3-replayable latest.json mirror.
   const artifactBase = config.target ?? join(process.cwd(), ".engram");
-  requireMigratedStatePath(artifactBase);
   const connectionString =
     config.connectionString ?? engramEnv("ENGRAM_POSTGRES_URL");
   if (!connectionString) {

@@ -5,7 +5,6 @@ import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, 
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { install, uninstall, status } from "../src/hooks.js";
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { main } from "../src/cli.js";
 
 describe("hooks", () => {
@@ -123,28 +122,26 @@ describe("hooks", () => {
     expect(git(tmpDir, ["config", "--local", "--get", "merge.engram-json.driver"])).toContain("engram merge-driver %O %A %B");
   });
 
-  it.skipIf(process.platform === "win32")("keeps an unconverted repository untouched during a real Git commit", () => {
+  it.skipIf(process.platform === "win32")("skips the rebuild during a real Git commit when the preflight is not ready", () => {
     git(tmpDir, ["-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--allow-empty", "-qm", "initial"]);
-    mkdirSync(join(tmpDir, ".graphify"));
-    writeFileSync(join(tmpDir, ".graphify", "graph.json"), "{}");
-    git(tmpDir, ["add", "-f", ".graphify/graph.json"]);
+    writeFileSync(join(tmpDir, "tracked.txt"), "tracked\n");
+    git(tmpDir, ["add", "tracked.txt"]);
     install(tmpDir);
     const bin = join(envDir, "bin");
     mkdirSync(bin);
     writeFileSync(join(bin, "engram"), [
       "#!/bin/sh",
       'if [ "$1 $2" = "hook-check --git-rebuild" ]; then',
-      '  echo "Run engram migrate-state" >&2',
+      '  echo "Rebuild is not available" >&2',
       "fi",
       "exit 0",
     ].join("\n"), { mode: 0o755 });
     const result = spawnSync("git", [
-      "-C", tmpDir, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "-qm", "legacy graph",
+      "-C", tmpDir, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "-qm", "tracked file",
     ], { encoding: "utf8", env: { ...process.env, PATH: bin + delimiter + process.env.PATH } });
     expect(result.status).toBe(0);
-    expect(result.stderr.trim()).toBe("Run engram migrate-state");
+    expect(result.stderr.trim()).toBe("Rebuild is not available");
     expect(existsSync(join(tmpDir, ".engram"))).toBe(false);
-    expect(readFileSync(join(tmpDir, ".graphify", "graph.json"), "utf8")).toBe("{}");
   });
 
   it("detects already installed hooks", () => {
@@ -152,24 +149,6 @@ describe("hooks", () => {
     const result = install(tmpDir);
     expect(result).toContain("post-commit: already installed");
     expect(result).toContain("post-rewrite: already installed");
-  });
-
-  it("updates a verified hook block after conversion", () => {
-    writeFileSync(
-      hookPath(tmpDir, "post-commit"),
-      "#!/bin/sh\n" + readFileSync(new URL("./fixtures/legacy-state/post-commit.txt", import.meta.url), "utf8"),
-      "utf-8",
-    );
-
-    const migrated = migrateLegacyState({ root: tmpDir, apply: true, env: {} });
-    expect(migrated.changes).toHaveLength(1);
-    const result = install(tmpDir);
-    const content = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
-
-    expect(result).toContain("post-commit: updated");
-    expect(content).not.toContain("GRAPHIFY_");
-    expect(content).not.toContain("# graphify-hook-start");
-    expect(content).toContain("engram_mark_stale");
   });
 
   it("uninstalls hooks", () => {
@@ -192,25 +171,6 @@ describe("hooks", () => {
     const after = status(tmpDir);
     expect(after).toContain("post-commit: installed");
     expect(after).toContain("post-rewrite: installed");
-    expect(after).toContain(".gitattributes: installed");
-    expect(after).toContain("merge.engram-json.driver: installed");
-  });
-
-  it("recognizes attributes and the merge driver after conversion", () => {
-    writeFileSync(join(tmpDir, ".gitattributes"), [
-      ".graphify/graph.json merge=graphify-json",
-      "graphify-out/graph.json merge=graphify-json",
-      "",
-    ].join("\n"));
-    git(tmpDir, ["config", "--local", "merge.graphify-json.driver", "graphify merge-driver %O %A %B"]);
-
-    const before = status(tmpDir);
-    expect(before).toContain(".gitattributes: not installed");
-    expect(before).toContain("merge.engram-json.driver: not installed");
-
-    migrateLegacyState({ root: tmpDir, apply: true, env: {} });
-    const after = status(tmpDir);
-    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf8")).toBe(".engram/graph.json merge=engram-json\n");
     expect(after).toContain(".gitattributes: installed");
     expect(after).toContain("merge.engram-json.driver: installed");
   });
@@ -323,7 +283,7 @@ describe("hooks", () => {
         // No Python-style pinned-interpreter placeholder must appear.
         expect(content).not.toContain("__PINNED_PYTHON__");
         expect(content).not.toContain("__PINNED_NODE__");
-        expect(content).not.toContain("__PINNED_GRAPHIFY__");
+        expect(content).not.toContain("__PINNED_ENGRAM__");
         // No absolute filesystem path derived from process.execPath is embedded.
         // The only interpreter reference is the hard-coded literal used by
         // engram_detect_cmd(), not a path taken from the environment.
@@ -336,7 +296,6 @@ describe("hooks", () => {
       const content = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
       // The detect function must assign only the safe, static value.
       expect(content).toContain('ENGRAM_CMD="engram"');
-      expect(content).not.toContain('ENGRAM_CMD="graphify"');
       // The implicit package-manager fallback must never be distributed.
       expect(content).not.toContain("npx");
       // Shell metacharacters must not appear in any ENGRAM_CMD assignment.
@@ -745,8 +704,6 @@ describe("hooks", () => {
       const sinkDir = mkdtempSync(join(tmpdir(), "engram-h0-state-sink-"));
       expect(api.emitLiveSignalFromHook("post-commit", undefined, { sinkDir, cwd: tmpDir }).emitted).toBe(true);
       expect(readFileSync(stateFile, "utf-8")).toBe(stateBefore);
-      expect(existsSync(join(tmpDir, ".graphify"))).toBe(false);
-      expect(existsSync(join(tmpDir, "graphify-out"))).toBe(false);
       expect(existsSync(join(tmpDir, ".engram", "needs_update"))).toBe(false);
     });
 
@@ -893,7 +850,6 @@ describe("hooks", () => {
       expect(JSON.parse(line)).toMatchObject({ hook: "post-commit" });
 
       // Nothing was rebuilt, exported or marked inside the worktree.
-      expect(existsSync(join(tmpDir, ".graphify", "needs_update"))).toBe(false);
       expect(existsSync(join(tmpDir, ".engram", "needs_update"))).toBe(false);
       expect(git(tmpDir, ["status", "--porcelain", "--ignored", "--untracked-files=all"])).toBe("");
     });
@@ -956,7 +912,6 @@ describe("hooks", () => {
       install(tmpDir);
       for (const name of ["post-commit", "post-checkout", "post-merge", "post-rewrite"]) {
         const content = readFileSync(hookPath(tmpDir, name), "utf-8");
-        expect(content).not.toContain('ENGRAM_CMD="graphify"');
         expect(content).not.toContain("npx");
       }
 
@@ -1021,7 +976,7 @@ describe("hooks", () => {
       }
 
       expect(snapshot()).toBe(before);
-      expect(existsSync(join(tmpDir, ".graphify"))).toBe(false);
+      expect(existsSync(join(tmpDir, ".engram"))).toBe(false);
     });
 
     it("GUARD: reference-transaction signals only committed transactions and explicit non-live installation remains separate", async () => {

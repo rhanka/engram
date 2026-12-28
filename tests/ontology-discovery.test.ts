@@ -94,7 +94,7 @@ describe("ontology discovery workflow", () => {
     const context = discoveryContext();
     const sample = buildOntologyDiscoverySample(context, { maxFiles: 1, maxRegistryRecords: 1 });
     const proposals: OntologyDiscoveryProposalsFile = {
-      schema: "graphify_ontology_discovery_proposals_v1",
+      schema: "engram_ontology_discovery_proposals_v1",
       profile_hash: context.profile.profile_hash,
       sample_hash: sample.sample_hash,
       proposals: [
@@ -130,7 +130,7 @@ describe("ontology discovery workflow", () => {
     const context = discoveryContext();
     const sample = buildOntologyDiscoverySample(context, { maxFiles: 1, maxRegistryRecords: 1 });
     const proposals: OntologyDiscoveryProposalsFile = {
-      schema: "graphify_ontology_discovery_proposals_v1",
+      schema: "engram_ontology_discovery_proposals_v1",
       profile_hash: context.profile.profile_hash,
       sample_hash: sample.sample_hash,
       proposals: [

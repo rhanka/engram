@@ -7,7 +7,6 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import Graph from "graphology";
-import { resolveWorkingFileInput } from "./paths.js";
 import { engramEnv } from "./env.js";
 import { sanitizeLabel, sanitizeMetadata } from "./security.js";
 import { readerDegree, assertSupportedGraphFormat, isDirectedGraph } from "./graph.js";
@@ -73,9 +72,9 @@ export function backupIfProtected(outDir: string): string | null {
   const out = resolve(outDir);
   if (!existsSync(join(out, "graph.json"))) return null;
 
-  const isSemantic = existsSync(resolveWorkingFileInput(join(out, ".engram_semantic_marker")));
+  const isSemantic = existsSync(join(out, ".engram_semantic_marker"));
   let isCurated = false;
-  const labelsFile = resolveWorkingFileInput(join(out, ".engram_labels.json"));
+  const labelsFile = join(out, ".engram_labels.json");
   if (existsSync(labelsFile)) {
     try {
       const labels = JSON.parse(readFileSync(labelsFile, "utf-8")) as Record<string, string>;
@@ -114,7 +113,7 @@ export function backupIfProtected(outDir: string): string | null {
     mkdirSync(backupDir, { recursive: true });
     let copied = 0;
     for (const name of BACKUP_ARTIFACTS) {
-      const src = resolveWorkingFileInput(join(out, name));
+      const src = join(out, name);
       if (existsSync(src)) {
         try {
           copyFileSync(src, join(backupDir, name));

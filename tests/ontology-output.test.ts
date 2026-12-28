@@ -311,12 +311,12 @@ describe("ontology output artifacts", () => {
         wiki: { enabled: true, page_node_types: ["Component"] },
       },
       descriptions: {
-        schema: "graphify_wiki_description_index_v1",
+        schema: "engram_wiki_description_index_v1",
         graph_hash: "graph-hash",
         prompt_version: "wiki-description-v1",
         nodes: {
           "component-a": {
-            schema: "graphify_wiki_description_v1",
+            schema: "engram_wiki_description_v1",
             target_id: "component-a",
             target_kind: "node",
             graph_hash: "graph-hash",
@@ -358,12 +358,12 @@ describe("ontology output artifacts", () => {
         wiki: { enabled: true, page_node_types: ["Component"] },
       },
       descriptions: {
-        schema: "graphify_wiki_description_index_v1",
+        schema: "engram_wiki_description_index_v1",
         graph_hash: "graph-hash",
         prompt_version: "wiki-description-v1",
         nodes: {
           "component-a": {
-            schema: "graphify_wiki_description_v1",
+            schema: "engram_wiki_description_v1",
             target_id: "component-a",
             target_kind: "node",
             graph_hash: "graph-hash",

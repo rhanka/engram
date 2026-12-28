@@ -24,7 +24,7 @@ function buildDescriptions(
   evidenceRefs: string[],
 ): WikiDescriptionSidecarIndex {
   return {
-    schema: "graphify_wiki_description_index_v1",
+    schema: "engram_wiki_description_index_v1",
     graph_hash: "graph-a",
     prompt_version: WIKI_DESCRIPTION_PROMPT_VERSION,
     communities: {

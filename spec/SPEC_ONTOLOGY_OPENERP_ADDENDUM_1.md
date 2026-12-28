@@ -1,11 +1,11 @@
-# Addendum 1 to SPEC-openerp-ontology-FROZEN-761beb41: semantic-owner answers (2026-10-28)
+# Addendum 1 to SPEC-openerp-ontology-FROZEN-4ab37c53: semantic-owner answers (2026-10-28)
 
 **Source.** The OpenERP session (the semantic owner) answered by message to gr-conductor on 2026-10-28.
 - Provenance: `openerp-attested`, citing the openerp repo at HEAD. That HEAD is not yet versioned, so it is `unverified` until OQ-OP-03 lands.
 - Precedence: this addendum adds data and closes register items. It overrides the frozen spec only where it says so.
 
 **Verification by OpenERP.**
-- The frozen spec's sha256 761beb41… matches.
+- The frozen spec's sha256 4ab37c53… matches.
 - The three source pins [ONT] dcee5c9d…, [RET] c655288b… and [EXP] 5ddf0042… match byte for byte.
 - No spec defect was found.
 - The 57 + 4 = 61 enumerated count is confirmed.

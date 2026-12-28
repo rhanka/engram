@@ -1,7 +1,7 @@
 # G0 core — preuves de correction, rounds auteur 1 et 2
 
 Références : spécification gelée `SPEC-G0-guardian-contracts.md`, SHA-256
-`e6362445f87d6581ac31224c2dc44e15214b3a7debc2afff2b3d25b8b37ff8f6`,
+`e51ccb061531e285621f874017f395df0f2dbff9a951d636ca57156db3b6fe3e`,
 `DESIGN-NOTE-G0-core-round3.md`, constats `G0-core-review-sol-r3.out`.
 Ce document consigne les corrections et leurs preuves ; le verdict de revue reste indépendant.
 

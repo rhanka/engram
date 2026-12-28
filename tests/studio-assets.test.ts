@@ -36,7 +36,7 @@ function makeStateDir(): string {
   writeFileSync(
     join(dir, "wiki", "descriptions.json"),
     JSON.stringify({
-      schema: "graphify_wiki_description_index_v1",
+      schema: "engram_wiki_description_index_v1",
       nodes: {
         work_a: { status: "generated", description: "A landmark **novel**." },
         place_b: { status: "insufficient_evidence", description: null },

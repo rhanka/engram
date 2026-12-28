@@ -4,7 +4,7 @@
 
 - Product: Engram
 - Scope: a **time attribute contract** + temporal scene + time-window query for the
-  agent-stats project/conversation graph (`graphify.agent-stats.project-graph/v1`),
+  agent-stats project/conversation graph (`engram.agent-stats.project-graph/v1`),
   integrated with the planned agent-memory / `h2a knowledge` substrate.
 - Spec state: **PARTIAL IMPLEMENTATION.** The additive `t` / `t_end` contract is
   already emitted by agent-stats (T0/T2). T5 defines the provider-neutral store
@@ -134,7 +134,7 @@ consumer has to guess:
 ```jsonc
 "graph": {
   "window": {
-    "schema": "graphify.graph-window/v1",
+    "schema": "engram.graph-window/v1",
     "since": 1750000000000, "until": 1750010000000,   // null on an open side
     "since_iso": "…", "until_iso": null,
     "predicate": "inclusive-overlap",
@@ -158,7 +158,7 @@ date-only and local-time inputs are rejected). Source selection is the T6 file o
 (`--graph`, else the config state-dir `graph.json`, else the default); no store is
 consulted, since this is the file backend. `--out` is required to write anything (the
 default is a counted dry run), writing never targets the source graph, and an existing
-destination needs `--force`. `--json` emits only the `graphify.graph-time-slice/v1`
+destination needs `--force`. `--json` emits only the `engram.graph-time-slice/v1`
 report (window + counts + source/out), never the graph payload.
 
 The slice is pure and deterministic: retained records are carried verbatim in source
@@ -280,7 +280,7 @@ type TemporalRecallSource =
     };
 
 interface TemporalRecallResult {
-  schema: "graphify.temporal-recall/v1";
+  schema: "engram.temporal-recall/v1";
   asOfMs: number;
   asOfIso: string;
   source: TemporalRecallSource;
@@ -338,7 +338,7 @@ engram recall --as-of <epoch-ms|ISO-8601> [--graph <path>]
 ```
 
 The default output is a compact human rendering. `--json` emits only the
-`graphify.temporal-recall/v1` object on stdout. The CLI is read-only and has no
+`engram.temporal-recall/v1` object on stdout. The CLI is read-only and has no
 MemoryNote, persona, knowledge-envelope, namespace-selection, or pagination
 flags.
 

@@ -1,4 +1,3 @@
-import { migrateLegacyState } from "../src/migrate-state.js";
 /** Detection falls back to .gitignore and skips sibling worktrees. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -35,20 +34,17 @@ describe("detect .gitignore fallback", () => {
     expect(code.some((f) => f.includes("generated"))).toBe(false);
   });
 
-  it("requires conversion of ignore rules and gives the converted rules precedence", () => {
+  it("gives .engramignore precedence over .gitignore", () => {
     mkdirSync(join(tmpDir, ".git"));
-    // .gitignore would exclude main.py; .graphifyignore excludes only other.py
+    // .gitignore would exclude main.py; .engramignore excludes only other.py
     writeFileSync(join(tmpDir, ".gitignore"), "main.py\n");
-    writeFileSync(join(tmpDir, ".graphifyignore"), "other.py\n");
+    writeFileSync(join(tmpDir, ".engramignore"), "other.py\n");
     writeFileSync(join(tmpDir, "main.py"), "x = 1");
     writeFileSync(join(tmpDir, "other.py"), "x = 2");
-    expect(() => detect(tmpDir)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root: tmpDir, apply: true });
 
     const result = detect(tmpDir);
     const code = result.files.code;
 
-    // The converted ignore file takes precedence over .gitignore.
     expect(code.some((f) => f.endsWith("main.py"))).toBe(true);
     expect(code.some((f) => f.endsWith("other.py"))).toBe(false);
   });
@@ -64,29 +60,17 @@ describe("detect .gitignore fallback", () => {
     expect(result.engramignore_patterns).toBe(0);
   });
 
-  it("requires conversion of empty ignore rules and preserves their precedence", () => {
-    // User intent: empty .graphifyignore explicitly disables fallback.
+  it("keeps the precedence of an empty .engramignore", () => {
+    // User intent: empty .engramignore explicitly disables fallback.
     mkdirSync(join(tmpDir, ".git"));
-    writeFileSync(join(tmpDir, ".graphifyignore"), "");
+    writeFileSync(join(tmpDir, ".engramignore"), "");
     writeFileSync(join(tmpDir, ".gitignore"), "main.py\n");
     writeFileSync(join(tmpDir, "main.py"), "x = 1");
 
-    expect(() => detect(tmpDir)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root: tmpDir, apply: true });
     const result = detect(tmpDir);
 
     expect(result.files.code.some((f) => f.endsWith("main.py"))).toBe(true);
     expect(result.engramignore_patterns).toBe(0);
-  });
-
-  it("names the directory where an ancestor ignore file can be migrated", () => {
-    mkdirSync(join(tmpDir, ".git"));
-    const child = join(tmpDir, "subdir");
-    mkdirSync(child);
-    writeFileSync(join(tmpDir, ".graphifyignore"), "ignored.ts\n");
-    expect(() => detect(child)).toThrow(expect.objectContaining({
-      message: expect.stringContaining(`Run engram migrate-state from ${tmpDir}`),
-    }));
   });
 
   it("skips files under .worktrees/", () => {

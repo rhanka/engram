@@ -46,7 +46,7 @@ export const MEMORY_REQUIRED_PROFILES = Object.freeze([
 /** Optional profiles: `leased-snapshots-v1` only under a detached-reader composition. */
 export const MEMORY_OPTIONAL_PROFILES = Object.freeze(["leased-snapshots-v1"]);
 
-const PROFILE_DIGEST_DOMAIN = "graphify-memory/l3a-profile/v1\0";
+const PROFILE_DIGEST_DOMAIN = "engram-memory/l3a-profile/v1\0";
 
 /** Pinned semantic digest of a profile claim (binding §6.3 step 1, to co-sign C2/C6). */
 function profileDigest(name: string, version: string): string {
@@ -549,7 +549,7 @@ export interface ScopeChainIndexOutput {
   readonly allocation: string;
 }
 
-const DESCRIPTOR_DIGEST_DOMAIN = "graphify-memory/l3a-module-descriptor/v1\0";
+const DESCRIPTOR_DIGEST_DOMAIN = "engram-memory/l3a-module-descriptor/v1\0";
 
 function descriptorDigest(body: Record<string, unknown>): string {
   const hash = createHash("sha256");
@@ -564,17 +564,17 @@ function descriptorDigest(body: Record<string, unknown>): string {
  */
 export const MEMORY_CODEC_MANIFEST: ReadonlyArray<string> = Object.freeze([
   "jcs-rfc8785+nfc",
-  "graphify-memory/payload/v2",
-  "graphify-memory/record/v2",
-  "graphify-memory/memory-journal-event/v1",
-  "graphify-memory/memory-journal-intent/v1",
-  "graphify-memory/canonical-transaction/v1",
-  "graphify-memory/recovery-checkpoint/v1",
-  "graphify-memory/accepted-lexical/v1",
-  "graphify-memory/projection-outbox/v1",
-  "graphify-memory/projection-batch/v1",
-  "graphify-memory/capture-idempotency/v1",
-  "graphify-memory/operational-capability/v1",
+  "engram-memory/payload/v2",
+  "engram-memory/record/v2",
+  "engram-memory/memory-journal-event/v1",
+  "engram-memory/memory-journal-intent/v1",
+  "engram-memory/canonical-transaction/v1",
+  "engram-memory/recovery-checkpoint/v1",
+  "engram-memory/accepted-lexical/v1",
+  "engram-memory/projection-outbox/v1",
+  "engram-memory/projection-batch/v1",
+  "engram-memory/capture-idempotency/v1",
+  "engram-memory/operational-capability/v1",
 ]);
 
 /**

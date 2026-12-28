@@ -5,7 +5,7 @@ change, dependency installation, Python, external network call, image pull or pu
 
 - **A:** all 101 interfaces in EVOL's TypeScript blocks are compared by member
   name and optionality. The inventory explicitly rejects the prose matches
-  `interface graphify` and `interface so`. The complete `restoreLogical`
+  `interface engram` and `interface so`. The complete `restoreLogical`
   signature additionally locks `target_store` and `LogicalBackupImportReceiptV1`.
 - **B:** the real records extracted from each of the six full pins in EVOL §2
   are frozen in one versioned JSON fixture per pin under `memory-pinned-intakes/`.
@@ -50,7 +50,7 @@ for byte: all 101 interface optionalities (101), prose inventory (1), restore ta
 loss (6), doubled half-life (2), profile citation weight (2), PPR parameter (2), zero
 PPR mass without changing configuration (2), lost graph node ownership across every
 property shard (42). Local detailed reports are under
-`.graphify/scratch/coverage-3/`; that directory is ignored.
+`.engram/scratch/coverage-3/`; that directory is ignored.
 
 Gate: `npx --no-install vitest run --fileParallelism=false` over the six changed or
 newly wired suites: **213 passed, zero skipped**, plus **2 passed** in

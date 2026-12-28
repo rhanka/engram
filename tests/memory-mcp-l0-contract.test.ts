@@ -1713,8 +1713,8 @@ describe('MCP-L0 Normative Conformance against SPEC-memory-mcp-v3.1.md and neutr
           'engram_ack_promotion',
         ],
         retired_symbols: [
-          'H2aGraphifyMemoryPort',
-          'createGraphifyMemoryAdapter',
+          'H2aEngramMemoryPort',
+          'createEngramMemoryAdapter',
         ],
         retired_files: [
           'packages/cluster-mesh/src/memory.ts',
@@ -1731,7 +1731,7 @@ describe('MCP-L0 Normative Conformance against SPEC-memory-mcp-v3.1.md and neutr
         'packages/h2a/src/runtime/memory/port-v1.ts',
         'packages/h2a/src/runtime/memory/port-v2-adapter.ts',
         'packages/h2a/src/runtime/memory/port-v2-compat.ts',
-        'packages/h2a/src/runtime/memory/graphify-contracts-v2.vendored.ts',
+        'packages/h2a/src/runtime/memory/engram-contracts-v2.vendored.ts',
         'packages/h2a/src/runtime/memory/d11-ceremony.ts',
       ]);
 

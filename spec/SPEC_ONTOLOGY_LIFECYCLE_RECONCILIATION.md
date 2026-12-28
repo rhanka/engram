@@ -153,7 +153,7 @@ Synthetic shape:
 
 ```json
 {
-  "schema": "graphify_ontology_patch_v1",
+  "schema": "engram_ontology_patch_v1",
   "id": "patch-20260505-0001",
   "operation": "accept_match",
   "status": "proposed",
@@ -275,7 +275,7 @@ Candidate list responses use this wrapper:
 
 ```json
 {
-  "schema": "graphify_ontology_reconciliation_candidates_response_v1",
+  "schema": "engram_ontology_reconciliation_candidates_response_v1",
   "generated_at": "ISO-8601",
   "graph_hash": "sha256",
   "profile_hash": "sha256",
@@ -291,7 +291,7 @@ Decision-log preview responses use this wrapper:
 
 ```json
 {
-  "schema": "graphify_ontology_reconciliation_decision_log_v1",
+  "schema": "engram_ontology_reconciliation_decision_log_v1",
   "total": 1,
   "limit": 50,
   "offset": 0,

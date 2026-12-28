@@ -55,7 +55,7 @@ them, and a degree-sorted text pack is returned (`src/serve.ts:335` `toolQueryGr
    `src/serve.ts:788-1134`).
 
 Phase A replaces (1)–(3) with a single **shared retrieval core** — **seed → expand → ground → assemble** —
-and one frozen output contract, `graphify_answer_pack_v1`. The same core serves three modes (OFFLINE /
+and one frozen output contract, `engram_answer_pack_v1`. The same core serves three modes (OFFLINE /
 ONLINE / AGENT) differing **only** in the seed source and the answerer; the offline mode is the default and
 the hard constraint.
 
@@ -86,7 +86,7 @@ hold a key scores **0** on the offline-capability metric regardless of quality (
 
 ## The Three Modes (one core, two pluggable seams)
 
-All three modes share the **same retrieval core and the same `graphify_answer_pack_v1` output**. They
+All three modes share the **same retrieval core and the same `engram_answer_pack_v1` output**. They
 differ on exactly two seams: the **seed source** and the **answerer**.
 
 | Mode | Seed source | Expansion | Answerer | Key? | Network? |
@@ -150,7 +150,7 @@ snippet pointer** (so the pack can attach the grounding span without re-fetching
 | `file://` inlining | n/a | inlinable into `window.__ENGRAM_BUNDLE__` under key `search-index.json` by work-stream A's single-file path (composes with `SPEC_STUDIO_OFFLINE_EXPORT.md` C3) |
 | Determinism | n/a | **byte-identical rebuild** — sorted node order (mirror `writeCitationsSidecar`'s `Object.keys(map).sort()`, `citations.ts:377-381`), stable tokenizer, carries the **index/graph content `graph_signature`** of C10a (the signature *discipline* of `citations.ts:339-358`, but covering labels+descriptions+edges+communities+index params — NOT `computeCitationSignature`) |
 
-**Format** (`schema: "graphify_search_index_v1"`): a serialized Okapi-BM25/BM25F index — a postings map
+**Format** (`schema: "engram_search_index_v1"`): a serialized Okapi-BM25/BM25F index — a postings map
 (term → [{docId, tf}]), per-doc lengths, field-length averages, the `N`/`avgdl` corpus stats, field
 weights, and a `k1`/`b` parameter block, plus a minimal `docs` table (`docId → {nodeId, label,
 description?, groundingText?}`) so a hit can be turned into a grounded pack entry **without `graph.json`**.
@@ -366,7 +366,7 @@ the **host assistant** for the relevance-test + synthesis it does for free.
 | **Seed** | rank entity docs by BM25 (Piece 1), **RRF-fuse** the BM25 list with any host multi-query sub-query lists into one fused-seed ranking (Piece 2 / C5a steps 1–2) | offline, pure compute |
 | **Expand** | PPR over the entity graph personalized by the **normalized fused-seed scores** (Piece 3 / C5a step 3; adjacency from the self-carried CSR offline, C3a) + **community-guided traversal** over the existing flat Louvain communities (`cluster.ts`) — best-first(PPR score) + breadth-first(community) deepening, LazyGraphRAG-style | offline, pure compute; communities self-carried in the index (C3a) |
 | **Ground** | attach the **verbatim citation `quote` spans** (Piece 4 / C13) to each pack entry; where a node has no quote, attach `label`+`description` only (graceful degradation, the code-graph case) | corpus-dependent quotes (research risk R3) |
-| **Assemble** | emit a `graphify_answer_pack_v1` JSON: the question, seeds, the PPR-scored neighborhood, pruned connecting paths, grounding spans, the community context, a token budget, and a count of relevance-tests proposed | offline, pure compute |
+| **Assemble** | emit an `engram_answer_pack_v1` JSON: the question, seeds, the PPR-scored neighborhood, pruned connecting paths, grounding spans, the community context, a token budget, and a count of relevance-tests proposed | offline, pure compute |
 
 The host assistant then runs the **relevance test** (LazyGraphRAG's cheap per-candidate keep/drop) and the
 **synthesis** over the pack — no key for Engram.
@@ -375,17 +375,17 @@ The host assistant then runs the **relevance test** (LazyGraphRAG's cheap per-ca
 
 | Surface | Today | Target |
 | --- | --- | --- |
-| CLI | `query` emits a degree-sorted text blob, no synthesis (`cli.ts:5081`); **no `answer`/`ask`** (verified absent) | new `engram answer "<question>"` → emits a `graphify_answer_pack_v1` (and a human-readable rendering). Distinct from the existing token-reduction `benchmark` command, registered in both `cli.ts:5195` and `skill-runtime.ts:1637` |
-| MCP | tools list has `query_graph` but **no `answer_graph`** (`serve.ts:788-1134`) | new `answer_graph` MCP tool returning the same `graphify_answer_pack_v1` for the WITH-RAG-AGENT mode |
+| CLI | `query` emits a degree-sorted text blob, no synthesis (`cli.ts:5081`); **no `answer`/`ask`** (verified absent) | new `engram answer "<question>"` → emits an `engram_answer_pack_v1` (and a human-readable rendering). Distinct from the existing token-reduction `benchmark` command, registered in both `cli.ts:5195` and `skill-runtime.ts:1637` |
+| MCP | tools list has `query_graph` but **no `answer_graph`** (`serve.ts:788-1134`) | new `answer_graph` MCP tool returning the same `engram_answer_pack_v1` for the WITH-RAG-AGENT mode |
 | `query`/`query_graph` | unchanged text-pack behavior remains | retained; `answer`/`answer_graph` are the new graph-aware surfaces |
 
-#### C10 — `graphify_answer_pack_v1` (the frozen cross-mode contract)
+#### C10 — `engram_answer_pack_v1` (the frozen cross-mode contract)
 
 A single JSON schema, **frozen at Phase A**, is the contract that unifies OFFLINE / ONLINE / AGENT. Shape:
 
 ```jsonc
 {
-  "schema": "graphify_answer_pack_v1",
+  "schema": "engram_answer_pack_v1",
   "graph_signature": "<index/graph CONTENT hash of the graph+index this pack was built from (C10a)>",
   "grounding_signature": "<optional: citation signature of the inline quotes (C10a)>",
   "question": "<the user question>",
@@ -479,7 +479,7 @@ spec note "quotes are corpus-dependent, never required" is part of this clause.
   (no key for Engram). A config that requires Engram to hold a key scores 0 on offline-capability
   (research §2.2).
 - **INV-2 — One core, three modes.** OFFLINE / ONLINE / AGENT share the **same** retrieval core and the
-  **same** `graphify_answer_pack_v1`; they differ only in seed source and answerer (Modes table). No mode
+  **same** `engram_answer_pack_v1`; they differ only in seed source and answerer (Modes table). No mode
   forks the PPR/expansion/grounding code.
 - **INV-3 — Determinism / byte-identical rebuild.** `search-index.json` rebuilds byte-identically (sorted
   nodes, stable tokenizer, sorted CSR adjacency + community arrays, carried **index/graph content
@@ -512,7 +512,7 @@ spec note "quotes are corpus-dependent, never required" is part of this clause.
 - `src/retrieval/ppr.ts` — Engram-owned power-iteration Personalized PageRank over the undirected entity
   graph, seeded by BM25, with a measured latency budget; PathRAG-style path pruning for the pack.
 - The answer-pack assembler (seed→expand→ground→assemble), `engram answer` CLI + `answer_graph` MCP tool,
-  emitting the frozen `graphify_answer_pack_v1`.
+  emitting the frozen `engram_answer_pack_v1`.
 - `quote?: string` on `OntologyCitation` (`types.ts:500-508`) + its propagation into the index and pack,
   treated as optional enrichment.
 - The bench harness + gold sets + methodology amendments below (required **before Phase B is blessed**).
@@ -580,7 +580,7 @@ These are the acceptance gates; double-consensus review checks them against the 
 - **T7 — PPR latency budget (INV-7).** Measure PPR p95 on the mystery graph in-browser; assert ≤ the C7
   budget (~150 ms).
 - **T8 — Answer-pack schema (C10).** Assert `engram answer` / `answer_graph` emit a valid
-  `graphify_answer_pack_v1`: seeds present, PPR-scored neighborhood, pruned paths, grounding spans where
+  `engram_answer_pack_v1`: seeds present, PPR-scored neighborhood, pruned paths, grounding spans where
   quotes exist, `answer:null` in OFFLINE/AGENT, carried `graph_signature`.
 - **T9 — Quote optionality (INV-6).** Run the full pipeline on the **code graph** (0 quotes): assert a
   valid pack with label+description grounding and **no crash / no required quote**. Run on **mystery**:

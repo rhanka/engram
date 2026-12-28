@@ -135,8 +135,8 @@ function deriveNamespace(config: PgVectorStoreConfig): string {
     config.namespace ??
     config.citySlug ??
     config.database ??
-    "graphify";
-  return raw.replace(/[^A-Za-z0-9_-]/g, "_") || "graphify";
+    "engram";
+  return raw.replace(/[^A-Za-z0-9_-]/g, "_") || "engram";
 }
 
 /** Chunk an array into subarrays of at most `size` elements. */

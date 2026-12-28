@@ -36,7 +36,7 @@ describe("install mutation previews", () => {
       resolve("/repo/.codex/hooks.json"),
     ]);
     expect(preview.hooks).toEqual([".codex/hooks.json: PreToolUse Bash engram hook-check"]);
-    expect(JSON.stringify(preview)).not.toContain("graphify-out");
+    expect(JSON.stringify(preview)).not.toContain("engram-out");
   });
 
   it("lists Gemini project files and MCP config", () => {
@@ -107,7 +107,7 @@ describe("install mutation previews", () => {
     // M11 (9985940 #1079): global Antigravity skill destination changed from
     // the legacy global skill directory to ~/.gemini/config/skills/engram.
     expect(preview.writes.some((path) => path.includes(`${join(".gemini", "config", "skills", "engram")}`))).toBe(true);
-    expect(preview.writes.some((path) => path.includes(`${join(".agent", "skills", "graphify")}`))).toBe(false);
+    expect(preview.writes.some((path) => path.includes(`${join(".agent", "skills", "engram")}`))).toBe(false);
   });
 
   it("lists Kimi Code global skill files", () => {

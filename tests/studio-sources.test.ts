@@ -55,7 +55,7 @@ function makeProject(): { root: string; stateDir: string } {
   writeFileSync(
     join(convertedDir, "report_one_abc123.ocr.json"),
     JSON.stringify({
-      schema: "graphify_pdf_ocr_pages_v1",
+      schema: "engram_pdf_ocr_pages_v1",
       source_file: originalAbs,
       model: "mistral-ocr-latest",
       pages: [],

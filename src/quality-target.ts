@@ -2,12 +2,9 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { legacyProjectConfigNames, projectConfigNames, requireMigratedConfig } from "./legacy-state-guard.js";
-import { schemaIdAccepted } from "./schema-ids.js";
+import { projectConfigNames } from "./paths.js";
 
 export const QUALITY_TARGET_CONFIG_CANDIDATES = projectConfigNames;
-/** @deprecated Historical config names, retained for API compatibility. */
-export const LEGACY_QUALITY_TARGET_CONFIG_CANDIDATES = legacyProjectConfigNames;
 
 export const CITATION_EXTRACTION_CONTRACT_SCHEMA = "engram_citation_extraction_contract_v1";
 export const ALL_EXTRACTED_CITATION_CONTRACT_ID = "engram_all_extracted_entity_citations_v1";
@@ -270,7 +267,6 @@ export function discoverQualityTargetsConfig(root: string = "."): QualityTargetD
   for (const candidate of searched) {
     if (existsSync(candidate)) return { found: true, path: candidate, searched };
   }
-  requireMigratedConfig(resolvedRoot);
   return { found: false, path: null, searched };
 }
 
@@ -432,13 +428,13 @@ export function validateCitationExtractionContractForTarget(
   const errors: string[] = [];
   const extraction = target.citations.extraction;
   if (!extraction.require_producer_proof) return errors;
-  if (!schemaIdAccepted(contract.schema, CITATION_EXTRACTION_CONTRACT_SCHEMA)) {
+  if (contract.schema !== CITATION_EXTRACTION_CONTRACT_SCHEMA) {
     errors.push("citations.extraction.contract.schema must be engram_citation_extraction_contract_v1");
   }
   if (contract.mode !== extraction.mode) {
     errors.push(`citations.extraction.contract.mode must be ${extraction.mode}`);
   }
-  if (extraction.contract_id !== null && !schemaIdAccepted(extraction.contract_id, contract.id)) {
+  if (extraction.contract_id !== null && extraction.contract_id !== contract.id) {
     errors.push(`citations.extraction.contract.id must be ${extraction.contract_id}`);
   }
   const hash = hashCitationExtractionContract(contract);

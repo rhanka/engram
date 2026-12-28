@@ -38,7 +38,7 @@ OpenRefine Reconciliation
 - https://openrefine.org/docs/technical-reference/reconciliation-api
 - https://openrefine.org/docs/technical-reference/clustering-in-depth
 - Relevant patterns: candidate ranking, score facets, judgment facets, match/create/reject actions, bulk actions over filtered records, iterative reconciliation batches, preview-on-hover.
-- Engram adaptation: candidate queue with facets by status, score, type, evidence coverage and operation; every action exports or applies a `graphify_ontology_patch_v1`.
+- Engram adaptation: candidate queue with facets by status, score, type, evidence coverage and operation; every action exports or applies an `engram_ontology_patch_v1`.
 
 WebVOWL / VOWL
 
@@ -142,7 +142,7 @@ Implement MVP studio after patch core and MCP write mode are stable:
 ## Acceptance Criteria
 
 - No real project/client/partner ontology appears in docs, tests, fixtures or screenshots.
-- Read-only mode can export a valid `graphify_ontology_patch_v1`.
+- Read-only mode can export a valid `engram_ontology_patch_v1`.
 - Write mode cannot mutate without explicit `--write`.
 - Every write goes through validate, dry-run preview and apply.
 - UI design uses token adapter boundaries and does not depend directly on an unavailable design system.

@@ -143,7 +143,7 @@ describe("toWiki", () => {
       prompt_version: WIKI_DESCRIPTION_PROMPT_VERSION,
     };
     const descriptions: WikiDescriptionSidecarIndex = {
-      schema: "graphify_wiki_description_index_v1",
+      schema: "engram_wiki_description_index_v1",
       graph_hash: "graph-a",
       prompt_version: WIKI_DESCRIPTION_PROMPT_VERSION,
       communities: {
@@ -297,7 +297,7 @@ describe("toWiki", () => {
       prompt_version: WIKI_DESCRIPTION_PROMPT_VERSION,
     };
     const descriptions: WikiDescriptionSidecarIndex = {
-      schema: "graphify_wiki_description_index_v1",
+      schema: "engram_wiki_description_index_v1",
       graph_hash: "graph-a",
       prompt_version: WIKI_DESCRIPTION_PROMPT_VERSION,
       nodes: {
@@ -350,7 +350,7 @@ describe("toWiki", () => {
       prompt_version: WIKI_DESCRIPTION_PROMPT_VERSION,
     };
     const descriptions: WikiDescriptionSidecarIndex = {
-      schema: "graphify_wiki_description_index_v1",
+      schema: "engram_wiki_description_index_v1",
       graph_hash: "graph-a",
       prompt_version: WIKI_DESCRIPTION_PROMPT_VERSION,
       nodes: {

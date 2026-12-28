@@ -134,7 +134,7 @@ export const D10_FILTERED_PROJECTION_CONTRACT_V1 = {
 
 /**
  * M8 Legacy Migration Dispositions:
- * - Retires `H2aGraphifyMemoryPort` and `createGraphifyMemoryAdapter` in
+ * - Retires `H2aEngramMemoryPort` and `createEngramMemoryAdapter` in
  *   `packages/cluster-mesh/src/memory.ts` (`src/index.ts`) and the 4 shadow
  *   operations (`engram_write_shadow`, `engram_query_shadow`,
  *   `engram_promote_fact`, `engram_ack_promotion`).
@@ -154,8 +154,8 @@ export const LEGACY_MIGRATION_DISPOSITIONS_V1 = {
       'engram_ack_promotion',
     ] as const,
     retired_symbols: [
-      'H2aGraphifyMemoryPort',
-      'createGraphifyMemoryAdapter',
+      'H2aEngramMemoryPort',
+      'createEngramMemoryAdapter',
     ] as const,
     retired_files: [
       'packages/cluster-mesh/src/memory.ts',
@@ -169,7 +169,7 @@ export const LEGACY_MIGRATION_DISPOSITIONS_V1 = {
     'packages/h2a/src/runtime/memory/port-v1.ts',
     'packages/h2a/src/runtime/memory/port-v2-adapter.ts',
     'packages/h2a/src/runtime/memory/port-v2-compat.ts',
-    'packages/h2a/src/runtime/memory/graphify-contracts-v2.vendored.ts',
+    'packages/h2a/src/runtime/memory/engram-contracts-v2.vendored.ts',
     'packages/h2a/src/runtime/memory/d11-ceremony.ts',
   ] as const,
   d11_two_leg_review_reanchoring: {
@@ -333,7 +333,7 @@ export const OPUS_REVIEW_AMENDMENT_DISPOSITIONS_V1: readonly OpusAmendmentDispos
     {
       id: 'A-15',
       summary:
-        'Retirement of H2aGraphifyMemoryPort / createGraphifyMemoryAdapter in packages/cluster-mesh/src/memory.ts and 8 files in packages/h2a/src/runtime/memory/; D11 re-anchored in AdmissionPolicy and EvidenceVerifierPort.',
+        'Retirement of H2aEngramMemoryPort / createEngramMemoryAdapter in packages/cluster-mesh/src/memory.ts and 8 files in packages/h2a/src/runtime/memory/; D11 re-anchored in AdmissionPolicy and EvidenceVerifierPort.',
       frozen_in_lot: 'MCP-L0',
     },
     {
@@ -1096,8 +1096,8 @@ export const ENGRAM_MEMORY_RELEASE_GATE_MATRIX_V1: MemoryReleaseGateMatrixV1 =
 export interface MemoryLegacyMigrationContractV1 {
   readonly l7_mesh_legacy_removal: {
     readonly retired_symbols: readonly [
-      'H2aGraphifyMemoryPort',
-      'createGraphifyMemoryAdapter',
+      'H2aEngramMemoryPort',
+      'createEngramMemoryAdapter',
     ];
     readonly requires_even_0_x_major: true;
     readonly requires_n_minus_1_conformance: true;
@@ -1128,8 +1128,8 @@ export const ENGRAM_MEMORY_LEGACY_MIGRATION_CONTRACT_V1: MemoryLegacyMigrationCo
   Object.freeze({
     l7_mesh_legacy_removal: Object.freeze({
       retired_symbols: Object.freeze([
-        'H2aGraphifyMemoryPort',
-        'createGraphifyMemoryAdapter',
+        'H2aEngramMemoryPort',
+        'createEngramMemoryAdapter',
       ] as const),
       requires_even_0_x_major: true as const,
       requires_n_minus_1_conformance: true as const,

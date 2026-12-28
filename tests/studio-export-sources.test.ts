@@ -70,7 +70,7 @@ function makeProject(): { root: string; stateDir: string } {
   writeFileSync(
     join(stateDir, "ontology", "citations.json"),
     JSON.stringify({
-      schema: "graphify_ontology_citations_v1",
+      schema: "engram_ontology_citations_v1",
       nodes: { a: { citations: [{ source_file: "corpus/extra/appendix.md", section: "Appendix" }] } },
     }),
   );

@@ -40,7 +40,7 @@ Delegation is effective in track, but not accepted:
 - Wave 2: Codex subagents spawned for WP2 Header DS, WP6 Public UAT/mysterypack, WP8 Harness runbook, and WP1 parity tests. A engram_subagent mandate was also deposited for SG1 renderer P0, SG2 process-std-AM G1/G2/G4, SG3 storage backends, and SG4 Track F/release residuals.
 - Correction recorded during this audit: one `claude:engram_subagent` workstream only; process-std-AM is reviewer/interface partner rather than concurrent worker. A mistakenly spawned local process-std-AM Codex subagent was shut down before deliverable.
 - `claude:engram_subagent` wave2 report received: SG1 renderer PR #113, SG3 storage PR #112, SG4 Track F PR #114 merged; SG2 ontology is read-only so far and awaits incremental ownership confirmation. Conductor sent confirmation for engram_subagent to own ontology logic/artefacts/reconciliation and take F-0820-0827 outside #996 next.
-- Liveness check at the time: repo `.h2a` returned `[]`; shared h2a returned live `codex:graphify:f64a071db3a8` and `codex:graphify:a30c53dd2294`; `h2a subagents` is not a supported command in this CLI; tmux required elevated read access and confirmed `remote-graphify:0.0 /home/antoinefa/src/graphify node`.
+- Liveness check at the time: repo `.h2a` returned `[]`; shared h2a returned live `codex:engram:f64a071db3a8` and `codex:engram:a30c53dd2294`; `h2a subagents` is not a supported command in this CLI; tmux required elevated read access and confirmed `remote-engram:0.0 /home/antoinefa/src/engram node`.
 
 ## Blockers And Risks
 

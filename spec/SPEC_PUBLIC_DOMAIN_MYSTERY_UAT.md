@@ -38,7 +38,7 @@ Publication contract:
 - `docs/.nojekyll` must remain present so GitHub Pages serves hashed SPA assets without Jekyll filtering.
 - `docs/studio/index.html` must keep relative asset URLs (`./assets/...`) so the page works under the `/engram/studio/` project path.
 - `scene.json`, `graph.json`, `entities.json`, and `reconciliation-candidates.json` must sit next to `index.html`; the SPA first tries the live ontology API, then falls back to those static files.
-- `.graphify/graph.html` remains a local standalone export/legacy viewer, not the public demo route.
+- `.engram/graph.html` remains a local standalone export/legacy viewer, not the public demo route.
 - Any custom domain, GitHub Pages toggle, or published `public-domaine-mystery-sagas-pack` state is outside this repository.
 
 ## Mini Corpus
@@ -324,7 +324,7 @@ Open follow-up: decide whether to commit the standard UAT `engram.yaml`, ontolog
 
 - The UAT can run without adding proprietary or non-public-domain content.
 - Engram docs and skills direct users to the external corpus rather than bundling it.
-- Candidate decisions can be represented as `graphify_ontology_patch_v1`.
+- Candidate decisions can be represented as `engram_ontology_patch_v1`.
 - Patch validation catches unknown evidence refs, invalid status transitions and invalid relation endpoints.
 - Patch dry-run reports changed files without mutating the UAT folder.
 - Patch write appends only to configured authoritative decision logs plus local audit logs.

@@ -18,7 +18,7 @@ The core decision is conservative: Engram is file-first. The portable `.engram/`
 - `.engram/graph.json` is written by the build/export path and embeds `topology_signature`.
 - `src/storage/types.ts` defines a narrow `GraphStore` port.
 - `src/storage/file.ts` implements a reference `file` store that writes canonical graph JSON.
-- `src/storage/neo4j.ts` implements a Neo4j mirror with dynamic driver loading, batching, namespace properties, `GraphifyMeta`, and capability-gated query/clear.
+- `src/storage/neo4j.ts` implements a Neo4j mirror with dynamic driver loading, batching, namespace properties, `EngramMeta`, and capability-gated query/clear.
 - `src/storage/config.ts` resolves non-secret config from CLI/env/YAML and reads secrets from env only.
 - `tests/helpers/graph-store-contract.ts` defines shared backend contract behavior.
 - `tests/storage-import-guard.test.ts` guards against static/eager driver imports.
@@ -31,11 +31,11 @@ The core decision is conservative: Engram is file-first. The portable `.engram/`
 | `.engram/graph.json` | Canonical portable graph artifact | Yes | Read/write canonical JSON; existing `query`, `path`, `explain`, exports | Local write after successful build; backend failures must never mutate it | Current implicit graph schema; absent version means v0; add explicit graph schema version only compatibly | Always default | Accidental behavior change, non-portable paths, corrupt/partial write |
 | `.engram/` artifact tree | Portable workspace state and reports | Yes for artifacts, local for lifecycle files | Direct file layout via `resolveEngramPaths()`; no VFS | File-level writes only | Artifact schemas remain per-file; local lifecycle files excluded from portability checks | Always default | Treating local state such as `store-state.json` as portable truth |
 | `file` GraphStore | Reference mirror and contract-test backend | No | `pushGraph`, `readSnapshotMeta`, force-gated `clear` | Rewrite target file; target should move toward temp+rename for atomic visibility | Same as canonical JSON; mirror metadata comes from `topology_signature` | Explicit store id or test fixture | Confusing file mirror with the canonical `.engram/graph.json` |
-| Neo4j | Live Cypher query mirror | No | `verifyConnection`, `pushGraph`, `readSnapshotMeta`, `query`, force-gated `clear`, `close` | Batched upserts; `GraphifyMeta` stamped last; P1 should use managed transactions or generation swap for replace | Sanitized labels/relation types, `namespace` property, `GraphifyMeta`; projection version absent means v0 | Explicit config/CLI/env; optional driver | Partial push, namespace collision, Cypher injection, credential leak |
+| Neo4j | Live Cypher query mirror | No | `verifyConnection`, `pushGraph`, `readSnapshotMeta`, `query`, force-gated `clear`, `close` | Batched upserts; `EngramMeta` stamped last; P1 should use managed transactions or generation swap for replace | Sanitized labels/relation types, `namespace` property, `EngramMeta`; projection version absent means v0 | Explicit config/CLI/env; optional driver | Partial push, namespace collision, Cypher injection, credential leak |
 | Spanner Graph | Schema-first enterprise GQL mirror | No | P1/P2: export DDL/DML first, then live `GraphStore` with ADC | Mutations must respect Spanner transaction and mutation limits; large pushes need chunked generations and active-snapshot pointer | Tables for nodes, edges, metadata plus `CREATE PROPERTY GRAPH`; explicit schema and projection versions required before live adapter | Explicit config/env; optional driver later | Overcommitting live adapter before emulator-backed schema proves out |
-| SQLite | Local SQL/analytics mirror | No | Future `GraphStore`; likely no live network; optional query | Single local DB transaction per push where feasible; WAL recommended | `graphify_nodes`, `graphify_edges`, `graphify_meta` tables with projection version | Future explicit store id | Reopening the deferred "SQLite as primary store" decision |
+| SQLite | Local SQL/analytics mirror | No | Future `GraphStore`; likely no live network; optional query | Single local DB transaction per push where feasible; WAL recommended | `engram_nodes`, `engram_edges`, `engram_meta` tables with projection version | Future explicit store id | Reopening the deferred "SQLite as primary store" decision |
 | Memgraph | Bolt/Cypher mirror similar to Neo4j | No | Future `GraphStore`; likely reuse Neo4j projection with separate factory | Same as Neo4j unless driver/server semantics differ | Same projection intent as Neo4j, separate adapter schema version | Future explicit store id | Assuming Neo4j compatibility without contract/live tests |
-| Other backends | Adapter slot | No | Must implement `GraphStore` and pass contract tests | Backend-specific, but `GraphifyMeta`-last and idempotent push are mandatory | Must declare graph schema, projection version, and adapter schema version | Explicit only | Backend-specific semantics leaking into core |
+| Other backends | Adapter slot | No | Must implement `GraphStore` and pass contract tests | Backend-specific, but `EngramMeta`-last and idempotent push are mandatory | Must declare graph schema, projection version, and adapter schema version | Explicit only | Backend-specific semantics leaking into core |
 
 ## Target Storage Model
 
@@ -162,7 +162,7 @@ API rules:
 - The canonical `.engram/graph.json` is never modified by mirror push, query, clear, or backend failure.
 - Multi-backend pushes are independent units. There is no distributed transaction across mirrors.
 - A successful push means graph rows and metadata for the target namespace were written according to that backend's durability model.
-- `GraphifyMeta` or equivalent metadata is stamped last. If graph rows exist without matching metadata, `store status` must report stale or unknown, not in-sync.
+- `EngramMeta` or equivalent metadata is stamped last. If graph rows exist without matching metadata, `store status` must report stale or unknown, not in-sync.
 - Push failures preserve previous local bookkeeping. A failed push must not update `.engram/store-state.json`.
 - Secrets are env/ADC-only and must not appear in YAML, `.engram/`, metadata rows, warnings, or command output.
 
@@ -223,7 +223,7 @@ Recommended metadata record:
 
 Neo4j representation:
 
-- `(:GraphifyMeta {namespace})`
+- `(:EngramMeta {namespace})`
 - Node labels derived from node type/file type after sanitization.
 - All graph nodes include `id` and `namespace`.
 - All graph edges include `namespace`.
@@ -231,9 +231,9 @@ Neo4j representation:
 
 Spanner representation:
 
-- `graphify_nodes(namespace, snapshot_id, id, label, node_type, source_file, props_json, community, ...)`
-- `graphify_edges(namespace, snapshot_id, source_id, target_id, relation, props_json, confidence, ...)`
-- `graphify_meta(namespace, active_snapshot_id, topology_signature, graph_schema_version, projection_version, adapter_schema_version, pushed_at, tool_version, build_commit)`
+- `engram_nodes(namespace, snapshot_id, id, label, node_type, source_file, props_json, community, ...)`
+- `engram_edges(namespace, snapshot_id, source_id, target_id, relation, props_json, confidence, ...)`
+- `engram_meta(namespace, active_snapshot_id, topology_signature, graph_schema_version, projection_version, adapter_schema_version, pushed_at, tool_version, build_commit)`
 - `CREATE PROPERTY GRAPH engram_graph ...` projects the node and edge tables.
 
 SQLite representation:

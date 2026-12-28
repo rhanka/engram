@@ -7,9 +7,9 @@
       "revision": "4138a0ecba9c5b37409abb5ac00f732d02b7dc8d",
       "path": "docs/governance/kit/src/presentation-scenes.json#/en/architectureScenes/central"
     },
-    "sha256": "fce2bd5fd1805a46e4c0d7066e61c4706f52dd96a8d80808b6fab946e1744e61",
+    "sha256": "f75d51e21ea3fa93c1bdb988786e2d83463aa1bf19ca7e6e63dac6d6d5177148",
     "expectation": "28 node / 10 container / 1 legend / 3 legend-key, 36 contains / 50 link, 0 dashed; 5 default folds; 10 authored summaries",
-    "fixture": "fce2bd5fd1805a46e4c0d7066e61c4706f52dd96a8d80808b6fab946e1744e61.bytes"
+    "fixture": "f75d51e21ea3fa93c1bdb988786e2d83463aa1bf19ca7e6e63dac6d6d5177148.bytes"
   },
   {
     "id": "instance:A2",
@@ -267,9 +267,9 @@
     "id": "oracle:derived-json",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#8.7/oracle:derived-json"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/oracle:derived-json"
     },
     "sha256": "98fd0dda47973fcd18d04e4d44ab63fd3f27e3b0668168efdc062b586ac4c2af",
     "expectation": "oracle schemaVersion m3-r4-oracle/1; instances A1 A2 A3 A4a A4b A5",
@@ -279,9 +279,9 @@
     "id": "oracle:whole",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#8.7/oracle:whole"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/oracle:whole"
     },
     "sha256": "2059896c05ace5e70ec987068f4304d01b67a5d647a836df7d8038fe43393b48",
     "expectation": "33429 canonical bytes of the whole derived oracle",
@@ -291,9 +291,9 @@
     "id": "oracle:categoryTokens",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#8.7/oracle:categoryTokens"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/oracle:categoryTokens"
     },
     "sha256": "a77e2a62ddd6d576f06005969361ee15c241789fe8a571e6195dfb5c2782b3bf",
     "expectation": "432 canonical bytes of the token table",
@@ -303,9 +303,9 @@
     "id": "oracle:a1Summaries",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#8.7/oracle:a1Summaries"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/oracle:a1Summaries"
     },
     "sha256": "e363601a0c116197a471a599e92dc94da16147f0e7e78346c1ab7c7df9a49018",
     "expectation": "2110 canonical bytes; ten authored A1 summaries",
@@ -315,9 +315,9 @@
     "id": "oracle:a5EntitiesPresentation",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#8.7/oracle:a5EntitiesPresentation"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/oracle:a5EntitiesPresentation"
     },
     "sha256": "97b1ed1e2d221936a9bf1980efc81438a62806b22c81d325f24b33e55118e833",
     "expectation": "20532 canonical bytes; every A5 authored string placed",
@@ -507,7 +507,7 @@
     "id": "g0:types.ts",
     "kind": "native-source",
     "source": {
-      "repo": "graphify",
+      "repo": "engram",
       "revision": "618977a86a25c35e426a87f97cb9f3391cd1c654",
       "path": "src/ontology-guardian/types.ts"
     },
@@ -519,7 +519,7 @@
     "id": "g0:catalog.ts",
     "kind": "native-source",
     "source": {
-      "repo": "graphify",
+      "repo": "engram",
       "revision": "618977a86a25c35e426a87f97cb9f3391cd1c654",
       "path": "src/ontology-guardian/catalog.ts"
     },
@@ -531,7 +531,7 @@
     "id": "g0:digests.ts",
     "kind": "native-source",
     "source": {
-      "repo": "graphify",
+      "repo": "engram",
       "revision": "618977a86a25c35e426a87f97cb9f3391cd1c654",
       "path": "src/ontology-guardian/digests.ts"
     },
@@ -543,7 +543,7 @@
     "id": "g0:admission.ts",
     "kind": "native-source",
     "source": {
-      "repo": "graphify",
+      "repo": "engram",
       "revision": "618977a86a25c35e426a87f97cb9f3391cd1c654",
       "path": "src/ontology-guardian/admission.ts"
     },
@@ -555,7 +555,7 @@
     "id": "g0:diagnostics.ts",
     "kind": "native-source",
     "source": {
-      "repo": "graphify",
+      "repo": "engram",
       "revision": "618977a86a25c35e426a87f97cb9f3391cd1c654",
       "path": "src/ontology-guardian/diagnostics.ts"
     },
@@ -703,9 +703,9 @@
       "revision": "4138a0ecba9c5b37409abb5ac00f732d02b7dc8d",
       "path": "docs/governance/kit/src/presentation-scenes.json"
     },
-    "sha256": "fce2bd5fd1805a46e4c0d7066e61c4706f52dd96a8d80808b6fab946e1744e61",
+    "sha256": "f75d51e21ea3fa93c1bdb988786e2d83463aa1bf19ca7e6e63dac6d6d5177148",
     "expectation": "A1 source scenes",
-    "fixture": "fce2bd5fd1805a46e4c0d7066e61c4706f52dd96a8d80808b6fab946e1744e61.bytes"
+    "fixture": "f75d51e21ea3fa93c1bdb988786e2d83463aa1bf19ca7e6e63dac6d6d5177148.bytes"
   },
   {
     "id": "kit:FrameToggle.svelte",
@@ -799,9 +799,9 @@
       "revision": "4138a0ecba9c5b37409abb5ac00f732d02b7dc8d",
       "path": "docs/governance/governance-r11-portable.html"
     },
-    "sha256": "831cbdee9bb5820e7e19ed55c942522a5848c402db9be0c89d87d02559bf6f35",
+    "sha256": "1da48fef846a37c3628af2c804bc9207a60780b7cde6bafd5cd8482a4a092619",
     "expectation": "#711 portable scene",
-    "fixture": "831cbdee9bb5820e7e19ed55c942522a5848c402db9be0c89d87d02559bf6f35.bytes"
+    "fixture": "1da48fef846a37c3628af2c804bc9207a60780b7cde6bafd5cd8482a4a092619.bytes"
   },
   {
     "id": "sealed:canonical.ts",
@@ -1059,9 +1059,9 @@
     "id": "evidence:CONSOLIDATED-M3-r3.md",
     "kind": "evidence",
     "source": {
-      "repo": "graphify",
+      "repo": "engram",
       "revision": "sha256:0a022c50f77f40acb866b6c7a793de87809538a9146063ce655e856374db414d",
-      "path": ".graphify/scratch/design/ontology-guardian/m3/CONSOLIDATED-M3-r3.md"
+      "path": ".engram/scratch/design/ontology-guardian/m3/CONSOLIDATED-M3-r3.md"
     },
     "sha256": "0a022c50f77f40acb866b6c7a793de87809538a9146063ce655e856374db414d",
     "expectation": "M3 consolidation record",
@@ -1071,25 +1071,25 @@
     "id": "evidence:review-M3-sol-r3.out",
     "kind": "evidence",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:3fb3bf2d22fcad2c3de3a2d83322fdab7c35c3e10021debfa150882b5ffb37a5",
-      "path": ".graphify/scratch/design/ontology-guardian/m3/review-M3-sol-r3.out"
+      "repo": "engram",
+      "revision": "sha256:561da0faac73ff0c4c6505de71087914784ec205039fa17080b696d477b2a7f6",
+      "path": ".engram/scratch/design/ontology-guardian/m3/review-M3-sol-r3.out"
     },
-    "sha256": "3fb3bf2d22fcad2c3de3a2d83322fdab7c35c3e10021debfa150882b5ffb37a5",
+    "sha256": "561da0faac73ff0c4c6505de71087914784ec205039fa17080b696d477b2a7f6",
     "expectation": "M3 Sol review output",
-    "fixture": "3fb3bf2d22fcad2c3de3a2d83322fdab7c35c3e10021debfa150882b5ffb37a5.bytes"
+    "fixture": "561da0faac73ff0c4c6505de71087914784ec205039fa17080b696d477b2a7f6.bytes"
   },
   {
     "id": "evidence:review-M3-astra-r3.out",
     "kind": "evidence",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:eb2017236c70714e4a6691d8dbaba1c650d892700af0e237b69ab89c0b383b5e",
-      "path": ".graphify/scratch/design/ontology-guardian/m3/review-M3-astra-r3.out"
+      "repo": "engram",
+      "revision": "sha256:aeba231c59281811d6e83ebf7552ed69b52dae0138bf1f33be18d4bcb040030e",
+      "path": ".engram/scratch/design/ontology-guardian/m3/review-M3-astra-r3.out"
     },
-    "sha256": "eb2017236c70714e4a6691d8dbaba1c650d892700af0e237b69ab89c0b383b5e",
+    "sha256": "aeba231c59281811d6e83ebf7552ed69b52dae0138bf1f33be18d4bcb040030e",
     "expectation": "M3 Astra review output",
-    "fixture": "eb2017236c70714e4a6691d8dbaba1c650d892700af0e237b69ab89c0b383b5e.bytes"
+    "fixture": "aeba231c59281811d6e83ebf7552ed69b52dae0138bf1f33be18d4bcb040030e.bytes"
   },
   {
     "id": "evidence:dmodel-rev3.out",
@@ -1107,21 +1107,21 @@
     "id": "spec:frozen",
     "kind": "evidence",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md"
     },
-    "sha256": "d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
+    "sha256": "dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
     "expectation": "Frozen binding source; raw bytes and every source pin remain immutable.",
-    "fixture": "d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789.bytes"
+    "fixture": "dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655.bytes"
   },
   {
     "id": "oracle:diagnostics",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#C.6"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#C.6"
     },
     "sha256": "a08ed44d699f8dd1a4aa04bd368bf6dd25485486d7344869781a1c0d77a13453",
     "expectation": "Verbatim Appendix C.6 cases; exact diagnostics and source-bound mutations.",
@@ -4371,9 +4371,9 @@
     "id": "derived:cards-A1",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#8.7/materialization/A1"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A1"
     },
     "sha256": "5ff8b524a0d44418c8c0671811f29eda12cab0d48f4e89182348b688ec3c7c56",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates.",
@@ -4383,9 +4383,9 @@
     "id": "derived:cards-A2",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#8.7/materialization/A2"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A2"
     },
     "sha256": "9fe2c648f3afc12cfcf7d74a2012d561d6dee7d26bb0395febdcc29d0d3a1f1d",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates.",
@@ -4395,9 +4395,9 @@
     "id": "derived:cards-A3",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#8.7/materialization/A3"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A3"
     },
     "sha256": "5ab5f0d70f8976990ce4d0df9f8a5c05cc5c425733fedb8347b0cda97b56fb0f",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates.",
@@ -4407,9 +4407,9 @@
     "id": "derived:cards-A4a",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#8.7/materialization/A4a"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A4a"
     },
     "sha256": "1f8933b3f4992712969bffdfc508688e6f9b117d78fa028775076834edb52651",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates.",
@@ -4419,9 +4419,9 @@
     "id": "derived:cards-A4b",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#8.7/materialization/A4b"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A4b"
     },
     "sha256": "2f3131a57b8f0de5cf123df4a3658d68ce9ad309f3fcd1884888fae6af0b92fc",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates.",
@@ -4431,9 +4431,9 @@
     "id": "derived:cards-A5",
     "kind": "derived-oracle",
     "source": {
-      "repo": "graphify",
-      "revision": "sha256:d87220cd60e37bd069709caeb6d3a27edfab7176175cbce13ff883ccb2117789",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d87220cd.md#8.7/materialization/A5"
+      "repo": "engram",
+      "revision": "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/A5"
     },
     "sha256": "d5451ce4b3729cc4fadae0939d0c700f69af9ac4900b73abb107dd3fc93a589f",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates.",

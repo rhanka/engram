@@ -3,10 +3,10 @@ VERDICT: APPROVE-WITH-MINORS
 # Peer Review (r2) — `SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md` (`v0.1.1`)
 
 - **Reviewer:** Gemini 4 Carbon (High) — Adversarial Design & Data-Science Review (Round 2)
-- **Target:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md` (`v0.1.1`, 483 lines, author GPT-6.2 Astra)
-- **Brief:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/BRIEF-ner-qualification.md`
-- **Round-1 Review:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/REVIEW-ner-qualification-r1.md`
-- **Frozen Architect `r4` Baseline:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/ner-service.r4.snapshot.md` (`SHA-256: be8fd89099d16b26b2213e28f5ff0e804fdfcc0ef6ecd3a0ac1a53a31c9c89fe`)
+- **Target:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md` (`v0.1.1`, 483 lines, author GPT-6.2 Astra)
+- **Brief:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/BRIEF-ner-qualification.md`
+- **Round-1 Review:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/REVIEW-ner-qualification-r1.md`
+- **Frozen Architect `r4` Baseline:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/ner-service.r4.snapshot.md` (`SHA-256: be8fd89099d16b26b2213e28f5ff0e804fdfcc0ef6ecd3a0ac1a53a31c9c89fe`)
 - **Additional Inspected References:**
   - Historical `r3` archive: `/home/antoinefa/src/sentropic/.tmp/rv/llm-mesh-ner-decision.r3.snapshot.md` (`SHA-256: 4ea1f086957acc09caa92565b95cf10a7f87577f82ce31f5a4ae2355365f6148`)
   - Live architect spec (now `r5` post-Neon review): `/home/antoinefa/src/sentropic/spec/SPEC_EVOL_LLM_MESH_NER_AND_DECISION_CHOICE.md`
@@ -53,7 +53,7 @@ Verified section-by-section against `ner-service.r4.snapshot.md` (`SHA-256: be8f
 
 ### m1 · MINOR — Whole-word window packing (`R4:116`) prevents single-word entities from straddling `w[0].subtokenEnd` in `513` probes and `W` seam controls
 
-- **Location:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:107, 197-199, 203-207, 416`
+- **Location:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:107, 197-199, 203-207, 416`
 - **Evidence:**
   - `SPEC:197-199` (matching `R4:115-116`) encodes each segmented word with `add_special_tokens: false` and packs **whole words** into windows up to `C = 512`, splitting a word at grapheme boundaries only when a single word exceeds the entire window budget.
   - Verified in Node (`new Intl.Segmenter('und', { granularity: 'word' })`): single-identifier symbols (`"parseFrame"`, `"Écluse"`, `"E\u0301cluse"`) and even dot-qualified symbols (`"OrderService.create"`, UAX #29 WB6/WB7 `MidNumLet`) segment as **one single word**. Even when that word tokenizes into `>= 2` subtokens, whole-word packing stops *before* the word at `<= 511` total subtokens and places the entire word into `w[1]`, yielding `a = 0` (`s === w[0].charEnd`, touching rather than crossing the cut).
@@ -65,7 +65,7 @@ Verified section-by-section against `ner-service.r4.snapshot.md` (`SHA-256: be8f
 
 ### m2 · MINOR — Qualification window trace, sub-stage latency breakdown, and in-process `receipt: null` refusals exceed `R4`'s closed `NerResult` / `NerReceipt` contract
 
-- **Location:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:196, 214, 227, 245, 315-316, 365, 429-430`
+- **Location:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:196, 214, 227, 245, 315-316, 365, 429-430`
 - **Evidence:**
   - `SPEC:298` drives qualification through the published `NerPortV1.extract` consumer port. Against frozen `R4` (`ner-service.r4.snapshot.md:72, 76, 90-92`), closed `NerResult` / `NerSpan` / `NerReceipt` objects reject unknown fields (`R4:76`) and expose:
     1. **No window/word trace** (`NerResult` has `{ spans, receipt }` only, whereas `SPEC:196, 214, 245, 365, 416` records `"actual executor traces"`, global window subtoken/word bounds, and optional word/window trace digests);
@@ -79,7 +79,7 @@ Verified section-by-section against `ner-service.r4.snapshot.md` (`SHA-256: be8f
 
 ### m3 · MINOR — `ner_gate` does not execute Lot 3's `scripts/ner.mk` offline runner, `check-no-python.mjs` skips untracked red-phase files, and `--suite conformance` omits CLI output/replay flags
 
-- **Location:** `/home/antoinefa/src/graphify/.graphify/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:385-394, 401-423`
+- **Location:** `/home/antoinefa/src/engram/.engram/scratch/design/ner-qualification/SPEC_NER_QUALIFICATION_DATASETS_AND_METRICS.md:385-394, 401-423`
 - **Evidence:**
   1. **Host `vitest` vs `scripts/ner.mk` (`SPEC:401-423` vs `R4:186-191`):** Lot 3 (`SPEC:413`) builds `scripts/ner.mk` (`test-ner-engram`), which `R4:186` defines as a disposable locked Node environment with network denied. However, `ner_gate()` (`SPEC:404-406`) runs only host `npx vitest run "$1" && node scripts/check-no-python.mjs`; none of Lots 3–13 execute `make -f scripts/ner.mk test-ner-engram SCOPE="$1" ENV=test-engram-ner` in their gate column, so a broken `scripts/ner.mk` or accidental network call would not trip `ner_gate`.
   2. **Tracked-only zero-Python scan (`scripts/check-no-python.mjs:6`):** In `engram` (`2ed59880...:scripts/check-no-python.mjs:6`), the guard scans `git ls-files` (tracked files only), so untracked files created during a lot's red/green cycle are invisible until staged (`git add`).
@@ -118,7 +118,7 @@ Verified read-only against `ner-service.r4.snapshot.md`, `.tmp/rv/llm-mesh-ner-d
 | 7 | `SPEC:36, 56-58, 265` | `engram` `src/cli.ts:533-558`, `src/direct-llm-extract.ts:83-92, 119-125, 147-153, 185-223`, `src/types.ts:153-162` | **Exact:** `Extraction` (`src/types.ts:153-162`) holds optional `mentions`/`occurrences`/`evidence`, `mergeCliAstAndSemantic` (`cli.ts:552-558`) drops them, and `buildExtractionPrompt` (`direct-llm-extract.ts:147-153`) requests zero mention offsets. |
 | 8 | `SPEC:50, 53, 57-58, 105, 150, 222` | `engram` `src/entity-linking.ts:65-74, 275-306, 538-561, 647-706`, `src/types.ts:676-688`, `tests/entity-linking.test.ts:99-145` | **Exact:** `relocateProposal` (`L291`) uses first `indexOf`; `resolveEntityCandidate` (`L538-561`) produces `{linked, ambiguous, unlinked}` with `candidateIds`; `detector` (`src/types.ts:684`) is `"lexicon" \| "pattern" \| "llm"`. |
 | 9 | `SPEC:99, 102` | `engram` `tests/extract-ts-interface-extends.test.ts:28-51`, `tests/direct-llm-extract.test.ts:34-41`, `tests/memory-l3-fixture.ts:47-63`, `tests/memory-journal-replay.test.ts:60-72` | **Exact:** All four newly added `v0.1.1` fixture pattern citations match the exact line ranges and test constructs in `2ed59880...`. |
-| 10 | `SPEC:24, 36, 45, 53, 122` | `engram` `profiles/app-context/v1/profile.yaml:5-139` & `tests/fixtures/profile-demo/{graphify/ontology-profile.yaml:5-49, references/components.csv:1-3, references/tooling.csv:1-3, raw/manuals/manual.md:1-9}` | **Exact:** All 7 E types, 7 M types, UI `Component` vs Demo equipment `Component` (`CMP-001`/`CMP-002`), and Demo `Tool` (`TOOL-001`/`TOOL-002`) match line-for-line. |
+| 10 | `SPEC:24, 36, 45, 53, 122` | `engram` `profiles/app-context/v1/profile.yaml:5-139` & `tests/fixtures/profile-demo/{profile/ontology-profile.yaml:5-49, references/components.csv:1-3, references/tooling.csv:1-3, raw/manuals/manual.md:1-9}` | **Exact:** All 7 E types, 7 M types, UI `Component` vs Demo equipment `Component` (`CMP-001`/`CMP-002`), and Demo `Tool` (`TOOL-001`/`TOOL-002`) match line-for-line. |
 | 11 | `SPEC:22, 41, 77-78, 433` | `engram` `plan/10-BRANCH_MEMORY_SESSION_JOURNAL.md:141-145, 173, 1335-1363` | **Exact:** `X-NER`, `71b` (`SJ-9-L1`), `71c` (`SJ-9-L2`), `72` (`SJ-9`), `R-S3`, and `L173`'s staged `SJ-9` contingency all match. |
 | 12 | `SPEC:22-23, 41, 81, 251, 257, 265, 280` | `engram` `SPEC_ENGRAM_SESSION_JOURNAL_AND_CONTEXT_QUERY.md:441-498, 598-604`, `SPEC_ENGRAM_METAMODEL_AND_LINEAGE_REGISTRY.md:29-34, 645`, `SPEC_ENGRAM_SESSION_FRONT_AND_EXTRACTION.md:380-400, 877-894`, `SPEC_ENGRAM_CONTEXTUAL_GRAPH_AND_PROMPT_LOOP.md:222-226` | **Exact:** `finetuned` mode, D6/D7/D8 disclosure & PII rules, `2,500 ms` async `direct` sweep, and Gate A replay qualification match. |
 | 13 | `SPEC:117, 156, 159` | `engram` `src/ontology-guardian/{canonical.ts:59-71, types.ts:94-103, app-context-registry.ts:32-48, catalog.ts:325-340,404-411}` | **Exact:** RFC 8785 JCS `digestOfPreimage`, `APP_CONTEXT_CORPUS_REF` external digest pattern, and `private-reference` lineage match. |

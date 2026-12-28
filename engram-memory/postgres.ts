@@ -95,7 +95,7 @@ function parseCaptureRegistryEntry(value: string): PersistedCaptureIdempotencyV1
 
 function defaultAdvisoryKey(storeId: string): bigint {
   // 60 bits keeps the key comfortably inside the signed int8 advisory-lock space.
-  const hex = createHash("sha256").update(`graphify-memory/advisory/${storeId}`, "utf8").digest("hex").slice(0, 15);
+  const hex = createHash("sha256").update(`engram-memory/advisory/${storeId}`, "utf8").digest("hex").slice(0, 15);
   return BigInt(`0x${hex}`);
 }
 

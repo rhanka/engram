@@ -40,7 +40,7 @@ export const WORKSPACE_MANIFEST_SCHEMA_VERSION = 1 as const;
  * The bundle contract this manifest stamps. `workspace-bundle-contract-v1` is
  * the negotiated contract with the process-std-am peer — signed by both parties and
  * stabilized 2026-06-12 (h2a negotiation `workspace-bundle-contract-v1`,
- * artifactHash sha256:5b08e19d…; the `graphify_principal:"pending"` field inside
+ * artifactHash sha256:5b08e19d…; the `engram_principal:"pending"` field inside
  * the proposed contract body is a frozen propose-time snapshot, superseded by
  * Engram's own signature at journal seq2). Stamping the
  * contract id lets the consumer assert WHICH bundle shape it is reading — the

@@ -244,25 +244,25 @@ describe("F6 — artifacts are gated on their declared schema first", () => {
   it("refuses a class-shaped taxonomy that declares the SIDECAR schema", () => {
     // Same object the happy path accepts — only the declared contract differs.
     // A shape-only gate accepts this; reading the schema first refuses it.
-    const misdeclared = { ...amClassTree, schema: "graphify_scene_hierarchies_v1" };
+    const misdeclared = { ...amClassTree, schema: "engram_scene_hierarchies_v1" };
     expect(buildOntologyTree(typeList, misdeclared, forests)).toBeNull();
   });
 
-  it.each(["engram", "graphify"])("accepts the taxonomy with the %s schema", (prefix) => {
+  it("accepts the taxonomy with its declared schema", () => {
     const declared = {
       ...amClassTree,
-      schema: `${prefix}_ontology_class_hierarchies_v1`,
+      schema: "engram_ontology_class_hierarchies_v1",
     };
     expect(buildOntologyTree(typeList, declared, forests)).toBeTruthy();
   });
 
   it("buildForestList refuses a document declaring the class-hierarchies schema", () => {
-    const misdeclared = { ...sidecar, schema: "graphify_ontology_class_hierarchies_v1" };
+    const misdeclared = { ...sidecar, schema: "engram_ontology_class_hierarchies_v1" };
     expect(buildForestList(misdeclared)).toEqual([]);
   });
 
-  it.each(["engram", "graphify"])("buildForestList accepts the %s sidecar schema", (prefix) => {
-    const declared = { ...sidecar, schema: `${prefix}_scene_hierarchies_v1` };
+  it("buildForestList accepts the sidecar schema", () => {
+    const declared = { ...sidecar, schema: "engram_scene_hierarchies_v1" };
     expect(buildForestList(declared).map((f) => f.key)).toEqual([
       "abp_process_tree",
       "process_std_process_tree",

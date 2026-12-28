@@ -210,7 +210,7 @@ describe("wiki description cache invalidation", () => {
     // Recompute cache_key with target_kind=community since makeNodeSidecar already does it.
     const community = communityBase as unknown as WikiDescriptionSidecar<"community">;
     const index: WikiDescriptionSidecarIndex = {
-      schema: "graphify_wiki_description_index_v1",
+      schema: "engram_wiki_description_index_v1",
       graph_hash: "graph-a",
       prompt_version: WIKI_DESCRIPTION_PROMPT_VERSION,
       nodes: { "node:fresh": fresh, "node:stale": stale },
@@ -555,7 +555,7 @@ describe("C2 regression — render-path cache_key symmetry", () => {
       graphHash,
     });
     const index: WikiDescriptionSidecarIndex = {
-      schema: "graphify_wiki_description_index_v1",
+      schema: "engram_wiki_description_index_v1",
       graph_hash: graphHash,
       prompt_version: WIKI_DESCRIPTION_PROMPT_VERSION,
       nodes: { "node:target": sidecar },

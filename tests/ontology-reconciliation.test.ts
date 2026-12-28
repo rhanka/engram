@@ -41,7 +41,7 @@ const profile = {
   outputs: {
     ontology: {
       enabled: true,
-      artifact_schema: "graphify_ontology_outputs_v1",
+      artifact_schema: "engram_ontology_outputs_v1",
       canonical_node_types: ["Component"],
       source_node_types: [],
       occurrence_node_types: [],
@@ -106,7 +106,7 @@ describe("ontology reconciliation candidates", () => {
     const dir = mkdtempSync(join(tmpdir(), "engram-ontology-candidates-"));
     const path = join(dir, "candidates.json");
     const queue = {
-      schema: "graphify_ontology_reconciliation_candidates_v1" as const,
+      schema: "engram_ontology_reconciliation_candidates_v1" as const,
       graph_hash: "graph-hash",
       profile_hash: "profile-hash",
       generated_at: "2026-05-09T00:00:00.000Z",
@@ -181,7 +181,7 @@ describe("ontology reconciliation candidates", () => {
     const dir = mkdtempSync(join(tmpdir(), "engram-ontology-candidates-"));
     const path = join(dir, "candidates.json");
     const queue = {
-      schema: "graphify_ontology_reconciliation_candidates_v1" as const,
+      schema: "engram_ontology_reconciliation_candidates_v1" as const,
       graph_hash: "graph-hash",
       profile_hash: "profile-hash",
       generated_at: "2026-05-09T00:00:00.000Z",

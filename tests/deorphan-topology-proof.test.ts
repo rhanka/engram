@@ -2,12 +2,12 @@
  * BEFORE/AFTER topology proof for the de-orphan giant-component fix (TRACKED #3).
  *
  * Runs the REAL `deOrphanByContainer` on a COPY of the published mystery-sagas
- * bundle graph (`.graphify/scratch/proof/graph-input.json`, copied in — never
+ * bundle graph (`.engram/scratch/proof/graph-input.json`, copied in — never
  * written back). Reconstructs the orphan-rich pre-de-orphan extraction by
  * stripping the previously-derived `appears_in` edges, then measures topology
  * for: (BEFORE) orphan-rich, (OLD) legacy strict-finest de-orphan, (NEW)
  * giant-component de-orphan. Asserts the fix's invariants and writes the
- * measured metrics to `.graphify/scratch/proof/topology-before-after.json`.
+ * measured metrics to `.engram/scratch/proof/topology-before-after.json`.
  *
  * The proof graph is optional: if the copy is absent the heavy proof is skipped
  * (the synthetic invariant tests below still run in every environment / CI).
@@ -22,10 +22,10 @@ import { deOrphanByContainer } from "../src/assembly-hygiene.js";
 import type { Extraction, GraphEdge, GraphNode } from "../src/types.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PROOF_DIR = resolve(HERE, "../.graphify/scratch/proof");
+const PROOF_DIR = resolve(HERE, "../.engram/scratch/proof");
 const INPUT = resolve(PROOF_DIR, "graph-input.json");
 
-// --- topology measurement (mirrors .graphify/scratch/proof/measure.py) -------
+// --- topology measurement (mirrors .engram/scratch/proof/measure.py) -------
 type Topo = {
   nNodes: number;
   nEdges: number;
@@ -180,7 +180,7 @@ describe.runIf(existsSync(INPUT))("de-orphan topology proof (real mystery-sagas 
         "Residual 2-node islands in BEFORE are EXTRACTED entity-entity pairs (not " +
         "produced by de-orphan); the deeper low-density cause (~64.8% of entities " +
         "carry only appears_in) is the separate re-index (TRACKED #5).",
-      source_graph: "public-domaine-mystery-sagas-pack/.graphify/scratch/republish-0.14.1/bundle/graph.json (copy)",
+      source_graph: "public-domaine-mystery-sagas-pack/.engram/scratch/republish-0.14.1/bundle/graph.json (copy)",
       before: topoBefore,
       old_strict_finest: topoOld,
       new_giant_component: topoNew,

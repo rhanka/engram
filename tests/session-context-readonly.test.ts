@@ -13,8 +13,8 @@ const SESSION_A = "sess_pseudo:aaaa000011112222", ACTOR_A = "actor_pseudo:111122
 const CLONE_ID = "clone:sj2b-local", NOW = "2026-11-29T12:00:00.000Z";
 const DEADLINE = "2026-11-29T12:05:00.000Z", PAST_DEADLINE = "2026-11-29T11:59:00.000Z";
 const POLICY_DIGEST = `sha256:${"e".repeat(64)}` as Sha256Digest;
-const QUERY_ID = "query_cidnkfzgrnartlqp";
-const QUERY_DIGEST = "sha256:2655eeae7c1b101d7e856559f655eb1d3a6589638bc042517d2c9ed7a22b7e96";
+const QUERY_ID = "query_7n5n3gswspdjzyx6";
+const QUERY_DIGEST = "sha256:146e6509520c70e410d5e50481dd537dbe849d51c0f4374b4fe6a9d0d37d92b3";
 const RULE_DIGEST = "sha256:6ecb33e6bf0e3c2f58fcf5c7bec017b19929dd35bd0a94fcb4a940677dcd391a";
 const TRACK_DIGEST = "sha256:8b8196bebcee0fb9a3cb24ee0603202c10d088f2114f37dacc9e1004ed1046d5";
 const RULE_TEXT = "Ship small diffs behind the closed schema.", TRACK_TEXT = "Track aggregate agg-1.";
@@ -413,7 +413,7 @@ describe("tests/session-context-readonly.test.ts", () => {
       rules: RULES_PAYLOAD,
     });
     expect(outcome.readOnlyDelivery?.contextDelivery.queryDigest).toBe(
-      "sha256:734486a2d5f908f0948bb50aa72408c786397ef6c5724dd7ed04fab538b14943",
+      "sha256:500e075f0e6bda0e5361581d223d7de30777d02d103ac990c333af092bb41025",
     );
     expect(loopEngine.getQuery(QUERY_ID, 1)).toBeUndefined();
     expect(outcome.readOnlyDelivery?.contextDelivery.byteLength).toBe(105);

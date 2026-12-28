@@ -80,12 +80,12 @@ Rationale for count + bounded-inline (not count-only): it preserves a working st
 
 ### Level-2 — the full per-entity citation list (lazy, co-derived)
 
-- Path: `.engram/ontology/citations.json`, schema `graphify_ontology_citations_v1`.
+- Path: `.engram/ontology/citations.json`, schema `engram_ontology_citations_v1`.
 - Keyed by node id, mirroring the `occurrences.json` `{ nodes: { <id>: … } }` convention that `buildEntitySidecar` already reads (`src/studio-assets.ts:257-261`):
 
 ```json
 {
-  "schema": "graphify_ontology_citations_v1",
+  "schema": "engram_ontology_citations_v1",
   "graph_signature": "<citation-content hash of graph.json at emit time>",
   "nodes": {
     "doyle_sherlock_holmes": {
@@ -256,7 +256,7 @@ Automated tests should cover:
 
 Resolved by the conductor on 2026-06-13. BINDING for the implementation PR.
 
-1. **Frequency count + full list live in a dedicated `citations.json`** (`graphify_ontology_citations_v1`), NOT folded into `occurrences.json` (left for non-citation occurrence data).
+1. **Frequency count + full list live in a dedicated `citations.json`** (`engram_ontology_citations_v1`), NOT folded into `occurrences.json` (left for non-citation occurrence data).
 2. **Inline top-K: K = 8, most-distinct-source** (pinned greedy algorithm above; stable lexicographic tie-break). Field KEEPS the name `citations` (no `citations_top` rename — review decision, avoids a studio render regression).
 3. **Citation identity excludes `bbox` for prose** (`source_file + page + section + paragraph_id`); `bbox` is part of identity ONLY for figure/image-heavy corpora.
 4. **Level-2 is a single keyed `citations.json`** (reuses the mtime-keyed in-memory index), NOT a per-id directory; revisit past a ~10 MB budget.

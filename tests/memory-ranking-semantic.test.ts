@@ -68,7 +68,7 @@ describe("semantic recall", () => {
     if (!recalled.ok) return;
 
     expect(recalled.value.rank_receipt.profile).toBe("semantic_v1");
-    expect(recalled.value.rank_receipt.scoring_formula_ref).toBe("graphify-memory:semantic-rrf-recency:v1");
+    expect(recalled.value.rank_receipt.scoring_formula_ref).toBe("engram-memory:semantic-rrf-recency:v1");
     // The removed neighbour was never offered to the induced-subgraph builder.
     expect(observedEligible).not.toContain(removed);
     expect(observedEligible).toContain(seed);

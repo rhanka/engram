@@ -166,8 +166,8 @@ describe("archi@2 G0 draft record/payload/envelope (P2)", () => {
     expect(Object.isFrozen(ENVELOPE_ARCHI_V2)).toBe(true);
     expect(Object.isFrozen(RECORD_ARCHI_V2.digests)).toBe(true);
     expect(Object.isFrozen(PAYLOAD_ARCHI_V2.ruleSheets)).toBe(true);
-    expect(sha256Hex(canonicalBytes(RECORD_ARCHI_V1))).toBe("62953357d52b305437c949b427f92b596c008aeded02e53c1df1a2b577c568e0");
-    expect(sha256Hex(canonicalBytes(ENVELOPE_ARCHI_V1))).toBe("e4e7d797f1c9b14b4e4f9eadcb65b2612cd1134c05b0a551b8884732ad9a98dc");
+    expect(sha256Hex(canonicalBytes(RECORD_ARCHI_V1))).toBe("49fbdf911c00fb54870c877bddbbd94db76892364edaac8db4d8c7e0e1cbb118");
+    expect(sha256Hex(canonicalBytes(ENVELOPE_ARCHI_V1))).toBe("3e030487ae3637e29b9cd0df7c1dc5bf60f5eb7e1f90db1c6988324eb30c71df");
   });
 });
 describe.skipIf(!dsCloneAvailable())(`archi@2 DS executor qualification (P1)${dsSkipReason()}`, () => {

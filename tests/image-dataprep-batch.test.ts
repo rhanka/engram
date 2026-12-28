@@ -28,7 +28,7 @@ function manifest(root: string): ImageDataprepManifest {
   const image = join(root, "image.png");
   writeFileSync(image, "png", "utf-8");
   return {
-    schema: "graphify_image_dataprep_manifest_v1",
+    schema: "engram_image_dataprep_manifest_v1",
     source_state_hash: "state",
     mode: "batch",
     artifact_count: 1,
@@ -151,7 +151,7 @@ describe("image dataprep batch import/export", () => {
     engramManifest.artifacts.push({ ...engramManifest.artifacts[0]!, id: "artifact-b" });
     engramManifest.artifact_count = 2;
     const rules: ImageRoutingRulesFile = {
-      schema: "graphify_image_routing_rules_v1",
+      schema: "engram_image_routing_rules_v1",
       decision: "accept_matrix",
       routes: {
         deep: { visual_content_types: ["flow_diagram"] },
@@ -186,7 +186,7 @@ describe("image dataprep batch import/export", () => {
       pass: "deep",
       captionsDir: join(outputDir, "captions"),
       rules: {
-        schema: "graphify_image_routing_rules_v1",
+        schema: "engram_image_routing_rules_v1",
         decision: "pending_labels",
         routes: {},
       },

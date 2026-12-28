@@ -72,7 +72,7 @@ describe("ENGRAM_MAX_OUTPUT_TOKENS env", () => {
 
     // The plumbing happens inside generateJson — exercise it.
     await llmModule.createDirectTextJsonClient({ provider: "openai", model: "gpt-5.5" }).generateJson({
-      schema: "graphify_extraction_v1",
+      schema: "engram_extraction_v1",
       prompt: "test",
     });
 

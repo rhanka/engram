@@ -72,7 +72,7 @@
           "items": [
             {
               "kind": "text",
-              "value": "graphify:git remote get-url origin"
+              "value": "engram:git remote get-url origin"
             }
           ]
         }
@@ -1080,7 +1080,7 @@
           "items": [
             {
               "kind": "text",
-              "value": "graphify:git remote get-url origin"
+              "value": "engram:git remote get-url origin"
             }
           ]
         }

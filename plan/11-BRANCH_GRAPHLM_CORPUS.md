@@ -20,7 +20,7 @@ Spec: `spec/SPEC_ENGRAM_GRAPHLM_CORPUS.md` (cited **GC:n** for a line and **GC Â
 
 ## Scope
 
-- [ ] Allowed in this authoring turn: this one file, written at `.graphify/scratch/design/graphlm-evol/11-BRANCH_GRAPHLM_CORPUS.md`. No commit, no code or test change, no Track write, no edit of any spec, no read or write under `~/.codex`.
+- [ ] Allowed in this authoring turn: this one file, written at `.engram/scratch/design/graphlm-evol/11-BRANCH_GRAPHLM_CORPUS.md`. No commit, no code or test change, no Track write, no edit of any spec, no read or write under `~/.codex`.
 - [ ] Later branches touch only the exact Allowed files of their lot. A builder that needs another file stops and asks the conductor for a recorded scope amendment.
 - [ ] Forbidden in every lot:
   - Python files, interpreters or build fallbacks.

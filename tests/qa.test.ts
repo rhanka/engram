@@ -63,7 +63,7 @@ function targetYaml(contractHash = hashCitationExtractionContract(ALL_EXTRACTED_
     "        extraction:",
     "          mode: all_extracted",
     "          require_producer_proof: true",
-    "          contract_id: graphify_all_extracted_entity_citations_v1",
+    "          contract_id: engram_all_extracted_entity_citations_v1",
     "          allowed_contract_hashes:",
     `            - ${contractHash}`,
     "          require_batch_coverage: true",
@@ -159,7 +159,7 @@ function graphFixture() {
 
 function reconciliationQueue() {
   return {
-    schema: "graphify_ontology_reconciliation_candidates_v1",
+    schema: "engram_ontology_reconciliation_candidates_v1",
     graph_hash: "graph-hash",
     profile_hash: "profile-hash",
     generated_at: "2026-06-17T00:00:00.000Z",
@@ -198,7 +198,7 @@ function writeValidBundle(root: string): { target: NormalizedQualityTarget; bund
     stats: { nodeCount: 2, edgeCount: 1, weakEdgeCount: 0, communityCount: 1 },
   });
   writeJson(join(bundleDir, "ontology", "citations.json"), {
-    schema: "graphify_ontology_citations_v1",
+    schema: "engram_ontology_citations_v1",
     graph_signature: computeGraphCitationSignatureFromJson(graph),
     nodes: {
       a: {
@@ -214,7 +214,7 @@ function writeValidBundle(root: string): { target: NormalizedQualityTarget; bund
 
   const contractHash = hashCitationExtractionContract(ALL_EXTRACTED_CITATION_CONTRACT);
   const manifest: ResolvedTargetManifest = {
-    schema: "graphify_resolved_target_v1",
+    schema: "engram_resolved_target_v1",
     target_id: target.id,
     target_hash: "sha256:target",
     artifacts: {
@@ -248,7 +248,7 @@ function writeValidBundle(root: string): { target: NormalizedQualityTarget; bund
       citations: {
         extraction: {
           mode: "all_extracted",
-          contract_id: "graphify_all_extracted_entity_citations_v1",
+          contract_id: "engram_all_extracted_entity_citations_v1",
           contract_hash: contractHash,
           contract: ALL_EXTRACTED_CITATION_CONTRACT,
           assembly: { same_entity_merge: "union_by_citation_identity" },
@@ -259,7 +259,7 @@ function writeValidBundle(root: string): { target: NormalizedQualityTarget; bund
       {
         id: "batch-000",
         source_path: ".engram/extraction/batch-000.json",
-        contract_id: "graphify_all_extracted_entity_citations_v1",
+        contract_id: "engram_all_extracted_entity_citations_v1",
         contract_hash: contractHash,
         citation_mode: "all_extracted",
       },
@@ -481,7 +481,7 @@ describe("evaluateQualityBundle", () => {
     const root = tempDir();
     const { target, bundleDir, manifest } = writeValidBundle(root);
     writeJson(join(bundleDir, "reconciliation-candidates.json"), {
-      schema: "graphify_ontology_reconciliation_candidates_response_v1",
+      schema: "engram_ontology_reconciliation_candidates_response_v1",
       generated_at: "2026-06-17T00:00:00.000Z",
       graph_hash: "graph-hash",
       profile_hash: "profile-hash",
@@ -552,14 +552,14 @@ describe("evaluateQualityBundle", () => {
     manifest.artifacts["graph.json"]!.sha256 = sha256File(join(bundleDir, "graph.json"));
 
     writeJson(join(bundleDir, "ontology", "citations.json"), {
-      schema: "graphify_ontology_citations_v1",
+      schema: "engram_ontology_citations_v1",
       graph_signature: computeGraphCitationSignatureFromJson(graph),
       nodes: {},
     });
     manifest.artifacts["ontology/citations.json"]!.sha256 = sha256File(join(bundleDir, "ontology", "citations.json"));
 
     writeJson(join(bundleDir, "reconciliation-candidates.json"), {
-      schema: "graphify_ontology_reconciliation_candidates_response_v1",
+      schema: "engram_ontology_reconciliation_candidates_response_v1",
       generated_at: "2026-06-17T00:00:00.000Z",
       graph_hash: "graph-hash",
       profile_hash: "profile-hash",

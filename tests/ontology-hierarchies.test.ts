@@ -64,7 +64,7 @@ function makeProfile(
     outputs: {
       ontology: {
         enabled: false,
-        artifact_schema: "graphify_ontology_outputs_v1",
+        artifact_schema: "engram_ontology_outputs_v1",
         canonical_node_types: [],
         source_node_types: [],
         occurrence_node_types: [],
