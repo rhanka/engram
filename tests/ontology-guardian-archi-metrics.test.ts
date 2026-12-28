@@ -34,7 +34,7 @@ import { DS_CLONE, dsCloneAvailable, dsSkipReason } from "./helpers/ds-executor.
 const DS_COMMIT_0370 = "bbf8b390d1704756cc43b433f31d0a43ea2a4792";
 
 const testsDir = dirname(fileURLToPath(import.meta.url));
-const KIT_ROOT = "/home/antoinefa/src/client-genair-hrpolnav/docs/ard/decision/focus/governance-kit";
+const KIT_ROOT = "/home/antoinefa/src/client-demoai-navidemo/docs/ard/decision/focus/governance-kit";
 const KIT_METRICS_PATH = join(KIT_ROOT, "src/governance-font-metrics.js");
 const kitAvailable = (): boolean => existsSync(KIT_METRICS_PATH);
 const kitSkipReason = (): string => (kitAvailable() ? "" : ` (skipped: KIT clone absent at ${KIT_ROOT})`);
@@ -175,21 +175,21 @@ describe.skipIf(!kitAvailable())(`#711 KIT source parity (§6.3, EV:1)${kitSkipR
   });
 
   it("derives the §3.9 allocation table from KIT FOLD_TITLE=290, 66 px reserve, frame-178=314, DS innerWidthOf(460)=428 and settles the 356/358 card title width (§3.9, §6.3)", () => {
-    const renderJs = readFileSync(join(KIT_ROOT, "hrpn/render.js"), "utf8");
-    const tintsCss = readFileSync(join(KIT_ROOT, "hrpn/tints.css"), "utf8");
+    const renderJs = readFileSync(join(KIT_ROOT, "navi/render.js"), "utf8");
+    const tintsCss = readFileSync(join(KIT_ROOT, "navi/tints.css"), "utf8");
     const archLayoutJs = readFileSync(join(KIT_ROOT, "src/architecture-layout.js"), "utf8");
-    const cardJs = readFileSync(join(KIT_ROOT, "src/hrpolnav-card.js"), "utf8");
+    const cardJs = readFileSync(join(KIT_ROOT, "src/navidemo-card.js"), "utf8");
 
-    // 1. FOLD_TITLE = 290 and card title 358 px in hrpn/render.js:34-36,44
+    // 1. FOLD_TITLE = 290 and card title 358 px in navi/render.js:34-36,44
     expect(renderJs).toContain("the card title width (358 px)");
     expect(renderJs).toContain("export const FOLD_TITLE = 290;");
     expect(renderJs).toContain("460 - 64"); // 396 px folded subtitle width
 
-    // 2. 66 px toggle reserve and the 356 - 66 comment in hrpn/tints.css:26-27
+    // 2. 66 px toggle reserve and the 356 - 66 comment in navi/tints.css:26-27
     expect(tintsCss).toContain("FOLD_TITLE = 356 − 66 px");
     expect(tintsCss).toContain("padding-right: 66px;");
 
-    // 3. Card CSS box geometry in src/hrpolnav-card.js:28-29,44,49-50 settling 358 px:
+    // 3. Card CSS box geometry in src/navidemo-card.js:28-29,44,49-50 settling 358 px:
     //    460px card - (8px border-left + 2px border-right) - (2 * 8px padding) = 434px inner box;
     //    header: 434px - 70px icon svg - 6px gap = 358px (while 356 - 66 = 290 in tints.css:26).
     expect(cardJs).toContain("width:460px");

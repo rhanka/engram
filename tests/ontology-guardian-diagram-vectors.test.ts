@@ -1,4 +1,4 @@
-// Spec-anchored vectors/oracles (frozen M3-R4 06417d02, §§7.3.5/7.4, A.1/A.3/A.4)
+// Spec-anchored vectors/oracles (frozen M3-R4 d3614ce3, §§7.3.5/7.4, A.1/A.3/A.4)
 // and separately labelled implementation regression snapshots.
 // Only the four V-* cases in §7.3.5 count as spec vectors; snapshots do not.
 // Spec digests are recomputed through src/ontology-guardian and must match
@@ -473,11 +473,11 @@ describe("governed schemas, checked with an independent JSON Schema 2020-12 vali
           form: "legend-key",
           text: { title: "k".repeat(120) },
           icon: "window",
-          categoryRef: "entity:legend-genair",
+          categoryRef: "entity:legend-demoai",
         },
       },
-      legends: { "occurrence:l": { order: ["entity:legend-genair"] } },
-      categoryTokens: [{ legendRef: "occurrence:l", category: "genair", token: "st-semantic-data-category1" }],
+      legends: { "occurrence:l": { order: ["entity:legend-demoai"] } },
+      categoryTokens: [{ legendRef: "occurrence:l", category: "demoai", token: "st-semantic-data-category1" }],
     };
     expect(validatePresentation(contract)).toBe(true);
     const longTitle = structuredClone(contract) as Record<string, Record<string, Record<string, Record<string, { text: { title: string } }>>>>;
@@ -487,7 +487,7 @@ describe("governed schemas, checked with an independent JSON Schema 2020-12 vali
     urlIcon["entities"]!["occurrence:k"]!["icon"] = "https://example.com/i.svg";
     expect(validatePresentation(urlIcon)).toBe(false);
     const badToken = structuredClone(contract) as Record<string, { categoryTokens: { category: string }[] }>;
-    badToken["categoryTokens"]![0]!.category = "GenAiR";
+    badToken["categoryTokens"]![0]!.category = "DemoAi";
     expect(validatePresentation(badToken)).toBe(false);
   });
 
@@ -525,7 +525,7 @@ describe("§8.7 derived oracle and deterministic case builders", () => {
 
   it("pins the oracle bytes and covers A1–A5", () => {
     expect(createHash("sha256").update(readFileSync(join(fixtures, "m3-r4-derived-oracle.json"))).digest("hex")).toBe(
-      "98fd0dda47973fcd18d04e4d44ab63fd3f27e3b0668168efdc062b586ac4c2af",
+      "ca61e5ce539ebd81b7e0850ba7b4f1b44023b0b7070f82ba236c409a8b45015d",
     );
     expect(oracle["schemaVersion"]).toBe(ORACLE_SCHEMA_VERSION);
     expect(instances.map((i) => i["id"])).toEqual(["A1", "A2", "A3", "A4a", "A4b", "A5"]);
@@ -563,12 +563,12 @@ describe("§8.7 derived oracle and deterministic case builders", () => {
   it("holds the A5 ledger: counts, folds, order and valid diagnostics", () => {
     const a5 = byId("A5");
     expect(a5["counts"]).toEqual({ node: 33, container: 18, legend: 1, "legend-key": 4, contains: 51, link: 31 });
-    expect(a5["categories"]).toEqual(["genair", "custom", "outside", "none"]);
+    expect(a5["categories"]).toEqual(["demoai", "custom", "outside", "none"]);
     expect(a5["defaultFolds"]).toEqual([
       "occurrence:PCICD", "occurrence:MSGZ", "occurrence:VERTEXZ", "occurrence:OBSZ", "occurrence:INGZ", "occurrence:GENSRC", "occurrence:AWSCI",
     ]);
     expect(a5["legendOrder"]).toEqual([
-      "entity:legend-genair", "entity:legend-custom", "entity:legend-outside", "entity:legend-none",
+      "entity:legend-demoai", "entity:legend-custom", "entity:legend-outside", "entity:legend-none",
     ]);
     expect(a5["summaries"]).toEqual([]);
     expect(a5["expectedSemanticDiagnostics"]).toEqual([]);
@@ -579,23 +579,23 @@ describe("§8.7 derived oracle and deterministic case builders", () => {
     const a5 = byId("A5");
     const entities = a5["entities"] as Record<string, Record<string, unknown>>;
     const presented = a5["presentationEntities"] as Record<string, Record<string, unknown>>;
-    expect(entities["entity:legend-genair"]).toEqual({
-      id: "entity:legend-genair", profile: "generic@2", type: "legend-key",
+    expect(entities["entity:legend-demoai"]).toEqual({
+      id: "entity:legend-demoai", profile: "generic@2", type: "legend-key",
       attributes: {
-        name: { kind: "text", value: "GenAiR standard" },
-        category: { kind: "text", value: "genair" },
-        description: { kind: "text", value: "GenAiR template, unchanged" },
+        name: { kind: "text", value: "DemoAi standard" },
+        category: { kind: "text", value: "demoai" },
+        description: { kind: "text", value: "DemoAi template, unchanged" },
       },
     });
-    expect(presented["occurrence:legend-genair"]).toEqual({
+    expect(presented["occurrence:legend-demoai"]).toEqual({
       form: "legend-key",
-      text: { kicker: "TINT · BLUE", body: "GenAiR template, unchanged", detail: "standard GenAiR code and service", footer: "tint: genair" },
+      text: { kicker: "TINT · BLUE", body: "DemoAi template, unchanged", detail: "standard DemoAi code and service", footer: "tint: demoai" },
       icon: "window",
-      categoryRef: "entity:legend-genair",
+      categoryRef: "entity:legend-demoai",
     });
     for (const [id, name, category] of [
-      ["entity:legend-custom", "GenAiR customisation", "custom"],
-      ["entity:legend-outside", "Specific for HRPN", "outside"],
+      ["entity:legend-custom", "DemoAi customisation", "custom"],
+      ["entity:legend-outside", "Specific for NAVI", "outside"],
       ["entity:legend-none", "Managed service", "none"],
     ] as const) {
       expect((entities[id]!["attributes"] as Record<string, { value: string }>)["name"]!.value).toBe(name);
@@ -606,7 +606,7 @@ describe("§8.7 derived oracle and deterministic case builders", () => {
 
   it("holds the specified category→token assignments", () => {
     expect(oracle["categoryTokens"]).toEqual({
-      genair: "st-semantic-data-category1",
+      demoai: "st-semantic-data-category1",
       specific: "st-semantic-feedback-warning",
       added: "st-semantic-feedback-warning",
       removed: "st-semantic-feedback-error",

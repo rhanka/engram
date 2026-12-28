@@ -51,7 +51,7 @@ export function compatibleMissionFieldShape(golden: Mission, cand: Mission) {
 
 const INTERNAL_ID_RE = new RegExp(
   "\\b(?:WP\\d+(?:\\.\\d+)?|D-\\d+|O\\d{3,4}|A\\d{2}|T\\d{2}|r\\d+-D\\d+|"
-  + "J\\d+|M\\d+|Q\\d+|Q-[A-Z]|F\\d+|LOT-\\d+|AC-\\d+|rel-\\d+|PR\\s*#?\\d+|hrpn/#\\d+)\\b");
+  + "J\\d+|M\\d+|Q\\d+|Q-[A-Z]|F\\d+|LOT-\\d+|AC-\\d+|rel-\\d+|PR\\s*#?\\d+|navi/#\\d+)\\b");
 /** Reject proseName values violating Focus readability gates (digits, internal IDs, ;, ()). */
 export function validateProseName(proseName: string, path = "$"): void {
   nonEmptyString(proseName, path);

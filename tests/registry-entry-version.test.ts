@@ -10,7 +10,7 @@ const identity = ({ kind, id, entryVersion }: RegistryEnvelope): registry.Regist
 const predecessor = identity(historical);
 const candidate = { ...historical, id: "engram-diagram-presentation-4", entryVersion: "0.4.0" };
 const link = { successor: identity(candidate), predecessor };
-const foldDigest = "c3b5957416e02fdf5a7c0a7721a972bbaa1e50dca5f6e481e419a86d47116ddd";
+const foldDigest = "ca05b40ca8c62ff50852aabf8cb4fa8b97b266c6eff39d3000ea9f459fd48cd9";
 
 it("keeps the published revision link and historical entry digest", () => {
   expect(registry.checkContractCatalogRevision(

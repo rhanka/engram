@@ -72,7 +72,7 @@ describe("all six pinned semantic/view card cases", () => {
     expect(fixture.expectedDocument.entities).toEqual(oracle.instances.find((instance: any) => instance.id === "A5").entities);
     expect(fixture.expectedView.presentation!.diagram).toMatchObject({ entities: oracle.instances.find((instance: any) => instance.id === "A5").presentationEntities });
     expect(fixture.source.extensions).toHaveLength(19);
-    expect(fixture.expectedDocument.extensions).toEqual((fixture.source.extensions as { namespace: string }[]).filter(extension => extension.namespace !== "hrpn.zone-slots"));
+    expect(fixture.expectedDocument.extensions).toEqual((fixture.source.extensions as { namespace: string }[]).filter(extension => extension.namespace !== "navi.zone-slots"));
   });
 });
 

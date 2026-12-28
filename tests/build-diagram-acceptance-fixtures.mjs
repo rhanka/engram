@@ -115,7 +115,7 @@ function materializeA5(instance) {
   const source = read("instance:A5-semantic"), sourceView = read("instance:A5-view");
   const expectedDocument = { ...structuredClone(source), profileRefs: ["generic@2"], entities: structuredClone(instance.entities), typeDefinitions: {},
     relations: Object.fromEntries(Object.entries(source.relations).map(([id, relation]) => [id, { ...structuredClone(relation), profile: "generic@2" }])),
-    extensions: source.extensions.filter(extension => extension.namespace !== "hrpn.zone-slots") };
+    extensions: source.extensions.filter(extension => extension.namespace !== "navi.zone-slots") };
   const expectedView = structuredClone(sourceView);
   expectedView.presentation.diagram = { contractPin, entities: structuredClone(instance.presentationEntities),
     legends: { "occurrence:LEGEND": { order: instance.legendOrder } },
@@ -128,7 +128,7 @@ function materializeA5(instance) {
 for (const instance of oracle.instances) {
   const value = instance.id === "A5" ? materializeA5(instance) : materializeCards(instance);
   const bytes = `${canonicalBytes(value)}\n`, sha256 = sha256Hex(bytes), id = `derived:cards-${instance.id}`;
-  const entry = { id, kind: "derived-oracle", source: { repo: "engram", revision: "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53", path: `m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/${instance.id}` },
+  const entry = { id, kind: "derived-oracle", source: { repo: "engram", revision: "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f", path: `m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/materialization/${instance.id}` },
     sha256, expectation: "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates.", fixture: `${sha256}.bytes` };
   const existing = index.find(entry => entry.id === id);
   if (existing && existing.sha256 !== sha256) throw new Error(`immutable derived fixture drift: ${id}`);

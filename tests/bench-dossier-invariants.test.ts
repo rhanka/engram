@@ -205,7 +205,7 @@ describe("validateProseName gates", () => {
   it("accepts valid prose names, default path, h2a and utf-8 tokens", () => {
     validateProseName("OpenAI Astra low");
     for (const ok of [
-      "OpenAI Astra low", "Oracle Matrix Queue", "Alpha hrpn note", "h2a", "H2A", "UTF-8", "utf-8", "\"utf-8,\"",
+      "OpenAI Astra low", "Oracle Matrix Queue", "Alpha navi note", "h2a", "H2A", "UTF-8", "utf-8", "\"utf-8,\"",
     ]) {
       validateProseName(ok, "$.p");
     }
@@ -224,7 +224,7 @@ describe("validateProseName gates", () => {
     refuse(() => validateProseName("Arm 2"), "PROSE_NAME_GATE", "$");
     for (const bad of [
       "a;b", "a(b", "a)b", "Arm 2", "GPT-4.1", "h2a2", "utf-8-x", "O001", "A01", "T01", "r1-D1",
-      "J1", "M1", "Q1", "Q-A", "F1", "WP1.2", "D-3", "LOT-4", "AC-1", "rel-1", "hrpn/#5", "PR #6",
+      "J1", "M1", "Q1", "Q-A", "F1", "WP1.2", "D-3", "LOT-4", "AC-1", "rel-1", "navi/#5", "PR #6",
     ]) {
       refuse(() => validateProseName(bad, "$.p"), "PROSE_NAME_GATE", "$.p");
     }

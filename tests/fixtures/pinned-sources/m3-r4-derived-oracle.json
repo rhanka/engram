@@ -38,7 +38,7 @@
     }
   },
   "categoryTokens": {
-    "genair": "st-semantic-data-category1",
+    "demoai": "st-semantic-data-category1",
     "specific": "st-semantic-feedback-warning",
     "added": "st-semantic-feedback-warning",
     "removed": "st-semantic-feedback-error",
@@ -216,7 +216,7 @@
     {
       "id": "A2",
       "scene": "S2-asbuilt",
-      "sourceSha256": "89f0532b5687703002e5f52a3a2cfe0540a675698e106ee50dbba09aed6298fe",
+      "sourceSha256": "ad151efb7e85487f55b6040d3f5453fa42934368ac28b8a34b0ef142b1e0ba06",
       "counts": {
         "node": 41,
         "container": 17,
@@ -226,7 +226,7 @@
         "link": 44
       },
       "categories": [
-        "genair",
+        "demoai",
         "none",
         "risk",
         "specific"
@@ -341,7 +341,7 @@
     {
       "id": "A3",
       "scene": "S2-target",
-      "sourceSha256": "7b934c66bd85a9c0d47607f89f9624ae71116c372bdb479900b786ebb1f36087",
+      "sourceSha256": "2d11ffdcbee58d3da3e9dc213286614ad73c4ee76ce1148b7ee1347a073bd4b8",
       "counts": {
         "node": 51,
         "container": 22,
@@ -352,7 +352,7 @@
       },
       "categories": [
         "added",
-        "genair",
+        "demoai",
         "none",
         "specific"
       ],
@@ -483,7 +483,7 @@
     {
       "id": "A4a",
       "scene": "S1-conversational",
-      "sourceSha256": "5e98a495e502f8913cbb93d6feddc233193f39f72c43a1c151f4ad430978c881",
+      "sourceSha256": "18e65b737423459d27bff726e6139a3ab8fb1aeeffe1a6bca3971ff1bb5b4897",
       "counts": {
         "node": 23,
         "container": 17,
@@ -494,7 +494,7 @@
       },
       "categories": [
         "added",
-        "genair",
+        "demoai",
         "none",
         "risk",
         "specific"
@@ -594,7 +594,7 @@
     {
       "id": "A4b",
       "scene": "S3-agentfactory",
-      "sourceSha256": "53efdb2f4e41551940e8c61ab4500cfb77d7789690f4577f093e58f32ceb7dbe",
+      "sourceSha256": "b41c0215fef3846b076f120948922830fffde9f47f8b4a17d3d0b628f80c70af",
       "counts": {
         "node": 37,
         "container": 15,
@@ -605,7 +605,7 @@
       },
       "categories": [
         "added",
-        "genair",
+        "demoai",
         "none",
         "removed",
         "risk"
@@ -705,7 +705,7 @@
     },
     {
       "id": "A5",
-      "sourceSha256": "aea6a7ecc2b71a1a5fd22bc60452e29530601b908ebe33256edf76b0e9fd2988",
+      "sourceSha256": "593ea88b1ba521ca3e7b975bd59ea9ba2c8fa34d6233e496007edfe9d4430258",
       "counts": {
         "node": 33,
         "container": 18,
@@ -715,7 +715,7 @@
         "link": 31
       },
       "categories": [
-        "genair",
+        "demoai",
         "custom",
         "outside",
         "none"
@@ -783,7 +783,7 @@
           "attributes": {
             "name": {
               "kind": "text",
-              "value": "HRPN pro project"
+              "value": "NAVI pro project"
             }
           }
         },
@@ -920,11 +920,11 @@
           "attributes": {
             "name": {
               "kind": "text",
-              "value": "GenAiR sources"
+              "value": "DemoAi sources"
             },
             "category": {
               "kind": "text",
-              "value": "genair"
+              "value": "demoai"
             }
           }
         },
@@ -1065,7 +1065,7 @@
             },
             "category": {
               "kind": "text",
-              "value": "genair"
+              "value": "demoai"
             }
           }
         },
@@ -1256,7 +1256,7 @@
             },
             "category": {
               "kind": "text",
-              "value": "genair"
+              "value": "demoai"
             }
           }
         },
@@ -1301,7 +1301,7 @@
             },
             "category": {
               "kind": "text",
-              "value": "genair"
+              "value": "demoai"
             }
           }
         },
@@ -1316,7 +1316,7 @@
             },
             "category": {
               "kind": "text",
-              "value": "genair"
+              "value": "demoai"
             }
           }
         },
@@ -1342,11 +1342,11 @@
           "attributes": {
             "name": {
               "kind": "text",
-              "value": "Template · GenAiR"
+              "value": "Template · DemoAi"
             },
             "category": {
               "kind": "text",
-              "value": "genair"
+              "value": "demoai"
             }
           }
         },
@@ -1361,7 +1361,7 @@
             },
             "category": {
               "kind": "text",
-              "value": "genair"
+              "value": "demoai"
             }
           }
         },
@@ -1376,7 +1376,7 @@
             },
             "category": {
               "kind": "text",
-              "value": "genair"
+              "value": "demoai"
             }
           }
         },
@@ -1387,11 +1387,11 @@
           "attributes": {
             "name": {
               "kind": "text",
-              "value": "Libs · GenAiR"
+              "value": "Libs · DemoAi"
             },
             "category": {
               "kind": "text",
-              "value": "genair"
+              "value": "demoai"
             }
           }
         },
@@ -1432,22 +1432,22 @@
             }
           }
         },
-        "entity:legend-genair": {
-          "id": "entity:legend-genair",
+        "entity:legend-demoai": {
+          "id": "entity:legend-demoai",
           "profile": "generic@2",
           "type": "legend-key",
           "attributes": {
             "name": {
               "kind": "text",
-              "value": "GenAiR standard"
+              "value": "DemoAi standard"
             },
             "category": {
               "kind": "text",
-              "value": "genair"
+              "value": "demoai"
             },
             "description": {
               "kind": "text",
-              "value": "GenAiR template, unchanged"
+              "value": "DemoAi template, unchanged"
             }
           }
         },
@@ -1458,7 +1458,7 @@
           "attributes": {
             "name": {
               "kind": "text",
-              "value": "GenAiR customisation"
+              "value": "DemoAi customisation"
             },
             "category": {
               "kind": "text",
@@ -1477,7 +1477,7 @@
           "attributes": {
             "name": {
               "kind": "text",
-              "value": "Specific for HRPN"
+              "value": "Specific for NAVI"
             },
             "category": {
               "kind": "text",
@@ -1568,18 +1568,18 @@
         "occurrence:RUNZ": {
           "form": "container",
           "text": {
-            "kicker": "HRPN",
-            "subtitle": "hrpn-ragengine-agent",
-            "footer": "repo: HRPN"
+            "kicker": "NAVI",
+            "subtitle": "navi-ragengine-agent",
+            "footer": "repo: NAVI"
           },
           "icon": "server"
         },
         "occurrence:STATEZ": {
           "form": "container",
           "text": {
-            "kicker": "HRPN",
+            "kicker": "NAVI",
             "subtitle": "Bucket documents · Firestore sessions",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "db"
         },
@@ -1596,9 +1596,9 @@
         "occurrence:INGZ": {
           "form": "container",
           "text": {
-            "kicker": "HRPN",
+            "kicker": "NAVI",
             "subtitle": "Job Drive sync · Job RAG import",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "server",
           "categoryRef": "entity:legend-custom"
@@ -1652,12 +1652,12 @@
         "occurrence:GENSRC": {
           "form": "container",
           "text": {
-            "kicker": "GENAIR",
-            "subtitle": "Template GenAiR · Agents template · IaC modules · Libs GenAiR",
-            "footer": "repo: GenAiR"
+            "kicker": "DEMOAI",
+            "subtitle": "Template DemoAi · Agents template · IaC modules · Libs DemoAi",
+            "footer": "repo: DemoAi"
           },
           "icon": "server",
-          "categoryRef": "entity:legend-genair"
+          "categoryRef": "entity:legend-demoai"
         },
         "occurrence:GITLABZ": {
           "form": "container",
@@ -1680,7 +1680,7 @@
         "occurrence:LEGEND": {
           "form": "legend",
           "text": {
-            "kicker": "HRPN",
+            "kicker": "NAVI",
             "subtitle": "Card tints and link styles of this scene"
           },
           "icon": "window"
@@ -1699,9 +1699,9 @@
           "form": "card",
           "text": {
             "kicker": "DEV",
-            "body": "HRPN developers (2 authors)",
+            "body": "NAVI developers (2 authors)",
             "detail": "git push · Terraform",
-            "footer": "actor: HRPN team"
+            "footer": "actor: NAVI team"
           },
           "icon": "people"
         },
@@ -1720,7 +1720,7 @@
           "form": "card",
           "text": {
             "kicker": "CHT",
-            "body": "HR Policy Navigator",
+            "body": "Demo Case Navigator",
             "detail": "Chat spaces (BRD-ACC-010)",
             "footer": "service: Google Workspace"
           },
@@ -1741,9 +1741,9 @@
           "form": "card",
           "text": {
             "kicker": "TOP",
-            "body": "hrpn-gchat-events",
+            "body": "navi-gchat-events",
             "detail": "publisher identity: gate G1",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "link",
           "categoryRef": "entity:legend-outside"
@@ -1752,9 +1752,9 @@
           "form": "card",
           "text": {
             "kicker": "SUB",
-            "body": "hrpn-gchat-events-sub",
+            "body": "navi-gchat-events-sub",
             "detail": "OIDC · dedicated push SA",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "link",
           "categoryRef": "entity:legend-outside"
@@ -1764,11 +1764,11 @@
           "text": {
             "kicker": "API",
             "body": "get_fast_api_app()",
-            "detail": "Python · GenAiR template server",
-            "footer": "repo: HRPN"
+            "detail": "Python · DemoAi template server",
+            "footer": "repo: NAVI"
           },
           "icon": "server",
-          "categoryRef": "entity:legend-genair"
+          "categoryRef": "entity:legend-demoai"
         },
         "occurrence:AGENT": {
           "form": "card",
@@ -1776,7 +1776,7 @@
             "kicker": "AGT",
             "body": "root_agent (HR prompt)",
             "detail": "rag_query · format_links · scope",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "robot",
           "categoryRef": "entity:legend-custom"
@@ -1787,7 +1787,7 @@
             "kicker": "GCH",
             "body": "POST /gchat-push · reply",
             "detail": "event check · dedup · rating",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "server",
           "categoryRef": "entity:legend-outside"
@@ -1796,9 +1796,9 @@
           "form": "card",
           "text": {
             "kicker": "DOC",
-            "body": "hrpn-ragengine-docs",
+            "body": "navi-ragengine-docs",
             "detail": "fed by the Drive sync job",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "db",
           "categoryRef": "entity:legend-custom"
@@ -1807,9 +1807,9 @@
           "form": "card",
           "text": {
             "kicker": "FS",
-            "body": "hrpn-sessions (Native)",
+            "body": "navi-sessions (Native)",
             "detail": "FirestoreSessionService · TTL 1 y",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "db",
           "categoryRef": "entity:legend-custom"
@@ -1852,7 +1852,7 @@
             "kicker": "SYN",
             "body": "drive-sync Cloud Run job",
             "detail": "read-only SA · delta copy",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "server",
           "categoryRef": "entity:legend-custom"
@@ -1863,7 +1863,7 @@
             "kicker": "IMP",
             "body": "rag.import_files() job",
             "detail": "delta indexing · 24 h SLA",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "server",
           "categoryRef": "entity:legend-custom"
@@ -1874,7 +1874,7 @@
             "kicker": "PSM",
             "body": "Source Manager (PROD)",
             "detail": "ssm = cicd project",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "link",
           "categoryRef": "entity:legend-custom"
@@ -1885,7 +1885,7 @@
             "kicker": "PAR",
             "body": "app-container-images",
             "detail": "+ app-container-images-noprod",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "db",
           "categoryRef": "entity:legend-custom"
@@ -1896,7 +1896,7 @@
             "kicker": "WIF",
             "body": "iac-sa + iac-state bucket",
             "detail": "pool wif-<app_code>-prod-cicd",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "shield",
           "categoryRef": "entity:legend-custom"
@@ -1905,12 +1905,12 @@
           "form": "card",
           "text": {
             "kicker": "PLB",
-            "body": "prj-libs-71f1 python-repository",
-            "detail": "GenAiR libs for PROD builds",
+            "body": "prj-example-b python-repository",
+            "detail": "DemoAi libs for PROD builds",
             "footer": "service: GenAI platform"
           },
           "icon": "db",
-          "categoryRef": "entity:legend-genair"
+          "categoryRef": "entity:legend-demoai"
         },
         "occurrence:CLOG": {
           "form": "card",
@@ -1918,7 +1918,7 @@
             "kicker": "LOG",
             "body": "structured conversation log",
             "detail": "PII scrubbed (BRD-HR-014)",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "shield",
           "categoryRef": "entity:legend-custom"
@@ -1927,9 +1927,9 @@
           "form": "card",
           "text": {
             "kicker": "FBK",
-            "body": "hrpn-logbucket + hrpn-sink",
+            "body": "navi-logbucket + navi-sink",
             "detail": "365 d (DAT-015) · 120 d today",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "shield",
           "categoryRef": "entity:legend-custom"
@@ -1938,12 +1938,12 @@
           "form": "card",
           "text": {
             "kicker": "BQ",
-            "body": "hrpn_user_feedback_ds",
+            "body": "navi_user_feedback_ds",
             "detail": "linked dataset on log bucket",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "shield",
-          "categoryRef": "entity:legend-genair"
+          "categoryRef": "entity:legend-demoai"
         },
         "occurrence:PHX": {
           "form": "card",
@@ -1951,10 +1951,10 @@
             "kicker": "PHX",
             "body": "module cloud_run_phoenix",
             "detail": "no instrumentation library",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "shield",
-          "categoryRef": "entity:legend-genair"
+          "categoryRef": "entity:legend-demoai"
         },
         "occurrence:PSVPC": {
           "form": "card",
@@ -1971,53 +1971,53 @@
           "form": "card",
           "text": {
             "kicker": "GEN",
-            "body": "GenAiR-Cutter 26.9.0",
+            "body": "DemoAi-Cutter 26.9.0",
             "detail": "Agent Engine · no frontend",
-            "footer": "repo: GenAiR-Cutter"
+            "footer": "repo: DemoAi-Cutter"
           },
           "icon": "link",
-          "categoryRef": "entity:legend-genair"
+          "categoryRef": "entity:legend-demoai"
         },
         "occurrence:AGARDEN": {
           "form": "card",
           "text": {
             "kicker": "AGD",
-            "body": "GenAiR-AgentGarden (main)",
+            "body": "DemoAi-AgentGarden (main)",
             "detail": "ragengine-agent · Cutter submodule",
-            "footer": "repo: GenAiR-AgentGarden"
+            "footer": "repo: DemoAi-AgentGarden"
           },
           "icon": "link",
-          "categoryRef": "entity:legend-genair"
+          "categoryRef": "entity:legend-demoai"
         },
         "occurrence:IFREPO": {
           "form": "card",
           "text": {
             "kicker": "GIF",
-            "body": "genair-infra-factory v1.8.3",
+            "body": "demoai-infra-factory v1.8.3",
             "detail": "PROD: GitHub · POD: SSM mirror",
-            "footer": "repo: genair-infra-factory"
+            "footer": "repo: demoai-infra-factory"
           },
           "icon": "server",
-          "categoryRef": "entity:legend-genair"
+          "categoryRef": "entity:legend-demoai"
         },
         "occurrence:GLIBS": {
           "form": "card",
           "text": {
             "kicker": "LIB",
-            "body": "genair-* Python packages",
+            "body": "demoai-* Python packages",
             "detail": "built by Jenkins → Artifactory",
-            "footer": "repo: GenAiR libs"
+            "footer": "repo: DemoAi libs"
           },
           "icon": "link",
-          "categoryRef": "entity:legend-genair"
+          "categoryRef": "entity:legend-demoai"
         },
         "occurrence:SCMREPO": {
           "form": "card",
           "text": {
             "kicker": "GIT",
-            "body": "HRPN PROD repository",
+            "body": "NAVI PROD repository",
             "detail": "host open: GitLab or GitHub",
-            "footer": "repo: HRPN"
+            "footer": "repo: NAVI"
           },
           "icon": "link",
           "categoryRef": "entity:legend-custom"
@@ -2027,7 +2027,7 @@
           "text": {
             "kicker": "JK",
             "body": "oc.jenkins 2b82-devops",
-            "detail": "GenAiR jobs · PROD pipelines",
+            "detail": "DemoAi jobs · PROD pipelines",
             "footer": "service: Jenkins on AWS"
           },
           "icon": "server"
@@ -2037,21 +2037,21 @@
           "text": {
             "kicker": "JF",
             "body": "Artifactory 2b82",
-            "detail": "r-8cf1-genair-pypi-local",
+            "detail": "r-x005-demoai-pypi-local",
             "footer": "service: JFrog Artifactory"
           },
           "icon": "db"
         },
-        "occurrence:legend-genair": {
+        "occurrence:legend-demoai": {
           "form": "legend-key",
           "text": {
             "kicker": "TINT · BLUE",
-            "body": "GenAiR template, unchanged",
-            "detail": "standard GenAiR code and service",
-            "footer": "tint: genair"
+            "body": "DemoAi template, unchanged",
+            "detail": "standard DemoAi code and service",
+            "footer": "tint: demoai"
           },
           "icon": "window",
-          "categoryRef": "entity:legend-genair"
+          "categoryRef": "entity:legend-demoai"
         },
         "occurrence:legend-custom": {
           "form": "legend-key",
@@ -2069,7 +2069,7 @@
           "text": {
             "kicker": "TINT · YELLOW",
             "body": "added outside the template",
-            "detail": "not provided by GenAiR",
+            "detail": "not provided by DemoAi",
             "footer": "tint: outside"
           },
           "icon": "window",
@@ -2088,7 +2088,7 @@
         }
       },
       "legendOrder": [
-        "entity:legend-genair",
+        "entity:legend-demoai",
         "entity:legend-custom",
         "entity:legend-outside",
         "entity:legend-none"

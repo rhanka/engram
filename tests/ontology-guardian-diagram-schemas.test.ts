@@ -234,7 +234,7 @@ describe(`view schema negatives: the full native field set${tag}`, () => {
           "occurrence:a": { form: "card", text: { title: "A", kicker: "K" }, icon: "window", categoryRef: "entity:k" },
         },
         legends: { "occurrence:l": { order: ["entity:k"] } },
-        categoryTokens: [{ legendRef: "occurrence:l", category: "genair", token: "st-semantic-data-category1" }],
+        categoryTokens: [{ legendRef: "occurrence:l", category: "demoai", token: "st-semantic-data-category1" }],
       },
     };
     (view as Record<string, unknown>)["summaryLabels"] = {
@@ -321,7 +321,7 @@ describe("presentation schema negatives: every required field and enum", () => {
     };
     expect(validatePresentation(icon)).toBe(false);
     const token = minimalContract();
-    (token["categoryTokens"] as unknown[])!.push({ legendRef: "l", category: "GenAiR", token: "t" });
+    (token["categoryTokens"] as unknown[])!.push({ legendRef: "l", category: "DemoAi", token: "t" });
     expect(validatePresentation(token)).toBe(false);
     const title = minimalContract();
     (title["entities"] as Record<string, unknown>)["occurrence:k"] = {
@@ -333,22 +333,22 @@ describe("presentation schema negatives: every required field and enum", () => {
 
   it("accepts the closed legend-key record with all retained strings", () => {
     const contract = minimalContract();
-    (contract["entities"] as Record<string, unknown>)["occurrence:legend-genair"] = {
+    (contract["entities"] as Record<string, unknown>)["occurrence:legend-demoai"] = {
       form: "legend-key",
       text: {
         kicker: "TINT · BLUE",
-        body: "GenAiR template, unchanged",
-        detail: "standard GenAiR code and service",
-        footer: "tint: genair",
+        body: "DemoAi template, unchanged",
+        detail: "standard DemoAi code and service",
+        footer: "tint: demoai",
       },
       icon: "window",
-      categoryRef: "entity:legend-genair",
+      categoryRef: "entity:legend-demoai",
     };
     (contract["legends"] as Record<string, unknown>)["occurrence:legend"] = {
-      order: ["entity:legend-genair"],
+      order: ["entity:legend-demoai"],
     };
     (contract["categoryTokens"] as unknown[])!.push({
-      legendRef: "occurrence:legend", category: "genair", token: "st-semantic-data-category1",
+      legendRef: "occurrence:legend", category: "demoai", token: "st-semantic-data-category1",
     });
     expect(validatePresentation(contract)).toBe(true);
   });

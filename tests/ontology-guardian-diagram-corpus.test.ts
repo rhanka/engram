@@ -1,5 +1,5 @@
-// Corpus manifest test (frozen spec M3-R4 06417d02, §8; design note
-// round 3, section D). The manifest lists every §8 item — A1–A5, HRPN,
+// Corpus manifest test (frozen spec M3-R4 d3614ce3, §8; design note
+// round 3, section D). The manifest lists every §8 item — A1–A5, NAVI,
 // S2-target, the §8.7 derived oracle and the BPMN items assigned to
 // Engram — each with its immutable source (revision and path) and byte
 // sha256. This test fails if any §8 item is missing or if any carried
@@ -91,8 +91,8 @@ describe("corpus manifest completeness (§8)", () => {
     }
   });
 
-  it("keeps HRPN producer snapshots distinct from the frozen fixtures (§8.6)", () => {
-    expect(corpusEntryById("hrpn-producer:data.json")!.sha256).not.toBe(
+  it("keeps NAVI producer snapshots distinct from the frozen fixtures (§8.6)", () => {
+    expect(corpusEntryById("navi-producer:data.json")!.sha256).not.toBe(
       corpusEntryById("instance:A5-manifest")!.sha256,
     );
     // The frozen A5 payloads resolve independently of the producer bytes.
@@ -100,8 +100,8 @@ describe("corpus manifest completeness (§8)", () => {
       expect(corpusEntryById(id)!.kind).toBe("instance");
     }
     for (const id of [
-      "hrpn-producer:data.json", "hrpn-producer:scene-metadata.mjs", "hrpn-producer:SCENES.md",
-      "hrpn-producer:figures.json", "hrpn-producer:S2-target.png",
+      "navi-producer:data.json", "navi-producer:scene-metadata.mjs", "navi-producer:SCENES.md",
+      "navi-producer:figures.json", "navi-producer:S2-target.png",
     ]) {
       expect(corpusEntryById(id)!.kind).toBe("producer-snapshot");
     }
@@ -147,22 +147,22 @@ describe("corpus manifest completeness (§8)", () => {
 describe("EG0 lot-corpus baseline (N4)", () => {
   it("keeps engram:diagram-lot-corpus/1 and its digest", () => {
     expect(LOT_CORPUS_REF).toBe("engram:diagram-lot-corpus/1");
-    expect(LOT_CORPUS_DIGEST).toBe("cb0fda166aa3bce1a0c756afb14748b4c6c6fa163d3c77c60a61a040903706b4");
+    expect(LOT_CORPUS_DIGEST).toBe("e102ba315ca66ab6693a29c7df6c288ca1d513632f74640daae858f0c64addbf");
   });
 
   const pinned: Array<[string, unknown, number, string]> = [
-    ["RECORD_GENERIC_V2", RECORD_GENERIC_V2, 777, "6b01826c8579421d13e2634946b6844b435fca2706492339e249add75a1ca5cd"],
-    ["RECORD_ARCHIMATE_V2", RECORD_ARCHIMATE_V2, 783, "5e32a442d16a3fa136971b4b768ff1f94cb6022b4eca14f505296de1410e5293"],
-    ["RECORD_UML_V2", RECORD_UML_V2, 765, "94c4d5d16059f29c454f4953b2fc8f0905e6a9972933e79b1caeb7fd7fffb0d0"],
-    ["RECORD_CONTRACT", RECORD_CONTRACT, 778, "1b9004f33d09abe6be85d2f4c5283a18dd3f020098e577028ecac22ddc28f541"],
-    ["PAYLOAD_GENERIC_V2", PAYLOAD_GENERIC_V2, 1561, "ec066444508b2a383bacb7c8d58bccfc6e5b89059aa815da6a4bfa35ddc0ae2c"],
-    ["PAYLOAD_ARCHIMATE_V2", PAYLOAD_ARCHIMATE_V2, 1573, "7e24dbb96464bd64d03aa4ec0055c088be3b6af539dbb0fd1ed5b77d3bfdd204"],
-    ["PAYLOAD_UML_V2", PAYLOAD_UML_V2, 1537, "6b9e48e64ed161374d1516b206383d6f4c40ca02ebcc6710fffdc610cd0b530a"],
-    ["PAYLOAD_CONTRACT", PAYLOAD_CONTRACT, 1545, "784dfaf0f9e9d62de4944a766283021f0e6a9241c6dac706f3aff3eea7e3f476"],
-    ["ENVELOPE_GENERIC_V2", ENVELOPE_GENERIC_V2, 2463, "9adbc4c7bcf8dd1b96eeb73413895f8d7d72c66287ca3cb4acf3c81ebf580f9c"],
-    ["ENVELOPE_ARCHIMATE_V2", ENVELOPE_ARCHIMATE_V2, 2478, "d691a250afb01fb92350f49a2c7e571acc3b833c05b9b25d555cf8143799f65d"],
-    ["ENVELOPE_UML_V2", ENVELOPE_UML_V2, 2432, "14c4f97336ae491c5ad4ee8afa5b5f07afcbf6532119e2b81c57aa98fc0a9501"],
-    ["ENVELOPE_CONTRACT", ENVELOPE_CONTRACT, 2499, "be4345844fa7337092187b7fd61539da1fea78fa14dcccc1833e762a1e722f6d"],
+    ["RECORD_GENERIC_V2", RECORD_GENERIC_V2, 777, "4cbfcb61b6d403bcfc1877f2486203ba132bc2c4c9bb73ffd25239a3b9ed2a39"],
+    ["RECORD_ARCHIMATE_V2", RECORD_ARCHIMATE_V2, 783, "169d2729f96b6b22b59bea8804575d5a68d384b4969c064ff4928b0238493922"],
+    ["RECORD_UML_V2", RECORD_UML_V2, 765, "f1a55c8ba749d6155c34de12889cc6e626ef3476447b51df1b6381f7c4ce9715"],
+    ["RECORD_CONTRACT", RECORD_CONTRACT, 778, "dbdc922d81365f2ff3c5f1f5a99b3b0f7f971aeaf75d37f92adcb37a77763849"],
+    ["PAYLOAD_GENERIC_V2", PAYLOAD_GENERIC_V2, 1561, "73cc768f65f3dccd7dbe6ae54541315beec28cb31124b1b48cfbf011a8599630"],
+    ["PAYLOAD_ARCHIMATE_V2", PAYLOAD_ARCHIMATE_V2, 1573, "e20b0f9faac827d4c8012640173023640dea4109b8eadc370a8d3c60d21f44bf"],
+    ["PAYLOAD_UML_V2", PAYLOAD_UML_V2, 1537, "23db140ecf637f06935299f3661cb87de3f0ebd5154c3a213a772faf8bfc4dfe"],
+    ["PAYLOAD_CONTRACT", PAYLOAD_CONTRACT, 1545, "2ccdd9a79851f12d9730a098527be35e67bf30632b25b7749bd8761f377f8eaa"],
+    ["ENVELOPE_GENERIC_V2", ENVELOPE_GENERIC_V2, 2463, "29058a4e9760f5f74a9cfa5bf1521ba77d31c06c83e19ab0f9432b6c3abdffa1"],
+    ["ENVELOPE_ARCHIMATE_V2", ENVELOPE_ARCHIMATE_V2, 2478, "98b151265ce7152180273e2805af8b9ec2360b19e1483fcfa10f9b897e2d4f46"],
+    ["ENVELOPE_UML_V2", ENVELOPE_UML_V2, 2432, "0805969c81c75efc8c10e75c9bb320ca11c00da86d5389bf294b946509898551"],
+    ["ENVELOPE_CONTRACT", ENVELOPE_CONTRACT, 2499, "8c2c8a9cdfe55f385b35fcb33e8eb58c98d928e81dcdac2c47861862c32c0a9d"],
   ];
   for (const [name, value, length, digest] of pinned) {
     it(`pins canonical bytes and hash of ${name}`, () => {

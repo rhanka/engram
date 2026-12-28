@@ -24,7 +24,7 @@
 | EV, PIN | `joint-evidence/joint-validate.out` (82fd171c…) and `joint-pin.out` (183ca170…), cited by line. Run: DS 7c5a8c82, ENG guards 50b60324, Node 22.22.1, TypeScript 6.0.3 (PJ A.6). |
 | PROF, PROTO, FIX, VAL | `joint-profile.mjs` (404f2d16…), `joint-proto.mjs` (bfa0fbd2…), `joint-fixtures.mjs` (ed17cb2c…), `joint-validate.mjs` (6b3e1bef…), same folder. |
 | PE, RA, AR | `PROPOSAL-engram-r2.fr.md` (78b707a4…), `review-engram-astra.md` (4f40dc8f…), `review-spec-archi-argon.md` (d5deb365…), this folder. |
-| KIT | #711 kit copy, private reference kit `governance-kit/` (hrpn HEAD faf21b6f). Metrics `src/governance-font-metrics.js`, SHA-256 5f868f9e72bc64c4cbd9494540a4cf82c0adb5071474acdde481f6d3c58a0414. |
+| KIT | #711 kit copy, private reference kit `governance-kit/` (navi HEAD faf21b6f). Metrics `src/governance-font-metrics.js`, SHA-256 5f868f9e72bc64c4cbd9494540a4cf82c0adb5071474acdde481f6d3c58a0414. |
 
 Reading rule (as G0:34): if a statement here and its cited line disagree, the line governs and this document is defective.
 
@@ -271,7 +271,7 @@ The displayed view of fold set F is `ds.projectView(document, sourceView + archi
 ### 3.9 Line measurement (J4)
 
 - [FACT] Line rule = the DS reference LineMeasurer (dsc:tests/layout/m1d-fixtures.ts:65-100; DSR `./diagram-render` `cardLineMeasurer`, `packages/components-svelte/src/lib/diagram-render/index.ts:42`, `diagramCardModel.ts:494-530`, `:564-590`): breaks at spaces only, greedy; a word wider than the line keeps a line of its own (:84); no character is cut (DSM3 §4.6.2).
-- [FACT] Each resulting line is measured with the KIT metrics: width(s) = Σ widths[metric][c] × size + 2, unknown glyph 0.7 (KIT `src/architecture-layout.js:33-35`); kicker uppercased (`toLocaleUpperCase(language)`), body metric 22 px plus 0.04 em per glyph (KIT `src/hrpolnav-card.js:32`); title 32 px title metric; body, detail, subtitle 24 px body; footer 24 px title (PROTO:158-161).
+- [FACT] Each resulting line is measured with the KIT metrics: width(s) = Σ widths[metric][c] × size + 2, unknown glyph 0.7 (KIT `src/architecture-layout.js:33-35`); kicker uppercased (`toLocaleUpperCase(language)`), body metric 22 px plus 0.04 em per glyph (KIT `src/navidemo-card.js:32`); title 32 px title metric; body, detail, subtitle 24 px body; footer 24 px title (PROTO:158-161).
 - More lines than allocated, or any line wider than its width → `card-overflow` (card) or `zone-overflow` (zone, measured folded **and** expanded) (EV:196-198). [JUDGMENT] The DS emits these names as layout warnings (DSM3:711); engram's acceptance makes them refusals.
 - [JUDGMENT] Allocation (px × lines) = the KIT table of PJ A.2, clamped to the DS layout so that an accepted line never wraps differently there. The clamp is a stated change against PJ A.2 and PROTO:164-168 (AR B-2): card body and detail 430 → 428, card and folded-zone footers 434 → 428. [FACT] The DS lays a 460 px card out at `innerWidthOf(460)` = 460 − 2 × 16 = 428 (dsc:src/layout/measure.ts:16, :21, :116-119; dsc:src/layout/measured.ts:826-835, :1053-1063), reduces headers with a fold control by `TOGGLE_ALLOCATION`: 32 at 7c5a8c82 (measure.ts:31; `headerAvailableWidth` :125-127), 66 at tag `svelte-v0.37.0` / commit `bbf8b390` (measure.ts:34; `headerAvailableWidth` :128-130; changed by 4571054d), equal to `CARD_GEOMETRY.toggleAllocation` (`packages/components-svelte/src/lib/diagramCardModel.ts:57` at `bbf8b390`). The clamp holds at both values: 428 − 66 = 362 ≥ 290 folded, 460 − 66 = 394 ≥ 314 expanded at smallest frame 492 (m-r2-1). It also allocates at most kicker 1, title 2, body 4, detail 3, footer 1, subtitle 2 lines (measure.ts:104-114).
 
@@ -281,7 +281,7 @@ The displayed view of fold set F is `ds.projectView(document, sourceView + archi
 | zone folded | 290 × 1 | 290 × 1 | — | — | 396 × 2 | 428 × 1 |
 | zone expanded, smallest frame 492 | 314 × 1 | 314 × 2 | — | — | 434 × 2 | 434 × 1 |
 
-[FACT] No rendered face of the ported views changes: the widest accepted lines of the clamped slots measure body 368.7, detail 344.7, footer 367.3 px (EV:106), all below 428, and a candidate fitItems rejected at 430 (PROTO:197) stays rejected at 428; the « +N » probe EV:145 is not a rendered face and is re-asserted at 428 (§6.1). Only the denominators EV prints change (EV:107 and each FACE measure), so §6.1 compares faces and widths, not those denominators. Every rendered line of the four ported views stays within; the witness faces equal Rôles' (EV:164-185). KIT `FOLD_TITLE = 290` (hrpn/render.js:36) is commented « 356 − 66 » (hrpn/tints.css:26) while PJ uses 358 for the card title: 2 px `unverified`, settled by the parity test (§6.3). Edge and summary labels (`edge-label`, 400 × 1, measured.ts:104) are measured by the DS only: `not covered` (§8 O3).
+[FACT] No rendered face of the ported views changes: the widest accepted lines of the clamped slots measure body 368.7, detail 344.7, footer 367.3 px (EV:106), all below 428, and a candidate fitItems rejected at 430 (PROTO:197) stays rejected at 428; the « +N » probe EV:145 is not a rendered face and is re-asserted at 428 (§6.1). Only the denominators EV prints change (EV:107 and each FACE measure), so §6.1 compares faces and widths, not those denominators. Every rendered line of the four ported views stays within; the witness faces equal Rôles' (EV:164-185). KIT `FOLD_TITLE = 290` (navi/render.js:36) is commented « 356 − 66 » (navi/tints.css:26) while PJ uses 358 for the card title: 2 px `unverified`, settled by the parity test (§6.3). Edge and summary labels (`edge-label`, 400 × 1, measured.ts:104) are measured by the DS only: `not covered` (§8 O3).
 
 ### 3.10 Label tables
 
@@ -545,7 +545,7 @@ The r1 red runs are history and are not ported; their conditions survive as nega
 
 - The embedded metrics table deep-equals the object parsed from KIT `src/governance-font-metrics.js`, whose SHA-256 is 5f868f9e… (EV:1); KIT absent → skip with reason.
 - `width`, the kicker rule and the line rule reproduce to 0.1 px: closed kickers (EV:112), F5 (EV:109-111), maxima (EV:106), RJ4, N23, N24 (EV:196-198).
-- The allocation table equals §3.9, derived from KIT `FOLD_TITLE` 290 (hrpn/render.js:36), the 66 px reserve (hrpn/tints.css:26-27), frame − 178 (src/architecture-layout.js:70-71) and the DS clamps (measure.ts:16-31, :104-127); the test fixes the 356/358 card title width from the kit sources.
+- The allocation table equals §3.9, derived from KIT `FOLD_TITLE` 290 (navi/render.js:36), the 66 px reserve (navi/tints.css:26-27), frame − 178 (src/architecture-layout.js:70-71) and the DS clamps (measure.ts:16-31, :104-127); the test fixes the 356/358 card title width from the kit sources.
 - Scope: metric and allocation parity. The kit's own face rules (kicker from the parent zone, footer from the root zone, KIT `src/governance-central.js:96-109`) are what archi replaces (PJ §8), so face equality with #711 scenes is not a goal.
 
 ## 7. Lots
