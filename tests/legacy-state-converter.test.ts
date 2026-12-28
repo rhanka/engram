@@ -53,7 +53,7 @@ function expectConverted(root: string, scope: string, path: string, original: st
   const converted = read(scope, path);
   expect(converted).not.toBe(original);
   expect(converted).not.toMatch(/graphify/i);
-  expect(migrateLegacyState(options)).toMatchObject({ changes: [], backups: [] });
+  expect(migrateLegacyState(options)).toMatchObject({ changes: [], backups: [], reports: [] });
   expect(read(scope, path)).toBe(converted);
   return converted;
 }
@@ -151,6 +151,7 @@ it("uses the existing home scope when CLAUDE_CONFIG_DIR selects the default dire
 });
 
 let simulatedFilesystem: { root: string; ignoreCase: boolean } | undefined;
+let simulatedInodes: Map<string, bigint> | undefined;
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
   const lstatSync = ((path: Parameters<typeof fs.lstatSync>[0], options?: Parameters<typeof fs.lstatSync>[1]) => {
@@ -162,7 +163,10 @@ vi.mock("node:fs", async (importOriginal) => {
         names.find((name) => name === requested);
       path = join(simulatedFilesystem.root, name ?? "nonexistent-test-entry");
     }
-    return fs.lstatSync(path, options);
+    const info = fs.lstatSync(path, options);
+    const inode = typeof path === "string" ? simulatedInodes?.get(path) : undefined;
+    if (info && inode !== undefined) Object.assign(info, { ino: options?.bigint ? inode : Number(inode) });
+    return info;
   }) as typeof fs.lstatSync;
   return { ...fs, lstatSync };
 });
@@ -197,18 +201,25 @@ it("keeps home conversion enabled around unrelated links, but refuses uncertain 
   expect(read(userDirectory, ".engram/other.json")).toBe(artifact);
 });
 
+const checksumPins = "a".repeat(64) + "  .graphify/pinned.json\n";
 it.each([
-  ["pins.json", JSON.stringify({ ".graphify/pinned.json": "a".repeat(64) })],
-  ["SHA256SUMS.txt", "a".repeat(64) + "  .graphify/pinned.json\n"],
-])("preserves home artifacts pinned by skills/%s", (name, manifest) => {
+  { name: "pins.json", manifest: JSON.stringify({ ".graphify/pinned.json": "a".repeat(64) }) },
+  { name: "SHA256SUMS.txt", manifest: checksumPins },
+  { name: "SHA256SUMS.txt", manifest: checksumPins, roundedIds: true },
+])("preserves home artifacts pinned by skills/$name (rounded IDs: $roundedIds)", ({ name, manifest, roundedIds }) => {
   const root = project();
   const userDirectory = project();
+  if (roundedIds) {
+    const inode = 1n << 55n;
+    simulatedInodes = new Map([[root, inode], [userDirectory, inode + 1n]]);
+  }
   const artifact = '{"schema":"graphify_graph_v1"}';
   put(userDirectory, `skills/${name}`, manifest);
   put(userDirectory, ".graphify/pinned.json", artifact);
   put(userDirectory, ".graphify/unpinned.json", artifact);
 
-  migrateLegacyState({ root, userDirectory, apply: true });
+  const result = migrateLegacyState({ root, userDirectory, apply: true });
+  expect(result.changes.map(({ root }) => root), result.reports.join("\n")).toEqual([userDirectory]);
 
   expect(read(userDirectory, ".engram/pinned.json")).toBe(artifact);
   expect(json(userDirectory, ".engram/unpinned.json").schema).toBe("engram_graph_v1");
@@ -262,6 +273,7 @@ it("refuses a hooks directory that contains a migration entry", () => {
 
 afterEach(() => {
   simulatedFilesystem = undefined;
+  simulatedInodes = undefined;
   for (const root of roots.splice(0)) {
     for (const parent of readdirSync(root)) {
       const path = join(root, parent, "readonly");
@@ -732,15 +744,30 @@ it("converts working directories and known path arrays without rewriting arbitra
   });
 });
 
+const legacyStateDir = ".graphify";
 it("copies invalid UTF-8 and duplicate JSON keys unchanged", () => {
   const root = project();
   const damaged = Buffer.concat([Buffer.from('{"schema":"graphify_graph_v1","label":"'), Buffer.from([0xff]), Buffer.from('"}')]);
-  put(root, ".graphify/duplicate.json", '{"label":"graphify","label":"custom"}');
-  writeFileSync(join(root, ".graphify/damaged.json"), damaged);
+  put(root, join(legacyStateDir, "duplicate.json"), '{"label":"graphify","label":"custom"}');
+  writeFileSync(join(root, legacyStateDir, "damaged.json"), damaged);
   const result = migrateLegacyState({ root, apply: true });
   expect(read(root, ".engram/duplicate.json")).toBe('{"label":"graphify","label":"custom"}');
   expect(readFileSync(join(root, ".engram/damaged.json"))).toEqual(damaged);
   expect(result.reports.join("\n")).toMatch(/invalid UTF-8/i);
+});
+
+it("retains the legacy state tree when graph.json contains invalid UTF-8", () => {
+  const root = project();
+  const graph = join(root, legacyStateDir, "graph.json");
+  const damaged = Buffer.from([0xff]);
+  mkdirSync(dirname(graph));
+  writeFileSync(graph, damaged);
+
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result).toMatchObject({ changes: [], backups: [] });
+  expect(result.reports.join("\n")).toContain(`${graph}: pin coverage uncertain`);
+  expect(readFileSync(graph)).toEqual(damaged);
+  expect(existsSync(join(root, ".engram"))).toBe(false);
 });
 
 it("rejects a tampered pending journal and gives rollback instructions", () => {

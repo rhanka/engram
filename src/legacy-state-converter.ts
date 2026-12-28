@@ -346,7 +346,7 @@ function planRoot(
     const couldHidePin = recursive || manifest;
     safely(() => {
       const info = inspect(root, path);
-      if (info && !(info.mode & 0o444)) {
+      if (info && !(info.mode & 0o444n)) {
         if (couldHidePin) uncertain(path);
         return;
       }
@@ -355,7 +355,7 @@ function planRoot(
         for (const item of readdirSync(location(path)).sort()) scan(join(path, item), true);
       } else if (info?.isFile()) {
         // Git for Windows and its shell can run scripts without POSIX execute bits.
-        const checkShebang = (process.platform === "win32" || (info.mode & 0o111)) && !extname(name) && info.size <= 1024 * 1024;
+        const checkShebang = (process.platform === "win32" || (info.mode & 0o111n)) && !extname(name) && info.size <= 1024n * 1024n;
         if (!shell && !environment && !manifest && !checkShebang) return;
         const bytes = readRegular(root, path);
         if (!isUtf8(bytes)) {
@@ -664,7 +664,9 @@ function planRoot(
 function runMigration(options: LegacyStateOptions): LegacyStateResult {
   const root = checkedRoot(options.root ?? ".");
   const user = options.userDirectory === undefined ? undefined : checkedRoot(options.userDirectory);
-  const sharedRoot = user !== undefined && sameEntry(lstatSync(root), lstatSync(user));
+  // A Windows file ID can exceed Number's integer precision.
+  const sharedRoot = user !== undefined &&
+    sameEntry(lstatSync(root, { bigint: true }), lstatSync(user, { bigint: true }));
   const home = sharedRoot ? root : user;
   const reports = new Set<string>();
   const report = (message: string) => reports.add(message);
@@ -674,17 +676,17 @@ function runMigration(options: LegacyStateOptions): LegacyStateResult {
   if (home && env.CLAUDE_CONFIG_DIR) {
     const configured = resolve(env.CLAUDE_CONFIG_DIR);
     try {
-      const entry = lstatSync(configured, { throwIfNoEntry: false });
+      const entry = lstatSync(configured, { bigint: true, throwIfNoEntry: false });
       if (entry) {
         if (!entry.isDirectory()) throw new UnsafePath(`${configured}: expected a Claude config directory`);
         const checked = checkedRoot(configured);
         // Both ordinary scopes already inspect their own .claude directory.
         const alreadyCovered = directories.some((directory) => {
-          const usual = lstatSync(join(directory, ".claude"), { throwIfNoEntry: false });
+          const usual = lstatSync(join(directory, ".claude"), { bigint: true, throwIfNoEntry: false });
           return usual && sameEntry(entry, usual);
         });
         if (!alreadyCovered) {
-          claudeConfig = directories.find((directory) => sameEntry(entry, lstatSync(directory))) ?? checked;
+          claudeConfig = directories.find((directory) => sameEntry(entry, lstatSync(directory, { bigint: true }))) ?? checked;
           if (!directories.includes(claudeConfig)) directories.push(claudeConfig);
         }
       }
@@ -752,10 +754,10 @@ function runMigration(options: LegacyStateOptions): LegacyStateResult {
 }
 
 function hasAncestor(directory: string, ancestor: string): boolean {
-  const identity = lstatSync(ancestor);
+  const identity = lstatSync(ancestor, { bigint: true });
   let parent = dirname(directory);
   while (parent !== directory) {
-    if (sameEntry(lstatSync(parent), identity)) return true;
+    if (sameEntry(lstatSync(parent, { bigint: true }), identity)) return true;
     directory = parent;
     parent = dirname(directory);
   }
