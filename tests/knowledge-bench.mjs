@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setImmediate as tick, setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 const script = fileURLToPath(import.meta.url);
@@ -26,9 +27,10 @@ const id = slot => 's:' + String(slot).padStart(8, '0');
 const slot = id => Number(id.slice(2));
 const city = cut => 'cut-' + cut.number;
 const inventories = cut => [cut.file, cut.file + '.hashes'];
-const count = Number(process.argv[3]);
-let size = workerData?.size ?? count, layout = workerData?.layout;
-let directory, quota = 10e9;
+const productLimit = 10e9, defaultFreeFloor = 43e9, defaultTimeLimit = 3600_000;
+let size = workerData?.size, layout = workerData?.layout;
+let directory, quota = productLimit, freeFloor = defaultFreeFloor;
+let reportProgress = () => {};
 
 class Refusal extends Error {
   constructor(code, detail) { super(detail); this.code = code; }
@@ -51,10 +53,11 @@ function readNumber(file, key) {
   return Number(fs.readFileSync(file, 'utf8').match(new RegExp('^' + key + ':\\s+(\\d+)', 'm'))?.[1]);
 }
 function resources() {
-  const disk = fs.statfsSync('/home');
+  const disk = fs.statfsSync(directory ?? base);
   const free = disk.bavail * disk.bsize;
   const available = readNumber('/proc/meminfo', 'MemAvailable') * 1024;
-  if (free < 43e9 || available < 8e9) throw new Refusal('host-floor', JSON.stringify({ free, available }));
+  if (free < freeFloor) throw new Refusal('free-floor', JSON.stringify({ free, freeFloor }));
+  if (available < 8e9) throw new Refusal('host-floor', JSON.stringify({ free, available }));
   return { free, available };
 }
 function footprint() {
@@ -65,7 +68,17 @@ function footprint() {
 }
 function reserve(bytes, lastCompleted) {
   resources();
-  if (footprint() + bytes > quota) throw new Refusal('quota', JSON.stringify({ lastCompleted, bytes, quota }));
+  const disk = footprint();
+  if (disk + bytes > quota) throw new Refusal('quota', JSON.stringify({ lastCompleted, bytes, disk, quota }));
+}
+
+function productDisk(disk) {
+  return { productThresholdBytes: productLimit, productExceeded: disk > productLimit,
+    productExceededByBytes: Math.max(0, disk - productLimit) };
+}
+
+function graphPreflight(count) {
+  if (count * 76 > fileLimit) throw new Refusal('graph-size', 'node lower bound ' + count * 76);
 }
 
 function placement(index, direction = 1) {
@@ -101,7 +114,9 @@ function buildInventory(cut) {
       reserve(pageBytes + 4096, page * pageSlots);
       const data = makePage(page, cut.number);
       hashes.push(digest(data)); fs.writeFileSync(fd, data);
+      if ((page + 1) % 250 === 0) reportProgress('inventory-' + cut.number, (page + 1) * pageSlots);
     }
+    reserve(Buffer.byteLength(JSON.stringify(hashes)) + 4096, size);
   } finally { fs.closeSync(fd); }
   fs.writeFileSync(cut.file + '.hashes', JSON.stringify(hashes));
   return { ...cut, root: rootOf(hashes), count: size - (cut.number === 2 ? size / pageSlots : 0), bytes: size * width };
@@ -197,14 +212,14 @@ function sqliteDdl() {
     index < 4 ? [[...part.matchAll(/^\s+[`"]([^"`]+)["`],?$/gm)].map(match => match[1]).join('\n')] :
       [...part.matchAll(/`([^`]+)`/g)].map(match => match[1])).join(';\n');
 }
-const dbFile = () => join(directory, 'projection.db');
-function database(driver, readOnly = false) {
-  if (driver === 'node:sqlite') return new DatabaseSync(dbFile(), { readOnly });
+const dbFile = cut => cut.db ?? join(directory, 'projection.db');
+function database(cut, driver, readOnly = false) {
+  if (driver === 'node:sqlite') return new DatabaseSync(dbFile(cut), { readOnly });
   const SQLite = createRequire(import.meta.url)('better-sqlite3');
-  return new SQLite(dbFile(), { readonly: readOnly });
+  return new SQLite(dbFile(cut), { readonly: readOnly });
 }
 function writeSqlite(cut, source, batch, driver) {
-  const db = database(driver), slug = city(cut);
+  const db = database(cut, driver), slug = city(cut);
   try {
     db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000');
     db.exec(sqliteDdl() + '; CREATE TABLE IF NOT EXISTS track_occurrences(city_slug,source_id,occurrence_id,target_id,position, PRIMARY KEY(city_slug,source_id,occurrence_id))');
@@ -226,6 +241,10 @@ function writeSqlite(cut, source, batch, driver) {
         }
       }
       db.exec('COMMIT');
+      if (cut.db) {
+        reserve(0, Math.min(start + batch, size));
+        reportProgress('sqlite-' + cut.number, Math.min(start + batch, size));
+      }
     }
     db.prepare('INSERT INTO graph_meta(city_slug,topology_signature) VALUES (?,?)').run(slug, cut.root);
     db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
@@ -272,6 +291,7 @@ async function remote(cut, url, totals) {
         while (pending.length >= pageBytes) {
           checkGenre(checked(pending.subarray(0, pageBytes), hashes, page++), cut);
           pending = pending.subarray(pageBytes);
+          if (page % 250 === 0) reportProgress('verify-http-' + cut.number, page * pageSlots);
         }
       }
       assert.equal(page, size / pageSlots); assert.equal(pending.length, 0);
@@ -288,7 +308,7 @@ function checkGenre(page, cut) {
 }
 async function prepare(cut, config) {
   const start = performance.now(), traffic = totals();
-  if (config.path === 'A' && cut.count * 76 > fileLimit) throw new Refusal('graph-size', 'node lower bound ' + cut.count * 76);
+  if (config.path === 'A') graphPreflight(cut.count);
   if (config.path === 'C') await (await remote(cut, config.url, traffic)).verify();
   else {
     const source = local(cut);
@@ -323,7 +343,7 @@ function graphReader(cut) {
     } };
 }
 function sqliteReader(cut, driver) {
-  const db = database(driver, true), slug = city(cut);
+  const db = database(cut, driver, true), slug = city(cut);
   db.exec('PRAGMA busy_timeout=5000');
   assert.equal(db.prepare('SELECT topology_signature FROM graph_meta WHERE city_slug=?').get(slug)?.topology_signature, cut.root);
   const item = db.prepare('SELECT id,label,type,props FROM graph_nodes WHERE city_slug=? AND id=?');
@@ -408,11 +428,19 @@ function percentiles(hist) {
   return { count, median: quantile(0.5), p95: quantile(0.95), max: (ordered.at(-1)?.[0] ?? 0) / 1000 };
 }
 function worker(task, data) {
-  const instance = new Worker(script, { workerData: { task, size, layout, directory, quota, ...data } });
+  const instance = new Worker(script, { workerData: { task, size, layout, directory, quota, freeFloor, ...data } });
   const result = new Promise((done, fail) => {
-    instance.once('message', message => message.error ? fail(new Refusal(message.code, message.error)) : done(message.result));
+    let reply;
+    instance.on('message', message => {
+      if (message.step) reportProgress(message.step, message.completed, message.disk);
+      else reply = message;
+    });
     instance.once('error', fail);
-    instance.once('exit', code => { if (code) fail(new Refusal('worker-exit', String(code))); });
+    instance.once('exit', code => {
+      if (code || !reply) fail(new Refusal('worker-exit', String(code)));
+      else if (reply.error) fail(new Refusal(reply.code, reply.error));
+      else done(reply.result);
+    });
   });
   return { instance, result };
 }
@@ -423,6 +451,77 @@ async function withDeadline(promise) {
       throw new Refusal('lookup-timeout', '2000 ms');
     })]);
   } finally { controller.abort(); }
+}
+
+// Update 10 labels per logical page, across entity types, in one WAL transaction.
+function writeIncremental(cut, driver) {
+  const db = database(cut, driver), slug = city(cut), start = performance.now();
+  try {
+    db.exec('PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000; PRAGMA wal_autocheckpoint=0');
+    const update = db.prepare("UPDATE graph_nodes SET label=label || '-updated', " +
+      "props=json_set(props, '$.label_en', json_extract(props, '$.label_en') || '-updated') WHERE city_slug=? AND id=?");
+    let changed = 0;
+    db.exec('BEGIN IMMEDIATE');
+    for (let page = 0; page < size / pageSlots; page++) {
+      if (page % 100 === 0) {
+        reserve(0, changed);
+        reportProgress('incremental-write', changed);
+      }
+      const first = page * pageSlots + (page % 100) * 10;
+      for (let offset = 0; offset < 10; offset++) changed += update.run(slug, id(first + offset)).changes;
+    }
+    assert.equal(changed, size / 100);
+    reserve(0, changed);
+    db.exec('COMMIT');
+    const commitMs = performance.now() - start;
+    const disk = footprint();
+    reserve(0, changed);
+    assert.equal(db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get().busy, 0);
+    return { changed, commitMs, checkpointMs: performance.now() - start - commitMs, disk };
+  } finally { db.close(); }
+}
+
+async function measureIncremental(reader, config) {
+  const start = performance.now(), samples = histogram();
+  const { instance, result } = worker('incremental', { cut: reader.cut, config });
+  let outcome, failure;
+  const finished = result.then(value => { outcome = value; }, error => { failure = error; });
+  const check = (index, expected) => {
+    const key = id(index), rev = reader.cut.number, before = performance.now();
+    const { label, label_en } = reader.node(key);
+    record(samples, performance.now() - before);
+    const baseLabel = key + '-' + rev;
+    const suffix = label.endsWith('-updated') ? '-updated' : '';
+    assert.equal(label, 'fr-' + baseLabel + suffix);
+    assert.equal(label_en, 'en-' + baseLabel + suffix);
+    if (expected !== undefined) assert.equal(Boolean(suffix), expected);
+    return Boolean(suffix);
+  };
+  let firstAnswerMs;
+  try {
+    while (!outcome && !failure) {
+      if (check(1) && firstAnswerMs === undefined) firstAnswerMs = performance.now() - start;
+      await sleep(5);
+    }
+    if (failure) throw failure;
+    check(1, true);
+    firstAnswerMs ??= performance.now() - start;
+    const lastPage = size / pageSlots - 1;
+    check(lastPage * pageSlots + (lastPage % 100) * 10 + 9, true);
+    check(10, false);
+    return { ...outcome, firstAnswerMs, reads: percentiles(samples) };
+  } finally { await instance.terminate(); await finished; }
+}
+
+function newCut(number, path) {
+  return { number, file: join(directory, 'inventory-' + number),
+    db: path === 'B' ? join(directory, 'projection.db-' + number) : undefined };
+}
+
+function removeCut(cut) {
+  const files = inventories(cut);
+  if (cut.db) files.push(cut.db, cut.db + '-wal', cut.db + '-shm');
+  for (const file of files) fs.rmSync(file, { force: true });
 }
 async function exercise(first, cuts, config, traffic) {
   let reader = first, candidate, switchedAt, phase, offlineMisses = 0;
@@ -442,6 +541,7 @@ async function exercise(first, cuts, config, traffic) {
           if (switched) {
             const old = reader;
             reader = candidate; candidate = undefined; old.close();
+            if (config.reduced) removeCut(old.cut);
             reader.source.useTraffic?.(traffic);
             switchedAt = performance.now();
           }
@@ -497,12 +597,25 @@ async function exercise(first, cuts, config, traffic) {
   }
   try {
     reader.checkProjection();
-    phase = 'rest-1'; process.send({ phase, result: await trace() });
-    for (const cut of cuts.slice(1)) {
+    phase = 'rest-1';
+    if (config.reduced) reportProgress(phase, 0);
+    process.send({ phase, result: await trace() });
+    for (const number of [2, 3]) {
+      if (config.reduced) reportProgress('inventory-' + number, 0);
+      const cut = config.reduced ? await worker('inventory', { cut: newCut(number, config.path), progress: true }).result : cuts[number - 1];
+      if (config.reduced) {
+        const registered = once(process, 'message');
+        process.send({ phase: 'inventory', cut });
+        await registered;
+        reportProgress('prepare-' + number, 0);
+      }
       phase = 'update-' + cut.number; process.send({ phase, result: await refresh(cut, config) });
-      phase = 'rest-' + cut.number; process.send({ phase, result: await trace() });
+      phase = 'rest-' + cut.number;
+      if (config.reduced) reportProgress(phase, 0);
+      process.send({ phase, result: await trace() });
     }
     phase = 'offline';
+    if (config.reduced) reportProgress(phase, 0);
     const offline = await trace(true);
     if (config.path === 'C') {
       reader.source.clear();
@@ -511,11 +624,16 @@ async function exercise(first, cuts, config, traffic) {
       await assert.rejects(reader.source.page(0, false, true), { code: 'remote-root' });
     }
     process.send({ phase, result: offline, traffic });
+    if (config.reduced && config.path === 'B') {
+      reportProgress('incremental', 0);
+      process.send({ phase: 'incremental', result: await measureIncremental(reader, config) });
+    }
   } finally { candidate?.close(); reader.close(); }
 }
 
 async function child(config) {
-  ({ size, layout, directory, quota } = config);
+  ({ size, layout, directory, quota, freeFloor } = config);
+  if (config.reduced) reportProgress = (step, completed, disk = footprint()) => process.send({ phase: 'progress', step, completed, disk });
   const { cuts } = config, traffic = totals();
   if (config.role === 'build') return process.send({ phase: 'build', result: await prepare(cuts[0], config) });
   const reader = await open(cuts[0], config, traffic);
@@ -529,7 +647,7 @@ async function child(config) {
   } catch (error) { if (config.role !== 'run' || config.fault) reader.close(); throw error; }
 }
 
-function serve(cuts, traffic) {
+function serve(cuts, traffic, reduced) {
   const server = createServer(async (request, response) => {
     const [path, probe] = request.url.split('?'), [, root, name] = path.split('/');
     const cut = cuts.find(cut => cut.root === root);
@@ -539,6 +657,7 @@ function serve(cuts, traffic) {
     const start = performance.now();
     await sleep(delay);
     if (response.destroyed) return;
+    if (reduced && probe === 'wrong') { response.writeHead(200, { 'x-root': 'wrong-root' }).end(); return; }
     const source = probe === 'wrong' ? cuts[0] : cut;
     const file = name === 'hashes' ? source.file + '.hashes' : source.file;
     const range = /^\d+$/.test(name) ? { start: Number(name) * pageBytes, end: (Number(name) + 1) * pageBytes - 1 } : {};
@@ -569,23 +688,75 @@ function selectDriver() {
   }
 }
 
+const markerKind = 'engram-knowledge-bench-v1';
+const bootId = () => fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
+function processStart(pid) {
+  let stat;
+  try { stat = fs.readFileSync('/proc/' + pid + '/stat', 'utf8'); }
+  catch (error) { if (['ENOENT', 'ESRCH'].includes(error.code)) return null; throw error; }
+  const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+  return fields[0] === 'Z' ? null : fields[19];
+}
+function cleanLeftovers(emit) {
+  if (!fs.existsSync(base)) return;
+  const boot = bootId();
+  for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^knowledge-bench-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
+    const path = join(base, entry.name), marker = join(path, 'owner');
+    if (!fs.lstatSync(marker, { throwIfNoEntry: false })?.isFile()) continue;
+    let owner;
+    try { owner = JSON.parse(fs.readFileSync(marker, 'utf8')); }
+    catch (error) { if (error instanceof SyntaxError || error.code === 'ENOENT') continue; throw error; }
+    if (owner?.kind !== markerKind || typeof owner.boot !== 'string' || !Array.isArray(owner.processes) ||
+      owner.processes.length < 1 || owner.processes.length > 2 || !owner.processes.every(identity =>
+        Number.isSafeInteger(identity?.pid) && identity.pid > 0 && /^\d+$/.test(identity.start))) continue;
+    if (owner.boot === boot && owner.processes.some(({ pid, start }) => processStart(pid) === start)) {
+      emit({ event: 'cleanup-skipped', path, reason: 'live-process' });
+      continue;
+    }
+    fs.rmSync(path, { recursive: true, force: true });
+    emit({ event: 'leftover-removed', path });
+  }
+}
+
 export async function runBench(options) {
-  size = options.size; quota = options.quota ?? 10e9;
+  size = options.size; quota = options.quota ?? productLimit; freeFloor = options.freeFloor ?? defaultFreeFloor;
+  const timeLimitMs = options.timeLimitMs ?? defaultTimeLimit, started = performance.now();
+  const trials = options.trials ?? (options.test || options.reduced ? 1 : 3);
+  directory = undefined;
   const emit = (event, data = {}) => options.emit({ event, size, ...data });
   const abort = new AbortController(), signal = abort.signal;
   const interrupt = () => abort.abort(new Refusal('interrupted', 'SIGINT or SIGTERM'));
   process.on('SIGINT', interrupt); process.on('SIGTERM', interrupt);
-  let root, active, peak, server, failure, limitError;
+  let root, owner, active, peak, server, failure, limitError, maxDisk = 0;
+  let lastProgress = { step: 'host-preflight' };
+  function sampleDisk(disk) {
+    if (peak) peak.disk = Math.max(peak.disk, disk);
+    maxDisk = Math.max(maxDisk, disk);
+  }
+  function progress(step, completed, disk = root ? footprint() : 0) {
+    lastProgress = { step, completed };
+    sampleDisk(disk);
+    emit('progress', { layout, ...lastProgress, disk, elapsedMs: Math.round(performance.now() - started) });
+  }
+  reportProgress = progress;
+  function mark(pid) {
+    const processes = pid ? [...owner.processes, { pid, start: processStart(pid) }] : owner.processes;
+    const temp = join(root, 'owner.next');
+    fs.writeFileSync(temp, JSON.stringify({ ...owner, processes }));
+    fs.renameSync(temp, join(root, 'owner'));
+  }
   function monitor() {
-    resources();
     const pids = [process.pid, active?.pid].filter(Boolean);
     const sum = key => pids.reduce((total, pid) => {
       try { return total + (readNumber('/proc/' + pid + '/status', key) || 0) * 1024; }
       catch (error) { if (error.code !== 'ENOENT' && error.code !== 'ESRCH') throw error; return total; }
     }, 0);
     const disk = root ? footprint() : 0, rss = sum('VmRSS'), swap = sum('VmSwap');
+    sampleDisk(disk);
+    resources();
     if (peak) {
-      peak.disk = Math.max(peak.disk, disk); peak.rss = Math.max(peak.rss, rss); peak.swap = Math.max(peak.swap, swap);
+      peak.rss = Math.max(peak.rss, rss); peak.swap = Math.max(peak.swap, swap);
       if (swap || rss > peak.rssLimit) throw new Refusal('memory', JSON.stringify(peak));
     }
     if (disk > quota) throw new Refusal('quota', JSON.stringify({ disk, quota }));
@@ -599,27 +770,55 @@ export async function runBench(options) {
     let error;
     active.on('message', message => {
       if (message.error) error = new Refusal(message.code, message.error);
-      else receive(message, performance.now() - start);
+      else if (message.phase === 'progress') progress(message.step, message.completed, message.disk);
+      else {
+        if (message.phase === 'incremental') sampleDisk(message.result.disk);
+        receive(message, performance.now() - start);
+        if (message.phase === 'inventory') active.send('registered');
+      }
     });
     const exit = once(active, 'exit');
-    active.send({ size, layout, directory, quota, ...config });
     try {
+      mark(active.pid);
+      active.send({ size, layout, directory, quota, freeFloor, ...config });
       const [code, killed] = await exit;
       signal.throwIfAborted();
       if (limitError) throw limitError;
       if (error) throw error;
       if (code !== 0) throw new Refusal('child-exit', String(killed ?? code));
-    } finally { signal.removeEventListener('abort', terminate); active = undefined; }
+    } finally {
+      if (active.exitCode === null && active.signalCode === null) { terminate(); await exit; }
+      signal.removeEventListener('abort', terminate); active = undefined;
+    }
   }
   const monitorTimer = setInterval(() => {
     try { monitor(); } catch (error) {
-      if (active && peak && ['memory', 'quota'].includes(error.code)) {
+      if (!options.reduced && active && peak && ['memory', 'quota'].includes(error.code)) {
         limitError ??= error;
         active.kill('SIGKILL');
       } else abort.abort(error);
     }
   }, 100).unref();
+  const deadline = setTimeout(() => abort.abort(new Refusal('time-limit', JSON.stringify({ timeLimitMs, ...lastProgress }))), timeLimitMs).unref();
+  const heartbeat = setInterval(() => progress(lastProgress.step, lastProgress.completed), 10_000).unref();
+  async function inventory(cut) {
+    signal.throwIfAborted();
+    progress('inventory-' + cut.number, 0);
+    const { instance, result } = worker('inventory', { cut, progress: options.reduced });
+    const cancel = () => { void instance.terminate(); };
+    signal.addEventListener('abort', cancel, { once: true });
+    try { return await result; }
+    finally { signal.removeEventListener('abort', cancel); }
+  }
   try {
+    if (options.reduced) {
+      // Per entity: two fixed-width inventories, two SQLite versions (~430 B each at scale), and 50 B of WAL margin.
+      emit('plan', { matrix: 'reduced', trials, expectedPeakBytes: size * (2 * width + 860 + 50),
+        freeFloorBytes: freeFloor, quotaBytes: quota, timeLimitMs, productThresholdBytes: productLimit });
+      try { graphPreflight(size); emit('preflight', { path: 'A', status: 'passed', selected: false }); }
+      catch (error) { emit('refusal', { path: 'A', status: 'preflight', code: error.code, detail: error.message }); }
+    }
+    fs.mkdirSync(base, { recursive: true });
     const initial = resources(), until = performance.now() + 600_000;
     while (loadavg()[0] > 24 && performance.now() < until && !options.test) {
       await sleep(1000, undefined, { signal }); resources();
@@ -631,50 +830,62 @@ export async function runBench(options) {
       filesystemMagic: fs.statfsSync('.').type.toString(16), load: loadavg(), initial, seed: 27122026,
       governor: optional('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor'), power: optional('/sys/firmware/acpi/platform_profile'),
       imposedServerDelayMs: delay });
-    fs.mkdirSync(base, { recursive: true });
     root = directory = fs.mkdtempSync(join(base, 'knowledge-bench-'));
-    fs.writeFileSync(join(root, 'owner'), JSON.stringify({ pid: process.pid, started: Date.now() }));
+    owner = { kind: markerKind, boot: bootId(), processes: [{ pid: process.pid, start: processStart(process.pid) }] };
+    mark();
     emit('workspace', { path: root });
-    for (layout of options.test ? ['spread'] : ['near', 'spread']) {
+    for (layout of options.test || options.reduced ? ['spread'] : ['near', 'spread']) {
       const cuts = [];
-      for (const number of [1, 2, 3]) {
-        const { instance, result } = worker('inventory', { cut: { number, file: join(root, 'inventory-' + number) } });
-        const cancel = () => { void instance.terminate(); };
-        signal.addEventListener('abort', cancel, { once: true });
-        try { cuts.push(await result); }
-        finally { signal.removeEventListener('abort', cancel); }
+      if (!options.reduced) {
+        for (const number of [1, 2, 3]) cuts.push(await inventory(newCut(number)));
+        emit('inventories', { layout, cuts: cuts.map(({ file, ...cut }) => cut) });
       }
-      emit('inventories', { layout, cuts: cuts.map(({ file, ...cut }) => cut) });
       const serverTraffic = { responses: 0, waitMs: 0, bytes: 0 };
-      server = serve(cuts, serverTraffic);
+      server = serve(cuts, serverTraffic, options.reduced);
       await once(server, 'listening');
       const url = 'http://127.0.0.1:' + server.address().port;
-      for (let trial = 0; trial < (options.test ? 1 : 3); trial++) {
-        const paths = ['A', 'B', 'C'];
-        for (const path of options.test ? [options.path ?? 'A'] : [...paths.slice(trial), ...paths.slice(0, trial)]) {
-          for (const batch of path === 'B' ? [1000, 50_000] : [null]) {
+      for (let trial = 0; trial < trials; trial++) {
+        const paths = options.reduced ? ['B', 'C'] : options.test ? [options.path ?? 'A'] : ['A', 'B', 'C'];
+        const rotation = trial % paths.length;
+        for (const path of [...paths.slice(rotation), ...paths.slice(0, rotation)]) {
+          for (const batch of path === 'B' ? options.reduced ? [50_000] : [1000, 50_000] : [null]) {
             const tags = { layout, trial: trial + 1, path, batch }, startingTraffic = { ...serverTraffic };
             const log = (event, details) => emit(event, { ...tags, ...details });
-            const config = { path, batch, driver: driver.driver, cuts, url, fault: options.fault };
+            const config = { path, batch, driver: driver.driver, cuts, url, fault: options.fault, reduced: options.reduced };
             peak = { disk: footprint(), rss: 0, swap: 0, rssLimit: Math.min(12e9, initial.available - 4e9) };
             log('trial', { load: loadavg() });
             try {
+              if (options.reduced) {
+                cuts.push(await inventory(newCut(1, path)));
+                const { file, db, ...cut } = cuts[0];
+                log('inventory', { cut });
+                progress('build-' + path, 0);
+              }
               await launch({ ...config, role: 'build' }, message => log(message.phase, { result: message.result }));
               for (let start = 1; start <= (options.test ? 1 : 5); start++) {
+                if (options.reduced) progress('start-' + path + '-' + start, 0);
                 await launch({ ...config, role: start === 5 || options.test ? 'run' : 'start' }, (message, ms) => {
                   const { phase, ...data } = message;
+                  if (phase === 'inventory') {
+                    cuts.push(data.cut);
+                    const { file, db, ...cut } = data.cut;
+                    log(phase, { cut });
+                    return;
+                  }
+                  lastProgress = { step: phase };
                   log(phase, { ...data, ...(phase === 'start' ? { start, ms } : {}) });
                 });
               }
               monitor();
-              log('complete', { ...peak, steadyDisk: footprint(), load: loadavg(),
+              log('complete', { ...peak, ...(options.reduced ? productDisk(peak.disk) : {}), steadyDisk: footprint(), load: loadavg(),
                 server: Object.fromEntries(Object.entries(serverTraffic).map(([key, value]) => [key, value - startingTraffic[key]])) });
             } catch (error) {
               failure = error;
               log('refusal', { code: error.code ?? 'failure', detail: error.message, ...peak });
-              if (signal.aborted || options.test) throw error;
+              if (signal.aborted || options.test || (options.reduced && ['quota', 'memory', 'free-floor', 'host-floor'].includes(error.code))) throw error;
             } finally {
               peak = undefined; limitError = undefined;
+              if (options.reduced) for (const cut of cuts.splice(0)) removeCut(cut);
               for (const name of fs.readdirSync(root)) {
                 if (name.endsWith('.graph') || name.startsWith('projection.db')) fs.rmSync(join(root, name), { force: true });
               }
@@ -690,32 +901,68 @@ export async function runBench(options) {
     emit('stopped', { code: failure.code ?? 'failure', detail: failure.message });
   } finally {
     clearInterval(monitorTimer);
+    clearInterval(heartbeat);
+    clearTimeout(deadline);
     if (server) { server.closeAllConnections(); await new Promise(done => server.close(done)); }
     if (root) fs.rmSync(root, { recursive: true });
     process.removeListener('SIGINT', interrupt); process.removeListener('SIGTERM', interrupt);
+    directory = undefined;
+    reportProgress = () => {};
+    if (options.reduced || options.quota !== undefined) emit('summary', { peakDiskBytes: maxDisk, ...productDisk(maxDisk),
+      elapsedMs: Math.round(performance.now() - started), status: failure?.code ?? (failure ? 'failure' : 'complete') });
     emit('cleaned', { path: root });
   }
   return failure?.code ?? (failure ? 'failure' : null);
 }
 
 function errorMessage(error) { return { error: error.message, code: error.code }; }
+
+const usage = 'Usage: node tests/knowledge-bench.mjs --size {10000|100000|1000000|10000000} ' +
+  '[--reduced] [--trials N] [--quota-gb GB] [--free-floor-gb GB] [--time-limit-seconds S]\n' +
+  '       node tests/knowledge-bench.mjs --cleanup';
+function cliOptions() {
+  const { values } = parseArgs({ options: {
+    size: { type: 'string' }, reduced: { type: 'boolean' }, trials: { type: 'string' },
+    'quota-gb': { type: 'string' }, 'free-floor-gb': { type: 'string' }, 'time-limit-seconds': { type: 'string' },
+    cleanup: { type: 'boolean' }, help: { type: 'boolean' },
+  } });
+  if (values.help) return { help: true };
+  if (values.cleanup && Object.keys(values).length === 1) return { cleanup: true };
+  const size = Number(values.size);
+  if (values.cleanup || ![10_000, 100_000, 1_000_000, 10_000_000].includes(size)) throw new Error('Select a supported --size or --cleanup');
+  function number(name, factor, min, max = Number.MAX_SAFE_INTEGER) {
+    if (values[name] === undefined) return undefined;
+    const value = Number(values[name]) * factor;
+    if (!values[name].trim() || !Number.isSafeInteger(value) || value < min || value > max) throw new Error('Invalid --' + name);
+    return value;
+  }
+  return { size, reduced: values.reduced, trials: number('trials', 1, 1), quota: number('quota-gb', 1e9, 1),
+    freeFloor: number('free-floor-gb', 1e9, 0), timeLimitMs: number('time-limit-seconds', 1000, 1, defaultTimeLimit) };
+}
+
 if (!isMainThread) {
-  ({ directory, quota } = workerData);
+  ({ directory, quota, freeFloor } = workerData);
   try {
-    const { task, cut, config } = workerData;
-    parentPort.postMessage({ result: task === 'inventory' ? buildInventory(cut) : await prepare(cut, config) });
+    const { task, cut, config, progress } = workerData;
+    if (progress || config?.reduced) reportProgress = (step, completed) => parentPort.postMessage({ step, completed, disk: footprint() });
+    const result = task === 'inventory' ? buildInventory(cut) : task === 'incremental' ? writeIncremental(cut, config.driver) : await prepare(cut, config);
+    parentPort.postMessage({ result });
   } catch (error) { parentPort.postMessage(errorMessage(error)); }
 } else if (process.argv[1] && resolve(process.argv[1]) === script) {
   if (process.argv[2] === '--child' && process.send) {
+    const orphan = () => process.exit(1);
+    process.on('disconnect', orphan);
     try { await child((await once(process, 'message'))[0]); }
-    catch (error) { process.send(errorMessage(error)); process.exitCode = 1; }
+    catch (error) { if (process.connected) process.send(errorMessage(error)); process.exitCode = 1; }
+    process.removeListener('disconnect', orphan);
     process.disconnect();
-  } else if (process.argv[2] === '--size' && process.argv.length === 4 &&
-    [10_000, 100_000, 1_000_000, 10_000_000].includes(count)) {
-    const failed = await runBench({ size: count, emit: row => console.log(JSON.stringify(row)) });
-    if (failed) process.exitCode = 1;
   } else {
-    console.error('Usage: node tests/knowledge-bench.mjs --size {10000|100000|1000000|10000000}');
-    process.exitCode = 2;
+    let options;
+    try { options = cliOptions(); }
+    catch (error) { console.error(error.message + '\n' + usage); process.exitCode = 2; }
+    const emit = row => console.log(JSON.stringify(row));
+    if (options?.help) console.log(usage);
+    else if (options?.cleanup) cleanLeftovers(emit);
+    else if (options && await runBench({ ...options, emit })) process.exitCode = 1;
   }
 }

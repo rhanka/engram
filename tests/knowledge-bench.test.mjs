@@ -23,6 +23,8 @@ async function scenario(options, expectedCode, expectedDetail) {
 await scenario({ fault: 'wrong' }, 'ERR_ASSERTION', 'wrong answer');
 await scenario({ fault: 'mixed' }, 'ERR_ASSERTION', 'mixed version');
 await scenario({ quota: 64_000 }, 'quota', 'lastCompleted');
+await scenario({ reduced: true, quota: 4_000_000 }, 'quota', 'lastCompleted');
+await scenario({ reduced: true, timeLimitMs: 500 }, 'time-limit', 'timeLimitMs');
 await scenario({ interrupt: true }, 'interrupted', 'SIGINT');
 for (const path of ['A', 'B']) {
   const events = await scenario({ path }, null);
