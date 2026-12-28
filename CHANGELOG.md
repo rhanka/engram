@@ -1,15 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.37.0 (2026-12-28)
+
+- **Convert older projects with this release.** It is the last one that carries the converter. `engram migrate-state` now covers state folders, configuration and ignore files, assistant files and Git integrations; 0.36.0 converted only the oldest output folder. Preview with `npx @sentropic/engram@0.37.0 migrate-state --dry-run --user`, then run the same command with `--apply --user`. The originals stay in a dated backup.
+- **Rename environment variables yourself.** The converter lists the old names it finds in `.env` files, shell scripts and the process environment, and does not edit them. Rename each one to its `ENGRAM_*` equivalent. When Engram reads an old name, it stops and gives you the new one.
+- **Convert a project before opening it.** Engram now reads and writes project state under the Engram names only. An older project is refused with a pointer to `engram migrate-state`, and its files are left untouched.
+- **Convert older assistant and Git installations before refreshing them.** Run `engram migrate-state --dry-run --user` and then `engram migrate-state --apply --user`. Use `engram install --platform <name>`, `engram hook install`, `engram://` MCP resource URIs, and `ENGRAM_GATE=1` for the repository merge gate. The converter reports custom integration references for manual review.
+- **Preserve protected project files during conversion.** Run `engram migrate-state --dry-run` to preview the migration. The converter recognizes current minified Studio refusal guards, preserves YAML with integrity fields, and keeps original project file and directory paths when pin coverage is uncertain.
+- **Use the Engram package and command.** The deprecated CLI alias and the two forwarding packages have been retired from this repository. Install with `npm install @sentropic/engram`, run `engram --help`, and preview legacy project conversion with `engram migrate-state --dry-run`.
+- **Use Engram names in TypeScript imports.** Update imports to `resolveEngramPaths`, `scanPortableEngramArtifacts`, `planLegacyOutputMigration`, `migrateLegacyOutput`, `createEngramMesh` and the corresponding Engram types. Read working paths from the `scratch` property of `resolveEngramPaths()`. Run `npx tsc --noEmit` in the consuming project after updating the imports.
 - **Update Studio export imports.** The `LEGACY_BUNDLE_KEY` export was removed. Use `ENGRAM_BUNDLE_KEY` for the current offline bundle global.
 - **Use the Engram Whisper model cache.** Audio transcription now uses the Engram cache by default. Set `ENGRAM_WHISPER_CACHE_DIR=/path/to/faster-whisper` before running `engram extract` to reuse an existing model cache.
-- **Convert older assistant and Git installations before refreshing them.** Run `engram migrate-state --dry-run --user` and then `engram migrate-state --apply --user`. Use `engram install --platform <name>`, `engram hook install`, `engram://` MCP resource URIs, and `ENGRAM_GATE=1` for the repository merge gate. The converter reports custom integration references for manual review.
-- **Use Engram names in TypeScript imports.** Update imports to `resolveEngramPaths`, `scanPortableEngramArtifacts`, `planLegacyOutputMigration`, `migrateLegacyOutput`, `createEngramMesh` and the corresponding Engram types. Read working paths from the `scratch` property of `resolveEngramPaths()`. Run `npx tsc --noEmit` in the consuming project after updating the imports.
-- **Preserve protected project files during conversion.** Run `engram migrate-state --dry-run` to preview the migration. The converter recognizes current minified Studio refusal guards, preserves YAML with integrity fields, and keeps original project file and directory paths when pin coverage is uncertain.
-
-- **Use the Engram package and command.** The deprecated CLI alias and the two forwarding packages have been retired from this repository. Install with `npm install @sentropic/engram`, run `engram --help`, and preview legacy project conversion with `engram migrate-state --dry-run`.
-
+- **Use Engram under the Apache License 2.0.** Earlier versions were released under MIT. Third-party code and data keep their own licences, listed in `NOTICE`.
 - **Compare evaluation scores across paired clusters.** The new `@sentropic/engram/evaluation` entry provides precision, recall, F1, Clopper–Pearson intervals, paired cluster bootstrap comparisons, and a configurable acceptance rule. See [the evaluation guide](docs/evaluation.md).
+- **Build ontology families on a bounded surface.** The new `@sentropic/engram/authoring` and `@sentropic/engram/authoring/xml` entries export the functions and types that ontology packages need, so they no longer reach into internal modules.
+- **Admit fragrance proposals with signed reviews.** New commands check a directory of proposals, build a candidate without writing the head, sign it with the reviewer's Ed25519 key and admit the batch atomically. The `fragrance` 0.2.0 profile ships beside 0.1.0.
+- **Encode handoff bundles from a corpus.** `@sentropic/engram/corpus` adds `encodeSessionHandoff` and `encodeDreamHandoff`, which return canonical bytes and their digest. It also adds `groundBackend`, which ties a documented default backend to the call that returns it, or says why it cannot.
+- **Find the diagram intents contract in the package.** `contracts/diagram-intents-1.json`, which the registry has referenced since 0.29.2, now ships with it.
+- **Follow the work that is not in this package yet.** The repository also gains third-party lineage registration, the `@sentropic/engram-ontologies` catalogue with draft change-management and client-sourcing editions, and a draft profile for presentations and videos.
 
 ## 0.36.0 (2026-12-20)
 
