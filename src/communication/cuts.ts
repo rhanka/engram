@@ -1,6 +1,7 @@
 import { canonDecimal, compareDecimal } from "../decimal.js";
 import { isRecord } from "../profile-validate.js";
 import { fields, nonblank, strings } from "./attributes.js";
+import { validateMedia } from "./media.js";
 import type { CommunicationGraph } from "./validate.js";
 
 const sharedText = new Map([
@@ -193,12 +194,14 @@ function ordered(graph: CommunicationGraph, owner: string, relation: string, kin
 
 function cutAppearances(graph: CommunicationGraph, steps: string[], film: boolean, errors: string[]) {
   const first = new Map<string, Appearance>();
+  const conveyed = new Map<string, Set<string>>();
   let index = 0;
   for (const step of steps) {
     const shots = ordered(graph, step, "hasShot", "shots", errors);
     if (film && !shots.length) errors.push(`${step}: film step must have a shot`);
     if (!film && shots.length) errors.push(`${step}: talk step cannot have shots`);
     const positions = film ? shots : [step];
+    for (const position of positions) conveyed.set(position, new Set());
     if (film) for (const shot of shots) {
       if (!graph.targets(shot, "shows").some(id => graph.byId.get(id)?.node_type === "PresentationObject" && graph.attrs(id).kind !== "audio")) {
         errors.push(`${shot}: film shot must show a visual`);
@@ -217,6 +220,7 @@ function cutAppearances(graph: CommunicationGraph, steps: string[], film: boolea
       }
       if (!Array.isArray(selected) || selected.length === 0) continue;
       const applicable = new Set(selected);
+      for (const position of applicable) conveyed.get(position)?.add(target);
       const offset = positions.findIndex(id => applicable.has(id));
       const at: Appearance = { index: index + offset, step: sequenceOf(graph, step),
         ...(film && { shot: sequenceOf(graph, positions[offset]!) }) };
@@ -230,11 +234,12 @@ function cutAppearances(graph: CommunicationGraph, steps: string[], film: boolea
     if (!conveysMessage) errors.push(`${step}: step must convey a message`);
     index += positions.length;
   }
-  return first;
+  return { first, conveyed };
 }
 
 export function validateCuts(graph: CommunicationGraph, errors: string[]) {
   checkCycles(graph, errors);
+  const checkMediaUses = validateMedia(graph, errors);
   const core = graph.ofType("Message").filter(node => fields(node).priority === "core").map(node => node.id);
   const cuts = graph.ofType("Scenario").map(({ id }) => {
     const { mode, support, language, target } = graph.attrs(id);
@@ -249,8 +254,9 @@ export function validateCuts(graph: CommunicationGraph, errors: string[]) {
       errors.push(`${id}: audience ${audience} is outside the artifact's intended audiences`);
     }
     const steps = ordered(graph, id, "hasStep", "steps", errors);
-    const first = cutAppearances(graph, steps, film, errors);
+    const { first, conveyed } = cutAppearances(graph, steps, film, errors);
     checkTiming(graph, id, steps, film, audience, errors);
+    checkMediaUses(id, steps, film, conveyed);
     const omissions = new Set<string>();
     for (const edge of graph.out(id, "omits")) {
       if (!core.includes(edge.target) || first.has(edge.target)) errors.push(`${id}: invalid omission of ${edge.target}`);
