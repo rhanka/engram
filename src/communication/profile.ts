@@ -63,7 +63,11 @@ export function checkCommunicationShape(input: unknown, state: CommunicationProf
       continue;
     }
     errors.push(...checkAttributes(node.attributes, state.template.node_types[type]?.attributes ?? {}, typeOf)
-      .map(message => `${node.id}: ${message}`));
+      .map(message => {
+        const code = message.startsWith("states") ? "comm-state-sequence "
+          : /^quantity[. ]/.test(message) ? "comm-quantity " : "";
+        return `${node.id}: ${code}${message}`;
+      }));
   }
   const declarations = state.template.relation_types ?? {};
   for (const edge of edges) {
@@ -76,7 +80,13 @@ export function checkCommunicationShape(input: unknown, state: CommunicationProf
     const relation = Object.hasOwn(declarations, relationName) ? declarations[relationName] : undefined;
     if (!relation) errors.push(`${name}: unknown communication relation`);
     errors.push(...checkAttributes(edge.attributes, relation?.attributes ?? {}, typeOf)
-      .map(message => `${name}: ${message}`));
+      .map(message => {
+        const code = relationName === "shows" && /^(projection|visibleParts|selection|highlight|intent|crop|view)\b/.test(message)
+          ? "comm-framing "
+          : relationName === "illustrates" && message.startsWith("parts") ? "comm-part-binding "
+          : relationName === "fedBy" && /^points\[\d+\]\.(value|unit)\b/.test(message) ? "comm-quantity " : "";
+        return `${name}: ${code}${message}`;
+      }));
   }
   return { baseErrors: base.baseErrors, errors };
 }

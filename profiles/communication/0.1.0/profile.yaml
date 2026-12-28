@@ -11,7 +11,7 @@ node_types:
       namespace: *key
       title: &localized {kind: collection, required: true, minItems: 1, item: {kind: record, attributes: {lang: *key, text: {kind: string, required: true, minLength: 1}}}}
       purpose: *localized
-      languages: &keys {kind: collection, required: true, minItems: 1, item: *key}
+      languages: &keys {kind: collection, required: true, minItems: 1, item: {kind: string, required: true, minLength: 1, pattern: '^\S$|^\S[\s\S]*\S$'}}
       request: &optionalLocalized {kind: collection, minItems: 1, item: {kind: record, attributes: {lang: *key, text: {kind: string, required: true, minLength: 1}}}}
       stakes: *optionalLocalized
   Audience:
@@ -39,7 +39,7 @@ node_types:
       period: {kind: string, required: true, minLength: 1}
       epistemicStatus: {kind: enum, required: true, values: [reported, derived, hypothesis, illustrative]}
       truthValue: &flag {kind: boolean}
-      quantity: {kind: record, attributes: {value: &decimal {kind: string, required: true, pattern: '^-?[0-9]+$|^-?[0-9]+[.][0-9]+$'}, unit: {kind: string, required: true, minLength: 1}}}
+      quantity: {kind: record, attributes: {value: &decimal {kind: string, required: true, pattern: '^-?[0-9]+$|^-?[0-9]+[.][0-9]+$'}, unit: *key}}
   EvidenceBinding:
     attributes: {localKey: *key, sourceUri: {kind: string, required: true, minLength: 1}, locator: {kind: string, required: true, minLength: 1}, digest: *digest}
   Scenario:
@@ -66,8 +66,10 @@ node_types:
       text: *localized
       speech: *optionalLocalized
       captions: *optionalLocalized
+      direction: *optionalLocalized
+      states: {kind: collection, minItems: 1, item: {kind: record, attributes: {atMs: {kind: integer, required: true, min: 0}, claimIds: {kind: collection, required: true, minItems: 1, item: {kind: ref, targetTypes: [Claim]}}, transition: {kind: enum, values: [cut, interpolate]}}}}
       creditLines: &creditLines {kind: collection, minItems: 1, item: {kind: string, required: true, minLength: 1}}
-      borrowed: &optionalKeys {kind: collection, minItems: 1, item: *key}
+      borrowed: &optionalKeys {kind: collection, minItems: 1, item: {kind: string, required: true, minLength: 1, pattern: '^\S$|^\S[\s\S]*\S$'}}
   Shot:
     attributes: {localKey: *key, sequence: *order, duration: *order, creditLines: *creditLines}
   PresentationObject:
@@ -107,7 +109,7 @@ relation_types:
   representsStakeholder: {source_types: [Audience], target_types: [DomainSubjectRef], cardinality: {out: *any, in: *any}}
   belongsToArtifact: {source_types: [Message], target_types: [CommunicationArtifact], cardinality: {out: *one, in: *plus}}
   backedByClaim: {source_types: [Message], target_types: [Claim], cardinality: {out: *plus, in: *plus}}
-  groundedIn: {source_types: [Claim], target_types: [EvidenceBinding], cardinality: {out: *plus, in: *plus}}
+  groundedIn: {source_types: [Claim], target_types: [EvidenceBinding], cardinality: {out: *any, in: *plus}}
   presupposes: {source_types: [Message, Claim], target_types: [Message, Claim], cardinality: {out: *any, in: *any}}
   qualifies: {source_types: [Message], target_types: [Message, Claim], cardinality: {out: *any, in: *any}}
   usesTerm: {source_types: [Message, Claim], target_types: [GlossaryTerm], cardinality: {out: *any, in: *any}}
@@ -123,12 +125,12 @@ relation_types:
     source_types: [DeliveryStep, Shot]
     target_types: [PresentationObject]
     cardinality: {out: *any, in: *any}
-    attributes: {version: {kind: string, required: true, minLength: 1}, digest: *digest, selection: *optionalKeys, highlight: *optionalKeys, crop: &optionalKey {kind: string, minLength: 1, pattern: '^\S$|^\S[\s\S]*\S$'}, view: *optionalKey, intent: {kind: enum, values: [static, animated]}}
-  illustrates: {source_types: [PresentationObject], target_types: [Message, Claim], cardinality: {out: *plus, in: *any}}
+    attributes: {version: {kind: string, required: true, minLength: 1}, digest: *digest, selection: *optionalKeys, highlight: *optionalKeys, visibleParts: *optionalKeys, projection: {kind: enum, values: [plan, front-section, side-section, front, side, perspective]}, intent: {kind: enum, values: [static, animated]}}
+  illustrates: {source_types: [PresentationObject], target_types: [Message, Claim], cardinality: {out: *plus, in: *any}, attributes: {parts: *optionalKeys}}
   fedBy:
     source_types: [PresentationObject]
     target_types: [EvidenceBinding]
     cardinality: {out: *any, in: *any}
-    attributes: {points: {kind: collection, required: true, minItems: 1, item: {kind: record, attributes: {part: *key, claimId: {kind: ref, required: true, targetTypes: [Claim]}, measure: {kind: string, required: true, minLength: 1}, scope: {kind: string, required: true, minLength: 1}, period: {kind: string, required: true, minLength: 1}, unit: {kind: string, required: true, minLength: 1}, value: *decimal}}}}
+    attributes: {points: {kind: collection, required: true, minItems: 1, item: {kind: record, attributes: {part: *key, claimId: {kind: ref, required: true, targetTypes: [Claim]}, measure: {kind: string, required: true, minLength: 1}, scope: {kind: string, required: true, minLength: 1}, period: {kind: string, required: true, minLength: 1}, unit: *key, value: *decimal}}}}
   targetsSubject: {source_types: [PresentationObject], target_types: [DomainSubjectRef], cardinality: {out: *any, in: *any}, attributes: {parts: *optionalKeys}}
   coveredBy: {source_types: [PresentationObject, DeliveryStep], target_types: [RightsRecord], cardinality: {out: *any, in: *plus}, attributes: {covers: *keys}}

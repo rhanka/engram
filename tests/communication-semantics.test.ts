@@ -428,3 +428,30 @@ it("rejects leading and trailing spaces in keys and language tags without trimmi
   ]));
   expect(result).not.toContain(`${message.id}: statement[0].text must be string`);
 });
+
+it.each(["reported", "derived", "hypothesis", "illustrative"])("checks invented quantity provenance as %s", status => {
+  const g = fixture(), claim = find(g, "c5");
+  delete attributes(claim).truthValue;
+  Object.assign(attributes(claim), { epistemicStatus: status, quantity: { value: "0", unit: "L" } });
+  drop(g, edge(g, claim, "groundedIn", find(g, "e1")));
+  const result = errors(g);
+  const missingEvidence = `${claim.id}: comm-quantity-provenance requires located, pinned evidence`;
+  if (status === "illustrative") expect(result).not.toContain(missingEvidence);
+  else expect(result).toContain(missingEvidence);
+  expect(result).toContain(`${find(g, "m3").id}: comm-unsupported-message requires a grounded backing claim`);
+});
+
+it("requires state snapshots for a conveyed quantity bound to a physical object", () => {
+  const g = fixture(), plan = find(g, "plan"), claim = find(g, "c2"), p = step(g, "film", "p5");
+  link(g, plan, "illustrates", claim, { parts: ["inlet"] });
+  expect(errors(g)).toContain(`${p.id}: comm-state-sequence requires states for the depicted quantities`);
+});
+
+it("refuses a script-fidelity exemption for a projection alone", () => {
+  const g = fixture(), cut = find(g, "film"), plan = find(g, "plan");
+  const p = step(g, "film", "p1");
+  const shot = g.edges.find(e => e.source === p.id && e.relation === "hasShot")!.target;
+  attributes(g.edges.find(e => e.source === shot && e.target === plan.id && e.relation === "shows")!).projection = "plan";
+  attributes(cut).reviews = [{ kind: "script-fidelity", status: "not-applicable", reason: "No change" }];
+  expect(errors(g)).toContain(`${cut.id}: comm-script-fidelity review is required for ${p.id}`);
+});

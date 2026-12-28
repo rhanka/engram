@@ -60,15 +60,23 @@ function checkArgument(graph: CommunicationGraph, edges: GraphEdge[], delivered:
   const evidenceOf = (id: string) => targets(id, "groundedIn")
     .filter(target => byId.get(target)?.node_type === "EvidenceBinding");
   const located = (id: string) => evidenceOf(id).some(target => isLocated(attrs(target)));
+  const invention = (id: string) => {
+    const claim = attrs(id);
+    return claim.epistemicStatus === "illustrative" && isRecord(claim.quantity) && !Object.hasOwn(claim, "truthValue");
+  };
+  for (const { id } of ofType("Claim")) {
+    if (!invention(id) && !located(id)) errors.push(`${id}: comm-quantity-provenance requires located, pinned evidence`);
+    for (const proof of evidenceOf(id)) {
+      if (!isLocated(attrs(proof))) errors.push(`${id}: invalid evidence binding ${proof}`);
+    }
+  }
   for (const message of ofType("Message")) {
     const claims = targets(message.id, "backedByClaim").filter(id => byId.get(id)?.node_type === "Claim");
     if (!claims.length) errors.push(`${message.id}: message has no backing claim`);
+    if (!claims.some(located)) errors.push(`${message.id}: comm-unsupported-message requires a grounded backing claim`);
     for (const claim of claims) {
       evidenceOf(claim).forEach(id => reached.add(id));
-      if (!located(claim)) errors.push(`${message.id}: backing claim ${claim} has no located, pinned evidence`);
-      for (const proof of evidenceOf(claim)) {
-        if (!isLocated(attrs(proof))) errors.push(`${claim}: invalid evidence binding ${proof}`);
-      }
+      if (!invention(claim) && !located(claim)) errors.push(`${message.id}: backing claim ${claim} has no located, pinned evidence`);
     }
   }
   for (const { id } of ofType("EvidenceBinding")) {
@@ -145,6 +153,9 @@ export function validateCommunication(input: unknown, profile: CommunicationProf
         if (typeof value !== "string" || !canonicalKey.test(value)) errors.push(`${id}: ${field} must be a canonical key`);
       }
       if (typeof data.period !== "string" || !validPeriod(data.period)) errors.push(`${id}: period must be a valid ISO date or increasing date range`);
+    }
+    if (type === "EvidenceBinding" && nonblank(data.sourceUri) && !validLocation(data.sourceUri)) {
+      errors.push(`${id}: sourceUri must be a URI with a path`);
     }
     if (type === "CommunicationArtifact" && Array.isArray(data.languages) && new Set(data.languages).size !== data.languages.length) {
       errors.push(`${id}: languages must be distinct`);

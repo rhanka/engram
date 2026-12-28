@@ -2,6 +2,7 @@ import { canonDecimal, compareDecimal } from "../decimal.js";
 import { isRecord } from "../profile-validate.js";
 import { fields, nonblank, strings } from "./attributes.js";
 import { validateMedia } from "./media.js";
+import { checkStates } from "./states.js";
 import type { CommunicationGraph } from "./validate.js";
 
 const sharedText = new Map([
@@ -231,6 +232,7 @@ function cutAppearances(graph: CommunicationGraph, steps: string[], film: boolea
       }
     }
     if (!conveysMessage) errors.push(`${step}: step must convey a message`);
+    checkStates(graph, step, positions, conveyed, errors);
     index += positions.length;
   }
   return { first, conveyed };
@@ -241,7 +243,7 @@ export function validateCuts(graph: CommunicationGraph, errors: string[]) {
   const checkMediaUses = validateMedia(graph, errors);
   const core = graph.ofType("Message").filter(node => fields(node).priority === "core").map(node => node.id);
   const cuts = graph.ofType("Scenario").map(({ id }) => {
-    const { mode, support, language, target } = graph.attrs(id);
+    const { mode, support, language, target, reviews } = graph.attrs(id);
     const film = mode === "recorded-video";
     if (support !== "browser" && support !== (film ? "video-file" : "live-screen")) errors.push(`${id}: support is incompatible with mode`);
     if (film && target === undefined) errors.push(`${id}: film requires target`);
@@ -254,6 +256,17 @@ export function validateCuts(graph: CommunicationGraph, errors: string[]) {
     }
     const steps = ordered(graph, id, "hasStep", "steps", errors);
     const { first, conveyed } = cutAppearances(graph, steps, film, errors);
+    if (Array.isArray(reviews) && reviews.filter(isRecord).some(review =>
+      review.kind === "script-fidelity" && review.status === "not-applicable")) {
+      for (const step of steps) {
+        const declared = graph.attrs(step).states;
+        const interpolates = Array.isArray(declared) && declared.filter(isRecord).some(state => state.transition === "interpolate");
+        const illustrative = graph.targets(step, "conveys").some(target => graph.attrs(target).epistemicStatus === "illustrative");
+        const projection = [step, ...graph.targets(step, "hasShot")].some(at =>
+          graph.out(at, "shows").some(use => Object.hasOwn(fields(use), "projection")));
+        if (interpolates || illustrative || projection) errors.push(`${id}: comm-script-fidelity review is required for ${step}`);
+      }
+    }
     checkTiming(graph, id, steps, film, audience, errors);
     checkMediaUses(id, steps, film, conveyed);
     const omissions = new Set<string>();

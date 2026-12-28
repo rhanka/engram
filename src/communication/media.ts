@@ -1,7 +1,7 @@
 import { canonDecimal, compareDecimal } from "../decimal.js";
 import { sha256Hex, tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import { isRecord } from "../profile-validate.js";
-import { edgeName, fields, nonblank, strings, validDate, validLocation } from "./attributes.js";
+import { edgeName, fields, isPhysical, nonblank, strings, validDate, validLocation, visibleParts } from "./attributes.js";
 import type { CommunicationGraph } from "./validate.js";
 
 type FigurePoint = { part: string; claim: string; proof: string };
@@ -41,6 +41,14 @@ export function validateMedia(graph: CommunicationGraph, errors: string[]) {
   for (const { id } of ofType("PresentationObject")) {
     const { version, ...attributes } = attrs(id);
     const { kind, role, source, fallback, sourceAnimated, layers } = attributes;
+    const model = isPhysical(kind);
+    for (const [field, allowed] of [
+      ["form", kind === "chart"], ["role", kind === "audio"], ["layers", kind === "object-2d"],
+      ["scale", model], ["orientation", model], ["action", kind === "interactive"],
+      ["staticResult", kind === "interactive"], ["sourceAnimated", kind !== "audio"],
+    ] as const) {
+      if (!allowed && Object.hasOwn(attributes, field)) errors.push(`${id}: ${field} is not allowed for this kind`);
+    }
     const components = strings(attributes.components);
     if (!components.includes("source")) errors.push(`${id}: components must include source`);
     if (Object.hasOwn(attributes, "fallback") && !components.includes("fallback")) {
@@ -49,11 +57,14 @@ export function validateMedia(graph: CommunicationGraph, errors: string[]) {
     if (!Object.hasOwn(attributes, "fallback") && components.includes("fallback")) {
       errors.push(`${id}: fallback component requires a fallback file`);
     }
+    const layerComponents = new Set<string>();
     if (Array.isArray(layers)) layers.forEach((layer, index) => {
       if (!isRecord(layer)) return;
       const name = `${id}: layers[${index}]`;
       if (!validDate(layer.date)) errors.push(`${name}.date must be a valid ISO date`);
       if (nonblank(layer.component)) {
+        if (layerComponents.has(layer.component)) errors.push(`${name}.component repeats ${layer.component}`);
+        layerComponents.add(layer.component);
         if (layer.component === "source" || layer.component === "fallback") {
           errors.push(`${name}.component must use a nonreserved component key`);
         } else if (!components.includes(layer.component)) {
@@ -69,6 +80,9 @@ export function validateMedia(graph: CommunicationGraph, errors: string[]) {
     for (const [field, file] of [["source", source], ["fallback", fallback]] as const) {
       if (!isRecord(file)) continue;
       if (nonblank(file.uri) && !validLocation(file.uri)) errors.push(`${id}: ${field}.uri must be a URI`);
+      if (typeof file.mediaType === "string" && file.mediaType !== file.mediaType.trim()) {
+        errors.push(`${id}: ${field}.mediaType has leading or trailing whitespace`);
+      }
       if (file.origin === "recorded" && !nonblank(file.capture)) errors.push(`${id}: ${field} requires capture details`);
       if (file.origin === "generated" && !isRecord(file.generation)) errors.push(`${id}: ${field} requires generation details`);
       if (restricted || file.origin === "generated") {
@@ -87,21 +101,30 @@ export function validateMedia(graph: CommunicationGraph, errors: string[]) {
     const hasStill = isRecord(fallback);
     const requiresStill = needsStill.some(visual => visual === kind) || (kind !== "audio" && animated);
     if (requiresStill && !hasStill) errors.push(`${id}: object requires a static fallback`);
-    if (hasStill && nonblank(fallback.mediaType) && !staticImage.test(fallback.mediaType.split(";")[0]!.trim())) {
+    if (hasStill && nonblank(fallback.mediaType) && !staticImage.test(fallback.mediaType.split(";")[0]!)) {
       errors.push(`${id}: fallback.mediaType must be a static image type`);
     }
-    if (isRecord(source) && hasStill && nonblank(source.digest) && source.digest === fallback.digest && !(kind === "object-2d" && !animated)) {
+    const canReuseSource = kind === "object-2d" && !animated && uses.every(use => !Object.hasOwn(fields(use), "projection"));
+    if (isRecord(source) && hasStill && nonblank(source.digest) && source.digest === fallback.digest && !canReuseSource) {
       errors.push(`${id}: fallback must differ from source`);
     }
     if (new Set(parts).size !== parts.length) errors.push(`${id}: duplicate object part`);
     const subjects = out(id, "targetsSubject");
-    const model = kind === "object-2d" || kind === "object-3d";
     if (model && (!parts.length || !subjects.length || subjects.some(edge => attrs(edge.target).targetKind !== "entity"))) {
       errors.push(`${id}: ${kind} requires named parts and entity targets`);
     }
     const viewOrDocument = subjects.length === 1 && ["view", "document"].some(kind => kind === attrs(subjects[0]!.target).targetKind);
     if (kind === "diagram" && !viewOrDocument) errors.push(`${id}: diagram requires one view or document target`);
     for (const edge of subjects) checkParts(edgeName(edge), "binding", strings(fields(edge).parts), parts);
+    for (const edge of out(id, "illustrates")) {
+      const binding = fields(edge), name = `${edgeName(edge)}: comm-part-binding`;
+      const required = model && byId.get(edge.target)?.node_type === "Claim" && isRecord(attrs(edge.target).quantity);
+      if (required) {
+        const keys = strings(binding.parts);
+        if (!keys.length) errors.push(`${name} requires parts for a physical quantity`);
+        checkParts(name, "binding", keys, parts);
+      } else if (Object.hasOwn(binding, "parts")) errors.push(`${name} parts are permitted only for physical quantities`);
+    }
     const bound: FigurePoint[] = [];
     for (const edge of out(id, "fedBy")) {
       const { points } = fields(edge);
@@ -130,10 +153,25 @@ export function validateMedia(graph: CommunicationGraph, errors: string[]) {
     for (const use of uses) {
       const name = edgeName(use), pin = fields(use);
       if (digest === undefined || digest !== pin.digest || version !== pin.version) errors.push(`${name}: stale object version or digest`);
-      const selection = pin.selection === undefined ? parts : strings(pin.selection);
+      const visible = visibleParts(attributes, pin);
+      const framing = `${name}: comm-framing`;
+      const selection = pin.selection === undefined ? visible : strings(pin.selection);
       const highlight = strings(pin.highlight);
+      if (kind === "audio") for (const field of ["visibleParts", "highlight", "intent"]) {
+        if (Object.hasOwn(pin, field)) errors.push(`${framing} ${field} is not allowed on audio`);
+      }
+      if (Object.hasOwn(pin, "projection") && (!model || !nonblank(attributes.orientation))) {
+        errors.push(`${framing} projection requires an oriented physical object`);
+      }
+      checkParts(framing, "visibleParts", visible, parts);
+      if (pin.selection === undefined && parts.some(part => !visible.includes(part))) {
+        errors.push(`${framing} restricted visibleParts require selection`);
+      }
       checkParts(name, "selection", selection, parts);
       checkParts(name, "highlight", highlight, parts);
+      for (const part of selection.filter(part => parts.includes(part) && !visible.includes(part))) {
+        errors.push(`${framing} selected part ${part} is outside visibleParts`);
+      }
       for (const part of highlight.filter(part => !selection.includes(part))) errors.push(`${name}: highlight part ${part} is not selected`);
     }
   }
@@ -159,7 +197,7 @@ export function validateMedia(graph: CommunicationGraph, errors: string[]) {
               errors.push(`${at} shows ${object}: object illustrates nothing conveyed at this position`);
             }
             for (const { part, claim, proof } of figures.get(object) ?? []) {
-              if (pin.selection !== undefined && !strings(pin.selection).includes(part)) continue;
+              if (!visibleParts(attrs(object), pin).includes(part)) continue;
               if (!present?.has(claim) || !present.has(proof)) errors.push(`${at} shows ${object}: point ${part} requires ${claim} and ${proof} at this position`);
             }
           }
