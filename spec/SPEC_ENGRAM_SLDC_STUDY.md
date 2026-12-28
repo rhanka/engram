@@ -6,7 +6,7 @@ This document is the completed SLDC study after implementation. It records what 
 
 - Product branch: main
 - Runtime state root: .engram/
-- Legacy fallback: .engram/graph.json remains readable for compatibility only
+- Older projects require conversion with `engram migrate-state`
 - Commit recommendations: advisory-only
 
 ## Implemented Outcomes
@@ -16,7 +16,7 @@ This document is the completed SLDC study after implementation. It records what 
 Implemented:
 
 - .engram/ is the default runtime state root for producers.
-- .engram/graph.json remains a read fallback for implicit graph consumers.
+- Implicit graph reads use `.engram/graph.json`.
 - runtime scratch files moved under the state root.
 - .engram/ is documented as local ignored state in README.md, README.zh-CN.md, and README.ja-JP.md.
 - bundled skills and generated assistant instructions refer to .engram/ artifacts.
@@ -46,8 +46,7 @@ Implemented:
 
 Residual compatibility:
 
-- legacy .engram read fallback exists for one compatibility window.
-- engram migrate-state provides a non-destructive .engram -> .engram migration with git mv advice for tracked artifacts.
+- `engram migrate-state --dry-run` previews a conversion. Applying it keeps dated backups.
 - explicit user paths are respected.
 
 ### 3. Git Hooks And Worktree Lifecycle
@@ -150,7 +149,7 @@ Rejected for this phase. recommend-commits is advisory-only and never stages, co
 
 ## Residual Risks
 
-- Existing users with only .engram/ artifacts can run engram migrate-state --dry-run, then engram migrate-state, or follow the printed git mv plan if those artifacts are intentionally tracked.
+- Older projects require conversion before commands can read their state.
 - Optional Tree-sitter grammars may be unavailable for some fixture languages; current rebuilds tolerate known warnings for kotlin, swift, and zig fixtures.
 - Semantic graph quality still depends on assistant extraction quality and cache correctness.
 - Review recall metrics are only meaningful when users maintain representative review-eval cases.
@@ -177,9 +176,9 @@ Known acceptable hook-rebuild warnings:
 | Topic | Current contract |
 |---|---|
 | State root | .engram/ |
-| Legacy path | .engram/ read fallback plus engram migrate-state migration |
+| Legacy project state | Convert with `engram migrate-state` |
 | Product branch | main |
-| Distribution | npm package engram |
+| Distribution | npm package `@sentropic/engram` |
 | Transcription | TypeScript-local faster-whisper-ts + ffmpeg |
 | Review mode | additive graph projection |
 | Commit recommendation | advisory-only |
