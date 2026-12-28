@@ -3,7 +3,7 @@ import type { Extraction, GraphEdge, GraphNode } from "../src/types.js";
 import { loadCommunicationProfile } from "../src/communication/profile.js";
 import { validateCommunication } from "../src/communication/validate.js";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
-import { draft, fixture, isolatedCut } from "./helpers/communication-fixture.js";
+import { draft, fixture, isolatedCut, repin } from "./helpers/communication-fixture.js";
 
 const profile = loadCommunicationProfile(draft);
 const attrs = (item: GraphNode | GraphEdge) => item.attributes as Record<string, unknown>;
@@ -131,9 +131,10 @@ it("requires the selected point's claim and evidence at the shot where it appear
 });
 
 it("requires meaning at the position of use", () => {
-  const g = fixture(), plan = find(g, "plan"), message = find(g, "m1");
+  const g = fixture(), plan = find(g, "plan"), otherMessage = find(g, "m2");
   const use = g.edges.find(e => e.relation === "shows" && e.target === plan.id)!;
-  g.edges = g.edges.filter(e => !(e.source === plan.id && e.relation === "illustrates" && e.target === message.id));
+  g.edges = g.edges.filter(e => e.source !== plan.id || e.relation !== "illustrates" || e.target === otherMessage.id);
+  repin(g, plan);
   expect(errors(g)).toContain(`${use.source} shows ${plan.id}: object illustrates nothing conveyed at this position`);
 });
 
@@ -147,7 +148,10 @@ it("requires a static fallback and disallows a matching digest outside the stati
 
 it("disallows reusing an animated 2D source as its own fallback", () => {
   const g = fixture(), plan = find(g, "plan");
+  attrs(plan).fallback = attrs(plan).source;
+  for (const use of g.edges.filter(e => e.relation === "shows" && e.target === plan.id)) delete attrs(use).projection;
   attrs(g.edges.find(e => e.relation === "shows" && e.target === plan.id)!).intent = "animated";
+  repin(g, plan);
   expect(errors(g)).toContain(`${plan.id}: fallback must differ from source`);
 });
 
@@ -198,16 +202,6 @@ it("includes the source file digest in the object use digest", () => {
   (attrs(find(g, "chart")).source as Record<string, unknown>).digest = "sha256:" + "4".repeat(64);
   expect(errors(g)).toContain(`${use.source} shows ${use.target}: stale object version or digest`);
 });
-
-function repin(g: Extraction, object: GraphNode) {
-  const { version, ...attributes } = attrs(object);
-  const lexical = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
-  const outgoingBindings = g.edges.filter(e => e.source === object.id)
-    .map(e => ({ relation: e.relation, targetId: e.target, attributes: e.attributes ?? {} }))
-    .sort((a, b) => lexical(a.relation, b.relation) || lexical(a.targetId, b.targetId));
-  const digest = "sha256:" + digestOfPreimage({ version, attributes, outgoingBindings });
-  for (const use of g.edges.filter(e => e.relation === "shows" && e.target === object.id)) attrs(use).digest = digest;
-}
 
 it.each([["source", "model"], ["fallback", "model"], ["source", "voice"]])(
   "requires the reserved %s component for %s even when coverage matches the list",
@@ -307,22 +301,28 @@ it.each(["javascript:alert(1)", "file:///asset", "a:b", "with space.png", "https
 );
 
 it("requires a diagram to target exactly one view or document", () => {
-  const g = fixture(), model = find(g, "model"), subject = binding(g, "model", "targetsSubject");
-  attrs(model).kind = "diagram";
-  repin(g, model);
-  expect(errors(g)).toEqual([`${model.id}: diagram requires one view or document target`]);
+  const g = fixture(), chart = find(g, "chart");
+  const subject = { ...binding(g, "model", "targetsSubject"), source: chart.id };
+  g.edges.push(subject);
+  attrs(chart).kind = "diagram";
+  delete attrs(chart).form;
+  repin(g, chart);
+  expect(errors(g)).toEqual([`${chart.id}: diagram requires one view or document target`]);
   const view = structuredClone(find(g, "tank"));
   Object.assign(attrs(view), { localKey: "tank-view", targetKind: "view" });
   view.id = "D:" + digestOfPreimage(["communication@0", "water-exhibit", "DomainSubjectRef", ["tank-view"]]).slice(0, 32);
   g.nodes.push(view);
   subject.target = view.id;
-  repin(g, model);
+  repin(g, chart);
   expect(errors(g)).toEqual([]);
 });
 
-it("binds each table cell and applies the callout limit only to charts", () => {
+it("binds each table cell and refuses chart form on tables", () => {
   const g = fixture(), chart = find(g, "chart");
   Object.assign(attrs(chart), { kind: "table", form: "callout" });
+  repin(g, chart);
+  expect(errors(g)).toEqual([`${chart.id}: form is not allowed for this kind`]);
+  delete attrs(chart).form;
   repin(g, chart);
   expect(errors(g)).toEqual([]);
   points(g).pop();
@@ -391,7 +391,8 @@ it("checks expiry of rights used only for borrowed material on a delivery step",
 
 it("rejects an unbound physical quantity with a stable part binding code", () => {
   const g = fixture(), plan = find(g, "plan"), claim = find(g, "c2");
-  g.edges.push({ ...binding(g, "plan", "illustrates"), target: claim.id });
+  g.edges.find(e => e.source === plan.id && e.relation === "illustrates" && e.target === claim.id)!.attributes = {};
+  repin(g, plan);
   expect(errors(g)).toContain(`${plan.id} illustrates ${claim.id}: comm-part-binding requires parts for a physical quantity`);
 });
 
@@ -406,4 +407,28 @@ it("refuses a projection on a chart with a stable diagnostic", () => {
   const g = fixture(), use = chartUse(g);
   attrs(use).projection = "plan";
   expect(errors(g)).toContain(`${use.source} shows ${use.target}: comm-framing projection requires an oriented physical object`);
+});
+
+it("accepts an optional voice still with its own metadata, component and coverage", () => {
+  const g = fixture(), voice = find(g, "voice"), plan = find(g, "plan");
+  attrs(voice).fallback = structuredClone(attrs(plan).fallback);
+  repin(g, voice);
+  expect(errors(g)).toContain(`${voice.id}: components must include fallback`);
+  (attrs(voice).components as string[]).push("fallback");
+  (attrs(binding(g, "voice", "coveredBy")).covers as string[]).push("fallback");
+  repin(g, voice);
+  expect(errors(g)).toEqual([]);
+});
+
+it("accepts overlapping coverage and enforces each record's permission", () => {
+  const g = fixture(), chart = find(g, "chart"), owned = find(g, "owned"), trial = find(g, "trial-licence");
+  const cover = binding(g, "chart", "coveredBy");
+  g.edges.push({ ...cover, target: owned.id, attributes: { covers: ["source"] } });
+  repin(g, chart);
+  expect(errors(g)).toEqual([]);
+  attrs(trial).status = "refused";
+  expect(errors(g)).toEqual(expect.arrayContaining([
+    `${find(g, "talk").id}: rights ${trial.id} do not permit public distribution`,
+    `${find(g, "film").id}: rights ${trial.id} do not permit public distribution`,
+  ]));
 });
