@@ -63,9 +63,9 @@ Already solved by the current setup, verified rather than assumed:
 
 ```
 git config --show-origin --get core.hooksPath
-  file:.git/config    /home/antoinefa/src/graphify/.git/hooks
+  file:.git/config    <absolute hooks directory>
 git -C <a worktree> config --get core.hooksPath
-  /home/antoinefa/src/graphify/.git/hooks     <- same directory
+  <absolute hooks directory>     <- same directory
 git worktree list | wc -l  ->  76
 ```
 

@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Workspace folder | `/home/antoinefa/src/graphify/.graphify/scratch/design/live-git-indexing/build-v7/` |
+| Workspace folder | `design/live-git-indexing/build-v7/` in the former scratch directory |
 | Output HTML | `build-v7/dossier.html` (`1 685 838` bytes / `1.61 MiB`, ceiling `≤ 16 MiB`) |
 | `dossier.html` SHA-256 | `9e32c35e2a6b14df4fa88a2d42b0fb7e51af2930cb79ef09dc692c5d2ed28beb` (deterministic across consecutive builds) |
 | Source content file | `../DOSSIER-CONTENU-v5.fr.md` (`143 630` bytes, `907` lines — **untouched**) |

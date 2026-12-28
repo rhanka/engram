@@ -3,7 +3,7 @@
 **Status: DRAFT — decision-ready, analysis-only (no port in this lot).**
 WP6 design study, 2026-07-06.
 
-Reference upstream: `repowise-dev/repowise` at `6680c2822a64ee2c0bc53c196fe7a321df9aaf8a` (v0.27.0-1, 2026-07-05), cloned at `.graphify/scratch/clones/repowise`.
+Reference upstream: `repowise-dev/repowise` at `6680c2822a64ee2c0bc53c196fe7a321df9aaf8a` (v0.27.0-1, 2026-07-05), cloned at `clones/repowise` in the former scratch directory.
 
 > **License wall (hard constraint).** repowise is **AGPL-3.0**; this repo is **MIT**. Adoption is **design-level only**: schemas, lifecycles and invariants may be re-designed from this functional analysis, but **no repowise code may be copied or translated**.
 

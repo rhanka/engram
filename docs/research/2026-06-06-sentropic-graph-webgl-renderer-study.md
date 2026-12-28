@@ -1,7 +1,7 @@
 # Étude — `@sentropic/graph` : moteur de rendu WebGL pour grands knowledge graphs
 
 Date : 2026-06-06 · Statut : **Draft / étude** · Décision renderer (P3) à trancher
-Compagnon : `codex:graphify` (travail séparé, voir §8) · Peer DS : `claude:sent-tech-design-system`
+Travail compagnon pour Engram (voir §8) · Peer DS : `claude:sent-tech-design-system`
 
 ## 1. But
 
@@ -13,15 +13,15 @@ tirets typés, légende, animation de fusion de réconciliation).
 
 Orientation owner (cf. mémoire `feedback-perf-no-node-reduction`) : **ne pas réduire
 le nombre de nœuds**. On corrige le rendu **et** la préparation / processing /
-stockage des données. La veille (cf. `.graphify/scratch/STUDIO_PERF_ANALYSIS.md`) a
+stockage des données. La veille (cf. `STUDIO_PERF_ANALYSIS.md` dans l’ancien répertoire de travail) a
 établi : *le mur à grande numéralité est le LAYOUT et la DATA, pas le rendu WebGL*.
 
 ## 2. Pourquoi une lib à part (et pas étendre le DS)
 
 - **Découplage stratégique** : la visualisation du graphe est le cœur de valeur de
-  graphify ; elle ne doit pas être otage du backlog d'un tiers (le code commente
+  Engram ; elle ne doit pas être otage du backlog d'un tiers (le code commente
   encore « ForceGraph 0.10.x » alors que le DS installé est 0.16.0 — déjà désync).
-- **Réutilisabilité** : `@sentropic/graph` sert le studio graphify ET pourra servir
+- **Réutilisabilité** : `@sentropic/graph` sert le Studio Engram ET pourra servir
   d'autres surfaces (DS inclus, qui pourrait l'envelopper).
 - **Spécialisation** : un moteur WebGL de graphe a des contraintes (atlas de glyphes,
   picking GPU, typed arrays) qui ne rentrent pas dans un composant SVG généraliste.
@@ -97,12 +97,12 @@ que le renderer P3**, dans `@sentropic/graph`, pas avant. (À confirmer §9 — 
 veut le worker-parse standalone tout de suite sur le SVG, c'est faisable mais à faible
 gain immédiat.)
 
-## 8. Coordination avec `codex:graphify` (compagnon)
+## 8. Coordination avec le travail compagnon pour Engram
 
-`codex:graphify` travaille « à part » sur le compagnon. Pour éviter les collisions :
+Le travail compagnon pour Engram se fait séparément. Pour éviter les collisions :
 - Cette étude est la **référence partagée** (design + ce qu'on reprend de chaque lib).
 - Délimitation suggérée : codex prototype le **cœur WebGL** (`@sentropic/graph` :
-  renderer + modèle typed-array + picking) ; côté graphify on garde **layout
+  renderer + modèle typed-array + picking) ; côté Engram on garde **layout
   (`graph-layout.ts`), pipeline scene/binaire, et le wrapper studio**.
 - Interface de contrat à figer tôt : la **forme du modèle data** (typed arrays) et
   l'**API du composant** (`nodes/edges/positions/style/legend/onSelect/...`).

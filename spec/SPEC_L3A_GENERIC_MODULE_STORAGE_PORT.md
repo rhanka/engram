@@ -32,7 +32,7 @@ Comments/Postgres qualification and delivery have their own gates. They do not d
 The first two files reside under:
 
 ```text
-/home/antoinefa/src/graphify/.graphify/scratch/design/live-git-indexing/
+design/live-git-indexing/ (relative to the former scratch directory)
 ```
 
 The two Sentropic reviews reside under:

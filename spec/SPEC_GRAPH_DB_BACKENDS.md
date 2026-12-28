@@ -3,7 +3,7 @@
 ## Status
 
 - Stage: Draft / proposal (no implementation). Companion to
-  `.graphify/scratch/DESIGN_GRAPH_DB_BACKENDS_CONCRETE.md`.
+  `DESIGN_GRAPH_DB_BACKENDS_CONCRETE.md` in the former scratch directory.
 - Builds on: `SPEC_STORAGE_BACKENDS.md` (the GraphStore push port) and
   `SPEC_GRAPH_STORAGE_BACKENDS.md` (the mirror/roadmap matrix).
 - Scope: a **read/aggregation projection** on the existing push-only GraphStore mirror so

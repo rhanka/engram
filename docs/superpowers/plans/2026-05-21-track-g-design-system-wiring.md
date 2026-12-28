@@ -199,8 +199,8 @@ Expected: PASS and fallback source is used.
 ### Task 5: Verification And Graph Rebuild
 
 **Files:**
-- Modify: `.graphify/graph.json`
-- Modify: `.graphify/GRAPH_REPORT.md`
+- Modify: `.engram/graph.json`
+- Modify: `.engram/GRAPH_REPORT.md`
 
 - [ ] **Step 1: Run full verification**
 
@@ -220,7 +220,7 @@ Expected: graph rebuild completes; optional fixture grammar warnings are accepta
 - [ ] **Step 3: Commit**
 
 ```bash
-git add package.json package-lock.json src/workspace src/types/optional-deps.d.ts tests/workspace-tokens.test.ts tests/workspace-shell.test.ts .graphify/graph.json .graphify/GRAPH_REPORT.md
+git add package.json package-lock.json src/workspace src/types/optional-deps.d.ts tests/workspace-tokens.test.ts tests/workspace-shell.test.ts .engram/graph.json .engram/GRAPH_REPORT.md
 git commit -m "Track G: wire workspace tokens to design system adapter"
 ```
 

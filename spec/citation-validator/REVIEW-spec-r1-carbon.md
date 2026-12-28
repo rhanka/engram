@@ -2,8 +2,8 @@ VERDICT: CHANGES-REQUIRED
 
 # Spec Review — Engram Citation Validator (r1 · Reviewer: Carbon · Author: Neon)
 
-- **Target:** `.graphify/scratch/design/citation-validator/SPEC_ENGRAM_CITATION_VALIDATOR.md` (v0.1.0, 663 lines)
-- **Brief:** `.graphify/scratch/design/citation-validator/BRIEF-spec.md`
+- **Target:** `design/citation-validator/SPEC_ENGRAM_CITATION_VALIDATOR.md` in the former scratch directory (v0.1.0, 663 lines)
+- **Brief:** `design/citation-validator/BRIEF-spec.md` in the former scratch directory
 - **Verified read-only against:**
   - `E/` — `@sentropic/engram@0.28.0` (`4745f71fc`)
   - `R/` — `radar-immobilier` (`v1.2.32`, `origin/main` @ `6f73efaca`)

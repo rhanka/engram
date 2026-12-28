@@ -16,10 +16,10 @@ A's default bundle is scene-only; `graph.json` ships only under `--full-offline`
 `SPEC_STUDIO_OFFLINE_EXPORT.md:154-155`).
 
 The research and double-consensus are settled:
-- `.graphify/scratch/RESEARCH_graphrag_techniques.md` — deep-research technique survey, the GraphRAG-Bench
+- `RESEARCH_graphrag_techniques.md` in the former scratch directory — deep-research technique survey, the GraphRAG-Bench
   (arXiv 2506.05690, ICLR'26) + judge-bias (arXiv 2506.06331) verdict, the ranked Phase-A shortlist, and
   the verified substrate facts (§5).
-- `.graphify/scratch/CODEX_GRAPHRAG_CONSENSUS.md` — the codex peer review: **AMEND, narrowly**. Two binding
+- `CODEX_GRAPHRAG_CONSENSUS.md` in the former scratch directory — the codex peer review: **AMEND, narrowly**. Two binding
   amendments are folded into this spec: (1) PPR is **Engram-owned** (graphology ships ordinary PageRank,
   not personalized — verified below), not a `graphology-metrics` drop-in; (2) the benchmark must add
   NDCG@k/MRR, bootstrap CIs, a fixed/cached judge, an explicit gold-set protocol, a PPR latency budget, and
@@ -173,7 +173,7 @@ for determinism + zero new runtime dep) or a deterministic-serialize BM25 lib (M
 genuine Okapi BM25, per research §1.1; **not** FlexSearch/Lunr which are not BM25). The decision is recorded
 in §Open Decisions.
 
-**Size budget.** Measured basis (scratch mystery export, `src/.graphify/scratch/mystery-studio/`): ~1193
+**Size budget.** Measured basis (scratch mystery export, `mystery-studio/` in the former scratch directory under `src/`): ~1193
 nodes, **~300 KB of raw indexable text** (38.5 KB labels + ~262 KB quote text across 2287 quotes; 0
 descriptions in this export). The validated mystery graph (1983 nodes, ~100% quote coverage, research §2.1)
 scales this up. The index (postings + lengths + stored snippet pointers + the C3a adjacency/community
@@ -554,7 +554,7 @@ These are the acceptance gates; double-consensus review checks them against the 
   ratio is over raw bytes, NOT gzipped — C3); assert the index degrades (smaller) when descriptions/quotes
   are absent (the code-graph case).
 - **T4 — In-browser offline query (INV-1).** Load `studio.html` from a real `file://` URL (CDP — Engram
-  already has CDP scripts under `.graphify/scratch/cdp-*.mjs`), run a BM25 query **and a full `answer`**,
+  already has CDP scripts under `cdp-*.mjs` in the former scratch directory), run a BM25 query **and a full `answer`**,
   assert results returned with **zero network requests** and no key — specifically with a **scene-only
   bundle (no `graph.json` inlined)**, proving PPR + assembly read adjacency/community from the self-carried
   index (C3a) and that **no `file://` `graph.json` fetch** is attempted.
@@ -601,7 +601,7 @@ the research §2 design **plus the consensus's binding amendments** (`CODEX_GRAP
   it to avoid colliding with **both** registrations (e.g. `engram bench` or a `benchmark --retrieval`
   mode). It loads a gold set, runs each config's retrieval + pack assembler,
   computes the metrics, and writes a deterministic `bench-report.json` + a Markdown table under
-  `.graphify/scratch/bench/` (no `/tmp`, per project rule). Byte-identical index-rebuild assertion (reuse
+  a workspace-local `bench/` directory. Byte-identical index-rebuild assertion (reuse
   the signature discipline).
 - **Two gold sets** (research §2.1): **mystery** (~120 Qs stratified into the GraphRAG-Bench task types:
   fact / multi-hop / summarization / creative; gold answers + gold supporting **quote spans** →
@@ -718,7 +718,7 @@ the research §2 design **plus the consensus's binding amendments** (`CODEX_GRAP
   description+citations — the contextual-retrieval substrate).
 - `src/storage/vector/types.ts:83-90` `EmbeddingProvider` (no impl), `src/storage/vector/pgvector.ts:225-231`
   (E5/provider choice open) — the ONLINE/Phase-B substrate.
-- **Measured (this spec):** scratch mystery export (`.graphify/scratch/mystery-studio/`) — 1193 nodes,
+- **Measured (this spec):** scratch mystery export (`mystery-studio/` in the former scratch directory) — 1193 nodes,
   38.5 KB labels + 268 KB quote text across 2287 quotes, 0 per-node descriptions → ~300 KB raw indexable
   text (the size-budget basis); code graph — 0 quotes (the optionality/degradation basis).
 
@@ -736,4 +736,4 @@ the research §2 design **plus the consensus's binding amendments** (`CODEX_GRAP
   convex>RRF (Bruch et al. TOIS 2023) https://arxiv.org/pdf/2210.11934 ; cross-encoder
   https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2 ; Anthropic Contextual Retrieval
   https://www.anthropic.com/news/contextual-retrieval ; step-back https://arxiv.org/pdf/2310.06117 .
-- Full source list: `.graphify/scratch/RESEARCH_graphrag_techniques.md` §6.
+- Full source list: `RESEARCH_graphrag_techniques.md` in the former scratch directory §6.
