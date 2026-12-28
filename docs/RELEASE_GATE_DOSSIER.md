@@ -138,7 +138,7 @@ exception. Four exist today:
    `4.0.6`). All 5 are `scope=development`, so they gate **build integrity**, not
    the consumer artefact — but "not in the publish gate" must be a stated
    decision, not an accident of a missing config line.
-2. **`packages/graph/package.json` and `forward/engram-second-alias/package.json` have no
+2. **`packages/graph/package.json` and the forwarding package manifest have no
    lockfile**, so neither tool resolves a tree for them. Coverage there is
    **unknown**, which is not the same as clean.
 3. **`dist/` is a bundled artefact.** `tsup.config.ts` sets

@@ -839,7 +839,7 @@ export interface OntologyNodeTypeLinking {
 
 /** Portable fingerprint of the effective normalizer; runtime paths are absent. */
 export interface EntityNormalizerDescriptor {
-  contract: "engram_entity_normalizer_v1" | "engram_entity_normalizer_v1";
+  contract: "engram_entity_normalizer_v1";
   builtins: string[];
   export?: string;
   module_sha256?: string;
@@ -1023,7 +1023,7 @@ export interface OntologyHierarchyArc {
 
 /** Pre-computed index over a set of OntologyHierarchyArc entries. */
 export interface OntologyHierarchyIndex {
-  schema: "engram_ontology_hierarchies_v1" | "engram_ontology_hierarchies_v1";
+  schema: "engram_ontology_hierarchies_v1";
   /** Ids of nodes that have no parent in any arc. */
   root_ids: string[];
   /** Maximum depth across all arcs (0 when arcs is empty). */

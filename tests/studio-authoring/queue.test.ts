@@ -10,7 +10,7 @@ it("preserves pair identity, score details, bounded paging and independent fresh
     total: 1, offset: 0, limit: 1, rows: [{ rowId: "pair", leftId: "a", rightId: "b", score: 0.7, tier: "exact",
       status: "candidate", reasons: ["alias"], sharedTerms: ["name"], evidenceIds: ["e"],
       details: [{ label: "shared_neighbours", value: "2" }, { label: "shared_relation_types", value: "out:reports" }] }] });
-  expect(await queue({ ...raw, schema: raw.schema.replace("engram", "engram"), total: 2 }, {}))
+  expect(await queue({ ...raw, total: 2 }, {}))
     .toMatchObject({ coverage: "partial", freshness: "unknown" });
   expect(await queue({ items: [], total: 0 })).toBeNull();
   expect(await queue({ ...raw, items: [], total: 0 })).toMatchObject({ coverage: "complete", rows: [] });

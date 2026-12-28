@@ -6,11 +6,11 @@
     "openerp-constraints.ts": "905521cc1e2c7386f2ce74f7fe60fceaa7a00d099f345676415b6e76330e99ba",
     "openerp-governed.ts": "57adcb8289340c6a2d05c8f65579e7b483e47e09551763ccc5fd9ecab2212074",
     "openerp-mappings.ts": "9d74fc3d642c3fee38a581ed4d860c6098b0f6a369f655fc9be507664bc6899e",
-    "openerp-profile.ts": "d276bb10f1aea577b1f8040dbacba97f8ca9b8f3e915fdc9f5f85c4bbbefde05",
-    "openerp-registry.ts": "4b48a86596ebe882485e137c9190733c89075ea0b120474a2550666691a73a42"
+    "openerp-profile.ts": "d5e526f3a50e1fccb711111e5fc09c89d08d9a3a47c6c2d68a81af82d694eed2",
+    "openerp-registry.ts": "f57a39bbbfe3a65acfc2e2c7dd27cfff1abc638937fdda1d3ca6092ad92bd7cc"
   },
   "testSha256": {
-    "ontology-guardian-openerp-vectors.test.ts": "b24a0cf5003e207e9d46fde2166f7749f9dcf6de69214d1d1c4e9e363a3c83a7",
+    "ontology-guardian-openerp-vectors.test.ts": "08b29a14b92c37a45438c0b63187cafc3bcd5807450ae05ff85529cade76bccb",
     "ontology-guardian-openerp-admission.test.ts": "0de50c487431a8abae2db66968e4e3f2052a09297c3c62351796897d64077f85",
     "ontology-guardian-openerp-acceptance.test.ts": "34b507c4e415f8e805507afebdd1ce20a2a0a14f2b04bf4b615ce152e4d5570e",
     "ontology-guardian-openerp-migrations.test.ts": "a1d23f1a128ad56bc6fec419769289188d5b7743ecb0b4deffe74bc3d2679b3a",

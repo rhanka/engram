@@ -2,8 +2,6 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
-import { schemaIdAccepted } from "./schema-ids.js";
-import { requireMigratedDetection, stateWorkspaceForPath } from "./legacy-state-guard.js";
 import type { ProfileState } from "./configured-dataprep.js";
 import type {
   DetectionResult,
@@ -303,7 +301,7 @@ export function buildOntologyDiscoveryDiff(
   const operations: OntologyProfileDiffOperation[] = [];
   const evidenceRefs = knownEvidenceRefs(sample);
 
-  if (!schemaIdAccepted(proposalsFile.schema, ONTOLOGY_DISCOVERY_PROPOSALS_SCHEMA)) {
+  if (proposalsFile.schema !== ONTOLOGY_DISCOVERY_PROPOSALS_SCHEMA) {
     issues.push({ severity: "error", message: `Unsupported discovery proposals schema: ${proposalsFile.schema}` });
   }
   if (proposalsFile.profile_hash !== profile.profile_hash) {
@@ -413,8 +411,7 @@ export function loadOntologyDiscoveryContext(profileStatePath: string): Ontology
     profile: readJson<NormalizedOntologyProfile>(join(profileDir, "ontology-profile.normalized.json")),
     ...(existsSync(projectConfigPath) ? { projectConfig: readJson<NormalizedProjectConfig>(projectConfigPath) } : {}),
     ...(existsSync(semanticDetectionPath) ? {
-      semanticDetection: requireMigratedDetection(readJson<DetectionResult>(semanticDetectionPath),
-        semanticDetectionPath, stateWorkspaceForPath(semanticDetectionPath)),
+      semanticDetection: readJson<DetectionResult>(semanticDetectionPath),
     } : {}),
     registries,
   };

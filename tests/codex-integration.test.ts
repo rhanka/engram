@@ -71,7 +71,6 @@ describe("Codex integration contract", () => {
     expect(skill).toContain("profile-report");
     expect(skill).toContain("fallback to the existing non-profile workflow");
     expect(skill).toContain(".engram/branch.json");
-    expect(skill).toContain("engram migrate-state --dry-run");
     expect(skill).not.toContain(".engram_python");
     expect(skill).not.toContain("python3 -m engram");
     expect(skill).not.toContain("engram claude install");

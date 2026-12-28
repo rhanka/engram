@@ -191,28 +191,20 @@ The build is driven from the skill; common flags:
 
 ## Migrating older projects
 
-Run `engram migrate-state --dry-run` from the project root to review the
-conversion. Add `--user` to include supported personal assistant and Git
-configuration. Run `engram migrate-state --apply` with the same options to
-convert the recognized files and keep a dated backup. If interrupted, rerun
-the apply command to resume from the verified journal. The command uses hard
-links for exclusive file publication and requires filesystem support for them.
+Version 0.36.0 is the last release that converts projects created before the
+Engram names. Later versions read only the `engram` names. Run
+`npx @sentropic/engram@0.36.0 migrate-state --dry-run` from the project root
+to review the conversion. Add `--user` to include supported personal
+assistant and Git configuration. Run the same command with `--apply` instead
+of `--dry-run` to convert the recognized files and keep a dated backup. If
+interrupted, rerun the apply command. Pause other tools that write to the
+project during apply. Then install the current version.
 
 Update scripts to call `engram`, use `ENGRAM_*` environment variables, and
 point MCP clients at `engram://` resources. Use `/engram` in your assistant
 or `$engram` in Codex. The converter reports customized installations for
-manual review. Follow the [storage migration guide](docs/operations/storage-name-migration.md)
-for database mirrors.
-
-Pause other tools that write to the project during apply. Engram migrations
-hold a claim while switching paths and check each destination immediately
-before publication. On POSIX, a directory rename can replace an empty
-directory created by another tool between that check and the rename. File
-contents and nonempty directories are protected from that overwrite, and
-Engram retains the verified originals. Engram flushes staged files and the
-journal on every platform and flushes directory metadata where supported.
-
-New working files in `.engram/` use the `.engram_*` prefix. Run the converter before using a project with older working files.
+manual review. Run `engram store push` again to refresh database mirrors, and
+rebuild memory stores written by 0.36.0 or earlier.
 
 ## The ontology layer
 

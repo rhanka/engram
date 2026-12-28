@@ -3,11 +3,11 @@
 ## Unreleased
 - **Update Studio export imports.** The `LEGACY_BUNDLE_KEY` export was removed. Use `ENGRAM_BUNDLE_KEY` for the current offline bundle global.
 - **Use the Engram Whisper model cache.** Audio transcription now uses the Engram cache by default. Set `ENGRAM_WHISPER_CACHE_DIR=/path/to/faster-whisper` before running `engram extract` to reuse an existing model cache.
-- **Convert older assistant and Git installations before refreshing them.** Run `engram migrate-state --dry-run --user` and then `engram migrate-state --apply --user`. Use `engram install --platform <name>`, `engram hook install`, `engram://` MCP resource URIs, and `ENGRAM_GATE=1` for the repository merge gate. The converter reports custom integration references for manual review.
-- **Use Engram names in TypeScript imports.** Update imports to `resolveEngramPaths`, `scanPortableEngramArtifacts`, `planLegacyOutputMigration`, `migrateLegacyOutput`, `createEngramMesh` and the corresponding Engram types. Read working paths from the `scratch` property of `resolveEngramPaths()`. Run `npx tsc --noEmit` in the consuming project after updating the imports.
-- **Preserve protected project files during conversion.** Run `engram migrate-state --dry-run` to preview the migration. The converter recognizes current minified Studio refusal guards, preserves YAML with integrity fields, and keeps original project file and directory paths when pin coverage is uncertain.
+- **Convert older projects with 0.36.0 before updating.** Engram now reads and writes only the `engram` names, and the `engram migrate-state` converter is no longer part of the package. In each project that still has an older state directory, configuration file or assistant installation, run `npx @sentropic/engram@0.36.0 migrate-state --dry-run --user`, review the report, then run it again with `--apply` instead of `--dry-run`. After updating, refresh the integrations with `engram install --platform <name>` and `engram hook install`, use `engram://` MCP resource URIs, and set `ENGRAM_GATE=1` for the repository merge gate.
+- **Rebuild memory stores and push database mirrors again.** Memory digests, the identifiers derived from them and lock keys now use the `engram-memory` prefix, so a memory store written by an earlier version must be rebuilt, and two versions must not share one store. A host that pins `MEMORY_CONTRACT_DIGEST` or the storage profile digests must take the new values. Database mirrors without a configured namespace now use `engram`: run `engram store push` again, or set the namespace of the existing mirror. Adapter versions in graph provenance are now `engram-git/1`, `engram-gh/1` and `engram-conversations/0.1.0`.
+- **Use Engram names in TypeScript imports.** Update imports to `resolveEngramPaths`, `scanPortableEngramArtifacts`, `createEngramMesh` and the corresponding Engram types. Read working paths from the `scratch` property of `resolveEngramPaths()`. Call `engramEnv(key, env?)`, `engramEnvNumber(key, fallback, env?)`, `engramEnvBoolean(key, fallback, env?)` and `pushEngramEnv(key, value, env?)`: they no longer take a second variable name. The exports `planLegacyOutputMigration`, `migrateLegacyOutput`, `migrationResultToText`, `LEGACY_QUALITY_TARGET_CONFIG_CANDIDATES`, `clearEngramEnvWarningsForTests` and `clearPathWarningsForTests` were removed. Run `npx tsc --noEmit` in the consuming project after updating the imports.
 
-- **Use the Engram package and command.** The deprecated CLI alias and the two forwarding packages have been retired from this repository. Install with `npm install @sentropic/engram`, run `engram --help`, and preview legacy project conversion with `engram migrate-state --dry-run`.
+- **Use the Engram package and command.** The deprecated CLI alias and the two forwarding packages have been retired from this repository. Install with `npm install @sentropic/engram` and run `engram --help`.
 
 - **Compare evaluation scores across paired clusters.** The new `@sentropic/engram/evaluation` entry provides precision, recall, F1, Clopper–Pearson intervals, paired cluster bootstrap comparisons, and a configurable acceptance rule. See [the evaluation guide](docs/evaluation.md).
 
@@ -170,8 +170,8 @@
 ## 0.21.2 (2026-10-25)
 
 - **Dropped Ollama backend (owner decision 2026-10-25, security).** Removes the `ollama-ai-provider` dependency, which pinned `@ai-sdk/provider-utils` 2.x and its zod 3 line (GHSA-mrhx-c7xc-m3w5, high). The `ollama` direct backend is refused with the standard `--backend must be one of …` error; `@sentropic/llm-mesh` has no Ollama provider, so nothing replaces it. `validateOllamaBaseUrl` and its tests are removed with the backend.
-- **Legacy normalizer fingerprints accepted on read (owner and consumer agreement 2026-10-25).** Descriptors persisted by v0.18.0 under the `engram_entity_normalizer_v1` contract now compile when their bytes are unchanged; a real module byte change is still refused. Writers keep emitting only `engram_entity_normalizer_v1`.
-- **Forwarding package.** The `forward/engram` shim is bumped to 0.19.2 and pins `@sentropic/engram@0.21.2`. It now forwards the full consumer surface: an `exports` map for `.` (`types`, `import`, `require`) and `./llm-mesh` (`types`, `import`), backed by `index.mjs`/`index.d.ts`/`llm-mesh.mjs`/`llm-mesh.d.ts` re-exports. It is published separately, not by the tag workflow.
+- **Legacy normalizer fingerprints accepted on read (owner and consumer agreement 2026-10-25).** Descriptors persisted by v0.18.0 under the earlier contract name now compile when their bytes are unchanged; a real module byte change is still refused. Writers keep emitting only `engram_entity_normalizer_v1`.
+- **Forwarding package.** The forwarding shim for the earlier package name is bumped to 0.19.2 and pins `@sentropic/engram@0.21.2`. It now forwards the full consumer surface: an `exports` map for `.` (`types`, `import`, `require`) and `./llm-mesh` (`types`, `import`), backed by `index.mjs`/`index.d.ts`/`llm-mesh.mjs`/`llm-mesh.d.ts` re-exports. It is published separately, not by the tag workflow.
 - **zod 4 floor.** Engram now depends on `zod@^4.6.6`, so the installed production tree resolves zod 4 for every consumer (AI SDK, MCP SDK, zod-to-json-schema, Mistral).
 
 ## 0.21.1 (2026-10-21)
@@ -212,15 +212,15 @@ First Engram memory release (option B: no MCP adapter — L4 ships in a later re
 
 - **Published graph renderer.** Depends on the published `@sentropic/graph` 0.3.0 instead of the local copy (#341). The renderer is published from the Sent Tech design system; engram no longer carries `packages/graph`, and the studio and tests resolve the npm package.
 - **Fenced SQLite store: refuse a multiply-linked database file.** Opening the fenced store now fails with `CAPABILITY_UNAVAILABLE` when the database inode has more than one hard link (for example after `cp -al` on the live volume), because SQLite derives its `-wal`/`-shm` sidecars from the path and two names would mean two sidecar sets. The check runs at open, not per operation; the operator message names the remediation (#338).
-- **Forwarding package.** The `forward/engram` shim is bumped to 0.19.1 and pins `@sentropic/engram@0.19.1`. It is published separately, not by the tag workflow.
+- **Forwarding package.** The forwarding shim for the earlier package name is bumped to 0.19.1 and pins `@sentropic/engram@0.19.1`. It is published separately, not by the tag workflow.
 
 ## 0.19.0 (2026-09-24)
 
-- **Engram rename (clean break).** Product and CLI are now Engram (`@sentropic/engram`, bin `engram`), repositioned as an agent memory substrate — not a `engram` continuation. Heritage: concepts originate in `engram`; that line is archived under deprecated `@sentropic/engram`.
-- **Back-compat aliases.** The `engram` bin, `ENGRAM_*` env vars, `.engram/` state dir, `engram.yaml`, `engram_*_v1` schema ids, `engram_*` DB tables, and `window.__ENGRAM_BUNDLE__` remain accepted via aliases with deprecation warnings, kept for at least two minor versions or 12 months from this release. Migration: prefer `engram`, `ENGRAM_*`, `.engram/` for all new work.
-- **Memory package rename.** `engram-memory` is now `engram-memory`; memory contracts ship as `@engram/memory-contracts`.
-- **Repository rename.** `rhanka/engram` is now `rhanka/engram` (GitHub redirects the old name). GitHub Pages moved from `https://rhanka.github.io/engram/` to `https://rhanka.github.io/engram/` with no redirect from the old Pages URL.
-- **Forwarding package.** `@sentropic/engram@0.19.0` is a deprecated forwarding shim that installs and re-exports `@sentropic/engram@0.19.0`; install `@sentropic/engram` instead.
+- **Engram rename (clean break).** Product and CLI are now Engram (`@sentropic/engram`, bin `engram`), repositioned as an agent memory substrate. The earlier package is deprecated and its line is archived.
+- **Back-compat aliases.** The earlier command, environment variables, state directory, configuration file, schema ids, database tables and Studio bundle global remain accepted via aliases with deprecation warnings, kept for at least two minor versions or 12 months from this release. Migration: prefer `engram`, `ENGRAM_*`, `.engram/` for all new work.
+- **Memory package rename.** The memory package is now `engram-memory`; memory contracts ship as `@engram/memory-contracts`.
+- **Repository rename.** The repository is now `rhanka/engram` (GitHub redirects the earlier name). GitHub Pages moved to `https://rhanka.github.io/engram/` with no redirect from the earlier Pages URL.
+- **Forwarding package.** Version 0.19.0 of the earlier package is a deprecated forwarding shim that installs and re-exports `@sentropic/engram@0.19.0`; install `@sentropic/engram` instead.
 
 ## 0.18.0 (2026-09-13)
 
@@ -351,11 +351,11 @@ Patch bump (rendering-parity fixes, no API or schema change).
 
 ## 0.10.0 (2026-05-26)
 
-Package rename: the npm package is now **`@sentropic/engram`** (previously `engram`). The CLI and skill command are unchanged — still `engram`.
+Package rename: the npm package is now published under the `@sentropic` scope. The CLI and skill command are unchanged.
 
-- `package.json` name → `@sentropic/engram` with `publishConfig.access: public` (scoped public package).
-- Install/uninstall guidance, embedded `require(...)` snippets, README (en/zh/ja), and the CI smoke/post-publish checks now reference `@sentropic/engram`. Historical `engram@x.y.z` version labels in CHANGELOG/PLAN/UPSTREAM_GAP are left as-is (those releases were published under the old name).
-- A forwarding shim is published as `engram` (`forward/engram-second-alias/`): it depends on `@sentropic/engram` and re-exports it, so `npm i -g engram` and `require('engram')` keep working. `engram` is then `npm deprecate`d with a "moved to @sentropic/engram" notice.
+- `package.json` now uses the scoped name with `publishConfig.access: public` (scoped public package).
+- Install/uninstall guidance, embedded `require(...)` snippets, README (en/zh/ja), and the CI smoke/post-publish checks now reference the scoped package. Historical version labels in CHANGELOG/PLAN/UPSTREAM_GAP keep their version numbers.
+- A forwarding shim is published under the unscoped name: it depends on the scoped package and re-exports it, so existing global installs and `require` calls keep working. The unscoped package is then deprecated on npm with a notice that names the scoped package.
 
 Minor bump (rename is a packaging change, not a behavior change). No CLI contract change, no graph schema change.
 
@@ -461,7 +461,7 @@ Track A finalisation — additive proof.
 
 Track E Lot 1 — install footprint cut.
 
-**Default `npm install engram` footprint: 1.7 GB → 512 MB (−1.2 GB / −71%).** Users who actually need rare languages or audio transcription opt in with one explicit `npm install`. The user-facing surface changes (some grammars now require explicit install) is the reason for the minor bump.
+**Default `npm install @sentropic/engram` footprint: 1.7 GB → 512 MB (−1.2 GB / −71%).** Users who actually need rare languages or audio transcription opt in with one explicit `npm install`. The user-facing surface changes (some grammars now require explicit install) is the reason for the minor bump.
 
 ### Moved from `optionalDependencies` → `peerDependencies` + `peerDependenciesMeta { optional: true }`
 
@@ -485,9 +485,9 @@ Track E Lot 1 — install footprint cut.
 ### User opt-in pattern
 
 ```bash
-npm install engram                                          # core, ~512 MB
-npm install engram tree-sitter-julia                        # + Julia
-npm install engram tree-sitter-julia faster-whisper-ts      # + audio/video
+npm install @sentropic/engram                                          # core, ~512 MB
+npm install @sentropic/engram tree-sitter-julia                        # + Julia
+npm install @sentropic/engram tree-sitter-julia faster-whisper-ts      # + audio/video
 ```
 
 Existing `src/extract.ts` `await import(...)` + try/catch path already degrades gracefully when a grammar package is missing, so no source change is needed for the runtime fallback.
@@ -529,7 +529,7 @@ Post-`0.7.19` minor: review-precision CLI, mesh bridge scaffold, office libs swa
 ### Track A3 — `@sentropic/llm-mesh` bridge (scaffold)
 
 - New dep `@sentropic/llm-mesh@0.1.0`.
-- New module `src/llm-mesh-bridge.ts`: `createEngramMesh()` builds a mesh from default provider adapters, `meshTextJsonClient(mesh)` wraps it as a engram `TextJsonGenerationClient` for the wiki-description-generation `mesh` mode. Wiring of wiki-description-generation against the bridge follows in a future commit.
+- New module `src/llm-mesh-bridge.ts`: `createEngramMesh()` builds a mesh from default provider adapters, `meshTextJsonClient(mesh)` wraps it as an engram `TextJsonGenerationClient` for the wiki-description-generation `mesh` mode. Wiring of wiki-description-generation against the bridge follows in a future commit.
 
 ### Track E Lot 2 — office libs swap
 
@@ -624,7 +624,7 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Engra
 - Fix: Go AST method receivers and type declarations now use package directory scope, eliminating disconnected duplicate type nodes across files in the same package (#85)
 - Fix: PDFs inside Xcode asset catalogs (`.imageset`, `.xcassets`) are no longer misclassified as academic papers (#52)
 - Fix: `_resolve_cross_file_imports` is now guarded with `if py_paths` and wrapped in try/except so a Python parser crash can't abort extraction for non-Python files (#52)
-- Fix: Skill intermediate files (`.engram_*.json`) now live in `.engram/` instead of project root, preventing git pollution (#81)
+- Fix: Skill intermediate files (`.engram_*.json`) now live in `engram-out/` instead of project root, preventing git pollution (#81)
 
 ## 0.3.12 (2026-04-07)
 
@@ -656,7 +656,7 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Engra
 ## 0.3.7 (2026-04-07)
 
 - Add: Objective-C support (`.m`, `.mm`) — `@interface`, `@implementation`, `@protocol`, method declarations, `#import` directives, message-expression call edges
-- Add: `--obsidian-dir <path>` flag — write Obsidian vault to a custom directory instead of `.engram/obsidian`
+- Add: `--obsidian-dir <path>` flag — write Obsidian vault to a custom directory instead of `engram-out/obsidian`
 - Fix: semantic cache was only saving 4/17 files — relative paths from subagents now resolved against corpus root before existence check
 - Fix: 75 validation warnings per run for `file_type: "rationale"` — added `"rationale"` to `VALID_FILE_TYPES`
 - Test: 6 Objective-C tests; `.m`/`.mm` added to `test_collect_files_from_dir` supported set (360 total)
@@ -684,8 +684,8 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Engra
 
 ## 0.1.8 (2026-04-05)
 
-- Fix: follow-up questions now check for wiki first (.engram/wiki/index.md) before falling back to graph.json
-- Fix: --update now auto-regenerates wiki if .engram/wiki/ exists
+- Fix: follow-up questions now check for wiki first (engram-out/wiki/index.md) before falling back to graph.json
+- Fix: --update now auto-regenerates wiki if engram-out/wiki/ exists
 - Fix: community articles show truncation notice ("... and N more nodes") when > 25 nodes
 - UX: pipeline completion message now lists all available flags and commands so users know what engram can do
 
@@ -717,7 +717,7 @@ Post-`0.7.10` product acceleration. Ships parity ports for upstream Python Engra
 - Token reduction benchmark auto-runs after every pipeline on corpora over 5,000 words
 - Fix: 292 edge warnings per run eliminated - stdlib/external edges now silently skipped
 - Fix: `build()` cross-extraction edges were silently dropped - now merged before assembly
-- Fix: `pip install engram` → `pip install engram` in skill Step 1 (critical install bug)
+- Fix: use the published package name in the `pip install` command of skill Step 1 (critical install bug)
 - Add: `--graphml` flag implemented in skill pipeline (was documented but not wired up)
 - Remove: pyvis dependency, dead lib/ folder, misplaced eval reports from tests/
 - Add: 5 HTML renderer tests (223 total)
@@ -747,7 +747,7 @@ Initial release.
 - Leiden community detection via graspologic with oversized community splitting
 - SHA256 semantic cache - warm re-runs skip unchanged files
 - MCP stdio server - `query_graph`, `get_node`, `get_neighbors`, `shortest_path`, `god_nodes`
-- Memory feedback loop - Q&A results saved to `.engram/memory/`, extracted on `--update`
+- Memory feedback loop - Q&A results saved to `engram-out/memory/`, extracted on `--update`
 - Obsidian vault export with wikilinks, community tags, Canvas layout
 - Security module - URL validation, safe fetch with size cap, path guards, label sanitisation
 - `engram install` CLI - copies skill to `~/.claude/skills/` and registers in `CLAUDE.md`

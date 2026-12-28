@@ -72,7 +72,6 @@ describe("skill cache examples", () => {
       expect(content).toContain("Use when user asks any question about a codebase");
       expect(content).toContain("project content, architecture, or file relationships");
       expect(content).toContain(".engram/");
-      expect(content).toContain("engram migrate-state --dry-run");
     }
   });
 
@@ -117,8 +116,6 @@ describe("skill cache examples", () => {
       expect(content).toContain(".engram/graph.json");
       expect(content).toContain(".engram/branch.json");
       expect(content).toContain("engram state prune");
-      expect(content).toContain("engram migrate-state --dry-run");
-      expect(content).not.toContain("git mv -f .engram .engram");
     }
   });
 

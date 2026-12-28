@@ -3,8 +3,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import {
-  ALL_KNOWN_STATE_DIRS,
-  clearPathWarningsForTests,
   detectWorktreeStateKind,
   DEFAULT_ENGRAM_STATE_DIR,
   defaultGraphPath,
@@ -12,11 +10,8 @@ import {
   defaultTranscriptsDir,
   resolveGraphInputPath,
   resolveEngramPaths,
-  resolveWorkingFileInput,
 } from "../src/paths.js";
 
-import { requireMigratedState } from "../src/legacy-state-guard.js";
-import { migrateLegacyState } from "../src/migrate-state.js";
 
 describe("engram path contract", () => {
   it("uses .engram as the default state root", () => {
@@ -24,7 +19,6 @@ describe("engram path contract", () => {
     const paths = resolveEngramPaths({ root });
 
     expect(DEFAULT_ENGRAM_STATE_DIR).toBe(".engram");
-    expect(ALL_KNOWN_STATE_DIRS).toEqual([".engram", ".engram", ".engram"]);
     expect(paths.stateDir).toBe(join(root, ".engram"));
     expect(paths.graph).toBe(join(root, ".engram", "graph.json"));
     expect(paths.report).toBe(join(root, ".engram", "GRAPH_REPORT.md"));
@@ -72,23 +66,6 @@ describe("engram path contract", () => {
     expect(paths.scratch.detect).toBe(join(root, "custom-graph-state", ".engram_detect.json"));
   });
 
-  it("requires conversion before reading a legacy working filename", () => {
-    const root = mkdtempSync(join(tmpdir(), "engram-working-file-"));
-    try {
-      const { stateDir, scratch } = resolveEngramPaths({ root });
-      mkdirSync(stateDir);
-      const legacy = join(stateDir, ".engram_semantic.json");
-      expect(resolveWorkingFileInput(scratch.semantic)).toBe(scratch.semantic);
-      writeFileSync(legacy, "{}");
-      expect(() => resolveWorkingFileInput(scratch.semantic)).toThrow(/engram migrate-state/);
-      migrateLegacyState({ root, apply: true });
-      expect(existsSync(scratch.semantic)).toBe(true);
-      expect(resolveWorkingFileInput(scratch.semantic)).toBe(scratch.semantic);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
   it("provides default path helpers", () => {
     const root = resolve("/tmp/engram-path-contract");
 
@@ -97,17 +74,12 @@ describe("engram path contract", () => {
     expect(defaultTranscriptsDir(root)).toBe(join(root, ".engram", "transcripts"));
   });
 
-  it.each([".engram", ".engram"])("requires conversion of %s for implicit graph reads", (oldDir) => {
-    const root = mkdtempSync(join(tmpdir(), "engram-path-fallback-"));
+  it("resolves the default graph and an explicit path", () => {
+    const root = mkdtempSync(join(tmpdir(), "engram-path-input-"));
     try {
-      mkdirSync(join(root, oldDir));
-      writeFileSync(join(root, oldDir, "graph.json"), "{}");
-      expect(() => resolveGraphInputPath(undefined, root)).toThrow(/engram migrate-state/);
-
-      migrateLegacyState({ root, apply: true });
-      mkdirSync(join(root, oldDir));
-      writeFileSync(join(root, oldDir, "graph.json"), '{"legacy":true}');
+      mkdirSync(join(root, ".engram"));
       const graph = join(root, ".engram", "graph.json");
+      writeFileSync(graph, "{}");
       expect(resolveGraphInputPath(undefined, root)).toBe(graph);
       expect(readFileSync(graph, "utf8")).toBe("{}");
 
@@ -118,41 +90,12 @@ describe("engram path contract", () => {
     }
   });
 
-  it("requires conversion of user state even when project state is current", () => {
-    const root = mkdtempSync(join(tmpdir(), "engram-home-state-"));
-    try {
-      const project = join(root, "project");
-      const home = join(root, "home");
-      mkdirSync(join(project, ".engram"), { recursive: true });
-      mkdirSync(join(home, ".engram", "repos"), { recursive: true });
-      writeFileSync(join(home, ".engram", "repos", "seed"), "cached");
-      expect(() => requireMigratedState(project, home)).toThrow(/engram migrate-state --user/);
-      expect(() => requireMigratedState(home, home)).toThrow(/engram migrate-state --user/);
-
-      migrateLegacyState({ root: project, userDirectory: home, apply: true });
-      expect(() => requireMigratedState(project, home)).not.toThrow();
-      expect(readFileSync(join(home, ".engram", "repos", "seed"), "utf8")).toBe("cached");
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("distinguishes empty, legacy, current and pending worktrees", () => {
+  it("distinguishes empty and current worktrees", () => {
     const root = mkdtempSync(join(tmpdir(), "engram-worktree-kind-"));
     try {
-      expect(() => clearPathWarningsForTests()).not.toThrow();
       expect(detectWorktreeStateKind(root)).toBeNull();
       mkdirSync(join(root, ".engram"));
-      expect(() => detectWorktreeStateKind(root)).toThrow(/.engram.*engram migrate-state/);
-      mkdirSync(join(root, ".engram"));
       expect(detectWorktreeStateKind(root)).toBe("engram");
-      writeFileSync(join(root, ".engram", "config.yml"), "{}");
-      writeFileSync(join(root, ".engram", "graph.json"), "{}");
-      expect(() => resolveGraphInputPath(undefined, root)).toThrow(/graph\.json.*engram migrate-state.*move .*\.engram/i);
-      writeFileSync(join(root, ".engram", "graph.json"), "{}");
-      mkdirSync(join(root, ".engram-migration-pending"));
-      expect(() => resolveGraphInputPath(undefined, root)).toThrow(/migration-pending/);
-      expect(() => resolveGraphInputPath(join(root, ".engram", "graph.json"))).toThrow(/migration-pending/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

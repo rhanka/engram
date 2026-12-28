@@ -3,7 +3,6 @@ import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import type Graph from "graphology";
 
 import type { DetectionResult, Extraction } from "./types.js";
-import { requireMigratedDetection, requireMigratedStatePath, requireMigratedWorkingFiles } from "./legacy-state-guard.js";
 import { prepareFreshExtraction } from "./graph.js";
 
 export type PortablePathIssueKind =
@@ -153,7 +152,6 @@ export function makeDetectionPortable(
   detection: DetectionResult,
   root: string,
 ): DetectionResult {
-  requireMigratedDetection(detection, root, root);
   return {
     ...detection,
     engramignore_patterns: detection.engramignore_patterns ?? 0,
@@ -327,8 +325,6 @@ function walkFiles(root: string, dir: string, out: string[]): void {
 
 export function scanPortableEngramArtifacts(stateDir: string = ".engram"): PortableCheckResult {
   const root = resolve(stateDir);
-  requireMigratedStatePath(root);
-  requireMigratedWorkingFiles(root);
   const checkedFiles: string[] = [];
   const ignoredLocalFiles: string[] = [];
   const issues: PortablePathIssue[] = [];

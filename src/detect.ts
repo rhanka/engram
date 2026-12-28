@@ -7,13 +7,11 @@ import {
 import { join, resolve, extname, basename, relative, sep, dirname, isAbsolute } from "node:path";
 import { createHash } from "node:crypto";
 import {
-  ALL_KNOWN_STATE_DIRS,
   DEFAULT_ENGRAM_STATE_DIR,
   defaultManifestPath,
+  isMigrationDirectory,
   resolveEngramPaths,
 } from "./paths.js";
-import { isMigrationDirectory, stateNames } from "./legacy-state-names.js";
-import { requireMigratedIgnore, requireMigratedStateEntry, requireMigratedStatePath } from "./legacy-state-guard.js";
 import { FileType } from "./types.js";
 import { googleWorkspaceEnabled } from "./google-workspace.js";
 import { fileWithinSizeCap, zipWithinCaps } from "./office-guard.js";
@@ -505,7 +503,7 @@ const SKIP_DIRS = new Set([
   "venv", ".venv", "env", ".env", "node_modules", "__pycache__", ".git",
   "dist", "build", "target", "out", "site-packages", "lib64",
   ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".eggs",
-  ...ALL_KNOWN_STATE_DIRS,
+  DEFAULT_ENGRAM_STATE_DIR,
   // Git worktrees are often sibling checkouts
   // are always redundant relative to the primary worktree at the scan root.
   ".worktrees",
@@ -581,7 +579,6 @@ function loadEngramignore(root: string): EngramIgnoreRule[] {
   for (const dir of ignoreDirectories(root)) {
     // The first file wins even when empty, so a workspace can opt out of
     // inheriting the local Git ignore rules.
-    requireMigratedIgnore(dir);
     const ignoreFile = [".engramignore", ".gitignore"]
       .map((name) => join(dir, name))
       .find((candidate) => existsSync(candidate));
@@ -593,12 +590,6 @@ function loadEngramignore(root: string): EngramIgnoreRule[] {
     }
   }
   return patterns;
-}
-
-/** Reject unmigrated inputs before a rebuild hook writes lifecycle state. */
-export function requireMigratedDetectionState(root: string): void {
-  requireMigratedStateEntry(root, "memory");
-  for (const dir of ignoreDirectories(root)) requireMigratedIgnore(dir);
 }
 
 function matchGlob(text: string, pattern: string): boolean {
@@ -773,7 +764,6 @@ function resolveCandidateFiles(
 export function detect(root: string, options?: DetectOptions): DetectionResult {
   const followSymlinks = options?.followSymlinks ?? false;
   const rootResolved = resolve(root);
-  requireMigratedStateEntry(rootResolved, "memory");
   const paths = resolveEngramPaths({ root: rootResolved });
   const ignorePatterns = loadEngramignore(rootResolved);
   // CLI --exclude patterns are anchored at the scan root and appended last
@@ -820,7 +810,7 @@ export function detect(root: string, options?: DetectOptions): DetectionResult {
 
     if (workspaceRoots.some((workspace) => {
       const [first, ...rest] = relativeWithin(workspace, p)?.split("/") ?? [];
-      return first !== undefined && rest.length > 0 && (isMigrationDirectory(first) || stateNames.includes(first));
+      return first !== undefined && rest.length > 0 && isMigrationDirectory(first);
     })) continue;
 
     const inMemory = relativeWithin(memoryDir, p) !== null;
@@ -908,7 +898,6 @@ function md5File(filePath: string): string {
 }
 
 export function loadManifest(manifestPath: string = defaultManifestPath()): ManifestRecord {
-  requireMigratedStatePath(manifestPath);
   try {
     return JSON.parse(readFileSync(manifestPath, "utf-8")) as ManifestRecord;
   } catch {

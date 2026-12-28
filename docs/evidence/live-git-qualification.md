@@ -25,7 +25,7 @@ scoped resources. Historical h2a timings are not carried over as engram results.
 ## Reproducible corpus and protocol
 
 - Manifest: `tests/fixtures/live-read-side-cases.json`, SHA-256
-  `fe2ef5dfdfc8a64e574a2a807b468cda1e3244f27cf827b598c19a3bf82fb945`,
+  `1dfdda10208b401b62fa5fd131bb9e301f31cbb1c55a1aa1a20037c016ff1107`,
   oracle version `native-git-read-side/1`, `protocol.baselineCapMs: 30000`;
   20 numbered investigations, 53 independently frozen Git controls and full
   algorithm-qualified pins (Case 7 re-pinned to declared fixture `F_WT`).
@@ -150,7 +150,7 @@ or installed acceptance is claimed by these local author checks.
 
 Applied on `feat/live-git-dl9e1` (base `60a84696abc96b3e48eb7de139e809e73530be4e`, builder Hydrogen, 7 Allowed files):
 
-- Fixed `protocol.baselineCapMs = 30000` in `tests/fixtures/live-read-side-cases.json` (manifest SHA-256 `fe2ef5dfdfc8a64e574a2a807b468cda1e3244f27cf827b598c19a3bf82fb945`) and validated before measurement in `scripts/bench-live.mjs` (refusing missing/non-positive caps with exit code `2`). Continuation threshold remains `0.30`.
+- Fixed `protocol.baselineCapMs = 30000` in `tests/fixtures/live-read-side-cases.json` (manifest SHA-256 `1dfdda10208b401b62fa5fd131bb9e301f31cbb1c55a1aa1a20037c016ff1107`) and validated before measurement in `scripts/bench-live.mjs` (refusing missing/non-positive caps with exit code `2`). Continuation threshold remains `0.30`.
 - Implemented uniform non-success recovery scoring (`t1EffectiveMs = t1TotalMs + t0FirstMs`, `gain = -t1TotalMs / t0FirstMs <= 0`), failing/capped baseline scoring (`t0ScoredMs = baselineCapMs`; `gain = 1 - t1TotalMs / baselineCapMs` when `T1` succeeds, `0` when neither arm succeeds), and the 20-numeric-gain continuation check (`verdict: "not-computable"` when `< 20` numeric gains; `verdict: "not-measurable"` while `reader-absent`).
 - Re-pinned Case 7 from the former owner worktree to declared ephemeral fixture worktree `F_WT` built in `/tmp` by `buildReadSideFixtures(box)` and cleaned up on `box.dispose()`.
 - Post-edit gates (Node `v22.22.1`, Git `2.53.0`, zero Python, no installed service claimed):

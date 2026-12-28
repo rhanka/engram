@@ -156,13 +156,13 @@ describe("third-party lineage TP-1 identity and reserved names", () => {
 
   it("refuses every reserved publisher token verbatim", () => {
     expect(THIRD_PARTY_RESERVED_PUBLISHER_TOKENS).toEqual(expect.arrayContaining([
-      "archi", "archimate", "h2a", "track", "trk", "engram", "eng", "engram", "mem", "memory", "hrn", "rpk",
+      "archi", "archimate", "h2a", "track", "trk", "engram", "eng", "mem", "memory", "hrn", "rpk",
       "dia", "mech", "d2d", "system", "core", "meta", "metamodel", "bridge", "bridges", "internal", "builtin",
       "default", "global", "local", "root", "admin", "owner", "control", "mandate", "registry", "catalog",
       "catalogue", "public", "private", "ext", "self", "test", "tests", "example", "sample", "mock", "stub",
       "null", "undefined", "true", "false", "prototype", "constructor", "proto", "tostring", "valueof",
     ]));
-    expect(THIRD_PARTY_RESERVED_PUBLISHER_TOKENS).toHaveLength(53);
+    expect(THIRD_PARTY_RESERVED_PUBLISHER_TOKENS).toHaveLength(52);
     for (const token of THIRD_PARTY_RESERVED_PUBLISHER_TOKENS) {
       expect(isReservedPublisherToken(token), token).toBe(true);
       const result = validateThirdPartyLineageId(`ext.${token}.ui`);

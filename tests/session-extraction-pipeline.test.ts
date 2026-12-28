@@ -507,11 +507,11 @@ const projectReceipts = {
     outcomes: [
       {
         localCandidateKey: "first",
-        candidateId: "candidate_6jl433inizei7g272a2itxumk7v6imtz2zvl3z2o26wuxf3fagia",
+        candidateId: "candidate_zkh6bq2m6hy6e55mqicaple3kxaqakk6ydb2cthtrjd2u47kidta",
         domain: "project",
         reviewStatus: "proposed",
         verdictAuthority: "track",
-        recordDigest: "sha256:f257cded0d46488f9b5fd03489de8c57ebe43279d66abde74ed7ad4b97650190",
+        recordDigest: "sha256:ca8fe0c34cf1f1e277ac820407ac9b55c100295ec0c3a14cf38a47aa73ea40e6",
       },
     ],
     d7BlockedKeys: ["private"],
@@ -521,7 +521,7 @@ const projectReceipts = {
       c: "withheld_d7",
       d: "empty_verified",
     },
-    transactionReceiptDigest: "sha256:e9237e3db3e15818878c605fe72e9fe47507eb236ea2e1de06f018ae43e7dcb6",
+    transactionReceiptDigest: "sha256:c4d3d0c1a582ef170bb18d875351dacce58c03120d05e3bbc0188849d705246b",
   },
   "session-llm": {
     status: "committed",
@@ -529,11 +529,11 @@ const projectReceipts = {
     outcomes: [
       {
         localCandidateKey: "first",
-        candidateId: "candidate_7kag5j3z7xiwsvbwix2lntllwhxotcth2hr2wwouglp4rkxeg3oa",
+        candidateId: "candidate_f46val3vi45bnw2ubeuaatojcxplyjsquz3zbnvkaj5emaspk7vq",
         domain: "project",
         reviewStatus: "proposed",
         verdictAuthority: "track",
-        recordDigest: "sha256:fa806ea779fdd169543645f4b6cd6bb1eee98a67d1e3ab59d432dfc8aae436dc",
+        recordDigest: "sha256:2f3d502f75473a16db540928004dc915debc2650a67790b6aa027a46024f57eb",
       },
     ],
     d7BlockedKeys: ["private"],
@@ -543,7 +543,7 @@ const projectReceipts = {
       c: "withheld_d7",
       d: "empty_verified",
     },
-    transactionReceiptDigest: "sha256:73284c4a0b70c0adb90653af1978792bc8a44829a5cea9da284a26a4d8238543",
+    transactionReceiptDigest: "sha256:48eeed751aec9da76d37069a2fe73f5efde17ff7bc56b7b5d38d9a5d0426fa6a",
   },
   "specialized-model": {
     status: "committed",
@@ -551,11 +551,11 @@ const projectReceipts = {
     outcomes: [
       {
         localCandidateKey: "first",
-        candidateId: "candidate_qsht7fv2isy5dxqtb33lavtxulvugq265nepbtz53niq3vmxdfnq",
+        candidateId: "candidate_a57ug65kowm54csdv5fokqd3xar3tywnlahnl3cbela5m7o752wa",
         domain: "project",
         reviewStatus: "proposed",
         verdictAuthority: "track",
-        recordDigest: "sha256:848f3f96ba44b1d1de130ef6b05677a2eb43435eeb48f0cf3ddb510dd597195b",
+        recordDigest: "sha256:077f437baa7599de0a43af4ae5407bb823b9e2cd580ed5ec4122c1d67ddfeeac",
       },
     ],
     d7BlockedKeys: ["private"],
@@ -565,7 +565,7 @@ const projectReceipts = {
       c: "withheld_d7",
       d: "empty_verified",
     },
-    transactionReceiptDigest: "sha256:5f049b305535988f01f39ed4189b5f942746ffd7d9e564d182e2fc98beddc4ff",
+    transactionReceiptDigest: "sha256:59e6414fb739e9cc00cdf0143fac0ce3fad1b771b1ed73d28d014f3f309267c9",
   },
 } as const;
 
@@ -1159,19 +1159,19 @@ it("routes a harness template to h2a and merges repeated relations with the comm
       outcomes: [
         {
           localCandidateKey: "first",
-          candidateId: "candidate_al74fydvgvgu57ew6spsm2pwq4jft2ty7yu56eya7ehfb5wz2bsa",
+          candidateId: "candidate_bxrlzew54elfxp75juhmfxs7vrr2k4qd55zjx5jepvxjesw5v4ra",
           domain: "harness",
           reviewStatus: "proposed",
           verdictAuthority: "h2a",
-          recordDigest: "sha256:02ffc2e075354d4efc96f49f2669f6871259ea78fe29df1300f90e50f6d9d064",
+          recordDigest: "sha256:0de2bc92dde1165bbffd4d0ec2de5fac63a57203ef729bf5247d6e924addaf22",
         },
         {
           localCandidateKey: "next",
-          candidateId: "candidate_cnnyvup3lwcmuacdrjcn2y2ilt7k3mwsmtpam7ppvdeqm3gakw6a",
+          candidateId: "candidate_y3mfc7sopa4jinfvgcwqbf62tsqzktw44g7lpmgwx4fzdaahvo3q",
           domain: "harness",
           reviewStatus: "proposed",
           verdictAuthority: "h2a",
-          recordDigest: "sha256:135b8ad1fb5d84ca00438a44dd63485cfeadb2d264de067defa8c9066cc055bc",
+          recordDigest: "sha256:c6d8517e4e78389434b530ad0097da9ca1954edce1beb7b0d6bf0b918007abb7",
         },
       ],
       d7BlockedKeys: [],
@@ -1182,7 +1182,7 @@ it("routes a harness template to h2a and merges repeated relations with the comm
         d: "empty_verified",
       },
       transactionReceiptDigest:
-        "sha256:caa321534730622a4867eaa89d2dcc68faa8c7960506c457bc0a9a55a098b962",
+        "sha256:82cda506ae080e437f2ddea4a4d740d5310c07708e7a6a4589fa84eb3e4baff0",
     },
   });
   expect(writes).toStrictEqual([

@@ -125,7 +125,7 @@ describe("escapeBundleJsonLiteral + injectBundleScript (T4 building blocks)", ()
     const sandbox: Record<string, unknown> = {};
     const fresh: unknown = fn(sandbox);
     expect(fresh).toEqual({ "scene.json": { nodes: [], edges: [] } });
-    expect(sandbox).not.toHaveProperty("__ENGRAM_BUNDLE__");
+    expect(Object.keys(sandbox)).toEqual(["__ENGRAM_BUNDLE__"]);
   });
 });
 

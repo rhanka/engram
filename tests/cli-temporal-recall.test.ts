@@ -13,7 +13,6 @@ import {
   TEMPORAL_RECALL_SCHEMA,
   type TemporalRecallOptions,
 } from "../src/temporal-recall.js";
-import { clearEngramEnvWarningsForTests } from "../src/env.js";
 import type { GraphStore, GraphStoreConfig } from "../src/storage/types.js";
 
 const tempDirs: string[] = [];
@@ -249,7 +248,6 @@ describe("temporal recall configured store", () => {
   });
 
   it("honours ENGRAM_STORE for store selection", async () => {
-    clearEngramEnvWarningsForTests();
     const resolveStore = vi.fn(async () => fakeStore());
     const result = await recallAsOf(
       { asOf: 100 },
@@ -261,15 +259,6 @@ describe("temporal recall configured store", () => {
     expect(resolveStore).toHaveBeenCalledOnce();
     expect(resolveStore.mock.calls[0][0]).toBe("fake-time");
     expect(result.source).toMatchObject({ kind: "store", storeId: "fake-time" });
-  });
-
-  it("refuses ENGRAM_STORE before opening a backend", async () => {
-    const resolveStore = vi.fn(async () => fakeStore());
-    await expect(recallAsOf(
-      { asOf: 100 },
-      { env: { ENGRAM_STORE: "private-store-setting" }, resolveStore },
-    )).rejects.toThrow(/^ENGRAM_STORE is set\. Use ENGRAM_STORE instead\.$/);
-    expect(resolveStore).not.toHaveBeenCalled();
   });
 
   it("surfaces capability misses and query failures without file fallback", async () => {

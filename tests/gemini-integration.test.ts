@@ -1,9 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { geminiInstall, getInvocationExample } from "../src/cli.js";
 
 const tempDirs: string[] = [];
@@ -39,46 +38,6 @@ describe("Gemini integration contract", () => {
         trust: false,
       },
     });
-    expect(settings.mcpServers).not.toHaveProperty("engram");
-  });
-
-  it("installs after converting legacy Gemini configuration", () => {
-    const dir = mkdtempSync(join(tmpdir(), "engram-gemini-legacy-"));
-    tempDirs.push(dir);
-
-    writeFileSync(
-      join(dir, "GEMINI.md"),
-      "# Project\n\n" + readFileSync(new URL("./fixtures/legacy-state/agents.md", import.meta.url), "utf8"),
-      "utf-8",
-    );
-    mkdirSync(join(dir, ".gemini"), { recursive: true });
-    writeFileSync(
-      join(dir, ".gemini", "settings.json"),
-      JSON.stringify({
-        mcpServers: {
-          engram: {
-            command: "engram",
-            args: ["serve", ".engram/graph.json"],
-            trust: false,
-            description: "engram knowledge graph MCP server",
-          },
-        },
-      }),
-      "utf-8",
-    );
-
-    migrateLegacyState({ root: dir, apply: true, env: {} });
-    geminiInstall(dir);
-
-    const geminiMd = readFileSync(join(dir, "GEMINI.md"), "utf-8");
-    expect(geminiMd).toContain("## engram");
-    expect(geminiMd.match(/## engram/g)).toHaveLength(1);
-    expect(geminiMd).not.toContain("## engram");
-    const settings = JSON.parse(readFileSync(join(dir, ".gemini", "settings.json"), "utf-8")) as {
-      mcpServers?: Record<string, unknown>;
-    };
-    expect(settings.mcpServers).toHaveProperty("engram");
-    expect(settings.mcpServers).not.toHaveProperty("engram");
   });
 
   it("skips Gemini MCP registration when .gemini is a file", () => {
@@ -107,7 +66,6 @@ describe("Gemini integration contract", () => {
     expect(skill).toContain("delegated OCR/vision");
     expect(skill).toContain("files.video");
     expect(skill).toContain(".engram/branch.json");
-    expect(skill).toContain("engram migrate-state --dry-run");
     expect(skill).not.toContain("python3 -m engram");
 
     expect(readme).toContain("Gemini CLI");

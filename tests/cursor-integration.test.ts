@@ -1,9 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { cursorInstall, cursorUninstall } from "../src/cli.js";
 
 const tempDirs: string[] = [];
@@ -25,24 +24,6 @@ describe("Cursor integration contract", () => {
     expect(rule).toContain("alwaysApply: true");
     expect(rule).toContain(".engram/GRAPH_REPORT.md");
     expect(rule).toContain("npx engram hook-rebuild");
-    expect(rule).toContain("engram migrate-state --dry-run");
-  });
-
-  it("replaces a legacy engram rule in place instead of leaving both", () => {
-    const dir = mkdtempSync(join(tmpdir(), "engram-cursor-legacy-"));
-    tempDirs.push(dir);
-
-    const legacyRulePath = join(dir, ".cursor", "rules", "engram.mdc");
-    mkdirSync(join(dir, ".cursor", "rules"), { recursive: true });
-    writeFileSync(legacyRulePath, readFileSync(new URL("./fixtures/legacy-state/cursor.mdc", import.meta.url), "utf8"), "utf-8");
-    migrateLegacyState({ root: dir, apply: true, env: {} });
-
-    cursorInstall(dir);
-
-    expect(readFileSync(join(dir, ".cursor", "rules", "engram.mdc"), "utf-8")).toContain(
-      "alwaysApply: true",
-    );
-    expect(existsSync(legacyRulePath)).toBe(false);
   });
 
   it("is idempotent and does not overwrite an existing rule", () => {
@@ -65,21 +46,6 @@ describe("Cursor integration contract", () => {
     cursorInstall(dir);
     cursorUninstall(dir);
 
-    expect(existsSync(join(dir, ".cursor", "rules", "engram.mdc"))).toBe(false);
-  });
-
-  it("uninstalls a converted rule", () => {
-    const dir = mkdtempSync(join(tmpdir(), "engram-cursor-legacy-uninstall-"));
-    tempDirs.push(dir);
-
-    const legacyRulePath = join(dir, ".cursor", "rules", "engram.mdc");
-    mkdirSync(join(dir, ".cursor", "rules"), { recursive: true });
-    writeFileSync(legacyRulePath, readFileSync(new URL("./fixtures/legacy-state/cursor.mdc", import.meta.url), "utf8"), "utf-8");
-    migrateLegacyState({ root: dir, apply: true, env: {} });
-
-    cursorUninstall(dir);
-
-    expect(existsSync(legacyRulePath)).toBe(false);
     expect(existsSync(join(dir, ".cursor", "rules", "engram.mdc"))).toBe(false);
   });
 

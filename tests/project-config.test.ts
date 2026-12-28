@@ -1,4 +1,3 @@
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -52,29 +51,6 @@ describe("project config loader", () => {
     ]);
   });
 
-  it.each(["engram.yaml", "engram.yaml"])("requires conversion of %s before discovering config", (name) => {
-    const root = makeTempDir();
-    writeFileSync(join(root, name), "version: 1\n", "utf-8");
-    expect(() => discoverProjectConfig(root)).toThrow(/engram migrate-state/);
-
-    migrateLegacyState({ root, apply: true });
-    const result = discoverProjectConfig(root);
-
-    expect(result.found).toBe(true);
-    expect(result.path).toBe(join(root, name.replace("engram", "engram")));
-  });
-
-  it("prefers engram.yaml when both spellings exist", () => {
-    const root = makeTempDir();
-    writeFileSync(join(root, "engram.yaml"), "version: 1\n", "utf-8");
-    writeFileSync(join(root, "engram.yaml"), "version: 1\n", "utf-8");
-
-    const result = discoverProjectConfig(root);
-
-    expect(result.found).toBe(true);
-    expect(result.path).toBe(join(root, "engram.yaml"));
-  });
-
   it("returns a miss with searched paths when no config exists", () => {
     const root = makeTempDir();
 
@@ -87,9 +63,9 @@ describe("project config loader", () => {
   it("loads YAML config and resolves paths relative to the config file", () => {
     const root = makeTempDir();
     const configDir = join(root, "settings");
-    const legacyPath = join(configDir, "engram.yaml");
+    const configPath = join(configDir, "engram.yaml");
     write(
-      legacyPath,
+      configPath,
       [
         "version: 1",
         "profile:",
@@ -123,9 +99,6 @@ describe("project config loader", () => {
       ].join("\n"),
     );
 
-    expect(() => loadProjectConfig(legacyPath)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root: configDir, apply: true });
-    const configPath = join(configDir, "engram.yaml");
     const loaded = loadProjectConfig(configPath);
 
     expect(loaded.sourcePath).toBe(configPath);
@@ -193,7 +166,7 @@ describe("project config loader", () => {
     expect(loaded.llm_execution.mode).toBe("assistant");
   });
 
-  it("finds the converted profile state when engram.yaml has no explicit state_dir", () => {
+  it("finds the profile state when engram.yaml has no explicit state_dir", () => {
     const root = makeTempDir();
     const configPath = join(root, "engram.yaml");
     writeFileSync(configPath, [
@@ -208,21 +181,10 @@ describe("project config loader", () => {
     const profileState = join(profileDir, "profile-state.json");
     writeFileSync(profileState, "{}");
 
-    expect(() => loadProjectConfig(configPath)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root, apply: true });
     const loaded = loadProjectConfig(configPath);
 
     expect(loaded.outputs.state_dir).toBe(join(root, ".engram"));
     expect(existsSync(join(loaded.outputs.state_dir, "profile", "profile-state.json"))).toBe(true);
-  });
-
-  it("diagnoses an explicit current config path whose file is still legacy", () => {
-    const root = makeTempDir();
-    const legacy = join(root, ".engram", "config.yaml");
-    write(legacy, "version: 1\nprofile: { path: profile.json }\ninputs: { corpus: [raw] }\n");
-    mkdirSync(join(root, ".engram"));
-    expect(() => loadProjectConfig(join(root, ".engram", "config.yaml")))
-      .toThrow(/config\.yaml.*engram migrate-state/);
   });
 
   it("validates required config fields", () => {

@@ -86,7 +86,7 @@ export const OPENERP_CATALOG_STATIC = {
     migrations: [],
   },
   conflictPolicy:
-    "G0 §§2–4 mapping-required, never silent overwrite (SPEC-G0-guardian-contracts.md e6362445…)",
+    "G0 §§2–4 mapping-required, never silent overwrite (SPEC-G0-guardian-contracts.md e51ccb06…)",
   completeness: "complete",
   migrations: [],
   visibility: "public",

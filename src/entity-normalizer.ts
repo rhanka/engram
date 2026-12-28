@@ -381,18 +381,7 @@ function compileOne(
   const normalize = nodeType.linking?.normalize;
   const storedDescriptor = nodeType.linking?.normalizer;
   if (storedDescriptor) {
-    // v0.18.0 descriptors carry the legacy `engram_entity_normalizer_v1`
-    // contract. Recompute the comparison hash with that same contract so an
-    // unchanged descriptor still matches; a real byte change still mismatches.
-    // Persisted JSON bypasses the TypeScript union, so only the exact legacy
-    // value selects the legacy preimage. Every other stored value (including
-    // future, empty, null or missing contracts) is compared against the
-    // current contract and therefore refused unless it already matches it.
-    const storedContract = (storedDescriptor as { contract?: unknown }).contract;
-    const contract = storedContract === "engram_entity_normalizer_v1"
-      ? storedContract
-      : ENTITY_NORMALIZER_CONTRACT;
-    const currentDescriptor = descriptorFor(normalize, profile, context, contract);
+    const currentDescriptor = descriptorFor(normalize, profile, context);
     if (currentDescriptor.normalizer_hash !== storedDescriptor.normalizer_hash) {
       throw new Error(
         `${context}.fn module bytes changed since this profile was loaded; reload the profile to refresh profile_hash`,

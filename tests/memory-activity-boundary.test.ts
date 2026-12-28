@@ -75,7 +75,7 @@ describe("activity evidence boundary", () => {
     expect(registeredCommandPattern.test(".command('agent-stats <x>')")).toBe(true);
 
     const docFiles = ["README.md", "ARCHITECTURE.md"] as const;
-    const commandPattern = /\b(engram|engram)\s+agent-stats\b/;
+    const commandPattern = /\bengram\s+agent-stats\b/;
     // A sentence stating the removal is a notice, not an advertisement.
     const removalNoticePattern =
       /\b(removed|removal|removes?|retired|registers?\s+no|no longer|awaiting relocation|not\s+register|former|historical)\b/i;

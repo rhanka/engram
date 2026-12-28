@@ -67,7 +67,7 @@ A mirror is a pushed projection of the file graph into one backend, identified b
 - **Modes.**
   - `merge` (default): idempotent upsert of nodes and edges into the namespace.
   - `replace`: clear the namespace, then load the full projection.
-- **Snapshot metadata.** Every push stamps the backend with a `EngramMeta` record so staleness is detectable later (see Staleness).
+- **Snapshot metadata.** Every push stamps the backend with an `EngramMeta` record so staleness is detectable later (see Staleness).
 
 ### Pushed Projection Contents
 
@@ -186,7 +186,7 @@ export interface GraphStoreFactory {
 
 Mirrors drift. The product must detect drift cheaply, from both sides:
 
-- **Backend side.** Every push writes a `EngramMeta` record into the backend (a node in Neo4j, a row in tabular backends) carrying `{namespace, topology_signature, pushed_at, tool_version}`. `readSnapshotMeta()` returns it.
+- **Backend side.** Every push writes an `EngramMeta` record into the backend (a node in Neo4j, a row in tabular backends) carrying `{namespace, topology_signature, pushed_at, tool_version}`. `readSnapshotMeta()` returns it.
 - **File side.** `graph.json` already embeds `topology_signature` (computed in `src/export.ts:411` and written at serialization, `src/export.ts:490`). `engram store status` compares the file signature with the backend `EngramMeta` and reports `in-sync`, `stale`, or `never-pushed`.
 - **Local state.** Push bookkeeping is cached in `.engram/store-state.json` — store id, namespace, last pushed signature and timestamp. It never contains a URI, user, password or any secret. The file is added to the `LOCAL_LIFECYCLE_FILES` contract in `src/portable-artifacts.ts` (line 25) so it is treated as local lifecycle state, exactly like `branch.json` and `worktree.json`, and never flagged as a portability issue nor committed.
 

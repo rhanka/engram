@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { agentsInstall, getAgentsMdSection, getInvocationExample } from "../src/cli.js";
 
 const tempDirs: string[] = [];
@@ -46,7 +45,7 @@ describe("Aider integration contract", () => {
     expect(existsSync(join(dir, "opencode.json"))).toBe(false);
   });
 
-  it("installs Aider snippets that resume semantic extraction after converting legacy state", async () => {
+  it("installs Aider snippets that resume semantic extraction", async () => {
     const home = mkdtempSync(join(tmpdir(), "engram-aider-home-"));
     tempDirs.push(home);
 
@@ -84,19 +83,15 @@ describe("Aider integration contract", () => {
         "exports.saveSemanticCache = nodes => nodes.length;",
       ].join("\n"));
       const writeState = (name: string, value: unknown) => writeFileSync(join(state, name), JSON.stringify(value));
-      writeState(".engram_detect.json", { files: { documents: ["legacy.md"] } });
+      writeState(".engram_detect.json", { files: { documents: ["first.md"] } });
       writeState(".engram_cached.json", { nodes: [{ id: "cached" }], edges: [] });
-      writeState(".engram_semantic_new.json", { nodes: [{ id: "legacy" }], edges: [] });
-      writeState(".engram_uncached.txt", "legacy.md");
-
-      migrateLegacyState({ root: home, apply: true, env: {} });
-      expect(existsSync(join(state, ".engram_detect.json"))).toBe(false);
+      writeState(".engram_semantic_new.json", { nodes: [{ id: "first" }], edges: [] });
       run(snippets[0]);
-      expect(readFileSync(join(state, ".engram_uncached.txt"), "utf-8")).toBe("legacy.md");
+      expect(readFileSync(join(state, ".engram_uncached.txt"), "utf-8")).toBe("first.md");
       expect(run(snippets[1])).toContain("Cached 1 files");
       run(snippets[2]);
       const merged = () => JSON.parse(readFileSync(join(state, ".engram_semantic.json"), "utf-8"));
-      expect(merged().nodes).toEqual([{ id: "cached" }, { id: "legacy" }]);
+      expect(merged().nodes).toEqual([{ id: "cached" }, { id: "first" }]);
 
       writeState(".engram_detect.json", { files: { documents: ["current.md"] } });
       writeState(".engram_cached.json", { nodes: [{ id: "current-cache" }], edges: [] });
@@ -110,10 +105,8 @@ describe("Aider integration contract", () => {
       const cleanup = semanticSection.match(/Clean up temp files: `([^`]+)`/)?.[1];
       expect(cleanup).toBeDefined();
       run(cleanup!);
-      for (const prefix of [".engram_", ".engram_"]) {
-        for (const name of ["cached.json", "uncached.txt", "semantic_new.json"]) {
-          expect(existsSync(join(state, prefix + name))).toBe(false);
-        }
+      for (const name of ["cached.json", "uncached.txt", "semantic_new.json"]) {
+        expect(existsSync(join(state, ".engram_" + name))).toBe(false);
       }
       expect(existsSync(join(state, ".engram_semantic.json"))).toBe(true);
     } finally {

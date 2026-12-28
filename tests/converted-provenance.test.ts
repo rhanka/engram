@@ -21,7 +21,6 @@ import {
   PROVENANCE_SIDECAR_RELPATH,
 } from "../src/converted-provenance.js";
 
-import { migrateLegacyState } from "../src/migrate-state.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -228,36 +227,20 @@ describe("parseConvertedFrontmatter", () => {
   it.each([
     ["EOF", "", ""],
     ["an indented delimiter", " \t---\r\n", "engram_source_file: body\r\n"],
-  ])("migrates the same header that the reader scans up to %s", (_, end, body) => {
-    const root = makeDir();
-    const state = join(root, ".engram");
-    mkdirSync(state, { recursive: true });
-    const header = "﻿ \t---\r\nengram_source_file: /corpus/old.pdf\r\n";
-    const file = join(state, "converted.MD");
-    writeFileSync(file, header + end + body);
-    expect(() => parseConvertedFrontmatter(readFileSync(file, "utf8"))).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root, apply: true });
-    expect(readFileSync(file, "utf8")).toBe(header.replace("engram_", "engram_") + end + body);
-    expect(parseConvertedFrontmatter(readFileSync(file, "utf8")).source_file).toBe("/corpus/old.pdf");
+  ])("reads an indented CRLF header up to %s", (_, end, body) => {
+    const header = "\uFEFF \t---\r\nengram_source_file: /corpus/scan.pdf\r\n";
+    expect(parseConvertedFrontmatter(header + end + body).source_file).toBe("/corpus/scan.pdf");
   });
 
-  it("refuses an older converted PDF until migrate-state rewrites its frontmatter", () => {
+  it("reads a converted PDF header with a byte order mark and CRLF lines", () => {
     const root = makeDir();
     const state = join(root, ".engram", "converted", "pdf");
     mkdirSync(state, { recursive: true });
     const body = "# Page 1\r\nengram_source_file: example\r\n";
-    const header = '﻿---\r\nengram_source_file: "/corpus/old.pdf"\r\nengram_conversion: unpdf\r\nengram_source_url: https://example.test/old.pdf\r\n---\r\n';
-    const md = makeConverted(state, "old", { front: header + body });
-    expect(() => resolveConvertedOrigin(md)).toThrow(/engram migrate-state/);
-    migrateLegacyState({ root, apply: true });
-    expect(readFileSync(md, "utf8")).toBe(header.replaceAll("engram_", "engram_") + body);
-    expect(resolveConvertedOrigin(md)).toMatchObject({ original: "/corpus/old.pdf", conversion: "unpdf" });
-    expect(parseConvertedFrontmatter(readFileSync(md, "utf8")).source_url).toBe("https://example.test/old.pdf");
-  });
-
-  it("refuses legacy metadata even when a canonical key is also present", () => {
-    expect(() => parseConvertedFrontmatter("---\nengram_source_file: /corpus/new.pdf\nengram_source_file: /corpus/old.pdf\n---\n"))
-      .toThrow(/engram migrate-state/);
+    const header = '\uFEFF---\r\nengram_source_file: "/corpus/scan.pdf"\r\nengram_conversion: unpdf\r\nengram_source_url: https://example.test/scan.pdf\r\n---\r\n';
+    const md = makeConverted(state, "scan", { front: header + body });
+    expect(resolveConvertedOrigin(md)).toMatchObject({ original: "/corpus/scan.pdf", conversion: "unpdf" });
+    expect(parseConvertedFrontmatter(readFileSync(md, "utf8")).source_url).toBe("https://example.test/scan.pdf");
   });
 
   it("decodes a JSON-quoted path with spaces and non-ASCII characters", () => {

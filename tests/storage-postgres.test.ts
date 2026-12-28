@@ -4,7 +4,7 @@
  * StoreTestDeps — no real Postgres connection is required. A gated live suite
  * at the bottom runs only when ENGRAM_TEST_POSTGRES_URL is set.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -427,18 +427,6 @@ describe("Postgres adapter: queryNeighbors single JOIN", () => {
 // ---------------------------------------------------------------------------
 
 describe("Postgres adapter: latest.json artifact (S3 replay)", () => {
-  it("checks default output state before opening the mirror", async () => {
-    const base = freshArtifactBase();
-    mkdirSync(join(base, ".engram"));
-    const cwd = vi.spyOn(process, "cwd").mockReturnValue(base);
-    try {
-      await expect(makePostgresStore(freshState()).then(store => store.close()))
-        .rejects.toThrow(/engram migrate-state/);
-      expect(existsSync(join(base, ".engram"))).toBe(false);
-    } finally {
-      cwd.mockRestore();
-    }
-  });
 
   it("refreshes the .engram mirror when no target is configured", async () => {
     const base = freshArtifactBase();
