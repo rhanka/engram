@@ -1,5 +1,5 @@
 import { betaQuantile } from "./eval/intervals-beta.js";
-import { BOOTSTRAP_RESAMPLES, mulberry32 } from "./eval/intervals-bootstrap.js";
+import { BOOTSTRAP_RESAMPLES, mulberry32 } from "./eval/bootstrap-random.js";
 
 export interface Counts { readonly tp: number; readonly fp: number; readonly fn: number }
 export type Interval = readonly [low: number, high: number];
@@ -9,15 +9,21 @@ export interface Comparison {
   point: number | null;
   ci: Interval | null;
   diff: number | null;
-  diff_ci: Interval | null;
+  diffCi: Interval | null;
 }
 export type PairedScores = Record<Metric, Comparison>;
-export interface BootstrapOptions {
+export interface ScoreOptions {
+  readonly zeroDenominator?: 0 | null;
+}
+export interface BootstrapOptions extends ScoreOptions {
   readonly repetitions?: number;
   readonly next?: () => number;
-  readonly zeroDenominator?: 0 | null;
-  readonly percentile?: "engram" | "outer";
+  readonly percentile?: "sampleSize" | "sampleSizeMinusOne";
 }
+
+// Cap the Lanczos and continued-fraction calculation before large trial counts
+// cause substantial cancellation or exceed its convergence budget.
+const MAX_CLOPPER_PEARSON_TRIALS = 1_000_000;
 
 const countKeys = ["tp", "fp", "fn"] as const;
 function validateCounts(counts: Counts): void {
@@ -28,6 +34,10 @@ function validateCounts(counts: Counts): void {
   }
 }
 
+function validateZeroDenominator(value: 0 | null): void {
+  if (value !== 0 && value !== null) throw new RangeError("zeroDenominator must be 0 or null");
+}
+
 function ratios({ tp, fp, fn }: Counts, zero: 0 | null): Scores {
   const precision = tp + fp === 0 ? zero : tp / (tp + fp);
   const recall = tp + fn === 0 ? zero : tp / (tp + fn);
@@ -36,11 +46,14 @@ function ratios({ tp, fp, fn }: Counts, zero: 0 | null): Scores {
   return { precision, recall, f1 };
 }
 
-export function scores(counts: Counts, zeroDenominator: 0 | null = null): Scores {
+/** Precision tp/(tp+fp), recall tp/(tp+fn), and harmonic-mean F1. Empty ratios use null or 0. */
+export function scores(counts: Counts, { zeroDenominator = null }: ScoreOptions = {}): Scores {
+  validateZeroDenominator(zeroDenominator);
   validateCounts(counts);
   return ratios(counts, zeroDenominator);
 }
 
+/** Beta-quantile interval for successes in n trials, or null for n = 0. Defaults to 95% and two-sided. */
 export function clopperPearson(
   successes: number,
   n: number,
@@ -48,7 +61,13 @@ export function clopperPearson(
     confidence?: number; side?: "two-sided" | "lower" | "upper";
   } = {},
 ): Interval | null {
+  if (side !== "two-sided" && side !== "lower" && side !== "upper") {
+    throw new RangeError('side must be "two-sided", "lower", or "upper"');
+  }
   if (!Number.isFinite(n) || n < 0) throw new RangeError("n must be finite and nonnegative");
+  if (n > MAX_CLOPPER_PEARSON_TRIALS) {
+    throw new RangeError(`n must be at most ${MAX_CLOPPER_PEARSON_TRIALS} for the beta quantile`);
+  }
   if (!Number.isFinite(successes) || successes < 0 || successes > n) {
     throw new RangeError("successes must be finite and in [0, n]");
   }
@@ -64,22 +83,35 @@ export function clopperPearson(
 const difference = (value: number | null, baseline: number | null): number | null =>
   value === null || baseline === null ? null : value - baseline;
 
+function validatePercentile(percentile: NonNullable<BootstrapOptions["percentile"]>): void {
+  if (percentile !== "sampleSize" && percentile !== "sampleSizeMinusOne") {
+    throw new RangeError('percentile must be "sampleSize" or "sampleSizeMinusOne"');
+  }
+}
+
 function bounds(values: (number | null)[], rule: NonNullable<BootstrapOptions["percentile"]>): Interval | null {
   const sorted = values.filter((value): value is number => value !== null);
   if (sorted.length !== values.length) return null;
   sorted.sort((a, b) => a - b);
   const n = sorted.length;
-  return rule === "outer"
+  return rule === "sampleSizeMinusOne"
     ? [sorted[Math.floor(0.025 * (n - 1))]!, sorted[Math.ceil(0.975 * (n - 1))]!]
     : [sorted[Math.floor(0.025 * n)]!, sorted[Math.ceil(0.975 * n) - 1]!];
 }
 
+/**
+ * Pools cluster counts and returns point, ci, diff and diffCi per metric.
+ * Uses shared draws and fixed 95% ranks. The default seed is restarted per call.
+ * Undefined points or replicates yield null intervals. With one cluster, intervals collapse.
+ */
 export function pairedClusterBootstrap(
   baseline: readonly Counts[],
   candidates: readonly (readonly Counts[])[],
   { repetitions = BOOTSTRAP_RESAMPLES, next = mulberry32("00000000"), zeroDenominator = null,
-    percentile = "engram" }: BootstrapOptions = {},
+    percentile = "sampleSize" }: BootstrapOptions = {},
 ): { baseline: PairedScores; candidates: PairedScores[] } {
+  validatePercentile(percentile);
+  validateZeroDenominator(zeroDenominator);
   if (!baseline.length) throw new RangeError("at least one cluster is required");
   if (!candidates.length) throw new RangeError("at least one candidate is required");
   if (!Number.isSafeInteger(repetitions) || repetitions < 1) {
@@ -95,7 +127,12 @@ export function pairedClusterBootstrap(
     const total = { tp: 0, fp: 0, fn: 0 };
     for (const index of indices) {
       const cluster = clusters[index]!;
-      for (const key of countKeys) total[key] += cluster[key];
+      for (const key of countKeys) {
+        total[key] += cluster[key];
+        if (!Number.isSafeInteger(total[key])) {
+          throw new RangeError(`cluster sum for ${key} exceeds Number.MAX_SAFE_INTEGER`);
+        }
+      }
     }
     return ratios(total, zeroDenominator);
   };
@@ -119,7 +156,7 @@ export function pairedClusterBootstrap(
         point: point[metric],
         ci: point[metric] === null ? null : bounds(values, percentile),
         diff,
-        diff_ci: diff === null ? null : bounds(values.map((value, rep) =>
+        diffCi: diff === null ? null : bounds(values.map((value, rep) =>
           difference(value, samples[0]![rep]![metric])), percentile),
       };
     };
@@ -129,15 +166,16 @@ export function pairedClusterBootstrap(
 }
 
 export interface AcceptanceMargins { readonly recallGain: number; readonly precisionMargin: number }
+/** Requires F1 improvement or sufficient recall gain, plus precision within its margin. Returns clause flags and refusal reasons. */
 export function acceptanceRule(result: PairedScores, { recallGain, precisionMargin }: AcceptanceMargins) {
   for (const [name, value] of Object.entries({ recallGain, precisionMargin })) {
     if (typeof value !== "number" || !(value >= 0 && value <= 1)) throw new RangeError(`${name} must be in [0, 1]`);
   }
-  const f1_significant = (result.f1.diff_ci?.[0] ?? 0) > 0;
-  const recall_gain_ok = result.recall.diff !== null && result.recall.diff >= recallGain;
-  const precision_ok = result.precision.diff !== null && result.precision.diff >= -precisionMargin;
+  const f1Significant = (result.f1.diffCi?.[0] ?? 0) > 0;
+  const recallGainOk = result.recall.diff !== null && result.recall.diff >= recallGain;
+  const precisionOk = result.precision.diff !== null && result.precision.diff >= -precisionMargin;
   const reasons: ("improvement" | "precision")[] = [];
-  if (!f1_significant && !recall_gain_ok) reasons.push("improvement");
-  if (!precision_ok) reasons.push("precision");
-  return { accepted: reasons.length === 0, f1_significant, recall_gain_ok, precision_ok, reasons };
+  if (!f1Significant && !recallGainOk) reasons.push("improvement");
+  if (!precisionOk) reasons.push("precision");
+  return { accepted: reasons.length === 0, f1Significant, recallGainOk, precisionOk, reasons };
 }
