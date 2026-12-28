@@ -1,6 +1,6 @@
 import { canonDecimal, compareDecimal } from "../decimal.js";
 import { isRecord } from "../profile-validate.js";
-import { fields, nonblank } from "./attributes.js";
+import { fields, nonblank, strings } from "./attributes.js";
 import type { CommunicationGraph } from "./validate.js";
 
 const sharedText = new Map([
@@ -14,6 +14,55 @@ type DeliveredValue = { id: string; value: boolean } | { id: string; value: stri
 
 function localized(value: unknown) {
   return Array.isArray(value) ? value.filter(isRecord) : [];
+}
+
+const numberOr = (value: unknown, fallback = 0) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
+const countWords = (lines: string[]) => lines.reduce((total, line) => total + (line.trim().match(/\S+/gu)?.length ?? 0), 0);
+
+function checkTiming(graph: CommunicationGraph, cutId: string, steps: string[], film: boolean, audience: string | undefined, errors: string[]) {
+  const { language, budget, target, tolerance, questionReserve } = graph.attrs(cutId);
+  const rates = graph.attrs(audience ?? "");
+  const reading = numberOr(rates.readingWpm, 180), listening = numberOr(rates.listeningWpm, 145);
+  const durationOf = (id: string) => numberOr(graph.attrs(id).duration);
+  const pace = (id: string, lines: string[], kind: string, rate: number) => {
+    const words = countWords(lines), duration = durationOf(id);
+    if (words * 60_000 > duration * rate) errors.push(`${id}: ${kind} pace exceeded (${words} words in ${duration} ms at ${rate} wpm)`);
+  };
+  const total = steps.reduce((sum, step) => sum + durationOf(step), 0);
+  const reserve = numberOr(questionReserve), margin = numberOr(tolerance);
+  if (typeof budget === "number" && total + reserve > budget) {
+    errors.push(`${cutId}: duration ${total + reserve} ms including questions exceeds budget ${budget} ms`);
+  }
+  if (film && reserve !== 0) errors.push(`${cutId}: film question reserve must be zero`);
+  if (film && typeof target === "number" && Math.abs(total - target) > margin) {
+    errors.push(`${cutId}: film duration ${total} ms is outside ${target} ± ${margin} ms`);
+  }
+  for (const step of steps) {
+    const { text, speech, captions, creditLines, advance } = graph.attrs(step);
+    const shots = graph.targets(step, "hasShot");
+    const credits = new Set(strings(creditLines));
+    if (film) {
+      if (advance !== "clock") errors.push(`${step}: film step must advance by clock`);
+      const sum = shots.reduce((time, shot) => time + durationOf(shot), 0);
+      if (sum !== durationOf(step)) errors.push(`${step}: shots total ${sum} ms for step duration ${durationOf(step)} ms`);
+    }
+    for (const shot of shots) {
+      const lines = strings(graph.attrs(shot).creditLines);
+      lines.forEach(line => credits.add(line));
+      pace(shot, lines, "reading", reading);
+    }
+    const transcript = localized(speech).map(line => line.text).filter(nonblank);
+    const subtitles = localized(captions).map(line => line.text).filter(nonblank);
+    const voices = graph.targets(step, "shows").filter(id => graph.attrs(id).kind === "audio" && graph.attrs(id).role === "voice");
+    if (film && transcript.length && !voices.length) errors.push(`${step}: spoken film step requires voice`);
+    if (film && transcript.length && !subtitles.length) errors.push(`${step}: spoken film step requires captions`);
+    for (const voice of voices) {
+      if (!transcript.length) errors.push(`${step}: voice ${voice} requires a step transcript`);
+      if (graph.attrs(voice).language !== language) errors.push(`${step}: voice ${voice} must use the language of cut ${cutId}`);
+    }
+    pace(step, transcript, "listening", listening);
+    pace(step, [...localized(text).map(line => line.text).filter(nonblank), ...subtitles, ...credits], "reading", reading);
+  }
 }
 
 function dependencies(graph: CommunicationGraph, id: string) {
@@ -142,10 +191,10 @@ function ordered(graph: CommunicationGraph, owner: string, relation: string, kin
   return ids;
 }
 
-function cutAppearances(graph: CommunicationGraph, cutId: string, film: boolean, errors: string[]) {
+function cutAppearances(graph: CommunicationGraph, steps: string[], film: boolean, errors: string[]) {
   const first = new Map<string, Appearance>();
   let index = 0;
-  for (const step of ordered(graph, cutId, "hasStep", "steps", errors)) {
+  for (const step of steps) {
     const shots = ordered(graph, step, "hasShot", "shots", errors);
     if (film && !shots.length) errors.push(`${step}: film step must have a shot`);
     if (!film && shots.length) errors.push(`${step}: talk step cannot have shots`);
@@ -199,7 +248,9 @@ export function validateCuts(graph: CommunicationGraph, errors: string[]) {
     if (artifact && audience && !graph.targets(artifact, "addressesAudience").includes(audience)) {
       errors.push(`${id}: audience ${audience} is outside the artifact's intended audiences`);
     }
-    const first = cutAppearances(graph, id, film, errors);
+    const steps = ordered(graph, id, "hasStep", "steps", errors);
+    const first = cutAppearances(graph, steps, film, errors);
+    checkTiming(graph, id, steps, film, audience, errors);
     const omissions = new Set<string>();
     for (const edge of graph.out(id, "omits")) {
       if (!core.includes(edge.target) || first.has(edge.target)) errors.push(`${id}: invalid omission of ${edge.target}`);

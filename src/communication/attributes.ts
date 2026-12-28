@@ -5,6 +5,7 @@ import type { GraphEdge, GraphNode } from "../types.js";
 export const digestPattern = /^sha256:[0-9a-f]{64}$/;
 export const nonblank = (value: unknown): value is string => typeof value === "string" &&
   value.trim().length > 0 && !/\p{Surrogate}/u.test(value);
+export const strings = (value: unknown): string[] => Array.isArray(value) ? value.filter(nonblank) : [];
 export const fields = (item: GraphNode | GraphEdge): Record<string, unknown> => isRecord(item.attributes) ? item.attributes : {};
 export const edgeName = (edge: GraphEdge) => `${edge.source} ${edge.relation} ${edge.target}`;
 
