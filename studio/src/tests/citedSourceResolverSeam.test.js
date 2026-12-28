@@ -42,7 +42,7 @@ const DOCUMENTS = {
   },
 };
 
-const SIDECAR = { schema: "graphify_cited_source_provenance_v1", documents: DOCUMENTS };
+const SIDECAR = { schema: "engram_cited_source_provenance_v1", documents: DOCUMENTS };
 
 function stubFetch(routes) {
   const mock = vi.fn(async (url) => {

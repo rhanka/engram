@@ -71,7 +71,7 @@ function mysteryGraph() {
 // member_ids + member_node_types. Mirrors the real mystery artifact shape.
 function mysteryHierarchies() {
   return {
-    schema: "graphify_ontology_class_hierarchies_v1",
+    schema: "engram_ontology_class_hierarchies_v1",
     hierarchies: {
       mystery_class_taxonomy_v1: {
         root_class_ids: ["class:People", "class:Place"],

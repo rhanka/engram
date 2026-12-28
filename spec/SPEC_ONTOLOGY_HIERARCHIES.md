@@ -8,7 +8,7 @@
 - Decisions: Decision 1 = **1b** (declarative, rebuild-only) and Decision 2 = **2a**
   (registry `id_column`) are both **Approved**. The process-std-am peer signed
   `workspace-bundle-contract-v1` (artifactHash `sha256:5b08e19d…afaf`, stabilized 2/2).
-- State root: `.graphify/`
+- State root: `.engram/`
 - Activation: explicit ontology profile `hierarchies` block only
 - Default behavior: unchanged and artifact-free
 
@@ -73,7 +73,7 @@ surface is the `source:"extracted"` lane and registry→canonical unification
 ## Goals
 
 - Generate `hierarchies.json` and `hierarchy-index.json` under
-  `.graphify/ontology/` from every declared `OntologyHierarchySpec` entry.
+  `.engram/ontology/` from every declared `OntologyHierarchySpec` entry.
 - Make the compile step in `src/ontology-output.ts` the single callsite for
   hierarchy generation (additive, profile-gated, no new command required).
 - Produce artifacts that the studio passthrough (`NODE_PROFILE_FIELDS`,
@@ -104,7 +104,7 @@ surface is the `source:"extracted"` lane and registry→canonical unification
 
 ### `hierarchies.json`
 
-Path: `.graphify/ontology/hierarchies.json`
+Path: `.engram/ontology/hierarchies.json`
 
 ```json
 {
@@ -128,7 +128,7 @@ Fields: `hierarchy_id` (spec key), `parent_id` / `child_id` (resolved node ids
 
 ### `hierarchy-index.json`
 
-Path: `.graphify/ontology/hierarchy-index.json`
+Path: `.engram/ontology/hierarchy-index.json`
 
 ```json
 {
@@ -361,8 +361,8 @@ change to the passthrough is required for v1.
 ### Graph schema impact
 
 None. `graph.json` is unaffected. The hierarchy sidecar lives under
-`.graphify/ontology/hierarchies.json` and `.graphify/ontology/hierarchy-index.json`.
-These paths follow the existing `.graphify/ontology/` artifact pattern
+`.engram/ontology/hierarchies.json` and `.engram/ontology/hierarchy-index.json`.
+These paths follow the existing `.engram/ontology/` artifact pattern
 (`nodes.json`, `aliases.json`, `relations.json`, `manifest.json`, `index.json`,
 `validation.json`) established by `compileOntologyOutputs`.
 
@@ -375,7 +375,7 @@ scene passthrough already reads).
 ### Artifact paths
 
 ```text
-.graphify/ontology/
+.engram/ontology/
   hierarchies.json        # arc list (graphify_ontology_hierarchies_v1)
   hierarchy-index.json    # root_ids, depth, ancestor paths per hierarchy
   manifest.json           # extended with hierarchy_count, hierarchy_entry_count

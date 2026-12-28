@@ -187,7 +187,7 @@ describe("B2 — community grouping path (App groupedGraph derivation, mystery-s
     const graph = mysteryGraph();
     // A taxonomy with one ontology class (Location) holding `baker`.
     const classHierarchies = {
-      schema: "graphify_ontology_class_hierarchies_v1",
+      schema: "engram_ontology_class_hierarchies_v1",
       hierarchies: {
         mystery: {
           root_class_ids: ["class:Place"],

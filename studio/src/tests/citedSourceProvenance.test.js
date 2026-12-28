@@ -32,7 +32,7 @@ const CONVERTED =
 const ORIGINAL = "data/derived/llm-wiki/pdf-corpus/AM10014.02.01.09_R19.page-images.pdf";
 
 const PROVENANCE = {
-  schema: "graphify_cited_source_provenance_v1",
+  schema: "engram_cited_source_provenance_v1",
   documents: {
     [CONVERTED]: {
       original: ORIGINAL,

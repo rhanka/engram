@@ -80,7 +80,7 @@ Table `answer_cache` (`models.py:1063-1087`):
 
 | Option | Where | Pros | Cons |
 | --- | --- | --- | --- |
-| A (reco) | Sidecar ledger `.graphify/curated/answers.jsonl` (append-only; one record per question-hash × graph-stamp, latest wins) | Files-first like the rest of the product; no-key path preserved; diffable/reviewable in PRs (curation BECOMES reviewable content); mirrors repowise's schema-stable single-JSON-payload trick | Needs its own invalidation discipline |
+| A (reco) | Sidecar ledger `.engram/curated/answers.jsonl` (append-only; one record per question-hash × graph-stamp, latest wins) | Files-first like the rest of the product; no-key path preserved; diffable/reviewable in PRs (curation BECOMES reviewable content); mirrors repowise's schema-stable single-JSON-payload trick | Needs its own invalidation discipline |
 | B | Curated-answer **nodes in the graph** linked to cited entities | Queryable via graph traversal | Pollutes the semantic graph with meta-content; breaks "curation overlays an untouched base" (repowise deliberately avoids this; our hierarchy sidecar does too) |
 | C | `answer_cache`-style table in the native DB backends (Postgres/pgvector/Spanner on the GraphStore port) | Natural for hosted deployments; enables selective invalidation SQL | Not available in the default no-key/files path; backend-only |
 
@@ -125,7 +125,7 @@ nc-fullstack-style retrieval is "a particular application of Engram" (#192). Ado
 
 ## 6. Open decisions for the principal
 
-1. **Go/no-go on the sidecar ledger** (`.graphify/curated/answers.jsonl`) as an Engram feature at all — it adds a second knowledge artifact class next to the graph (we said "stockage = TOUTES les options / additif", this fits, but it is a product-surface decision).
+1. **Go/no-go on the sidecar ledger** (`.engram/curated/answers.jsonl`) as an Engram feature at all — it adds a second knowledge artifact class next to the graph (we said "stockage = TOUTES les options / additif", this fits, but it is a product-surface decision).
 2. **Who may curate**: humans only, or also an LLM curation pass whose records stay in `proposé` until human promotion (repowise is machine-first with human notes; our anti-hallucination posture argues human-promotion-only for `validé`).
 3. **Invalidation policy**: repowise-style brutal (drop all curated records on every graph rebuild — cheap, safe, but destroys human curation work) vs. our proposed citation re-resolution gate (keeps records alive across rebuilds when citations still resolve). **Reco: re-resolution gate** — human curation is too expensive to drop wholesale; but this is the riskiest invariant and deserves an explicit call.
 4. **process-std-am contract**: extend the WP4 G2 sidecar contract with a curated-answers lane, or a separate sidecar? (Peer negotiation either way.)

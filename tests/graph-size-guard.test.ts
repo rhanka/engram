@@ -55,7 +55,7 @@ describe("assertGraphJsonSize", () => {
 
 describe("assertGraphJsonFileSize", () => {
   it("returns silently when the path is missing (defer to caller's existence check)", () => {
-    const missing = join(tmpdir(), `graphify-missing-${Date.now()}.json`);
+    const missing = join(tmpdir(), `engram-missing-${Date.now()}.json`);
     expect(() => assertGraphJsonFileSize(missing, "read")).not.toThrow();
   });
 

@@ -6,7 +6,7 @@
  * above AAA 7:1). `text-muted` (#9fa6b2) on `surface` measures 7.7:1
  * (above AA 4.5:1, above AAA 7:1). No client-org / no PROCESS_STD look-and-feel:
  * the fallback intentionally stays neutral so the workspace identity
- * is Graphify-only until @sentropic/design-system ships its full
+ * is Engram-only until @sentropic/design-system ships its full
  * token contract.
  */
 import type {

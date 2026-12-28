@@ -6,7 +6,7 @@
  * (`subclass_of`) of synthetic classes; its leaf classes gather the graph's
  * entity nodes by their `node_type` (`has_instance`).
  *
- * Contract (frozen consensus, see .graphify/scratch/design-evol.md):
+ * Contract:
  *   - This module does NOT touch the signed `engram_scene_hierarchies_v1`
  *     sidecar (src/scene-hierarchies.ts). The class layer is independent.
  *   - Class node ids are SYNTHETIC and namespaced `class:<ClassName>` so they

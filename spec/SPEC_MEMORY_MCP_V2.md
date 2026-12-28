@@ -877,7 +877,7 @@ Repository-relative imports into sibling package sources MUST be replaced with p
 
 The permission in v1 for `src/serve.ts` to compose memory is removed. Memory activation belongs to the explicitly enabled host composition, with agent-host inheritance through cluster-mesh.
 
-Dedicated memory discovery and calls MUST work without `.graphify/graph.json`.
+Dedicated memory discovery and calls MUST work without `.engram/graph.json`.
 
 D2/D-B’s no-wire-API boundary applies to the neutral package. The optional product adapter provides MCP bindings; the host owns listeners, authentication, supervision, and relay policy. No new neutral deployment mode or built-in administrator is introduced.
 

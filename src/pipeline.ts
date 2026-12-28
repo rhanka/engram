@@ -18,7 +18,7 @@ import { backupIfProtected, persistGraphWithCitations } from "./export.js";
 import { buildStaticStudio, StudioSpaNotBuiltError, removeLegacyGraphViz } from "./studio-export.js";
 import { extractWithDiagnostics, type ExtractionDiagnostic } from "./extract.js";
 import { buildCodeFileNodeIdMap, extractGit, mergeExtractions } from "./extract-git.js";
-import { resolveGraphifyPaths } from "./paths.js";
+import { resolveEngramPaths } from "./paths.js";
 import { markLifecycleAnalyzed } from "./lifecycle.js";
 import { persistCommunityLabels, resolveCommunityLabels } from "./community-labels.js";
 import type { GenerateNodeDescriptionsOptions } from "./node-descriptions.js";
@@ -33,7 +33,7 @@ import {
 import type {
   DetectionResult,
   Extraction,
-  GraphifyInputScopeMode,
+  EngramInputScopeMode,
   GodNodeEntry,
   InputScopeSource,
   SuggestedQuestion,
@@ -51,7 +51,7 @@ export interface BuildProjectOptions {
   studio?: boolean;
   wiki?: boolean;
   directed?: boolean;
-  scope?: GraphifyInputScopeMode;
+  scope?: EngramInputScopeMode;
   scopeSource?: InputScopeSource;
   /**
    * WP11: generate a short `description` for every graph node (entity + code)
@@ -140,7 +140,7 @@ export async function buildProject(
   options?: BuildProjectOptions,
 ): Promise<BuildProjectResult> {
   const rootResolved = resolve(root);
-  const paths = resolveGraphifyPaths({ root: rootResolved, stateDir: options?.outputDir });
+  const paths = resolveEngramPaths({ root: rootResolved, stateDir: options?.outputDir });
   const outputDir = paths.stateDir;
   const detectionPath = paths.scratch.detect;
   const manifestPath = paths.manifest;
@@ -240,7 +240,7 @@ export async function buildProject(
 
   // SPEC_ENGRAM § Enrichment Stages: run the shared finalization step
   // (salient labels → node descriptions → citation projection writer) so this
-  // path converges with `graphify update` / `extract`. Previously buildProject
+  // path converges with `engram update` / `extract`. Previously buildProject
   // described but only resolved existing labels and never applied salient names.
   //
   // The finalizer runs BEFORE report/question generation: it mutates `labels`
@@ -311,7 +311,7 @@ export async function buildProject(
         onWarning: (message) => warnings.push({ code: "studio_skipped", message }),
       });
       studioDir = result.outDir;
-      // Migration: erase a stale legacy graph viz left by an older graphify version.
+      // Migration: erase a stale legacy graph viz left by an older version.
       removeLegacyGraphViz(paths.stateDir);
     } catch (err) {
       const message =

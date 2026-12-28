@@ -2,7 +2,7 @@
 
 Ingest planning records with `engram build --fragment plan.json`. The query
 commands read the ordinary graph JSON. Every subcommand accepts
-`--graph <path>`, defaulting to `.graphify/graph.json`, and `--json` for
+`--graph <path>`, defaulting to `.engram/graph.json`, and `--json` for
 machine-readable output. The default CLI output is a compact table. MCP returns
 the same results as JSON text.
 

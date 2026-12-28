@@ -11,7 +11,7 @@ import { validateExtraction } from "../src/validate.js";
 const cleanupDirs: string[] = [];
 
 function tempProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-fragment-gate-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-fragment-gate-"));
   cleanupDirs.push(dir);
   return dir;
 }
@@ -31,7 +31,7 @@ async function runCli(args: string[], cwd: string) {
   console.log = (...items: unknown[]) => {
     logs.push(items.join(" "));
   };
-  process.argv = ["node", "graphify", ...args];
+  process.argv = ["node", "engram", ...args];
   process.chdir(cwd);
   try {
     await main();
@@ -120,12 +120,12 @@ describe("fragment ingestion gate", () => {
     }));
   });
 
-  it("ingests a validated fragment through graphify build --fragment", async () => {
+  it("ingests a validated fragment through engram build --fragment", async () => {
     const dir = tempProject();
-    const graphifyDir = join(dir, ".engram");
+    const engramDir = join(dir, ".engram");
     const fragmentPath = join(dir, "conversation-fragment.json");
-    const graphPath = join(graphifyDir, "graph.json");
-    mkdirSync(graphifyDir, { recursive: true });
+    const graphPath = join(engramDir, "graph.json");
+    mkdirSync(engramDir, { recursive: true });
     writeFileSync(fragmentPath, JSON.stringify(conversationFragment(), null, 2), "utf-8");
 
     const result = await runCli(["build", "--fragment", fragmentPath], dir);

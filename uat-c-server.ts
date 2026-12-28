@@ -1,5 +1,5 @@
 // UAT-only throwaway: HTTP wrapper over work-stream C's offline answer-pack,
-// so a human can validate `graphify answer` on the mystery graph in a browser.
+// so a human can validate `engram answer` on the mystery graph in a browser.
 // Run: npx tsx uat-c-server.ts <graph.json> <port>
 import { createServer } from "http";
 import { readFileSync } from "fs";
@@ -13,10 +13,10 @@ const G = loadGraphFromData(JSON.parse(readFileSync(graphPath, "utf-8")));
 const index = buildSearchIndex(G);
 console.log(`indexed ${index.docs.length} docs from ${graphPath}`);
 
-const PAGE = `<!doctype html><meta charset=utf-8><title>graphify answer — mystery</title>
+const PAGE = `<!doctype html><meta charset=utf-8><title>engram answer — mystery</title>
 <style>body{font:14px system-ui;max-width:900px;margin:2rem auto}input{width:70%;padding:.5rem}
 pre{white-space:pre-wrap;background:#f6f8fa;padding:1rem;border-radius:6px}</style>
-<h2>graphify answer — mystery (work-stream C)</h2>
+<h2>engram answer — mystery (work-stream C)</h2>
 <form onsubmit="go(event)"><input id=q placeholder="Who is the murderer in A Study in Scarlet?" autofocus>
 <button>answer</button></form><pre id=o>…</pre>
 <script>async function go(e){e.preventDefault();o.textContent='…';

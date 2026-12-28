@@ -115,7 +115,7 @@ describe("detect", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = join(tmpdir(), `graphify-test-detect-${Date.now()}`);
+    tmpDir = join(tmpdir(), `engram-test-detect-${Date.now()}`);
     mkdirSync(tmpDir, { recursive: true });
   });
 
@@ -580,8 +580,8 @@ describe("detect", () => {
 
   it("filters explicit scope inventory through detect and preserves scope diagnostics", () => {
     execGit(tmpDir, ["init", "-q"]);
-    execGit(tmpDir, ["config", "user.email", "graphify@example.test"]);
-    execGit(tmpDir, ["config", "user.name", "Graphify Test"]);
+    execGit(tmpDir, ["config", "user.email", "engram@example.test"]);
+    execGit(tmpDir, ["config", "user.name", "Engram Test"]);
     mkdirSync(join(tmpDir, "src"), { recursive: true });
     writeFileSync(join(tmpDir, "src", "main.ts"), "export const main = true;\n");
     writeFileSync(join(tmpDir, "src", "staged.ts"), "export const staged = true;\n");

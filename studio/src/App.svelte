@@ -16,7 +16,7 @@
   // The cited-source viewer FRAME now ships as the published, architect-ratified
   // package @sentropic/cited-source-viewer (§S.5 "lift into a shared package";
   // the lib was extracted FROM this studio's interim component, so the API and
-  // UX are iso). All graphify-specific glue (ref projection, selection thread,
+  // UX are iso). All engram-specific glue (ref projection, selection thread,
   // bundle resolver, Ouvrir href) stays local in ./lib/citedSources.js — the
   // lib only takes pure props + resolver/href callbacks (purity seam §S.3).
   import CitedSourceViewer from "@sentropic/cited-source-viewer/CitedSourceViewer.svelte";
@@ -135,12 +135,12 @@
   let viewerState = $state(createDefaultViewerState());
   let entityCache = $state({});
   // EVOL 2.a: the class-hierarchies.json artifact (schema
-  // graphify_ontology_class_hierarchies_v1) backing the "Show ontology classes"
+  // engram_ontology_class_hierarchies_v1) backing the "Show ontology classes"
   // toggle. Lazily fetched once (like models.json); null until loaded / when
   // absent, in which case the toggle injects nothing. $state.raw — only ever
   // reassigned in bulk, never mutated in place.
   let classHierarchies = $state.raw(null);
-  // Lot 2: the scene-hierarchies sidecar (graphify_scene_hierarchies_v1) — the
+  // Lot 2: the scene-hierarchies sidecar (engram_scene_hierarchies_v1) — the
   // registry process forests (ABP / PROCESS_STD / org unit trees) the Hierarchies rail
   // navigates. Lazily fetched once (like class-hierarchies); null until loaded /
   // when absent, in which case the rail hides its Hierarchies section.
@@ -1008,7 +1008,7 @@
             <!-- Cited-source viewer as a CENTRAL OVERLAY (qualified UX, immo
                  parity): covers the graph canvas area ONLY — no backdrop, the
                  left rail + right selection panel stay visible and interactive.
-                 The component is PURE: refs + resolvers only; all graphify
+                 The component is PURE: refs + resolvers only; all Engram
                  glue stays in this file. -->
             <div class="source-overlay" role="region" aria-label="Cited source">
               <CitedSourceViewer

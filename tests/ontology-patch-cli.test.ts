@@ -27,7 +27,7 @@ function tempProfileProject(): string {
         "  write_profile_report: true",
         "  ontology:",
         "    reconciliation:",
-        "      decisions_path: graphify/reconciliation/decisions.jsonl",
+        "      decisions_path: profile/reconciliation/decisions.jsonl",
         "",
       ].join("\n"),
     ),
@@ -38,12 +38,12 @@ function tempProfileProject(): string {
 
 async function runCli(args: string[], cwd: string) {
   const { main } = await import("../src/cli.js");
-  return runMain(() => main(), ["node", "graphify", ...args], cwd);
+  return runMain(() => main(), ["node", "engram", ...args], cwd);
 }
 
 async function runSkillRuntime(args: string[], cwd: string) {
   const { main } = await import("../src/skill-runtime.js");
-  return runMain(() => main(["node", "graphify-skill-runtime", ...args]), ["node", "graphify-skill-runtime", ...args], cwd);
+  return runMain(() => main(["node", "engram-skill-runtime", ...args]), ["node", "engram-skill-runtime", ...args], cwd);
 }
 
 async function runMain(call: () => Promise<void>, argv: string[], cwd: string) {
@@ -142,7 +142,7 @@ async function prepareProject(): Promise<{ root: string; profileStatePath: strin
     root,
     profileStatePath: join(root, ".engram", "profile", "profile-state.json"),
     patchPath,
-    decisionsPath: join(root, "graphify", "reconciliation", "decisions.jsonl"),
+    decisionsPath: join(root, "profile", "reconciliation", "decisions.jsonl"),
   };
 }
 

@@ -1,4 +1,5 @@
 /** Project-scoped skill installation is idempotent and leaves user-scope files untouched. */
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   existsSync,
@@ -46,7 +47,7 @@ afterEach(() => {
 
 describe("project-scoped skill installs", () => {
   it("writes the Claude skill into the project, not the user home", () => {
-    const project = makeTempDir("graphify-project-claude-");
+    const project = makeTempDir("engram-project-claude-");
     const restore = silenceConsole();
     try {
       projectInstall("claude", project);
@@ -74,7 +75,7 @@ describe("project-scoped skill installs", () => {
   });
 
   it("prints a git add hint for the top-level project artifact", () => {
-    const project = makeTempDir("graphify-project-hint-");
+    const project = makeTempDir("engram-project-hint-");
     const restore = silenceConsole();
     let logs: string[] = [];
     try {
@@ -89,7 +90,7 @@ describe("project-scoped skill installs", () => {
   });
 
   it("writes Codex skill + AGENTS.md + .codex/hooks.json into the project", () => {
-    const project = makeTempDir("graphify-project-codex-");
+    const project = makeTempDir("engram-project-codex-");
     const restore = silenceConsole();
     try {
       projectInstall("codex", project);
@@ -109,11 +110,11 @@ describe("project-scoped skill installs", () => {
   });
 
   it("writes OpenCode skill to .opencode/skills/ (not .config/opencode/) in project scope", () => {
-    // `graphify install --project --platform opencode`
-    // must write SKILL.md to `.opencode/skills/graphify/SKILL.md` (discoverable by
+    // `engram install --project --platform opencode`
+    // must write SKILL.md to `.opencode/skills/engram/SKILL.md` (discoverable by
     // OpenCode's project-local skill loader), NOT to `.config/opencode/skills/...`
     // which is the correct *global* (home-dir) path.
-    const project = makeTempDir("graphify-project-opencode-path-");
+    const project = makeTempDir("engram-project-opencode-path-");
     const restore = silenceConsole();
     try {
       projectInstall("opencode", project);
@@ -127,7 +128,7 @@ describe("project-scoped skill installs", () => {
   });
 
   it("writes Antigravity skill + agents rules into the project", () => {
-    const project = makeTempDir("graphify-project-antigravity-");
+    const project = makeTempDir("engram-project-antigravity-");
     const restore = silenceConsole();
     try {
       projectInstall("antigravity", project);
@@ -155,7 +156,7 @@ describe("project-scoped skill installs", () => {
       "antigravity",
     ];
     for (const platformName of platforms) {
-      const project = makeTempDir(`graphify-project-${platformName}-`);
+      const project = makeTempDir(`engram-project-${platformName}-`);
       const restore = silenceConsole();
       try {
         projectInstall(platformName, project);
@@ -183,7 +184,7 @@ describe("project-scoped skill installs", () => {
   });
 
   it("is idempotent: re-running project install does not throw and keeps the file", () => {
-    const project = makeTempDir("graphify-project-idem-");
+    const project = makeTempDir("engram-project-idem-");
     const restore = silenceConsole();
     try {
       projectInstall("codex", project);
@@ -196,25 +197,30 @@ describe("project-scoped skill installs", () => {
   });
 
   it("uninstall --project --platform codex removes only project-scoped files", () => {
-    const project = makeTempDir("graphify-project-codex-uninstall-");
+    const project = makeTempDir("engram-project-codex-uninstall-");
+    const skill = join(project, ".agents", "skills", "engram");
+    const legacyVersion = join(skill, ".graphify_version");
     const restore = silenceConsole();
     try {
       projectInstall("codex", project);
+      writeFileSync(legacyVersion, "0.18.0");
       projectUninstall("codex", project);
     } finally {
       restore();
     }
-    expect(existsSync(join(project, ".agents", "skills", "engram", "SKILL.md"))).toBe(false);
+    expect(existsSync(join(skill, "SKILL.md"))).toBe(false);
+    expect(existsSync(join(skill, ".engram_version"))).toBe(false);
+    expect(readFileSync(legacyVersion, "utf-8")).toBe("0.18.0");
     expect(existsSync(join(project, "AGENTS.md"))).toBe(false);
-    // .codex/hooks.json may still exist but graphify hook must be gone.
+    // .codex/hooks.json may still exist but engram hook must be gone.
     const hooksPath = join(project, ".codex", "hooks.json");
     if (existsSync(hooksPath)) {
-      expect(readFileSync(hooksPath, "utf-8")).not.toContain("graphify");
+      expect(readFileSync(hooksPath, "utf-8")).not.toContain("engram");
     }
   });
 
   it("uninstall --project (no platform) removes project-scoped installs across platforms", () => {
-    const project = makeTempDir("graphify-project-uninstall-all-");
+    const project = makeTempDir("engram-project-uninstall-all-");
     const restore = silenceConsole();
     try {
       projectInstall("claude", project);
@@ -227,7 +233,7 @@ describe("project-scoped skill installs", () => {
   });
 
   it("uninstall --project antigravity removes only project-scoped antigravity skill", () => {
-    const project = makeTempDir("graphify-project-antigravity-uninstall-");
+    const project = makeTempDir("engram-project-antigravity-uninstall-");
     const restore = silenceConsole();
     try {
       projectInstall("antigravity", project);
@@ -238,17 +244,18 @@ describe("project-scoped skill installs", () => {
     expect(existsSync(join(project, ".agents", "skills", "engram", "SKILL.md"))).toBe(false);
   });
 
-  it("project opencode install replaces a legacy graphify.js plugin file", () => {
-    const project = makeTempDir("graphify-project-opencode-legacy-");
+  it("project opencode install uses the converted OpenCode plugin", () => {
+    const project = makeTempDir("engram-project-opencode-legacy-");
     const restore = silenceConsole();
     try {
       mkdirSync(join(project, ".opencode", "plugins"), { recursive: true });
-      writeFileSync(join(project, ".opencode", "plugins", "graphify.js"), "// legacy\n", "utf-8");
+      writeFileSync(join(project, ".opencode", "plugins", "graphify.js"), readFileSync(new URL("./fixtures/legacy-state/opencode.txt", import.meta.url), "utf8"), "utf-8");
       writeFileSync(
         join(project, ".opencode", "opencode.json"),
         JSON.stringify({ plugin: [".opencode/plugins/graphify.js"] }),
         "utf-8",
       );
+      migrateLegacyState({ root: project, apply: true, env: {} });
       projectInstall("opencode", project);
     } finally {
       restore();
@@ -263,7 +270,7 @@ describe("project-scoped skill installs", () => {
   });
 
   it("project Claude install renders a project-relative SKILL path in .claude/CLAUDE.md", () => {
-    const project = makeTempDir("graphify-project-claude-md-");
+    const project = makeTempDir("engram-project-claude-md-");
     const restore = silenceConsole();
     try {
       projectInstall("claude", project);
@@ -278,12 +285,12 @@ describe("project-scoped skill installs", () => {
 
 describe("project-scoped install CLI flag parsing", () => {
   it("install --project routes through projectInstall (smoke via main argv)", async () => {
-    const project = makeTempDir("graphify-project-cli-install-");
+    const project = makeTempDir("engram-project-cli-install-");
     const cwd = process.cwd();
     const restore = silenceConsole();
     const previousArgv = process.argv;
     process.chdir(project);
-    process.argv = ["node", "graphify", "install", "--project", "--platform", "codex"];
+    process.argv = ["node", "engram", "install", "--project", "--platform", "codex"];
     try {
       const { main } = await import("../src/cli.js");
       await main();

@@ -35,7 +35,7 @@ function makeSpaDir(): string {
 }
 
 /**
- * A project root with a corpus + a .graphify state dir whose graph carries
+ * A project root with a corpus + a .engram state dir whose graph carries
  * citations pointing at project-root-relative source files (the Engram
  * `cite` convention), plus one missing file and one absolute locator.
  */

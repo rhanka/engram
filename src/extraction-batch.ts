@@ -788,7 +788,7 @@ export function adaptTextJsonClient(client: TextJsonGenerationClient): AdaptedHe
         result = await client.generateJson(genInput);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes("input.validateResponse requires the GraphifyMesh")) {
+        if (msg.includes("input.validateResponse requires the EngramMesh")) {
           return {
             status: "refused",
             tokensIn: null,

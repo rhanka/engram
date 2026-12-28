@@ -54,7 +54,7 @@ export interface WorkspaceViewerState {
   activeView: string;
   /** Active type filter (`"all"` or an ontology node_type id). */
   activeType: string;
-  /** Free-form facet state. Keys come from the profile, not Graphify. */
+  /** Free-form facet state. Keys come from the profile, not Engram. */
   facetState: Record<string, string>;
   /** Selected node_type ids retained in the workbench memory. */
   selectedTypes: string[];

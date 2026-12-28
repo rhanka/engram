@@ -1,12 +1,12 @@
 export {
   classifyRouteFailure,
-  createGraphifyMesh,
+  createEngramMesh,
   meshTextJsonClient,
 } from "./llm-mesh-bridge.js";
 export type {
-  CreateGraphifyMeshOptions,
-  GraphifyMesh,
-  GraphifyMeshResponseValidator,
+  CreateEngramMeshOptions,
+  EngramMesh,
+  EngramMeshResponseValidator,
   MeshTextJsonClientOptions,
 } from "./llm-mesh-bridge.js";
 export { textClientToCallLlm } from "./llm-json-port.js";

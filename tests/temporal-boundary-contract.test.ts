@@ -31,7 +31,7 @@ function relations(items: ReadonlyArray<{ relation: string }>): string[] {
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-temporal-boundary-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-temporal-boundary-"));
   tempDirs.push(dir);
   return dir;
 }

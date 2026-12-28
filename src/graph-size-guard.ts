@@ -1,7 +1,7 @@
 /**
  * graph.json memory-bomb cap.
  *
- * Reject `.graphify/graph.json` payloads larger than the cap before they are
+ * Reject `.engram/graph.json` payloads larger than the cap before they are
  * JSON-parsed (read) or serialized (write). Without this, a multi-gigabyte
  * graph.json can exhaust process memory during `JSON.parse` + graphology
  * rehydration, or during `JSON.stringify` for very large outputs.

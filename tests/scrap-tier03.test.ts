@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RoutePlanError } from "@sentropic/llm-mesh";
 import { describe, expect, it } from "vitest";
-import { createGraphifyMesh, meshTextJsonClient } from "../src/llm-mesh-bridge.js";
+import { createEngramMesh, meshTextJsonClient } from "../src/llm-mesh-bridge.js";
 import { isExtractUsageError, runExtract } from "../src/scrap/extract.js";
 import { createScrapMeshClient } from "../src/scrap/mesh-host.js";
 
@@ -845,7 +845,7 @@ describe("scrap tier 0.3", () => {
         releaseCancelled: async () => {},
       }),
     }) as any;
-    const failoverMesh = createGraphifyMesh({
+    const failoverMesh = createEngramMesh({
       routingSubject: { principalRef: "p", ownerScopeRef: "owner:test" },
       createRoutePlanner: failoverPlanner,
     });
@@ -870,7 +870,7 @@ describe("scrap tier 0.3", () => {
     // 2. Mid-run RoutePlanError (no-route) on id2 after id1 succeeded with quota -> 0 calls counted for id2, id1 quota preserved.
     const dNoRoute = makeDir({ fields: ["company"], instruction: "Extract." }, [okRow("nr1", [S1]), okRow("nr2", [S2])]);
     let planCount = 0;
-    const noRouteMesh = createGraphifyMesh({
+    const noRouteMesh = createEngramMesh({
       routingSubject: { principalRef: "p", ownerScopeRef: "owner:test" },
       createRoutePlanner: () => ({
         plan: async () => {
@@ -937,7 +937,7 @@ describe("scrap tier 0.3", () => {
 
     // 4. Candidate 0 sends a call and fails retryably, then candidate 1 fails prepareAttempt with seat deferral -> 1 call summarized before rethrow.
     const dPriorDef = makeDir({ fields: ["company"], instruction: "Extract." }, [okRow("pd1", [S1])]);
-    const priorDefMesh = createGraphifyMesh({
+    const priorDefMesh = createEngramMesh({
       routingSubject: { principalRef: "p", ownerScopeRef: "owner:test" },
       createRoutePlanner: () => ({
         plan: async () => ({

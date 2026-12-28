@@ -5,7 +5,7 @@
 // custom sections.
 
 /**
- * Replace the section starting at `marker` (an H2 line like `## graphify`)
+ * Replace the section starting at `marker` (an H2 line like `## engram`)
  * up to the next `## ` H2 or end of file, or append the section if the marker
  * is not present.
  *

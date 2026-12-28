@@ -81,7 +81,7 @@ Emit — **in addition to** the existing multi-file bundle, which stays unchange
 
 1. **Inlines JS + CSS** into the HTML via `vite-plugin-singlefile`, producing an HTML with no external
    `<script src>` / `<link href>` (clears Blocker 1).
-2. **Inlines the scene data** as a global `window.__GRAPHIFY_BUNDLE__`, set by an inline classic
+2. **Inlines the scene data** as a global `window.__ENGRAM_BUNDLE__`, set by an inline classic
    `<script>` placed **before** the app's module script, so it exists before mount (clears Blocker 2,
    data side).
 3. **Short-circuits `fetch` in `api.js`**: a new in-memory-bundle check runs **before every `fetch`**
@@ -94,7 +94,7 @@ bundle, restoring the double-click affordance without a flag.
 
 ### Why both inlining + short-circuit (not just inlining)?
 
-Inlining `window.__GRAPHIFY_BUNDLE__` is necessary but **not sufficient**: today nothing reads it.
+Inlining `window.__ENGRAM_BUNDLE__` is necessary but **not sufficient**: today nothing reads it.
 `api.js` would still call `fetch`, which still rejects over `file://`. The short-circuit in `api.js` is
 what makes the inlined data actually *load* the graph. Conversely, the short-circuit without inlined data
 has nothing to return. **Both halves are mandatory.**
@@ -122,7 +122,7 @@ is added there so `studio export` and the default path share one code path. `Bui
 ### C2 — The single-file build (clears Blocker 1)
 
 - The studio Vite build (`studio/vite.config.js`) gains a **single-file variant gated by a build env
-  flag** (e.g. `GRAPHIFY_STUDIO_SINGLEFILE=1`), adding `vite-plugin-singlefile` **only** when the flag
+  flag** (e.g. `ENGRAM_STUDIO_SINGLEFILE=1`), adding `vite-plugin-singlefile` **only** when the flag
   is set. The default `npm run build` keeps emitting the **multi-file** server bundle (the artifact
   `resolveStudioAppDir()` resolves, `src/studio-assets.ts:62-72`) byte-unchanged. The flag is the gate
   that **preserves the multi-file server build**.
@@ -140,13 +140,13 @@ is added there so `studio export` and the default path share one code path. `Bui
   warned no-op, exactly like the existing `StudioSpaNotBuiltError` best-effort posture,
   `src/cli.ts:274-282`.)
 
-### C3 — Data inlining (`window.__GRAPHIFY_BUNDLE__`)
+### C3 — Data inlining (`window.__ENGRAM_BUNDLE__`)
 
 The exporter injects, into the single-file HTML, an inline **classic** `<script>` placed **before** the
 app's (inlined) module script:
 
 ```html
-<script>window.__GRAPHIFY_BUNDLE__ = JSON.parse("…escaped JSON string…");</script>
+<script>window.__ENGRAM_BUNDLE__ = JSON.parse("…escaped JSON string…");</script>
 ```
 
 - The bundle is a **map keyed by the same filenames the static fallbacks request**, so the seam in
@@ -154,7 +154,7 @@ app's (inlined) module script:
 - **Scene-only by default.** The default bundle inlines **only `scene.json`** (the light first-paint
   payload). With `--full-offline`, it **also** inlines `graph.json` and `entities.json`.
 - **`JSON.parse` of an escaped string, not a raw object literal.** Emitting the JSON as a bare object
-  literal (`window.__GRAPHIFY_BUNDLE__ = {…}`) forces the browser to parse multi-MB of JSON as
+  literal (`window.__ENGRAM_BUNDLE__ = {…}`) forces the browser to parse multi-MB of JSON as
   JavaScript source — measurably slower and memory-heavier than `JSON.parse` of a string literal. The
   inlined form is a **single string** passed to `JSON.parse`.
 
@@ -190,14 +190,14 @@ inlines the same `scene` object it writes to `scene.json`; the spec states it so
 A new in-memory-bundle check is added to `api.js`, checked **before each `fetch`**, mirroring the
 existing `staticBaseProvider` indirection (`api.js:42-62`):
 
-- A helper — e.g. `bundleGet(file)` — reads `window.__GRAPHIFY_BUNDLE__?.[staticPath-key for file]` and
+- A helper — e.g. `bundleGet(file)` — reads `window.__ENGRAM_BUNDLE__?.[staticPath-key for file]` and
   returns the value (or a sentinel "absent") **without touching the network**.
 - Each accessor that has a static fallback (`fetchScene`, `fetchGraph`, `loadEntitiesIndex`/`fetchEntity`,
   `fetchClassHierarchies`, `fetchReconciliationCandidates`, `fetchModelsManifest`) consults `bundleGet`
   **before** issuing any `fetch` — both the same-origin server route **and** the static fallback. When the
   bundle holds the key, the accessor resolves from memory and **no `fetch` is issued at all**.
 - **No-fetch-on-first-paint invariant:** on the `file://` first-paint path, `fetchScene()` MUST resolve
-  from `window.__GRAPHIFY_BUNDLE__` with **zero** network requests. Because `loadWorkspace`
+  from `window.__ENGRAM_BUNDLE__` with **zero** network requests. Because `loadWorkspace`
   (`sceneLoader.js:25-44`) paints from the scene and lazy-loads the graph in the background, scene-only
   bundles paint the graph with no fetch; in scene-only mode the background `fetchGraph()` may have no
   inlined `graph.json` and will attempt a `file://` fetch that fails **harmlessly** (it is off the
@@ -205,7 +205,7 @@ existing `staticBaseProvider` indirection (`api.js:42-62`):
   path fetch-clean and avoid a console error, scene-only mode SHOULD make the absent-key `fetchGraph()`
   short-circuit to a resolved-null instead of a doomed `file://` fetch. **`--full-offline` eliminates the
   failing background fetch entirely** by inlining `graph.json` + `entities.json`.
-- **Ordering guarantee:** `window.__GRAPHIFY_BUNDLE__` is set by the inline script **before** the module
+- **Ordering guarantee:** `window.__ENGRAM_BUNDLE__` is set by the inline script **before** the module
   script runs, so it is present before `mount(App)` (`studio/src/main.js`) and before
   `onMount → loadActiveModel → loadWorkspace` (`studio/src/App.svelte:209-214`). No race.
 - **Seam parity:** the multi-model `staticBaseProvider` path (`api.js:45-62`) is preserved. The bundle
@@ -256,7 +256,7 @@ Measured from real exports in this repo:
 - A second prebuilt SPA artifact (the single-file HTML template) resolved by the exporter alongside the
   multi-file `index.html`.
 - `buildStaticStudio` emit of `<out>/studio.html`: inline the position-bearing scene (and, with
-  `--full-offline`, graph + entities) as an escaped `window.__GRAPHIFY_BUNDLE__`, default-on.
+  `--full-offline`, graph + entities) as an escaped `window.__ENGRAM_BUNDLE__`, default-on.
 - `--full-offline` and `--no-single-file` flags on `engram studio export`; option plumbing through
   `BuildStaticStudioOptions` / `BuildStaticStudioResult` and the default emit path
   (`emitDefaultStaticStudio`).
@@ -287,7 +287,7 @@ These are the acceptance gates; double-consensus review checks them against the 
   network log shows **no blocked and no failed requests on the first-paint path**. This is the
   end-to-end proof that both blockers are cleared.
 - **T2 — Bundle short-circuit returns inlined data without fetch (C4).** Unit-test the `api.js` seam with
-  `window.__GRAPHIFY_BUNDLE__` populated and `fetch` stubbed to throw/spy. Assert `fetchScene()` (and,
+  `window.__ENGRAM_BUNDLE__` populated and `fetch` stubbed to throw/spy. Assert `fetchScene()` (and,
   in full-offline, `fetchGraph()`/`fetchEntity()`) resolve from the bundle and `fetch` is **never
   called**. Mirror the existing `__resetStaticBaseProvider` / `__resetEntitiesIndexCache` test seams
   (`api.js:50-52,112-116`) with a bundle-reset seam.
@@ -297,7 +297,7 @@ These are the acceptance gates; double-consensus review checks them against the 
   exact byte equality.
 - **T4 — Escaping correctness (C3a).** Feed a scene whose values contain a literal `</script>` substring,
   a `U+2028`, and a `U+2029`. Assert the emitted `studio.html` parses (no `SyntaxError`), the script
-  element is not closed early, and the round-tripped `window.__GRAPHIFY_BUNDLE__` deep-equals the input
+  element is not closed early, and the round-tripped `window.__ENGRAM_BUNDLE__` deep-equals the input
   scene.
 - **T5 — Positions preserved (C3b).** Assert the inlined scene carries `x,y` (and `fx,fy` where the
   multi-file `scene.json` has them) — byte-identical to the `scene.json` the multi-file export writes

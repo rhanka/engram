@@ -11,7 +11,7 @@ describe("input scope inventory", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "graphify-input-scope-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "engram-input-scope-"));
   });
 
   afterEach(() => {
@@ -20,8 +20,8 @@ describe("input scope inventory", () => {
 
   function initRepo(): void {
     execGit(tmpDir, ["init", "-q"]);
-    execGit(tmpDir, ["config", "user.email", "graphify@example.test"]);
-    execGit(tmpDir, ["config", "user.name", "Graphify Test"]);
+    execGit(tmpDir, ["config", "user.email", "engram@example.test"]);
+    execGit(tmpDir, ["config", "user.name", "Engram Test"]);
   }
 
   function write(relativePath: string, content: string): void {

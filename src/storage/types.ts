@@ -1,6 +1,6 @@
 /**
  * GraphStore port — narrow interface for opt-in graph mirrors
- * (SPEC_STORAGE_BACKENDS.md, "GraphStore Port"). `.graphify/graph.json`
+ * (SPEC_STORAGE_BACKENDS.md, "GraphStore Port"). `.engram/graph.json`
  * stays the source of truth; every backend is a pushed projection, never a
  * source. Signatures here are normative for the storage layer.
  */

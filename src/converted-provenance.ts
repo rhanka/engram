@@ -2,7 +2,7 @@
  * Provenance of a CONVERTED document: original PDF -> converted markdown -> citation.
  *
  * A PDF corpus never reaches the extractor as PDF: `src/pdf-ocr.ts` converts each
- * paper into `.graphify/converted/pdf/<stem>.md` and the pipeline extracts (and
+ * paper into `.engram/converted/pdf/<stem>.md` and the pipeline extracts (and
  * cites) THAT markdown. So every citation's `source_file` points at the
  * conversion output, and the document the user actually owns — the PDF, with its
  * pagination, figures and layout — is nowhere in the citation record. A reader
@@ -217,7 +217,7 @@ function sidecarPath(documentPath: string, suffix: string): string {
  *      richest and the one written for every provider;
  *   2. `<stem>.ocr.json` — the OCR page-geometry sidecar;
  *   3. the markdown's own YAML frontmatter.
- * All three are optional in the field: a corpus converted by an older graphify
+ * All three are optional in the field: a corpus converted by an older Engram version
  * (or copied without its sidecars) frequently has only 2 and 3, which is why
  * every carrier is tried rather than trusting the canonical one.
  *

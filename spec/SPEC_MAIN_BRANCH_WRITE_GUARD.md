@@ -44,7 +44,7 @@ The hook must let the guarded lane through while refusing ad-hoc writes. The
 chicken-and-egg is real: a guard that blocks every write to `main` blocks the
 lane that is supposed to be the sanctioned path.
 
-**Proposal: an explicit env marker, `GRAPHIFY_GATE=1`, exported by the guarded
+**Proposal: an explicit env marker, `ENGRAM_GATE=1`, exported by the guarded
 lane and checked by the hook.**
 
 Why this and not a commit-format convention: a marker is *checked at the moment
@@ -52,7 +52,7 @@ of the write*, which is exactly when the decision is made. A commit-message
 convention is checked after the fact and is trivially reproduced by anyone
 writing the right words.
 
-**Its honest weakness, stated up front:** `GRAPHIFY_GATE=1 git push` also passes.
+**Its honest weakness, stated up front:** `ENGRAM_GATE=1 git push` also passes.
 The marker documents intent; it does not verify authority. That is acceptable
 *only* under the framing of §0 — this is an accident guard. If we ever need it to
 resist intent, the answer is branch protection, not a cleverer marker.
@@ -121,7 +121,7 @@ can touch the real `main`:
    → non-zero exit, ref unmoved on the remote.
 2. **Direct local merge into main is BLOCKED, including fast-forward** — the case
    `pre-merge-commit` would have missed.
-3. **The guarded lane PASSES** — the same merge and push with `GRAPHIFY_GATE=1`
+3. **The guarded lane PASSES** — the same merge and push with `ENGRAM_GATE=1`
    → success, ref moved.
 4. **Other branches are untouched** — a push/merge on any non-`main` ref is
    unaffected, proving the guard has not become a global brake.
@@ -135,7 +135,7 @@ that a test which cannot fail against the wrong implementation proves nothing.
 - **Whether to enable branch protection on `main`.** It gates the owner's own
   pushes and every CI job; that is an owner call, and it is the only thing here
   that actually closes the hole.
-- **Whether the marker should be `GRAPHIFY_GATE` or a call through a wrapper
+- **Whether the marker should be `ENGRAM_GATE` or a call through a wrapper
   script** (`scripts/gated-merge.sh`). A wrapper is harder to invoke by accident
   and gives one place to log what was merged and by which lane; it is also one
   more thing to keep working. Conductor's call.

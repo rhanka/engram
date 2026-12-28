@@ -3,19 +3,19 @@
 ## Status
 
 - Product: Engram graph storage target clarification
-- Scope: `.graphify` portable graph storage, live/query mirrors, backend roadmap
-- Source of truth decision: `.graphify/graph.json` remains canonical
+- Scope: `.engram` portable graph storage, live/query mirrors, backend roadmap
+- Source of truth decision: `.engram/graph.json` remains canonical
 - Mirror decision: Neo4j, Spanner Graph, SQLite, Memgraph and future stores are opt-in mirrors
 - Implementation reference: `spec/SPEC_STORAGE_BACKENDS.md`, `src/storage/*`, `tests/storage-*.test.ts`
 - Non-scope: renderer, header, existing tests, and any default behavior change
 
-This document clarifies the target architecture for graph storage backends. It is not a second implementation spec that replaces `SPEC_STORAGE_BACKENDS.md`; it is the decision matrix and UAT risk register for choosing what "storage backend" means in Graphify.
+This document clarifies the target architecture for graph storage backends. It is not a second implementation spec that replaces `SPEC_STORAGE_BACKENDS.md`; it is the decision matrix and UAT risk register for choosing what "storage backend" means in Engram.
 
-The core decision is conservative: Engram is file-first. The portable `.graphify/` directory is the source of truth, the interchange format, and the default query substrate. External databases are mirrors and query accelerators. They receive pushed projections of `.graphify/graph.json`; they do not own the graph, and they are not pulled back into Engram in v1.
+The core decision is conservative: Engram is file-first. The portable `.engram/` directory is the source of truth, the interchange format, and the default query substrate. External databases are mirrors and query accelerators. They receive pushed projections of `.engram/graph.json`; they do not own the graph, and they are not pulled back into Engram in v1.
 
 ## Current Observed Baseline
 
-- `.graphify/graph.json` is written by the build/export path and embeds `topology_signature`.
+- `.engram/graph.json` is written by the build/export path and embeds `topology_signature`.
 - `src/storage/types.ts` defines a narrow `GraphStore` port.
 - `src/storage/file.ts` implements a reference `file` store that writes canonical graph JSON.
 - `src/storage/neo4j.ts` implements a Neo4j mirror with dynamic driver loading, batching, namespace properties, `GraphifyMeta`, and capability-gated query/clear.
@@ -28,9 +28,9 @@ The core decision is conservative: Engram is file-first. The portable `.graphify
 
 | Backend | Role | Source of truth | Minimal API | Transaction target | Schema/versioning | Activation | Main UAT risk |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `.graphify/graph.json` | Canonical portable graph artifact | Yes | Read/write canonical JSON; existing `query`, `path`, `explain`, exports | Local write after successful build; backend failures must never mutate it | Current implicit graph schema; absent version means v0; add explicit graph schema version only compatibly | Always default | Accidental behavior change, non-portable paths, corrupt/partial write |
-| `.graphify/` artifact tree | Portable workspace state and reports | Yes for artifacts, local for lifecycle files | Direct file layout via `resolveGraphifyPaths()`; no VFS | File-level writes only | Artifact schemas remain per-file; local lifecycle files excluded from portability checks | Always default | Treating local state such as `store-state.json` as portable truth |
-| `file` GraphStore | Reference mirror and contract-test backend | No | `pushGraph`, `readSnapshotMeta`, force-gated `clear` | Rewrite target file; target should move toward temp+rename for atomic visibility | Same as canonical JSON; mirror metadata comes from `topology_signature` | Explicit store id or test fixture | Confusing file mirror with the canonical `.graphify/graph.json` |
+| `.engram/graph.json` | Canonical portable graph artifact | Yes | Read/write canonical JSON; existing `query`, `path`, `explain`, exports | Local write after successful build; backend failures must never mutate it | Current implicit graph schema; absent version means v0; add explicit graph schema version only compatibly | Always default | Accidental behavior change, non-portable paths, corrupt/partial write |
+| `.engram/` artifact tree | Portable workspace state and reports | Yes for artifacts, local for lifecycle files | Direct file layout via `resolveEngramPaths()`; no VFS | File-level writes only | Artifact schemas remain per-file; local lifecycle files excluded from portability checks | Always default | Treating local state such as `store-state.json` as portable truth |
+| `file` GraphStore | Reference mirror and contract-test backend | No | `pushGraph`, `readSnapshotMeta`, force-gated `clear` | Rewrite target file; target should move toward temp+rename for atomic visibility | Same as canonical JSON; mirror metadata comes from `topology_signature` | Explicit store id or test fixture | Confusing file mirror with the canonical `.engram/graph.json` |
 | Neo4j | Live Cypher query mirror | No | `verifyConnection`, `pushGraph`, `readSnapshotMeta`, `query`, force-gated `clear`, `close` | Batched upserts; `GraphifyMeta` stamped last; P1 should use managed transactions or generation swap for replace | Sanitized labels/relation types, `namespace` property, `GraphifyMeta`; projection version absent means v0 | Explicit config/CLI/env; optional driver | Partial push, namespace collision, Cypher injection, credential leak |
 | Spanner Graph | Schema-first enterprise GQL mirror | No | P1/P2: export DDL/DML first, then live `GraphStore` with ADC | Mutations must respect Spanner transaction and mutation limits; large pushes need chunked generations and active-snapshot pointer | Tables for nodes, edges, metadata plus `CREATE PROPERTY GRAPH`; explicit schema and projection versions required before live adapter | Explicit config/env; optional driver later | Overcommitting live adapter before emulator-backed schema proves out |
 | SQLite | Local SQL/analytics mirror | No | Future `GraphStore`; likely no live network; optional query | Single local DB transaction per push where feasible; WAL recommended | `graphify_nodes`, `graphify_edges`, `graphify_meta` tables with projection version | Future explicit store id | Reopening the deferred "SQLite as primary store" decision |
@@ -95,7 +95,7 @@ Freshness is advisory. It must not block local query/build/export workflows.
 
 ## Minimal API
 
-The API should stay narrow enough that each backend is an adapter, not a second storage engine inside core Graphify.
+The API should stay narrow enough that each backend is an adapter, not a second storage engine inside core Engram.
 
 ```ts
 export interface GraphStoreCapabilities {
@@ -159,18 +159,18 @@ API rules:
 
 ### Global constraints
 
-- The canonical `.graphify/graph.json` is never modified by mirror push, query, clear, or backend failure.
+- The canonical `.engram/graph.json` is never modified by mirror push, query, clear, or backend failure.
 - Multi-backend pushes are independent units. There is no distributed transaction across mirrors.
 - A successful push means graph rows and metadata for the target namespace were written according to that backend's durability model.
 - `GraphifyMeta` or equivalent metadata is stamped last. If graph rows exist without matching metadata, `store status` must report stale or unknown, not in-sync.
-- Push failures preserve previous local bookkeeping. A failed push must not update `.graphify/store-state.json`.
-- Secrets are env/ADC-only and must not appear in YAML, `.graphify/`, metadata rows, warnings, or command output.
+- Push failures preserve previous local bookkeeping. A failed push must not update `.engram/store-state.json`.
+- Secrets are env/ADC-only and must not appear in YAML, `.engram/`, metadata rows, warnings, or command output.
 
 ### File constraints
 
 - Canonical file writes keep the existing shrink guard behavior unless an explicit force path is used.
 - P1 should make file mirror writes atomic by writing a temp file in the same directory, fsyncing where practical, and renaming into place.
-- File mirror `clear` deletes only the mirror target and requires force. It never deletes canonical `.graphify/graph.json`.
+- File mirror `clear` deletes only the mirror target and requires force. It never deletes canonical `.engram/graph.json`.
 
 ### Neo4j constraints
 
@@ -234,7 +234,7 @@ Spanner representation:
 - `graphify_nodes(namespace, snapshot_id, id, label, node_type, source_file, props_json, community, ...)`
 - `graphify_edges(namespace, snapshot_id, source_id, target_id, relation, props_json, confidence, ...)`
 - `graphify_meta(namespace, active_snapshot_id, topology_signature, graph_schema_version, projection_version, adapter_schema_version, pushed_at, tool_version, build_commit)`
-- `CREATE PROPERTY GRAPH graphify_graph ...` projects the node and edge tables.
+- `CREATE PROPERTY GRAPH engram_graph ...` projects the node and edge tables.
 
 SQLite representation:
 
@@ -247,7 +247,7 @@ SQLite representation:
 
 Expected outcome: safe, documented, file-first architecture with no default behavior change.
 
-- Keep `.graphify/graph.json` as the canonical graph.
+- Keep `.engram/graph.json` as the canonical graph.
 - Treat every non-file engine as an opt-in mirror.
 - Keep dynamic optional driver loading and import guards.
 - Keep `GraphStore` small and contract-tested.
@@ -269,7 +269,7 @@ Acceptance:
 Expected outcome: users can operate mirrors through official commands and status.
 
 - Add/freeze `engram store push|status|clear|query`.
-- Write `.graphify/store-state.json` as local lifecycle state with no secrets.
+- Write `.engram/store-state.json` as local lifecycle state with no secrets.
 - Compare file `topology_signature` against backend metadata.
 - Add explicit schema/projection/adapter version fields where compatible.
 - Add safe namespace derivation and require explicit namespace for shared backends in docs/UAT.
@@ -282,7 +282,7 @@ Acceptance:
 - `store status` reports `never-pushed`, `stale`, and `in-sync` correctly.
 - Failed pushes leave previous status intact.
 - `autoPush` warning never fails a successful local build unless user requested a hard explicit push.
-- `clear` requires force and never touches canonical `.graphify/graph.json`.
+- `clear` requires force and never touches canonical `.engram/graph.json`.
 
 ### P2 - Expand backend coverage
 
@@ -309,12 +309,12 @@ Acceptance:
 | Canonical source confusion | Users expect Neo4j/Spanner to become primary graph store | CLI wording: "mirror", docs, no pull command | Push, mutate backend manually, rebuild/query from file; Engram ignores backend mutation |
 | Partial live push | Backend has some rows but stale/incomplete metadata | Metadata stamped last; status compares signatures; generation swap in P1 | Kill/fail push mid-run; `store status` is not `in-sync` |
 | Namespace collision | Two repos/branches overwrite each other's mirror | Deterministic namespace plus explicit override; warn for shared backend docs | Push two namespaces to same backend; clear one; other remains |
-| Credential leak | Password appears in YAML, `.graphify/`, metadata, or logs | Env/ADC only, validation errors, redaction | Add `password:` under `storage`; validation fails before connection |
+| Credential leak | Password appears in YAML, `.engram/`, metadata, or logs | Env/ADC only, validation errors, redaction | Add `password:` under `storage`; validation fails before connection |
 | Cypher injection | Extracted labels/relations alter statements | Identifier sanitization and parameterized properties | Node type/relation contains quotes/backticks; statement text remains safe |
 | Spanner transaction limits | Large graph cannot fit one mutation batch | Chunked generation load and active pointer | Emulator test with graph larger than one batch |
 | Schema drift | Old CLI writes new backend schema or vice versa | Version fields and adapter compatibility checks | Backend metadata with newer adapter schema causes safe refusal |
 | File corruption | Interrupted local mirror write leaves invalid JSON | P1 temp+rename for file mirrors; canonical graph shrink guard remains | Interrupt mirror write; canonical graph remains readable |
-| Over-broad clear | Clear deletes wrong namespace or canonical file | Force-gated clear and namespace scoping | Clear namespace A; namespace B and `.graphify/graph.json` remain |
+| Over-broad clear | Clear deletes wrong namespace or canonical file | Force-gated clear and namespace scoping | Clear namespace A; namespace B and `.engram/graph.json` remain |
 | CI flakiness | Live database required for unit pipeline | Fake-driver contract tests by default; live suites gated | Run unit suite with no Neo4j/Spanner services |
 
 ## Open Decisions
@@ -327,7 +327,7 @@ Acceptance:
 
 ## Non-Negotiables
 
-- `.graphify/graph.json` stays the canonical storage target.
+- `.engram/graph.json` stays the canonical storage target.
 - Backends are opt-in and additive.
 - No backend driver is statically imported.
 - No secrets in config files, graph artifacts, metadata rows, warnings, or logs.

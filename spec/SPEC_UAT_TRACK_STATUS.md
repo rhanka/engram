@@ -2,12 +2,12 @@
 
 ## Snapshot
 
-- Role: Graphify WP-UAT-TRACK background status report.
-- Source of truth: `track`, workspace `graphify-conductor`.
+- Role: Engram WP-UAT-TRACK background status report.
+- Source of truth: `track`, workspace `engram-conductor`.
 - Local HEAD after conductor fast-forward: `1a11b68` (`Merge pull request #114 from rhanka/feat/track-f-0819m-dotnet`).
 - Strict conductor result: no WP is accepted-DONE at this HEAD under `track report --commit HEAD --decisions --require-accepted`.
 - Track changed during this audit from `92` to `107` events; this report reflects the final rerun after those concurrent conductor/subagent events landed.
-- Graph freshness: `.graphify/branch.json` reports `stale:false`; no `.graphify/needs_update` was present during this check. Final local code changes were followed by `npx graphify hook-rebuild`: `5639` nodes, `10882` edges, `245` communities.
+- Graph freshness: `.engram/branch.json` reports `stale:false`; no `.engram/needs_update` was present during this check. Final local code changes were followed by `npx engram hook-rebuild`: `5639` nodes, `10882` edges, `245` communities.
 - Public UAT direction: the public demo route is `/graphify/studio/`; `.graphify/graph.html` is legacy/local, not the public route.
 
 ## Track Board
@@ -23,23 +23,23 @@ Without `--require-accepted`, track places WP0, WP2 and WP3 in `DONE`; WP1, WP4,
 | WP | Declared % | Track state | Strict done? | Done / evidence | To do / expected |
 | --- | ---: | --- | --- | --- | --- |
 | WP0 Conductor integration baseline | 100 | `done` / `stale` | No | Local branch is now fast-forwarded to remote `main` `1a11b68`; latest observed remote CI and Pages were green at that SHA. | Attach final local gate evidence after this conductor commit, then decide whether WP0 can be accepted or remains a baseline row only. |
-| WP1 Renderer GraphCanvas rich parity | 90 | `in-progress` / `unknown` | No | `claude:graphify_subagent` reported SG1 merged as PR #113: zoom/pan/reset, connected-dim selection+hover, node tooltip, tests green. Local duplicate renderer edits were intentionally not reapplied. | Final visual UAT and remaining P2/P3 items: keyboard a11y and deeper WebGL GPU parity beyond Canvas2D. |
+| WP1 Renderer GraphCanvas rich parity | 90 | `in-progress` / `unknown` | No | `claude:engram_subagent` reported SG1 merged as PR #113: zoom/pan/reset, connected-dim selection+hover, node tooltip, tests green. Local duplicate renderer edits were intentionally not reapplied. | Final visual UAT and remaining P2/P3 items: keyboard a11y and deeper WebGL GPU parity beyond Canvas2D. |
 | WP2 Design-system header compliance | 80 | `done` / `unknown` | No | Header patch restored on top of `1a11b68`; evidence links `studio/src/tests/appHeader.test.js`. Local targeted and full Studio tests pass after fast-forward. | Final desktop/mobile visual UAT and DS audit findings outside the header if they become acceptance criteria. |
-| WP3 Graph storage backends | 85 | `done` / `unknown` | No | `claude:graphify_subagent` reported PR #112 merged: `graphify export spanner` DDL/DML artifacts. Dirac added `SPEC_GRAPH_STORAGE_BACKENDS.md` as decision matrix/risk register, not replacement for `SPEC_STORAGE_BACKENDS.md`. | Open decisions remain: PR5 `graphify store` CLI surface, Neo4j replace strategy, Spanner live-adapter scope, SQLite priority. |
+| WP3 Graph storage backends | 85 | `done` / `unknown` | No | `claude:engram_subagent` reported PR #112 merged: `engram export spanner` DDL/DML artifacts. Dirac added `SPEC_GRAPH_STORAGE_BACKENDS.md` as decision matrix/risk register, not replacement for `SPEC_STORAGE_BACKENDS.md`. | Open decisions remain: PR5 `engram store` CLI surface, Neo4j replace strategy, Spanner live-adapter scope, SQLite priority. |
 | WP4 process-std-AM ontology hierarchy lifecycle | 45 | `in-progress` / `unknown` | No | process-std-AM G1+G2 first iteration confirmed; G4 layout pins continue in parallel. | Finish product spec, output schemas, implementation, process-std-AM UAT and double review before merge. |
-| WP6 Public UAT and mysterypack publication | 60 | `in-progress` / `unknown` | No | Public `/graphify/studio/` returns HTTP 200 and uses relative `./assets/...`; public `/graphify/graph.html` returns 404. | Confirm final domain/mysterypack state and run a real visual smoke on the final URL. |
-| WP7 Agent coordination h2a and subagents | 65 | `in-progress` / `unknown` | No | `claude:graphify_subagent` replied on `claude:graphify:17bddf135979`; conductor acknowledged: graphify_subagent owns ontology logic/artefacts/reconciliation, process-std-AM is reviewer/interface partner, Codex conductor owns shell/UI and gates. | Keep owners, blockers, expected deliverables and liveness current in track; avoid duplicate process-std-AM workers. |
+| WP6 Public UAT and mysterypack publication | 60 | `in-progress` / `unknown` | No | Public `/engram/studio/` returns HTTP 200 and uses relative `./assets/...`; public `/engram/graph.html` returns 404. | Confirm final domain/mysterypack state and run a real visual smoke on the final URL. |
+| WP7 Agent coordination h2a and subagents | 65 | `in-progress` / `unknown` | No | `claude:engram_subagent` replied on `claude:engram:17bddf135979`; conductor acknowledged: engram_subagent owns ontology logic/artefacts/reconciliation, process-std-AM is reviewer/interface partner, Codex conductor owns shell/UI and gates. | Keep owners, blockers, expected deliverables and liveness current in track; avoid duplicate process-std-AM workers. |
 | WP8 Harness migration out of superpowers rituals | 10 | `done` / `unknown`, `AWAITED` | No | Realization transitioned to done during this audit. Evidence now links `spec/SPEC_CONDUCTOR_HARNESS.md`, with a local pass run recorded as `manual runbook review + track --help validation`. | Resolve the still-awaited/deferred harness direction and set conductor acceptance only after confirming the runbook fully maps track/h2a/verification gates and resume without status loss. |
 
 ## Delegation Status
 
 Delegation is effective in track, but not accepted:
 
-- Decision `Delegate graphify WPs by default and keep conductor on integration gates` is `go`.
-- Wave 1: WP1 to `codex:codex-graph-lib:84a7f37d306b`; WP2/WP3/WP5 to `claude:graphify:17bddf135979`; WP4 process-std-AM coordination to `claude:graphify:17bddf135979`; recipients were recorded as not live at deposit time.
-- Wave 2: Codex subagents spawned for WP2 Header DS, WP6 Public UAT/mysterypack, WP8 Harness runbook, and WP1 parity tests. A graphify_subagent mandate was also deposited for SG1 renderer P0, SG2 process-std-AM G1/G2/G4, SG3 storage backends, and SG4 Track F/release residuals.
-- Correction recorded during this audit: one `claude:graphify_subagent` workstream only; process-std-AM is reviewer/interface partner rather than concurrent worker. A mistakenly spawned local process-std-AM Codex subagent was shut down before deliverable.
-- `claude:graphify_subagent` wave2 report received: SG1 renderer PR #113, SG3 storage PR #112, SG4 Track F PR #114 merged; SG2 ontology is read-only so far and awaits incremental ownership confirmation. Conductor sent confirmation for graphify_subagent to own ontology logic/artefacts/reconciliation and take F-0820-0827 outside #996 next.
+- Decision `Delegate engram WPs by default and keep conductor on integration gates` is `go`.
+- Wave 1: WP1 to `codex:codex-graph-lib:84a7f37d306b`; WP2/WP3/WP5 to `claude:engram:17bddf135979`; WP4 process-std-AM coordination to `claude:engram:17bddf135979`; recipients were recorded as not live at deposit time.
+- Wave 2: Codex subagents spawned for WP2 Header DS, WP6 Public UAT/mysterypack, WP8 Harness runbook, and WP1 parity tests. A engram_subagent mandate was also deposited for SG1 renderer P0, SG2 process-std-AM G1/G2/G4, SG3 storage backends, and SG4 Track F/release residuals.
+- Correction recorded during this audit: one `claude:engram_subagent` workstream only; process-std-AM is reviewer/interface partner rather than concurrent worker. A mistakenly spawned local process-std-AM Codex subagent was shut down before deliverable.
+- `claude:engram_subagent` wave2 report received: SG1 renderer PR #113, SG3 storage PR #112, SG4 Track F PR #114 merged; SG2 ontology is read-only so far and awaits incremental ownership confirmation. Conductor sent confirmation for engram_subagent to own ontology logic/artefacts/reconciliation and take F-0820-0827 outside #996 next.
 - Current liveness check: repo `.h2a` returned `[]`; shared h2a returned live `codex:graphify:f64a071db3a8` and `codex:graphify:a30c53dd2294`; `h2a subagents` is not a supported command in this CLI; tmux required elevated read access and confirmed `remote-graphify:0.0 /home/antoinefa/src/graphify node`.
 
 ## Blockers And Risks
@@ -60,8 +60,8 @@ Delegation is effective in track, but not accepted:
 
 ## Validations Run
 
-- `graphify summary --graph .graphify/graph.json`: ok after rebuild, graph loaded (`5639` nodes, `10882` edges, `245` communities).
-- `npx graphify hook-rebuild`: ok after sandbox escalation; known optional grammar warnings for Kotlin, Swift, and Zig fixtures.
+- `engram summary --graph .engram/graph.json`: ok after rebuild, graph loaded (`5639` nodes, `10882` edges, `245` communities).
+- `npx engram hook-rebuild`: ok after sandbox escalation; known optional grammar warnings for Kotlin, Swift, and Zig fixtures.
 - `graphify query "WP0 WP8 conductor UAT track status delegation studio legacy graph.html harness"`: ok, returned graph orientation.
 - `track report --commit HEAD --decisions --require-accepted`: ok, strict report described above.
 - `track report --commit HEAD --decisions`: ok, non-strict report described above.
@@ -76,8 +76,8 @@ Delegation is effective in track, but not accepted:
 - `h2a sessions --root .h2a`: ok, empty.
 - `h2a sessions --root /home/antoinefa/h2a-workspace/.h2a`: ok, shared live sessions found.
 - `h2a subagents --root .h2a`: not available (`Unknown command: subagents`).
-- `tmux ls` and `tmux list-panes -t remote-graphify ...`: ok with elevated read access.
+- `tmux ls` and `tmux list-panes -t remote-engram ...`: ok with elevated read access.
 - `gh run list --branch main --limit 5` and `gh run view 27177499237 ...`: ok; latest observed remote `main` TypeScript CI and Pages were green at `1a11b68`.
-- `curl -I -L https://rhanka.github.io/graphify/studio/`: HTTP 200.
-- `curl -I -L https://rhanka.github.io/graphify/graph.html`: HTTP 404.
+- `curl -I -L https://rhanka.github.io/engram/studio/`: HTTP 200.
+- `curl -I -L https://rhanka.github.io/engram/graph.html`: HTTP 404.
 - No Python server was started.

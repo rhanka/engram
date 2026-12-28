@@ -4,7 +4,7 @@
  * A French 1-PDF graph produced entities.json with 620/620 null descriptions
  * SILENTLY. A ~0%-description graph almost always means the description pass
  * never ran, so the static studio export now emits a non-fatal warning pointing
- * the user to `graphify describe` — and the provisional rationale fallback does
+ * the user to `engram describe` — and the provisional rationale fallback does
  * NOT count toward real coverage, so the signal survives even when the studio
  * looks populated.
  */

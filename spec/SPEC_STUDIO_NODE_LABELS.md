@@ -29,7 +29,7 @@ The studio graph uses **two separate label mechanisms** that must not be confuse
 
 The legacy vis-network export rendered certain node-type categories as **labeled rounded rectangles** (`shape: "box"`), where the label is drawn **inside** the glyph — not overlaid. This encoding is controlled by the ontology profile's `visual_encoding.shape` field.
 
-In the mystery pack profile (`/graphify/ontology-profile.yaml`):
+In the mystery pack profile (`/engram/ontology-profile.yaml`):
 - `Work` → `box`
 - `ChapterOrStory` → `box`
 - All other types → geometric shapes (diamond / star / hexagon / triangle / square / dot)
@@ -110,7 +110,7 @@ DOM overlay labels: visible at all zoom levels but clipped by the canvas boundar
 ### 7.3 Assistant analysis of legacy behavior (session 78865a3d, line 1048, 2026-06-11 00:26 UTC)
 
 > "- La forme de chaque nœud vient de **`resolveNodeShape`** (`src/export.ts:356-364`) : d'abord le **profil ontologie** `visual_encoding.shape`, sinon `inferNodeShape` (`:146-163` : document/paper/concept → `box`, test → square…)
-> - Dans le **profil mystery** (`graphify/ontology-profile.yaml:11-52`), le mapping node_type→shape est : **Work → `box`**, **ChapterOrStory → `box`**, Character → **diamond**…
+> - Dans le **profil mystery** (`engram/ontology-profile.yaml:11-52`), le mapping node_type→shape est : **Work → `box`**, **ChapterOrStory → `box`**, Character → **diamond**…
 > - En vis-network, **`box` est une shape « porteuse de label »** : le nœud est dessiné comme un **rectangle arrondi bordé avec le label DEDANS**. Les autres shapes (dot/diamond/star…) mettent le label **dessous** (ou rien).
 > - Le label n'apparaît que pour les nœuds **centraux** : `fontSize = deg ≥ maxDeg·0.15 ? 12 : 0` (`:1303`).
 > - ⇒ Donc le « Sherlock Holmes » encadré de ta capture = un nœud **catégorie Work/Saga** (shape box) **assez central** pour afficher son label."

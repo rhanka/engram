@@ -3,7 +3,7 @@ import fs, {
   chmodSync, closeSync, constants, fchmodSync, fstatSync, fsyncSync, lstatSync, linkSync, mkdirSync, mkdtempSync,
   openSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync,
 } from "node:fs";
-import type { Stats } from "node:fs";
+import type { BigIntStats } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize, parse, relative, resolve, sep } from "node:path";
 
 import { collision } from "./legacy-state-content.js";
@@ -37,13 +37,13 @@ interface Journal {
 export interface Pending {
   path: string;
   journal: Journal;
-  dev: number;
-  ino: number;
+  dev: bigint;
+  ino: bigint;
 }
 
 export class UnsafePath extends Error {}
 
-export function sameEntry(a: Stats, b: Stats): boolean {
+export function sameEntry(a: BigIntStats, b: BigIntStats): boolean {
   return a.dev === b.dev && a.ino === b.ino;
 }
 
@@ -59,8 +59,8 @@ export function caseInsensitive(root: string): boolean {
     if (alternate === name) continue;
     if (parent === root && names.includes(alternate)) return false;
     try {
-      const other = lstatSync(join(parent, alternate), { throwIfNoEntry: false });
-      return !!other && sameEntry(lstatSync(join(parent, name)), other);
+      const other = lstatSync(join(parent, alternate), { bigint: true, throwIfNoEntry: false });
+      return !!other && sameEntry(lstatSync(join(parent, name), { bigint: true }), other);
     } catch (error) {
       if (!["EACCES", "EPERM", "ENOENT", "ELOOP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
     }
@@ -84,15 +84,15 @@ function checkRelative(path: string) {
   }
 }
 
-export function inspect(root: string, path: string, leafOnly = false): Stats | undefined {
+export function inspect(root: string, path: string, leafOnly = false): BigIntStats | undefined {
   checkRelative(path);
   let current = root;
   const parts = path.split(/[\\/]/);
   for (const [index, part] of parts.entries()) {
     current = join(current, part);
-    let info: Stats;
+    let info: BigIntStats;
     try {
-      info = lstatSync(current);
+      info = lstatSync(current, { bigint: true });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
       throw error;
@@ -121,8 +121,8 @@ export function readRegular(root: string, path: string): Buffer {
   if (!info?.isFile()) throw new UnsafePath(`Expected a regular file: ${join(root, path)}`);
   const fd = openSync(join(root, path), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
-    const opened = fstatSync(fd);
-    if (!opened.isFile() || opened.dev !== info.dev || opened.ino !== info.ino) {
+    const opened = fstatSync(fd, { bigint: true });
+    if (!opened.isFile() || !sameEntry(opened, info)) {
       throw new UnsafePath(`Regular file changed while opening: ${join(root, path)}`);
     }
     return readFileSync(fd);
@@ -137,7 +137,7 @@ export function treeEntries(root: string, path: string): Array<{ path: string; d
   const info = inspect(root, path);
   if (!info) throw new Error(`Migration path disappeared: ${join(root, path)}`);
   if (!info.isDirectory() && !info.isFile()) throw new UnsafePath(`Skipped special file: ${join(root, path)}`);
-  const entry = { path, directory: info.isDirectory(), mode: info.mode & 0o777 };
+  const entry = { path, directory: info.isDirectory(), mode: Number(info.mode & 0o777n) };
   if (!entry.directory) return [entry];
   return [entry, ...readdirSync(join(root, path)).sort().flatMap((name) => treeEntries(root, join(path, name)))];
 }
@@ -232,7 +232,7 @@ function makePreparationWritable(path: string) {
 
 export function validateChanges(root: string, changes: Change[], ignoreCase = caseInsensitive(root)) {
   const endpoints = new Set<string>();
-  const device = lstatSync(root).dev;
+  const device = lstatSync(root, { bigint: true }).dev;
   for (const change of changes) {
     checkRelative(change.source);
     checkRelative(change.target);
@@ -358,10 +358,10 @@ function changeStatus(root: string, pending: Pending, change: Change) {
   const published = saved && target && (!replacement ||
     (target.isFile() && sameEntry(target, replacement)));
   const modeInfo = saved ?? replacement;
-  const readOnlyMode = process.platform === "win32" && modeInfo?.isFile() && !(modeInfo.mode & 0o222) ?
-    modeInfo.mode & 0o777 : undefined;
+  const readOnlyMode = process.platform === "win32" && modeInfo?.isFile() && !(modeInfo.mode & 0o222n) ?
+    Number(modeInfo.mode & 0o777n) : undefined;
   if (published) {
-    if (readOnlyMode !== undefined && target.isFile() && (target.mode & 0o777) === (readOnlyMode | 0o222)) {
+    if (readOnlyMode !== undefined && target.isFile() && Number(target.mode & 0o777n) === (readOnlyMode | 0o222)) {
       // Unlink on Windows requires a writable inode. During cleanup the
       // published bytes still have to match the journal at their final mode.
       const expected = entryFingerprint([{
@@ -508,7 +508,7 @@ function switchPaths(root: string, pending: Pending): string {
     if (published) syncParents(join(root, staged), join(root, change.target));
     const target = join(root, change.target);
     if (replacement?.isFile()) {
-      if (readOnlyMode !== undefined && !(replacement.mode & 0o222)) chmodSync(target, readOnlyMode | 0o222);
+      if (readOnlyMode !== undefined && !(replacement.mode & 0o222n)) chmodSync(target, readOnlyMode | 0o222);
       unlinkSync(join(root, staged));
       syncDirectory(dirname(join(root, staged)));
     }

@@ -8,7 +8,7 @@ import { mergeGraphJsonFiles } from "../src/merge-driver.js";
 const tempDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-merge-driver-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-merge-driver-"));
   tempDirs.push(dir);
   return dir;
 }

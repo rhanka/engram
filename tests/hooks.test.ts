@@ -5,6 +5,7 @@ import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, 
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { install, uninstall, status } from "../src/hooks.js";
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { main } from "../src/cli.js";
 
 describe("hooks", () => {
@@ -20,7 +21,7 @@ describe("hooks", () => {
     // Without this, `git rev-parse --git-path hooks` follows a real global
     // core.hooksPath (e.g. ~/.config/git/hooks): hook writes land
     // outside the temp repo and global hooks fire during `git init`.
-    envDir = mkdtempSync(join(tmpdir(), "graphify-test-gitenv-"));
+    envDir = mkdtempSync(join(tmpdir(), "engram-test-gitenv-"));
     const fakeHome = join(envDir, "home");
     mkdirSync(fakeHome, { recursive: true });
     const fakeGlobal = join(envDir, "gitconfig-global");
@@ -38,7 +39,7 @@ describe("hooks", () => {
     process.env.GIT_CONFIG_GLOBAL = fakeGlobal;
     process.env.GIT_CONFIG_SYSTEM = fakeSystem;
 
-    tmpDir = mkdtempSync(join(tmpdir(), "graphify-test-hooks-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "engram-test-hooks-"));
     git(tmpDir, ["init", "-q"]);
   });
 
@@ -118,8 +119,7 @@ describe("hooks", () => {
     expect(postCommit).toContain("nohup");
     expect(postCommit).toContain("command -v nohup");
     expect(postCommit).toContain("disown");
-    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toContain(".graphify/graph.json merge=engram-json");
-    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toContain("graphify-out/graph.json merge=engram-json");
+    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf-8")).toBe(".engram/graph.json merge=engram-json\n");
     expect(git(tmpDir, ["config", "--local", "--get", "merge.engram-json.driver"])).toContain("engram merge-driver %O %A %B");
   });
 
@@ -154,18 +154,20 @@ describe("hooks", () => {
     expect(result).toContain("post-rewrite: already installed");
   });
 
-  it("updates stale graphify hook blocks", () => {
+  it("updates a verified hook block after conversion", () => {
     writeFileSync(
       hookPath(tmpDir, "post-commit"),
-      "#!/bin/sh\n# graphify-hook-start\necho stale\n# graphify-hook-end\n",
+      "#!/bin/sh\n" + readFileSync(new URL("./fixtures/legacy-state/post-commit.txt", import.meta.url), "utf8"),
       "utf-8",
     );
 
+    const migrated = migrateLegacyState({ root: tmpDir, apply: true, env: {} });
+    expect(migrated.changes).toHaveLength(1);
     const result = install(tmpDir);
     const content = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
 
     expect(result).toContain("post-commit: updated");
-    expect(content).not.toContain("echo stale");
+    expect(content).not.toContain("GRAPHIFY_");
     expect(content).not.toContain("# graphify-hook-start");
     expect(content).toContain("engram_mark_stale");
   });
@@ -194,7 +196,7 @@ describe("hooks", () => {
     expect(after).toContain("merge.engram-json.driver: installed");
   });
 
-  it("reports legacy attributes and merge driver until hook install migrates them", () => {
+  it("recognizes attributes and the merge driver after conversion", () => {
     writeFileSync(join(tmpDir, ".gitattributes"), [
       ".graphify/graph.json merge=graphify-json",
       "graphify-out/graph.json merge=graphify-json",
@@ -203,11 +205,12 @@ describe("hooks", () => {
     git(tmpDir, ["config", "--local", "merge.graphify-json.driver", "graphify merge-driver %O %A %B"]);
 
     const before = status(tmpDir);
-    expect(before).toContain(".gitattributes: legacy (run engram hook install)");
-    expect(before).toContain("merge.engram-json.driver: legacy (run engram hook install)");
+    expect(before).toContain(".gitattributes: not installed");
+    expect(before).toContain("merge.engram-json.driver: not installed");
 
-    install(tmpDir);
+    migrateLegacyState({ root: tmpDir, apply: true, env: {} });
     const after = status(tmpDir);
+    expect(readFileSync(join(tmpDir, ".gitattributes"), "utf8")).toBe(".engram/graph.json merge=engram-json\n");
     expect(after).toContain(".gitattributes: installed");
     expect(after).toContain("merge.engram-json.driver: installed");
   });
@@ -237,7 +240,7 @@ describe("hooks", () => {
 
   it("installs into the common hooks directory from a linked worktree", () => {
     const worktreeDir = join(tmpDir, "linked-worktree");
-    git(tmpDir, ["worktree", "add", "-q", worktreeDir, "-b", "graphify-test-worktree"]);
+    git(tmpDir, ["worktree", "add", "-q", worktreeDir, "-b", "engram-test-worktree"]);
 
     const result = install(worktreeDir);
 
@@ -249,7 +252,7 @@ describe("hooks", () => {
   });
 
   it("refuses to install hooks outside the repository git directories", () => {
-    const outsideHooksDir = mkdtempSync(join(tmpdir(), "graphify-external-hooks-"));
+    const outsideHooksDir = mkdtempSync(join(tmpdir(), "engram-external-hooks-"));
     try {
       git(tmpDir, ["config", "--local", "core.hooksPath", outsideHooksDir]);
 
@@ -283,7 +286,7 @@ describe("hooks", () => {
     // legacy install keeps HEAD's purely lexical containment check, so this
     // configuration stays installable and third-party hooks stay preserved;
     // symlink-aware strictness applies to the live signal path only.
-    const sharedHooks = mkdtempSync(join(tmpdir(), "graphify-shared-hooks-"));
+    const sharedHooks = mkdtempSync(join(tmpdir(), "engram-shared-hooks-"));
     try {
       writeFileSync(join(sharedHooks, "post-commit"), "#!/bin/sh\necho 'keep me'\n", "utf-8");
       rmSync(join(tmpDir, ".git", "hooks"), { recursive: true, force: true });
@@ -306,7 +309,7 @@ describe("hooks", () => {
     }
   });
 
-  // Generated hook scripts discover the command at runtime via `command -v graphify`, a hard-coded
+  // Generated hook scripts discover the command at runtime via `command -v engram`, a hard-coded
   // literal string in the template.  There is therefore no
   // filesystem-sourced path injection vector.
   //
@@ -333,7 +336,7 @@ describe("hooks", () => {
       const content = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
       // The detect function must assign only the safe, static value.
       expect(content).toContain('ENGRAM_CMD="engram"');
-      expect(content).toContain('ENGRAM_CMD="graphify"');
+      expect(content).not.toContain('ENGRAM_CMD="graphify"');
       // The implicit package-manager fallback must never be distributed.
       expect(content).not.toContain("npx");
       // Shell metacharacters must not appear in any ENGRAM_CMD assignment.
@@ -388,7 +391,7 @@ describe("hooks", () => {
 
     interface LivePathsApi {
       hasEngramState(root: string): boolean;
-      detectWorktreeStateKind(root: string): "engram" | "graphify" | "graphify-out" | null;
+      detectWorktreeStateKind(root: string): "engram" | null;
     }
 
     async function liveHooks(): Promise<LiveHooksApi> {
@@ -406,7 +409,7 @@ describe("hooks", () => {
     // A PATH entry holding only failing npm/npx shims: any package-manager
     // fallback executed by a hook lands here and is observed.
     function makePackageManagerShims(): { dir: string; marker: string } {
-      const dir = mkdtempSync(join(tmpdir(), "graphify-h0-shims-"));
+      const dir = mkdtempSync(join(tmpdir(), "engram-h0-shims-"));
       const marker = join(dir, "pm-invoked");
       for (const name of ["npm", "npx"]) {
         writeFileSync(
@@ -427,7 +430,7 @@ describe("hooks", () => {
       tag: string,
       opts: { probe?: "ok" | "silent" | "fail"; signal?: "fast" | "hang" } = {},
     ): { path: string; log: string } {
-      const dir = mkdtempSync(join(tmpdir(), `graphify-h0-bin-${tag}-`));
+      const dir = mkdtempSync(join(tmpdir(), `engram-h0-bin-${tag}-`));
       const log = join(dir, "calls.log");
       const probe =
         opts.probe === "silent"
@@ -538,7 +541,7 @@ describe("hooks", () => {
 
     it("the hook-signal CLI dispatch ignores repo-controlled .env and never writes into a worktree", async () => {
       const api = await liveHooks();
-      const outsideSink = mkdtempSync(join(tmpdir(), "graphify-h0-cli-sink-"));
+      const outsideSink = mkdtempSync(join(tmpdir(), "engram-h0-cli-sink-"));
       const originalSinkEnv = process.env.ENGRAM_LIVE_SIGNAL_DIR;
       delete process.env.ENGRAM_LIVE_SIGNAL_DIR;
 
@@ -579,7 +582,7 @@ describe("hooks", () => {
 
     it("sink destinations inside a worktree are refused after symlink resolution", async () => {
       const api = await liveHooks();
-      const holder = mkdtempSync(join(tmpdir(), "graphify-h0-sym-"));
+      const holder = mkdtempSync(join(tmpdir(), "engram-h0-sym-"));
       try {
         const target = join(tmpDir, "inside-target");
         mkdirSync(target, { recursive: true });
@@ -599,7 +602,7 @@ describe("hooks", () => {
         })).toEqual({ emitted: false, reason: "sink-inside-worktree" });
 
         // A genuine host sink outside any worktree still works.
-        const realSink = mkdtempSync(join(tmpdir(), "graphify-h0-sym-ok-"));
+        const realSink = mkdtempSync(join(tmpdir(), "engram-h0-sym-ok-"));
         expect(api.emitLiveSignalFromHook("post-commit", undefined, {
           sinkDir: realSink,
           cwd: tmpDir,
@@ -630,7 +633,7 @@ describe("hooks", () => {
 
     it("a marker file that is a symbolic link never redirects the signal", async () => {
       const api = await liveHooks();
-      const sink = mkdtempSync(join(tmpdir(), "graphify-h0-link-marker-"));
+      const sink = mkdtempSync(join(tmpdir(), "engram-h0-link-marker-"));
       try {
         // The marker points at a tracked worktree file: the complete target
         // (sink directory plus marker) is controlled, so the append is
@@ -646,7 +649,7 @@ describe("hooks", () => {
 
         // Even towards another host location outside any worktree, opening
         // a symbolic-link marker is refused outright.
-        const elsewhere = mkdtempSync(join(tmpdir(), "graphify-h0-link-elsewhere-"));
+        const elsewhere = mkdtempSync(join(tmpdir(), "engram-h0-link-elsewhere-"));
         try {
           const otherFile = join(elsewhere, "host.log");
           writeFileSync(otherFile, "host\n", "utf-8");
@@ -666,7 +669,7 @@ describe("hooks", () => {
 
     it("a marker file sharing an inode with a worktree file never receives the signal", async () => {
       const api = await liveHooks();
-      const sink = mkdtempSync(join(tmpdir(), "graphify-h0-hardlink-marker-"));
+      const sink = mkdtempSync(join(tmpdir(), "engram-h0-hardlink-marker-"));
       try {
         // The marker is a hard link to a worktree file: realpath keeps the
         // outer path and lstat reports no symbolic link, so only the open
@@ -710,7 +713,7 @@ describe("hooks", () => {
       for (let i = 0; i <= 65536; i++) {
         writeFileSync(join(bulk, `f${i}`), "", "utf-8");
       }
-      const sink = mkdtempSync(join(tmpdir(), "graphify-h0-bulk-sink-"));
+      const sink = mkdtempSync(join(tmpdir(), "engram-h0-bulk-sink-"));
       try {
         expect(api.emitLiveSignalFromHook("post-commit", undefined, {
           sinkDir: sink,
@@ -739,7 +742,7 @@ describe("hooks", () => {
       // legacy state dir appears and live signals never land in the worktree.
       const stub = makeStubExecutable("state");
       api.installLiveSignals(tmpDir, { executable: stub.path });
-      const sinkDir = mkdtempSync(join(tmpdir(), "graphify-h0-state-sink-"));
+      const sinkDir = mkdtempSync(join(tmpdir(), "engram-h0-state-sink-"));
       expect(api.emitLiveSignalFromHook("post-commit", undefined, { sinkDir, cwd: tmpDir }).emitted).toBe(true);
       expect(readFileSync(stateFile, "utf-8")).toBe(stateBefore);
       expect(existsSync(join(tmpDir, ".graphify"))).toBe(false);
@@ -824,7 +827,7 @@ describe("hooks", () => {
       // A controlled global configuration pointing outside the repository is
       // refused with zero mutation: nothing is written to the external dir.
       git(tmpDir, ["config", "--unset", "core.hooksPath"]);
-      const externalHooks = mkdtempSync(join(tmpdir(), "graphify-h0-external-"));
+      const externalHooks = mkdtempSync(join(tmpdir(), "engram-h0-external-"));
       const globalConfig = join(tmpDir, "h0-global-config");
       writeFileSync(globalConfig, `[core]\n\thooksPath = ${externalHooks}\n`, "utf-8");
       const previousGlobal = process.env.GIT_CONFIG_GLOBAL;
@@ -843,7 +846,7 @@ describe("hooks", () => {
 
     it("live hooks emit a bounded signal without rebuild, export or network work", async () => {
       const api = await liveHooks();
-      const sinkDir = mkdtempSync(join(tmpdir(), "graphify-h0-sink-"));
+      const sinkDir = mkdtempSync(join(tmpdir(), "engram-h0-sink-"));
       const stub = makeStubExecutable("bounded");
       api.installLiveSignals(tmpDir, { executable: stub.path });
 
@@ -907,7 +910,7 @@ describe("hooks", () => {
       mkdirSync(deep, { recursive: true });
       git(deep, ["init", "-q"]);
 
-      const sinkDir = mkdtempSync(join(tmpdir(), "graphify-h0-size-"));
+      const sinkDir = mkdtempSync(join(tmpdir(), "engram-h0-size-"));
       expect(api.emitLiveSignalFromHook("post-commit", undefined, { sinkDir, cwd: deep })).toEqual({
         emitted: false,
         reason: "signal-too-large",
@@ -938,7 +941,7 @@ describe("hooks", () => {
     it("live signals install into the common hooks directory from a linked worktree", async () => {
       const api = await liveHooks();
       const worktreeDir = join(tmpDir, "linked-live-worktree");
-      git(tmpDir, ["worktree", "add", "-q", worktreeDir, "-b", "graphify-test-live"]);
+      git(tmpDir, ["worktree", "add", "-q", worktreeDir, "-b", "engram-test-live"]);
 
       const stub = makeStubExecutable("linked");
       const result = api.installLiveSignals(worktreeDir, { executable: stub.path });
@@ -953,7 +956,7 @@ describe("hooks", () => {
       install(tmpDir);
       for (const name of ["post-commit", "post-checkout", "post-merge", "post-rewrite"]) {
         const content = readFileSync(hookPath(tmpDir, name), "utf-8");
-        expect(content).toContain('ENGRAM_CMD="graphify"');
+        expect(content).not.toContain('ENGRAM_CMD="graphify"');
         expect(content).not.toContain("npx");
       }
 
@@ -990,7 +993,7 @@ describe("hooks", () => {
       writeFileSync(join(tmpDir, "ignored.txt"), "ignored\n", "utf-8");
       writeFileSync(join(tmpDir, ".gitattributes"), "*.txt text\n", "utf-8");
 
-      const sinkDir = mkdtempSync(join(tmpdir(), "graphify-h0-guard-sink-"));
+      const sinkDir = mkdtempSync(join(tmpdir(), "engram-h0-guard-sink-"));
       const stub = makeStubExecutable("guard");
       api.installLiveSignals(tmpDir, { executable: stub.path });
 
@@ -1023,7 +1026,7 @@ describe("hooks", () => {
 
     it("GUARD: reference-transaction signals only committed transactions and explicit non-live installation remains separate", async () => {
       const api = await liveHooks();
-      const sinkDir = mkdtempSync(join(tmpdir(), "graphify-h0-phase-sink-"));
+      const sinkDir = mkdtempSync(join(tmpdir(), "engram-h0-phase-sink-"));
       const stub = makeStubExecutable("phase");
       api.installLiveSignals(tmpDir, { executable: stub.path });
 
@@ -1047,7 +1050,7 @@ describe("hooks", () => {
 
       // Explicit legacy non-live installation stays a separate operation:
       // rebuild hooks plus graph attributes and merge-driver config.
-      const legacyDir = mkdtempSync(join(tmpdir(), "graphify-h0-legacy-"));
+      const legacyDir = mkdtempSync(join(tmpdir(), "engram-h0-legacy-"));
       try {
         execFileSync("git", ["-C", legacyDir, "init", "-q"]);
         const legacyResult = install(legacyDir);

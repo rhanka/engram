@@ -21,7 +21,7 @@ import {
 const tempDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-qa-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-qa-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -296,10 +296,10 @@ describe("evaluateQualityBundle", () => {
 
     const graph = graphFixture();
     graph.nodes.push({
-      id: "src_graphify_deepening_ts",
-      label: "graphify-deepening.ts",
+      id: "src_engram_deepening_ts",
+      label: "engram-deepening.ts",
       node_type: "code",
-      source_file: "src/graphify-deepening.ts",
+      source_file: "src/engram-deepening.ts",
       file_type: "code",
       description: "Implementation node leaked into a document-only bundle.",
       citation_count: 0,

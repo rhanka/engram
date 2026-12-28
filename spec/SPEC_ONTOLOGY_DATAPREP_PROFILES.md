@@ -5,7 +5,7 @@
 - Product: Engram
 - Scope: project-configured ontology dataprep profiles
 - Target: additive feature; no behavior change without a project config, profile flag, or config flag
-- State root: `.graphify/`
+- State root: `.engram/`
 
 This document defines how Engram runs ontology-aware dataprep through project configuration while preserving the normal one-command assistant experience:
 
@@ -59,7 +59,7 @@ $engram
 Equivalent local deterministic CLI entrypoint:
 
 ```bash
-engram profile dataprep . --config graphify.yaml
+engram profile dataprep . --config engram.yaml
 ```
 
 The project config points to an ontology profile. The ontology profile defines semantic constraints. The project config defines physical inputs and dataprep behavior.
@@ -67,13 +67,13 @@ The project config points to an ontology profile. The ontology profile defines s
 Compatibility clarification:
 
 - Profile behavior is activated only by a discovered project config, an explicit `--config`, or an explicit `--profile`.
-- A committed `graphify.yaml` is an intentional project opt-in, equivalent to passing `--config graphify.yaml`.
+- A committed `engram.yaml` is an intentional project opt-in, equivalent to passing `--config engram.yaml`.
 - If no project config, `--config`, or `--profile` is present, Engram behavior must remain unchanged.
 - The full semantic extraction path remains assistant/skill orchestrated in this lot. CLI/runtime commands expose deterministic local steps for discovery, dataprep, prompt generation, validation and reporting; they fail clearly rather than pretending to run assistant semantic extraction without an assistant or configured provider.
 
 ## Non-Goals
 
-- Do not include real customer or project ontology examples in Graphify.
+- Do not include real customer or project ontology examples in Engram.
 - Do not make profile extraction authoritative business validation.
 - Do not require MCP.
 - Do not require embeddings.
@@ -89,10 +89,10 @@ Compatibility clarification:
 Engram should auto-detect a root-level project config in this order:
 
 ```text
-graphify.yaml
-graphify.yml
-.graphify/config.yaml
-.graphify/config.yml
+engram.yaml
+engram.yml
+.engram/config.yaml
+.engram/config.yml
 ```
 
 The config file declares physical inputs and dataprep policy.
@@ -103,7 +103,7 @@ Synthetic example:
 version: 1
 
 profile:
-  path: graphify/ontology-profile.yaml
+  path: engram/ontology-profile.yaml
 
 inputs:
   corpus:
@@ -129,7 +129,7 @@ dataprep:
   preserve_source_structure: true
 
 outputs:
-  state_dir: .graphify
+  state_dir: .engram
   write_html: true
   write_wiki: true
   write_profile_report: true
@@ -217,7 +217,7 @@ hardening:
 
 Rules:
 
-- `registries.*.source` refers to a named registry source discovered from `graphify.yaml`.
+- `registries.*.source` refers to a named registry source discovered from `engram.yaml`.
 - The profile can be reused across projects with different physical paths.
 - Engram must not ship real business registries in its package or tests.
 
@@ -234,7 +234,7 @@ $engram
 Engram should:
 
 1. Resolve the TypeScript runtime as it does today.
-2. Discover `graphify.yaml`.
+2. Discover `engram.yaml`.
 3. Load the ontology profile referenced by the config.
 4. Resolve configured corpus, generated and registry paths.
 5. Apply exclusions before detection.
@@ -254,20 +254,20 @@ Engram should:
 These deterministic local commands are available:
 
 ```bash
-engram profile validate --config graphify.yaml
-engram profile dataprep . --config graphify.yaml
-engram profile validate-extraction --profile-state .graphify/profile/profile-state.json --input extraction.json
-engram profile report --profile-state .graphify/profile/profile-state.json --graph .graphify/graph.json --out .graphify/profile/profile-report.md
+engram profile validate --config engram.yaml
+engram profile dataprep . --config engram.yaml
+engram profile validate-extraction --profile-state .engram/profile/profile-state.json --input extraction.json
+engram profile report --profile-state .engram/profile/profile-state.json --graph .engram/graph.json --out .engram/profile/profile-report.md
 ```
 
 The assistant skill runtime exposes the same mechanics through `dist/skill-runtime.js` as:
 
 ```bash
-node dist/skill-runtime.js project-config --root . --out .graphify/profile/project-config.normalized.json --profile-out .graphify/profile/ontology-profile.normalized.json
-node dist/skill-runtime.js configured-dataprep --root . --config graphify.yaml
-node dist/skill-runtime.js profile-prompt --profile-state .graphify/profile/profile-state.json --out .graphify/profile/profile-prompt.md
-node dist/skill-runtime.js profile-validate-extraction --profile-state .graphify/profile/profile-state.json --input extraction.json
-node dist/skill-runtime.js profile-report --profile-state .graphify/profile/profile-state.json --graph .graphify/graph.json --out .graphify/profile/profile-report.md
+node dist/skill-runtime.js project-config --root . --out .engram/profile/project-config.normalized.json --profile-out .engram/profile/ontology-profile.normalized.json
+node dist/skill-runtime.js configured-dataprep --root . --config engram.yaml
+node dist/skill-runtime.js profile-prompt --profile-state .engram/profile/profile-state.json --out .engram/profile/profile-prompt.md
+node dist/skill-runtime.js profile-validate-extraction --profile-state .engram/profile/profile-state.json --input extraction.json
+node dist/skill-runtime.js profile-report --profile-state .engram/profile/profile-state.json --graph .engram/graph.json --out .engram/profile/profile-report.md
 ```
 
 `--config` loads both physical inputs and the referenced profile. `--profile` remains an activation concept for explicit profile-aware assistant flows, but the current public local CLI exposes profile behavior through the `engram profile ...` namespace rather than pretending `engram . --profile` can perform assistant extraction by itself.
@@ -289,7 +289,7 @@ Responsibilities:
 - validate config structure
 - resolve paths relative to the config file
 - normalize dataprep defaults
-- expose a typed `GraphifyProjectConfig`
+- expose a typed `EngramProjectConfig`
 
 The loader must not run corpus detection. It only normalizes configuration.
 
@@ -345,20 +345,20 @@ Responsibilities:
 - call existing `detect()`
 - call existing `prepareSemanticDetection()`
 - load profile registries
-- write deterministic configured state under `.graphify/profile/`
+- write deterministic configured state under `.engram/profile/`
 - generate a dataprep report
 
 Expected artifacts:
 
 ```text
-.graphify/profile/project-config.normalized.json
-.graphify/profile/ontology-profile.normalized.json
-.graphify/profile/profile-state.json
-.graphify/profile/registries/*.json
-.graphify/profile/registry-extraction.json
-.graphify/profile/semantic-detection.json
-.graphify/profile/dataprep-report.md
-.graphify/profile/profile-report.md
+.engram/profile/project-config.normalized.json
+.engram/profile/ontology-profile.normalized.json
+.engram/profile/profile-state.json
+.engram/profile/registries/*.json
+.engram/profile/registry-extraction.json
+.engram/profile/semantic-detection.json
+.engram/profile/dataprep-report.md
+.engram/profile/profile-report.md
 ```
 
 Configured dataprep must reuse the existing PDF/OCR/transcript pipeline.
@@ -469,7 +469,7 @@ Engram assistant skills should gain a configured-project branch:
 
 This preserves `$engram` as the primary UX.
 
-The domain-specific behavior comes from the consuming project's config and profile files, not from hardcoded prompt text in Graphify.
+The domain-specific behavior comes from the consuming project's config and profile files, not from hardcoded prompt text in Engram.
 
 ## Tests
 
@@ -477,7 +477,7 @@ Use only synthetic fixtures.
 
 Required tests:
 
-- project config loader discovers `graphify.yaml`
+- project config loader discovers `engram.yaml`
 - project config loader resolves relative paths
 - project config loader applies defaults
 - ontology profile loader accepts valid YAML and JSON
@@ -496,8 +496,8 @@ Synthetic fixture structure:
 
 ```text
 tests/fixtures/profile-demo/
-  graphify.yaml
-  graphify/ontology-profile.yaml
+  engram.yaml
+  engram/ontology-profile.yaml
   references/components.csv
   references/tooling.csv
   raw/manuals/manual.md
@@ -523,8 +523,8 @@ tests/fixtures/profile-demo/
 
 ## Acceptance Criteria
 
-- `$engram` in a configured project auto-loads `graphify.yaml`.
-- No customer-specific or project-specific example appears in Graphify.
+- `$engram` in a configured project auto-loads `engram.yaml`.
+- No customer-specific or project-specific example appears in Engram.
 - Existing Engram commands behave the same without config or `--profile`.
 - A synthetic config can declare corpus, generated inputs, registries and exclusions.
 - A synthetic profile can constrain node and relation types.

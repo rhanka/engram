@@ -3,7 +3,7 @@ import { requireHostDriver } from "../host-driver.js";
  * pgvector VectorStore adapter (GraphRAG VECTOR backend).
  *
  * A pushed, derived projection of graph embeddings into Postgres + pgvector.
- * `.graphify/` stays the source of truth; vectors are never a source. The
+ * `.engram/` stays the source of truth; vectors are never a source. The
  * driver (`pg`) is NEVER imported statically — it is supplied through
  * host injection through `deps.driverModule`. Importing this module evaluates no driver.
  *

@@ -42,7 +42,7 @@ import { renderWorkspaceRail, workspaceRailStyles, type WorkspaceRailLayout } fr
 import { entityPanelStyles } from "./entity-panel.js";
 
 /**
- * Optional sidecar payload propagated from `.graphify/wiki/descriptions.json`
+ * Optional sidecar payload propagated from `.engram/wiki/descriptions.json`
  * (schema `engram_wiki_description_v1`). Only the fields needed by the
  * compact description block are typed here so the shell stays decoupled
  * from the full wiki-descriptions API surface.
@@ -57,7 +57,7 @@ export interface WorkspaceDescriptionSidecar {
 /**
  * Optional profile-driven layout configuration. Mirrors the
  * `outputs.workspace.entity_layout` slot in `ontology-profile.yaml`.
- * Any unknown key is preserved verbatim — Graphify core never inspects
+ * Any unknown key is preserved verbatim — Engram core never inspects
  * it; only profile adapters do.
  */
 export interface WorkspaceEntityLayout {
@@ -104,7 +104,7 @@ export interface RenderWorkspaceShellOptions {
   entityPanelHtml?: string;
   /** Current workspace state. Used to resolve the central display item. */
   state?: WorkspaceViewerState;
-  /** Graph payload (typically loaded from `.graphify/graph.json`). */
+  /** Graph payload (typically loaded from `.engram/graph.json`). */
   graph?: GraphLike;
   /** Optional Track A description sidecar for the focused entity. */
   descriptionSidecar?: WorkspaceDescriptionSidecar;

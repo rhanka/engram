@@ -17,7 +17,7 @@ import type {
 
 import {
   classifyRouteFailure,
-  createGraphifyMesh,
+  createEngramMesh,
   getMeshErrorAttempts,
   isRoutePlanError,
   meshTextJsonClient,
@@ -139,10 +139,10 @@ afterEach(() => {
   }
 });
 
-describe("graphify llm-mesh bridge", () => {
-  it("createGraphifyMesh returns an LlmMesh-shaped routed runtime", () => {
+describe("engram llm-mesh bridge", () => {
+  it("createEngramMesh returns an LlmMesh-shaped routed runtime", () => {
     const planner = routePlanner([]);
-    const mesh = createGraphifyMesh({
+    const mesh = createEngramMesh({
       routingSubject,
       createRoutePlanner: () => planner,
     });
@@ -153,7 +153,7 @@ describe("graphify llm-mesh bridge", () => {
     expect(typeof mesh.stream).toBe("function");
   });
 
-  it("meshTextJsonClient exposes the graphify TextJsonGenerationClient shape", () => {
+  it("meshTextJsonClient exposes the Engram TextJsonGenerationClient shape", () => {
     const client = meshTextJsonClient(fakeMesh(), {
       provider: "anthropic",
       model: "claude-sonnet-5",
@@ -173,7 +173,7 @@ describe("graphify llm-mesh bridge", () => {
     });
 
     await client.generateJson({
-      schema: "graphify_test_v1",
+      schema: "engram_test_v1",
       prompt: "Return JSON",
       maxOutputTokens: 321,
     });
@@ -187,7 +187,7 @@ describe("graphify llm-mesh bridge", () => {
     });
     expect(generate.mock.calls[0]?.[0]).not.toHaveProperty("model");
     const userMessage = generate.mock.calls[0]?.[0].messages.find((message) => message.role === "user");
-    expect(userMessage?.content).toContain("Schema: graphify_test_v1");
+    expect(userMessage?.content).toContain("Schema: engram_test_v1");
     expect(userMessage?.content).toContain("Return JSON");
   });
 
@@ -199,7 +199,7 @@ describe("graphify llm-mesh bridge", () => {
     });
 
     await client.generateJson({
-      schema: "graphify_test_v1",
+      schema: "engram_test_v1",
       prompt: "Return JSON",
       outputPath,
     });
@@ -229,12 +229,12 @@ describe("graphify llm-mesh bridge", () => {
     });
 
     await expect(client.generateJson({
-      schema: "graphify_test_v1",
+      schema: "engram_test_v1",
       prompt: "Return valid JSON",
       validateResponse: (text) => {
         JSON.parse(text);
       },
-    })).rejects.toThrow(/createGraphifyMesh.*generateValidated/i);
+    })).rejects.toThrow(/createEngramMesh.*generateValidated/i);
 
     expect(generate).not.toHaveBeenCalled();
   });
@@ -243,7 +243,7 @@ describe("graphify llm-mesh bridge", () => {
     const events: string[] = [];
     const attempt = routeAttempt(async () => generateResponse, events, "candidate-0");
     const planner = routePlanner([attempt], events);
-    const mesh = createGraphifyMesh({
+    const mesh = createEngramMesh({
       routingSubject,
       createRoutePlanner: () => planner,
     });
@@ -294,7 +294,7 @@ describe("graphify llm-mesh bridge", () => {
     }, undefined, "candidate-0");
     const second = routeAttempt(async () => generateResponse, undefined, "candidate-1");
     const planner = routePlanner([first, second]);
-    const mesh = createGraphifyMesh({
+    const mesh = createEngramMesh({
       routingSubject,
       createRoutePlanner: () => planner,
     });
@@ -325,7 +325,7 @@ describe("graphify llm-mesh bridge", () => {
     const first = routeAttempt(async () => invalidResponse, undefined, "candidate-0");
     const second = routeAttempt(async () => generateResponse, undefined, "candidate-1");
     const planner = routePlanner([first, second]);
-    const client = meshTextJsonClient(createGraphifyMesh({
+    const client = meshTextJsonClient(createEngramMesh({
       routingSubject,
       createRoutePlanner: () => planner,
     }), {
@@ -335,7 +335,7 @@ describe("graphify llm-mesh bridge", () => {
     const outputPath = join(makeTempDir(), "validated.json");
 
     await expect(client.generateJson({
-      schema: "graphify_test_v1",
+      schema: "engram_test_v1",
       prompt: "Return valid JSON",
       outputPath,
       validateResponse: (text) => {
@@ -366,7 +366,7 @@ describe("graphify llm-mesh bridge", () => {
     const first = routeAttempt(async () => generateResponse);
     first.complete = vi.fn(async () => { throw error; });
     const second = routeAttempt(async () => generateResponse, undefined, "candidate-1");
-    const mesh = createGraphifyMesh({
+    const mesh = createEngramMesh({
       routingSubject,
       createRoutePlanner: () => routePlanner([first, second]),
     });
@@ -390,7 +390,7 @@ describe("graphify llm-mesh bridge", () => {
     }, undefined, "candidate-0");
     const second = routeAttempt(async () => generateResponse, undefined, "candidate-1");
     const planner = routePlanner([first, second]);
-    const mesh = createGraphifyMesh({
+    const mesh = createEngramMesh({
       routingSubject,
       createRoutePlanner: () => planner,
     });
@@ -415,7 +415,7 @@ describe("graphify llm-mesh bridge", () => {
       throw abort;
     });
     const planner = routePlanner([attempt]);
-    const mesh = createGraphifyMesh({
+    const mesh = createEngramMesh({
       routingSubject,
       createRoutePlanner: () => planner,
     });
@@ -438,7 +438,7 @@ describe("graphify llm-mesh bridge", () => {
       return generateResponse;
     });
     const second = routeAttempt(async () => generateResponse, undefined, "candidate-1");
-    const mesh = createGraphifyMesh({
+    const mesh = createEngramMesh({
       routingSubject,
       createRoutePlanner: () => routePlanner([first, second]),
     });
@@ -461,7 +461,7 @@ describe("graphify llm-mesh bridge", () => {
     const reason = new Error("caller stopped validation");
     const first = routeAttempt(async () => generateResponse);
     const second = routeAttempt(async () => generateResponse, undefined, "candidate-1");
-    const mesh = createGraphifyMesh({
+    const mesh = createEngramMesh({
       routingSubject,
       createRoutePlanner: () => routePlanner([first, second]),
     });
@@ -502,12 +502,12 @@ describe("graphify llm-mesh bridge", () => {
       rebindAffinity: vi.fn(),
       resetAffinity: vi.fn(),
     } as unknown as RoutePlanner;
-    const mesh = createGraphifyMesh({ routingSubject, createRoutePlanner: () => planner });
+    const mesh = createEngramMesh({ routingSubject, createRoutePlanner: () => planner });
     const res = await mesh.generate({ providerId: "openai", modelId: "gpt-5.5", messages: [{ role: "user", content: "hi" }] });
     expect(res.text).toBe("{\"ok\":true}");
     expect(events).toEqual(["prepareAttempt.0", "prepareAttempt.1", "second.generate", "second.complete"]);
     const solo = { ...planner, plan: vi.fn(async () => routePlan(["candidate-0"])) } as unknown as RoutePlanner;
-    const soloMesh = createGraphifyMesh({ routingSubject, createRoutePlanner: () => solo });
+    const soloMesh = createEngramMesh({ routingSubject, createRoutePlanner: () => solo });
     await expect(soloMesh.generate({ providerId: "openai", modelId: "gpt-5.5", messages: [{ role: "user", content: "hi" }] })).rejects.toThrow(/Token refresh deferred/);
   });
 
@@ -516,7 +516,7 @@ describe("graphify llm-mesh bridge", () => {
     const planner = routePlanner([]);
     planner.plan = vi.fn(async () => routePlan(["candidate-0"]));
     planner.prepareAttempt = vi.fn(async () => routeAttempt((request) => runtime.generate(request)));
-    const mesh = createGraphifyMesh({
+    const mesh = createEngramMesh({
       routingSubject,
       createRoutePlanner: (createdRuntime) => {
         runtime = createdRuntime;
@@ -538,7 +538,7 @@ describe("graphify llm-mesh bridge", () => {
     ) => {
       const attempt = routeAttempt(async () => ({ ...generateResponse, ...respExtras } as GenerateResponse));
       attempt.complete = vi.fn(async () => completeResult as unknown as void);
-      const mesh = createGraphifyMesh({ routingSubject, createRoutePlanner: () => routePlanner([attempt]) });
+      const mesh = createEngramMesh({ routingSubject, createRoutePlanner: () => routePlanner([attempt]) });
       const client = meshTextJsonClient(mesh, { provider: "openai", model: "gpt-5.5" });
       return client.generateJson({ schema: "s", prompt: "p" });
     };
@@ -576,7 +576,7 @@ describe("graphify llm-mesh bridge", () => {
     };
     const planner1 = routePlanner([first, second]);
     planner1.plan = vi.fn(async () => multiPlan);
-    const client1 = meshTextJsonClient(createGraphifyMesh({ routingSubject, createRoutePlanner: () => planner1 }), {
+    const client1 = meshTextJsonClient(createEngramMesh({ routingSubject, createRoutePlanner: () => planner1 }), {
       provider: "openai",
       model: "gpt-5.5",
     });
@@ -593,7 +593,7 @@ describe("graphify llm-mesh bridge", () => {
       if (i === 0) throw Object.assign(new Error("Token refresh deferred"), { code: "no_active_account" });
       return second;
     });
-    const client2 = meshTextJsonClient(createGraphifyMesh({ routingSubject, createRoutePlanner: () => planner2 }), {
+    const client2 = meshTextJsonClient(createEngramMesh({ routingSubject, createRoutePlanner: () => planner2 }), {
       provider: "openai",
       model: "gpt-5.5",
     });
@@ -603,7 +603,7 @@ describe("graphify llm-mesh bridge", () => {
     // 3. planner.plan throws RoutePlanError -> 0 attempts recorded on caught error + isRoutePlanError true.
     const planner3 = routePlanner([]);
     planner3.plan = vi.fn(async () => { throw new RoutePlanError("No eligible route", "no-route"); });
-    const client3 = meshTextJsonClient(createGraphifyMesh({ routingSubject, createRoutePlanner: () => planner3 }), {
+    const client3 = meshTextJsonClient(createEngramMesh({ routingSubject, createRoutePlanner: () => planner3 }), {
       provider: "openai",
       model: "gpt-5.5",
     });
@@ -619,7 +619,7 @@ describe("graphify llm-mesh bridge", () => {
     const f2 = routeAttempt(async () => { throw frozenErr; }, undefined, "c1");
     const planner4 = routePlanner([f1, f2]);
     planner4.plan = vi.fn(async () => multiPlan);
-    const client4 = meshTextJsonClient(createGraphifyMesh({ routingSubject, createRoutePlanner: () => planner4 }), {
+    const client4 = meshTextJsonClient(createEngramMesh({ routingSubject, createRoutePlanner: () => planner4 }), {
       provider: "openai",
       model: "gpt-5.5",
     });

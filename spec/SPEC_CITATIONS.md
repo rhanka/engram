@@ -5,7 +5,7 @@
 - Product: Engram
 - Scope: exhaustive citation capture per entity + tiered (inline / lazy) citation storage + corpus-type-aware citation policy
 - Activation: detection is always exhaustive; tiering and the lazy store are the default emit path; corpus-type tuning is automatic with an explicit override
-- Default behavior: `.graphify/graph.json` carries, per node, a true `citation_count` + a small deterministic K-bounded inline `citations` set; the FULL citation list moves to a co-derived, lazily-loaded per-entity store served through the existing `/api/ontology/entity/<id>` sidecar route
+- Default behavior: `.engram/graph.json` carries, per node, a true `citation_count` + a small deterministic K-bounded inline `citations` set; the FULL citation list moves to a co-derived, lazily-loaded per-entity store served through the existing `/api/ontology/entity/<id>` sidecar route
 - Product decision (user, 2026-06-13): "extract ALL citations; don't bloat graph.json or the studio; describe prompt cap stays tunable, default 3 → 10, long-docs/entity-corpus → all"
 - Decisions resolved (user, 2026-06-13): inline K=8 with most-distinct-source selection; citation identity excludes `bbox` for prose (includes it only for figure/image corpora); stale pre-feature graphs WARN + render legacy inline (no auto-backfill); the full list lives in a single keyed `citations.json` (not folded into `occurrences.json`, not a per-id directory); edge citations stay out of v1. See `## Decisions` — binding.
 - Review-driven corrections (conductor + two adversarial Opus 4.8 reviews, 2026-06-13): the source-of-truth framing is corrected (citations are a co-derived exception, NOT a graph.json projection); the producer is re-anchored from `ontology-output.ts` to the `toJson` path; graph.json leanness now has an explicit trim requirement; the inline field keeps the name `citations` (no client rename); `graph_signature`, the top-K algorithm, the union-at-merge change, and the CLI flag placement are pinned. See `## Review remediation`.
@@ -80,7 +80,7 @@ Rationale for count + bounded-inline (not count-only): it preserves a working st
 
 ### Level-2 — the full per-entity citation list (lazy, co-derived)
 
-- Path: `.graphify/ontology/citations.json`, schema `graphify_ontology_citations_v1`.
+- Path: `.engram/ontology/citations.json`, schema `graphify_ontology_citations_v1`.
 - Keyed by node id, mirroring the `occurrences.json` `{ nodes: { <id>: … } }` convention that `buildEntitySidecar` already reads (`src/studio-assets.ts:257-261`):
 
 ```json
@@ -130,7 +130,7 @@ The inline `citations` (top-K) must be a pure, deterministic function of the cit
 Two opt-in paths:
 
 - **Re-extract (correct).** Re-running extraction on the corpus produces exhaustive citations natively (union across chunks). Only a re-extract recovers citations the original duplicate-discard dropped. **For curated graphs this must be paired with description preservation — see Migration.**
-- **Backfill (cheap, lossy on count).** `graphify backfill-citations` walks the existing `graph.json`, and for each node with a legacy `citations[]` but no `citation_count`, sets `citations` = top-K(dedupe(citations)), `citation_count` = |dedupe(citations)|, and writes `citations.json` from the same legacy data. It cannot invent citations the bounded graph never held, so `count` is a LOWER BOUND — the command prints that caveat. Idempotent on a second run (dedupe key is stable). Backfill keeps old graphs renderable under the new schema; it does NOT achieve exhaustiveness, and **cannot meet the "hundreds on Sherlock" UAT target** (that needs a re-extract).
+- **Backfill (cheap, lossy on count).** `engram backfill-citations` walks the existing `graph.json`, and for each node with a legacy `citations[]` but no `citation_count`, sets `citations` = top-K(dedupe(citations)), `citation_count` = |dedupe(citations)|, and writes `citations.json` from the same legacy data. It cannot invent citations the bounded graph never held, so `count` is a LOWER BOUND — the command prints that caveat. Idempotent on a second run (dedupe key is stable). Backfill keeps old graphs renderable under the new schema; it does NOT achieve exhaustiveness, and **cannot meet the "hundreds on Sherlock" UAT target** (that needs a re-extract).
 
 `hook-rebuild` (LLM-free) re-projects Level-1 (`citation_count` + trimmed inline `citations`) and re-derives `citations.json` from the extraction output if present; it never adds new citations and never calls a provider. If only graph.json's K-set is available (no extraction output), it can only validate/refresh consistency, not regenerate the full tail.
 
@@ -140,14 +140,14 @@ Three knobs, one corpus-type signal.
 
 ### The corpus-type signal
 
-Corpus type is derived from the EXISTING detection output `.graphify/.graphify_detect.json`, which carries `files: Record<FileType, string[]>` (buckets include `code`, `document`, `paper`, `image`, `video` — `src/detect.ts:722-724`), `total_words` (`:804`), `total_files` (`:803`). The skill classifies (PROPOSED thresholds):
+Corpus type is derived from the EXISTING detection output `.engram/.engram_detect.json`, which carries `files: Record<FileType, string[]>` (buckets include `code`, `document`, `paper`, `image`, `video` — `src/detect.ts:722-724`), `total_words` (`:804`), `total_files` (`:803`). The skill classifies (PROPOSED thresholds):
 
 - `code` — `files.code` dominates and `files.document`/`files.paper` are empty/negligible.
 - `long-document` — `files.document`/`files.paper` present AND `total_words` above the corpus-warn threshold (long-form prose / papers; the mystery corpus lands here).
 - `entity-corpus` — ontology/profile mode is active (entities-over-documents).
 - `mixed` — anything else; the middle default.
 
-No new detection pass is added; this reads `.graphify_detect.json` which the skill already produces and persists (`src/skills/skill.md`). A `corpus_type` field is additive (none exists today).
+No new detection pass is added; this reads `.engram_detect.json` which the skill already produces and persists (`src/skills/skill.md`). A `corpus_type` field is additive (none exists today).
 
 ### The three knobs and their defaults
 
@@ -169,7 +169,7 @@ Key points:
 - **CLI flag (override).** Placement corrected after review:
   - `--citation-cap <n|all>` on the commands that build the description prompt: `engram describe|label|update` (these call `toJson`/the describe engine). `describe`/`label` have no such flag today (`cli.ts:3853-3858`), so it is added.
   - `--citations-top-k <n>` on the commands that WRITE graph.json node citations via `toJson`: `engram extract|update|watch` — NOT the top-level `engram build` (`cli.ts:2750`), which is a non-LLM profile chain (`validate → dataprep → ontology-output`) that never runs `toJson` and cannot apply the flag.
-  - Precedence (v1): CLI flag > corpus-type default (from `.graphify_detect.json`) > global default (cap 10, K 8). `assistant`-mode skill runs set the corpus-type default before invoking; no key required. (The `citations:` YAML config block is NOT loaded by the code-mode CLI in v1 — flag + corpus-type only; config wiring deferred. The resolver keeps an inert `config` slot for a future tier.)
+  - Precedence (v1): CLI flag > corpus-type default (from `.engram_detect.json`) > global default (cap 10, K 8). `assistant`-mode skill runs set the corpus-type default before invoking; no key required. (The `citations:` YAML config block is NOT loaded by the code-mode CLI in v1 — flag + corpus-type only; config wiring deferred. The resolver keeps an inert `config` slot for a future tier.)
 
 ## Studio UX
 
@@ -191,7 +191,7 @@ Today reconciliation PROPOSES merges; it does not apply them or touch `citations
 - **Schema additive.** `citation_count` is a new optional `GraphNode` field; `citations` keeps its name and shape (semantics tighten to top-K on new builds). No existing graph breaks; old `citations[]` (bounded sample) renders unchanged.
 - **Producer change.** The chunk-assembly merge unions citations (was discard); a pre-`toJson` aggregation pass trims `node.citations` to K, sets `citation_count`, and emits `citations.json`. The empty-array write at `src/ontology-output.ts:286` stays for non-citation occurrence data.
 - **Exports unaffected.** `src/export.ts`/`src/wiki.ts` html/wiki/obsidian exporters do NOT read `citations` (grep-verified: zero citation references) — so trimming the inline set has no human-facing export impact. The only citation-bearing artifact is graph.json itself (governed by the trim) and `citations.json`.
-- **Existing graphs.** Default: a pre-feature graph renders via its legacy inline `citations[]` (no behavior change) + a staleness WARNING (Decision 5). `graphify backfill-citations` projects legacy citations into the new fields + store (lower-bound counts), or re-extract for true exhaustiveness.
+- **Existing graphs.** Default: a pre-feature graph renders via its legacy inline `citations[]` (no behavior change) + a staleness WARNING (Decision 5). `engram backfill-citations` projects legacy citations into the new fields + store (lower-bound counts), or re-extract for true exhaustiveness.
 - **Curated mystery graph (live, operational tension — flagged for a rollout decision).** The curated graph at `~/src/public-domaine-mystery-sagas-pack` was just refilled with descriptions WITHOUT a re-extract. The UAT target ("hundreds of citations on Sherlock") is achievable ONLY by a re-extract — which regenerates node sets and would overwrite the curated descriptions — NOT by backfill (which yields lower-bound counts, ~15). The two rollout options:
   - **(a) backfill** — preserve the curated descriptions, accept lower-bound counts (UAT "hundreds" UNMET on this graph until a future re-extract);
   - **(b) re-extract + re-describe** — true exhaustive counts, paired with a description-preservation step (re-extract, then re-run the no-key `describe --fill-missing` refill, or snapshot descriptions and re-stamp).
@@ -208,7 +208,7 @@ engram label    [path] --citation-cap <n|all>
 engram update   [path] --citation-cap <n|all> --citations-top-k <n>
 engram extract  [path] --citations-top-k <n>    # inline Level-1 K (default 8); writes graph.json via toJson
 engram watch           --citations-top-k <n>
-graphify backfill-citations [path]                # project legacy citations[] -> citation_count + K-set + citations.json (lossy on count)
+engram backfill-citations [path]                # project legacy citations[] -> citation_count + K-set + citations.json (lossy on count)
 ```
 
 `--citations-top-k` is NOT added to the top-level `engram build` (non-LLM profile chain; does not write graph.json node citations).
@@ -222,11 +222,11 @@ graphify backfill-citations [path]                # project legacy citations[] -
 citations:
   describe_cap: 10        # n | "all" ; corpus-type default unless set
   inline_top_k: 8         # Level-1 inline K
-  store: ontology/citations.json   # Level-2 keyed store (relative to .graphify/)
+  store: ontology/citations.json   # Level-2 keyed store (relative to .engram/)
   dedupe_key: [source_file, page, section, paragraph_id]   # bbox added only for figure/image corpora
 ```
 
-Precedence (v1): CLI flag > corpus-type default (from `.graphify_detect.json`) > global default (cap 10, K 8). `assistant`-mode skill runs set the corpus-type default before invoking; no key required. (The `citations:` YAML block above is NOT wired in v1 — config wiring is deferred; the `resolveCitationPolicy` `config` slot stays for future use but does not participate in the advertised v1 precedence.)
+Precedence (v1): CLI flag > corpus-type default (from `.engram_detect.json`) > global default (cap 10, K 8). `assistant`-mode skill runs set the corpus-type default before invoking; no key required. (The `citations:` YAML block above is NOT wired in v1 — config wiring is deferred; the `resolveCitationPolicy` `config` slot stays for future use but does not participate in the advertised v1 precedence.)
 
 ## Test plan
 
@@ -237,7 +237,7 @@ Automated tests should cover:
 - **citations.json:** keyed by node id, carries the current citation-content `graph_signature`; `buildEntitySidecar` returns `{ count, citations }` for a present id, null/empty for absent; signature mismatch ⇒ treated as absent, panel falls back to inline.
 - **Deterministic top-K:** two builds of the same graph produce byte-identical inline `citations` (sorted-input + greedy most-distinct-source + stable tie-break); a content-identical rebuild yields an identical `graph_signature` (NO false-stale), and any citation change yields a different signature (NO silent stale-serve) — the `d96ec5f` bug class.
 - **Describe cap resolution:** code → 3, default → 10, long-doc/entity → all/high; `--citation-cap` overrides; `collectCitationContext` honors the resolved cap on BOTH the API and the no-key assistant path (regression on `node-descriptions.ts:376/408/477`).
-- **Corpus-type classification** from a synthetic `.graphify_detect.json` (code-only, paper-heavy long-doc, ontology entity-corpus, mixed).
+- **Corpus-type classification** from a synthetic `.engram_detect.json` (code-only, paper-heavy long-doc, ontology entity-corpus, mixed).
 - **Reconciliation union:** an applied merge of two entities sums distinct citations (not max/last-write) and re-selects top-K from the union.
 - **backfill-citations** populates the new fields + store from legacy `citations[]`, prints the lower-bound caveat, idempotent on re-run.
 - **hook-rebuild** re-projects Level-1 + `citations.json` LLM-free (from extraction output) without inventing citations.
@@ -323,7 +323,7 @@ engram cite [path]
   --top-k <n>                        # max citations grounded per node (default 6)
   --types <a,b,c>                    # restrict to node kinds (file_type/node_type)
   --only-missing                     # additive 2nd pass: ground only uncited nodes
-  --source <root>                    # extra source search root (.graphify/converted
+  --source <root>                    # extra source search root (.engram/converted
                                      #   is always searched)
   --citations-top-k <n>             # inline Level-1 K after aggregation
   --dry-run                          # report coverage; write nothing

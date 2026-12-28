@@ -73,7 +73,7 @@ describe("LLM execution ports", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "graphify/profile.yaml" },
+        profile: { path: "profile/profile.yaml" },
         inputs: { corpus: ["raw"] },
       },
       join(root, "engram.yaml"),
@@ -88,7 +88,7 @@ describe("LLM execution ports", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "graphify/profile.yaml" },
+        profile: { path: "profile/profile.yaml" },
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "batch" },
       },
@@ -105,7 +105,7 @@ describe("LLM execution ports", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "graphify/profile.yaml" },
+        profile: { path: "profile/profile.yaml" },
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "mesh" },
       },
@@ -115,7 +115,7 @@ describe("LLM execution ports", () => {
     // The old check demanded a non-empty `mesh.adapter`, but that string was
     // resolved against nothing: any value passed. Mesh mode is now satisfied by
     // an injected client, which preflight cannot see, so it must not pretend to
-    // validate it here. The fail-closed lives in createGraphifyMesh().
+    // validate it here. The fail-closed lives in createEngramMesh().
     expect(() =>
       preflightLlmExecution(config.llm_execution, "vision_json"),
     ).not.toThrow();
@@ -130,7 +130,7 @@ describe("LLM execution ports", () => {
     // sets it has to be told, not ignored.
     const errors = validateProjectConfig({
       version: 1,
-      profile: { path: "graphify/profile.yaml" },
+      profile: { path: "profile/profile.yaml" },
       inputs: { corpus: ["raw"] },
       llm_execution: { mode: "mesh", mesh: { adapter: "anything-at-all" } },
     } as never);
@@ -143,7 +143,7 @@ describe("LLM execution ports", () => {
     const withoutProvider = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "graphify/profile.yaml" },
+        profile: { path: "profile/profile.yaml" },
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "direct" },
       },
@@ -152,7 +152,7 @@ describe("LLM execution ports", () => {
     const withoutKey = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "graphify/profile.yaml" },
+        profile: { path: "profile/profile.yaml" },
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "direct", provider: "openai" },
       },
@@ -173,7 +173,7 @@ describe("LLM execution ports", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "graphify/profile.yaml" },
+        profile: { path: "profile/profile.yaml" },
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "direct", provider: "openai" },
       },
@@ -190,7 +190,7 @@ describe("LLM execution ports", () => {
     const config = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "graphify/profile.yaml" },
+        profile: { path: "profile/profile.yaml" },
         inputs: { corpus: ["raw"] },
         llm_execution: { mode: "direct", provider: "ollama" },
       },

@@ -16,7 +16,7 @@ import type { WorkspaceDescriptionSidecar } from "./shell.js";
 
 /**
  * Occurrence / citation data for the selected entity, keyed by node id.
- * Sourced from `.graphify/ontology/occurrences.json` (or any profile-declared
+ * Sourced from `.engram/ontology/occurrences.json` (or any profile-declared
  * occurrence sidecar). All fields are optional so a sparse sidecar degrades
  * gracefully.
  */

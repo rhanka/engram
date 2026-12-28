@@ -184,7 +184,7 @@ describe("Track G G2 — workspace shell scaffold", () => {
     expect(html).not.toContain("Sherlock <Holmes>");
   });
 
-  it("renders useful source context for Graphify code nodes without descriptions", () => {
+  it("renders useful source context for Engram code nodes without descriptions", () => {
     const html = renderWorkspaceShell({
       tokens,
       title: "Code graph workspace",

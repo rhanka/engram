@@ -12,8 +12,8 @@ afterEach(() => {
 });
 
 async function runCliInTemp(command: string[]): Promise<{ home: string; project: string }> {
-  const home = mkdtempSync(join(tmpdir(), "graphify-v4-home-"));
-  const project = mkdtempSync(join(tmpdir(), "graphify-v4-project-"));
+  const home = mkdtempSync(join(tmpdir(), "engram-v4-home-"));
+  const project = mkdtempSync(join(tmpdir(), "engram-v4-project-"));
   tempDirs.push(home, project);
 
   await runCliWithEnvironment(command, home, project);
@@ -30,7 +30,7 @@ async function runCliWithEnvironment(command: string[], home: string, project: s
 
   try {
     const { main } = await import("../src/cli.js");
-    process.argv = ["node", "graphify", ...command];
+    process.argv = ["node", "engram", ...command];
     await main();
   } finally {
     process.chdir(previousCwd);
@@ -83,8 +83,8 @@ describe("assistant platform installs", () => {
   });
 
   it("installs the PowerShell Antigravity skill on Windows", async () => {
-    const home = mkdtempSync(join(tmpdir(), "graphify-v4-home-"));
-    const project = mkdtempSync(join(tmpdir(), "graphify-v4-project-"));
+    const home = mkdtempSync(join(tmpdir(), "engram-v4-home-"));
+    const project = mkdtempSync(join(tmpdir(), "engram-v4-project-"));
     tempDirs.push(home, project);
 
     await withProcessPlatform("win32", () => runCliWithEnvironment(["antigravity", "install"], home, project));

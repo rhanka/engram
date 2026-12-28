@@ -38,7 +38,7 @@ engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/de
 /engram add <url>                                   # fetch URL, save to ./raw, update graph
 /engram add <url> --author "Name"                   # tag who wrote it
 /engram add <url> --contributor "Name"              # tag who added it to the corpus
-/engram migrate-state --dry-run                    # plan graphify-out -> .engram migration
+/engram migrate-state --dry-run                    # preview legacy project conversion
 /engram query "<question>"                          # BFS traversal - broad context
 /engram query "<question>" --dfs                    # DFS - trace a specific path
 /engram query "<question>" --budget 1500            # cap answer at N tokens
@@ -1530,12 +1530,11 @@ Do not add embeddings, databases, a resident LLM backend, or a forked OCR/PDF pi
 ## Lifecycle State
 
 - Runtime state lives under `.engram/`; do not create legacy visible state directories.
-- If `.engram/graph.json` is missing but legacy `graphify-out/graph.json` exists, run `engram migrate-state --dry-run` first. If it reports tracked legacy artifacts, ask before using the recommended `git mv -f graphify-out .engram` and commit message; do not auto-stage or auto-commit.
+- For older projects, preview the conversion with `engram migrate-state --dry-run`.
 - For architecture or codebase questions, when `.engram/graph.json` exists, first run `engram query "<question>"` (or `engram path "<A>" "<B>"` / `engram explain "<concept>"`); these return a scoped subgraph, usually much smaller than `GRAPH_REPORT.md` or raw grep output.
 - Use `.engram/wiki/index.md` first when present; read `.engram/GRAPH_REPORT.md` only for broad architecture review or when `query` / `path` / `explain` do not surface enough context.
 - If `.engram/needs_update` exists or `.engram/branch.json` has `"stale": true`, tell the user the graph is stale and run the platform Engram command with `--update` before relying on semantic results.
 - Before proposing or committing `.engram` artifacts, run `engram portable-check .engram`; commit-safe graph artifacts must use repo-relative paths, and never commit `.engram/branch.json`, `.engram/worktree.json`, `.engram/needs_update`, or `.engram/cache/`. If a repo already tracks any of them, first add them to `.gitignore`, then propose `git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update` and `git rm -r --cached .engram/cache`; never mutate git state without asking.
-- An existing `.graphify/` state dir is still read as a legacy fallback; new writes go to `.engram/`.
 - Git hooks may mark stale state after branch switches, merges, and rewrites. Never delete `.engram/` automatically; use `engram state prune` only as a non-destructive cleanup preview.
 
 Commit recommendation workflow: `engram recommend-commits` is advisory-only. It may suggest groups and commit messages, but the user remains the actor; do not auto-stage, auto-commit, or mutate branches.
@@ -1570,7 +1569,7 @@ attempt-1 context when answering an attempt-2 repair message. Between
 receiving the message and emitting the answer it made no tool call and read
 nothing: no file (including capture snapshots, `state.jsonl`, the mission
 file, any `results.ndjson` or `answers.jsonl`, graph files under
-`.engram/` or `.graphify/`, or git history), no web or memory lookup, no
+`.engram/` or git history), no web or memory lookup, no
 MCP call. Harness boilerplate every context carries (system prompt, tool
 definitions, the engram skill text itself, project instruction files) does
 not breach the declaration; acting on any of it to fetch packet-relevant

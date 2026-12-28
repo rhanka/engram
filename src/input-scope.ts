@@ -4,17 +4,17 @@ import { join, relative, resolve, sep } from "node:path";
 import { isMigrationDirectory } from "./legacy-state-names.js";
 import { requireMigratedStateEntry } from "./legacy-state-guard.js";
 import { execGit, safeExecGit } from "./git.js";
-import { resolveGraphifyPaths } from "./paths.js";
+import { resolveEngramPaths } from "./paths.js";
 import type {
-  GraphifyInputScopeMode,
-  GraphifyResolvedInputScopeMode,
+  EngramInputScopeMode,
+  EngramResolvedInputScopeMode,
   InputScopeInspection,
   InputScopeSource,
   NormalizedProjectConfig,
 } from "./types.js";
 
 export interface InspectInputScopeOptions {
-  mode?: GraphifyInputScopeMode;
+  mode?: EngramInputScopeMode;
   source?: InputScopeSource;
 }
 
@@ -24,7 +24,7 @@ export interface InputScopeInventory {
 }
 
 export interface InputScopeSelection {
-  mode: GraphifyInputScopeMode;
+  mode: EngramInputScopeMode;
   source: InputScopeSource;
 }
 
@@ -35,7 +35,7 @@ interface GitScopeContext {
 }
 
 const DEFAULT_RECOMMENDATION = "Use --scope all or engram.yaml inputs.corpus for a knowledge-base folder.";
-const VALID_SCOPE_MODES = new Set<GraphifyInputScopeMode>(["auto", "committed", "tracked", "all"]);
+const VALID_SCOPE_MODES = new Set<EngramInputScopeMode>(["auto", "committed", "tracked", "all"]);
 
 function splitGitLines(output: string | null): string[] {
   if (!output) return [];
@@ -101,8 +101,8 @@ function resolveGitScopeContext(root: string): GitScopeContext | null {
 }
 
 function makeScope(params: {
-  requestedMode: GraphifyInputScopeMode;
-  resolvedMode: GraphifyResolvedInputScopeMode;
+  requestedMode: EngramInputScopeMode;
+  resolvedMode: EngramResolvedInputScopeMode;
   source: InputScopeSource;
   root: string;
   context?: GitScopeContext | null;
@@ -147,7 +147,7 @@ function gitInventory(context: GitScopeContext, mode: "committed" | "tracked"): 
 }
 
 function appendMemoryFiles(root: string, candidateRoot: string, candidateFiles: string[]): string[] {
-  const paths = resolveGraphifyPaths({ root });
+  const paths = resolveEngramPaths({ root });
   const seen = new Set(candidateFiles);
   const result = [...candidateFiles];
   for (const file of walkFiles(paths.memoryDir, candidateRoot)) {
@@ -160,7 +160,7 @@ function appendMemoryFiles(root: string, candidateRoot: string, candidateFiles: 
 
 function buildGitInventory(
   root: string,
-  requestedMode: GraphifyInputScopeMode,
+  requestedMode: EngramInputScopeMode,
   resolvedMode: "committed" | "tracked",
   source: InputScopeSource,
   context: GitScopeContext,
@@ -202,7 +202,7 @@ function buildGitInventory(
 }
 
 function fallbackAllScope(params: {
-  requestedMode: GraphifyInputScopeMode;
+  requestedMode: EngramInputScopeMode;
   source: InputScopeSource;
   root: string;
   context?: GitScopeContext | null;
@@ -273,20 +273,20 @@ export function inspectInputScope(root: string, options: InspectInputScopeOption
   return buildGitInventory(rootResolved, requestedMode, "committed", source, context);
 }
 
-export function isInputScopeMode(value: unknown): value is GraphifyInputScopeMode {
-  return typeof value === "string" && VALID_SCOPE_MODES.has(value as GraphifyInputScopeMode);
+export function isInputScopeMode(value: unknown): value is EngramInputScopeMode {
+  return typeof value === "string" && VALID_SCOPE_MODES.has(value as EngramInputScopeMode);
 }
 
 export function parseInputScopeMode(
   value: unknown,
-  fallback: GraphifyInputScopeMode = "auto",
-): GraphifyInputScopeMode {
+  fallback: EngramInputScopeMode = "auto",
+): EngramInputScopeMode {
   return isInputScopeMode(value) ? value : fallback;
 }
 
 export function resolveCliInputScopeSelection(
   options: { scope?: string; all?: boolean },
-  fallback: GraphifyInputScopeMode = "auto",
+  fallback: EngramInputScopeMode = "auto",
 ): InputScopeSelection {
   if (options.all) return { mode: "all", source: "cli" };
   if (options.scope !== undefined) {

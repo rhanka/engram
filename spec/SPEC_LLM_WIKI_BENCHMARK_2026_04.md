@@ -55,12 +55,12 @@ Search terms included: `LLM wiki`, `repo to wiki`, `codebase wiki`,
 
 Engram already has a deterministic code/doc graph, community wiki output,
 `summary`, `review-delta`, `review-analysis`, MCP-oriented workflows, and an
-agent-readable `.graphify/wiki/` surface. The strongest opportunities from this
+agent-readable `.engram/wiki/` surface. The strongest opportunities from this
 benchmark are therefore not full web-app clones. They are small, agent-facing
 upgrades that make Engram wiki artifacts easier to retrieve, cite, review,
 budget, and keep fresh.
 
-Top feature bets for Graphify:
+Top feature bets for Engram:
 
 - Wiki retrieval contract v2: richer `wiki/index.md`, stable article IDs,
   per-topic landing pages, source citations, related-reading paths, and
@@ -322,7 +322,7 @@ Only candidates with primary-source April 2026 activity are retained.
 - CI/release: npm package publish verified.
 - Documented: zero-dependency Node CLI, 30+ framework detectors, 13 ORM parsers, `--wiki`, `--mode knowledge`, benchmarks/token reduction claims.
 - Observed in code: not cloned; README and package metadata were inspected.
-- Inferred: targeted wiki retrieval is a close competitor to Engram's `.graphify/wiki/`.
+- Inferred: targeted wiki retrieval is a close competitor to Engram's `.engram/wiki/`.
 - Limits: less multimodal; README benchmark claims were not independently reproduced.
 - Engram relevance: closest reference for wiki retrieval contract, MCP wiki tools, and hook/watch ergonomics.
 
@@ -378,7 +378,7 @@ Legend: `Y` = supported, `P` = partial or documented but not code-verified here,
 
 ### 1. Wiki retrieval contract v2
 
-Engram should make `.graphify/wiki/` a stable contract for coding agents:
+Engram should make `.engram/wiki/` a stable contract for coding agents:
 
 - Stable `wiki/index.md` sections: overview, top communities, god nodes,
   changed files, recommended reading paths, and stale status.

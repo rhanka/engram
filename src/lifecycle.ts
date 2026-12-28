@@ -1,8 +1,8 @@
-/** Branch/worktree lifecycle metadata stored under .graphify/. */
+/** Branch/worktree lifecycle metadata stored under .engram/. */
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { resolveGitContext, safeExecGit, safeGitRevParse } from "./git.js";
-import { resolveGraphifyPaths } from "./paths.js";
+import { resolveEngramPaths } from "./paths.js";
 
 const SCHEMA_VERSION = 1;
 
@@ -87,7 +87,7 @@ function mergeBase(root: string, upstream: string | null): string | null {
 }
 
 export function lifecyclePaths(root: string = "."): { worktree: string; branch: string } {
-  const paths = resolveGraphifyPaths({ root });
+  const paths = resolveEngramPaths({ root });
   return {
     worktree: join(paths.stateDir, "worktree.json"),
     branch: join(paths.stateDir, "branch.json"),
@@ -106,7 +106,7 @@ export function refreshLifecycleMetadata(
   options: RefreshLifecycleOptions = {},
 ): LifecycleMetadata {
   const rootResolved = resolve(root);
-  const paths = resolveGraphifyPaths({ root: rootResolved });
+  const paths = resolveEngramPaths({ root: rootResolved });
   const metadataPaths = lifecyclePaths(rootResolved);
   const existingWorktree = readJson<WorktreeMetadata>(metadataPaths.worktree);
   const existingBranch = readJson<BranchMetadata>(metadataPaths.branch);
@@ -184,7 +184,7 @@ export function markLifecycleAnalyzed(root: string = "."): LifecycleMetadata {
 }
 
 export function planLifecyclePrune(root: string = "."): PrunePlan {
-  const paths = resolveGraphifyPaths({ root });
+  const paths = resolveEngramPaths({ root });
   const candidates: PruneCandidate[] = [];
 
   // Current layout is worktree-local and flat; there are no per-branch folders

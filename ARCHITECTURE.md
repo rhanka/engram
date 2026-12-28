@@ -8,7 +8,7 @@ Engram is now an assistant skill backed by a TypeScript runtime rooted in `src/`
 detect()  ->  extract()  ->  build()  ->  cluster()  ->  analyze()  ->  report()  ->  export()
 ```
 
-Each stage is a single module with a narrow contract. They communicate through plain TypeScript objects and Graphology graphs - no shared mutable state, no side effects outside `graphify-out/`.
+Each stage is a single module with a narrow contract. They communicate through plain TypeScript objects and Graphology graphs - no shared mutable state, no side effects outside `.engram/`.
 
 ## Module responsibilities
 

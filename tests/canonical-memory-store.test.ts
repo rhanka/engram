@@ -23,7 +23,7 @@ function filename(): string {
   return join(workspace, "canonical.sqlite");
 }
 
-// §5.9: acquire through the graphify-owned factory so the store carries this build's in-process provenance mark
+// §5.9: acquire through the engram-owned factory so the store carries this build's in-process provenance mark
 // (its readiness() declares the compiled adapter identity); otherwise the engine's fencing gate refuses it. The
 // marked store passes FencedSqlite-specific methods through, so the cast is safe.
 async function open(filenameValue: string, options: Omit<Parameters<typeof openFencedSqliteCanonicalMemoryStoreV1>[0], "filename" | "clock"> = {}): Promise<FencedSqliteCanonicalMemoryStoreV1> {

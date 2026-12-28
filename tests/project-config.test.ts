@@ -15,7 +15,7 @@ import {
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-project-config-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-project-config-"));
   cleanupDirs.push(dir);
   return dir;
 }
@@ -93,7 +93,7 @@ describe("project config loader", () => {
       [
         "version: 1",
         "profile:",
-        "  path: graphify/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus:",
         "    - ../raw/manuals",
@@ -112,8 +112,8 @@ describe("project config loader", () => {
         "    mode: assistant",
         "    artifact_source: ocr_crops",
         "    calibration:",
-        "      rules_path: ../graphify/image-routing-rules.yaml",
-        "      labels_path: ../graphify/image-routing-labels.yaml",
+        "      rules_path: ../profile/image-routing-rules.yaml",
+        "      labels_path: ../profile/image-routing-labels.yaml",
         "llm_execution:",
         "  mode: assistant",
         "outputs:",
@@ -130,7 +130,7 @@ describe("project config loader", () => {
 
     expect(loaded.sourcePath).toBe(configPath);
     expect(loaded.configDir).toBe(configDir);
-    expect(loaded.profile.resolvedPath).toBe(join(configDir, "graphify", "ontology-profile.yaml"));
+    expect(loaded.profile.resolvedPath).toBe(join(configDir, "profile", "ontology-profile.yaml"));
     expect(loaded.inputs.corpus).toEqual([join(root, "raw", "manuals")]);
     expect(loaded.inputs.scope).toBe("tracked");
     expect(loaded.inputs.registries).toEqual([join(root, "references", "components.csv")]);
@@ -149,13 +149,13 @@ describe("project config loader", () => {
     expect(loaded.dataprep.image_analysis.artifact_source).toBe("ocr_crops");
     expect(loaded.dataprep.image_analysis.caption_schema).toBe("generic_image_caption_v1");
     expect(loaded.dataprep.image_analysis.routing_profile).toBe("generic_image_routing_v1");
-    expect(loaded.dataprep.image_analysis.calibration.rules_path).toBe("../graphify/image-routing-rules.yaml");
+    expect(loaded.dataprep.image_analysis.calibration.rules_path).toBe("../profile/image-routing-rules.yaml");
     expect(loaded.dataprep.image_analysis.calibration.resolvedRulesPath).toBe(
-      join(root, "graphify", "image-routing-rules.yaml"),
+      join(root, "profile", "image-routing-rules.yaml"),
     );
-    expect(loaded.dataprep.image_analysis.calibration.labels_path).toBe("../graphify/image-routing-labels.yaml");
+    expect(loaded.dataprep.image_analysis.calibration.labels_path).toBe("../profile/image-routing-labels.yaml");
     expect(loaded.dataprep.image_analysis.calibration.resolvedLabelsPath).toBe(
-      join(root, "graphify", "image-routing-labels.yaml"),
+      join(root, "profile", "image-routing-labels.yaml"),
     );
     expect(loaded.llm_execution.mode).toBe("assistant");
     expect(loaded.outputs.state_dir).toBe(join(root, ".engram"));
@@ -170,7 +170,7 @@ describe("project config loader", () => {
       configPath,
       JSON.stringify({
         version: 1,
-        profile: { path: "graphify/profile.json" },
+        profile: { path: "profile/profile.json" },
         inputs: { corpus: ["raw"], registries: [], generated: [], exclude: [] },
       }),
       "utf-8",
@@ -178,7 +178,7 @@ describe("project config loader", () => {
 
     const loaded = loadProjectConfig(configPath);
 
-    expect(loaded.profile.resolvedPath).toBe(join(root, "graphify", "profile.json"));
+    expect(loaded.profile.resolvedPath).toBe(join(root, "profile", "profile.json"));
     expect(loaded.inputs.corpus).toEqual([join(root, "raw")]);
     expect(loaded.inputs.scope).toBe("all");
     expect(loaded.dataprep.pdf_ocr).toBe("auto");
@@ -238,7 +238,7 @@ describe("project config loader", () => {
       [
         "version: 1",
         "profile:",
-        "  path: graphify/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "  scope: staged",
@@ -257,7 +257,7 @@ describe("project config loader", () => {
       [
         "version: 1",
         "profile:",
-        "  path: graphify/ontology-profile.yaml",
+        "  path: profile/ontology-profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "dataprep:",
@@ -285,13 +285,13 @@ describe("project config loader", () => {
     const normalized = normalizeProjectConfig(
       {
         version: 1,
-        profile: { path: "graphify/ontology-profile.yaml" },
+        profile: { path: "profile/ontology-profile.yaml" },
         inputs: { corpus: ["raw"], scope: "committed", registries: ["references/components.csv"] },
       },
       configPath,
     );
 
-    expect(normalized.profile.resolvedPath).toBe(join(root, "graphify", "ontology-profile.yaml"));
+    expect(normalized.profile.resolvedPath).toBe(join(root, "profile", "ontology-profile.yaml"));
     expect(normalized.inputs.scope).toBe("committed");
     expect(normalized.inputs.registrySources.components).toBe(join(root, "references", "components.csv"));
     expect(existsSync(normalized.outputs.state_dir)).toBe(false);

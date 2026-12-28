@@ -1,16 +1,16 @@
-## graphify
+## engram
 
-This project has a graphify knowledge graph at .graphify/.
+This project has a engram knowledge graph at .engram/.
 
 Rules:
-- For codebase or architecture questions, when `.graphify/graph.json` exists, first run `graphify query "<question>"` (or `graphify path "<A>" "<B>"` / `graphify explain "<concept>"`); read `.graphify/GRAPH_REPORT.md` only for broad architecture review or when those commands don't surface enough context
-- If .graphify/wiki/index.md exists, navigate it instead of reading raw files
-- In Codex, the reliable explicit skill invocation is `$graphify ...`; do not rely on `/graphify ...`
-- If the user asks to build, update, query, path, or explain the graph, use the installed `graphify` skill instead of ad-hoc file traversal
-- If .graphify/needs_update exists or .graphify/branch.json has stale=true, warn before relying on semantic results and rebuild/update the graph when appropriate
-- Before deep graph traversal, prefer `graphify summary --graph .graphify/graph.json` for compact first-hop orientation
-- For review impact on changed files, use `graphify review-delta --graph .graphify/graph.json` instead of generic traversal
-- After modifying code files in this session, run `npx graphify hook-rebuild` to keep the graph current
+- For codebase or architecture questions, when `.engram/graph.json` exists, first run `engram query "<question>"` (or `engram path "<A>" "<B>"` / `engram explain "<concept>"`); read `.engram/GRAPH_REPORT.md` only for broad architecture review or when those commands don't surface enough context
+- If .engram/wiki/index.md exists, navigate it instead of reading raw files
+- In Codex, the reliable explicit skill invocation is `$engram ...`; do not rely on `/engram ...`
+- If the user asks to build, update, query, path, or explain the graph, use the installed `engram` skill instead of ad-hoc file traversal
+- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and rebuild/update the graph when appropriate
+- Before deep graph traversal, prefer `engram summary --graph .engram/graph.json` for compact first-hop orientation
+- For review impact on changed files, use `engram review-delta --graph .engram/graph.json` instead of generic traversal
+- After modifying code files in this session, run `npx engram hook-rebuild` to keep the graph current
 
 ## npm Trusted Publishers (owner rule, 16/12/2026)
 

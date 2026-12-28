@@ -20,23 +20,23 @@ This UAT supports the mergeable ontology infrastructure branch:
 - MCP write tools remain explicit and local;
 - the Svelte reconciliation studio is not implemented in this merge;
 - the corpus is used to shape studio requirements and future screens.
-- the public pack may commit a standard `.graphify/` demo state, but Engram itself must not vendor the corpus.
+- the public pack may commit a standard `.engram/` demo state, but Engram itself must not vendor the corpus.
 
 Current public demo location:
 
-- `../public-domaine-mystery-sagas-pack/.graphify/`
-- `../public-domaine-mystery-sagas-pack/examples/graphify-three-works/`
+- `../public-domaine-mystery-sagas-pack/.engram/`
+- `../public-domaine-mystery-sagas-pack/examples/engram-three-works/`
 
-Current public Graphify-hosted studio:
+Current public Engram-hosted studio:
 
-- `https://rhanka.github.io/graphify/studio/`
+- `https://rhanka.github.io/engram/studio/`
 - source files in this repository: `docs/studio/index.html`, `docs/studio/assets/`, `docs/studio/scene.json`, `docs/studio/graph.json`, `docs/studio/entities.json`, `docs/studio/reconciliation-candidates.json`
 
 Publication contract:
 
-- `https://rhanka.github.io/graphify/studio/` is the expected public URL for the static mystery knowledge-graph demo.
+- `https://rhanka.github.io/engram/studio/` is the expected public URL for the static mystery knowledge-graph demo.
 - `docs/.nojekyll` must remain present so GitHub Pages serves hashed SPA assets without Jekyll filtering.
-- `docs/studio/index.html` must keep relative asset URLs (`./assets/...`) so the page works under the `/graphify/studio/` project path.
+- `docs/studio/index.html` must keep relative asset URLs (`./assets/...`) so the page works under the `/engram/studio/` project path.
 - `scene.json`, `graph.json`, `entities.json`, and `reconciliation-candidates.json` must sit next to `index.html`; the SPA first tries the live ontology API, then falls back to those static files.
 - `.graphify/graph.html` remains a local standalone export/legacy viewer, not the public demo route.
 - Any custom domain, GitHub Pages toggle, or published `public-domaine-mystery-sagas-pack` state is outside this repository.
@@ -182,7 +182,7 @@ The Engram skills should support a configuration workflow for reconciliation pol
 4. explain the impact in generic terms;
 5. wait for user approval before writing anything.
 
-The skill must not inject a mystery-specific ontology into Graphify. It may write or patch project-owned profile files only when the user explicitly approves.
+The skill must not inject a mystery-specific ontology into Engram. It may write or patch project-owned profile files only when the user explicitly approves.
 
 ## UI Mocking Scenarios
 
@@ -211,13 +211,13 @@ This UAT should drive the future Svelte studio around these screens:
 
 ## UAT Commands
 
-Use the external public pack as the standard UAT location. Its committed `.graphify/` directory is the public illustration output.
+Use the external public pack as the standard UAT location. Its committed `.engram/` directory is the public illustration output.
 
 Inspect the demo:
 
 ```bash
 cd ../public-domaine-mystery-sagas-pack
-engram summary --graph .graphify/graph.json
+engram summary --graph .engram/graph.json
 ```
 
 Regenerate the graph in the pack when the corpus or Engram behavior changes:
@@ -230,28 +230,28 @@ engram . --all
 For isolated experiments, prepare a disposable Engram UAT folder outside the Engram repository:
 
 ```bash
-mkdir -p /tmp/graphify-mystery-uat/corpus
-cp ../public-domaine-mystery-sagas-pack/corpus/sherlock-holmes/a-study-in-scarlet/text.txt /tmp/graphify-mystery-uat/corpus/a-study-in-scarlet.txt
-cp ../public-domaine-mystery-sagas-pack/corpus/sherlock-holmes/the-adventures-of-sherlock-holmes/text.txt /tmp/graphify-mystery-uat/corpus/the-adventures-of-sherlock-holmes.txt
-cp ../public-domaine-mystery-sagas-pack/corpus/arsene-lupin/the-extraordinary-adventures-of-arsene-lupin-gentleman-burglar/text.txt /tmp/graphify-mystery-uat/corpus/arsene-lupin-gentleman-burglar.txt
+mkdir -p /tmp/engram-mystery-uat/corpus
+cp ../public-domaine-mystery-sagas-pack/corpus/sherlock-holmes/a-study-in-scarlet/text.txt /tmp/engram-mystery-uat/corpus/a-study-in-scarlet.txt
+cp ../public-domaine-mystery-sagas-pack/corpus/sherlock-holmes/the-adventures-of-sherlock-holmes/text.txt /tmp/engram-mystery-uat/corpus/the-adventures-of-sherlock-holmes.txt
+cp ../public-domaine-mystery-sagas-pack/corpus/arsene-lupin/the-extraordinary-adventures-of-arsene-lupin-gentleman-burglar/text.txt /tmp/engram-mystery-uat/corpus/arsene-lupin-gentleman-burglar.txt
 ```
 
 Run a normal knowledge-base graph first:
 
 ```bash
-engram /tmp/graphify-mystery-uat --all
+engram /tmp/engram-mystery-uat --all
 ```
 
-Then add a project-owned `graphify.yaml`, ontology profile and optional registries in the UAT folder, run configured dataprep, profile extraction, validation, ontology output and patch dry-runs. The exact profile files should live in the UAT repo or temporary folder, not in Engram package fixtures.
+Then add a project-owned `engram.yaml`, ontology profile and optional registries in the UAT folder, run configured dataprep, profile extraction, validation, ontology output and patch dry-runs. The exact profile files should live in the UAT repo or temporary folder, not in Engram package fixtures.
 
 ## Executed Isolated UAT On 2026-05-12
 
-The first UAT was run in `/tmp/graphify-mystery-uat` from the three public-pack texts above, without writing into `../public-domaine-mystery-sagas-pack`.
+The first UAT was run in `/tmp/engram-mystery-uat` from the three public-pack texts above, without writing into `../public-domaine-mystery-sagas-pack`.
 
 Public pack orientation:
 
 ```bash
-node dist/cli.js summary --graph ../public-domaine-mystery-sagas-pack/.graphify/graph.json
+node dist/cli.js summary --graph ../public-domaine-mystery-sagas-pack/.engram/graph.json
 ```
 
 Result: `20` nodes, `38` edges, `3` communities; top hubs were `Sherlock Holmes`, `A Study in Scarlet`, `The Adventures of Sherlock Holmes`, `The Extraordinary Adventures of Arsene Lupin, Gentleman-burglar`, and `Detective Fiction Genre`.
@@ -259,11 +259,11 @@ Result: `20` nodes, `38` edges, `3` communities; top hubs were `Sherlock Holmes`
 Configured profile UAT:
 
 ```bash
-node dist/cli.js profile validate --config /tmp/graphify-mystery-uat/graphify.yaml
-node dist/cli.js profile dataprep --config /tmp/graphify-mystery-uat/graphify.yaml --all
-node dist/cli.js profile validate-extraction --profile-state /tmp/graphify-mystery-uat/.graphify/profile/profile-state.json --input /tmp/graphify-mystery-uat/extractions/mystery-profile-extraction.json --json
-node dist/cli.js profile ontology-output --profile-state /tmp/graphify-mystery-uat/.graphify/profile/profile-state.json --input /tmp/graphify-mystery-uat/extractions/mystery-profile-extraction.json --out-dir /tmp/graphify-mystery-uat/.graphify/ontology
-node dist/cli.js ontology candidates --profile-state /tmp/graphify-mystery-uat/.graphify/profile/profile-state.json --out /tmp/graphify-mystery-uat/.graphify/ontology/reconciliation/candidates.json --json
+node dist/cli.js profile validate --config /tmp/engram-mystery-uat/engram.yaml
+node dist/cli.js profile dataprep --config /tmp/engram-mystery-uat/engram.yaml --all
+node dist/cli.js profile validate-extraction --profile-state /tmp/engram-mystery-uat/.engram/profile/profile-state.json --input /tmp/engram-mystery-uat/extractions/mystery-profile-extraction.json --json
+node dist/cli.js profile ontology-output --profile-state /tmp/engram-mystery-uat/.engram/profile/profile-state.json --input /tmp/engram-mystery-uat/extractions/mystery-profile-extraction.json --out-dir /tmp/engram-mystery-uat/.engram/ontology
+node dist/cli.js ontology candidates --profile-state /tmp/engram-mystery-uat/.engram/profile/profile-state.json --out /tmp/engram-mystery-uat/.engram/ontology/reconciliation/candidates.json --json
 ```
 
 Results:
@@ -291,22 +291,22 @@ Patch validation also rejected the intended negative scenarios:
 Patch apply UAT:
 
 ```bash
-node dist/cli.js ontology patch apply --profile-state /tmp/graphify-mystery-uat/.graphify/profile/profile-state.json --patch /tmp/graphify-mystery-uat/patches/001-accept-holmes-match.json --dry-run --json
-node dist/cli.js ontology patch apply --profile-state /tmp/graphify-mystery-uat/.graphify/profile/profile-state.json --patch /tmp/graphify-mystery-uat/patches/001-accept-holmes-match.json --write --json
-node dist/cli.js ontology decision-log --profile-state /tmp/graphify-mystery-uat/.graphify/profile/profile-state.json --json
+node dist/cli.js ontology patch apply --profile-state /tmp/engram-mystery-uat/.engram/profile/profile-state.json --patch /tmp/engram-mystery-uat/patches/001-accept-holmes-match.json --dry-run --json
+node dist/cli.js ontology patch apply --profile-state /tmp/engram-mystery-uat/.engram/profile/profile-state.json --patch /tmp/engram-mystery-uat/patches/001-accept-holmes-match.json --write --json
+node dist/cli.js ontology decision-log --profile-state /tmp/engram-mystery-uat/.engram/profile/profile-state.json --json
 ```
 
 Results:
 
-- dry-run reported exactly three changed-file previews: authoritative decision log, local audit log, and `.graphify/needs_update`
-- write apply appended the applied patch to `graphify/reconciliation/decisions.jsonl` and `.graphify/ontology/reconciliation/applied-patches.jsonl`
-- `.graphify/needs_update` was marked with `ontology patch applied: mystery-uat-001-accept-holmes-match`
+- dry-run reported exactly three changed-file previews: authoritative decision log, local audit log, and `.engram/needs_update`
+- write apply appended the applied patch to `engram/reconciliation/decisions.jsonl` and `.engram/ontology/reconciliation/applied-patches.jsonl`
+- `.engram/needs_update` was marked with `ontology patch applied: mystery-uat-001-accept-holmes-match`
 - decision-log preview returned `2` records: authoritative plus audit
 
 Read-only studio API UAT:
 
 ```bash
-node dist/cli.js ontology studio --config /tmp/graphify-mystery-uat/graphify.yaml --port 38917
+node dist/cli.js ontology studio --config /tmp/engram-mystery-uat/engram.yaml --port 38917
 curl -sS http://127.0.0.1:38917/api/ontology/reconciliation/candidates
 curl -sS http://127.0.0.1:38917/api/ontology/reconciliation/decision-log
 curl -sS http://127.0.0.1:38917/api/ontology/rebuild-status
@@ -318,7 +318,7 @@ Results:
 - decision-log route returned authoritative and audit records without absolute paths
 - rebuild-status route returned `needs_update: true`, `candidates_match: true`, and `decision_log_available: true`
 
-Open follow-up: decide whether to commit the standard UAT `graphify.yaml`, ontology profile and project-owned reconciliation paths directly into `../public-domaine-mystery-sagas-pack`.
+Open follow-up: decide whether to commit the standard UAT `engram.yaml`, ontology profile and project-owned reconciliation paths directly into `../public-domaine-mystery-sagas-pack`.
 
 ## Acceptance Criteria
 
@@ -328,6 +328,6 @@ Open follow-up: decide whether to commit the standard UAT `graphify.yaml`, ontol
 - Patch validation catches unknown evidence refs, invalid status transitions and invalid relation endpoints.
 - Patch dry-run reports changed files without mutating the UAT folder.
 - Patch write appends only to configured authoritative decision logs plus local audit logs.
-- `.graphify/needs_update` is marked after write apply.
+- `.engram/needs_update` is marked after write apply.
 - Studio design can be evaluated against concrete mystery scenarios before implementation.
 - Skills can propose reconciliation-policy configuration changes from sampled candidates without hard-coding this UAT ontology.

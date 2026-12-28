@@ -128,7 +128,7 @@ Rules:
 
 1. **Built-in collision:** Exact `"archi"`, `"h2a"`, `"track"`, `"engram"` (or any ID lacking `"ext."`) refuse with `MM_TP_LINEAGE_COLLISION_BUILTIN`.
 2. **Reserved `<publisher>` tokens** (checked both verbatim and after stripping hyphens/digits and folding `0->o, 1->l|i, 3->e, 5->s`):
-   - Built-ins/families: `archi`, `archimate`, `h2a`, `track`, `trk`, `engram`, `eng`, `graphify`, `mem`, `memory`, `hrn`, `rpk`, `dia`, `mech`, `d2d`.
+   - Built-ins/families: `archi`, `archimate`, `h2a`, `track`, `trk`, `engram`, `eng`, `engram`, `mem`, `memory`, `hrn`, `rpk`, `dia`, `mech`, `d2d`.
    - Governance/runtime: `system`, `core`, `meta`, `metamodel`, `bridge`, `bridges`, `internal`, `builtin`, `default`, `global`, `local`, `root`, `admin`, `owner`, `control`, `mandate`, `registry`, `catalog`, `catalogue`, `public`, `private`, `ext`, `self`, `test`, `tests`, `example`, `sample`, `mock`, `stub`, `null`, `undefined`, `true`, `false`, `prototype`, `constructor`, `proto`, `tostring`, `valueof`.
    - Spoof prefixes `archi-*`, `engram-*`, `track-*`, `h2a-*` refuse unless explicitly chartered. `"sentropic"` and `"sentropic-ds"` are **not** pre-granted; each requires an explicit charter (§2.2).
 3. **Reserved `<domain>` tokens:** `internal`, `admin`, `bridge`, `bridges`, `registry`, `catalog`, `meta`, `root`, `default`, `all`, `latest`. The `bridge`/`bridges` reservation means partner-authored bridge lineages (including the **OPEN** `ext.* <-> ext.*` and private-lineage bridge cases of §4.7 item 4) must use a non-reserved `<domain>`.

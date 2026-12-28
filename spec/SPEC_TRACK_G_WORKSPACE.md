@@ -100,7 +100,7 @@ export interface DisplayModel {
 }
 ```
 
-**Description integration rule (Track A native):** `resolveDisplayModel` reads the wiki descriptions sidecar (`.graphify/wiki/descriptions.json` schema `graphify_wiki_description_v1`) when present, and concatenates the entity description + registry facts in the same Markdown block. Track A descriptions are not a separate display mode; they are the body of the entity display.
+**Description integration rule (Track A native):** `resolveDisplayModel` reads the wiki descriptions sidecar (`.engram/wiki/descriptions.json` schema `graphify_wiki_description_v1`) when present, and concatenates the entity description + registry facts in the same Markdown block. Track A descriptions are not a separate display mode; they are the body of the entity display.
 
 ## Contract: workspace shell layout
 
@@ -163,7 +163,7 @@ These are the asks for `@sentropic/design-system`. They are blockers for G1 fini
 4. **Focus-ring token** (`outline`, `outline-offset`, `outline-color`) independent of accent colour, contrast verified against `surface` and `surface-2`.
 5. **Distribution form.** `@sentropic/design-system` MUST publish as ESM (`exports` map) with a stable subpath for tokens-only consumption (`@sentropic/design-system/tokens`) so the adapter does not pull in Svelte components when running in the Node CLI build of `engram ontology studio`.
 
-Until the DS ships these, the workspace runs on the local fallback adapter (`tokens-fallback.ts`), which emits a deterministic CSS-variable set covering the same roles with Graphify-only defaults (slate-neutral, no client-org / no PROCESS_STD look-and-feel).
+Until the DS ships these, the workspace runs on the local fallback adapter (`tokens-fallback.ts`), which emits a deterministic CSS-variable set covering the same roles with Engram-only defaults (slate-neutral, no client-org / no PROCESS_STD look-and-feel).
 
 ## Non-regression checklist (gate before Lot 1 PR)
 
@@ -171,9 +171,9 @@ Until the DS ships these, the workspace runs on the local fallback adapter (`tok
 - [ ] `npm run lint` clean.
 - [ ] `npm run build` clean.
 - [ ] `engram export wiki` unchanged on the public-pack corpus (Track A descriptions still inlined).
-- [ ] `graph.html` export unchanged on the repo's own `.graphify/` (Track C shapes / edges / legend untouched).
+- [ ] `graph.html` export unchanged on the repo's own `.engram/` (Track C shapes / edges / legend untouched).
 - [ ] `GRAPH_REPORT.md` content unchanged on the public-pack corpus.
-- [ ] `engram ontology studio --config ../public-domaine-mystery-sagas-pack/graphify.yaml` boots, the workbench shows the reconciliation queue from the public-pack, and at least one accept/reject/dry-run/apply path works end-to-end through the new shell.
+- [ ] `engram ontology studio --config ../public-domaine-mystery-sagas-pack/engram.yaml` boots, the workbench shows the reconciliation queue from the public-pack, and at least one accept/reject/dry-run/apply path works end-to-end through the new shell.
 - [ ] Mobile (390 × 844) renders without horizontal scroll, workbench reachable via top sheet.
 - [ ] No hard-coded `Process` / `Org` / `Tool` / `ABPProcess` strings in `src/workspace/*`.
 
@@ -204,7 +204,7 @@ All Lot 1 open questions are now closed. Implementation may proceed.
 
 ## Studio UI target — process-std-AM alignment (recorded 2026-05-27, user UAT on the public pack)
 
-Live references: process-std-am viewer (`cd ~/src/process-std-am/viewer && npm run dev`) ; Engram studio (`engram ontology studio --config <project>/graphify.yaml`).
+Live references: process-std-am viewer (`cd ~/src/process-std-am/viewer && npm run dev`) ; Engram studio (`engram ontology studio --config <project>/engram.yaml`).
 
 ### Architecture principle (binding)
 The studio is the **single, full model**. `graph.html` (`engram export html`) must become a **lighter sub-view of that same model**, not a separate export. Today the studio merely **iframes** `graph.html` (`src/workspace/graph-panel.ts > renderViewerSurface`) — that crude embedding is exactly what the unification must replace.
@@ -212,7 +212,7 @@ The studio is the **single, full model**. `graph.html` (`engram export html`) mu
 ### Facets vs Type vs Communities vs Processes (clarified from the process-std-am source)
 - **Type** — filter by entity *type* (Process/Org/Tool in process-std-am ; Character/Work/Case/… in the mystery pack). Ref: `TypeFilterBar.svelte`.
 - **Facets** — filter by entity *attributes*. process-std-am: `framework, hasMedia, hasDocuments, reviewStatus, assertionBasis`. Generic: profile-declared filterable attributes (incl. reconciliation `review_status` / `assertion_basis`). Ref: `FacetPanel.svelte`.
-- **Communities** — Engram Louvain clustering. **Not an process-std-am concept** — a Graphify-specific addition.
+- **Communities** — Engram Louvain clustering. **Not an process-std-am concept** — a Engram-specific addition.
 - **Processes** — process-std-am domain taxonomy tree (`processes.activeTree`); generically a profile-declared view extension (e.g. Work→Chapter), not core.
 
 ### Target layout — 8 points (process-std-AM aligned)
@@ -221,7 +221,7 @@ The studio is the **single, full model**. `graph.html` (`engram export html`) mu
 3. **Graph takes the full center section** in studio mode — no community list / node-info panel inside the canvas.
 4. **Only the legend** (shapes + edges) stays bottom-right of the canvas.
 5. **Left column = accordion, collapsed by default**: Type, Facets, Results (parity with process-std-am `LeftWorkbench`).
-6. **Communities panel** in the left column **above Facets**, collapsed by default (Graphify-specific).
+6. **Communities panel** in the left column **above Facets**, collapsed by default (Engram-specific).
 7. **Node selection → the real right column** (not inside the canvas, not dark): entity **wiki description** + **relations** (parity with `EntityPanel` + `EntityRelationsAccordion`).
 8. Type vs Facets clarified above (the earlier confusion is resolved).
 

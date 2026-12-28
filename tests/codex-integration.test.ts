@@ -82,7 +82,7 @@ describe("Codex integration contract", () => {
   });
 
   it("skips hook registration when .codex is a file", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-codex-hook-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-codex-hook-"));
     tempDirs.push(dir);
     writeFileSync(join(dir, ".codex"), "");
 
@@ -91,7 +91,7 @@ describe("Codex integration contract", () => {
   });
 
   it("repairs a missing Codex hook when AGENTS.md already exists", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-codex-agents-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-codex-agents-"));
     tempDirs.push(dir);
 
     agentsInstall(dir, "codex");
@@ -101,8 +101,8 @@ describe("Codex integration contract", () => {
     expect(existsSync(join(dir, ".codex", "hooks.json"))).toBe(true);
   });
 
-  it("replaces an existing graphify Codex hook instead of keeping stale config", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-codex-hook-reinstall-"));
+  it("replaces an existing Engram Codex hook instead of keeping stale config", () => {
+    const dir = mkdtempSync(join(tmpdir(), "engram-codex-hook-reinstall-"));
     tempDirs.push(dir);
     mkdirSync(join(dir, ".codex"), { recursive: true });
     writeFileSync(
@@ -112,7 +112,7 @@ describe("Codex integration contract", () => {
           PreToolUse: [
             {
               matcher: "Bash",
-              hooks: [{ type: "command", command: "echo stale graphify hook" }],
+              hooks: [{ type: "command", command: "echo stale engram hook" }],
             },
             {
               matcher: "Bash",
@@ -134,12 +134,12 @@ describe("Codex integration contract", () => {
     );
 
     expect(commands.filter((command) => command === "engram hook-check")).toHaveLength(1);
-    expect(commands.some((command) => command.includes("stale graphify hook"))).toBe(false);
+    expect(commands.some((command) => command.includes("stale engram hook"))).toBe(false);
     expect(commands.some((command) => command.includes("unrelated hook"))).toBe(true);
   });
 
   it("writes the corrected Codex hook JSON contract", () => {
-    const dir = mkdtempSync(join(tmpdir(), "graphify-codex-hook-json-"));
+    const dir = mkdtempSync(join(tmpdir(), "engram-codex-hook-json-"));
     tempDirs.push(dir);
 
     agentsInstall(dir, "codex");

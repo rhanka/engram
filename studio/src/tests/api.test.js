@@ -105,7 +105,7 @@ describe("fetchEntity (standalone fallback)", () => {
 
 describe("fetchClassHierarchies (EVOL 2.a)", () => {
   const artifact = {
-    schema: "graphify_ontology_class_hierarchies_v1",
+    schema: "engram_ontology_class_hierarchies_v1",
     hierarchies: { mystery: { classes_by_id: {} } },
   };
 
@@ -141,7 +141,7 @@ describe("fetchClassHierarchies (EVOL 2.a)", () => {
 
 describe("fetchSceneHierarchies (Lot 2)", () => {
   const artifact = {
-    schema: "graphify_scene_hierarchies_v1",
+    schema: "engram_scene_hierarchies_v1",
     hierarchies: {
       process_std_process_tree: { root_ids: ["AM01"], nodes_by_id: { AM01: { child_ids: [] } } },
     },

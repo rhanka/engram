@@ -14,7 +14,7 @@ import type { GraphStore, GraphStoreConfig, StoreTestDeps } from "../src/storage
 const cleanupDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-storage-file-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-storage-file-"));
   cleanupDirs.push(dir);
   return dir;
 }
@@ -137,14 +137,14 @@ describe("graph store registry", () => {
   it("fails with an actionable install message when the driver package is missing", async () => {
     registerGraphStoreFactory({
       id: "fake-neo4j",
-      requiredPackage: "graphify-test-missing-driver",
+      requiredPackage: "engram-test-missing-driver",
       async create() {
         return fakeStore("fake-neo4j");
       },
     });
 
     await expect(resolveGraphStore("fake-neo4j", {})).rejects.toThrow(
-      "store 'fake-neo4j': the host must inject graphify-test-missing-driver via deps.driverModule",
+      "store 'fake-neo4j': the host must inject engram-test-missing-driver via deps.driverModule",
     );
   });
 
@@ -153,7 +153,7 @@ describe("graph store registry", () => {
     let received: StoreTestDeps | undefined;
     registerGraphStoreFactory({
       id: "fake-injected",
-      requiredPackage: "graphify-test-missing-driver",
+      requiredPackage: "engram-test-missing-driver",
       async create(_config: GraphStoreConfig, deps?: StoreTestDeps) {
         received = deps;
         return fakeStore("fake-injected");

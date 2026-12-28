@@ -20,13 +20,13 @@ import {
 } from "../src/workspace-manifest.js";
 import { emitWorkspaceManifest } from "../src/workspace-manifest-emitter.js";
 import {
-  scanPortableGraphifyArtifacts,
+  scanPortableEngramArtifacts,
 } from "../src/portable-artifacts.js";
 
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-ws-manifest-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-ws-manifest-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -266,7 +266,7 @@ describe("emitWorkspaceManifest — owns the I/O, hashes real bytes", () => {
   });
 
   it("emits a portable manifest (relative paths only — passes portable-check)", () => {
-    // Emit into a .graphify-shaped tree and assert the manifest carries no
+    // Emit into a state tree and assert the manifest carries no
     // absolute/escaping paths (contract "portable-check").
     const root = makeTempDir();
     const bundleDir = join(root, "studio");
@@ -279,7 +279,7 @@ describe("emitWorkspaceManifest — owns the I/O, hashes real bytes", () => {
       graphHash: "abc123",
       generatedAt: "t",
     });
-    const scan = scanPortableGraphifyArtifacts(root);
+    const scan = scanPortableEngramArtifacts(root);
     const manifestIssues = scan.issues.filter((i) =>
       i.path.endsWith(WORKSPACE_MANIFEST_FILENAME),
     );

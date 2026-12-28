@@ -31,12 +31,11 @@ engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/de
 - Run the installed TypeScript CLI with `engram`, not Python.
 - For architecture or codebase questions, when `.engram/graph.json` exists, first run `engram query "<question>"` (or `engram path "<A>" "<B>"` / `engram explain "<concept>"`); read `.engram/GRAPH_REPORT.md` only for broad architecture review or when those commands don't surface enough context.
 - If `.engram/wiki/index.md` exists, navigate the wiki for deep questions.
-- If `.engram/graph.json` is missing but `graphify-out/graph.json` exists, run `engram migrate-state --dry-run` before relying on legacy state.
+- For older projects, preview the conversion with `engram migrate-state --dry-run`.
 - If `.engram/needs_update` exists or `.engram/branch.json` has `stale=true`, warn before relying on semantic results and run `/engram . --update` when appropriate.
 - Wiki descriptions are explicit opt-in: first run `engram wiki describe --graph .engram/graph.json --mode assistant --targets all` or `--mode direct --backend <provider>`, then render wiki or Obsidian with `--descriptions .engram/wiki/descriptions.json`. Sidecars live under `.engram/wiki/descriptions/`, record graph hash, prompt/generator provenance, evidence refs, and cache keys, may reuse existing generated sidecars, omit `insufficient_evidence` descriptions from rendered pages, and never mutate `.engram/graph.json`.
 - `engram cite .` (alias `ground-citations`) grounds per-entity `node.citations[]` (`{quote, source_file, source_location}`) by scanning the corpus — heuristic + no-key by default (`--mode heuristic|assistant|api`), anti-hallucination (every quote a verified verbatim substring of the source), opt-in and symmetric to `describe`/`label`. Run it BEFORE the studio/wiki export for non-null citations.
 - Before proposing or committing `.engram` artifacts, run `engram portable-check .engram`; commit-safe graph artifacts must use repo-relative paths, and never commit `.engram/branch.json`, `.engram/worktree.json`, `.engram/needs_update`, or `.engram/cache/`. If a repo already tracks any of them, first add them to `.gitignore`, then propose `git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update` and `git rm -r --cached .engram/cache`; never mutate git state without asking.
-- An existing `.graphify/` state dir is still read as a legacy fallback; new writes go to `.engram/`.
 - After modifying code files, run `npx engram hook-rebuild` to keep the graph current.
 
 ## CRG Review Workflow

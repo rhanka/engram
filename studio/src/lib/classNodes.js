@@ -2,7 +2,7 @@
  * EVOL 2.a — ontology CLASS-node injection (studio side).
  *
  * Consumes the standalone `class-hierarchies.json` artifact (schema
- * `graphify_ontology_class_hierarchies_v1`, emitted by EVOL 2.c) and injects
+ * `engram_ontology_class_hierarchies_v1`, emitted by EVOL 2.c) and injects
  * SYNTHETIC class nodes + their structural edges INTO a GraphLike payload, so
  * the Options toggle can show ontology classes connected to their member
  * entities. The result is a NEW graph ({ nodes, links }) — the original is

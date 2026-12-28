@@ -6,7 +6,7 @@
  * `computeTypedLayerPositions`, `computeTimeOrientedPositions`, and the
  * `TypedLayerLayoutOptions` / `TimeOrientedLayoutOptions` types.
  *
- * graphify previously VENDORED byte-identical copies of those helpers here
+ * engram previously VENDORED byte-identical copies of those helpers here
  * because the published `@sentropic/graph@^0.1.0` did NOT export them, which
  * crashed the installed CLI at load with
  *   SyntaxError: ... does not provide an export named 'computeTypedLayerPositions'

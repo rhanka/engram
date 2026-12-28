@@ -104,7 +104,7 @@ the position cache `lastKnownPosById`/`coordinateEpoch`). NO re-solve, NO camera
 
 ## 9. v2 — RECONCILED decisions (cross-vendor double-consensus: Fable 5 + Opus)
 
-Both independent passes (`.graphify/research/entity-states-review-fable.md`,
+Both independent passes (`.engram/research/entity-states-review-fable.md`,
 `entity-states-review-opus.md`) — the implementer follows THIS section; the two review
 docs carry the full per-file plan, reducer, and adversarial tables. Where they diverged I
 arbitrated (noted). This is now the implementation contract.

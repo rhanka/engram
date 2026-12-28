@@ -8,7 +8,7 @@ import { toCypher, toJson } from "../src/export.js";
 const cleanupDirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-export-json-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-export-json-"));
   cleanupDirs.push(dir);
   return dir;
 }

@@ -31,12 +31,12 @@ function baseGraph() {
   };
 }
 
-// A class-hierarchies.json artifact (graphify_ontology_class_hierarchies_v1):
+// A class-hierarchies.json artifact (engram_ontology_class_hierarchies_v1):
 // Agent -> { Character (leaf, members), Location-as-leaf }. The "char_ghost"
 // member is ABSENT from the graph — its has_instance edge must NOT be drawn.
 function classHierarchies() {
   return {
-    schema: "graphify_ontology_class_hierarchies_v1",
+    schema: "engram_ontology_class_hierarchies_v1",
     generated_at: "2026-06-19T00:00:00.000Z",
     hierarchies: {
       mystery: {
@@ -275,7 +275,7 @@ function taxonomyGraph() {
 
 function taxonomyHierarchies() {
   return {
-    schema: "graphify_ontology_class_hierarchies_v1",
+    schema: "engram_ontology_class_hierarchies_v1",
     hierarchies: {
       mystery: {
         relation_type: "subclass_of",
@@ -652,7 +652,7 @@ describe("B2 — T4 community/ontology collapse PARITY (shared engine)", () => {
     //     holmes+watson, one class "Villains" holding moriarty, baker free. ---
     const og = communityGraph(); // same edges; community_name fields are ignored by ontology
     const flatHierarchies = {
-      schema: "graphify_ontology_class_hierarchies_v1",
+      schema: "engram_ontology_class_hierarchies_v1",
       hierarchies: {
         flat: {
           root_class_ids: [peopleId, idByKey.get("Villains")],

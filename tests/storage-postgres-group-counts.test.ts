@@ -154,7 +154,7 @@ function makeFakePgModule(state: InMemoryPgState) {
 
 const tempDirs: string[] = [];
 function freshArtifactBase(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-pgcounts-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-pgcounts-"));
   tempDirs.push(dir);
   return dir;
 }

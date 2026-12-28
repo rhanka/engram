@@ -12,7 +12,7 @@ import type { Extraction, NormalizedOntologyProfile } from "../src/types.js";
 const fixtureRoot = join(process.cwd(), "tests", "fixtures", "profile-demo");
 
 function profile(): NormalizedOntologyProfile {
-  return loadOntologyProfile(join(fixtureRoot, "graphify", "ontology-profile.yaml"));
+  return loadOntologyProfile(join(fixtureRoot, "profile", "ontology-profile.yaml"));
 }
 
 function lifecycleProfile(): NormalizedOntologyProfile {

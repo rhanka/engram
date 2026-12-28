@@ -31,7 +31,7 @@ describeIf("Mistral OCR real integration", () => {
       throw new Error("MISTRAL_API_KEY is required when ENGRAM_RUN_MISTRAL_OCR_UAT=1");
     }
 
-    const tmpDir = mkdtempSync(join(tmpdir(), "graphify-mistral-ocr-"));
+    const tmpDir = mkdtempSync(join(tmpdir(), "engram-mistral-ocr-"));
     tempDirs.push(tmpDir);
     const pdfPath = join(tmpDir, "scanned-image.pdf");
     const outputDir = join(tmpDir, "converted");

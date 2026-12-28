@@ -6,7 +6,7 @@
 # all for a fast-forward merge, so it lets main move without a word. A test that
 # passes against both implementations would prove nothing about this defect.
 #
-# Setup steps run under GRAPHIFY_GATE=1 on purpose. Preparing a case means moving
+# Setup steps run under ENGRAM_GATE=1 on purpose. Preparing a case means moving
 # main (reset, branch -f), which the hook refuses — the first version of this
 # harness was refused at setup, left main where it was, and the merge under test
 # became a silent no-op that reported success. The lesson: read the ref, not the
@@ -47,7 +47,7 @@ rm -f .git/hooks/pre-merge-commit
 # --- Install the real hook, and rewind main under the gate (setup, not a test).
 cp "$HOOK" .git/hooks/reference-transaction
 chmod +x .git/hooks/reference-transaction
-GRAPHIFY_GATE=1 git reset -q --hard "$BASE"
+ENGRAM_GATE=1 git reset -q --hard "$BASE"
 BASE=$(git rev-parse main)
 
 # --- Test 2: the same fast-forward merge is refused, and main does not move.
@@ -59,8 +59,8 @@ else
 fi
 
 # --- Test 3: the documented escape hatch still works.
-GRAPHIFY_GATE=1 git merge feat >/dev/null 2>&1
-[ "$(git rev-parse main)" != "$BASE" ] && ok "test 3: GRAPHIFY_GATE=1 laisse passer" \
+ENGRAM_GATE=1 git merge feat >/dev/null 2>&1
+[ "$(git rev-parse main)" != "$BASE" ] && ok "test 3: ENGRAM_GATE=1 laisse passer" \
 	|| ko "test 3: la derogation ne passe pas"
 
 # --- Test 4: branches other than main are not slowed down at all.

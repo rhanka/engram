@@ -17,7 +17,7 @@ describe("toWiki", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = join(tmpdir(), `graphify-test-wiki-${Date.now()}`);
+    tmpDir = join(tmpdir(), `engram-test-wiki-${Date.now()}`);
     mkdirSync(tmpDir, { recursive: true });
   });
 

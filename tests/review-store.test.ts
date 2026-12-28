@@ -80,7 +80,7 @@ function makeReviewGraph(): Graph {
 }
 
 describe("review graph store adapter", () => {
-  it("normalizes Graphify node fields into the CRG review contract", () => {
+  it("normalizes Engram node fields into the CRG review contract", () => {
     const store = createReviewGraphStore(makeReviewGraph());
 
     const node = store.getNode("src/service.ts::processPayment");
@@ -121,7 +121,7 @@ describe("review graph store adapter", () => {
     ]);
   });
 
-  it("normalizes relation kinds and preserved direction on undirected Graphify edges", () => {
+  it("normalizes relation kinds and preserved direction on undirected Engram edges", () => {
     const store = createReviewGraphStore(makeReviewGraph());
 
     expect(store.getAllCallTargets()).toEqual(new Set(["src/repo.ts::savePayment"]));

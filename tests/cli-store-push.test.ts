@@ -91,7 +91,7 @@ afterEach(() => {
 
 /** Write a tiny graph.json (3 nodes / 2 edges / 2 communities) and return its path. */
 function writeGraphFixture(): string {
-  const dir = freshTmp("graphify-storecli-graph-");
+  const dir = freshTmp("engram-storecli-graph-");
   const graphPath = join(dir, "graph.json");
   writeFileSync(
     graphPath,
@@ -120,7 +120,7 @@ function writeGraphFixture(): string {
  * studio's windowed first paint would be empty. Fixture for the fail-loud guard.
  */
 function writeGraphFixtureNoPositions(): string {
-  const dir = freshTmp("graphify-storecli-noposgraph-");
+  const dir = freshTmp("engram-storecli-noposgraph-");
   const graphPath = join(dir, "graph.json");
   writeFileSync(
     graphPath,
@@ -147,7 +147,7 @@ function writeGraphFixtureNoPositions(): string {
  * `--scene` fail-loud must reject.
  */
 function writeSceneFixture(withPositions: boolean): string {
-  const dir = freshTmp("graphify-storecli-scene-");
+  const dir = freshTmp("engram-storecli-scene-");
   const scenePath = join(dir, "scene.json");
   const nodes = withPositions
     ? [
@@ -183,7 +183,7 @@ function deps(state: FakePgState, lines: string[]): StoreCliDeps {
       const { resolveGraphStore } = await import("../src/storage/registry.js");
       return resolveGraphStore(
         id,
-        { ...cfg, citySlug: "storecli_test", target: freshTmp("graphify-storecli-art-") },
+        { ...cfg, citySlug: "storecli_test", target: freshTmp("engram-storecli-art-") },
         { driverModule: makeFakePgModule(state) },
       );
     },

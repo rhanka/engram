@@ -1,21 +1,21 @@
 import {
   classifyRouteFailure,
-  createGraphifyMesh,
+  createEngramMesh,
   meshTextJsonClient,
   textClientToCallLlm,
 } from "@sentropic/engram/llm-mesh";
 import type {
-  CreateGraphifyMeshOptions,
+  CreateEngramMeshOptions,
   MeshTextJsonClientOptions,
 } from "@sentropic/engram/llm-mesh";
 
 const values: readonly Function[] = [
   classifyRouteFailure,
-  createGraphifyMesh,
+  createEngramMesh,
   meshTextJsonClient,
   textClientToCallLlm,
 ];
-const createOptions = {} as CreateGraphifyMeshOptions;
+const createOptions = {} as CreateEngramMeshOptions;
 const clientOptions = {} as MeshTextJsonClientOptions;
 
 void values;

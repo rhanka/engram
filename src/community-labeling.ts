@@ -54,7 +54,7 @@ import type { GodNodeEntry } from "./types.js";
 // ---------------------------------------------------------------------------
 
 /**
- * Sub-directory under `.graphify/` where the community-label instruction file
+ * Sub-directory under `.engram/` where the community-label instruction file
  * is emitted and where the assistant writes back its JSON answer.
  */
 export const LABEL_INSTRUCTIONS_DIR = "label-instructions";

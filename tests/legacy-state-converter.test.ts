@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import os, { tmpdir } from "node:os";
 import { basename, dirname, join, sep, win32 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";
 import { Command } from "commander";
 import ts from "typescript";
 import { afterEach, expect, it, vi } from "vitest";
@@ -17,6 +18,16 @@ import { caseInsensitive } from "../src/legacy-state-transaction.js";
 import { migrateLegacyState, legacyMigrationToText } from "../src/migrate-state.js";
 
 const fixture = (file: string) => readFileSync(new URL(`./fixtures/legacy-state/${file}`, import.meta.url), "utf8");
+
+// Rendered from src/cli.ts at the v0.36.0 release tag. The second Codex
+// variant and the compressed assistant fixtures are from pre-lot-5 360b03e12.
+const releasedMarkdown: Record<string, string> = JSON.parse(fixture("engram-v0.36.0.json"));
+const preLotTemplates: {
+  skills: Record<string, string>;
+  files: Record<string, string>;
+} = JSON.parse(gunzipSync(readFileSync(
+  new URL("./fixtures/legacy-state/engram-pre-lot5.json.gz", import.meta.url),
+)).toString("utf8"));
 
 const roots: string[] = [];
 function project() {
@@ -35,7 +46,112 @@ const json = (root: string, path: string) => JSON.parse(read(root, path));
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 const portable = (path: string) => path.split(sep).join("/");
 
+function expectConverted(root: string, scope: string, path: string, original: string, userDirectory?: string) {
+  const options = { root, userDirectory, apply: true, env: {} };
+  const result = migrateLegacyState(options);
+  expect(result.changes).toContainEqual({ root: scope, source: join(path), target: join(path) });
+  const converted = read(scope, path);
+  expect(converted).not.toBe(original);
+  expect(converted).not.toMatch(/graphify/i);
+  expect(migrateLegacyState(options)).toMatchObject({ changes: [], backups: [], reports: [] });
+  expect(read(scope, path)).toBe(converted);
+  return converted;
+}
+
+it.each([
+  ["claude-global", ".claude/CLAUDE.md"],
+  ["claude-project", ".claude/CLAUDE.md"],
+  ["claude", "CLAUDE.md"],
+  ["gemini", "GEMINI.md"],
+  ["copilot", ".github/copilot-instructions.md"],
+  ["agents", "AGENTS.md"],
+  ["codex", "AGENTS.md"],
+  ["codex-pre-lot", "AGENTS.md"],
+])("converts the released %s Markdown template in %s once", (template, path) => {
+  const root = project();
+  const userDirectory = template === "claude-global" ? project() : undefined;
+  const scope = userDirectory ?? root;
+  const before = "# Personal instructions\n\nKeep this text.\n";
+  const after = "\n## Other instructions\n\nKeep this section too.\n";
+  const original = before + releasedMarkdown[template]! + after;
+  put(scope, path, original);
+  const converted = expectConverted(root, scope, path, original, userDirectory);
+  expect(converted.startsWith(before)).toBe(true);
+  expect(converted.endsWith(after)).toBe(true);
+  if (path === "AGENTS.md") expect(converted).toContain("\n- For older projects, preview the conversion");
+});
+
+it.each([
+  ["skill.md", ".claude/skills/engram/SKILL.md"],
+  ["skill-codex.md", ".agents/skills/engram/SKILL.md"],
+  ["skill-windows.md", ".claude/skills/engram/SKILL.md"],
+  ["skill-claw.md", ".claw/skills/engram/SKILL.md"],
+  ["skill-droid.md", ".factory/skills/engram/SKILL.md"],
+  ["skill-gemini.toml", ".gemini/commands/engram.toml"],
+  ["skill-kiro.md", ".kiro/skills/engram/SKILL.md"],
+  ["skill-opencode.md", ".opencode/skills/engram/SKILL.md"],
+  ["skill-trae.md", ".trae/skills/engram/SKILL.md"],
+  ["skill-vscode.md", ".copilot/skills/engram/SKILL.md"],
+  ["aider.md", ".aider/engram/SKILL.md"],
+])("converts the pre-lot-5 %s skill once", (template, path) => {
+  const root = project();
+  const original = preLotTemplates.skills[template]!;
+  put(root, path, original);
+  const converted = expectConverted(root, root, path, original);
+  expect(converted).not.toContain(".engram -> .engram");
+  expect(converted).not.toMatch(/\.engram\/["`]? or ["`]?\.engram\//);
+});
+
+it.each(Object.entries(preLotTemplates.files))("converts the pre-lot-5 integration %s once", (path, original) => {
+  const root = project();
+  if (path.startsWith(".git/")) git(root, "init", "-q");
+  put(root, path, original);
+  expectConverted(root, root, path, original);
+});
+
+it("plans and applies verified Claude settings and skills in the selected config directory only with user scope", () => {
+  const root = project();
+  const userDirectory = project();
+  const claude = join(userDirectory, "custom-claude");
+  const path = "skills/engram/SKILL.md";
+  const settings = "settings.json";
+  const original = preLotTemplates.skills["skill.md"]!;
+  const originalSettings = preLotTemplates.files[".claude/settings.json"]!;
+  put(claude, path, original);
+  put(claude, settings, originalSettings);
+  put(claude, "CLAUDE.md", releasedMarkdown["claude-global"]!);
+  put(claude, "graphify.yaml", "state_dir: .graphify\n");
+  const env = { CLAUDE_CONFIG_DIR: claude };
+  expect(migrateLegacyState({ root, env }).changes).toEqual([]);
+  const preview = migrateLegacyState({ root, userDirectory, env });
+  expect(preview.changes.map(({ root, source }) => join(root, source)).sort()).toEqual(
+    ["CLAUDE.md", settings, path].map((file) => join(claude, file)).sort(),
+  );
+  expect(read(claude, path)).toBe(original);
+  const result = migrateLegacyState({ root, userDirectory, env, apply: true });
+  expect(result.changes).toEqual(preview.changes);
+  expect(result.backups).toHaveLength(1);
+  expect(read(claude, path)).not.toMatch(/graphify/i);
+  expect(read(claude, settings)).not.toMatch(/graphify/i);
+  expect(read(claude, "CLAUDE.md")).not.toMatch(/graphify/i);
+  expect(read(claude, "graphify.yaml")).toBe("state_dir: .graphify\n");
+  expect(migrateLegacyState({ root, userDirectory, env, apply: true }).changes).toEqual([]);
+});
+
+it("uses the existing home scope when CLAUDE_CONFIG_DIR selects the default directory", () => {
+  const root = project();
+  const userDirectory = project();
+  const path = ".claude/settings.json";
+  put(userDirectory, path, preLotTemplates.files[path]!);
+  const env = { CLAUDE_CONFIG_DIR: join(userDirectory, ".claude") };
+  const result = migrateLegacyState({ root, userDirectory, env, apply: true });
+  expect(result.changes).toEqual([{ root: userDirectory, source: join(path), target: join(path) }]);
+  expect(result.backups).toHaveLength(1);
+  expect(read(userDirectory, path)).not.toMatch(/graphify/i);
+});
+
 let simulatedFilesystem: { root: string; ignoreCase: boolean } | undefined;
+let simulatedInodes: Map<string, bigint> | undefined;
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
   const lstatSync = ((path: Parameters<typeof fs.lstatSync>[0], options?: Parameters<typeof fs.lstatSync>[1]) => {
@@ -47,7 +163,10 @@ vi.mock("node:fs", async (importOriginal) => {
         names.find((name) => name === requested);
       path = join(simulatedFilesystem.root, name ?? "nonexistent-test-entry");
     }
-    return fs.lstatSync(path, options);
+    const info = fs.lstatSync(path, options);
+    const inode = typeof path === "string" ? simulatedInodes?.get(path) : undefined;
+    if (info && inode !== undefined) Object.assign(info, { ino: options?.bigint ? inode : Number(inode) });
+    return info;
   }) as typeof fs.lstatSync;
   return { ...fs, lstatSync };
 });
@@ -82,18 +201,25 @@ it("keeps home conversion enabled around unrelated links, but refuses uncertain 
   expect(read(userDirectory, ".engram/other.json")).toBe(artifact);
 });
 
+const checksumPins = "a".repeat(64) + "  .graphify/pinned.json\n";
 it.each([
-  ["pins.json", JSON.stringify({ ".graphify/pinned.json": "a".repeat(64) })],
-  ["SHA256SUMS.txt", "a".repeat(64) + "  .graphify/pinned.json\n"],
-])("preserves home artifacts pinned by skills/%s", (name, manifest) => {
+  { name: "pins.json", manifest: JSON.stringify({ ".graphify/pinned.json": "a".repeat(64) }) },
+  { name: "SHA256SUMS.txt", manifest: checksumPins },
+  { name: "SHA256SUMS.txt", manifest: checksumPins, roundedIds: true },
+])("preserves home artifacts pinned by skills/$name (rounded IDs: $roundedIds)", ({ name, manifest, roundedIds }) => {
   const root = project();
   const userDirectory = project();
+  if (roundedIds) {
+    const inode = 1n << 55n;
+    simulatedInodes = new Map([[root, inode], [userDirectory, inode + 1n]]);
+  }
   const artifact = '{"schema":"graphify_graph_v1"}';
   put(userDirectory, `skills/${name}`, manifest);
   put(userDirectory, ".graphify/pinned.json", artifact);
   put(userDirectory, ".graphify/unpinned.json", artifact);
 
-  migrateLegacyState({ root, userDirectory, apply: true });
+  const result = migrateLegacyState({ root, userDirectory, apply: true });
+  expect(result.changes.map(({ root }) => root), result.reports.join("\n")).toEqual([userDirectory]);
 
   expect(read(userDirectory, ".engram/pinned.json")).toBe(artifact);
   expect(json(userDirectory, ".engram/unpinned.json").schema).toBe("engram_graph_v1");
@@ -147,6 +273,7 @@ it("refuses a hooks directory that contains a migration entry", () => {
 
 afterEach(() => {
   simulatedFilesystem = undefined;
+  simulatedInodes = undefined;
   for (const root of roots.splice(0)) {
     for (const parent of readdirSync(root)) {
       const path = join(root, parent, "readonly");
@@ -340,9 +467,9 @@ it("converts old output and updates mixed installations without touching unrelat
   expect(git(root, "config", "--local", "--get", "merge.engram-json.driver")).toBe("engram merge-driver %O %A %B");
   expect(read(root, ".git/hooks/post-merge")).toContain("echo custom\n# engram-post-merge");
   expect(read(root, ".git/hooks/post-merge")).toContain('command -v engram');
-  expect(read(root, ".git/hooks/post-merge")).toContain('GRAPHIFY_CMD="engram"');
-  expect(read(root, ".git/hooks/post-merge")).toContain("$GRAPHIFY_CMD hook-rebuild");
-  expect(read(root, ".git/hooks/post-merge")).toContain("export GRAPHIFY_CHANGED");
+  expect(read(root, ".git/hooks/post-merge")).toContain('ENGRAM_CMD="engram"');
+  expect(read(root, ".git/hooks/post-merge")).toContain("$ENGRAM_CMD hook-rebuild");
+  expect(read(root, ".git/hooks/post-merge")).toContain("export ENGRAM_CHANGED");
   if (process.platform === "win32") {
     // Make the generated block exit before it can start a graph rebuild.
     mkdirSync(join(root, ".git/rebase-merge"));
@@ -492,8 +619,8 @@ it("only converts home data when a user directory is explicitly selected", () =>
   expect(read(userDirectory, ".config/git/hooks/post-commit")).toContain("command -v graphify");
   migrateLegacyState({ root, userDirectory, apply: true });
   expect(read(userDirectory, ".engram/repos/acme/graph.json")).toBe("{}");
-  expect(read(userDirectory, ".config/git/hooks/post-commit")).toContain('GRAPHIFY_CMD="engram"');
-  expect(read(userDirectory, ".config/git/hooks/post-commit")).toContain("$GRAPHIFY_CMD hook-rebuild");
+  expect(read(userDirectory, ".config/git/hooks/post-commit")).toContain('ENGRAM_CMD="engram"');
+  expect(read(userDirectory, ".config/git/hooks/post-commit")).toContain("$ENGRAM_CMD hook-rebuild");
 });
 
 it("makes legacy project-config defaults explicit in the converted config", () => {
@@ -583,13 +710,15 @@ it("scans siblings and assistant pin manifests, preserving bytes when coverage i
   const root = project();
   const artifact = '{"schema":"graphify_graph_v1"}';
   put(root, ".graphify/graph.json", artifact);
-  put(root, ".claude/SHA256SUMS.txt", "a".repeat(64) + "  ../.graphify/graph.json\n");
+  put(root, ".engram/pinned.json", artifact);
+  put(root, ".claude/SHA256SUMS.txt", "a".repeat(64) + "  ../.engram/pinned.json\n");
   if (process.platform === "win32") symlinkSync(project(), join(root, ".claude/00-link"), "junction");
   else symlinkSync("missing", join(root, ".claude/00-link"));
   const result = migrateLegacyState({ root, apply: true });
-  expect(read(root, ".engram/graph.json")).toBe(artifact);
+  expect(read(root, ".graphify/graph.json")).toBe(artifact);
+  expect(read(root, ".engram/pinned.json")).toBe(artifact);
   expect(result.reports.join("\n")).toMatch(/uncertain/i);
-  expect(result.reports.join("\n")).toMatch(/graph\.json.*pinned/i);
+  expect(result.reports.join("\n")).toMatch(/pinned\.json.*digest-pinned/i);
 });
 
 it("reports only exact known variable identifiers in declarations and shell expansions", () => {
@@ -615,15 +744,30 @@ it("converts working directories and known path arrays without rewriting arbitra
   });
 });
 
+const legacyStateDir = ".graphify";
 it("copies invalid UTF-8 and duplicate JSON keys unchanged", () => {
   const root = project();
   const damaged = Buffer.concat([Buffer.from('{"schema":"graphify_graph_v1","label":"'), Buffer.from([0xff]), Buffer.from('"}')]);
-  put(root, ".graphify/duplicate.json", '{"label":"graphify","label":"custom"}');
-  writeFileSync(join(root, ".graphify/graph.json"), damaged);
+  put(root, join(legacyStateDir, "duplicate.json"), '{"label":"graphify","label":"custom"}');
+  writeFileSync(join(root, legacyStateDir, "damaged.json"), damaged);
   const result = migrateLegacyState({ root, apply: true });
   expect(read(root, ".engram/duplicate.json")).toBe('{"label":"graphify","label":"custom"}');
-  expect(readFileSync(join(root, ".engram/graph.json"))).toEqual(damaged);
+  expect(readFileSync(join(root, ".engram/damaged.json"))).toEqual(damaged);
   expect(result.reports.join("\n")).toMatch(/invalid UTF-8/i);
+});
+
+it("retains the legacy state tree when graph.json contains invalid UTF-8", () => {
+  const root = project();
+  const graph = join(root, legacyStateDir, "graph.json");
+  const damaged = Buffer.from([0xff]);
+  mkdirSync(dirname(graph));
+  writeFileSync(graph, damaged);
+
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result).toMatchObject({ changes: [], backups: [] });
+  expect(result.reports.join("\n")).toContain(`${graph}: pin coverage uncertain`);
+  expect(readFileSync(graph)).toEqual(damaged);
+  expect(existsSync(join(root, ".engram"))).toBe(false);
 });
 
 it("rejects a tampered pending journal and gives rollback instructions", () => {
@@ -720,7 +864,7 @@ it("reports an extensionless shell script without POSIX execute bits on Windows"
   expect(read(root, "scripts/example")).toBe(script);
 });
 
-it.each(["skills", "AGENTS.md"])("preserves home artifact contents around unreadable entries under %s", (directory) => {
+it.each(["skills", "AGENTS.md"])("preserves home artifact paths and contents around unreadable entries under %s", (directory) => {
   const root = project();
   const userDirectory = project();
   const artifact = '{"schema":"graphify_graph_v1"}';
@@ -731,7 +875,8 @@ it.each(["skills", "AGENTS.md"])("preserves home artifact contents around unread
 
   expect(applied.stderr).toBe("");
   expect(JSON.parse(applied.stdout).result.reports.join("\n")).toMatch(/00-unreadable.*pin coverage uncertain/);
-  expect(read(userDirectory, ".engram/graph.json")).toBe(artifact);
+  expect(read(userDirectory, ".graphify/graph.json")).toBe(artifact);
+  expect(existsSync(join(userDirectory, ".engram"))).toBe(false);
 });
 
 it("resumes a published read-only file with a leftover staging link", () => {
@@ -989,6 +1134,47 @@ it.each([
   expect(existsSync(join(root, "engram.yaml"))).toBe(false);
 });
 
+it.each([
+  ["graphify.yaml", "engram.yaml", "profile:\n  path: profile.yaml\n"],
+  [".graphifyignore", ".engramignore", "*.log\n"],
+  [".graphify_runtime.json", ".engram_runtime.json", "{}"],
+])("retains the project file %s when pin coverage is uncertain", (source, destination, raw) => {
+  const root = project();
+  put(root, source, raw);
+  put(root, "pins.json", "{");
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result).toMatchObject({ changes: [], backups: [] });
+  expect(result.reports.join("\n")).toContain(`${source}: pin coverage uncertain`);
+  expect(read(root, source)).toBe(raw);
+  expect(existsSync(join(root, destination))).toBe(false);
+});
+
+it("reports and retains the legacy state tree when pin coverage is uncertain", () => {
+  const root = project();
+  const original = '{"schema":"graphify_graph_v1"}';
+  const file = ".graphify/.graphify_pinned.json";
+  put(root, file, original);
+  put(root, "pins.json", "{");
+  const options = { root, apply: true, env: {} };
+  const result = migrateLegacyState(options);
+  expect(result).toMatchObject({ changes: [], backups: [] });
+  expect(result.reports.join("\n")).toContain(`${join(root, ".graphify")}: pin coverage uncertain`);
+  expect(read(root, file)).toBe(original);
+  expect(existsSync(join(root, ".engram"))).toBe(false);
+  expect(migrateLegacyState(options)).toEqual(result);
+});
+
+it("preserves the name and bytes of state YAML with an unquoted signature", () => {
+  const root = project();
+  const file = ".engram/.graphify_rules.yaml";
+  const raw = "schema: graphify_image_routing_rules_v1\nsignature: example\n";
+  put(root, file, raw);
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result).toMatchObject({ changes: [], backups: [] });
+  expect(result.reports.join("\n")).toMatch(/YAML integrity fields/);
+  expect(read(root, file)).toBe(raw);
+});
+
 it("preserves a JSON pin map and its target as well as a sigstore sidecar", () => {
   const root = project();
   const artifact = '{"schema":"graphify_graph_v1"}';
@@ -1106,14 +1292,14 @@ it("does not rewrite a pinned artifact on a second pass after moving its state t
   expect(migrateLegacyState({ root, apply: true }).changes).toEqual([]);
 });
 
-it("keeps scanning siblings after an unreadable entry and leaves moved data stable", () => {
+it("keeps scanning siblings after an unreadable entry and leaves retained data stable", () => {
   const root = project();
   const artifact = '{"schema":"graphify_graph_v1"}';
   const windows = process.platform === "win32";
   put(root, "skills/00-unreadable", "unknown pin metadata", windows ? 0o644 : 0o000);
-  put(root, "skills/pins.json", JSON.stringify({ ".graphify/pinned.json": "a".repeat(64) }));
+  put(root, "skills/pins.json", JSON.stringify({ ".engram/pinned.json": "a".repeat(64) }));
   put(root, ".graphify/.graphify_cache.json", artifact);
-  put(root, ".graphify/pinned.json", artifact);
+  put(root, ".engram/pinned.json", artifact);
   const run = windows ? crashRunner() : undefined;
   const apply = (): ReturnType<typeof migrateLegacyState> => {
     if (!run) return migrateLegacyState({ root, apply: true });
@@ -1125,7 +1311,8 @@ it("keeps scanning siblings after an unreadable entry and leaves moved data stab
   const result = apply();
   expect(result.reports.join("\n")).toMatch(/00-unreadable.*pin coverage uncertain/);
   expect(result.reports.join("\n")).toMatch(/pinned\.json.*digest-pinned/);
-  expect(read(root, ".engram/.graphify_cache.json")).toBe(artifact);
+  expect(read(root, ".graphify/.graphify_cache.json")).toBe(artifact);
+  expect(read(root, ".engram/pinned.json")).toBe(artifact);
   expect(apply().changes).toEqual([]);
 });
 
@@ -1162,6 +1349,35 @@ it("reports linked Git metadata and custom hook references without leaking value
   const metadata = migrateLegacyState({ root: linked }).reports.join("\n");
   expect(metadata).toMatch(/\.git: linked Git metadata/);
   expect(metadata).not.toContain("missing-private-directory");
+});
+
+it("reports a former Whisper model cache only when its user directory is selected", () => {
+  const root = project();
+  const userDirectory = project();
+  const cache = join(userDirectory, "cache");
+  mkdirSync(join(cache, "graphify", "faster-whisper"), { recursive: true });
+  const env = { XDG_CACHE_HOME: cache, LOCALAPPDATA: cache };
+  expect(migrateLegacyState({ root, env }).reports).toEqual([]);
+  const result = migrateLegacyState({ root, userDirectory, env });
+  expect(result.changes).toEqual([]);
+  expect(result.reports).toContain(
+    "Legacy Whisper model cache detected. Set ENGRAM_WHISPER_CACHE_DIR to reuse it or use the current default cache.",
+  );
+});
+
+it("migrates the verified repository gate without touching an unrelated hook", () => {
+  const root = project();
+  git(root, "init", "-q");
+  const file = ".git/hooks/reference-transaction";
+  const original = fixture("reference-transaction.txt");
+  put(root, file, original, 0o755);
+  put(root, ".git/hooks/commit-msg", "#!/bin/sh\nexit 0\n", 0o755);
+
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result.changes).toEqual([{ root, source: join(file), target: join(file) }]);
+  expect(read(root, file)).toBe(original.replaceAll("GRAPHIFY_GATE", "ENGRAM_GATE"));
+  expect(read(root, ".git/hooks/commit-msg")).toBe("#!/bin/sh\nexit 0\n");
+  expect(migrateLegacyState({ root, env: {} }).changes).toEqual([]);
 });
 
 it.each(["staged", "original", "published"])("refuses resume when the %s bytes are modified", (kind) => {

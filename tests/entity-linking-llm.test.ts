@@ -69,7 +69,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("engram link — llm detector proposes, graphify resolves", () => {
+describe("engram link — llm detector proposes, engram resolves", () => {
   it("resolves an LLM span via the EXACT resolver, never trusting the model's id hint", async () => {
     const root = tempRoot();
     const source = writeDoc(root, "compton.md", "Le code C-15 borne la zone.");

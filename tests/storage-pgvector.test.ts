@@ -103,7 +103,7 @@ async function makePgVectorStore(
   };
   return createPgVectorStore(
     {
-      connectionString: "postgres://user:pass@localhost:5432/graphify",
+      connectionString: "postgres://user:pass@localhost:5432/engram",
       embedding: { provider: "stub", model: "stub-model", dimension },
       namespace: overrides?.namespace ?? "test_city",
       ...(overrides?.citySlug ? { citySlug: overrides.citySlug } : {}),
@@ -564,7 +564,7 @@ describe("pgvector adapter: vector registry", () => {
 describe.skipIf(!process.env.ENGRAM_TEST_POSTGRES_URL)(
   "pgvector adapter: live round-trip (Postgres + pgvector)",
   () => {
-    const namespace = `graphify_test_${Date.now()}`;
+    const namespace = `engram_test_${Date.now()}`;
 
     it("upsert → query → clear round-trip against a real backend", async () => {
       const { createPgVectorStore } = await import("../src/storage/vector/pgvector.js");

@@ -5,28 +5,23 @@ import { currentStateName, legacyOutputName, legacyStateName, legacyWorkingPrefi
 import { requireMigratedState, requireMigratedStateEntry, requireMigratedStatePath, requireMigratedWorkingFile } from "./legacy-state-guard.js";
 
 export const DEFAULT_ENGRAM_STATE_DIR = currentStateName;
-/** @deprecated Historical state name, retained for API compatibility. */
-export const DEFAULT_GRAPHIFY_STATE_DIR = legacyStateName;
-export const LEGACY_GRAPHIFY_STATE_DIR = legacyOutputName;
-export const NEXT_GRAPHIFY_STATE_DIR = DEFAULT_GRAPHIFY_STATE_DIR;
-/** @deprecated Includes historical names for API compatibility. */
 export const ALL_KNOWN_STATE_DIRS = [
   DEFAULT_ENGRAM_STATE_DIR,
-  DEFAULT_GRAPHIFY_STATE_DIR,
-  LEGACY_GRAPHIFY_STATE_DIR,
+  legacyStateName,
+  legacyOutputName,
 ] as const;
 
 /** @deprecated Legacy warnings are no longer issued. */
 export function clearPathWarningsForTests(): void {}
 
-export interface GraphifyPathOptions {
+export interface EngramPathOptions {
   /** Workspace root. Defaults to the current process directory. */
   root?: string;
   /** State directory relative to root, or absolute. Defaults to .engram. */
   stateDir?: string;
 }
 
-export interface GraphifyScratchPaths {
+export interface EngramScratchPaths {
   detect: string;
   detectSemantic: string;
   ast: string;
@@ -47,16 +42,7 @@ export interface GraphifyScratchPaths {
   runtimeScript: string;
 }
 
-export interface GraphifyLegacyRootScratchPaths {
-  detect: string;
-  extract: string;
-  analysis: string;
-  labels: string;
-  incremental: string;
-  oldGraph: string;
-}
-
-export interface GraphifyProfilePaths {
+export interface EngramProfilePaths {
   dir: string;
   projectConfig: string;
   ontologyProfile: string;
@@ -67,7 +53,7 @@ export interface GraphifyProfilePaths {
   dataprepReport: string;
 }
 
-export interface GraphifyImageDataprepPaths {
+export interface EngramImageDataprepPaths {
   dir: string;
   manifest: string;
   captionsDir: string;
@@ -77,7 +63,7 @@ export interface GraphifyImageDataprepPaths {
   assistantInstructions: string;
 }
 
-export interface GraphifyOntologyOutputPaths {
+export interface EngramOntologyOutputPaths {
   dir: string;
   manifest: string;
   nodes: string;
@@ -90,7 +76,7 @@ export interface GraphifyOntologyOutputPaths {
   wikiDir: string;
 }
 
-export interface GraphifyPaths {
+export interface EngramPaths {
   root: string;
   stateDir: string;
   graph: string;
@@ -115,26 +101,24 @@ export interface GraphifyPaths {
    * as a nudge by `check-update`.
    */
   describePending: string;
-  profile: GraphifyProfilePaths;
-  imageDataprep: GraphifyImageDataprepPaths;
-  ontologyOutput: GraphifyOntologyOutputPaths;
-  scratch: GraphifyScratchPaths;
-  /** @deprecated Historical filenames retained for TypeScript API compatibility. */
-  legacyRootScratch: GraphifyLegacyRootScratchPaths;
+  profile: EngramProfilePaths;
+  imageDataprep: EngramImageDataprepPaths;
+  ontologyOutput: EngramOntologyOutputPaths;
+  scratch: EngramScratchPaths;
 }
 
 function statePath(root: string, stateDir: string): string {
   return resolve(root, stateDir);
 }
 
-export function resolveGraphifyPaths(options: GraphifyPathOptions = {}): GraphifyPaths {
+export function resolveEngramPaths(options: EngramPathOptions = {}): EngramPaths {
   const root = resolve(options.root ?? ".");
   const stateDir = statePath(root, options.stateDir ?? DEFAULT_ENGRAM_STATE_DIR);
   const profileDir = join(stateDir, "profile");
   const imageDataprepDir = join(stateDir, "image-dataprep");
   const ontologyOutputDir = join(stateDir, "ontology");
 
-  const scratch: GraphifyScratchPaths = {
+  const scratch: EngramScratchPaths = {
     detect: join(stateDir, ".engram_detect.json"),
     detectSemantic: join(stateDir, ".engram_detect_semantic.json"),
     ast: join(stateDir, ".engram_ast.json"),
@@ -205,28 +189,11 @@ export function resolveGraphifyPaths(options: GraphifyPathOptions = {}): Graphif
       wikiDir: join(ontologyOutputDir, "wiki"),
     },
     scratch,
-    legacyRootScratch: {
-      detect: legacyWorkingFilePath(join(root, ".engram_detect.json")),
-      extract: legacyWorkingFilePath(join(root, ".engram_extract.json")),
-      analysis: legacyWorkingFilePath(join(root, ".engram_analysis.json")),
-      labels: legacyWorkingFilePath(join(root, ".engram_labels.json")),
-      incremental: legacyWorkingFilePath(join(root, ".engram_incremental.json")),
-      oldGraph: legacyWorkingFilePath(join(root, ".engram_old.json")),
-    },
   };
 }
 
 export function defaultGraphPath(root?: string): string {
-  return resolveGraphifyPaths({ root }).graph;
-}
-
-export function legacyGraphPath(root?: string): string {
-  return resolveGraphifyPaths({ root, stateDir: LEGACY_GRAPHIFY_STATE_DIR }).graph;
-}
-
-/** graph.json under the legacy `.graphify/` default (pre-rename). */
-export function graphifyCompatGraphPath(root?: string): string {
-  return resolveGraphifyPaths({ root, stateDir: DEFAULT_GRAPHIFY_STATE_DIR }).graph;
+  return resolveEngramPaths({ root }).graph;
 }
 
 /** The pre-rename spelling of an Engram working file, in the same directory. */
@@ -253,15 +220,14 @@ export function resolveGraphInputPath(graphPath?: string, root = "."): string {
 }
 
 export function defaultManifestPath(root?: string): string {
-  return resolveGraphifyPaths({ root }).manifest;
+  return resolveEngramPaths({ root }).manifest;
 }
 
 export function defaultTranscriptsDir(root?: string): string {
-  return resolveGraphifyPaths({ root }).transcriptsDir;
+  return resolveEngramPaths({ root }).transcriptsDir;
 }
 
-/** Historical state kinds are retained in this type for API compatibility. */
-export type WorktreeStateKind = "engram" | "graphify" | "graphify-out" | null;
+export type WorktreeStateKind = "engram" | null;
 
 export function detectWorktreeStateKind(root: string): WorktreeStateKind {
   requireMigratedState(root);

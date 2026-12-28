@@ -22,7 +22,7 @@ const cleanupDirs: string[] = [];
 function projectWithDetect(
   detect: Record<string, unknown> | null,
 ): string {
-  const root = join(tmpdir(), `graphify-cit-flags-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const root = join(tmpdir(), `engram-cit-flags-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   cleanupDirs.push(root);
   mkdirSync(join(root, ".engram"), { recursive: true });
   if (detect) {
@@ -134,7 +134,7 @@ describe("7b: `label --citation-cap` help is honest (no effect on label)", () =>
     console.log = (...a: unknown[]) => { out.push(a.join(" ")); };
     process.stdout.write = ((chunk: unknown) => { out.push(String(chunk)); return true; }) as typeof process.stdout.write;
     process.exit = ((): never => { throw new Error("__exit__"); }) as typeof process.exit;
-    process.argv = ["node", "graphify", "label", "--help"];
+    process.argv = ["node", "engram", "label", "--help"];
     try {
       await main();
     } catch (err) {

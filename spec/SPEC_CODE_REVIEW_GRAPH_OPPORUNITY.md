@@ -36,7 +36,7 @@ Engram does not adopt:
 Adopted as:
 
 - buildFirstHopSummary / firstHopSummaryToText
-- CLI: engram summary --graph .graphify/graph.json
+- CLI: engram summary --graph .engram/graph.json
 - MCP: first_hop_summary
 - skill guidance to use summary before deep traversal
 

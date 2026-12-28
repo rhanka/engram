@@ -34,7 +34,7 @@ function resolveToolVersion(): string {
       const pkg = JSON.parse(
         readFileSync(join(baseDir, rel, "package.json"), "utf-8"),
       ) as { name?: string; version?: string };
-      if ((pkg.name === "@sentropic/engram" || pkg.name === "@sentropic/graphify") && pkg.version) return pkg.version;
+      if (pkg.name === "@sentropic/engram" && pkg.version) return pkg.version;
     } catch {
       /* try the next layout */
     }
@@ -109,7 +109,7 @@ export function createFileGraphStore(config: GraphStoreConfig): FileGraphStore {
         return undefined;
       }
       if (typeof signature !== "string" || signature.length === 0) return undefined;
-      // The mirror file is its own GraphifyMeta record: the embedded
+      // The mirror file is its own EngramMeta record: the embedded
       // topology_signature identifies the snapshot, the file mtime is the
       // push time, and this tool is the writer.
       return {

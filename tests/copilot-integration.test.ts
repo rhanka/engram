@@ -13,7 +13,7 @@ describe("Copilot integration contract", () => {
   });
 
   it("installs and uninstalls the Copilot skill in ~/.copilot/skills", async () => {
-    const home = mkdtempSync(join(tmpdir(), "graphify-copilot-home-"));
+    const home = mkdtempSync(join(tmpdir(), "engram-copilot-home-"));
     tempDirs.push(home);
 
     const previousHome = process.env.HOME;
@@ -24,7 +24,7 @@ describe("Copilot integration contract", () => {
     try {
       const { main } = await import("../src/cli.js");
 
-      process.argv = ["node", "graphify", "copilot", "install"];
+      process.argv = ["node", "engram", "copilot", "install"];
       await main();
 
       const skillPath = join(home, ".copilot", "skills", "engram", "SKILL.md");
@@ -34,7 +34,7 @@ describe("Copilot integration contract", () => {
       expect(readFileSync(skillPath, "utf-8")).toContain("# /engram");
 
       process.chdir(home);
-      process.argv = ["node", "graphify", "copilot", "uninstall"];
+      process.argv = ["node", "engram", "copilot", "uninstall"];
       await main();
 
       expect(existsSync(skillPath)).toBe(false);

@@ -14,7 +14,7 @@ import type { OntologyCitation } from "../src/types.js";
 
 const cleanupDirs: string[] = [];
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-backfill-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-backfill-"));
   cleanupDirs.push(dir);
   return dir;
 }

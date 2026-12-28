@@ -10,7 +10,7 @@ import {
   ALL_KNOWN_STATE_DIRS,
   DEFAULT_ENGRAM_STATE_DIR,
   defaultManifestPath,
-  resolveGraphifyPaths,
+  resolveEngramPaths,
 } from "./paths.js";
 import { isMigrationDirectory, stateNames } from "./legacy-state-names.js";
 import { requireMigratedIgnore, requireMigratedStateEntry, requireMigratedStatePath } from "./legacy-state-guard.js";
@@ -520,13 +520,13 @@ function isNoiseDir(part: string): boolean {
   return false;
 }
 
-interface GraphifyIgnoreRule {
+interface EngramIgnoreRule {
   anchor: string;
   pattern: string;
   negated: boolean;
 }
 
-function parseGraphifyignoreLine(raw: string): { pattern: string; negated: boolean } | null {
+function parseEngramignoreLine(raw: string): { pattern: string; negated: boolean } | null {
   let line = raw.replace(/[\r\n]+$/g, "");
   line = line.replace(/(?<!\\) +$/g, "");
   line = line.replace(/^\s+/, "");
@@ -576,8 +576,8 @@ function ignoreDirectories(root: string): string[] {
   return dirs.reverse();
 }
 
-function loadGraphifyignore(root: string): GraphifyIgnoreRule[] {
-  const patterns: GraphifyIgnoreRule[] = [];
+function loadEngramignore(root: string): EngramIgnoreRule[] {
+  const patterns: EngramIgnoreRule[] = [];
   for (const dir of ignoreDirectories(root)) {
     // The first file wins even when empty, so a workspace can opt out of
     // inheriting the local Git ignore rules.
@@ -587,7 +587,7 @@ function loadGraphifyignore(root: string): GraphifyIgnoreRule[] {
       .find((candidate) => existsSync(candidate));
     if (ignoreFile === undefined) continue;
     for (const raw of readFileSync(ignoreFile, "utf-8").split(/\r?\n/)) {
-      const parsed = parseGraphifyignoreLine(raw);
+      const parsed = parseEngramignoreLine(raw);
       if (!parsed) continue;
       patterns.push({ anchor: dir, pattern: parsed.pattern, negated: parsed.negated });
     }
@@ -630,7 +630,7 @@ function matchesIgnorePattern(rel: string, name: string, pattern: string, anchor
   return false;
 }
 
-function isIgnored(filePath: string, root: string, patterns: GraphifyIgnoreRule[]): boolean {
+function isIgnored(filePath: string, root: string, patterns: EngramIgnoreRule[]): boolean {
   if (patterns.length === 0) return false;
 
   let ignored = false;
@@ -661,7 +661,7 @@ function isIgnored(filePath: string, root: string, patterns: GraphifyIgnoreRule[
 function walkDir(
   dir: string,
   root: string,
-  ignorePatterns: GraphifyIgnoreRule[],
+  ignorePatterns: EngramIgnoreRule[],
   followSymlinks: boolean,
   skipPrune: boolean,
   visitedDirs: Set<string> = new Set(),
@@ -759,7 +759,7 @@ function resolveCandidateFiles(
   }
   // Ensure .engram/memory under the requested root remains a possible input even when
   // the candidate inventory was built against a broader Git root.
-  const memoryDir = resolveGraphifyPaths({ root: rootResolved }).memoryDir;
+  const memoryDir = resolveEngramPaths({ root: rootResolved }).memoryDir;
   if (existsSync(memoryDir)) {
     for (const file of walkDir(memoryDir, rootResolved, [], followSymlinks, true)) {
       if (seen.has(file)) continue;
@@ -774,14 +774,14 @@ export function detect(root: string, options?: DetectOptions): DetectionResult {
   const followSymlinks = options?.followSymlinks ?? false;
   const rootResolved = resolve(root);
   requireMigratedStateEntry(rootResolved, "memory");
-  const paths = resolveGraphifyPaths({ root: rootResolved });
-  const ignorePatterns = loadGraphifyignore(rootResolved);
+  const paths = resolveEngramPaths({ root: rootResolved });
+  const ignorePatterns = loadEngramignore(rootResolved);
   // CLI --exclude patterns are anchored at the scan root and appended last
   // so they win over any .engramignore / .gitignore rules. Empty or whitespace-only
-  // entries are dropped via parseGraphifyignoreLine().
+  // entries are dropped via parseEngramignoreLine().
   if (options?.extraExcludes && options.extraExcludes.length > 0) {
     for (const raw of options.extraExcludes) {
-      const parsed = parseGraphifyignoreLine(raw);
+      const parsed = parseEngramignoreLine(raw);
       if (!parsed) continue;
       ignorePatterns.push({ anchor: rootResolved, pattern: parsed.pattern, negated: parsed.negated });
     }

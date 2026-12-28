@@ -13,15 +13,15 @@ export enum FileType {
 /** Confidence level for extracted relationships. */
 export type Confidence = "EXTRACTED" | "INFERRED" | "AMBIGUOUS";
 
-export type GraphifyInputScopeMode = "auto" | "committed" | "tracked" | "all";
+export type EngramInputScopeMode = "auto" | "committed" | "tracked" | "all";
 
-export type GraphifyResolvedInputScopeMode = Exclude<GraphifyInputScopeMode, "auto">;
+export type EngramResolvedInputScopeMode = Exclude<EngramInputScopeMode, "auto">;
 
 export type InputScopeSource = "cli" | "config" | "configured-default" | "default-auto";
 
 export interface InputScopeInspection {
-  requested_mode: GraphifyInputScopeMode;
-  resolved_mode: GraphifyResolvedInputScopeMode;
+  requested_mode: EngramInputScopeMode;
+  resolved_mode: EngramResolvedInputScopeMode;
   source: InputScopeSource;
   root: string;
   git_root?: string;
@@ -241,99 +241,99 @@ export interface PlatformConfig {
   claude_md: boolean;
 }
 
-export type GraphifyPdfOcrMode = "off" | "auto" | "always" | "dry-run";
-export type GraphifyLlmExecutionMode = "assistant" | "direct" | "batch" | "mesh" | "off";
-export type GraphifyImageArtifactSource = "ocr_crops" | "images" | "all";
+export type EngramPdfOcrMode = "off" | "auto" | "always" | "dry-run";
+export type EngramLlmExecutionMode = "assistant" | "direct" | "batch" | "mesh" | "off";
+export type EngramImageArtifactSource = "ocr_crops" | "images" | "all";
 
-export interface GraphifyProjectConfigProfile {
+export interface EngramProjectConfigProfile {
   path?: string;
 }
 
-export interface GraphifyProjectInputs {
+export interface EngramProjectInputs {
   corpus?: string[];
-  scope?: GraphifyInputScopeMode;
+  scope?: EngramInputScopeMode;
   registries?: string[];
   generated?: string[];
   exclude?: string[];
 }
 
-export interface GraphifyImageAnalysisCalibrationPolicy {
+export interface EngramImageAnalysisCalibrationPolicy {
   rules_path?: string;
   labels_path?: string;
 }
 
-export interface GraphifyImageAnalysisBatchPolicy {
+export interface EngramImageAnalysisBatchPolicy {
   completion_window?: string;
   output_dir?: string;
 }
 
-export interface GraphifyImageAnalysisPolicy {
+export interface EngramImageAnalysisPolicy {
   enabled?: boolean;
-  mode?: GraphifyLlmExecutionMode;
-  artifact_source?: GraphifyImageArtifactSource;
+  mode?: EngramLlmExecutionMode;
+  artifact_source?: EngramImageArtifactSource;
   caption_schema?: string;
   routing_profile?: string;
   primary_model?: string;
   deep_model?: string;
-  calibration?: GraphifyImageAnalysisCalibrationPolicy;
+  calibration?: EngramImageAnalysisCalibrationPolicy;
   max_markdown_context_chars?: number;
-  batch?: GraphifyImageAnalysisBatchPolicy;
+  batch?: EngramImageAnalysisBatchPolicy;
 }
 
-export interface GraphifyDataprepPolicy {
-  pdf_ocr?: GraphifyPdfOcrMode;
+export interface EngramDataprepPolicy {
+  pdf_ocr?: EngramPdfOcrMode;
   prefer_ocr_markdown?: boolean;
   use_extracted_pdf_images?: boolean;
   full_page_screenshot_vision?: boolean;
   citation_minimum?: "file" | "page" | "section" | "paragraph";
   preserve_source_structure?: boolean;
-  image_analysis?: GraphifyImageAnalysisPolicy;
+  image_analysis?: EngramImageAnalysisPolicy;
 }
 
-export interface GraphifyLlmExecutionTextJsonPolicy {
+export interface EngramLlmExecutionTextJsonPolicy {
   model?: string;
 }
 
-export interface GraphifyLlmExecutionVisionJsonPolicy {
+export interface EngramLlmExecutionVisionJsonPolicy {
   primary_model?: string;
   deep_model?: string;
 }
 
-export interface GraphifyLlmExecutionBatchPolicy {
+export interface EngramLlmExecutionBatchPolicy {
   provider?: string;
   completion_window?: string;
 }
 
-export interface GraphifyLlmExecutionMeshPolicy {
+export interface EngramLlmExecutionMeshPolicy {
   adapter?: string;
 }
 
-export interface GraphifyLlmExecutionPolicy {
-  mode?: GraphifyLlmExecutionMode;
+export interface EngramLlmExecutionPolicy {
+  mode?: EngramLlmExecutionMode;
   provider?: string;
-  text_json?: GraphifyLlmExecutionTextJsonPolicy;
-  vision_json?: GraphifyLlmExecutionVisionJsonPolicy;
-  batch?: GraphifyLlmExecutionBatchPolicy;
-  mesh?: GraphifyLlmExecutionMeshPolicy;
+  text_json?: EngramLlmExecutionTextJsonPolicy;
+  vision_json?: EngramLlmExecutionVisionJsonPolicy;
+  batch?: EngramLlmExecutionBatchPolicy;
+  mesh?: EngramLlmExecutionMeshPolicy;
 }
 
-export interface GraphifyOutputPolicy {
+export interface EngramOutputPolicy {
   state_dir?: string;
   write_wiki?: boolean;
   write_profile_report?: boolean;
-  ontology?: GraphifyProjectOntologyOutputPolicy;
+  ontology?: EngramProjectOntologyOutputPolicy;
 }
 
-export interface GraphifyProjectOntologyOutputPolicy {
-  reconciliation?: GraphifyProjectOntologyReconciliationPolicy;
+export interface EngramProjectOntologyOutputPolicy {
+  reconciliation?: EngramProjectOntologyReconciliationPolicy;
 }
 
-export interface GraphifyProjectOntologyReconciliationPolicy {
+export interface EngramProjectOntologyReconciliationPolicy {
   decisions_path?: string;
   patches_path?: string;
 }
 
-export interface GraphifyStorageMirrorConfig {
+export interface EngramStorageMirrorConfig {
   backend: string;
   uri?: string;
   user?: string;
@@ -357,18 +357,18 @@ export interface GraphifyStorageMirrorConfig {
   };
 }
 
-export interface GraphifyStorageConfig {
-  mirrors?: GraphifyStorageMirrorConfig[];
+export interface EngramStorageConfig {
+  mirrors?: EngramStorageMirrorConfig[];
 }
 
-export interface GraphifyProjectConfig {
+export interface EngramProjectConfig {
   version?: number;
-  profile?: GraphifyProjectConfigProfile;
-  inputs?: GraphifyProjectInputs;
-  dataprep?: GraphifyDataprepPolicy;
-  llm_execution?: GraphifyLlmExecutionPolicy;
-  outputs?: GraphifyOutputPolicy;
-  storage?: GraphifyStorageConfig;
+  profile?: EngramProjectConfigProfile;
+  inputs?: EngramProjectInputs;
+  dataprep?: EngramDataprepPolicy;
+  llm_execution?: EngramLlmExecutionPolicy;
+  outputs?: EngramOutputPolicy;
+  storage?: EngramStorageConfig;
 }
 
 export interface NormalizedStorageMirrorConfig {
@@ -406,7 +406,7 @@ export interface NormalizedProjectProfile {
 
 export interface NormalizedProjectInputs {
   corpus: string[];
-  scope: GraphifyInputScopeMode;
+  scope: EngramInputScopeMode;
   scope_source: Extract<InputScopeSource, "config" | "configured-default">;
   registries: string[];
   registrySources: Record<string, string>;
@@ -428,8 +428,8 @@ export interface NormalizedImageAnalysisBatchPolicy {
 
 export interface NormalizedImageAnalysisPolicy {
   enabled: boolean;
-  mode: GraphifyLlmExecutionMode;
-  artifact_source: GraphifyImageArtifactSource;
+  mode: EngramLlmExecutionMode;
+  artifact_source: EngramImageArtifactSource;
   caption_schema: string;
   routing_profile: string;
   primary_model: string | null;
@@ -440,7 +440,7 @@ export interface NormalizedImageAnalysisPolicy {
 }
 
 export interface NormalizedDataprepPolicy {
-  pdf_ocr: GraphifyPdfOcrMode;
+  pdf_ocr: EngramPdfOcrMode;
   prefer_ocr_markdown: boolean;
   use_extracted_pdf_images: boolean;
   full_page_screenshot_vision: boolean;
@@ -450,7 +450,7 @@ export interface NormalizedDataprepPolicy {
 }
 
 export interface NormalizedLlmExecutionPolicy {
-  mode: GraphifyLlmExecutionMode;
+  mode: EngramLlmExecutionMode;
   provider: string | null;
   text_json: { model: string };
   vision_json: { primary_model: string; deep_model: string };

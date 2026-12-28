@@ -335,7 +335,7 @@
     color: var(--st-semantic-text-primary, #0f172a);
     /* BUG A: min-width:0 lets this grid cell shrink under a long token; pair it
        with overflow-wrap:anywhere + word-break so a long unbreakable Source
-       path (e.g. `.graphify/converted/pdf/…_1eaf490f229c.md:Section 1.2.3 — Et
+       path (e.g. `.engram/converted/pdf/…_1eaf490f229c.md:Section 1.2.3 — Et
        demain?`) breaks and wraps inside the panel instead of clipping right. */
     min-width: 0;
     overflow-wrap: anywhere;
@@ -486,7 +486,7 @@
     flex-shrink: 0;
   }
   /* BUG A: the citation FILE path renders as a DS Collapsible trigger title
-     (e.g. ".graphify/converted/pdf/CONTRIBUATION_AI_AERONAUTIQUE_…md"). Its
+     (e.g. ".engram/converted/pdf/CONTRIBUATION_AI_AERONAUTIQUE_…md"). Its
      long unbreakable token must wrap, otherwise it widens the nested accordion
      and the whole right rail into a horizontal scroll. Scope the wrap to the
      citation-file triggers only so other (short) titles are unaffected. */

@@ -10,7 +10,7 @@ import * as extractionBatchApi from "../src/extraction-batch.js";
 const cleanupDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-public-api-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-public-api-"));
   cleanupDirs.push(dir);
   return dir;
 }
@@ -79,8 +79,8 @@ describe("public API compatibility", () => {
     expect(typeof api.reviewBenchmarkToMarkdown).toBe("function");
     expect(typeof api.buildCommitRecommendation).toBe("function");
     expect(typeof api.commitRecommendationToText).toBe("function");
-    expect(typeof api.planGraphifyOutMigration).toBe("function");
-    expect(typeof api.migrateGraphifyOut).toBe("function");
+    expect(typeof api.planLegacyOutputMigration).toBe("function");
+    expect(typeof api.migrateLegacyOutput).toBe("function");
     expect(typeof api.migrationResultToText).toBe("function");
     expect(typeof api.validateProfileExtraction).toBe("function");
     expect(typeof api.profileValidationResultToMarkdown).toBe("function");

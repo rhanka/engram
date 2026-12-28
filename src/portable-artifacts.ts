@@ -325,8 +325,8 @@ function walkFiles(root: string, dir: string, out: string[]): void {
   }
 }
 
-export function scanPortableGraphifyArtifacts(graphifyDir: string = ".engram"): PortableCheckResult {
-  const root = resolve(graphifyDir);
+export function scanPortableEngramArtifacts(stateDir: string = ".engram"): PortableCheckResult {
+  const root = resolve(stateDir);
   requireMigratedStatePath(root);
   requireMigratedWorkingFiles(root);
   const checkedFiles: string[] = [];
@@ -338,7 +338,7 @@ export function scanPortableGraphifyArtifacts(graphifyDir: string = ".engram"): 
       ok: false,
       checkedFiles,
       ignoredLocalFiles,
-      issues: [{ path: portablePath(graphifyDir), value: portablePath(graphifyDir), kind: "absolute_path" }],
+      issues: [{ path: portablePath(stateDir), value: portablePath(stateDir), kind: "absolute_path" }],
     };
   }
 

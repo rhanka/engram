@@ -246,7 +246,7 @@ export async function fetchModelsManifest() {
 
 /**
  * EVOL 2.a: fetch the standalone `class-hierarchies.json` artifact (schema
- * `graphify_ontology_class_hierarchies_v1`) that drives the ontology-class
+ * `engram_ontology_class_hierarchies_v1`) that drives the ontology-class
  * display toggle. Tries the same-origin server route first, then the
  * bundle-relative static copy (resolved under the active model's dir in a
  * multi-model bundle). Resolves `null` when absent — the toggle then injects
@@ -270,7 +270,7 @@ export async function fetchClassHierarchies() {
 }
 
 /**
- * Lot 2: fetch the `scene-hierarchies.json` sidecar (graphify_scene_hierarchies_v1)
+ * Lot 2: fetch the `scene-hierarchies.json` sidecar (engram_scene_hierarchies_v1)
  * — the standalone registry process forests (ABP / PROCESS_STD / org unit trees) the
  * Hierarchies rail navigates. Same resolution ladder as fetchClassHierarchies:
  * inlined offline bundle → same-origin server route → bundle-relative static
@@ -418,7 +418,7 @@ export async function fetchReconciliationCandidates() {
  * POST a patch to one of the write routes. On a loopback --write server no
  * bearer token is required (SVELTE-7); the server applies/validates the patch.
  * @param {"validate"|"dry-run"|"apply"} route
- * @param {object} patch  a graphify_ontology_patch_v1 document
+ * @param {object} patch  a engram_ontology_patch_v1 document
  */
 export async function postPatch(route, patch) {
   const res = await fetch(`/api/ontology/patch/${route}`, {

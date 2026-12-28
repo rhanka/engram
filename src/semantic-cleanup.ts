@@ -6,7 +6,7 @@
  * graph-level pair of the wiki-level stale-node filter shipped in
  * F-0816-P4 (`src/wiki.ts > toWiki`). Where the wiki filter rescues the
  * render path from a drifted analysis JSON, this pre-render cleanup keeps
- * `.graphify/graph.json` itself from carrying dangling references when a
+ * `.engram/graph.json` itself from carrying dangling references when a
  * source file has been deleted between two builds.
  *
  * Ordering note vs. P4 wiki cleanup: this cleanup runs *before* the wiki

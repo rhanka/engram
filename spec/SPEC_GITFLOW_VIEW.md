@@ -38,7 +38,7 @@ Implementation surfaces:
 | Branch-label legibility policy | `packages/graph/src/gitflow-labels.ts` (spec: SPEC_GITFLOW_LABELS.md) |
 | Historical data producer | `src/agent-stats/project-graph.ts`. Agent-stats now lives in the h2a package `@sentropic/agent-stats`. |
 | All-repos build script | `.graphify/scratch/build-multi-gitflow.mjs` |
-| Live UAT page | `.graphify/uat/gitflow-live/index.html` |
+| Live UAT page | `.engram/uat/gitflow-live/index.html` |
 
 ## 2. Visual grammar
 
@@ -94,7 +94,7 @@ implemented in `layout-gitflow.ts` (header contract at `layout-gitflow.ts:1-43`)
   sub-positions each Session under the first placed commit it `produced` (fallback: near
   its touched branch's tip), stacked at `sessionGap × (1 + 0.6k)` below the anchor
   (`:639-666`). The consumer draws them as small triangles coloured by agent kind — see
-  the live page (`.graphify/uat/gitflow-live/index.html:51,101`: claude amber, codex
+  the live page (`.engram/uat/gitflow-live/index.html:51,101`: claude amber, codex
   sky, gemini/agy green).
 - **Branch nodes are the label carriers**, positioned at the lane start (inset
   `0.6 × rankGap` left of the first commit, lifted `0.4 × laneGap` above the lane line
@@ -140,7 +140,7 @@ Canvas2D fallback, the WebGL2 instanced-edge path, and hit-testing (`:534-537`).
 
 The layout's `edgeHints` (§4.2) map onto these styles 1:1: `flow-port` +
 `arrow: true|false` → codes 1/3, `flow-port-reverse` + `arrow` → codes 2/4 (see the
-fixture builder in `.graphify/uat/gitflow-live/index.html:103-112`).
+fixture builder in `.engram/uat/gitflow-live/index.html:103-112`).
 
 ## 4. Layout API — `computeGitFlowPositions`
 
@@ -241,7 +241,7 @@ Two sizing knobs live on this view's boundary and are worth naming:
   `gitFlowLabelBoxHeightPx(options)` (`gitflow-labels.ts:396-401`) →
   `GraphRendererOptions.boxBaseHeightPx` (`types.ts:257`, resolved `renderer.ts:1095`) — so the policy's
   collision AABBs equal the drawn pills (see the live page,
-  `.graphify/uat/gitflow-live/index.html:215`).
+  `.engram/uat/gitflow-live/index.html:215`).
 
 ## 6. Data pipeline
 
@@ -249,15 +249,15 @@ The historical pipeline used the former agent-stats commands shown below.
 The Engram CLI still provides the merge step.
 
 ```
-graphify agent-stats sync                          # parse transcripts → facts
-graphify agent-stats project-graph \
+engram agent-stats sync                          # parse transcripts → facts
+engram agent-stats project-graph \
   --config cfg.json --out graph.json \
   --git-since all --git-max-count 3000             # per-repo Commit/Branch/Session DAG
-graphify merge-graphs a.json b.json … --out m.json # multi-repo union
+engram merge-graphs a.json b.json … --out m.json # multi-repo union
 node .graphify/scratch/build-multi-gitflow.mjs     # the all-repos orchestration of the above
 ```
 
-- **Historical producer** — `graphify agent-stats project-graph` built
+- **Historical producer** — `engram agent-stats project-graph` built
   the rename-aware project graph of #257. Relevant options: `--config` (ProjectIdentity
   JSON), `--out`, `--no-commits`, `--no-branches`, `--git-since <date>` (hybrid git
   skeleton window, default `"6 months ago"`, `all` = full history) and
@@ -275,12 +275,12 @@ node .graphify/scratch/build-multi-gitflow.mjs     # the all-repos orchestration
   collisions rewrite to `commit_<repo>__<sha7>`, `:122-151`), runs `merge-graphs`, slims
   to the live-page shape — nodes `{id, type, repo, name?, agent?, t?}`, edges
   `{source, target, relation}` restricted to the six view relations (`:42-44,164-184`)
-  — into `.graphify/uat/gitflow-live/real-graph.json`, and prints an honest per-repo
+  — into `.engram/uat/gitflow-live/real-graph.json`, and prints an honest per-repo
   summary table.
 
 ## 7. Live UAT page
 
-`.graphify/uat/gitflow-live/index.html` — the shipped reference consumer (Canvas2D
+`.engram/uat/gitflow-live/index.html` — the shipped reference consumer (Canvas2D
 backend). Serve the directory statically (node static server) and open `index.html`.
 
 URL parameters (all optional):
@@ -313,7 +313,7 @@ Known limits (deliberate, tracked):
 
 - **`merged-as` producer emission is pending.** The layout + renderer implement the full
   merge grammar (§2), and the demo scene exercises it
-  (`.graphify/uat/gitflow-live/index.html:141-143`), but
+  (`.engram/uat/gitflow-live/index.html:141-143`), but
   `agent-stats project-graph` does not emit `merged-as` yet — it requires PR-merge
   detection on the producer side. Until that lands, real-data views show fork descents
   and lane intervals but no ascending merge connectors, and merged branches' lanes free

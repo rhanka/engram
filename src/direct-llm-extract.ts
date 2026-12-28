@@ -188,7 +188,7 @@ export function createDirectSemanticExtractionClient(
   const provider = options.provider;
   const model = options.model?.trim() || defaultDirectLlmModel(provider);
   // Instance injection (parity with wiki `clients.mesh`): use the caller's
-  // client verbatim when provided; otherwise build the direct backend. graphify
+  // client verbatim when provided; otherwise build the direct backend. engram
   // never sees the injected client's transport.
   const textClient = options.textClient ?? createDirectTextJsonClient({ provider, model });
   return {

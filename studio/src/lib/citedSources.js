@@ -3,9 +3,9 @@
  * ADAPTER the published @sentropic/cited-source-viewer deliberately does NOT
  * ship (its API takes pure props + resolver/href callbacks, SPEC_WP_
  * CITED_SOURCE_VIZ §S.3). None of this is provided by the lib: it is all
- * graphify-specific and stays local by design.
+ * engram-specific and stays local by design.
  *
- * Everything graphify-specific lives HERE, outside the pure library
+ * Everything engram-specific lives HERE, outside the pure library
  * CitedSourceViewer component (frozen seam, §S.3 "per-consumer adapter"):
  *   - node.citations (OntologyCitation[]) -> CitedSourceRef[] via the FROZEN
  *     public converters (src/cited-source-refs.ts, exported since PR #260);
@@ -185,13 +185,13 @@ function looksLikePdf(locator) {
  *
  * A PDF corpus is OCR'd to markdown before extraction, so a citation's
  * `source_file` is the CONVERTED artifact — e.g.
- * `.graphify/converted/pdf/AM10014.02.01.09_R19.page-images_7668479ef707.md`.
+ * `.engram/converted/pdf/AM10014.02.01.09_R19.page-images_7668479ef707.md`.
  * That is a true provenance step, but it is NOT the document the reader wants
  * to see: showing it presents a machine intermediate as if it were the source,
  * with none of the original's pagination, figures or layout.
  *
  * The exporter records the chain in `sources/provenance.json`
- * (`graphify_cited_source_provenance_v1`), mapping each cited locator to its
+ * (`engram_cited_source_provenance_v1`), mapping each cited locator to its
  * original. When the original is bundled we open THAT, at the citation's page;
  * the markdown stays as the intermediate breadcrumb rather than the presented
  * artifact. When it is not bundled (a PDF corpus can run to tens of GB — the
@@ -292,7 +292,7 @@ export function resolveSourceChain(ref, provenance) {
 
 /**
  * Normalize a citation locator (usually a project-relative `source_file` such
- * as `corpus/report.pdf` or `.graphify/converted/pdf/report.md`) into the
+ * as `corpus/report.pdf` or `.engram/converted/pdf/report.md`) into the
  * bundle-relative path under `sources/`. Mirrors the exporter's layout
  * (src/studio-export.ts, `--include-sources`): the file keeps its
  * project-relative path, minus any leading `./`.

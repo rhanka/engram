@@ -23,25 +23,25 @@ afterEach(() => {
 
 function initRepo(dir: string): void {
   execGit(dir, ["init", "-q"]);
-  execGit(dir, ["config", "user.email", "graphify@example.test"]);
-  execGit(dir, ["config", "user.name", "Graphify Test"]);
+  execGit(dir, ["config", "user.email", "engram@example.test"]);
+  execGit(dir, ["config", "user.name", "Engram Test"]);
 }
 
 describe("repo clone helpers", () => {
   it("computes the default GitHub clone destination under ~/.engram/repos", () => {
-    const cacheRoot = tempDir("graphify-clone-cache-");
+    const cacheRoot = tempDir("engram-clone-cache-");
     const destination = defaultCloneDestination("https://github.com/acme/alpha", cacheRoot);
     expect(destination).toBe(join(cacheRoot, "acme", "alpha"));
   });
 
   it("clones a local repository into an explicit destination", () => {
-    const source = tempDir("graphify-clone-source-");
+    const source = tempDir("engram-clone-source-");
     initRepo(source);
     writeFileSync(join(source, "README.md"), "# hello\n", "utf-8");
     execGit(source, ["add", "README.md"]);
     execGit(source, ["commit", "-q", "-m", "init"]);
 
-    const destination = join(tempDir("graphify-clone-dest-"), "cloned");
+    const destination = join(tempDir("engram-clone-dest-"), "cloned");
     const result = cloneRepo({ url: source, outDir: destination });
 
     expect(result.path).toBe(destination);
@@ -51,13 +51,13 @@ describe("repo clone helpers", () => {
   });
 
   it("reuses an existing clone and pulls the latest commit", () => {
-    const source = tempDir("graphify-clone-reuse-source-");
+    const source = tempDir("engram-clone-reuse-source-");
     initRepo(source);
     writeFileSync(join(source, "README.md"), "# hello\n", "utf-8");
     execGit(source, ["add", "README.md"]);
     execGit(source, ["commit", "-q", "-m", "init"]);
 
-    const destination = join(tempDir("graphify-clone-reuse-dest-"), "cloned");
+    const destination = join(tempDir("engram-clone-reuse-dest-"), "cloned");
     cloneRepo({ url: source, outDir: destination });
 
     writeFileSync(join(source, "CHANGELOG.md"), "v2\n", "utf-8");

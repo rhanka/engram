@@ -3,8 +3,8 @@
   "sourcePath": "__FIXTURE_ROOT__/engram.yaml",
   "configDir": "__FIXTURE_ROOT__",
   "profile": {
-    "path": "graphify/ontology-profile.yaml",
-    "resolvedPath": "__FIXTURE_ROOT__/graphify/ontology-profile.yaml"
+    "path": "profile/ontology-profile.yaml",
+    "resolvedPath": "__FIXTURE_ROOT__/profile/ontology-profile.yaml"
   },
   "inputs": {
     "corpus": [

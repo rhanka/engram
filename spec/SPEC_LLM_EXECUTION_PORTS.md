@@ -41,7 +41,7 @@ Without explicit ports, provider logic will leak into PDF/OCR preparation, image
 - Do not make Engram responsible for organization-wide model governance.
 - Do not add embeddings or vector stores.
 - Do not make provider calls during default `$engram`.
-- Do not store raw API keys in `.graphify/`.
+- Do not store raw API keys in `.engram/`.
 
 ## Compatibility Contract
 
@@ -112,12 +112,12 @@ llm_execution:
   mode: assistant
   provider: none
   text_json:
-    model: env:GRAPHIFY_TEXT_MODEL
+    model: env:ENGRAM_TEXT_MODEL
   vision_json:
-    primary_model: env:GRAPHIFY_IMAGE_PRIMARY_MODEL
-    deep_model: env:GRAPHIFY_IMAGE_DEEP_MODEL
+    primary_model: env:ENGRAM_IMAGE_PRIMARY_MODEL
+    deep_model: env:ENGRAM_IMAGE_DEEP_MODEL
   batch:
-    provider: env:GRAPHIFY_BATCH_PROVIDER
+    provider: env:ENGRAM_BATCH_PROVIDER
     completion_window: 24h
 ```
 
@@ -126,8 +126,8 @@ Rules:
 - `mode: assistant` is valid without provider credentials.
 - `mode: direct` requires a supported provider and provider credential environment variable.
 - `mode: batch` requires a provider adapter and credentials.
-- `mode: mesh` requires an explicitly injected `TextJsonGenerationClient`; config does not resolve an adapter package or module. `llm_execution.mesh.adapter` is rejected. Construct the runtime with `createGraphifyMesh`, wrap it with `meshTextJsonClient` from the ESM-only `@sentropic/graphify/llm-mesh` subpath, and inject it into the intended stage.
-- Response validation belongs to the consumer and runs before routed completion. Validation-bearing calls require a mesh exposing `generateValidated`, as returned by `createGraphifyMesh`; a plain `LlmMesh` is rejected before generation for those calls.
+- `mode: mesh` requires an explicitly injected `TextJsonGenerationClient`; config does not resolve an adapter package or module. `llm_execution.mesh.adapter` is rejected. Construct the runtime with `createEngramMesh`, wrap it with `meshTextJsonClient` from the ESM-only `@sentropic/engram/llm-mesh` subpath, and inject it into the intended stage.
+- Response validation belongs to the consumer and runs before routed completion. Validation-bearing calls require a mesh exposing `generateValidated`, as returned by `createEngramMesh`; a plain `LlmMesh` is rejected before generation for those calls.
 - `env:NAME` references are resolved at runtime and never written back with secret values.
 - Model names are never implied by Engram core.
 
@@ -201,7 +201,7 @@ Secrets can be supplied by:
 Secrets must not be:
 
 - committed to Engram examples
-- written to `.graphify/`
+- written to `.engram/`
 - embedded in manifests
 - included in reports
 - printed in command output
@@ -296,4 +296,4 @@ Automated tests should cover:
 - Run image dataprep in `assistant` mode and verify only manifest/prompt artifacts are written.
 - Run batch export with mocked provider config and verify JSONL is created without submitting.
 - Import synthetic batch results and verify normalized sidecars pass schema validation.
-- Run with a fake secret and verify it is absent from `.graphify/` artifacts and reports.
+- Run with a fake secret and verify it is absent from `.engram/` artifacts and reports.

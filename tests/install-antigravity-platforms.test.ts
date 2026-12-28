@@ -101,11 +101,11 @@ describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
           PreToolUse: [
             {
               matcher: "Bash",
-              hooks: [{ type: "command", command: "echo graphify query nudge || true" }],
+              hooks: [{ type: "command", command: "echo engram query nudge || true" }],
             },
             {
               matcher: "Read|Glob",
-              hooks: [{ type: "command", command: "echo graphify read nudge || true" }],
+              hooks: [{ type: "command", command: "echo engram read nudge || true" }],
             },
             {
               matcher: "Bash",
@@ -119,7 +119,7 @@ describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
     // Create a CLAUDE.md with Engram section.
     writeFileSync(
       join(projectDir, "CLAUDE.md"),
-      "# Project\n\n## graphify\nSome graphify content\n",
+      "# Project\n\n## engram\nSome engram content\n",
       "utf-8",
     );
 
@@ -133,7 +133,7 @@ describe("M23 — claudeUninstall removes global skill tree (e35b0ac)", () => {
     );
 
     // Engram hooks removed.
-    expect(commands.some((c) => c.includes("graphify"))).toBe(false);
+    expect(commands.some((c) => c.includes("engram"))).toBe(false);
     // unrelated hook preserved.
     expect(commands.some((c) => c.includes("some-other-tool"))).toBe(true);
   });
@@ -158,7 +158,7 @@ describe("Antigravity registers the Read/Glob PreToolUse hook", () => {
     expect(matchers).toContain("Bash");
   });
 
-  it("Read|Glob hook command references .graphify/graph.json", () => {
+  it("Read|Glob hook command references .engram/graph.json", () => {
     const projectDir = mkdtempSync(join(tmpdir(), "engram-m24-readhook-cmd-"));
     tempDirs.push(projectDir);
 
@@ -178,9 +178,9 @@ describe("Antigravity registers the Read/Glob PreToolUse hook", () => {
     expect(readHook).toBeDefined();
     const cmd = (readHook?.hooks ?? [])[0]?.command ?? "";
     // The command should check for the graph file before nudging.
-    expect(cmd).toContain(".graphify/graph.json");
+    expect(cmd).toContain(".engram/graph.json");
     // The additionalContext must include Engram guidance.
-    expect(cmd).toContain("graphify");
+    expect(cmd).toContain("engram query");
   });
 
   it("installClaudeHook idempotently deduplicates both hooks on re-install", () => {

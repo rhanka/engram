@@ -9,7 +9,7 @@ import {
   runConfiguredDataprep,
 } from "../src/configured-dataprep.js";
 import { loadProjectConfig } from "../src/project-config.js";
-import { resolveGraphifyPaths } from "../src/paths.js";
+import { resolveEngramPaths } from "../src/paths.js";
 import type { DetectionResult, FileType } from "../src/types.js";
 import type { SemanticPreparationOptions, SemanticPreparationResult } from "../src/semantic-prepare.js";
 
@@ -93,7 +93,7 @@ describe("configured ontology dataprep", () => {
 
   it("runs dataprep through configured roots and writes profile artifacts", async () => {
     const root = makeProject();
-    const paths = resolveGraphifyPaths({ root, stateDir: ".engram" });
+    const paths = resolveEngramPaths({ root, stateDir: ".engram" });
     const semanticCalls: SemanticPreparationOptions[] = [];
 
     const result = await runConfiguredDataprep(root, {

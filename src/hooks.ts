@@ -42,7 +42,7 @@ engram_should_skip() {
 }
 
 engram_has_state() {
-    [ -d ".engram" ] || [ -f ".graphify/graph.json" ] || [ -f "graphify-out/graph.json" ] || [ -d ".graphify" ] || [ -d "graphify-out" ]
+    [ -d ".engram" ]
 }
 
 engram_mark_stale() {
@@ -60,10 +60,6 @@ engram_mark_stale() {
 engram_detect_cmd() {
     if command -v engram >/dev/null 2>&1; then
         ENGRAM_CMD="engram"
-        return 0
-    fi
-    if command -v graphify >/dev/null 2>&1; then
-        ENGRAM_CMD="graphify"
         return 0
     fi
     echo "[engram hook] engram not found. Install with: npm install -g @sentropic/engram"
@@ -190,20 +186,9 @@ const HOOKS: HookDefinition[] = [
 ];
 
 const MERGE_DRIVER_NAME = "engram-json";
-const LEGACY_MERGE_DRIVER_NAME = "graphify-json";
 const MERGE_DRIVER_COMMAND = "engram merge-driver %O %A %B";
 const MERGE_DRIVER_LABEL = "Engram graph.json merge driver";
-const GRAPH_GITATTR_LINES = [".engram", ".graphify", "graphify-out"]
-  .map((dir) => `${dir}/graph.json merge=${MERGE_DRIVER_NAME}`);
-const LEGACY_GRAPH_GITATTR_LINES = [".graphify", "graphify-out"]
-  .map((dir) => `${dir}/graph.json merge=${LEGACY_MERGE_DRIVER_NAME}`);
-
-function legacyHookBlockRegex(definition: HookDefinition): RegExp {
-  return hookBlockRegex(
-    definition.marker.replace("# engram-", "# graphify-"),
-    definition.markerEnd.replace("# engram-", "# graphify-"),
-  );
-}
+const GRAPH_GITATTR_LINE = ".engram/graph.json merge=" + MERGE_DRIVER_NAME;
 
 function installHook(hooksDir: string, definition: HookDefinition): string {
   const hookPath = join(hooksDir, definition.name);
@@ -212,11 +197,8 @@ function installHook(hooksDir: string, definition: HookDefinition): string {
   if (existsSync(hookPath)) {
     const content = readFileSync(hookPath, "utf-8");
     const regex = hookBlockRegex(definition.marker, definition.markerEnd);
-    const legacyRegex = legacyHookBlockRegex(definition);
-    if (regex.test(content) || legacyRegex.test(content)) {
-      const updated = regex.test(content)
-        ? content.replace(legacyRegex, "").replace(regex, script)
-        : content.replace(legacyRegex, script);
+    if (regex.test(content)) {
+      const updated = content.replace(regex, script);
       if (updated === content) return `already installed at ${hookPath}`;
       writeFileSync(hookPath, updated.trimEnd() + "\n", "utf-8");
       chmodSync(hookPath, 0o755);
@@ -237,9 +219,7 @@ function uninstallHook(hooksDir: string, definition: HookDefinition): string {
   if (!existsSync(hookPath)) return `no ${definition.name} hook found - nothing to remove.`;
 
   const content = readFileSync(hookPath, "utf-8");
-  const stripped = content
-    .replace(hookBlockRegex(definition.marker, definition.markerEnd), "")
-    .replace(legacyHookBlockRegex(definition), "");
+  const stripped = content.replace(hookBlockRegex(definition.marker, definition.markerEnd), "");
   if (stripped === content) {
     return `Engram hook not found in ${definition.name} - nothing to remove.`;
   }
@@ -271,12 +251,8 @@ function installGraphAttributes(worktreeRoot: string): string {
   const existing = readTextFile(attrPath);
   const normalized = existing.replace(/\r\n/g, "\n");
   const lines = normalized.length > 0 ? normalized.trimEnd().split("\n") : [];
-  const kept = lines.filter((line) => !LEGACY_GRAPH_GITATTR_LINES.includes(line));
-  const missing = GRAPH_GITATTR_LINES.filter((line) => !kept.includes(line));
-  if (missing.length === 0 && kept.length === lines.length) {
-    return "already installed";
-  }
-  const updatedLines = [...kept, ...missing];
+  if (lines.includes(GRAPH_GITATTR_LINE)) return "already installed";
+  const updatedLines = [...lines, GRAPH_GITATTR_LINE];
   writeFileSync(attrPath, updatedLines.join("\n") + "\n", "utf-8");
   return existing.length > 0 ? "updated" : "installed";
 }
@@ -288,9 +264,7 @@ function uninstallGraphAttributes(worktreeRoot: string): string {
   }
   const existing = readTextFile(attrPath).replace(/\r\n/g, "\n");
   const lines = existing.trimEnd().split("\n");
-  const filtered = lines.filter((line) =>
-    !GRAPH_GITATTR_LINES.includes(line) && !LEGACY_GRAPH_GITATTR_LINES.includes(line),
-  );
+  const filtered = lines.filter((line) => line !== GRAPH_GITATTR_LINE);
   if (filtered.length === lines.length) {
     return "not installed";
   }
@@ -302,13 +276,9 @@ function uninstallGraphAttributes(worktreeRoot: string): string {
   return "removed";
 }
 
-function mergeDriverConfigStatus(path: string): "installed" | "legacy (run engram hook install)" | "not installed" {
+function mergeDriverConfigStatus(path: string): "installed" | "not installed" {
   const driver = safeExecGit(path, ["config", "--local", "--get", `merge.${MERGE_DRIVER_NAME}.driver`]);
-  if (driver === MERGE_DRIVER_COMMAND) return "installed";
-  const legacyDriver = safeExecGit(path, ["config", "--local", "--get", `merge.${LEGACY_MERGE_DRIVER_NAME}.driver`]);
-  return legacyDriver === "graphify merge-driver %O %A %B"
-    ? "legacy (run engram hook install)"
-    : "not installed";
+  return driver === MERGE_DRIVER_COMMAND ? "installed" : "not installed";
 }
 
 function installMergeDriverConfig(path: string): string {
@@ -416,7 +386,6 @@ export function uninstall(path: string = "."): string {
   ));
   hookLines.push(`.gitattributes: ${uninstallGraphAttributes(context.worktreeRoot)}`);
   hookLines.push(`merge.${MERGE_DRIVER_NAME}.driver: ${uninstallMergeDriverConfig(context.worktreeRoot, MERGE_DRIVER_NAME)}`);
-  uninstallMergeDriverConfig(context.worktreeRoot, LEGACY_MERGE_DRIVER_NAME);
   return hookLines.join("\n");
 }
 
@@ -427,7 +396,7 @@ export function uninstall(path: string = "."): string {
 // keep their rebuild/attribute/merge-driver behavior untouched. The live path
 // below installs only short bounded signals: a pinned/verified installed
 // executable plus an injected host sink. It never invokes npm/npx, never
-// writes graph attributes or Git config, never touches `.graphify/needs_update`
+// writes graph attributes or Git config, never touches `.engram/needs_update`
 // (or any worktree marker), performs no rebuild/export/network work, and
 // preserves third-party hook content. Live activation never calls an
 // installer; there is no activation entry point in this module to do so.
@@ -456,7 +425,7 @@ export const LIVE_HOOK_NAMES = [
 export type LiveHookName = (typeof LIVE_HOOK_NAMES)[number];
 const LIVE_HOOK_SET: ReadonlySet<string> = new Set(LIVE_HOOK_NAMES);
 /** Installed-executable lookup order. `npm`/`npx` are never candidates. */
-const INSTALLED_EXECUTABLE_CANDIDATES = ["engram", "graphify"] as const;
+const INSTALLED_EXECUTABLE_CANDIDATES = ["engram"] as const;
 /** Suffix naming the preserved third-party hook chained by the dispatcher. */
 const LIVE_CHAIN_SUFFIX = ".engram-live-user";
 const EXECUTABLE_PROBE_TIMEOUT_MS = 2000;
@@ -505,7 +474,7 @@ export function resolveInstalledExecutablePath(opts: { pathEnv?: string } = {}):
 
 /**
  * Verify the selected executable actually supports the `hook-signal` dispatch:
- * a stat/X_OK check alone would pin `/usr/bin/true` or an outdated `graphify`
+ * a stat/X_OK check alone would pin `/usr/bin/true` or an outdated Engram executable
  * and produce silently inoperative hooks. The probe must exit 0 and answer
  * with the exact expected token.
  */
@@ -538,8 +507,8 @@ function verifyInstalledExecutable(explicit: string | undefined, pathEnv: string
     const found = resolveInstalledExecutablePath(pathEnv === undefined ? {} : { pathEnv });
     if (found === null) {
       throw new Error(
-        "Live hook setup found no installed engram executable in PATH " +
-          "(looked for `engram`, then `graphify`). Refusing implicit package-manager " +
+        "Live hook setup found no installed engram executable in PATH. " +
+          "Refusing implicit package-manager " +
           "fallback: install the binary first, then rerun this explicit command.",
       );
     }
@@ -1033,15 +1002,13 @@ export function status(path: string = "."): string {
     const hookPath = join(context.hooksDir, definition.name);
     if (!existsSync(hookPath)) return `${definition.name}: not installed`;
     const content = readFileSync(hookPath, "utf-8");
-    const hookStatus = (content.includes(definition.marker) || legacyHookBlockRegex(definition).test(content))
+    const hookStatus = content.includes(definition.marker)
       ? "installed"
       : "not installed (hook exists without an Engram block)";
     return `${definition.name}: ${hookStatus}`;
   });
   const attrLines = readTextFile(join(context.worktreeRoot, ".gitattributes")).split(/\r?\n/);
-  const attrStatus = LEGACY_GRAPH_GITATTR_LINES.some((line) => attrLines.includes(line))
-    ? "legacy (run engram hook install)"
-    : GRAPH_GITATTR_LINES.every((line) => attrLines.includes(line)) ? "installed" : "not installed";
+  const attrStatus = attrLines.includes(GRAPH_GITATTR_LINE) ? "installed" : "not installed";
   statuses.push(`.gitattributes: ${attrStatus}`);
   statuses.push(`merge.${MERGE_DRIVER_NAME}.driver: ${mergeDriverConfigStatus(context.worktreeRoot)}`);
   return statuses.join("\n");

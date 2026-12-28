@@ -7,16 +7,11 @@ import {
   clearPathWarningsForTests,
   detectWorktreeStateKind,
   DEFAULT_ENGRAM_STATE_DIR,
-  DEFAULT_GRAPHIFY_STATE_DIR,
-  LEGACY_GRAPHIFY_STATE_DIR,
-  NEXT_GRAPHIFY_STATE_DIR,
   defaultGraphPath,
   defaultManifestPath,
   defaultTranscriptsDir,
-  graphifyCompatGraphPath,
-  legacyGraphPath,
   resolveGraphInputPath,
-  resolveGraphifyPaths,
+  resolveEngramPaths,
   resolveWorkingFileInput,
 } from "../src/paths.js";
 
@@ -26,12 +21,9 @@ import { migrateLegacyState } from "../src/migrate-state.js";
 describe("engram path contract", () => {
   it("uses .engram as the default state root", () => {
     const root = resolve("/tmp/engram-path-contract");
-    const paths = resolveGraphifyPaths({ root });
+    const paths = resolveEngramPaths({ root });
 
     expect(DEFAULT_ENGRAM_STATE_DIR).toBe(".engram");
-    expect(DEFAULT_GRAPHIFY_STATE_DIR).toBe(".graphify");
-    expect(LEGACY_GRAPHIFY_STATE_DIR).toBe("graphify-out");
-    expect(NEXT_GRAPHIFY_STATE_DIR).toBe(".graphify");
     expect(ALL_KNOWN_STATE_DIRS).toEqual([".engram", ".graphify", "graphify-out"]);
     expect(paths.stateDir).toBe(join(root, ".engram"));
     expect(paths.graph).toBe(join(root, ".engram", "graph.json"));
@@ -42,7 +34,7 @@ describe("engram path contract", () => {
 
   it("groups skill/runtime scratch files under the state root", () => {
     const root = resolve("/tmp/engram-path-contract");
-    const paths = resolveGraphifyPaths({ root });
+    const paths = resolveEngramPaths({ root });
 
     expect(paths.scratch.detect).toBe(join(root, ".engram", ".engram_detect.json"));
     expect(paths.scratch.runtime).toBe(join(root, ".engram", ".engram_runtime.json"));
@@ -52,7 +44,7 @@ describe("engram path contract", () => {
 
   it("groups ontology dataprep profile artifacts under the state root", () => {
     const root = resolve("/tmp/engram-path-contract");
-    const paths = resolveGraphifyPaths({ root });
+    const paths = resolveEngramPaths({ root });
 
     expect(paths.profile.dir).toBe(join(root, ".engram", "profile"));
     expect(paths.profile.projectConfig).toBe(join(root, ".engram", "profile", "project-config.normalized.json"));
@@ -64,17 +56,16 @@ describe("engram path contract", () => {
     expect(paths.profile.dataprepReport).toBe(join(root, ".engram", "profile", "dataprep-report.md"));
   });
 
-  it("preserves legacy root scratch paths for the current standalone build behavior", () => {
+  it("keeps the removed scratch alias out of the path contract", () => {
     const root = resolve("/tmp/engram-path-contract");
-    const paths = resolveGraphifyPaths({ root });
+    const paths = resolveEngramPaths({ root });
 
-    expect(paths.legacyRootScratch.detect).toBe(join(root, ".graphify_detect.json"));
-    expect(paths.legacyRootScratch.extract).toBe(join(root, ".graphify_extract.json"));
+    expect(paths).not.toHaveProperty("legacyRootScratch");
   });
 
   it("accepts a custom state root without changing callers", () => {
     const root = resolve("/tmp/engram-path-contract");
-    const paths = resolveGraphifyPaths({ root, stateDir: "custom-graph-state" });
+    const paths = resolveEngramPaths({ root, stateDir: "custom-graph-state" });
 
     expect(paths.stateDir).toBe(join(root, "custom-graph-state"));
     expect(paths.graph).toBe(join(root, "custom-graph-state", "graph.json"));
@@ -84,7 +75,7 @@ describe("engram path contract", () => {
   it("requires conversion before reading a legacy working filename", () => {
     const root = mkdtempSync(join(tmpdir(), "engram-working-file-"));
     try {
-      const { stateDir, scratch } = resolveGraphifyPaths({ root });
+      const { stateDir, scratch } = resolveEngramPaths({ root });
       mkdirSync(stateDir);
       const legacy = join(stateDir, ".graphify_semantic.json");
       expect(resolveWorkingFileInput(scratch.semantic)).toBe(scratch.semantic);
@@ -102,8 +93,6 @@ describe("engram path contract", () => {
     const root = resolve("/tmp/engram-path-contract");
 
     expect(defaultGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
-    expect(graphifyCompatGraphPath(root)).toBe(join(root, ".graphify", "graph.json"));
-    expect(legacyGraphPath(root)).toBe(join(root, "graphify-out", "graph.json"));
     expect(defaultManifestPath(root)).toBe(join(root, ".engram", "manifest.json"));
     expect(defaultTranscriptsDir(root)).toBe(join(root, ".engram", "transcripts"));
   });

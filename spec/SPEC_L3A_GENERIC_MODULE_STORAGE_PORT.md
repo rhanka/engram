@@ -49,7 +49,7 @@ Git objects were inspected independently of the root working checkouts, whose lo
 
 | Alias | Verified source |
 |---|---|
-| **E** | Engram `main`, locally available as graphify `origin/main`, `6b57a03351d33ae02531235d48c4e4b6c8aadf73`. GitHub reported the same main SHA during this inspection. |
+| **E** | Engram `main`, locally available as engram `origin/main`, `6b57a03351d33ae02531235d48c4e4b6c8aadf73`. GitHub reported the same main SHA during this inspection. |
 | **E-L6a** | [Engram PR #359](https://github.com/rhanka/engram/pull/359), merged at `3b311dfb1e325dfdb04b97d1cf6ba5250dee14e1`; contract branch head `70ebdfee9857ba381059896089e4f2d5c19363ea`. |
 | **S** | Sentropic `origin/main`, `dc95f7e4f88048e9671002827537cde4cb8149b7`. |
 | **C** | [Sentropic PR #663](https://github.com/rhanka/sentropic/pull/663), head `20774f3c9d3a0e73a8b7abfd0fef2a805fbbca3b`, branch `feat/comments-annotations-model`. Open and draft when inspected. |
@@ -2572,7 +2572,7 @@ All entries above are `unverified` unless an exact future evidence receipt estab
 
 ## 21. plan/09 amendment
 
-Replace the complete L3a, L3b-S and L3b-P sections of `plan/09-BRANCH_LIVE_GIT_INDEXING.md` with the following text. The inspected plan source is graphify `origin/main`, blob `dc80842abe2eca9903f33b54ad47fdcb2b890d50`; that file is absent from the root working checkout. This is replacement text only; no plan was written.
+Replace the complete L3a, L3b-S and L3b-P sections of `plan/09-BRANCH_LIVE_GIT_INDEXING.md` with the following text. The inspected plan source is engram `origin/main`, blob `dc80842abe2eca9903f33b54ad47fdcb2b890d50`; that file is absent from the root working checkout. This is replacement text only; no plan was written.
 
 ```markdown
 ## L3a — Engram Adapter To Shared Module Storage (LIVE §§3, 9, 11, 13; L3a v4.1 §§12, 16–17) — engram integration team in cluster-mesh

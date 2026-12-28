@@ -37,7 +37,7 @@ async function withServer(
 ): Promise<void> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const serverPromise = serve(graphPath, serverTransport);
-  const client = new Client({ name: "graphify-multi-project-test", version: "0.0.0" });
+  const client = new Client({ name: "engram-multi-project-test", version: "0.0.0" });
   try {
     await client.connect(clientTransport);
     await run(client);
@@ -56,7 +56,7 @@ function toolText(result: Awaited<ReturnType<Client["callTool"]>>): string {
 
 describe("multi-project MCP serving", () => {
   it("exposes an optional project_path on every tool", async () => {
-    const dir = makeTempDir("graphify-mp-tools-");
+    const dir = makeTempDir("engram-mp-tools-");
     const graphPath = join(dir, "graph.json");
     writeFileSync(graphPath, graphJson("alpha", "AlphaService"));
 
@@ -75,11 +75,11 @@ describe("multi-project MCP serving", () => {
   });
 
   it("routes a call to the requested project graph and defaults without it", async () => {
-    const defaultDir = makeTempDir("graphify-mp-default-");
+    const defaultDir = makeTempDir("engram-mp-default-");
     const defaultGraph = join(defaultDir, "graph.json");
     writeFileSync(defaultGraph, graphJson("alpha", "AlphaService"));
 
-    const projectRoot = makeTempDir("graphify-mp-project-");
+    const projectRoot = makeTempDir("engram-mp-project-");
     mkdirSync(join(projectRoot, ".engram"), { recursive: true });
     writeFileSync(join(projectRoot, ".engram", "graph.json"), graphJson("beta", "BetaRepository"));
 
@@ -113,7 +113,7 @@ describe("multi-project MCP serving", () => {
   });
 
   it("treats a bad project_path as a tool error and keeps serving", async () => {
-    const defaultDir = makeTempDir("graphify-mp-bad-");
+    const defaultDir = makeTempDir("engram-mp-bad-");
     const defaultGraph = join(defaultDir, "graph.json");
     writeFileSync(defaultGraph, graphJson("alpha", "AlphaService"));
 

@@ -19,7 +19,7 @@ import { computeFocusSubgraph } from "./graph-selection.js";
 export interface RenderGraphPanelOptions {
   /** Current workspace state. */
   state: WorkspaceViewerState;
-  /** Graph payload (typically loaded from `.graphify/graph.json`). */
+  /** Graph payload (typically loaded from `.engram/graph.json`). */
   graph: GraphLike;
   /** Resolved tokens for the active theme. */
   tokens: WorkspaceTokens;

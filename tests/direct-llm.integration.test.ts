@@ -48,9 +48,9 @@ describeIf("Direct LLM real provider integration", () => {
       );
     }
 
-    const tempDir = mkdtempSync(join(tmpdir(), `graphify-direct-llm-${provider}-`));
+    const tempDir = mkdtempSync(join(tmpdir(), `engram-direct-llm-${provider}-`));
     tempDirs.push(tempDir);
-    const outputPath = join(tempDir, "graphify-extraction.json");
+    const outputPath = join(tempDir, "engram-extraction.json");
     const client = createDirectTextJsonClient({
       provider,
       model: defaultDirectLlmModel(provider),

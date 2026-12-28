@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   makeDetectionPortable,
   makeExtractionPortable,
-  scanPortableGraphifyArtifacts,
+  scanPortableEngramArtifacts,
 } from "../src/portable-artifacts.js";
 import type { DetectionResult, Extraction } from "../src/types.js";
 
@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 function tempProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-portable-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-portable-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -150,10 +150,10 @@ describe("portable graphify artifacts", () => {
 
   it("fails when commit-safe artifacts contain absolute paths", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".engram");
-    mkdirSync(graphifyDir, { recursive: true });
+    const engramDir = join(root, ".engram");
+    mkdirSync(engramDir, { recursive: true });
     writeFileSync(
-      join(graphifyDir, "graph.json"),
+      join(engramDir, "graph.json"),
       JSON.stringify({
         nodes: [{ id: "a", label: "A", source_file: join(root, "src", "a.ts") }],
         links: [],
@@ -161,7 +161,7 @@ describe("portable graphify artifacts", () => {
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(engramDir);
 
     expect(result.ok).toBe(false);
     expect(result.issues).toEqual(
@@ -173,15 +173,15 @@ describe("portable graphify artifacts", () => {
 
   it("fails when commit-safe JSON artifacts contain absolute path keys", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".engram");
-    mkdirSync(graphifyDir, { recursive: true });
+    const engramDir = join(root, ".engram");
+    mkdirSync(engramDir, { recursive: true });
     writeFileSync(
-      join(graphifyDir, "manifest.json"),
+      join(engramDir, "manifest.json"),
       JSON.stringify({ [join(root, "src", "a.ts")]: { mtime: 1, hash: "abc" } }, null, 2),
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(engramDir);
 
     expect(result.ok).toBe(false);
     expect(result.issues).toEqual(
@@ -193,21 +193,21 @@ describe("portable graphify artifacts", () => {
 
   it("ignores local lifecycle metadata with absolute worktree paths", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".engram");
-    mkdirSync(graphifyDir, { recursive: true });
-    writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
+    const engramDir = join(root, ".engram");
+    mkdirSync(engramDir, { recursive: true });
+    writeFileSync(join(engramDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
-      join(graphifyDir, "branch.json"),
+      join(engramDir, "branch.json"),
       JSON.stringify({ branch: "feature", worktreePath: root }, null, 2),
       "utf-8",
     );
     writeFileSync(
-      join(graphifyDir, "worktree.json"),
+      join(engramDir, "worktree.json"),
       JSON.stringify({ gitDir: join(root, ".git") }, null, 2),
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(engramDir);
 
     expect(result.ok).toBe(true);
     expect(result.ignoredLocalFiles).toEqual(["branch.json", "worktree.json"]);
@@ -215,12 +215,12 @@ describe("portable graphify artifacts", () => {
 
   it("ignores local scratch and UAT notes while checking commit-safe text artifacts", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".engram");
-    mkdirSync(join(graphifyDir, "scratch"), { recursive: true });
-    mkdirSync(join(graphifyDir, "uat"), { recursive: true });
-    writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
+    const engramDir = join(root, ".engram");
+    mkdirSync(join(engramDir, "scratch"), { recursive: true });
+    mkdirSync(join(engramDir, "uat"), { recursive: true });
+    writeFileSync(join(engramDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
-      join(graphifyDir, "graph.html"),
+      join(engramDir, "graph.html"),
       [
         "<!doctype html>",
         "<title>graphify - graph.html</title>",
@@ -232,17 +232,17 @@ describe("portable graphify artifacts", () => {
       "utf-8",
     );
     writeFileSync(
-      join(graphifyDir, "scratch", "notes.md"),
+      join(engramDir, "scratch", "notes.md"),
       `local scratch path: ${join(root, "tmp", "note.md")}\n`,
       "utf-8",
     );
     writeFileSync(
-      join(graphifyDir, "uat", "routes.md"),
+      join(engramDir, "uat", "routes.md"),
       "Studio route: /studio/ and /api/ontology/scene.json\n",
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(engramDir);
 
     expect(result.ok).toBe(true);
     expect(result.checkedFiles).toEqual(["graph.html", "graph.json"]);
@@ -251,18 +251,18 @@ describe("portable graphify artifacts", () => {
 
   it("requires conversion of the describe-pending marker and keeps it local", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".engram");
-    mkdirSync(graphifyDir, { recursive: true });
-    writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
+    const engramDir = join(root, ".engram");
+    mkdirSync(engramDir, { recursive: true });
+    writeFileSync(join(engramDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
-      join(graphifyDir, ".graphify_describe_pending"),
+      join(engramDir, ".graphify_describe_pending"),
       `Graph rebuilt by the fast git hook without descriptions/labels. (${join(root, "src")})\n`,
       "utf-8",
     );
 
-    expect(() => scanPortableGraphifyArtifacts(graphifyDir)).toThrow(/engram migrate-state/);
+    expect(() => scanPortableEngramArtifacts(engramDir)).toThrow(/engram migrate-state/);
     migrateLegacyState({ root, apply: true });
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(engramDir);
 
     expect(result.ok).toBe(true);
     expect(result.checkedFiles).toEqual(["graph.json"]);
@@ -272,21 +272,21 @@ describe("portable graphify artifacts", () => {
   it("checks the project of an absolute current state path", () => {
     const root = tempProject();
     mkdirSync(join(root, ".graphify"));
-    expect(() => scanPortableGraphifyArtifacts(join(root, ".", ".engram"))).toThrow(/engram migrate-state/);
+    expect(() => scanPortableEngramArtifacts(join(root, ".", ".engram"))).toThrow(/engram migrate-state/);
   });
 
   it("ignores dated local snapshots with preexisting absolute manifest keys", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".engram");
-    mkdirSync(join(graphifyDir, "2026-06-07"), { recursive: true });
-    writeFileSync(join(graphifyDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
+    const engramDir = join(root, ".engram");
+    mkdirSync(join(engramDir, "2026-06-07"), { recursive: true });
+    writeFileSync(join(engramDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
     writeFileSync(
-      join(graphifyDir, "2026-06-07", "manifest.json"),
+      join(engramDir, "2026-06-07", "manifest.json"),
       JSON.stringify({ [join(root, "src", "old.ts")]: { mtime: 1, hash: "abc" } }, null, 2),
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(engramDir);
 
     expect(result.ok).toBe(true);
     expect(result.checkedFiles).toEqual(["graph.json"]);
@@ -295,15 +295,15 @@ describe("portable graphify artifacts", () => {
 
   it("fails when commit-safe artifacts escape the repository root", () => {
     const root = tempProject();
-    const graphifyDir = join(root, ".engram");
-    mkdirSync(graphifyDir, { recursive: true });
+    const engramDir = join(root, ".engram");
+    mkdirSync(engramDir, { recursive: true });
     writeFileSync(
-      join(graphifyDir, "GRAPH_REPORT.md"),
+      join(engramDir, "GRAPH_REPORT.md"),
       "Source file: ../outside/secrets.md\n",
       "utf-8",
     );
 
-    const result = scanPortableGraphifyArtifacts(graphifyDir);
+    const result = scanPortableEngramArtifacts(engramDir);
 
     expect(result.ok).toBe(false);
     expect(result.issues).toEqual(

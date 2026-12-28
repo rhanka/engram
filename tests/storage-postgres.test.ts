@@ -146,7 +146,7 @@ function largeGraph(nodeCount: number): Graph {
 
 const tempDirs: string[] = [];
 function freshArtifactBase(): string {
-  const dir = mkdtempSync(join(tmpdir(), "graphify-pg-"));
+  const dir = mkdtempSync(join(tmpdir(), "engram-pg-"));
   tempDirs.push(dir);
   return dir;
 }
