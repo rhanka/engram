@@ -1,5 +1,5 @@
 // Engram corpus manifest for the diagram lot (frozen spec M3-R4
-// 06417d02, §8). Every §8 item is listed: A1–A5 instances, NAVI frozen
+// d3614ce3, §8). Every §8 item is listed: A1–A5 instances, NAVI frozen
 // fixtures and producer snapshots, S2-target, the §8.7 derived oracle,
 // the sealed identity vectors and the BPMN corpus items assigned to
 // Engram (§6.3). Each entry carries its immutable source (repository
@@ -58,7 +58,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/ds-fixtures/S2-asbuilt.json"
     },
-    "sha256": "89f0532b5687703002e5f52a3a2cfe0540a675698e106ee50dbba09aed6298fe",
+    "sha256": "ad151efb7e85487f55b6040d3f5453fa42934368ac28b8a34b0ef142b1e0ba06",
     "expectation": "41 node / 17 container / 1 legend / 4 legend-key, 58 contains / 44 link, 7 dashed / 37 solid; all-expanded"
   },
   {
@@ -69,7 +69,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/ds-fixtures/S2-target.json"
     },
-    "sha256": "7b934c66bd85a9c0d47607f89f9624ae71116c372bdb479900b786ebb1f36087",
+    "sha256": "2d11ffdcbee58d3da3e9dc213286614ad73c4ee76ce1148b7ee1347a073bd4b8",
     "expectation": "51 node / 22 container / 1 legend / 4 legend-key, 73 contains / 54 link, 0 dashed / 54 solid; all-expanded"
   },
   {
@@ -80,7 +80,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/ds-fixtures/S1-conversational.json"
     },
-    "sha256": "5e98a495e502f8913cbb93d6feddc233193f39f72c43a1c151f4ad430978c881",
+    "sha256": "18e65b737423459d27bff726e6139a3ab8fb1aeeffe1a6bca3971ff1bb5b4897",
     "expectation": "23 node / 17 container / 1 legend / 5 legend-key, 41 contains / 24 link, 10 dashed / 14 solid; all-expanded"
   },
   {
@@ -91,7 +91,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/ds-fixtures/S3-agentfactory.json"
     },
-    "sha256": "53efdb2f4e41551940e8c61ab4500cfb77d7789690f4577f093e58f32ceb7dbe",
+    "sha256": "b41c0215fef3846b076f120948922830fffde9f47f8b4a17d3d0b628f80c70af",
     "expectation": "37 node / 15 container / 1 legend / 5 legend-key, 53 contains / 36 link, 3 dashed / 33 solid; all-expanded"
   },
   {
@@ -102,7 +102,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/engram/S2-target.semantic.json"
     },
-    "sha256": "aea6a7ecc2b71a1a5fd22bc60452e29530601b908ebe33256edf76b0e9fd2988",
+    "sha256": "593ea88b1ba521ca3e7b975bd59ea9ba2c8fa34d6233e496007edfe9d4430258",
     "expectation": "56 entities / 82 relations, every id survives; standard-slot conversion per §8.4 ledger"
   },
   {
@@ -113,7 +113,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/engram/S2-target.view.json"
     },
-    "sha256": "f01b08e0752269e01b3bcd1225a0d103e3e2d1833dac5484f649595c09c008f0",
+    "sha256": "f7a9155e9df78c1c0d1908e92e7c849e40598bd63831bb779a360d2903b91ebd",
     "expectation": "typed presentation in presentation.diagram; 7 default folds; revision 1"
   },
   {
@@ -124,7 +124,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/engram/MANIFEST.json"
     },
-    "sha256": "4dc26793522c6441afdfc3f19d6f71b531e847ffc0650b68952072dfdff9223e",
+    "sha256": "d3667a31a24962f8c7664608b4d74b7e41e7e4c63b12037d76cc74eaf6317753",
     "expectation": "A5 source manifest; provenance of the frozen snapshot, never a producer pin"
   },
   {
@@ -135,7 +135,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/ard/decision/focus/.generated/figures/figures.json"
     },
-    "sha256": "eeaa51981ec9fb37b3d839a3290b21014812aea1ff322660829bad9ccdd6bef8",
+    "sha256": "169b69ccbf2be411e63e961f4a8928889d8036808c41af9fa225695748b1fbeb",
     "expectation": "S2-target figure bytes; frozen target sceneHash b631abb4…"
   },
   {
@@ -168,7 +168,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/ard/decision/focus/.generated/governance-scenes.json"
     },
-    "sha256": "2ad436b6408e1609ba932cc7e0c447b51823a4e9b722dc89951755a8e8170831",
+    "sha256": "4cc1487a5cf48c1e7988b35479b610f6535ca776ebc89ef48d6bc46154cd0ad2",
     "expectation": "A5 independent source; does not overwrite A3"
   },
   {
@@ -179,7 +179,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/.generated/data.json"
     },
-    "sha256": "1a59107732f48e03f443637c5818f559a0888abe23c41fc2529f0370ee030556",
+    "sha256": "799cd8aa71f8e23e7a47f2fd966a54daa783bb9d249d640249cd34c5ce9e19ce",
     "expectation": "current producer sceneHash 81183292…; not the frozen fixture"
   },
   {
@@ -190,7 +190,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/scene-metadata.mjs"
     },
-    "sha256": "f2b6f4943b31f60d23f4799fbc61f8fe451ea848e9f8b932127715de33fb9028",
+    "sha256": "bebc39f27f4474ea8058e6aeabb4f9660861b5f84b4b724be5cab7c09b1009b0",
     "expectation": "producer metadata module"
   },
   {
@@ -201,7 +201,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/SCENES.md"
     },
-    "sha256": "118613f71c1e6be9ec24d67610c45aafd83c6bfac6cbd5357e80a76a4760d0b7",
+    "sha256": "953e5796bc5d0a812c8f1ef53b451d84f693293ccb49e7dd46c67b61865b2e42",
     "expectation": "producer scene documentation"
   },
   {
@@ -212,7 +212,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/ard/decision/focus/.generated/figures/figures.json"
     },
-    "sha256": "eeaa51981ec9fb37b3d839a3290b21014812aea1ff322660829bad9ccdd6bef8",
+    "sha256": "169b69ccbf2be411e63e961f4a8928889d8036808c41af9fa225695748b1fbeb",
     "expectation": "producer figure bytes"
   },
   {
@@ -234,7 +234,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/ds-fixtures/MANIFEST.md"
     },
-    "sha256": "211f6a9855e215ecf715574854312396167dede05943c64779cdde3b0d567e78",
+    "sha256": "eafd4a2b7eef5660e14d680ecd8219fed764eec144a4bab3838bd0626893b582",
     "expectation": "frozen fixture manifest; historical pins are provenance only"
   },
   {
@@ -245,7 +245,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/ds-fixtures/reference-renders.json"
     },
-    "sha256": "03146fa1274f858ef3cf984111113affaaa539b75dd56e40b8637ebd7d025702",
+    "sha256": "fdd875698cdefe0a56ea09521cf3d389a2571053b3a6fb5e239524b06f7fcbf9",
     "expectation": "frozen reference render index"
   },
   {
@@ -256,7 +256,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/build-scenes.mjs"
     },
-    "sha256": "35f0b1ac5e24f12956ea51104a8a3190cb8849485da867dc4d2990a77342d769",
+    "sha256": "7efcf60f35a89610f06552bc66b1132bd93829f48e61b874a52cc51c27c51916",
     "expectation": "frozen scene builder"
   },
   {
@@ -267,7 +267,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/ds-fixtures/build-fixtures.mjs"
     },
-    "sha256": "fdaf13dedefbc6525eaf9de87abdab885d97754c8031b6995eb075ca00d58c1b",
+    "sha256": "bccc6d459f5f199fea8aa5aab4be6645748457add20e5bdc366c30443c62366d",
     "expectation": "frozen fixture builder"
   },
   {
@@ -278,7 +278,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/engram/build-engram.mjs"
     },
-    "sha256": "d6d007c97efad0f68f041c6a53a901cb6adaeea851e04c08676f419318b45caa",
+    "sha256": "89aff0a6c1c6e3685b77f9899b1a4d694115474a970cbc2e3bd766ceaea1ba59",
     "expectation": "frozen engram conversion builder"
   },
   {
@@ -286,10 +286,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/oracle:derived-json"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/oracle:derived-json"
     },
-    "sha256": "98fd0dda47973fcd18d04e4d44ab63fd3f27e3b0668168efdc062b586ac4c2af",
+    "sha256": "ca61e5ce539ebd81b7e0850ba7b4f1b44023b0b7070f82ba236c409a8b45015d",
     "expectation": "oracle schemaVersion m3-r4-oracle/1; instances A1 A2 A3 A4a A4b A5"
   },
   {
@@ -297,10 +297,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/oracle:whole"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/oracle:whole"
     },
-    "sha256": "2059896c05ace5e70ec987068f4304d01b67a5d647a836df7d8038fe43393b48",
+    "sha256": "e0c30b63b3a41f1b9ef24a472fe77cbaa66db2480b83ed1c75ee2ad0187b46b6",
     "expectation": "33429 canonical bytes of the whole derived oracle"
   },
   {
@@ -308,10 +308,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/oracle:categoryTokens"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/oracle:categoryTokens"
     },
-    "sha256": "a77e2a62ddd6d576f06005969361ee15c241789fe8a571e6195dfb5c2782b3bf",
+    "sha256": "fd84810b609131a60ddfe0c4f9c046e0f78c71a39c7d9970a1c11ef6de2b6f16",
     "expectation": "432 canonical bytes of the token table"
   },
   {
@@ -319,8 +319,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/oracle:a1Summaries"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/oracle:a1Summaries"
     },
     "sha256": "e363601a0c116197a471a599e92dc94da16147f0e7e78346c1ab7c7df9a49018",
     "expectation": "2110 canonical bytes; ten authored A1 summaries"
@@ -330,10 +330,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/oracle:a5EntitiesPresentation"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/oracle:a5EntitiesPresentation"
     },
-    "sha256": "97b1ed1e2d221936a9bf1980efc81438a62806b22c81d325f24b33e55118e833",
+    "sha256": "20f68a919a5e280df80127c622070ef8767afa020b2ee8239c008138e0ae3ee3",
     "expectation": "20532 canonical bytes; every A5 authored string placed"
   },
   {
@@ -773,7 +773,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "4138a0ecba9c5b37409abb5ac00f732d02b7dc8d",
       "path": "docs/governance/governance-r11-portable.html"
     },
-    "sha256": "1da48fef846a37c3628af2c804bc9207a60780b7cde6bafd5cd8482a4a092619",
+    "sha256": "b305101379b4d41c0a80577686f01ac43d60efafff105c1158a907ee40a556d8",
     "expectation": "#711 portable scene"
   },
   {
@@ -1012,10 +1012,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "evidence",
     "source": {
       "repo": "engram",
-      "revision": "sha256:0a022c50f77f40acb866b6c7a793de87809538a9146063ce655e856374db414d",
+      "revision": "sha256:780e3a674ee37b850460312f88b6b172c7e30e2033823c53baa213da5fe2fa37",
       "path": ".engram/scratch/design/ontology-guardian/m3/CONSOLIDATED-M3-r3.md"
     },
-    "sha256": "0a022c50f77f40acb866b6c7a793de87809538a9146063ce655e856374db414d",
+    "sha256": "780e3a674ee37b850460312f88b6b172c7e30e2033823c53baa213da5fe2fa37",
     "expectation": "M3 consolidation record"
   },
   {
@@ -1023,10 +1023,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "evidence",
     "source": {
       "repo": "engram",
-      "revision": "sha256:561da0faac73ff0c4c6505de71087914784ec205039fa17080b696d477b2a7f6",
+      "revision": "sha256:5dbf500be43ddbdef68c02de7046031989fca68049c377c4315f9df1a3afa591",
       "path": ".engram/scratch/design/ontology-guardian/m3/review-M3-sol-r3.out"
     },
-    "sha256": "561da0faac73ff0c4c6505de71087914784ec205039fa17080b696d477b2a7f6",
+    "sha256": "5dbf500be43ddbdef68c02de7046031989fca68049c377c4315f9df1a3afa591",
     "expectation": "M3 Sol review output"
   },
   {
@@ -1034,10 +1034,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "evidence",
     "source": {
       "repo": "engram",
-      "revision": "sha256:aeba231c59281811d6e83ebf7552ed69b52dae0138bf1f33be18d4bcb040030e",
+      "revision": "sha256:7e9bf71039388aa83d718a93f2cf987c261b371e4e470e49d997998bcda38ce1",
       "path": ".engram/scratch/design/ontology-guardian/m3/review-M3-astra-r3.out"
     },
-    "sha256": "aeba231c59281811d6e83ebf7552ed69b52dae0138bf1f33be18d4bcb040030e",
+    "sha256": "7e9bf71039388aa83d718a93f2cf987c261b371e4e470e49d997998bcda38ce1",
     "expectation": "M3 Astra review output"
   },
   {
@@ -1045,10 +1045,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "evidence",
     "source": {
       "repo": "sent-tech-design-system",
-      "revision": "sha256:00d0571581e847181fe694e9e85e982af13e3637d8b9598b9868198f0261cd38",
+      "revision": "sha256:2f4673c218ab8966373aa8243d1fdce934e0ba0b11335d04ca6f04eaf88962ca",
       "path": "scratchpad/rev/dmodel-rev3.out"
     },
-    "sha256": "00d0571581e847181fe694e9e85e982af13e3637d8b9598b9868198f0261cd38",
+    "sha256": "2f4673c218ab8966373aa8243d1fdce934e0ba0b11335d04ca6f04eaf88962ca",
     "expectation": "DS model review output"
   },
   {
@@ -1056,10 +1056,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "evidence",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md"
     },
-    "sha256": "06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+    "sha256": "d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
     "expectation": "Frozen binding source; raw bytes and every source pin remain immutable."
   },
   {
@@ -1067,8 +1067,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#C.6"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#C.6"
     },
     "sha256": "a08ed44d699f8dd1a4aa04bd368bf6dd25485486d7344869781a1c0d77a13453",
     "expectation": "Verbatim Appendix C.6 cases; exact diagnostics and source-bound mutations."
@@ -1081,7 +1081,7 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
       "revision": "faf21b6f259f93a485994bbe03b4023763bf2597",
       "path": "docs/architecture/navi/ds-fixtures/tint-legend.json"
     },
-    "sha256": "54b2c50d1f1d65fd5438354602873792dd8ed9f4b4342d7c36bec59dcbb8d2ed",
+    "sha256": "13d90c453044cd9e38249715d57e64ab064df90d2c4103c4d9de6fb84a21dabc",
     "expectation": "Frozen category colour evidence; target tokens are separately governed."
   },
   {
@@ -4048,8 +4048,8 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A1"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/materialization/A1"
     },
     "sha256": "5ff8b524a0d44418c8c0671811f29eda12cab0d48f4e89182348b688ec3c7c56",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
@@ -4059,10 +4059,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A2"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/materialization/A2"
     },
-    "sha256": "9fe2c648f3afc12cfcf7d74a2012d561d6dee7d26bb0395febdcc29d0d3a1f1d",
+    "sha256": "d27ecccda90b7f538cf572f41f99a0516923812852fb008a209c65f4cd4eb493",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
   },
   {
@@ -4070,10 +4070,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A3"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/materialization/A3"
     },
-    "sha256": "5ab5f0d70f8976990ce4d0df9f8a5c05cc5c425733fedb8347b0cda97b56fb0f",
+    "sha256": "5c1e17a5b02116960a2cdbde1b33d408283e153f4fdb107931288c64e4b79d74",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
   },
   {
@@ -4081,10 +4081,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A4a"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/materialization/A4a"
     },
-    "sha256": "1f8933b3f4992712969bffdfc508688e6f9b117d78fa028775076834edb52651",
+    "sha256": "c56075bc0024025acdc1ea689b15b75e5abb393b72bbe7a5b112dfc83299c5ae",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
   },
   {
@@ -4092,10 +4092,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A4b"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/materialization/A4b"
     },
-    "sha256": "2f3131a57b8f0de5cf123df4a3658d68ce9ad309f3fcd1884888fae6af0b92fc",
+    "sha256": "d6030cb189886bbbb8b6a95376ff160ddaa4a1442583602ce994613bea8dce9b",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
   },
   {
@@ -4103,10 +4103,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "derived-oracle",
     "source": {
       "repo": "engram",
-      "revision": "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
-      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/A5"
+      "revision": "sha256:d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
+      "path": "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md#8.7/materialization/A5"
     },
-    "sha256": "d5451ce4b3729cc4fadae0939d0c700f69af9ac4900b73abb107dd3fc93a589f",
+    "sha256": "e00e677e7e9563641a01f2a6516320bd96affc9c7858e3f32920afb1d7b44d0e",
     "expectation": "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates."
   }
 ];

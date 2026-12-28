@@ -1,4 +1,4 @@
-// Spec-anchored vectors/oracles (frozen M3-R4 06417d02, §§7.3.5/7.4, A.1/A.3/A.4)
+// Spec-anchored vectors/oracles (frozen M3-R4 d3614ce3, §§7.3.5/7.4, A.1/A.3/A.4)
 // and separately labelled implementation regression snapshots.
 // Only the four V-* cases in §7.3.5 count as spec vectors; snapshots do not.
 // Spec digests are recomputed through src/ontology-guardian and must match
@@ -525,7 +525,7 @@ describe("§8.7 derived oracle and deterministic case builders", () => {
 
   it("pins the oracle bytes and covers A1–A5", () => {
     expect(createHash("sha256").update(readFileSync(join(fixtures, "m3-r4-derived-oracle.json"))).digest("hex")).toBe(
-      "98fd0dda47973fcd18d04e4d44ab63fd3f27e3b0668168efdc062b586ac4c2af",
+      "ca61e5ce539ebd81b7e0850ba7b4f1b44023b0b7070f82ba236c409a8b45015d",
     );
     expect(oracle["schemaVersion"]).toBe(ORACLE_SCHEMA_VERSION);
     expect(instances.map((i) => i["id"])).toEqual(["A1", "A2", "A3", "A4a", "A4b", "A5"]);

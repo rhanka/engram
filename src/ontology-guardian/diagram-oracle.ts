@@ -1,5 +1,5 @@
 // Engram acceptance oracle and deterministic case builders for the diagram
-// lot (frozen spec M3-R4 06417d02, §§8.4/8.7, A.1/A.2, C.6).
+// lot (frozen spec M3-R4 d3614ce3, §§8.4/8.7, A.1/A.2, C.6).
 // Governed data plus pure builders only. Full corpus execution and receipt
 // issuance stay owner-side (U-QUAL); the hashes below are the specified
 // expected values the builders must reproduce from pinned bytes.
@@ -30,16 +30,16 @@ export const SEALED_STABLE_ID_ALLOCATIONS: readonly { readonly owner: string; re
 
 export const ORACLE_SCHEMA_VERSION = "m3-r4-oracle/1" as const;
 export const ORACLE_SOURCE = {
-  sourceRef: "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md",
-  sourceRevision: "06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
+  sourceRef: "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md",
+  sourceRevision: "d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",
 } as const;
 
 /** Derived-projection digests (§8.7): the specified expected values. */
 export const ORACLE_PROJECTION_DIGESTS = {
-  whole: "2059896c05ace5e70ec987068f4304d01b67a5d647a836df7d8038fe43393b48",
-  categoryTokens: "a77e2a62ddd6d576f06005969361ee15c241789fe8a571e6195dfb5c2782b3bf",
+  whole: "e0c30b63b3a41f1b9ef24a472fe77cbaa66db2480b83ed1c75ee2ad0187b46b6",
+  categoryTokens: "fd84810b609131a60ddfe0c4f9c046e0f78c71a39c7d9970a1c11ef6de2b6f16",
   a1Summaries: "e363601a0c116197a471a599e92dc94da16147f0e7e78346c1ab7c7df9a49018",
-  a5EntitiesPresentation: "97b1ed1e2d221936a9bf1980efc81438a62806b22c81d325f24b33e55118e833",
+  a5EntitiesPresentation: "20f68a919a5e280df80127c622070ef8767afa020b2ee8239c008138e0ae3ee3",
 } as const;
 
 /** Sealed JCS numbers vector (§8.5): the exact expected canonical text. */

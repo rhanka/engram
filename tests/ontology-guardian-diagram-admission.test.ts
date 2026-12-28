@@ -1,4 +1,4 @@
-// G0 admission of the diagram lot records (frozen spec M3-R4 06417d02, §7.4).
+// G0 admission of the diagram lot records (frozen spec M3-R4 d3614ce3, §7.4).
 // S1 truth: no receipt exists (U-QUAL), so every governed record refuses with
 // missing-receipt. The gate behavior itself (admit on complete evidence,
 // refuse on any removal) is proven with test-only synthetic evidence on
