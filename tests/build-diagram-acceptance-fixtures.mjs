@@ -128,7 +128,7 @@ function materializeA5(instance) {
 for (const instance of oracle.instances) {
   const value = instance.id === "A5" ? materializeA5(instance) : materializeCards(instance);
   const bytes = `${canonicalBytes(value)}\n`, sha256 = sha256Hex(bytes), id = `derived:cards-${instance.id}`;
-  const entry = { id, kind: "derived-oracle", source: { repo: "engram", revision: "sha256:dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655", path: `m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md#8.7/materialization/${instance.id}` },
+  const entry = { id, kind: "derived-oracle", source: { repo: "engram", revision: "sha256:06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53", path: `m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md#8.7/materialization/${instance.id}` },
     sha256, expectation: "Complete semantic/view source and expected target; source strings/ids and explicit legend additions preserved; layout and executor qualification remain owner gates.", fixture: `${sha256}.bytes` };
   const existing = index.find(entry => entry.id === id);
   if (existing && existing.sha256 !== sha256) throw new Error(`immutable derived fixture drift: ${id}`);

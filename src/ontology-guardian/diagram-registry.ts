@@ -1,5 +1,5 @@
 // Engram G0 records and catalog envelopes for the diagram lot
-// (frozen spec M3-R4 dd163ca8, §7.4). Governed data, S1 draft stage:
+// (frozen spec M3-R4 06417d02, §7.4). Governed data, S1 draft stage:
 // no receipt exists, so every record is draft/superseded and every
 // admission test expects missing-receipt until U-QUAL resolves (DS + Engram).
 // Production namespace/owner lookups remain U-ID; "diagram"/"engram" below
@@ -36,8 +36,8 @@ import {
 export const DIAGRAM_NAMESPACE = "diagram" as const;
 export const DIAGRAM_OWNER = "engram" as const;
 export const DIAGRAM_PROVENANCE = {
-  sourceRef: "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-dd163ca8.md",
-  sourceRevision: "dd163ca8787ed2eabdd6af6c9a6d8c38cdab629e041ce759e3bd0f4eb1ce1655",
+  sourceRef: "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-06417d02.md",
+  sourceRevision: "06417d02d663c1f08fb4d96df1aedaaafad6141e3b07c4b32cf16bd9a16a6b53",
 } as const;
 
 /** Transitional executor/adapter refs: explicitly unqualified (U-QUAL). */
@@ -399,7 +399,7 @@ export const CONTRACT_QUALIFIED_REVISION: CatalogRevisionLink = {
   predecessor: {
     id: "engram-diagram-presentation-1",
     entryVersion: "1",
-    entryDigest: "6d0429d5e503d18d451e54b32edd999beb73253bda158eaf22e88cced59efe0c",
+    entryDigest: "be4345844fa7337092187b7fd61539da1fea78fa14dcccc1833e762a1e722f6d",
   },
 };
 
@@ -408,7 +408,7 @@ export const CONTRACT_FOLD_REVISION: CatalogRevisionLink = {
   predecessor: {
     id: "engram-diagram-presentation-2",
     entryVersion: "2",
-    entryDigest: "0409a7ad74816c09648a9957ed389044b36434bb18276bdb1397a056a4110c93",
+    entryDigest: "1038ebc9f2afa7b9500fc092f4d3571d4abb022125f5959d06edb2a4471165b6",
   },
 };
 
