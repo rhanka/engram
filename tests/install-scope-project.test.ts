@@ -1,6 +1,5 @@
 /** Project-scoped skill installation is idempotent and leaves user-scope files untouched. */
-import { migrateLegacyState } from "../src/migrate-state.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   existsSync,
   mkdirSync,
@@ -199,18 +198,18 @@ describe("project-scoped skill installs", () => {
   it("uninstall --project --platform codex removes only project-scoped files", () => {
     const project = makeTempDir("engram-project-codex-uninstall-");
     const skill = join(project, ".agents", "skills", "engram");
-    const legacyVersion = join(skill, ".engram_version");
+    const userFile = join(skill, "notes.txt");
     const restore = silenceConsole();
     try {
       projectInstall("codex", project);
-      writeFileSync(legacyVersion, "0.18.0");
+      writeFileSync(userFile, "kept");
       projectUninstall("codex", project);
     } finally {
       restore();
     }
     expect(existsSync(join(skill, "SKILL.md"))).toBe(false);
     expect(existsSync(join(skill, ".engram_version"))).toBe(false);
-    expect(readFileSync(legacyVersion, "utf-8")).toBe("0.18.0");
+    expect(readFileSync(userFile, "utf-8")).toBe("kept");
     expect(existsSync(join(project, "AGENTS.md"))).toBe(false);
     // .codex/hooks.json may still exist but engram hook must be gone.
     const hooksPath = join(project, ".codex", "hooks.json");
@@ -244,29 +243,25 @@ describe("project-scoped skill installs", () => {
     expect(existsSync(join(project, ".agents", "skills", "engram", "SKILL.md"))).toBe(false);
   });
 
-  it("project opencode install uses the converted OpenCode plugin", () => {
-    const project = makeTempDir("engram-project-opencode-legacy-");
+  it("project opencode install adds its plugin to an existing OpenCode config", () => {
+    const project = makeTempDir("engram-project-opencode-");
     const restore = silenceConsole();
     try {
-      mkdirSync(join(project, ".opencode", "plugins"), { recursive: true });
-      writeFileSync(join(project, ".opencode", "plugins", "engram.js"), readFileSync(new URL("./fixtures/legacy-state/opencode.txt", import.meta.url), "utf8"), "utf-8");
+      mkdirSync(join(project, ".opencode"), { recursive: true });
       writeFileSync(
         join(project, ".opencode", "opencode.json"),
-        JSON.stringify({ plugin: [".opencode/plugins/engram.js"] }),
+        JSON.stringify({ plugin: [".opencode/plugins/other.js"] }),
         "utf-8",
       );
-      migrateLegacyState({ root: project, apply: true, env: {} });
       projectInstall("opencode", project);
     } finally {
       restore();
     }
     expect(existsSync(join(project, ".opencode", "plugins", "engram.js"))).toBe(true);
-    expect(existsSync(join(project, ".opencode", "plugins", "engram.js"))).toBe(false);
     const config = JSON.parse(
       readFileSync(join(project, ".opencode", "opencode.json"), "utf-8"),
     ) as { plugin?: string[] };
-    expect(config.plugin).toContain(".opencode/plugins/engram.js");
-    expect(config.plugin).not.toContain(".opencode/plugins/engram.js");
+    expect(config.plugin).toEqual([".opencode/plugins/other.js", ".opencode/plugins/engram.js"]);
   });
 
   it("project Claude install renders a project-relative SKILL path in .claude/CLAUDE.md", () => {

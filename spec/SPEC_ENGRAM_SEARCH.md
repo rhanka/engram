@@ -366,7 +366,7 @@ the **host assistant** for the relevance-test + synthesis it does for free.
 | **Seed** | rank entity docs by BM25 (Piece 1), **RRF-fuse** the BM25 list with any host multi-query sub-query lists into one fused-seed ranking (Piece 2 / C5a steps 1–2) | offline, pure compute |
 | **Expand** | PPR over the entity graph personalized by the **normalized fused-seed scores** (Piece 3 / C5a step 3; adjacency from the self-carried CSR offline, C3a) + **community-guided traversal** over the existing flat Louvain communities (`cluster.ts`) — best-first(PPR score) + breadth-first(community) deepening, LazyGraphRAG-style | offline, pure compute; communities self-carried in the index (C3a) |
 | **Ground** | attach the **verbatim citation `quote` spans** (Piece 4 / C13) to each pack entry; where a node has no quote, attach `label`+`description` only (graceful degradation, the code-graph case) | corpus-dependent quotes (research risk R3) |
-| **Assemble** | emit a `engram_answer_pack_v1` JSON: the question, seeds, the PPR-scored neighborhood, pruned connecting paths, grounding spans, the community context, a token budget, and a count of relevance-tests proposed | offline, pure compute |
+| **Assemble** | emit an `engram_answer_pack_v1` JSON: the question, seeds, the PPR-scored neighborhood, pruned connecting paths, grounding spans, the community context, a token budget, and a count of relevance-tests proposed | offline, pure compute |
 
 The host assistant then runs the **relevance test** (LazyGraphRAG's cheap per-candidate keep/drop) and the
 **synthesis** over the pack — no key for Engram.
@@ -375,7 +375,7 @@ The host assistant then runs the **relevance test** (LazyGraphRAG's cheap per-ca
 
 | Surface | Today | Target |
 | --- | --- | --- |
-| CLI | `query` emits a degree-sorted text blob, no synthesis (`cli.ts:5081`); **no `answer`/`ask`** (verified absent) | new `engram answer "<question>"` → emits a `engram_answer_pack_v1` (and a human-readable rendering). Distinct from the existing token-reduction `benchmark` command, registered in both `cli.ts:5195` and `skill-runtime.ts:1637` |
+| CLI | `query` emits a degree-sorted text blob, no synthesis (`cli.ts:5081`); **no `answer`/`ask`** (verified absent) | new `engram answer "<question>"` → emits an `engram_answer_pack_v1` (and a human-readable rendering). Distinct from the existing token-reduction `benchmark` command, registered in both `cli.ts:5195` and `skill-runtime.ts:1637` |
 | MCP | tools list has `query_graph` but **no `answer_graph`** (`serve.ts:788-1134`) | new `answer_graph` MCP tool returning the same `engram_answer_pack_v1` for the WITH-RAG-AGENT mode |
 | `query`/`query_graph` | unchanged text-pack behavior remains | retained; `answer`/`answer_graph` are the new graph-aware surfaces |
 

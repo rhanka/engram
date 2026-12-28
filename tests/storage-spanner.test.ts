@@ -35,10 +35,6 @@ interface InMemorySpannerState {
   queries: RecordedSql[];
   /** Rows the next database.run() should return (keyed loosely by sql contains). */
   metaRows: Array<Record<string, unknown>>;
-  /** Table names the INFORMATION_SCHEMA probe should report as existing. */
-  existingTables: string[];
-  propertyGraphs?: string[];
-  catalogError?: Error;
   databaseClosed: boolean;
   clientClosed: boolean;
 }
@@ -61,17 +57,8 @@ function makeFakeSpannerModule(state: InMemorySpannerState) {
     },
     run(query: { sql: string; params?: Record<string, unknown> }) {
       state.queries.push({ sql: query.sql, params: query.params });
-      // Table-existence probe: report the configured existing tables.
-      if (query.sql.includes("INFORMATION_SCHEMA")) {
-        if (state.catalogError) return Promise.reject(state.catalogError);
-        const tables = state.existingTables.filter((name) =>
-          (query.params?.tableNames as string[] | undefined)?.includes(name.toLowerCase()));
-        const graphs = (state.propertyGraphs ?? []).filter((name) =>
-          (query.params?.graphNames as string[] | undefined)?.includes(name.toLowerCase()));
-        return Promise.resolve([[...tables, ...graphs].map((name) => ({ name }))]);
-      }
       // Return the configured meta rows for a snapshot-meta SELECT, else empty.
-      if ((query.sql.includes("engram_meta") || query.sql.includes("engram_meta")) && query.sql.includes("SELECT")) {
+      if (query.sql.includes("engram_meta") && query.sql.includes("SELECT")) {
         return Promise.resolve([state.metaRows]);
       }
       return Promise.resolve([[]]);
@@ -113,7 +100,6 @@ function freshState(): InMemorySpannerState {
     partitionedUpdates: [],
     queries: [],
     metaRows: [],
-    existingTables: [],
     databaseClosed: false,
     clientClosed: false,
   };
@@ -434,71 +420,6 @@ describe("Spanner adapter: snapshot meta", () => {
     expect(meta).toBeDefined();
     expect(meta!.topologySignature).toBe("n=1;e=0;x|");
     expect(meta!.toolVersion).toBe("9.9.9");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Legacy database refusal
-// ---------------------------------------------------------------------------
-
-describe("Spanner adapter: legacy database refusal", () => {
-  it.each([
-    ["engram_nodes", "engram_nodes"],
-    ["engram_nodes", "engram_edges", "engram_meta"],
-    ["engram_edges"],
-    ["ENGRAM_META"],
-  ].map((names) => ({ names })))("rejects old table names ($names)", async ({ names }) => {
-    const { resolveSpannerTables } = await import("../src/storage/spanner.js");
-    expect(() => resolveSpannerTables(names)).toThrow(/Spanner.*engram_/i);
-  });
-
-  it.each([{ names: [] }, { names: ["engram_nodes", "engram_edges", "engram_meta"] }])(
-    "resolves current names in an empty or current database",
-    async ({ names }) => {
-      const { resolveSpannerTables } = await import("../src/storage/spanner.js");
-      expect(resolveSpannerTables(names)).toEqual({
-        node: "engram_nodes", edge: "engram_edges", meta: "engram_meta",
-        propertyGraph: "engram", legacy: false,
-      });
-    },
-  );
-
-  it.each([
-    { existingTables: ["engram_nodes", "engram_edges", "engram_meta"] },
-    { existingTables: ["engram_nodes", "engram_meta"] },
-    { existingTables: ["engram_edges"] },
-    { existingTables: [], propertyGraphs: ["engram"] },
-  ])("refuses legacy objects before an ordinary operation: %j", async (catalog) => {
-    const state = Object.assign(freshState(), catalog);
-    const { G, communities } = contractFixture();
-    const store = await makeSpannerStore(state);
-    try {
-      await expect(store.verifyConnection()).rejects.toThrow(/Spanner.*engram/i);
-      await expect(store.readSnapshotMeta()).rejects.toThrow(/Spanner.*engram/i);
-      await expect(store.pushGraph(G, communities, { mode: "replace" })).rejects.toThrow(/Spanner.*engram/i);
-      await expect(store.pushGraph(G, communities, { dryRun: true })).rejects.toThrow(/Spanner.*engram/i);
-      await expect(store.clear({ force: true })).rejects.toThrow(/Spanner.*engram/i);
-      await expect(store.query!("SELECT 123")).rejects.toThrow(/Spanner.*engram/i);
-      expect(state.queries.every(({ sql }) => sql.includes("INFORMATION_SCHEMA"))).toBe(true);
-      expect(state.upserts).toEqual([]);
-      expect(state.schemaUpdates).toEqual([]);
-      expect(state.partitionedUpdates).toEqual([]);
-    } finally {
-      await store.close();
-    }
-  });
-
-  it("fails closed on catalog errors and retries after the error clears", async () => {
-    const state = freshState();
-    state.catalogError = new Error("catalog unavailable");
-    const store = await makeSpannerStore(state);
-    try {
-      await expect(store.readSnapshotMeta()).rejects.toThrow("catalog unavailable");
-      delete state.catalogError;
-      await expect(store.verifyConnection()).resolves.toBeUndefined();
-    } finally {
-      await store.close();
-    }
   });
 });
 

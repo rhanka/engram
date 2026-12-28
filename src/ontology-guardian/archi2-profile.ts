@@ -50,7 +50,7 @@ export const ARCHI_V2_PIN = deepFreeze({ id: "archi", version: "2.0.0", contentD
 export const ARCHI2_CORPUS_REF = "engram:diagram-archi2-corpus/1" as const;
 export const ARCHI2_CORPUS_FIXTURES: readonly CorpusFixturePin[] = deepFreeze([
   { path: "tests/fixtures/archi2/mandat-generic/document.json", sha256: "9f10d987fb39ac9b9b571b4873b3c2e6d0bee5179b5882de9f2cd2d22ddf6f97" },
-  { path: "tests/fixtures/archi2/mandat-v2/document.json", sha256: "1427ceb3bf4b1a0a2663066df2a43775d82d9409d275870f2db4aa0e6644f96c" },
+  { path: "tests/fixtures/archi2/mandat-v2/document.json", sha256: "73926bfccb02d96726425a987a3a3567803ff217edc49a290b198541b67d0e32" },
   { path: "tests/fixtures/archi2/usine-generic/document.json", sha256: "4dc782529e2ea51aec93ba9769f3b556cb953940e699a90530c9177dcf497954" },
 ]);
 export const ARCHI2_CORPUS_DIGEST = sha256Hex(canonicalBytes({ corpus: ARCHI2_CORPUS_REF, fixtures: ARCHI2_CORPUS_FIXTURES }));

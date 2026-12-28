@@ -23,8 +23,6 @@ import { join, resolve } from "node:path";
 import os from "node:os";
 
 import { engramEnv } from "./env.js";
-import { requireMigratedStatePath } from "./legacy-state-guard.js";
-import { legacyStateName } from "./legacy-state-names.js";
 import { providerBaseUrlOk } from "./security.js";
 
 // ---------------------------------------------------------------------------
@@ -50,30 +48,13 @@ export function globalProvidersPath(): string {
   return resolve(join(os.homedir(), ".engram", "providers.json"));
 }
 
-/** @deprecated Historical path for API compatibility. */
-export function legacyGlobalProvidersPath(): string {
-  return legacyLocalProvidersPath(os.homedir());
-}
-
 /** Path to the project-local providers.json (./.engram/providers.json). */
 export function localProvidersPath(root?: string): string {
   return resolve(join(root ?? ".", ".engram", "providers.json"));
 }
 
-/** @deprecated Historical path for API compatibility. */
-export function legacyLocalProvidersPath(root?: string): string {
-  return resolve(join(root ?? ".", legacyStateName, "providers.json"));
-}
-
-/** @deprecated Legacy warnings are no longer issued. */
-export function clearProviderWarningsForTests(): void {}
-
 /** Options that override the real filesystem paths and env for testing. */
 export interface LoadCustomProvidersOptions {
-  /** @deprecated Historical option retained for API compatibility. */
-  legacyGlobalPath?: string;
-  /** @deprecated Historical option retained for API compatibility. */
-  legacyLocalPath?: string;
   /** Override global providers.json path (default: ~/.engram/providers.json). */
   globalPath?: string;
   /** Override project-local providers.json path (default: ./.engram/providers.json). */
@@ -101,10 +82,8 @@ export function loadCustomProviders(
   const localPath = options.localPath ?? localProvidersPath();
 
   const allowLocal =
-    ["1", "true", "yes"].includes((engramEnv("ENGRAM_ALLOW_LOCAL_PROVIDERS", undefined, env) ?? "").trim().toLowerCase());
+    ["1", "true", "yes"].includes((engramEnv("ENGRAM_ALLOW_LOCAL_PROVIDERS", env) ?? "").trim().toLowerCase());
 
-  requireMigratedStatePath(globalPath);
-  if (allowLocal) requireMigratedStatePath(localPath);
 
   // Warn if a project-local file exists but the opt-in flag is absent.
   if (existsSync(localPath) && !allowLocal) {

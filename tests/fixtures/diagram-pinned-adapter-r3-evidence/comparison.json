@@ -30,8 +30,8 @@
       "passed": 7354,
       "failed": 1,
       "pending": 37,
-      "sha256": "f40765f22f54dac34b94aae18778c7445aee34da5628cb9bd459bf2868923114",
-      "bytes": 2686281
+      "sha256": "582d1c847243d89afea6d73bda85c1b289b652e3febbd7d8dc2c90a29f21a2c7",
+      "bytes": 2684589
     },
     "branch": {
       "files": 433,
@@ -39,8 +39,8 @@
       "passed": 7371,
       "failed": 1,
       "pending": 37,
-      "sha256": "dcccb60de114e92c3c112fa6b901e66a1c9cb02e2afa5245f0e523953ed82f3b",
-      "bytes": 2688146
+      "sha256": "0ca3f2bdd47cd6af0d937d1e56b33fa8d4d5952a78f380dc91899849cb608fff",
+      "bytes": 2686452
     }
   },
   "comparison": {
@@ -80,8 +80,8 @@
   "nativeAddon": false,
   "note": "Failure message names no native module (no .node/fs-ext/better-sqlite3); per method it is unclassified, never defaulted to native-addon. Both sides fail identically at npm ci --offline ENOTCACHED for the same tarball; only worktree path and log timestamps differ. Replaces the round-2 blanket fs-ext/regression claim.",
   "digests": {
-    "successor": "7bf799503bc1b867e9e7a110302d9bd354c1b22cae16c429a915486bec14d414",
-    "predecessor": "15e95043276c7ffab93ba0a9cae3874cb18362b1e47b4ced8264fefcc4b3de59",
+    "successor": "0409a7ad74816c09648a9957ed389044b36434bb18276bdb1397a056a4110c93",
+    "predecessor": "6d0429d5e503d18d451e54b32edd999beb73253bda158eaf22e88cced59efe0c",
     "contract": "74dadb9c31fff7653ca31692d8db3cfea782baea8d9268a3c20982ea8ab0aeae",
     "schema": "f13d595793e17e1e4740c9203b19d8381fc55b90e37121d61f5037cb79f0281a",
     "unchanged": true

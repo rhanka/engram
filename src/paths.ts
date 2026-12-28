@@ -1,18 +1,28 @@
 /** Central path contract for Engram-owned workspace state. */
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { currentStateName, legacyOutputName, legacyStateName, legacyWorkingPrefix, workingTarget } from "./legacy-state-names.js";
-import { requireMigratedState, requireMigratedStateEntry, requireMigratedStatePath, requireMigratedWorkingFile } from "./legacy-state-guard.js";
 
-export const DEFAULT_ENGRAM_STATE_DIR = currentStateName;
-export const ALL_KNOWN_STATE_DIRS = [
-  DEFAULT_ENGRAM_STATE_DIR,
-  legacyStateName,
-  legacyOutputName,
+export const DEFAULT_ENGRAM_STATE_DIR = ".engram";
+
+/** Project configuration files, in discovery order. */
+export const projectConfigNames = [
+  "engram.yaml", "engram.yml",
+  join(DEFAULT_ENGRAM_STATE_DIR, "config.yaml"),
+  join(DEFAULT_ENGRAM_STATE_DIR, "config.yml"),
 ] as const;
 
-/** @deprecated Legacy warnings are no longer issued. */
-export function clearPathWarningsForTests(): void {}
+/** Backup and journal directories left by the 0.36.0 `engram migrate-state` command. */
+export function isMigrationDirectory(name: string): boolean {
+  return name.startsWith(".engram-migration-");
+}
+
+/** The workspace that owns a path addressed through its state directory. */
+export function stateWorkspaceForPath(path: string): string | undefined {
+  for (let dir = resolve(path); dirname(dir) !== dir; dir = dirname(dir)) {
+    if (basename(dir) === DEFAULT_ENGRAM_STATE_DIR) return dirname(dir);
+  }
+  return undefined;
+}
 
 export interface EngramPathOptions {
   /** Workspace root. Defaults to the current process directory. */
@@ -196,27 +206,9 @@ export function defaultGraphPath(root?: string): string {
   return resolveEngramPaths({ root }).graph;
 }
 
-/** The pre-rename spelling of an Engram working file, in the same directory. */
-export function legacyWorkingFilePath(path: string): string {
-  const name = basename(path);
-  if (!name.startsWith(workingTarget)) return path;
-  return join(dirname(path), legacyWorkingPrefix + name.slice(workingTarget.length));
-}
-
-export function resolveWorkingFileInput(path: string): string {
-  requireMigratedWorkingFile(path, legacyWorkingFilePath(path));
-  return path;
-}
-
 /** Resolve an explicit graph path or the current workspace default. */
 export function resolveGraphInputPath(graphPath?: string, root = "."): string {
-  if (graphPath) {
-    const explicit = resolve(graphPath);
-    requireMigratedStatePath(explicit);
-    return explicit;
-  }
-  requireMigratedStateEntry(root, "graph.json");
-  return defaultGraphPath(root);
+  return graphPath ? resolve(graphPath) : defaultGraphPath(root);
 }
 
 export function defaultManifestPath(root?: string): string {
@@ -230,7 +222,6 @@ export function defaultTranscriptsDir(root?: string): string {
 export type WorktreeStateKind = "engram" | null;
 
 export function detectWorktreeStateKind(root: string): WorktreeStateKind {
-  requireMigratedState(root);
   return hasEngramState(root) ? "engram" : null;
 }
 

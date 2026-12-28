@@ -36,37 +36,37 @@
     "E": {
       "repository": "engram",
       "algorithm": "sha1",
-      "oid": "545a57b8911ab108e84fa1778e0f268fe11bf1de"
+      "oid": "78d0776b80943233d4947997daa555b3bfd46cc9"
     },
     "E0": {
       "repository": "engram",
       "algorithm": "sha1",
-      "oid": "e432240f8d5ea670efe672bfac52969d944cd59f"
+      "oid": "2fb01d4e4e957939abd349dc2e3845ada03ef747"
     },
     "E_G1_ORIGIN": {
       "repository": "engram",
       "algorithm": "sha1",
-      "oid": "13c18c964bc9d7c6d7b46d116f11da8b3ed9f08d"
+      "oid": "8a7ea63e878e1c8582dcec3675109abe2823cd90"
     },
     "E_CAP": {
       "repository": "engram",
       "algorithm": "sha1",
-      "oid": "ce26c58de1e93a6b554896ed0bd17a92f24de95e"
+      "oid": "056c1b11fa328a9ab7fb4300d614e44de177b2e2"
     },
     "E_STATS": {
       "repository": "engram",
       "algorithm": "sha1",
-      "oid": "c779e7d54eb25e4f062afcdd3440ac98bbb1d961"
+      "oid": "5a70281559a286c09466f17d6ccb64bf60874ead"
     },
     "E_COMPARE": {
       "repository": "engram",
       "algorithm": "sha1",
-      "oid": "483d73e0170b5fe2083250898733a2d15d127b86"
+      "oid": "7b611db02ae91c7510a5a26fc640e90152a3045b"
     },
     "E_INGEST": {
       "repository": "engram",
       "algorithm": "sha1",
-      "oid": "35b5c26833ffa0d5bb140a1c130781187d8df0db"
+      "oid": "c74d94b9a947ace283f40503ba4fe8f5c34bbb09"
     },
     "F_H0": {
       "repository": "h2a",
@@ -201,11 +201,11 @@
       "pins": {
         "E": {
           "algorithm": "sha1",
-          "oid": "545a57b8911ab108e84fa1778e0f268fe11bf1de"
+          "oid": "78d0776b80943233d4947997daa555b3bfd46cc9"
         },
         "E_G1_ORIGIN": {
           "algorithm": "sha1",
-          "oid": "13c18c964bc9d7c6d7b46d116f11da8b3ed9f08d"
+          "oid": "8a7ea63e878e1c8582dcec3675109abe2823cd90"
         }
       },
       "permissions": {
@@ -244,17 +244,17 @@
             "",
             "-L",
             "321,321",
-            "545a57b8911ab108e84fa1778e0f268fe11bf1de",
+            "78d0776b80943233d4947997daa555b3bfd46cc9",
             "--",
             "engram-live/integration.ts"
           ],
           "expected": {
             "status": 0,
             "bytes": 448,
-            "sha256": "da912b0ea1bfb3112bd2654b42cbb291cfb6190ba75a59c9752dbca04f84880f",
-            "stdout": "13c18c964bc9d7c6d7b46d116f11da8b3ed9f08d 221 321 1\nauthor Fabien Antoine\nauthor-mail <antoinefa@users.noreply.github.com>\nauthor-time 1791777381\nauthor-tz -0400\ncommitter Fabien Antoine\ncommitter-mail <antoinefa@users.noreply.github.com>\ncommitter-time 1791811526\ncommitter-tz -0400\nsummary feat(live-git): neutral @sentropic/engram-live package without Python (L1b, wip under review)\nfilename engram-live/integration.ts\n\t        delivered: false,\n",
+            "sha256": "f2b81eeed004386da08b2eec6d23623540680898e3425b8f7e45d3728784dc7b",
+            "stdout": "8a7ea63e878e1c8582dcec3675109abe2823cd90 221 321 1\nauthor Fabien Antoine\nauthor-mail <antoinefa@users.noreply.github.com>\nauthor-time 1791777381\nauthor-tz -0400\ncommitter Fabien Antoine\ncommitter-mail <antoinefa@users.noreply.github.com>\ncommitter-time 1791811526\ncommitter-tz -0400\nsummary feat(live-git): neutral @sentropic/engram-live package without Python (L1b, wip under review)\nfilename engram-live/integration.ts\n\t        delivered: false,\n",
             "contains": [
-              "13c18c964bc9d7c6d7b46d116f11da8b3ed9f08d 221 321 1",
+              "8a7ea63e878e1c8582dcec3675109abe2823cd90 221 321 1",
               "author Fabien Antoine",
               "\t        delivered: false,"
             ]
@@ -267,7 +267,7 @@
             "show",
             "-s",
             "--format=%B",
-            "13c18c964bc9d7c6d7b46d116f11da8b3ed9f08d"
+            "8a7ea63e878e1c8582dcec3675109abe2823cd90"
           ],
           "expected": {
             "status": 0,
@@ -289,11 +289,11 @@
       "pins": {
         "E": {
           "algorithm": "sha1",
-          "oid": "545a57b8911ab108e84fa1778e0f268fe11bf1de"
+          "oid": "78d0776b80943233d4947997daa555b3bfd46cc9"
         },
         "E_CAP": {
           "algorithm": "sha1",
-          "oid": "ce26c58de1e93a6b554896ed0bd17a92f24de95e"
+          "oid": "056c1b11fa328a9ab7fb4300d614e44de177b2e2"
         }
       },
       "permissions": {
@@ -327,17 +327,17 @@
             "--format=%H %s",
             "-S",
             "const DEFAULT_MAX_COMMITS = 200;",
-            "545a57b8911ab108e84fa1778e0f268fe11bf1de",
+            "78d0776b80943233d4947997daa555b3bfd46cc9",
             "--",
             "src/extract-git.ts"
           ],
           "expected": {
             "status": 0,
             "bytes": 238,
-            "sha256": "6ea0585ac6b2af9b13dec270cbc45ed86d881519313166bfaa260ef3e2a79898",
-            "stdout": "ce26c58de1e93a6b554896ed0bd17a92f24de95e feat(live-git): bounded streaming Git reads with completeness proofs (L2a)\n36d0f24cb417874c982afdfc8a628353da0d4e2b feat(extract): first-class git extractor — Commit/Branch nodes, windowed (WP2)\n",
+            "sha256": "ba6bbc5989b9090a512c7ecb9015a0c28979958a63282b2bfef86e8a32700fa7",
+            "stdout": "056c1b11fa328a9ab7fb4300d614e44de177b2e2 feat(live-git): bounded streaming Git reads with completeness proofs (L2a)\n4ef3bfa2657233ba3c7012899240b58b6b5e36a7 feat(extract): first-class git extractor — Commit/Branch nodes, windowed (WP2)\n",
             "contains": [
-              "ce26c58de1e93a6b554896ed0bd17a92f24de95e"
+              "056c1b11fa328a9ab7fb4300d614e44de177b2e2"
             ]
           }
         },
@@ -350,14 +350,14 @@
             "--no-textconv",
             "--no-color",
             "--format=fuller",
-            "ce26c58de1e93a6b554896ed0bd17a92f24de95e",
+            "056c1b11fa328a9ab7fb4300d614e44de177b2e2",
             "--",
             "src/extract-git.ts"
           ],
           "expected": {
             "status": 0,
-            "bytes": 5395,
-            "sha256": "297a96dc94949b21284c361e2a736ddff606bc1ec56a6f902d75af5c7ad020f1",
+            "bytes": 5393,
+            "sha256": "50977081ca46d23895e4a0f03f37c8e7e4b58acfbffe7c27a239a4dab386f3e2",
             "contains": [
               "-const DEFAULT_MAX_COMMITS = 200;",
               "+  const args = [\"rev-list\"];",
@@ -375,15 +375,15 @@
       "pins": {
         "E0": {
           "algorithm": "sha1",
-          "oid": "e432240f8d5ea670efe672bfac52969d944cd59f"
+          "oid": "2fb01d4e4e957939abd349dc2e3845ada03ef747"
         },
         "E": {
           "algorithm": "sha1",
-          "oid": "545a57b8911ab108e84fa1778e0f268fe11bf1de"
+          "oid": "78d0776b80943233d4947997daa555b3bfd46cc9"
         },
         "E_STATS": {
           "algorithm": "sha1",
-          "oid": "c779e7d54eb25e4f062afcdd3440ac98bbb1d961"
+          "oid": "5a70281559a286c09466f17d6ccb64bf60874ead"
         },
         "F_H0": {
           "algorithm": "sha1",
@@ -434,7 +434,7 @@
             "ls-tree",
             "-r",
             "--name-only",
-            "e432240f8d5ea670efe672bfac52969d944cd59f",
+            "2fb01d4e4e957939abd349dc2e3845ada03ef747",
             "--",
             "_extracted/agent-stats-h2a-module/"
           ],
@@ -455,7 +455,7 @@
             "ls-tree",
             "-r",
             "--name-only",
-            "545a57b8911ab108e84fa1778e0f268fe11bf1de",
+            "78d0776b80943233d4947997daa555b3bfd46cc9",
             "--",
             "_extracted/agent-stats-h2a-module/"
           ],
@@ -473,7 +473,7 @@
             "show",
             "-s",
             "--format=%B",
-            "c779e7d54eb25e4f062afcdd3440ac98bbb1d961"
+            "5a70281559a286c09466f17d6ccb64bf60874ead"
           ],
           "expected": {
             "status": 0,
@@ -522,11 +522,11 @@
       "pins": {
         "E0": {
           "algorithm": "sha1",
-          "oid": "e432240f8d5ea670efe672bfac52969d944cd59f"
+          "oid": "2fb01d4e4e957939abd349dc2e3845ada03ef747"
         },
         "E": {
           "algorithm": "sha1",
-          "oid": "545a57b8911ab108e84fa1778e0f268fe11bf1de"
+          "oid": "78d0776b80943233d4947997daa555b3bfd46cc9"
         }
       },
       "permissions": {
@@ -562,8 +562,8 @@
             "--no-color",
             "--name-status",
             "--no-renames",
-            "e432240f8d5ea670efe672bfac52969d944cd59f",
-            "545a57b8911ab108e84fa1778e0f268fe11bf1de",
+            "2fb01d4e4e957939abd349dc2e3845ada03ef747",
+            "78d0776b80943233d4947997daa555b3bfd46cc9",
             "--",
             "engram-live/"
           ],
@@ -584,8 +584,8 @@
             "--no-color",
             "--full-index",
             "--no-renames",
-            "e432240f8d5ea670efe672bfac52969d944cd59f",
-            "545a57b8911ab108e84fa1778e0f268fe11bf1de",
+            "2fb01d4e4e957939abd349dc2e3845ada03ef747",
+            "78d0776b80943233d4947997daa555b3bfd46cc9",
             "--",
             "engram-live/"
           ],
@@ -605,11 +605,11 @@
       "pins": {
         "E": {
           "algorithm": "sha1",
-          "oid": "545a57b8911ab108e84fa1778e0f268fe11bf1de"
+          "oid": "78d0776b80943233d4947997daa555b3bfd46cc9"
         },
         "E_COMPARE": {
           "algorithm": "sha1",
-          "oid": "483d73e0170b5fe2083250898733a2d15d127b86"
+          "oid": "7b611db02ae91c7510a5a26fc640e90152a3045b"
         }
       },
       "permissions": {
@@ -641,17 +641,17 @@
           "argv": [
             "log",
             "--format=%H %s",
-            "545a57b8911ab108e84fa1778e0f268fe11bf1de",
+            "78d0776b80943233d4947997daa555b3bfd46cc9",
             "--",
             "engram-live/comparisons.ts"
           ],
           "expected": {
             "status": 0,
             "bytes": 120,
-            "sha256": "9d350546516d2a886e275748e43af45fb99dfbb7ef84ce54f0b29ec26e9db765",
-            "stdout": "483d73e0170b5fe2083250898733a2d15d127b86 feat(live-git): context-bound code analysis and pinned branch comparisons (L5)\n",
+            "sha256": "e94b573c1c2f008f69d8e07ec75fea9c2ab56547f1d3f684523e2a79e24bb888",
+            "stdout": "7b611db02ae91c7510a5a26fc640e90152a3045b feat(live-git): context-bound code analysis and pinned branch comparisons (L5)\n",
             "contains": [
-              "483d73e0170b5fe2083250898733a2d15d127b86"
+              "7b611db02ae91c7510a5a26fc640e90152a3045b"
             ]
           }
         },
@@ -661,7 +661,7 @@
           "argv": [
             "cat-file",
             "blob",
-            "545a57b8911ab108e84fa1778e0f268fe11bf1de:engram-live/comparisons.ts"
+            "78d0776b80943233d4947997daa555b3bfd46cc9:engram-live/comparisons.ts"
           ],
           "expected": {
             "status": 0,
@@ -680,7 +680,7 @@
           "argv": [
             "cat-file",
             "blob",
-            "545a57b8911ab108e84fa1778e0f268fe11bf1de:tests/live-branch-comparison.test.ts"
+            "78d0776b80943233d4947997daa555b3bfd46cc9:tests/live-branch-comparison.test.ts"
           ],
           "expected": {
             "status": 0,
@@ -698,7 +698,7 @@
             "show",
             "-s",
             "--format=%B",
-            "483d73e0170b5fe2083250898733a2d15d127b86"
+            "7b611db02ae91c7510a5a26fc640e90152a3045b"
           ],
           "expected": {
             "status": 0,
@@ -721,11 +721,11 @@
       "pins": {
         "E": {
           "algorithm": "sha1",
-          "oid": "545a57b8911ab108e84fa1778e0f268fe11bf1de"
+          "oid": "78d0776b80943233d4947997daa555b3bfd46cc9"
         },
         "E_INGEST": {
           "algorithm": "sha1",
-          "oid": "35b5c26833ffa0d5bb140a1c130781187d8df0db"
+          "oid": "c74d94b9a947ace283f40503ba4fe8f5c34bbb09"
         }
       },
       "permissions": {
@@ -767,12 +767,12 @@
           "argv": [
             "cat-file",
             "blob",
-            "545a57b8911ab108e84fa1778e0f268fe11bf1de:engram-memory/engine.ts"
+            "78d0776b80943233d4947997daa555b3bfd46cc9:engram-memory/engine.ts"
           ],
           "expected": {
             "status": 0,
-            "bytes": 102852,
-            "sha256": "d479965de192cfa44969d9e956bf21f07d1e83704d430bc01466a18dce81883d",
+            "bytes": 102846,
+            "sha256": "05ab3de78b9897c6ffc46daf8eb90ab562d6c6c3acb4f38e42da9181a9ce9e9b",
             "contains": [
               "items stay pending until requestAdmission",
               "ingestActivity: async"
@@ -786,7 +786,7 @@
             "show",
             "-s",
             "--format=%B",
-            "35b5c26833ffa0d5bb140a1c130781187d8df0db"
+            "c74d94b9a947ace283f40503ba4fe8f5c34bbb09"
           ],
           "expected": {
             "status": 0,
@@ -805,12 +805,12 @@
           "argv": [
             "cat-file",
             "blob",
-            "545a57b8911ab108e84fa1778e0f268fe11bf1de:spec/SPEC_MEMORY_FINALIZATION.md"
+            "78d0776b80943233d4947997daa555b3bfd46cc9:spec/SPEC_MEMORY_FINALIZATION.md"
           ],
           "expected": {
             "status": 0,
-            "bytes": 105047,
-            "sha256": "9d0a0de4b81416573076e0f913b3c18bc37e379e6bb747bcfae22fb665291389",
+            "bytes": 105019,
+            "sha256": "f2e6a166a690ed8812891059b9ff888dc28f92d0d96dca03af45269ff9bf4432",
             "contains": [
               "D-8=A",
               "The source cannot admit: items stay `pending` until `requestAdmission`"

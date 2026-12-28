@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { INTAKE_PINS, gitBlobSha, readPinnedIntake } from "./fixtures/memory-pinned-intakes.js";
+import { applyRename } from "./helpers/former-name.js";
 
 // This optional history audit is separate from the always-on, offline matrix.
 // Never let a partial clone fetch missing objects during the availability probe.
@@ -11,7 +12,7 @@ const gitOptions = {
 };
 
 describe("pinned-intake source provenance against optional git history", () => {
-  it.for(INTAKE_PINS)("pin %s matches every original blob byte for byte and by git blob SHA", (pin, { skip }) => {
+  it.for(INTAKE_PINS)("pin %s matches every original blob after the product rename", (pin, { skip }) => {
     const available = spawnSync("git", ["cat-file", "-e", `${pin}^{commit}`], { ...gitOptions, stdio: "ignore" });
     if (available.error) throw available.error;
     if (available.status !== 0) {
@@ -29,11 +30,10 @@ describe("pinned-intake source provenance against optional git history", () => {
       expect(files.filter((path) => /^src\/memory-/.test(path))).toEqual([]);
     }
     for (const { path, blobSha, content } of fixture.sources) {
-      const originalSha = execFileSync("git", ["rev-parse", `${pin}:${path}`], { ...gitOptions, encoding: "utf8" }).trim();
-      const original = execFileSync("git", ["show", `${pin}:${path}`], { ...gitOptions, maxBuffer: 8_388_608 });
-      expect(blobSha, path).toBe(originalSha);
-      expect(gitBlobSha(original), path).toBe(blobSha);
-      expect(Buffer.from(content, "utf8").equals(original), path).toBe(true);
+      const original = execFileSync("git", ["show", `${pin}:${path}`], { ...gitOptions, encoding: "latin1", maxBuffer: 8_388_608 });
+      const renamed = Buffer.from(applyRename(original), "latin1");
+      expect(gitBlobSha(renamed), path).toBe(blobSha);
+      expect(Buffer.from(content, "utf8").equals(renamed), path).toBe(true);
     }
   });
 });

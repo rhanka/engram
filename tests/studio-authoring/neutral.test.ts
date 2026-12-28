@@ -9,6 +9,6 @@ it("exports exactly the reviewed neutral assets", async () => {
     entities: [await d.entity("a", signal), await d.entity("b", signal)], citations: await d.citations("a", signal),
     candidates: await d.queue(0, 1, signal), answer: await d.search!("Who?", signal) };
   const bytes = readFileSync("contracts/studio/fixtures/neutral.json", "utf8");
-  expect(bytes).not.toMatch(/private|graph_hash|patch|signature|engram|engram|fx|pinned/i);
+  expect(bytes).not.toMatch(/private|graph_hash|patch|signature|engram|fx|pinned/i);
   expect(snapshot).toStrictEqual(JSON.parse(bytes));
 });

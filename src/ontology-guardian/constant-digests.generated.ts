@@ -22,6 +22,7 @@ export const BROWSER_CONSTANT_DIGESTS: readonly (readonly [string, number, strin
   ["57fc02e8487e0758", 195, "pins:diagram-presentation@1", "9be4a5ef9dcffa7697ffd3f279d2b062cff799ab36814a80c4371d7cebc41a80"],
   ["5a4dda091b015a29", 1047531, "content:archimate@2", "1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189"],
   ["6bb12c3431923260", 5870, "schema:diagram-view-schema@2", "50c97fc87a9546facff86f2deab8fdb99073419f43eef09958b96225367037ef"],
+  ["6c7ad63c434ef1a6", 2290, "corpus:engram:diagram-archi-corpus/1", "eb2ef3994c0ed3d4f0b01f9f7325841f4ce31e765c88aa615998ff7ab8609702"],
   ["76b2a5ce74cb9d72", 12430, "content:archi-cards@1", "7de031e42469eb426cd520fab2f390e33ec62fca374d224b463bbe9d70cb1246"],
   ["7bfb7966451d68d9", 236, "content:diagram-presentation@1", "74dadb9c31fff7653ca31692d8db3cfea782baea8d9268a3c20982ea8ab0aeae"],
   ["8eabfa2fbe198e40", 1047529, "declaration:archimate@2", "b7dd36d534e1aceb42d2aff433a1988f462a9eeaefe58bc541a3d6936a95b267"],
@@ -40,7 +41,6 @@ export const BROWSER_CONSTANT_DIGESTS: readonly (readonly [string, number, strin
   ["d4995b2b54220277", 183, "pins:bpmn@2.0.0", "9d85221eb686aa4917b385221594116cff92f352932ab241b144f5e4671cd2f7"],
   ["de53ecb4a9af3f9b", 21212, "content:archi@1", "81ed1a11925f9bb1d644a839cad788555ffeea876c8c09d2d0a34d6981e8b344"],
   ["ebecb40daddd64d1", 3115, "declaration:archimate@1", "3c4f786dea58acd051a4a31a8d6a88c0323e523db5de87a09ae60f71f0ea9c6a"],
-  ["ec9f8105329daeb3", 2290, "corpus:engram:diagram-archi-corpus/1", "cb909a1f864e6bceb33e1430992e3957a095df7ac9ccc6680357860d2ea502f6"],
   ["f1431668076856fa", 8095, "schema:diagram-semantic-schema@1", "60e3997a1f67259219eb8a7a9aa5ab8da4c89b85fe19b96e67326bc7fd386a2a"],
   ["f37531504fc37b46", 2067, "declaration:generic@1", "32794a0746631447a04023ab3545ef5049a669005d85e6a89836535852eab38c"],
 ];

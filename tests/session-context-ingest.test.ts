@@ -1027,7 +1027,7 @@ describe("tests/session-context-ingest.test.ts", () => {
       ]) {
         const src = readFileSync(new URL(rel, import.meta.url), "utf8");
         // Kills a mutant that adds filesystem or graph.json writes to session-front or session-context modules.
-        expect(src, rel).not.toMatch(/node:fs|writeFileSync|graph\.json|\.(?:engram|engram)/);
+        expect(src, rel).not.toMatch(/node:fs|writeFileSync|graph\.json|\.engram/);
       }
     } finally {
       rmSync(tmpRoot, { recursive: true, force: true });

@@ -47,19 +47,15 @@ import {
 import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromData } from "./graph.js";
 import { registerFragranceAdmissionCommands } from "./fragrance/proposal-admission-cli.js";
 import { registerPlanCommands } from "./plan-graph/cli.js";
-import { migrationRequired, requireMigratedDetection, requireMigratedState, requireMigratedStatePath, stateWorkspaceForPath, StateMigrationRequired } from "./legacy-state-guard.js";
-import { registerLegacyStateCommand } from "./legacy-state-cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
 import { safeGitRevParse } from "./git.js";
-import { engramEnv, EnvironmentMigrationRequired, trackProjectLegacyKeys } from "./env.js";
-import { replacementEnvironmentName } from "./legacy-state-names.js";
-import { schemaIdAccepted } from "./schema-ids.js";
+import { engramEnv } from "./env.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
 import { normalizeLanguageSelection } from "./description-language.js";
-import { DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveEngramPaths, legacyWorkingFilePath, resolveWorkingFileInput } from "./paths.js";
+import { DEFAULT_ENGRAM_STATE_DIR, defaultManifestPath, resolveGraphInputPath, resolveEngramPaths, stateWorkspaceForPath } from "./paths.js";
 import { normalizeSearchText, scoreSearchText } from "./search.js";
 import { makeGraphPortable, projectRootLabel, scanPortableEngramArtifacts } from "./portable-artifacts.js";
 import { loadOntologyPatchContext } from "./ontology-patch-context.js";
@@ -152,7 +148,6 @@ function resolvePortableCheckDir(inputPath?: string): string {
   const resolved = resolve(inputPath ?? ".");
   if (existsSync(resolved) && statSync(resolved).isDirectory()) {
     if (basename(resolved) === DEFAULT_ENGRAM_STATE_DIR) return resolved;
-    requireMigratedState(resolved);
     const nested = join(resolved, DEFAULT_ENGRAM_STATE_DIR);
     if (existsSync(nested) && statSync(nested).isDirectory()) return nested;
     if (inputPath === undefined) return join(resolved, DEFAULT_ENGRAM_STATE_DIR);
@@ -163,7 +158,7 @@ function resolvePortableCheckDir(inputPath?: string): string {
 }
 
 function readJson<T>(path: string): T {
-  return JSON.parse(readFileSync(resolveWorkingFileInput(resolve(path)), "utf-8")) as T;
+  return JSON.parse(readFileSync(resolve(path), "utf-8")) as T;
 }
 
 /** Coerce an unknown `{ metric: number }` config block into numeric thresholds. */
@@ -225,8 +220,7 @@ function loadLinkRuntimeContext(profileStatePath: string): LinkRuntimeContext {
     }
   }
   const root = projectConfig?.configDir ?? dirname(resolve(state.project_config_path));
-  const detectionPath = join(profileDir, "semantic-detection.json");
-  const detection = requireMigratedDetection(readJson<DetectionResult>(detectionPath), detectionPath, root);
+  const detection = readJson<DetectionResult>(join(profileDir, "semantic-detection.json"));
   return {
     root,
     stateDir: state.state_dir,
@@ -274,7 +268,7 @@ export function parseTopKFlag(raw: unknown): number | undefined {
 function resolveDetectionStateInputPath(stateDir: string): string {
   const scratch = resolveEngramPaths({ stateDir }).scratch.detect;
   const converted = join(stateDir, "detect.json");
-  return resolveWorkingFileInput(existsSync(scratch) || !existsSync(converted) ? scratch : converted);
+  return existsSync(scratch) || !existsSync(converted) ? scratch : converted;
 }
 
 /**
@@ -291,7 +285,6 @@ export function resolveCitationPolicyForRoot(
     profileMode?: boolean;
   },
 ): ResolvedCitationPolicy {
-  requireMigratedState(root);
   const detectPath = resolveDetectionStateInputPath(resolveEngramPaths({ root }).stateDir);
   let detect: { files?: Record<string, unknown>; total_words?: unknown } | null = null;
   try {
@@ -301,8 +294,7 @@ export function resolveCitationPolicyForRoot(
         detect = parsed as { files?: Record<string, unknown>; total_words?: unknown };
       }
     }
-  } catch (error) {
-    if (error instanceof StateMigrationRequired) throw error;
+  } catch {
     /* missing / unreadable / malformed detect → global default */
   }
   const corpusType = resolveCorpusType(detect, { profileMode: flags.profileMode ?? false });
@@ -332,8 +324,7 @@ function resolveCorpusDefaultLanguage(root: string): string | null {
     const profile = loadOntologyProfile(profilePath, { projectConfig });
     const lang = profile.default_language?.trim().toLowerCase();
     return lang && lang !== "auto" ? lang : null;
-  } catch (error) {
-    if (error instanceof StateMigrationRequired) throw error;
+  } catch {
     /* missing / unreadable / malformed config → no corpus default */
   }
   return null;
@@ -345,7 +336,7 @@ function loadWikiDescriptionSidecarIndex(inputPath?: string): WikiDescriptionSid
   if (!isJsonRecord(value)) {
     throw new Error("wiki description sidecar index must be a JSON object");
   }
-  if (!schemaIdAccepted(value.schema, "engram_wiki_description_index_v1")) {
+  if (value.schema !== "engram_wiki_description_index_v1") {
     throw new Error("wiki description sidecar index schema must be engram_wiki_description_index_v1");
   }
   if (!isJsonRecord(value.nodes)) {
@@ -811,7 +802,6 @@ This project has an engram knowledge graph at .engram/.
 Rules:
 - For codebase or architecture questions, when \`.engram/graph.json\` exists, first run \`engram query "<question>"\` (or \`engram path "<A>" "<B>"\` / \`engram explain "<concept>"\`); these return a scoped subgraph, usually much smaller than \`GRAPH_REPORT.md\` or raw grep output
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
-- For older projects, preview the conversion with engram migrate-state --dry-run.
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - Before proposing or committing .engram artifacts, run \`engram portable-check .engram\`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, .engram/worktree.json, .engram/needs_update, or .engram/cache/. If a repo already tracks any of them, first add them to .gitignore, then propose \`git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update\` and \`git rm -r --cached .engram/cache\`; never mutate git state without asking
 - Before deep graph traversal, prefer \`engram summary --graph .engram/graph.json\` for compact first-hop orientation
@@ -827,7 +817,6 @@ This project has an engram knowledge graph at .engram/.
 Rules:
 - For codebase or architecture questions, when \`.engram/graph.json\` exists, first run \`engram query "<question>"\` (or \`engram path "<A>" "<B>"\` / \`engram explain "<concept>"\`); these return a scoped subgraph, usually much smaller than \`GRAPH_REPORT.md\` or raw grep output
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
-- For older projects, preview the conversion with engram migrate-state --dry-run.
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - In Gemini CLI, the reliable explicit custom command is \`/engram ...\`
 - If the user asks to build, update, query, path, or explain the graph, use the installed \`/engram\` custom command or the configured \`engram\` MCP server instead of ad-hoc file traversal
@@ -1032,7 +1021,6 @@ This project has an engram knowledge graph at .engram/.
 
 - For codebase or architecture questions, when \`.engram/graph.json\` exists, first run \`engram query "<question>"\` (or \`engram path "<A>" "<B>"\` / \`engram explain "<concept>"\`); these return a scoped subgraph, usually much smaller than \`GRAPH_REPORT.md\` or raw grep output
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
-- For older projects, preview the conversion with engram migrate-state --dry-run.
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`query\` / \`path\` / \`explain\` do not surface enough context
 - After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
@@ -1051,7 +1039,6 @@ This project has an engram knowledge graph at .engram/.
 Rules:
 - For codebase or architecture questions, when \`.engram/graph.json\` exists, first run \`engram query "<question>"\` (or \`engram path "<A>" "<B>"\` / \`engram explain "<concept>"\`); these return a scoped subgraph, usually much smaller than \`GRAPH_REPORT.md\` or raw grep output
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
-- For older projects, preview the conversion with engram migrate-state --dry-run.
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - If the engram MCP server is active, prefer graph tools like \`query_graph\`, \`get_node\`, and \`shortest_path\` for architecture navigation
 - Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`query\` / \`path\` / \`explain\` do not surface enough context
@@ -1084,7 +1071,6 @@ const VSCODE_INSTRUCTIONS_SECTION = `## engram
 
 For codebase or architecture questions, when \`.engram/graph.json\` exists, first run \`engram query "<question>"\` (or \`engram path "<A>" "<B>"\` / \`engram explain "<concept>"\`); these return a scoped subgraph, usually much smaller than \`GRAPH_REPORT.md\` or raw grep output.
 If \`.engram/wiki/index.md\` exists, navigate it for deep questions.
-For older projects, preview the conversion with engram migrate-state --dry-run.
 Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`query\` / \`path\` / \`explain\` do not surface enough context.
 Type \`/engram\` in Copilot Chat to build or update the knowledge graph.
 `;
@@ -1287,7 +1273,6 @@ function uninstallSkill(platformName: string): void {
 }
 
 export function uninstallAll(projectDir: string = ".", options: { purge?: boolean } = {}): void {
-  if (options.purge === true) requireMigratedState(projectDir);
   console.log("Uninstalling engram from all detected platforms...");
 
   // skipSkillTree=true: the for-loop below removes all skills including claude.
@@ -1331,7 +1316,6 @@ export function getAgentsMdSection(platformName: string): string {
     "Rules:",
     "- For codebase or architecture questions, when `.engram/graph.json` exists, first run `engram query \"<question>\"` (or `engram path \"<A>\" \"<B>\"` / `engram explain \"<concept>\"`); these return a scoped subgraph, usually much smaller than `GRAPH_REPORT.md` or raw grep output",
     "- If .engram/wiki/index.md exists, navigate it instead of reading raw files",
-    "- For older projects, preview the conversion with engram migrate-state --dry-run.",
     "- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run the engram skill with --update when appropriate",
     "- If the user asks to build, update, query, path, or explain the graph, use the installed `engram` skill instead of ad-hoc file traversal",
     PORTABLE_GRAPH_RULE,
@@ -2305,12 +2289,6 @@ function agentsUninstall(projectDir: string, platformName: string): void {
 
 function checkSkillVersion(skillDst: string): void {
   const versionFile = join(dirname(skillDst), ".engram_version");
-  const legacyVersion = legacyWorkingFilePath(versionFile);
-  if (!existsSync(versionFile) && existsSync(legacyVersion)) {
-    const error = migrationRequired(legacyVersion, true);
-    error.message += ` If the marker remains after migration, move it to ${versionFile} and retry.`;
-    throw error;
-  }
   if (!existsSync(versionFile)) return;
   if (!existsSync(skillDst)) {
     console.log("  warning: skill dir exists but SKILL.md is missing. Run 'engram install' to repair.");
@@ -2386,7 +2364,6 @@ function loadProjectDotEnv(root: string): () => void {
     return () => {};
   }
   const additions = new Map<string, string>();
-  const legacyKeys = new Set<string>();
   for (const rawLine of raw.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#")) continue;
@@ -2394,10 +2371,6 @@ function loadProjectDotEnv(root: string): () => void {
     if (eq <= 0) continue;
     const key = line.slice(0, eq).trim();
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || process.env[key] !== undefined || additions.has(key)) continue;
-    if (replacementEnvironmentName(key)) {
-      legacyKeys.add(key);
-      continue;
-    }
     let val = line.slice(eq + 1).trim();
     if (
       (val.startsWith('"') && val.endsWith('"')) ||
@@ -2408,9 +2381,7 @@ function loadProjectDotEnv(root: string): () => void {
     additions.set(key, val);
   }
   for (const [key, value] of additions) process.env[key] = value;
-  const restoreLegacyKeys = trackProjectLegacyKeys(legacyKeys);
   return () => {
-    restoreLegacyKeys();
     for (const [key, value] of additions) {
       if (process.env[key] === value) delete process.env[key];
     }
@@ -2429,22 +2400,10 @@ function projectDotEnvRoot(command: Command): string {
 
 async function runAdvisoryHook(action: () => void | Promise<void>): Promise<void> {
   try {
-    requireMigratedState(".");
     await action();
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
   }
-}
-
-async function checkGitRebuildState(): Promise<void> {
-  const { requireMigratedDetectionState } = await import("./detect.js");
-  const paths = resolveEngramPaths();
-  requireMigratedStatePath(paths.graph);
-  requireMigratedStatePath(paths.manifest);
-  resolveWorkingFileInput(paths.scratch.extract);
-  requireMigratedDetectionState(".");
-  engramEnv("ENGRAM_CHANGED");
-  engramEnv("ENGRAM_NO_BACKUP");
 }
 
 export async function main(): Promise<void> {
@@ -2471,16 +2430,11 @@ export async function main(): Promise<void> {
     return;
   }
   const program = new Command().name("engram");
-  registerLegacyStateCommand(program);
-  if (process.argv[2] === "migrate-state") {
-    await program.parseAsync();
-    return;
-  }
   const { ENGRAM_LINKED_LOCKS: locks, ENGRAM_POSTGRES_URL: postgres } = process.env;
   let restoreDotEnv: (() => void) | undefined;
   program.hook("preAction", (_program, command) => {
     const name = command.name();
-    if (name === "migrate-state" || name === "hook-mark-stale" || name === "merge-driver") return;
+    if (name === "hook-mark-stale" || name === "merge-driver") return;
     if (name === "hook-check" && command.opts().gitRebuild !== true) return;
     restoreDotEnv = loadProjectDotEnv(projectDotEnvRoot(command));
     if (command.opts().project === true) return;
@@ -2530,11 +2484,7 @@ export async function main(): Promise<void> {
   program
     .name("engram")
     .description("Engram — agent memory substrate: turn any folder into a queryable knowledge graph")
-    .version(VERSION)
-    .addHelpText(
-      "after",
-      "\nUse `engram migrate-state` for legacy project files. For database mirrors, see docs/operations/storage-name-migration.md.",
-    );
+    .version(VERSION);
 
   program
     .command("install")
@@ -2778,13 +2728,11 @@ export async function main(): Promise<void> {
 
   const state = program.command("state").description("Engram local state metadata");
   state.command("status").description("Print branch/worktree lifecycle metadata").action(async () => {
-    requireMigratedState(".");
     const { readLifecycleMetadata, refreshLifecycleMetadata } = await import("./lifecycle.js");
     const metadata = readLifecycleMetadata(".") ?? refreshLifecycleMetadata(".");
     console.log(JSON.stringify(metadata, null, 2));
   });
   state.command("prune").description("Plan stale lifecycle cleanup without deleting files").action(async () => {
-    requireMigratedState(".");
     const { planLifecyclePrune } = await import("./lifecycle.js");
     console.log(JSON.stringify(planLifecyclePrune("."), null, 2));
   });
@@ -3349,9 +3297,7 @@ export async function main(): Promise<void> {
     .action(async (opts) => {
       const projectConfig = loadProjectConfig(resolve(opts.config));
       const profileStatePath = join(projectConfig.outputs.state_dir, "profile", "profile-state.json");
-      requireMigratedStatePath(profileStatePath);
       const graphPath = opts.graph ? resolve(opts.graph) : join(projectConfig.outputs.state_dir, "graph.json");
-      requireMigratedStatePath(graphPath);
       if (!existsSync(profileStatePath)) {
         console.error(`error: profile state not found: ${profileStatePath}. Run engram profile dataprep first.`);
         process.exit(1);
@@ -3387,7 +3333,6 @@ export async function main(): Promise<void> {
     .action(async (opts) => {
       const projectConfig = loadProjectConfig(resolve(opts.config));
       const profileStatePath = join(projectConfig.outputs.state_dir, "profile", "profile-state.json");
-      requireMigratedStatePath(profileStatePath);
       if (!existsSync(profileStatePath)) {
         console.error(`error: profile state not found: ${profileStatePath}. Run engram profile dataprep first.`);
         process.exit(1);
@@ -3709,8 +3654,6 @@ export async function main(): Promise<void> {
 
         const outputRoot = resolve(opts.out ?? root);
         const paths = resolveEngramPaths({ root: outputRoot });
-        requireMigratedStatePath(paths.graph);
-        requireMigratedStatePath(paths.manifest);
 
         const scopeSelection = resolveCliScopeSelection(opts, "all");
         const inventory = inspectInputScope(root, scopeSelection);
@@ -4226,7 +4169,6 @@ export async function main(): Promise<void> {
     .action(async (clusterPath = ".") => {
       const root = resolve(clusterPath);
       const paths = resolveEngramPaths({ root });
-      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4330,7 +4272,6 @@ export async function main(): Promise<void> {
     .action(async (labelPath = ".", opts) => {
       const root = resolve(labelPath);
       const paths = resolveEngramPaths({ root });
-      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4467,7 +4408,6 @@ export async function main(): Promise<void> {
     .action(async (describePath = ".", opts) => {
       const root = resolve(describePath);
       const paths = resolveEngramPaths({ root });
-      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4588,7 +4528,6 @@ export async function main(): Promise<void> {
     .action(async (backfillPath = ".", opts) => {
       const root = resolve(backfillPath);
       const paths = resolveEngramPaths({ root });
-      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -4658,7 +4597,6 @@ export async function main(): Promise<void> {
       const statePath = opts.profileState
         ? resolve(requestedRoot, opts.profileState)
         : resolveEngramPaths({ root: requestedRoot }).profile.state;
-      requireMigratedStatePath(statePath);
       if (statePath && existsSync(statePath)) {
         runtime = loadLinkRuntimeContext(statePath);
       } else {
@@ -4763,7 +4701,6 @@ export async function main(): Promise<void> {
     .action(async (citePath = ".", opts) => {
       const root = resolve(citePath);
       const paths = resolveEngramPaths({ root });
-      requireMigratedStatePath(paths.graph);
       if (!existsSync(paths.graph)) {
         console.error(`error: no graph found at ${paths.graph} - run /engram first`);
         process.exit(1);
@@ -6152,7 +6089,7 @@ export async function main(): Promise<void> {
       const currentDetectPath = resolveDetectionStateInputPath(stateDir);
       const detectPath = existsSync(currentDetectPath)
         ? currentDetectPath
-        : resolveWorkingFileInput(join(root, basename(resolveEngramPaths({ stateDir }).scratch.detect)));
+        : join(root, basename(resolveEngramPaths({ stateDir }).scratch.detect));
       if (existsSync(detectPath)) {
         try {
           const data = JSON.parse(readFileSync(detectPath, "utf-8"));
@@ -6184,7 +6121,6 @@ export async function main(): Promise<void> {
         }
         clearStale = changedFiles.every((p) => CODE_EXTENSIONS.has(extname(p).toLowerCase()));
       }
-      await checkGitRebuildState();
       const scopeSelection = resolveCliScopeSelection(opts);
       await rebuildCode(".", false, {
         clearStale,
@@ -6302,11 +6238,10 @@ export async function main(): Promise<void> {
 
   program
     .command("hook-check", { hidden: true })
-    .description("Internal: advisory migration check for Git and Codex hooks")
-    .option("--git-rebuild", "Check state needed by the Git rebuild hook")
+    .description("Internal: advisory readiness check for Git and Codex hooks")
+    .option("--git-rebuild", "Confirm that the Git rebuild hook can run")
     .action((opts) => runAdvisoryHook(async () => {
       if (opts.gitRebuild !== true) return;
-      await checkGitRebuildState();
       const { GIT_REBUILD_READY } = await import("./hooks.js");
       console.log(GIT_REBUILD_READY);
     }));
@@ -6344,10 +6279,6 @@ export async function main(): Promise<void> {
 
   try {
     await program.parseAsync();
-  } catch (error) {
-    if (!(error instanceof StateMigrationRequired || error instanceof EnvironmentMigrationRequired)) throw error;
-    console.error(error.message);
-    process.exitCode = 1;
   } finally {
     restoreDotEnv?.();
   }

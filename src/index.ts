@@ -149,7 +149,6 @@ export {
   ALL_EXTRACTED_CITATION_CONTRACT,
   ALL_EXTRACTED_CITATION_CONTRACT_ID,
   CITATION_EXTRACTION_CONTRACT_SCHEMA,
-  LEGACY_QUALITY_TARGET_CONFIG_CANDIDATES,
   QUALITY_TARGET_CONFIG_CANDIDATES,
   canonicalJson,
   discoverQualityTargetsConfig,
@@ -501,8 +500,8 @@ export {
 } from "./semantic-fragment-validation.js";
 export type { LoadValidatedResult, SemanticFragment } from "./semantic-fragment-validation.js";
 export { validateUrl, safeFetch, safeFetchText, validateGraphPath, sanitizeLabel } from "./security.js";
-export { engramEnv, engramEnvNumber, engramEnvBoolean, pushEngramEnv, clearEngramEnvWarningsForTests } from "./env.js";
-export { DEFAULT_ENGRAM_STATE_DIR, resolveEngramPaths, defaultGraphPath, resolveGraphInputPath, defaultManifestPath, defaultTranscriptsDir, clearPathWarningsForTests } from "./paths.js";
+export { engramEnv, engramEnvNumber, engramEnvBoolean, pushEngramEnv } from "./env.js";
+export { DEFAULT_ENGRAM_STATE_DIR, resolveEngramPaths, defaultGraphPath, resolveGraphInputPath, defaultManifestPath, defaultTranscriptsDir } from "./paths.js";
 export { createGraph, isDirectedGraph, loadGraphFromData, serializeGraph,
   assertionIdentityOf, edgeKey, normalizeSourceFilePath, prepareFreshExtraction,
   observationFromEmission, legacyObservationFromRawLink, observationKey,
@@ -650,8 +649,6 @@ export {
 export type { BuildMinimalContextOptions, MinimalContextResult, MinimalContextRisk } from "./minimal-context.js";
 export { buildCommitRecommendation, commitRecommendationToText } from "./recommend.js";
 export type { CommitRecommendation, CommitRecommendationGroup, CommitRecommendationStaleness, CommitRecommendationConfidence, CommitRecommendationOptions } from "./recommend.js";
-export { planLegacyOutputMigration, migrateLegacyOutput, migrationResultToText } from "./migrate-state.js";
-export type { MigrationAction, MigrationEntryType, MigrationEntry, MigrationGitAdvice, LegacyOutputMigrationPlan, LegacyOutputMigrationResult, MigrationOptions } from "./migrate-state.js";
 export {
   makeDetectionPortable,
   makeExtractionPortable,

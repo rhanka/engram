@@ -45,7 +45,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { performance } from "node:perf_hooks";
 
 // Pinned engram corpus, independently verified by live-read-side-oracles.test.ts.
-const MANIFEST_SHA256 = "fe2ef5dfdfc8a64e574a2a807b468cda1e3244f27cf827b598c19a3bf82fb945";
+const MANIFEST_SHA256 = "1dfdda10208b401b62fa5fd131bb9e301f31cbb1c55a1aa1a20037c016ff1107";
 export const BASELINE_CAP_MS = 30000;
 export const CONTINUATION_THRESHOLD = 0.30;
 export const NON_SUCCESS = new Set([

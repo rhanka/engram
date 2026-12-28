@@ -1,4 +1,3 @@
-import { migrateLegacyState } from "../src/migrate-state.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdirSync, readFileSync, writeFileSync, rmSync, statSync, symlinkSync, utimesSync } from "node:fs";
 import { join } from "node:path";
@@ -146,27 +145,17 @@ describe("detect", () => {
     expect(result.files.code).toHaveLength(1);
   });
 
-  it("requires conversion and excludes generated state even when both spellings exist", () => {
+  it("excludes generated state and state migration backups", () => {
     mkdirSync(join(tmpDir, ".engram"));
     writeFileSync(join(tmpDir, ".engram", "generated.ts"), "export const hidden = true;");
-    writeFileSync(join(tmpDir, "main.ts"), "export const kept = true;");
-    expect(() => detect(tmpDir)).toThrow(/engram migrate-state/);
-    const migration = migrateLegacyState({ root: tmpDir, apply: true });
-
-    mkdirSync(join(tmpDir, ".engram"));
-    const old = join(tmpDir, ".engram", "generated.ts");
-    writeFileSync(old, "export const legacy = true;");
+    const backupDir = join(tmpDir, ".engram-migration-backup-1", "originals");
+    mkdirSync(backupDir, { recursive: true });
+    const backup = join(backupDir, "generated.ts");
+    writeFileSync(backup, "export const saved = true;");
     const kept = join(tmpDir, "main.ts");
+    writeFileSync(kept, "export const kept = true;");
     expect(detect(tmpDir).files.code).toEqual([kept]);
-    const backup = join(migration.backups[0], "originals", ".engram", "generated.ts");
-    expect(detect(tmpDir, { candidateFiles: [kept, old, backup] }).files.code).toEqual([kept]);
-  });
-
-  it("requires conversion of memory that is missing from current state", () => {
-    mkdirSync(join(tmpDir, ".engram"));
-    mkdirSync(join(tmpDir, ".engram", "memory"), { recursive: true });
-    writeFileSync(join(tmpDir, ".engram", "memory", "notes.md"), "legacy notes");
-    expect(() => detect(tmpDir)).toThrow(/memory.*engram migrate-state/);
+    expect(detect(tmpDir, { candidateFiles: [kept, backup] }).files.code).toEqual([kept]);
   });
 
   it("does not mistake external or nested candidates for workspace state", () => {
@@ -290,7 +279,6 @@ describe("detect", () => {
     expect(result.files.code).toHaveLength(1);
     expect(result.files.code[0]).toContain("main.py");
     expect(result.engramignore_patterns).toBe(1);
-    expect(result).not.toHaveProperty("engramignore_patterns");
   });
 
   it("includes .engramignore from ancestor directories inside a repo", () => {

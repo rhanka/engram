@@ -23,7 +23,6 @@ Use the installed TypeScript runtime only. Do not fall back to Python.
 - `/engram add <url>` means ingest the URL into `./raw` and then update the graph
 - `/engram wiki describe` means generate opt-in wiki description sidecars before rendering with `--descriptions`
 - `/engram cite` (alias `ground-citations`) means ground per-entity `node.citations[]` (`{quote, source_file, source_location}`) by scanning the corpus — heuristic + no-key by default (`--mode heuristic|assistant|api`), anti-hallucination (every quote a verified verbatim substring of the source), opt-in and symmetric to `describe`/`label`; run it BEFORE the studio/wiki export for non-null citations
-- `/engram migrate-state` means run `engram migrate-state --dry-run` first, then ask before applying migration or git mv advice
 
 Always prefer Engram outputs and Engram runtime commands over ad-hoc file traversal:
 - For architecture or codebase questions, when `.engram/graph.json` exists, first run `engram query "<question>"` (or `engram path "<A>" "<B>"` / `engram explain "<concept>"`); read `.engram/GRAPH_REPORT.md` only for broad architecture review or when those commands don't surface enough context.
@@ -306,7 +305,6 @@ Do not add embeddings, databases, a resident LLM backend, or a forked OCR/PDF pi
 ## Lifecycle State
 
 - Runtime state lives under `.engram/`; do not create legacy visible state directories.
-- For older projects, preview the conversion with `engram migrate-state --dry-run`.
 - For architecture or codebase questions, when `.engram/graph.json` exists, first run `engram query "<question>"` (or `engram path "<A>" "<B>"` / `engram explain "<concept>"`); these return a scoped subgraph, usually much smaller than `GRAPH_REPORT.md` or raw grep output.
 - Use `.engram/wiki/index.md` first when present; read `.engram/GRAPH_REPORT.md` only for broad architecture review or when `query` / `path` / `explain` do not surface enough context.
 - If `.engram/needs_update` exists or `.engram/branch.json` has `"stale": true`, tell the user the graph is stale and run the platform Engram command with `--update` before relying on semantic results.

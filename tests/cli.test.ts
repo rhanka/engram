@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -15,88 +14,45 @@ afterEach(() => {
   }
 });
 
-describe("command-scoped state migration", () => {
-  function legacyProject(): string {
-    const dir = mkdtempSync(join(tmpdir(), "engram-legacy-cli-"));
+describe("commands run from another directory", () => {
+  function emptyDirectory(): string {
+    const dir = mkdtempSync(join(tmpdir(), "engram-cli-cwd-"));
     tempDirs.push(dir);
-    mkdirSync(join(dir, ".engram"));
-    writeFileSync(join(dir, ".engram", "graph.json"), "{}");
     return dir;
   }
 
-  it.each([["--help"], ["--version"], ["help", "migrate-state"], ["query", "--help"]])(
-    "supports %j in an unconverted directory",
-    async (...args) => {
-      vi.stubEnv("ENGRAM_STORE", "unused");
-      const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-      try {
-        const result = await runCli(args, legacyProject(), { interceptExit: true });
-        expect(result.exitCode).toBe(0);
-        expect(result.errors).toEqual([]);
-        expect(stdout).toHaveBeenCalledWith(expect.stringMatching(args[0] === "--version" ? /^\d+\.\d+\.\d+/ : /Usage: engram/));
-      } finally {
-        stdout.mockRestore();
-      }
-    },
-  );
-
-  it.each(["hook-check", "hook-check --git-rebuild", "hook-rebuild", "hook-mark-stale", "hook-signal"])(
-    "lets %s exit successfully with one migration diagnostic and no writes",
-    async (command) => {
-      const dir = legacyProject();
-      const result = await runCli(command.split(" "), dir, { interceptExit: true });
+  it.each([["--help"], ["--version"], ["query", "--help"]])("supports %j without a graph", async (...args) => {
+    const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+    try {
+      const result = await runCli(args, emptyDirectory(), { interceptExit: true });
       expect(result.exitCode).toBe(0);
-      expect(result.errors).toEqual([expect.stringContaining("engram migrate-state")]);
-      expect(existsSync(join(dir, ".engram"))).toBe(false);
-    },
-  );
+      expect(result.errors).toEqual([]);
+      expect(stdout).toHaveBeenCalledWith(expect.stringMatching(args[0] === "--version" ? /^\d+\.\d+\.\d+/ : /Usage: engram/));
+    } finally {
+      stdout.mockRestore();
+    }
+  });
 
-  it("permits Git rebuild preflight in a converted repository with the old gate variable", async () => {
-    const dir = legacyProject();
+  it("permits the Git rebuild preflight", async () => {
+    const dir = emptyDirectory();
     writeGraph(dir);
-    vi.stubEnv("ENGRAM_GATE", "still supported");
     const result = await runCli(["hook-check", "--git-rebuild"], dir, { interceptExit: true });
     expect(result.exitCode).toBe(0);
     expect(result.logs).toEqual(["engram-hook-ready"]);
     expect(result.errors).toEqual([]);
   });
 
-  it("reports a legacy dotenv setting used by the rebuild hook without running it", async () => {
-    const dir = legacyProject();
-    const graph = writeGraph(dir);
-    const before = readFileSync(graph, "utf8");
-    writeFileSync(join(dir, ".env"), "ENGRAM_CHANGED=private-value\n");
-    const result = await runCli(["hook-rebuild"], dir, { interceptExit: true });
-    expect(result.exitCode).toBe(0);
-    expect(result.errors).toEqual(["ENGRAM_CHANGED is set. Use ENGRAM_CHANGED instead."]);
-    expect(process.env.ENGRAM_CHANGED).toBeUndefined();
-    expect(readFileSync(graph, "utf8")).toBe(before);
-  });
-
-  it("checks an explicit converted path from an unconverted cwd", async () => {
-    const dir = legacyProject();
-    const converted = join(dir, "converted");
-    const graph = writeGraph(converted);
-    vi.stubEnv("ENGRAM_STORE", "unused");
-    vi.stubEnv("ENGRAM_GATE", "unused");
-    const result = await runCli(["portable-check", join(converted, ".engram")], dir, { interceptExit: true });
+  it("checks and reads an explicit project path", async () => {
+    const dir = emptyDirectory();
+    const project = join(dir, "project");
+    const graph = writeGraph(project);
+    const result = await runCli(["portable-check", join(project, ".engram")], dir, { interceptExit: true });
     expect(result.exitCode).toBe(0);
     expect(result.logs).toContainEqual(expect.stringContaining("Portable artifacts OK"));
     expect(result.errors).toEqual([]);
     const explained = await runCli(["explain", "Manual", "--graph", graph], dir, { interceptExit: true });
     expect(explained.exitCode).toBe(0);
     expect(explained.logs).toContain("Node: Manual");
-  });
-
-  it("scans a converted repository that still tracks its old directory", async () => {
-    const dir = legacyProject();
-    execFileSync("git", ["init", "-q", dir]);
-    execFileSync("git", ["-C", dir, "add", "-f", ".engram/graph.json"]);
-    mkdirSync(join(dir, ".engram"));
-    writeFileSync(join(dir, ".engram", "config.yml"), "{}");
-    const result = await runCli(["portable-check"], dir, { interceptExit: true });
-    expect(result.exitCode).toBe(0);
-    expect(result.errors).toEqual([]);
   });
 });
 
@@ -218,17 +174,9 @@ describe("CLI platform-scoped version checks", () => {
     try {
       const skillDir = join(dir, ".agents", "skills", "engram");
       mkdirSync(skillDir, { recursive: true });
-      const oldMarker = join(skillDir, ".engram_version");
-      writeFileSync(oldMarker, "0.0.1", "utf-8");
+      writeFileSync(join(skillDir, ".engram_version"), "0.0.1", "utf-8");
 
-      const args = ["install", "--platform", "codex"];
-      const refused = await runCli(args, dir, { interceptExit: true });
-      expect(refused.exitCode).toBe(1);
-      expect(refused.errors).toEqual([expect.stringContaining("engram migrate-state --user")]);
-      expect(existsSync(join(skillDir, "SKILL.md"))).toBe(false);
-
-      renameSync(oldMarker, join(skillDir, ".engram_version"));
-      const result = await runCli(args, dir);
+      const result = await runCli(["install", "--platform", "codex"], dir);
       expect(result.logs.join("\n")).toContain("SKILL.md is missing");
       expect(existsSync(join(skillDir, "SKILL.md"))).toBe(true);
     } finally {
@@ -314,24 +262,10 @@ describe("CLI platform-scoped version checks", () => {
       await runCli(["gemini", "install"], dir);
       mkdirSync(join(dir, ".engram"));
       writeFileSync(join(dir, ".engram", "graph.json"), '{"nodes":[],"links":[]}', "utf-8");
-
-      const refusal = await runCli(["uninstall", "--purge"], dir);
-      expect(refusal.exitCode).toBe(1);
-      expect(refusal.errors).toEqual([expect.stringContaining("engram migrate-state")]);
-      expect(existsSync(join(dir, ".engram", "graph.json"))).toBe(true);
-
-      const migration = await runCli(["migrate-state", "--apply"], dir);
-      expect(migration.exitCode).toBe(0);
-      for (const legacy of [".engram", ".engram"]) {
-        mkdirSync(join(dir, legacy));
-        writeFileSync(join(dir, legacy, "graph.json"), '{"nodes":[],"links":[]}', "utf-8");
-      }
       const result = await runCli(["uninstall", "--purge"], dir);
 
       expect(result.exitCode).toBe(0);
       expect(existsSync(join(dir, ".engram"))).toBe(false);
-      expect(existsSync(join(dir, ".engram", "graph.json"))).toBe(true);
-      expect(existsSync(join(dir, ".engram", "graph.json"))).toBe(true);
       expect(existsSync(join(dir, "AGENTS.md"))).toBe(false);
       expect(existsSync(join(dir, "GEMINI.md"))).toBe(false);
       if (existsSync(join(dir, ".codex", "hooks.json"))) {

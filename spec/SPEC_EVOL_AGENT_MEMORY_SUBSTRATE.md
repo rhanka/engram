@@ -138,7 +138,7 @@ eligibility_digest = SHA-256("engram-memory/reconciliation-eligibility/v1\0" || 
 receipt_digest(reconciliation-outcome) = SHA-256("engram-memory/reconciliation-outcome/v1\0" || JCS(outcome_without_receipt_digest))
 ```
 
-The digest domain-separator prefixes above (and the `scoring_formula_ref` values below) retain the literal string `engram-memory` after the package was renamed to `engram-memory`: they are hashed/compared byte-for-byte and persisted in existing stores, so changing them would silently invalidate every record, receipt, and profile written before the rename. The prefixes are opaque constants, not the package identifier; only the package name and its module paths were renamed.
+The digest domain-separator prefixes above (and the `scoring_formula_ref` values below) start with the package name `engram-memory`. They are hashed and compared byte for byte and persisted in stores, so a store written with another prefix must be rebuilt.
 
 The payload digest never substitutes for the record digest. Admission binds the record digest. `record_id` is `mem_` followed by unpadded lower-case base32 of the record-digest bytes. `event_id`, idempotency keys, and opaque references are identities, not alternate content digests.
 
