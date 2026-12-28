@@ -15,11 +15,12 @@ export type PairedScores = Record<Metric, Comparison>;
 export interface ScoreOptions {
   readonly zeroDenominator?: 0 | null;
 }
-export interface BootstrapOptions extends ScoreOptions {
+export interface ClusterBootstrapOptions {
   readonly repetitions?: number;
   readonly next?: () => number;
   readonly percentile?: "sampleSize" | "sampleSizeMinusOne";
 }
+export interface BootstrapOptions extends ClusterBootstrapOptions, ScoreOptions {}
 
 // Cap the Lanczos and continued-fraction calculation before large trial counts
 // cause substantial cancellation or exceed its convergence budget.
@@ -83,20 +84,38 @@ export function clopperPearson(
 const difference = (value: number | null, baseline: number | null): number | null =>
   value === null || baseline === null ? null : value - baseline;
 
-function validatePercentile(percentile: NonNullable<BootstrapOptions["percentile"]>): void {
+type PercentileRule = NonNullable<ClusterBootstrapOptions["percentile"]>;
+
+function validateBootstrapOptions(repetitions: number, percentile: PercentileRule): void {
+  if (!Number.isSafeInteger(repetitions) || repetitions < 1) {
+    throw new RangeError("repetitions must be a positive safe integer");
+  }
   if (percentile !== "sampleSize" && percentile !== "sampleSizeMinusOne") {
     throw new RangeError('percentile must be "sampleSize" or "sampleSizeMinusOne"');
   }
 }
 
-function bounds(values: (number | null)[], rule: NonNullable<BootstrapOptions["percentile"]>): Interval | null {
-  const sorted = values.filter((value): value is number => value !== null);
-  if (sorted.length !== values.length) return null;
-  sorted.sort((a, b) => a - b);
-  const n = sorted.length;
+function drawClusters(indices: number[], next: () => number): void {
+  for (let i = 0; i < indices.length; i++) {
+    const draw = next();
+    if (typeof draw !== "number" || !(draw >= 0 && draw < 1)) {
+      throw new RangeError("next() must return a number in [0, 1)");
+    }
+    indices[i] = Math.floor(draw * indices.length);
+  }
+}
+
+function percentileInterval(values: number[], rule: PercentileRule): Interval {
+  values.sort((a, b) => a - b);
+  const n = values.length;
   return rule === "sampleSizeMinusOne"
-    ? [sorted[Math.floor(0.025 * (n - 1))]!, sorted[Math.ceil(0.975 * (n - 1))]!]
-    : [sorted[Math.floor(0.025 * n)]!, sorted[Math.ceil(0.975 * n) - 1]!];
+    ? [values[Math.floor(0.025 * (n - 1))]!, values[Math.ceil(0.975 * (n - 1))]!]
+    : [values[Math.floor(0.025 * n)]!, values[Math.ceil(0.975 * n) - 1]!];
+}
+
+function bounds(values: (number | null)[], rule: PercentileRule): Interval | null {
+  const defined = values.filter((value): value is number => value !== null);
+  return defined.length === values.length ? percentileInterval(defined, rule) : null;
 }
 
 /**
@@ -110,13 +129,10 @@ export function pairedClusterBootstrap(
   { repetitions = BOOTSTRAP_RESAMPLES, next = mulberry32("00000000"), zeroDenominator = null,
     percentile = "sampleSize" }: BootstrapOptions = {},
 ): { baseline: PairedScores; candidates: PairedScores[] } {
-  validatePercentile(percentile);
+  validateBootstrapOptions(repetitions, percentile);
   validateZeroDenominator(zeroDenominator);
   if (!baseline.length) throw new RangeError("at least one cluster is required");
   if (!candidates.length) throw new RangeError("at least one candidate is required");
-  if (!Number.isSafeInteger(repetitions) || repetitions < 1) {
-    throw new RangeError("repetitions must be a positive safe integer");
-  }
   const systems = [baseline, ...candidates];
   for (const clusters of systems) {
     if (clusters.length !== baseline.length) throw new RangeError("systems must have the same number of clusters");
@@ -140,11 +156,7 @@ export function pairedClusterBootstrap(
   const points = systems.map((clusters) => scoreSample(clusters, indices));
   const samples: Scores[][] = systems.map(() => []);
   for (let rep = 0; rep < repetitions; rep++) {
-    for (let i = 0; i < indices.length; i++) {
-      const draw = next();
-      if (typeof draw !== "number" || !(draw >= 0 && draw < 1)) throw new RangeError("next() must return a number in [0, 1)");
-      indices[i] = Math.floor(draw * indices.length);
-    }
+    drawClusters(indices, next);
     systems.forEach((clusters, system) => samples[system]!.push(scoreSample(clusters, indices)));
   }
 
@@ -163,6 +175,89 @@ export function pairedClusterBootstrap(
     return { precision: compare("precision"), recall: compare("recall"), f1: compare("f1") };
   });
   return { baseline: results[0]!, candidates: results.slice(1) };
+}
+
+export interface WeightedRecallItem {
+  readonly cluster: string;
+  readonly weight: number;
+  readonly kept: boolean;
+}
+
+export interface WeightedRecallResult {
+  readonly point: number;
+  readonly ci: Interval;
+  readonly lower: number;
+}
+
+function sumRecallWeights(items: readonly WeightedRecallItem[], scale = 1) {
+  let keptWeight = 0;
+  let totalWeight = 0;
+  for (const { weight, kept } of items) {
+    const scaledWeight = weight / scale;
+    totalWeight += scaledWeight;
+    if (kept) keptWeight += scaledWeight;
+  }
+  return { keptWeight, totalWeight };
+}
+
+/**
+ * Divides kept weight by total weight and resamples whole clusters with replacement.
+ * Returns point, a 95% percentile interval ci, and its lower endpoint.
+ * Requires positive finite weights. The default Mulberry32 seed restarts per call.
+ */
+export function weightedRecallBootstrap(
+  items: readonly WeightedRecallItem[],
+  { repetitions = BOOTSTRAP_RESAMPLES, next = mulberry32("00000000"),
+    percentile = "sampleSize" }: ClusterBootstrapOptions = {},
+): WeightedRecallResult {
+  validateBootstrapOptions(repetitions, percentile);
+  if (!items.length) throw new RangeError("at least one item is required");
+  const byCluster = new Map<string, WeightedRecallItem[]>();
+  for (const item of items) {
+    if (!Number.isFinite(item.weight) || item.weight <= 0) {
+      throw new RangeError("weight must be a positive finite number");
+    }
+    const cluster = byCluster.get(item.cluster);
+    if (cluster) cluster.push(item);
+    else byCluster.set(item.cluster, [item]);
+  }
+  const clusters = [...byCluster.values()];
+  const weights = clusters.map((cluster) => sumRecallWeights(cluster));
+  const indices = clusters.map((_, index) => index);
+
+  const recallForSample = (): number => {
+    let keptWeight = 0;
+    let totalWeight = 0;
+    for (const index of indices) {
+      const weightsInCluster = weights[index]!;
+      keptWeight += weightsInCluster.keptWeight;
+      totalWeight += weightsInCluster.totalWeight;
+    }
+    if (Number.isFinite(totalWeight)) return keptWeight / totalWeight;
+
+    // Scale an overflowing sample by its own largest weight to preserve the ratio.
+    let scale = 0;
+    for (const index of indices) {
+      for (const { weight } of clusters[index]!) scale = Math.max(scale, weight);
+    }
+    keptWeight = 0;
+    totalWeight = 0;
+    for (const index of indices) {
+      const weightsInCluster = sumRecallWeights(clusters[index]!, scale);
+      keptWeight += weightsInCluster.keptWeight;
+      totalWeight += weightsInCluster.totalWeight;
+    }
+    return keptWeight / totalWeight;
+  };
+
+  const point = recallForSample();
+  const samples: number[] = [];
+  for (let rep = 0; rep < repetitions; rep++) {
+    drawClusters(indices, next);
+    samples.push(recallForSample());
+  }
+  const ci = percentileInterval(samples, percentile);
+  return { point, ci, lower: ci[0] };
 }
 
 export interface AcceptanceMargins { readonly recallGain: number; readonly precisionMargin: number }

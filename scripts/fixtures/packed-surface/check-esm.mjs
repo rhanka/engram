@@ -14,7 +14,7 @@ import {
 } from "@sentropic/engram/session-front-contracts";
 import * as rootNamespace from "@sentropic/engram";
 import * as dreamingNamespace from "@sentropic/engram/dreaming";
-import { acceptanceRule, clopperPearson, pairedClusterBootstrap, scores } from "@sentropic/engram/evaluation";
+import { acceptanceRule, clopperPearson, pairedClusterBootstrap, scores, weightedRecallBootstrap } from "@sentropic/engram/evaluation";
 import * as lineageRegistryNamespace from "@sentropic/engram/lineage-registry";
 import * as h2aLineageNamespace from "@sentropic/engram/h2a-lineage";
 import {
@@ -196,7 +196,7 @@ function readDeclarationClosure(entryRel) {
 }
 
 const evaluationDecl = readDeclarationClosure("dist/evaluation.d.ts");
-for (const [name, value] of Object.entries({ acceptanceRule, clopperPearson, pairedClusterBootstrap, scores })) {
+for (const [name, value] of Object.entries({ acceptanceRule, clopperPearson, pairedClusterBootstrap, scores, weightedRecallBootstrap })) {
   if (typeof value !== "function" || !evaluationDecl.includes(name)) {
     throw new Error(`Missing evaluation runtime or declaration export: ${name}`);
   }
@@ -218,6 +218,14 @@ const decision = acceptanceRule(comparison, { recallGain: 0.01, precisionMargin:
 if (!decision.accepted || !decision.f1Significant || !decision.recallGainOk
     || !decision.precisionOk || decision.reasons.length !== 0) {
   throw new Error("Installed evaluation refused a perfect candidate against a failing baseline");
+}
+
+const weighted = weightedRecallBootstrap([
+  { cluster: "a", weight: 3, kept: true },
+  { cluster: "a", weight: 1, kept: false },
+], { repetitions: 1 });
+if (weighted.point !== 0.75 || weighted.lower !== 0.75 || weighted.ci[1] !== 0.75) {
+  throw new Error("Installed evaluation returned incorrect weighted recall");
 }
 
 const lineageDecl = readDeclarationClosure("dist/lineage-registry.d.ts");
