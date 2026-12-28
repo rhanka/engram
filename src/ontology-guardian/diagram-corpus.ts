@@ -43,10 +43,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "instance",
     "source": {
       "repo": "sentropic",
-      "revision": "4138a0ecba9c5b37409abb5ac00f732d02b7dc8d",
+      "revision": "343d0fa82aa29a6645c684148ca4304d08e88474",
       "path": "docs/governance/kit/src/presentation-scenes.json#/en/architectureScenes/central"
     },
-    "sha256": "f75d51e21ea3fa93c1bdb988786e2d83463aa1bf19ca7e6e63dac6d6d5177148",
+    "sha256": "4e11b94aa9f3d298b7cfc3bf23bd00fa834fbe3e7008741bc73bd8d925890c84",
     "expectation": "28 node / 10 container / 1 legend / 3 legend-key, 36 contains / 50 link, 0 dashed; 5 default folds; 10 authored summaries"
   },
   {
@@ -681,10 +681,10 @@ export const CORPUS_MANIFEST: readonly CorpusEntry[] = [
     "kind": "native-source",
     "source": {
       "repo": "sentropic",
-      "revision": "4138a0ecba9c5b37409abb5ac00f732d02b7dc8d",
+      "revision": "343d0fa82aa29a6645c684148ca4304d08e88474",
       "path": "docs/governance/kit/src/presentation-scenes.json"
     },
-    "sha256": "f75d51e21ea3fa93c1bdb988786e2d83463aa1bf19ca7e6e63dac6d6d5177148",
+    "sha256": "4e11b94aa9f3d298b7cfc3bf23bd00fa834fbe3e7008741bc73bd8d925890c84",
     "expectation": "A1 source scenes"
   },
   {
