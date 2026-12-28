@@ -237,7 +237,7 @@ describe("communication semantics", () => {
     expect(errors(g)).toContain(`${m.id}: statement repeats a language`);
     (attributes(m).statement as unknown[]).pop();
     attributes(p).speech = [{ lang: "fr", text: "Suivre la sortie." }];
-    expect(errors(g)).toContain(`${p.id}: speech must use the language of cut ${cut.id}`);
+    expect(errors(g)).toContain(`${p.id}: speech lacks en for cut ${cut.id}`);
   });
 
   it("rejects an incompatible film support, a missing target and a shot without a visual", () => {
@@ -406,7 +406,7 @@ describe("communication timing and voice", () => {
   it("checks the language of captions and voice against the cut", () => {
     const g = fixture(), p = step(g, "film", "p1"), cut = find(g, "film"), voice = find(g, "voice");
     attributes(p).captions = [{ lang: "fr", text: "Le trop-plein." }];
-    expect(errors(g)).toContain(`${p.id}: captions must use the language of cut ${cut.id}`);
+    expect(errors(g)).toContain(`${p.id}: captions lacks en for cut ${cut.id}`);
     attributes(voice).language = "fr";
     expect(errors(g)).toContain(`${p.id}: voice ${voice.id} must use the language of cut ${cut.id}`);
   });
@@ -454,4 +454,30 @@ it("refuses a script-fidelity exemption for a projection alone", () => {
   attributes(g.edges.find(e => e.source === shot && e.target === plan.id && e.relation === "shows")!).projection = "plan";
   attributes(cut).reviews = [{ kind: "script-fidelity", status: "not-applicable", reason: "No change" }];
   expect(errors(g)).toContain(`${cut.id}: comm-script-fidelity review is required for ${p.id}`);
+});
+
+it("counts the cut language independently and never counts direction", () => {
+  const g = fixture(), p = step(g, "film", "p5");
+  attributes(find(g, "water")).languages = ["en", "fr"];
+  const longText = "word ".repeat(100).trim();
+  for (const channel of ["text", "speech", "captions"]) {
+    attributes(p)[channel] = [{ lang: "en", text: "Fill." }, { lang: "fr", text: longText }];
+  }
+  attributes(p).direction = [{ lang: "en", text: longText }];
+  expect(errors(g).filter(error => error.startsWith(p.id))).toEqual([]);
+  attributes(p).text = [{ lang: "en", text: longText }, { lang: "fr", text: "Court." }];
+  expect(errors(g)).toContain(`${p.id}: reading pace exceeded (101 words in 10000 ms at 180 wpm)`);
+});
+
+it.each(["text", "speech", "captions", "direction"])("requires the selected language in supplied %s", channel => {
+  const g = fixture(), cut = find(g, "film"), p = step(g, "film", "p5");
+  attributes(find(g, "water")).languages = ["en", "fr"];
+  attributes(p)[channel] = [{ lang: "fr", text: "Remplir." }];
+  expect(errors(g)).toContain(`${p.id}: ${channel} lacks en for cut ${cut.id}`);
+});
+
+it("refuses an undeclared tag even on shared text outside the cut language", () => {
+  const g = fixture(), plan = find(g, "plan");
+  (attributes(plan).alternative as unknown[]).push({ lang: "de", text: "Überlauf." });
+  expect(errors(g)).toContain(`${plan.id}: alternative[1].lang is outside artifact languages`);
 });
