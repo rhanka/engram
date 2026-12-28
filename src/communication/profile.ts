@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { AttributeDecl, MetamodelTemplateDocument } from "../metamodel/types.js";
+import type { MetamodelTemplateDocument } from "../metamodel/types.js";
 import { validateTemplateAgainstMetamodel } from "../metamodel/validate.js";
 import { getAuthoredOntologyProfile, normalizeOntologyProfile, parseOntologyProfile } from "../ontology-profile.js";
 import { toInternalDigest } from "../ontology-guardian/digests.js";
-import { isRecord, validateProfileExtraction } from "../profile-validate.js";
+import { validateProfileExtraction } from "../profile-validate.js";
 import type { Extraction } from "../types.js";
+import { checkAttributes, edgeName } from "./attributes.js";
 
 const partitionRanks = { framing: 1, argument: 2, delivery: 4 } as const;
 type Partition = keyof typeof partitionRanks;
@@ -44,34 +45,38 @@ export function loadCommunicationProfile(
 
 export type CommunicationProfile = ReturnType<typeof loadCommunicationProfile>;
 
-function requiredAttributes(value: unknown, attributes: Readonly<Record<string, AttributeDecl>> = {}, name: string): string[] {
-  const record = isRecord(value) ? value : {};
-  return Object.entries(attributes).flatMap(([key, decl]) =>
-    decl.required && !Object.hasOwn(record, key) ? [`${name}: ${key} is required`] : []);
+export function validateCommunicationShape(input: unknown, state: CommunicationProfile): string[] {
+  return checkCommunicationShape(input, state).errors;
 }
 
-export function validateCommunicationShape(input: unknown, state: CommunicationProfile): string[] {
+export function checkCommunicationShape(input: unknown, state: CommunicationProfile) {
   const base = validateProfileExtraction(input, { profile: state.profile, metamodelTemplate: state.template });
-  if (base.baseErrors.length) return base.baseErrors;
+  if (base.baseErrors.length) return { baseErrors: base.baseErrors, errors: base.baseErrors };
   const { nodes, edges } = input as Extraction;
   const errors = base.issues.map(issue => issue.nodeId ? `${issue.nodeId}: ${issue.message}` : issue.message);
   const types = new Map(nodes.map(node => [node.id, typeof node.node_type === "string" ? node.node_type : ""]));
+  const typeOf = (id: string) => types.get(id);
   for (const node of nodes) {
     const type = types.get(node.id)!;
-    if (!state.ranks.has(type)) errors.push(`${node.id}: unknown communication type ${type}`);
-    errors.push(...requiredAttributes(node.attributes, state.template.node_types[type]?.attributes, node.id));
+    if (!state.ranks.has(type)) {
+      errors.push(`${node.id}: unknown communication type ${type}`);
+      continue;
+    }
+    errors.push(...checkAttributes(node.attributes, state.template.node_types[type]?.attributes ?? {}, typeOf)
+      .map(message => `${node.id}: ${message}`));
   }
+  const declarations = state.template.relation_types ?? {};
   for (const edge of edges) {
     const relationName = typeof edge.relation === "string" ? edge.relation : "<invalid relation>";
-    const name = `${edge.source} ${relationName} ${edge.target}`;
+    const name = edgeName(edge, relationName);
     const source = state.ranks.get(types.get(edge.source) ?? "");
     const target = state.ranks.get(types.get(edge.target) ?? "");
     if (!types.has(edge.source) || !types.has(edge.target)) errors.push(`${name}: endpoints must be local`);
     if (source !== undefined && target !== undefined && source < target) errors.push(`${name}: rank ${source} cannot target rank ${target}`);
-    const declarations = state.template.relation_types ?? {};
     const relation = Object.hasOwn(declarations, relationName) ? declarations[relationName] : undefined;
     if (!relation) errors.push(`${name}: unknown communication relation`);
-    errors.push(...requiredAttributes(edge.attributes, relation?.attributes, name));
+    errors.push(...checkAttributes(edge.attributes, relation?.attributes ?? {}, typeOf)
+      .map(message => `${name}: ${message}`));
   }
-  return errors;
+  return { baseErrors: base.baseErrors, errors };
 }

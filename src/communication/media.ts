@@ -1,12 +1,13 @@
 import { canonDecimal, compareDecimal } from "../decimal.js";
 import { sha256Hex, tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import { isRecord } from "../profile-validate.js";
-import { edgeName, fields, nonblank, strings, validDate } from "./attributes.js";
+import { edgeName, fields, nonblank, strings, validDate, validLocation } from "./attributes.js";
 import type { CommunicationGraph } from "./validate.js";
 
 type FigurePoint = { part: string; claim: string; proof: string };
 const permitted = ["owned", "licensed", "consent-given", "freely-reusable"];
 const needsStill = ["object-2d", "object-3d", "video-clip", "interactive"];
+const staticImage = /^image\/(?:avif|bmp|jpeg|png|svg\+xml|tiff|vnd\.microsoft\.icon|webp|x-icon)$/i;
 const decimal = (value: unknown) => typeof value === "string" ? canonDecimal(value, true) : null;
 const lexical = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
@@ -20,8 +21,14 @@ export function validateMedia(graph: CommunicationGraph, errors: string[]) {
   };
   for (const { id, node_type } of [...ofType("PresentationObject"), ...ofType("DeliveryStep")]) {
     const field = node_type === "PresentationObject" ? "components" : "borrowed";
-    const expected = new Set(strings(attrs(id)[field]));
-    const covered = new Set(out(id, "coveredBy").flatMap(edge => strings(fields(edge).covers)));
+    const keys = strings(attrs(id)[field]);
+    const expected = new Set(keys);
+    if (expected.size !== keys.length) errors.push(`${id}: duplicate ${field} key`);
+    const covered = new Set(out(id, "coveredBy").flatMap(edge => {
+      const covers = strings(fields(edge).covers);
+      if (new Set(covers).size !== covers.length) errors.push(`${edgeName(edge)}: duplicate covers key`);
+      return covers;
+    }));
     if (covered.size !== expected.size || [...expected].some(key => !covered.has(key)))
       errors.push(`${id}: rights coverage must match ${field === "components" ? field : "borrowed text"}`);
   }
@@ -33,7 +40,27 @@ export function validateMedia(graph: CommunicationGraph, errors: string[]) {
   }
   for (const { id } of ofType("PresentationObject")) {
     const { version, ...attributes } = attrs(id);
-    const { kind, role, source, fallback, sourceAnimated } = attributes;
+    const { kind, role, source, fallback, sourceAnimated, layers } = attributes;
+    const components = strings(attributes.components);
+    if (!components.includes("source")) errors.push(`${id}: components must include source`);
+    if (Object.hasOwn(attributes, "fallback") && !components.includes("fallback")) {
+      errors.push(`${id}: components must include fallback`);
+    }
+    if (!Object.hasOwn(attributes, "fallback") && components.includes("fallback")) {
+      errors.push(`${id}: fallback component requires a fallback file`);
+    }
+    if (Array.isArray(layers)) layers.forEach((layer, index) => {
+      if (!isRecord(layer)) return;
+      const name = `${id}: layers[${index}]`;
+      if (!validDate(layer.date)) errors.push(`${name}.date must be a valid ISO date`);
+      if (nonblank(layer.component)) {
+        if (layer.component === "source" || layer.component === "fallback") {
+          errors.push(`${name}.component must use a nonreserved component key`);
+        } else if (!components.includes(layer.component)) {
+          errors.push(`${name}.component ${layer.component} must be listed in components`);
+        }
+      }
+    });
     const parts = strings(attributes.parts), illustrated = targets(id, "illustrates");
     const uses = incoming(id, "shows");
     const animated = sourceAnimated === true || uses.some(use => fields(use).intent === "animated");
@@ -41,13 +68,15 @@ export function validateMedia(graph: CommunicationGraph, errors: string[]) {
     let messagesOnly = restricted;
     for (const [field, file] of [["source", source], ["fallback", fallback]] as const) {
       if (!isRecord(file)) continue;
-      if (nonblank(file.uri) && (/\s/u.test(file.uri) || !URL.canParse(file.uri))) errors.push(`${id}: ${field}.uri must be a URI`);
+      if (nonblank(file.uri) && !validLocation(file.uri)) errors.push(`${id}: ${field}.uri must be a URI`);
       if (file.origin === "recorded" && !nonblank(file.capture)) errors.push(`${id}: ${field} requires capture details`);
       if (file.origin === "generated" && !isRecord(file.generation)) errors.push(`${id}: ${field} requires generation details`);
       if (restricted || file.origin === "generated") {
         messagesOnly = true;
-        for (const proof of evidence.filter(node => fields(node).digest === file.digest)) {
-          errors.push(`${proof.id}: evidence uses restricted media from ${id}`);
+        if (nonblank(file.digest)) {
+          for (const proof of evidence.filter(node => fields(node).digest === file.digest)) {
+            errors.push(`${proof.id}: evidence uses restricted media from ${id}`);
+          }
         }
       }
     }
@@ -58,7 +87,10 @@ export function validateMedia(graph: CommunicationGraph, errors: string[]) {
     const hasStill = isRecord(fallback);
     const requiresStill = needsStill.some(visual => visual === kind) || (kind !== "audio" && animated);
     if (requiresStill && !hasStill) errors.push(`${id}: object requires a static fallback`);
-    if (isRecord(source) && hasStill && source.digest === fallback.digest && !(kind === "object-2d" && !animated)) {
+    if (hasStill && nonblank(fallback.mediaType) && !staticImage.test(fallback.mediaType.split(";")[0]!.trim())) {
+      errors.push(`${id}: fallback.mediaType must be a static image type`);
+    }
+    if (isRecord(source) && hasStill && nonblank(source.digest) && source.digest === fallback.digest && !(kind === "object-2d" && !animated)) {
       errors.push(`${id}: fallback must differ from source`);
     }
     if (new Set(parts).size !== parts.length) errors.push(`${id}: duplicate object part`);
@@ -86,8 +118,9 @@ export function validateMedia(graph: CommunicationGraph, errors: string[]) {
       }
     }
     checkParts(id, "point", bound.map(point => point.part), parts);
-    if ((kind === "chart" || kind === "table") && (!bound.length || parts.length !== bound.length || (attributes.form === "callout" && bound.length !== 1))) {
-      errors.push(`${id}: ${kind} requires one binding per part${attributes.form === "callout" ? " and exactly one callout point" : ""}`);
+    const callout = kind === "chart" && attributes.form === "callout";
+    if ((kind === "chart" || kind === "table") && (!bound.length || parts.length !== bound.length || (callout && bound.length !== 1))) {
+      errors.push(`${id}: ${kind} requires one binding per part${callout ? " and exactly one callout point" : ""}`);
     }
     figures.set(id, bound);
     const outgoingBindings = out(id).map(edge => ({ relation: edge.relation, targetId: edge.target, attributes: fields(edge) }))

@@ -1,13 +1,19 @@
 import type { AttributeDecl } from "../metamodel/types.js";
+import { SHA256_DIGEST_RE } from "../metamodel/validate-common.js";
 import { isRecord } from "../profile-validate.js";
 import type { GraphEdge, GraphNode } from "../types.js";
 
-export const digestPattern = /^sha256:[0-9a-f]{64}$/;
 export const nonblank = (value: unknown): value is string => typeof value === "string" &&
   value.trim().length > 0 && !/\p{Surrogate}/u.test(value);
 export const strings = (value: unknown): string[] => Array.isArray(value) ? value.filter(nonblank) : [];
 export const fields = (item: GraphNode | GraphEdge): Record<string, unknown> => isRecord(item.attributes) ? item.attributes : {};
-export const edgeName = (edge: GraphEdge) => `${edge.source} ${edge.relation} ${edge.target}`;
+export const edgeName = (edge: GraphEdge, relation = edge.relation) => `${edge.source} ${relation} ${edge.target}`;
+
+export function validLocation(value: unknown): boolean {
+  if (!nonblank(value) || /[\s\p{Cc}\\]/u.test(value)) return false;
+  if (/^[^/?#]*:/.test(value)) return /^https?:\/\/[^/]/i.test(value) && URL.canParse(value);
+  return URL.canParse(value, "https://example.invalid/");
+}
 
 export function validDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -64,8 +70,7 @@ export function checkAttributes(value: unknown, declarations: Declarations, node
         expected += " to " + decl.targetTypes!.join(" or ");
         valid = nonblank(value) && decl.targetTypes!.includes(nodeType(value) ?? "");
         break;
-      case "digest": valid = typeof value === "string" && digestPattern.test(value); break;
-      case "timestamp":
+      case "digest": valid = typeof value === "string" && SHA256_DIGEST_RE.test(value); break;
       case "string":
         valid = nonblank(value) && value.length >= (decl.minLength ?? 0) && value.length <= (decl.maxLength ?? Infinity) &&
           (!decl.pattern || new RegExp(decl.pattern, "u").test(value));

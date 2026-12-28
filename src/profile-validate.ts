@@ -524,7 +524,7 @@ function isProfileEdge(
 ): boolean {
   const relation = stringValue(edge.relation);
   return Boolean(
-    profile.relation_types[relation] ||
+    Object.hasOwn(profile.relation_types, relation) ||
     stringValue(sourceNode?.node_type) ||
     stringValue(targetNode?.node_type) ||
     stringValue(edge.status) ||

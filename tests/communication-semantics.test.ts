@@ -411,3 +411,20 @@ describe("communication timing and voice", () => {
     expect(errors(g)).toContain(`${p.id}: voice ${voice.id} must use the language of cut ${cut.id}`);
   });
 });
+
+it("rejects leading and trailing spaces in keys and language tags without trimming prose", () => {
+  const g = fixture(), artifact = g.nodes.find(n => n.node_type === "CommunicationArtifact")!;
+  const message = find(g, "m1"), chart = find(g, "chart");
+  attributes(artifact).languages = ["en", "en "];
+  attributes(message).localKey = " m1 ";
+  attributes(message).statement = [{ lang: "en", text: " Text. " }, { lang: " en", text: "Text." }];
+  attributes(chart).parts = ["input ", "retained", "overflow"];
+  const result = errors(g);
+  expect(result).toEqual(expect.arrayContaining([
+    `${artifact.id}: languages[1] must be string`,
+    `${message.id}: localKey must be string`,
+    `${message.id}: statement[1].lang must be string`,
+    `${chart.id}: parts[0] must be string`,
+  ]));
+  expect(result).not.toContain(`${message.id}: statement[0].text must be string`);
+});
