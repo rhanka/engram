@@ -989,16 +989,19 @@ it.each([
   expect(existsSync(join(root, "engram.yaml"))).toBe(false);
 });
 
-it("retains the project config path when pin coverage is uncertain", () => {
+it.each([
+  ["graphify.yaml", "engram.yaml", "profile:\n  path: profile.yaml\n"],
+  [".graphifyignore", ".engramignore", "*.log\n"],
+  [".graphify_runtime.json", ".engram_runtime.json", "{}"],
+])("retains the project file %s when pin coverage is uncertain", (source, destination, raw) => {
   const root = project();
-  const raw = "profile:\n  path: profile.yaml\n";
-  put(root, "graphify.yaml", raw);
+  put(root, source, raw);
   put(root, "pins.json", "{");
   const result = migrateLegacyState({ root, apply: true, env: {} });
   expect(result).toMatchObject({ changes: [], backups: [] });
-  expect(result.reports.join("\n")).toMatch(/graphify\.yaml: pin coverage uncertain/);
-  expect(read(root, "graphify.yaml")).toBe(raw);
-  expect(existsSync(join(root, "engram.yaml"))).toBe(false);
+  expect(result.reports.join("\n")).toContain(`${source}: pin coverage uncertain`);
+  expect(read(root, source)).toBe(raw);
+  expect(existsSync(join(root, destination))).toBe(false);
 });
 
 it("preserves the name and bytes of state YAML with an unquoted signature", () => {
