@@ -9,6 +9,7 @@ const sharedText = new Map([
   ["CommunicationArtifact", ["title", "purpose", "request", "stakes"]],
   ["Message", ["statement"]], ["Claim", ["statement"]], ["GlossaryTerm", ["term", "definition"]],
   ["DiscourseUnit", ["title"]], ["PresentationObject", ["alternative", "action", "staticResult"]],
+  ["DeliveryStep", ["text", "speech", "captions", "direction"]],
 ]);
 
 type Appearance = { index: number; step: number; shot?: number };
@@ -16,6 +17,10 @@ type DeliveredValue = { id: string; value: boolean } | { id: string; value: stri
 
 function localized(value: unknown) {
   return Array.isArray(value) ? value.filter(isRecord) : [];
+}
+
+function selectText(value: unknown, language: unknown) {
+  return localized(value).filter(entry => entry.lang === language).map(entry => entry.text).find(nonblank);
 }
 
 const numberOr = (value: unknown, fallback = 0) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -53,17 +58,17 @@ function checkTiming(graph: CommunicationGraph, cutId: string, steps: string[], 
       lines.forEach(line => credits.add(line));
       pace(shot, lines, "reading", reading);
     }
-    const transcript = localized(speech).map(line => line.text).filter(nonblank);
-    const subtitles = localized(captions).map(line => line.text).filter(nonblank);
+    const transcript = selectText(speech, language);
+    const subtitles = selectText(captions, language);
     const voices = graph.targets(step, "shows").filter(id => graph.attrs(id).kind === "audio" && graph.attrs(id).role === "voice");
-    if (film && transcript.length && !voices.length) errors.push(`${step}: spoken film step requires voice`);
-    if (film && transcript.length && !subtitles.length) errors.push(`${step}: spoken film step requires captions`);
+    if (film && transcript && !voices.length) errors.push(`${step}: spoken film step requires voice`);
+    if (film && transcript && !subtitles) errors.push(`${step}: spoken film step requires captions`);
     for (const voice of voices) {
-      if (!transcript.length) errors.push(`${step}: voice ${voice} requires a step transcript`);
+      if (!transcript) errors.push(`${step}: voice ${voice} requires a step transcript`);
       if (graph.attrs(voice).language !== language) errors.push(`${step}: voice ${voice} must use the language of cut ${cutId}`);
     }
-    pace(step, transcript, "listening", listening);
-    pace(step, [...localized(text).map(line => line.text).filter(nonblank), ...subtitles, ...credits], "reading", reading);
+    pace(step, [transcript].filter(nonblank), "listening", listening);
+    pace(step, [selectText(text, language), subtitles, ...credits].filter(nonblank), "reading", reading);
   }
 }
 
@@ -134,10 +139,7 @@ function checkTranslations(graph: CommunicationGraph, cutId: string, first: Map<
   const language = graph.attrs(cutId).language;
   const shared = new Set([...first.keys(), ...graph.targets(cutId, "forArtifact")]);
   for (const step of graph.targets(cutId, "hasStep")) {
-    for (const key of ["text", "speech", "captions"]) {
-      const value = graph.attrs(step)[key];
-      if (value !== undefined && localized(value).some(record => record.lang !== language)) errors.push(`${step}: ${key} must use the language of cut ${cutId}`);
-    }
+    shared.add(step);
     graph.targets(step, "usesUnit").forEach(id => shared.add(id));
     for (const position of [step, ...graph.targets(step, "hasShot")]) {
       graph.targets(position, "shows").forEach(id => shared.add(id));
@@ -148,7 +150,7 @@ function checkTranslations(graph: CommunicationGraph, cutId: string, first: Map<
     if (!node) continue;
     for (const key of sharedText.get(node.node_type ?? "") ?? []) {
       const value = fields(node)[key];
-      if (value !== undefined && !localized(value).some(record => record.lang === language)) {
+      if (value !== undefined && !selectText(value, language)) {
         errors.push(`${id}: ${key} lacks ${typeof language === "string" ? language : "the language"} for cut ${cutId}`);
       }
     }
@@ -241,6 +243,19 @@ function cutAppearances(graph: CommunicationGraph, steps: string[], film: boolea
 export function validateCuts(graph: CommunicationGraph, errors: string[]) {
   checkCycles(graph, errors);
   const checkMediaUses = validateMedia(graph, errors);
+  const artifact = graph.ofType("CommunicationArtifact")[0];
+  const artifactLanguages = strings(graph.attrs(artifact?.id ?? "").languages);
+  for (const node of graph.byId.values()) {
+    for (const key of sharedText.get(node.node_type ?? "") ?? []) {
+      const value = fields(node)[key];
+      if (!Array.isArray(value)) continue;
+      value.forEach((entry, index) => {
+        if (isRecord(entry) && nonblank(entry.lang) && !artifactLanguages.includes(entry.lang)) {
+          errors.push(`${node.id}: ${key}[${index}].lang is outside artifact languages`);
+        }
+      });
+    }
+  }
   const core = graph.ofType("Message").filter(node => fields(node).priority === "core").map(node => node.id);
   const cuts = graph.ofType("Scenario").map(({ id }) => {
     const { mode, support, language, target, reviews } = graph.attrs(id);
