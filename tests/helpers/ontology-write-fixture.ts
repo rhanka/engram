@@ -18,7 +18,7 @@ const GRAPH_HASH = "graph-hash";
 
 /**
  * Minimal on-disk fixture sufficient for loadOntologyPatchContext + apply/validate.
- * Mirrors the layout produced by `graphify profile dataprep` for a tiny synthetic
+ * Mirrors the layout produced by `engram profile dataprep` for a tiny synthetic
  * profile with a single Component canonical entity and one candidate.
  */
 export function writeOntologyWriteFixture(root: string): OntologyWriteFixture {

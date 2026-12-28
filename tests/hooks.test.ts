@@ -960,7 +960,7 @@ describe("hooks", () => {
         expect(content).not.toContain("npx");
       }
 
-      // Runtime: with only npm/npx shims on PATH and no installed graphify,
+      // Runtime: with only npm/npx shims on PATH and no executable under the former name,
       // the legacy hook never reaches a package manager.
       const { dir: shimDir, marker } = makePackageManagerShims();
       git(tmpDir, ["config", "user.email", "h0@example.test"]);

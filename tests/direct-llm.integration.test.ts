@@ -41,7 +41,7 @@ describeIf("Direct LLM real provider integration", () => {
     expect(providersToRun).not.toEqual([]);
   });
 
-  it.each(providersToRun)("generates valid Graphify JSON through %s", async (provider) => {
+  it.each(providersToRun)("generates valid extraction JSON through %s", async (provider) => {
     if (!hasCredential(provider)) {
       throw new Error(
         `Missing credential for ${provider}; set one of ${directProviderCredentialEnv(provider).join(", ")}`,

@@ -7,7 +7,7 @@
  * `tests/fixtures/l4-full-suite-evidence/frozen-p3-manifest.json.gz`
  * (raw sha256 verified). Only these remain local-only:
  * - the P3 peer archives under the sentropic handoff directory;
- * - the frozen L4 archives (r5 pre-fix, r9 fix) under `.graphify/scratch`,
+ * - the frozen L4 archives (r5 pre-fix, r9 fix) at the historical archive paths declared below,
  *   which is git-ignored.
  *
  * When a prerequisite is absent the caller SKIPS the test with an explicit

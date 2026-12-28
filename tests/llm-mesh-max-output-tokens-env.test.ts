@@ -62,7 +62,7 @@ describe("ENGRAM_MAX_OUTPUT_TOKENS env", () => {
     }));
 
     process.env.ENGRAM_MAX_OUTPUT_TOKENS = "12345";
-    process.env.OPENAI_API_KEY = "sk-test-key-for-graphify";
+    process.env.OPENAI_API_KEY = "sk-test-key-for-engram";
 
     // Re-import the module under test after mocking deps.
     vi.resetModules();

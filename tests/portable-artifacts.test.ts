@@ -26,7 +26,7 @@ function tempProject(): string {
   return dir;
 }
 
-describe("portable graphify artifacts", () => {
+describe("portable Engram artifacts", () => {
   it("normalizes extraction source files to repo-relative paths", () => {
     const root = tempProject();
     const extraction: Extraction = {

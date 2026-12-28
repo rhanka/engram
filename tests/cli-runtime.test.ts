@@ -445,7 +445,7 @@ describe("public CLI runtime commands", () => {
     const dir = tempProject();
     writeGraph(dir);
 
-    // The legacy `graphify export html` subcommand is gone.
+    // The standalone HTML export is no longer a subcommand.
     const removed = await runCli(["export", "html"], dir, { interceptExit: true });
     expect(removed.exitCode).not.toBe(0);
 
