@@ -198,9 +198,7 @@ Expected: PASS and fallback source is used.
 
 ### Task 5: Verification And Graph Rebuild
 
-**Files:**
-- Modify: `.graphify/graph.json`
-- Modify: `.graphify/GRAPH_REPORT.md`
+On 2026-05-21, the plan targeted `graph.json` and `GRAPH_REPORT.md` in the repository’s state directory under the former name.
 
 - [ ] **Step 1: Run full verification**
 
@@ -212,15 +210,17 @@ npm test
 ```
 Expected: all pass. If sandbox blocks localhost tests, rerun the same command outside sandbox.
 
-- [ ] **Step 2: Rebuild Engram graph**
+- [ ] **Step 2: Rebuild the graph**
 
-Run: `npx engram hook-rebuild --scope tracked`
+The plan called for running `hook-rebuild --scope tracked` via the CLI under the former name.
 Expected: graph rebuild completes; optional fixture grammar warnings are acceptable.
 
 - [ ] **Step 3: Commit**
 
+Stage the graph JSON and report from the state directory under the former name along with the changes below.
+
 ```bash
-git add package.json package-lock.json src/workspace src/types/optional-deps.d.ts tests/workspace-tokens.test.ts tests/workspace-shell.test.ts .graphify/graph.json .graphify/GRAPH_REPORT.md
+git add package.json package-lock.json src/workspace src/types/optional-deps.d.ts tests/workspace-tokens.test.ts tests/workspace-shell.test.ts
 git commit -m "Track G: wire workspace tokens to design system adapter"
 ```
 

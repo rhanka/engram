@@ -15,7 +15,7 @@
   into the agent-stats graph; authored-memory and h2a persona/knowledge semantics
   remain unapproved and out of scope.
 - State root: `.engram/`
-- Companion design: `.graphify/scratch/DESIGN_AGENTSTATS_TIMEORIENTED_KNOWLEDGE.md`
+- Companion design: `DESIGN_AGENTSTATS_TIMEORIENTED_KNOWLEDGE.md` in the former scratch directory
   (audit + layouts + lot sequence). This SPEC fixes only the durable, reusable
   contract; the design doc carries the rationale, file:line audit, and Track lots.
 - Default behavior: unchanged and artifact-free. Time fields are **additive** to

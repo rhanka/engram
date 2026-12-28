@@ -37,7 +37,7 @@ Implementation surfaces:
 | Route-style codes / string mapping | `packages/graph/src/types.ts:72-77,142`, `packages/graph/src/styles.ts:91-99` |
 | Branch-label legibility policy | `packages/graph/src/gitflow-labels.ts` (spec: SPEC_GITFLOW_LABELS.md) |
 | Historical data producer | `src/agent-stats/project-graph.ts`. Agent-stats now lives in the h2a package `@sentropic/agent-stats`. |
-| All-repos build script | `.graphify/scratch/build-multi-gitflow.mjs` |
+| Tracked historical all-repos script | `.engram/scratch/build-multi-gitflow.mjs` |
 | Live UAT page | `.engram/uat/gitflow-live/index.html` |
 
 ## 2. Visual grammar
@@ -246,6 +246,7 @@ Two sizing knobs live on this view's boundary and are worth naming:
 ## 6. Data pipeline
 
 The historical pipeline used the former agent-stats commands shown below.
+Git tracks the historical orchestration script even though the scratch directory is ignored.
 The Engram CLI still provides the merge step.
 
 ```
@@ -254,7 +255,7 @@ engram agent-stats project-graph \
   --config cfg.json --out graph.json \
   --git-since all --git-max-count 3000             # per-repo Commit/Branch/Session DAG
 engram merge-graphs a.json b.json … --out m.json # multi-repo union
-node .graphify/scratch/build-multi-gitflow.mjs     # the all-repos orchestration of the above
+node .engram/scratch/build-multi-gitflow.mjs     # the all-repos orchestration of the above
 ```
 
 - **Historical producer** — `engram agent-stats project-graph` built
@@ -267,7 +268,7 @@ node .graphify/scratch/build-multi-gitflow.mjs     # the all-repos orchestration
   on dated Commit nodes. It did **not** emit `merged-as` (§8).
 - **Merge** — `engram merge-graphs <graphs…>` (`src/cli.ts`) unions per-repo
   graphs into one multi-band scene.
-- **Historical all-repos script** — `.graphify/scratch/build-multi-gitflow.mjs`: for every
+- **Historical all-repos script** — `.engram/scratch/build-multi-gitflow.mjs`: for every
   `~/src/<dir>` with a `.git` (mechanical rule, `:52-57`), writes a per-repo
   ProjectIdentity cfg, runs `sync` + `project-graph --git-since all --git-max-count
   3000`, keeps repos yielding >0 Session or >0 Commit nodes (`:103-104`), **de-collides
@@ -323,7 +324,7 @@ Known limits (deliberate, tracked):
   transcript-evidenced shas are 7-hex (`:176`) — across ~40 repos prefixes can collide
   and `merge-graphs` would silently fuse them. The all-repos script detects and
   rewrites collisions (`commit_<repo>__<sha7>`,
-  `.graphify/scratch/build-multi-gitflow.mjs:122-151`); a producer-side repo-prefixed
+  `.engram/scratch/build-multi-gitflow.mjs:122-151`); a producer-side repo-prefixed
   id is the clean future fix.
 - **Mechanical repo matching.** The all-repos script matches any `~/src/<dir>/.git`
   (`build-multi-gitflow.mjs:4-5,52-57`) — an empty/uninitialized `.git` matches too and

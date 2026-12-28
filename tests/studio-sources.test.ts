@@ -186,7 +186,7 @@ describe("buildLiveProvenance", () => {
     const convertedDir = join(stateDir, "converted", "pdf");
     mkdirSync(convertedDir, { recursive: true });
     // An original OUTSIDE every root: recorded as a breadcrumb, never servable.
-    const outside = join(tmpdir(), "graphify-outside-corpus-absent.pdf");
+    const outside = join(tmpdir(), "outside-corpus-absent.pdf");
     const mdRel = ".engram/converted/pdf/x_deadbeef.md";
     writeFileSync(
       join(convertedDir, "x_deadbeef.md"),

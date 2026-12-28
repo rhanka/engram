@@ -511,11 +511,11 @@ $HEAVY npm run build
 $HEAVY npm run lint
 $HEAVY $VT tests/corpus/arrow.test.ts tests/corpus/contract-assets.test.ts tests/multi-links-acceptance.test.ts
 $HEAVY npm run test:substrate-tarball
-$HEAVY env GRAPHIFY_PACKED_SKIP_BUILD=1 ./scripts/check-packed-surface.sh
+$HEAVY env ENGRAM_PACKED_SKIP_BUILD=1 ./scripts/check-packed-surface.sh
 node scripts/check-no-python.mjs
 ```
 
-npm does not install an optional peer on its own, so the packed-surface consumer holds no Arrow host; the lot record states how that absence was observed. Its pass is then the evidence of ordinary startup without the host (GC:351). The form with `GRAPHIFY_PACKED_SKIP_BUILD=1` is that of `plan/10:480`; the gate has just built (`scripts/check-packed-surface.sh:35–37`).
+npm does not install an optional peer on its own, so the packed-surface consumer holds no Arrow host; the lot record states how that absence was observed. Its pass is then the evidence of ordinary startup without the host (GC:351). The form with `ENGRAM_PACKED_SKIP_BUILD=1` is that of `plan/10:480`; the gate has just built (`scripts/check-packed-surface.sh:35–37`).
 
 #### P07 · Source occurrences
 
@@ -806,7 +806,7 @@ $HEAVY npm run build
 $HEAVY npm run lint
 $HEAVY $VT tests/corpus/ tests/shared-provenance-chunk.test.ts tests/multi-links-acceptance.test.ts
 $HEAVY npm run test:substrate-tarball
-$HEAVY env GRAPHIFY_PACKED_SKIP_BUILD=1 ./scripts/check-packed-surface.sh
+$HEAVY env ENGRAM_PACKED_SKIP_BUILD=1 ./scripts/check-packed-surface.sh
 node scripts/check-no-python.mjs
 ```
 

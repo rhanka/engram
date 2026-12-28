@@ -43,8 +43,8 @@ Owner direction of 22 November applies to everything below: the data model stays
 | MEM | `spec/SPEC_AGENT_MEMORY_SUBSTRATE.md`, ratified 2026-08-01 (MEM:1,5) |
 | G0, G0A | `spec/SPEC_ONTOLOGY_GUARDIAN_G0_CONTRACTS.md` and `spec/SPEC_ONTOLOGY_GUARDIAN_G0_AMENDMENT_DATA_MODELS.md` |
 | Port | `SPEC_ONTOLOGY_STUDIO_DATA_PORT_CONTRACT.md`, the companion contract written with this amendment |
-| Review | `graphify/.graphify/scratch/design/studio-split/REVIEW-studio-split-engram-fable.md`, the Engram review of the split |
-| Review2 | `graphify/.graphify/scratch/design/studio-split/REVIEW-studio-specs-wonder.md`, the Muse review of v0.1.0 of this amendment and of the Port contract |
+| Review | `design/studio-split/REVIEW-studio-split-engram-fable.md` in the former scratch directory, the Engram review of the split |
+| Review2 | `design/studio-split/REVIEW-studio-specs-wonder.md` in the former scratch directory, the Muse review of v0.1.0 of this amendment and of the Port contract |
 | Split | `sentropic/spec/SPEC_EVOL_ONTOLOGY_STUDIO_SPLIT.md`, revision r7, read in the Sentropic working tree |
 
 Source files under `src/` are cited by path and line. Paths start at the Engram repository root.

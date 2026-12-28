@@ -1,4 +1,4 @@
-# Security & technical-debt ledger — CONTROL (graphify-cyber)
+# Security & technical-debt ledger — CONTROL
 
 Opening balance, measured 2026-07-29 against local `main` at `a7d605a6`.
 

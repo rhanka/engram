@@ -93,7 +93,7 @@ node scripts/bench-live.mjs \
 The mappings above must contain the pinned objects, using the existing fixture
 recipe and history snapshot (`F_WT` is constructed and disposed inside
 `LiveGitSandbox` by `buildReadSideFixtures(box)`). They are isolated
-authorized copies, never owner worktrees (`graphify-wt-livegit` was removed
+authorized copies, never owner worktrees (the former owner worktree was removed
 under Δ-L9-E1). The test constructs and removes them automatically. Its
 real-corpus run retains 11 verified Git controls at case level, 7
 `capability-absent` cases, case 7 `capture-absent` (re-pinned to declared
@@ -152,7 +152,7 @@ Applied on `feat/live-git-dl9e1` (base `60a84696abc96b3e48eb7de139e809e73530be4e
 
 - Fixed `protocol.baselineCapMs = 30000` in `tests/fixtures/live-read-side-cases.json` (manifest SHA-256 `fe2ef5dfdfc8a64e574a2a807b468cda1e3244f27cf827b598c19a3bf82fb945`) and validated before measurement in `scripts/bench-live.mjs` (refusing missing/non-positive caps with exit code `2`). Continuation threshold remains `0.30`.
 - Implemented uniform non-success recovery scoring (`t1EffectiveMs = t1TotalMs + t0FirstMs`, `gain = -t1TotalMs / t0FirstMs <= 0`), failing/capped baseline scoring (`t0ScoredMs = baselineCapMs`; `gain = 1 - t1TotalMs / baselineCapMs` when `T1` succeeds, `0` when neither arm succeeds), and the 20-numeric-gain continuation check (`verdict: "not-computable"` when `< 20` numeric gains; `verdict: "not-measurable"` while `reader-absent`).
-- Re-pinned Case 7 from vanished owner worktree `graphify-wt-livegit` to declared ephemeral fixture worktree `F_WT` built in `/tmp` by `buildReadSideFixtures(box)` and cleaned up on `box.dispose()`.
+- Re-pinned Case 7 from the former owner worktree to declared ephemeral fixture worktree `F_WT` built in `/tmp` by `buildReadSideFixtures(box)` and cleaned up on `box.dispose()`.
 - Post-edit gates (Node `v22.22.1`, Git `2.53.0`, zero Python, no installed service claimed):
   - `npx --no-install vitest run --configLoader runner tests/live-read-side-timing.test.ts tests/live-read-side-oracles.test.ts tests/live-neutrality.test.ts` — 3 files, 31 tests passed (`21` timing, `4` oracles, `6` neutrality).
   - `npx --no-install tsc --noEmit -p .`, `node --check scripts/bench-live.mjs`, `git diff --check`, and `node scripts/check-no-python.mjs` passed.

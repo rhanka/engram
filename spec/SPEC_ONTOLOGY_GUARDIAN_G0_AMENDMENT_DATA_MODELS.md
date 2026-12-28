@@ -20,14 +20,14 @@ The v0.1.3 replay compared `15eab662f5dbcc6dd80cd0cd1fe65b24fed8b262` with the i
 
 | Key | File |
 |---|---|
-| Brief, Fold, Amendment | Under `graphify/.graphify/scratch/design/g0-data-models/`, `BRIEF-spec-g0-n-g-layers.md`, `BRIEF-fold-g0-sentbase-input.md` and `BRIEF-spec-g0-v02.md`, respectively |
-| Review 1, Review 2, Carbon v0.2 | Under `graphify/.graphify/scratch/design/g0-data-models/`, `REVIEW-g0-amendment-r1.md`, `REVIEW-g0-amendment-r2.md` and `REVIEW-g0-v02-r1.md`, respectively |
+| Brief, Fold, Amendment | Under `design/g0-data-models/` in the former scratch directory, `BRIEF-spec-g0-n-g-layers.md`, `BRIEF-fold-g0-sentbase-input.md` and `BRIEF-spec-g0-v02.md`, respectively |
+| Review 1, Review 2, Carbon v0.2 | Under `design/g0-data-models/` in the former scratch directory, `REVIEW-g0-amendment-r1.md`, `REVIEW-g0-amendment-r2.md` and `REVIEW-g0-v02-r1.md`, respectively |
 | Decision, R3, Muse | Under `sentbase/tmp/dossiers/lakehouse/`, `OWNER-ANSWER-r3.yaml`, `dossier-r3.fr.md` and `review-muse.fr.md` (P1-3 on r2), respectively |
-| Consumer | `graphify/.graphify/scratch/design/g0-data-models/INPUT-sentbase-compiler-v0.md`, v0 |
+| Consumer | `design/g0-data-models/INPUT-sentbase-compiler-v0.md` in the former scratch directory, v0 |
 | Mesh snapshot | `sentbase/tmp/dossiers/lakehouse/src/sentropic/packages/cluster-mesh/package.json` at the r3 snapshot `70638ed6`. (R3:1058–1059.) |
 | G0, OpenERP | `spec/SPEC_ONTOLOGY_GUARDIAN_G0_CONTRACTS.md` and `spec/SPEC_ONTOLOGY_OPENERP_FROZEN.md` respectively |
-| Guardian | `graphify/.graphify/scratch/design/ontology-guardian/DOSSIER-ontology-guardian.md` |
-| Metamodel, Diagrams | `spec/SPEC_ENGRAM_METAMODEL_AND_LINEAGE_REGISTRY.md` and `graphify/.graphify/scratch/design/simple-diagrams/SPEC_ENGRAM_GRAPH_METAMODEL_AND_DIAGRAMS.md` respectively |
+| Guardian | `design/ontology-guardian/DOSSIER-ontology-guardian.md` in the former scratch directory |
+| Metamodel, Diagrams | `spec/SPEC_ENGRAM_METAMODEL_AND_LINEAGE_REGISTRY.md` and `design/simple-diagrams/SPEC_ENGRAM_GRAPH_METAMODEL_AND_DIAGRAMS.md` in the former scratch directory respectively |
 | SQL | `openerp/apps/api/src/db/migrations/0001_foundation.sql` at `d06d5ece64772482c97411eb5191ae1bb3cb80cb`. This commit supplies the example DDL. The 773-column extraction is pinned separately by its file hash. Its formal linkage to that commit remains `unverified` under OQ-OP-03. (OpenERP:18–25. `spec/SPEC_ONTOLOGY_OPENERP_ADDENDUM_1.md:57–63`.) |
 
 The sibling repository paths start at `/home/antoinefa/src/`. The scratch sources belong to the main Engram checkout. (Brief:3–15.)

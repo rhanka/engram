@@ -44,8 +44,8 @@ The Engram review found that the data-port DTOs are Engram's compiled artifacts 
 | G0, G0A | `spec/SPEC_ONTOLOGY_GUARDIAN_G0_CONTRACTS.md` and `spec/SPEC_ONTOLOGY_GUARDIAN_G0_AMENDMENT_DATA_MODELS.md` |
 | Spec 2 | `spec/SPEC_ENGRAM_CONTEXTUAL_GRAPH_AND_PROMPT_LOOP.md` |
 | MemContract | `spec/memory/contracts/engram-cluster-mesh.md` |
-| Review | `graphify/.graphify/scratch/design/studio-split/REVIEW-studio-split-engram-fable.md`, the Engram review of the split |
-| Review2 | `graphify/.graphify/scratch/design/studio-split/REVIEW-studio-specs-wonder.md`, the Muse review of v0.1.0 of this contract and of the Amendment |
+| Review | `design/studio-split/REVIEW-studio-split-engram-fable.md` in the former scratch directory, the Engram review of the split |
+| Review2 | `design/studio-split/REVIEW-studio-specs-wonder.md` in the former scratch directory, the Muse review of v0.1.0 of this contract and of the Amendment |
 | Split | `sentropic/spec/SPEC_EVOL_ONTOLOGY_STUDIO_SPLIT.md`, revision r7, read in the Sentropic working tree |
 
 ## 3. What each party provides, and what `@sentropic/contracts` keeps

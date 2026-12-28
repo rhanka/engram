@@ -2,7 +2,7 @@
 
 > **Purpose:** upstream intent traceability. This is the user's request stored **AS-IS** (verbatim, including typos), to be referenced by the specs it feeds (`SPEC_TRACK_G_WORKSPACE.md`, `SPEC_WIKI_ENTITY_DESCRIPTIONS.md`, `SPEC_ONTOLOGY_LIFECYCLE_RECONCILIATION.md`, `SPEC_ONTOLOGY_OUTPUT_ARTIFACTS.md`). Do not paraphrase here — refinements live in the specs, this file is the raw source of intent.
 
-Context: user UAT of the ontology studio (`graphify ontology studio`) and `graph.html` on the public-domain mystery pack, compared against the internal process-std-AM viewer reference.
+Context: user UAT of the ontology studio under the former CLI name and `graph.html` on the public-domain mystery pack, compared against the internal process-std-AM viewer reference.
 
 ## Verbatim request
 

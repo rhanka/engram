@@ -51,7 +51,7 @@ At the pin, `Release::open` is public and validates the fixture envelope first. 
 
 ### Evidence pins and asset transport
 
-Engram references use `/home/antoinefa/src/graphify` at `origin/main = 37c66a89f5cbf04af56ba917d614c77982db849e`. Reproduce an anchor with `git show 37c66a89f5cbf04af56ba917d614c77982db849e:<path> | nl -ba`. GraphLM references use `/home/antoinefa/src/graphlm` at the confirmed tip of `origin/feat/graphlm-pilot = 0118045b379cf3a724ce8401ba319e3b82f5af4a`. The checked-out request `research/SPEC_EVOL_ENGRAM_FOR_GRAPHLM.md` matches its pinned blob. Sections 3–5 supply the requests and planning inputs. All nine raw-byte SHA-256 values below were recomputed at this tip.
+Engram references use the repository at `origin/main = 37c66a89f5cbf04af56ba917d614c77982db849e`. Reproduce an anchor with `git show 37c66a89f5cbf04af56ba917d614c77982db849e:<path> | nl -ba`. GraphLM references use `/home/antoinefa/src/graphlm` at the confirmed tip of `origin/feat/graphlm-pilot = 0118045b379cf3a724ce8401ba319e3b82f5af4a`. The checked-out request `research/SPEC_EVOL_ENGRAM_FOR_GRAPHLM.md` matches its pinned blob. Sections 3–5 supply the requests and planning inputs. All nine raw-byte SHA-256 values below were recomputed at this tip.
 
 | GraphLM file at the pilot pin | SHA-256 of the exact file bytes |
 |---|---|
