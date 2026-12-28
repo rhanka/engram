@@ -1,10 +1,10 @@
 {
   "builtAgainstPreCandidateSha256": "1c96bada2a749155f29aae763fa73ea6379c385d619f70614110f59b6b10b730",
-  "engramSourceCommit": "934cac8ec88d1b6aa11f9b7e2461ea50b02b93aa",
+  "engramSourceCommit": "1ff4182eef91917cc37c73b1a53bd67c37cb4cf4",
   "tarball": {
-    "filename": "sentropic-engram-0.36.0.tgz",
-    "sha256": "62645a7c05f960a8f7795dfbb7c65d220fe7858bd09943c32e18c5040f826900",
-    "integrity": "sha512-QJdmjhQdK2LtPbCsiQhmzkE+DaO8U1Biqafwyb2BP1+lRzBmyi1rr4hRz/5Exgx00AdsGPdZpr94q7cm5qIjWQ=="
+    "filename": "sentropic-engram-0.37.0.tgz",
+    "sha256": "d266551e45377e927be3c60271ab09bbb5f280077014a70b12d83590474e20c4",
+    "integrity": "sha512-f0j9oneLvfJgOI3Oz0mbJ85YAmXVx2IFqMLccRZ9S1rR0E3s7TZ3i1nh0xBqkxJ6mE1uE7sdwWW2kTq4wiZW8w=="
   },
   "exports": {
     ".": {
@@ -23,6 +23,10 @@
     "./codecs": {
       "types": "./dist/codecs.d.ts",
       "import": "./dist/codecs.js"
+    },
+    "./evaluation": {
+      "types": "./dist/evaluation.d.ts",
+      "import": "./dist/evaluation.js"
     },
     "./llm-mesh": {
       "types": "./dist/llm-mesh.d.ts",
@@ -56,6 +60,14 @@
     "./registry/definitions": {
       "types": "./dist/registry/definitions.d.ts",
       "import": "./dist/registry/definitions.js"
+    },
+    "./authoring": {
+      "types": "./dist/authoring.d.ts",
+      "import": "./dist/authoring.js"
+    },
+    "./authoring/xml": {
+      "types": "./dist/authoring/xml.d.ts",
+      "import": "./dist/authoring/xml.js"
     },
     "./profile-bundle": {
       "types": "./dist/profile-bundle.d.ts",
@@ -106,9 +118,9 @@
     }
   },
   "registryArtifacts": {
-    "registry/entries.v1.json": "abbe8cadd9967124e2589b012ecf4262df0f3e48f01e99c81430c3a251ef5a62",
-    "registryEntryDigest": "0a676d66cde0ffec542ed4692b109d532ee88dc6afa5e859e665822aa138978b",
-    "registry/publisher-assets.v1.json": "881b5d625da89437d82d9a399accf4967d1d1abcd51fd3ed64dcf29baad9429a",
+    "registry/entries.v1.json": "7ef7f39a50f3b2fb8d3bae40b3b8a767f20e8ff8a7612fa5f22ccaf8abe1dafe",
+    "registryEntryDigest": "2290597c4418ff3922f683dd65f1a09c01196c015873039e6f5787171203f29f",
+    "registry/publisher-assets.v1.json": "40f71c1a5edf9f0f0fd4a7eb01715b14eb9c09ed457779b4b8e0da777b0e8b0f",
     "dist/registry/manifest.js": "e18dcc9efc2138070a97b11e6e712ced624c2491c4c1440a4f4a6e3a88c8390f",
     "dist/registry/provider-manifest.js": "a88ae7f11e96475422674fb28b05966c64ba1e71b950e3cc78327cebc34c1ade",
     "dist/registry/base-manifest.json": "a0c484fecac059254a33f92c966070d85f690a4835e97cac814510c6124d542b",
