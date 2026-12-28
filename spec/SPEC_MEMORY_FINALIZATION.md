@@ -612,7 +612,7 @@ Each decision below can be read on its own. Decided without the owner (decide-an
 
 ## 7. Review round 1 (Muse 1.3 max) — disposition
 
-Source: adversarial review "GO with amendments" (`.engram/scratch/design/memory-finalization/REVIEW-spec-muse-1.md`, outside the repository). Every finding was checked against the code at `c96fc01e` and the re-fetched E2 log before being applied or contested.
+Source: adversarial review "GO with amendments" (`design/memory-finalization/REVIEW-spec-muse-1.md` in the former scratch directory, outside the repository). Every finding was checked against the code at `c96fc01e` and the re-fetched E2 log before being applied or contested.
 
 | Id | Disposition | Section modified |
 |---|---|---|
@@ -647,7 +647,7 @@ Source: adversarial review "GO with amendments" (`.engram/scratch/design/memory-
 
 ## 8. Review round 2 (Muse 1.3 max) — disposition
 
-Source: confirmation review "GO with amendments" (`.engram/scratch/design/memory-finalization/REVIEW-spec-muse-2.md`, outside the repository). Every finding was checked against the code at `2c3b0af3` (docs only since `c96fc01e`, so all code lines hold) before being applied. Amended by the fallback author (Muse 1.3 max; the titular author Opus 5.5 max is in weekly limit, replacement authorized by the owner on 2026-10-07). The three owner decisions of 2026-10-07 (D-9=A, D-10=B, D-11=B, after the double Gemini review) were recorded alongside.
+Source: confirmation review "GO with amendments" (`design/memory-finalization/REVIEW-spec-muse-2.md` in the former scratch directory, outside the repository). Every finding was checked against the code at `2c3b0af3` (docs only since `c96fc01e`, so all code lines hold) before being applied. Amended by the fallback author (Muse 1.3 max; the titular author Opus 5.5 max is in weekly limit, replacement authorized by the owner on 2026-10-07). The three owner decisions of 2026-10-07 (D-9=A, D-10=B, D-11=B, after the double Gemini review) were recorded alongside.
 
 | Id | Disposition | Section modified |
 |---|---|---|

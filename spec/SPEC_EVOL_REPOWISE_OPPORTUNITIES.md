@@ -3,7 +3,7 @@
 **Status: DRAFT — decision-ready, analysis-only (no port in this lot).**
 Design study, 2026-07-06. See also SPEC_EVOL_CURATED_RESPONSES.md.
 
-Reference upstream: `repowise-dev/repowise` at `6680c2822a64ee2c0bc53c196fe7a321df9aaf8a` (v0.27.0+1), cloned at `.engram/scratch/clones/repowise`. All repowise paths below are relative to the clone; all engram paths are relative to this repo root. Every claim below was re-verified against the actual files on 2026-07-06 (this pass), not carried over from the intake table.
+Reference upstream: `repowise-dev/repowise` at `6680c2822a64ee2c0bc53c196fe7a321df9aaf8a` (v0.27.0+1), cloned at `clones/repowise` in the former scratch directory. All repowise paths below are relative to the clone; all paths for this project are relative to this repo root. Every claim below was re-verified against the actual files on 2026-07-06 (this pass), not carried over from the intake table.
 
 > **License wall (hard constraint, restated per item below).** repowise is **AGPL-3.0**; this repo is **MIT**. Adoption is **design-level only**: mechanisms, schemas and invariants may be re-designed from this functional analysis, but **no repowise code, templates, or calibrated constants may be copied or translated**. Each section below states its own AGPL boundary.
 

@@ -46,8 +46,8 @@
 - [x] Run focused MCP and vector gates.
 - [x] Run unit/integration tests, lint, and build.
 - [x] Run package/tarball smoke and install UAT without publishing.
-- [x] Run `engram review-delta`, `engram portable-check`, and `track validate` (portable-check exposed 2,510 pre-existing corpus/research path findings; see Feedback Loop).
-- [x] Run `npx engram hook-rebuild` after code edits and verify graph freshness.
+- [x] The review-delta, portability and Track checks ran. The portability check reported 2,510 existing corpus and research paths. See Feedback Loop.
+- [x] The graph rebuild ran after the code edits and its output was checked for freshness.
 - [x] Run two independent completion reviews and resolve WP6 blocking findings.
 
 ## Lot 5 — Release Decision
@@ -69,6 +69,6 @@
 
 - **Accepted / resolved:** completion review found an unbudgeted traversal header, under-budget seed-header compatibility regression, narrow provider-package denylist, stale Repowise head, broken h2a anchor, and incomplete plan evidence. The response envelope now includes headers/notices in the approximate bound while preserving complete under-budget headers; vector imports use an infrastructure allowlist, Repowise is locked through `210b8fa`, the anchor exists, and clean-clone evidence is recorded.
 - **Rejected:** bumping to `0.17.3`. Registry evidence shows npm `latest=0.17.1`, no `v0.17.2` tag exists, and repository release tests identify `0.17.2` as the prepared candidate. Owner: WP6 conductor. Status: resolved by evidence and corrected wording.
-- **Deferred / publish blocker:** `engram portable-check .engram` reports 2,510 pre-existing paths in corpus snapshots, historical research, fixtures, and route-like labels. WP6 changed none of those committed artifacts and did not mass-rewrite them. Owner: repository portability/data-curation follow-up. Status: open before publication under the spec's full-repository gate.
+- **Deferred / publish blocker:** The historical portability check of the archived graph reported 2,510 pre-existing paths in corpus snapshots, historical research, fixtures, and route-like labels. WP6 changed none of those committed artifacts and did not mass-rewrite them. Owner: repository portability/data-curation follow-up. Status: open before publication under the spec's full-repository gate.
 - **Deferred / publish blocker:** dependency audit reports 5 high advisories in the full install (1 high runtime through `mistral-ocr -> ws`, plus dev/optional findings) and low no-fix Ollama exposure. Owner: dependency-security follow-up. Status: open before publication; no broad lockfile refresh was folded into WP6.
 - **External blocker:** npm `whoami` is `E401`; local provenance is false. The tag workflow has `id-token: write` and Trusted Publishing, but must run from merged default-branch commit `v0.17.2` after portability/security disposition. Status: no npm publish attempted.
