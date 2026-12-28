@@ -87,3 +87,26 @@ The upper bound is the beta quantile at `1 - tail` with shapes `s + 1` and
 `n - s`. The lower endpoint is 0 for `s = 0` or `side: "upper"`. The upper
 endpoint is 1 for `s = n` or `side: "lower"`. Invalid counts, confidence,
 or side raise `RangeError`.
+
+## Weighted recall for one system
+
+```ts
+import { weightedRecallBootstrap } from "@sentropic/engram/evaluation";
+
+const result = weightedRecallBootstrap([
+  { cluster: "a", weight: 2, kept: true },
+  { cluster: "a", weight: 1, kept: false },
+  { cluster: "b", weight: 3, kept: true },
+]);
+```
+
+The point estimate is the sum of kept item weights divided by the sum of all
+item weights. Every weight must be positive and finite, and the input must
+contain at least one item. Clusters follow the order of their first appearance.
+Each repetition draws that many whole clusters with replacement and computes
+the ratio from the sampled totals.
+
+The result contains `point`, the 95% percentile interval `ci`, and `lower`
+equal to `ci[0]`. The `repetitions`, `next`, and `percentile` options work as
+in the paired bootstrap, including the same defaults and percentile ranks.
+With one cluster, both endpoints equal the point estimate.

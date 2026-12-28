@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import manifest from "../package.json";
-import { acceptanceRule, clopperPearson, pairedClusterBootstrap, scores, type BootstrapOptions } from "../src/evaluation.js";
+import { acceptanceRule, clopperPearson, pairedClusterBootstrap, scores, weightedRecallBootstrap, type BootstrapOptions } from "../src/evaluation.js";
+import { mulberry32 } from "../src/eval/bootstrap-random.js";
+import weightedFixture from "./fixtures/evaluation/weighted-recall.json";
 import fixture from "./fixtures/evaluation/paired-scores.json";
 import { fixtureComparison, fixtureDecision } from "./helpers/evaluation-fixture-results.js";
 import { fixtureRandom } from "./helpers/evaluation-fixture-random.js";
@@ -169,5 +171,81 @@ describe("public evaluation contract", () => {
     });
     expect(baseline.precision).toEqual({ point: 1, ci: null, diff: 0, diffCi: null });
     expect(candidate?.precision).toEqual({ point: 1, ci: [1, 1], diff: 0, diffCi: null });
+  });
+});
+
+describe("weighted recall cluster bootstrap", () => {
+  const upperBounds: Record<keyof typeof weightedFixture.cases, number> = {
+    equal_weights: 0.975,
+    misses_in_one_cluster: 1,
+    unequal_weights: 0.9473684210526315,
+    unequal_clusters: 0.9333333333333333,
+    one_cluster: 0.8,
+    all_kept: 1,
+  };
+  const nextFromFixture = () => mulberry32(weightedFixture.seed.toString(16).padStart(8, "0"));
+
+  it("pins the numeric fixture seed", () => {
+    const next = nextFromFixture();
+    expect(weightedFixture.random_first_values.map(() => next())).toEqual(weightedFixture.random_first_values);
+  });
+
+  it.each(Object.keys(weightedFixture.cases) as (keyof typeof weightedFixture.cases)[])(
+    "replays %s exactly", (name) => {
+      const { items, expected } = weightedFixture.cases[name];
+      expect(weightedRecallBootstrap(items, {
+        repetitions: weightedFixture.reps,
+        next: nextFromFixture(),
+      })).toEqual({
+        point: expected.recall,
+        ci: [expected.lower, upperBounds[name]],
+        lower: expected.lower,
+      });
+    },
+  );
+
+  const items = [
+    { cluster: "a", weight: 2, kept: true },
+    { cluster: "b", weight: 1, kept: false },
+  ];
+
+  it("uses the selected percentile ranks for both the interval and lower bound", () => {
+    const run = (percentile: NonNullable<BootstrapOptions["percentile"]>) => {
+      let draws = 0;
+      return weightedRecallBootstrap(items, {
+        repetitions: 40, percentile, next: () => draws++ < 2 ? 0.9 : 0,
+      });
+    };
+    expect(run("sampleSize")).toEqual({ point: 2 / 3, ci: [1, 1], lower: 1 });
+    expect(run("sampleSizeMinusOne")).toEqual({ point: 2 / 3, ci: [0, 1], lower: 0 });
+  });
+
+  it.each([0, -1, Infinity, -Infinity, NaN, "1" as unknown as number])(
+    "rejects invalid weight %s", (weight) => {
+      expect(() => weightedRecallBootstrap([{ cluster: "a", weight, kept: true }]))
+        .toThrow(new RangeError("weight must be a positive finite number"));
+    },
+  );
+
+  it("rejects an empty input and invalid draw options", () => {
+    expect(() => weightedRecallBootstrap([])).toThrow(/at least one item/);
+    expect(() => weightedRecallBootstrap(items, { repetitions: 0 })).toThrow(/repetitions/);
+    expect(() => weightedRecallBootstrap(items, { next: () => NaN })).toThrow(/next/);
+    expect(() => weightedRecallBootstrap(items, {
+      percentile: "unknown" as NonNullable<BootstrapOptions["percentile"]>,
+    })).toThrow(new RangeError('percentile must be "sampleSize" or "sampleSizeMinusOne"'));
+  });
+
+  it("supports finite weights whose sum overflows without losing small-only draws", () => {
+    let draws = 0;
+    expect(weightedRecallBootstrap([
+      { cluster: "large", weight: Number.MAX_VALUE, kept: true },
+      { cluster: "large", weight: Number.MAX_VALUE, kept: false },
+      { cluster: "small", weight: Number.MIN_VALUE, kept: true },
+    ], { repetitions: 2, next: () => draws++ < 2 ? 0 : 0.9 })).toEqual({
+      point: 0.5,
+      ci: [0.5, 1],
+      lower: 0.5,
+    });
   });
 });
