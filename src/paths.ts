@@ -11,7 +11,7 @@ export const projectConfigNames = [
   join(DEFAULT_ENGRAM_STATE_DIR, "config.yml"),
 ] as const;
 
-/** Backup and journal directories left by the 0.36.0 `engram migrate-state` command. */
+/** Backup and journal directories left by the 0.37.0 `engram migrate-state` command. */
 export function isMigrationDirectory(name: string): boolean {
   return name.startsWith(".engram-migration-");
 }
