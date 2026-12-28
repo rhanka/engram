@@ -80,8 +80,8 @@
   "nativeAddon": false,
   "note": "Failure message names no native module (no .node/fs-ext/better-sqlite3); per method it is unclassified, never defaulted to native-addon. Both sides fail identically at npm ci --offline ENOTCACHED for the same tarball; only worktree path and log timestamps differ. Replaces the round-2 blanket fs-ext/regression claim.",
   "digests": {
-    "successor": "0409a7ad74816c09648a9957ed389044b36434bb18276bdb1397a056a4110c93",
-    "predecessor": "6d0429d5e503d18d451e54b32edd999beb73253bda158eaf22e88cced59efe0c",
+    "successor": "6f2a1717a967eb5323fc8e01e74509adc18a43ac1fa410948284612b5440a812",
+    "predecessor": "8c2c8a9cdfe55f385b35fcb33e8eb58c98d928e81dcdac2c47861862c32c0a9d",
     "contract": "74dadb9c31fff7653ca31692d8db3cfea782baea8d9268a3c20982ea8ab0aeae",
     "schema": "f13d595793e17e1e4740c9203b19d8381fc55b90e37121d61f5037cb79f0281a",
     "unchanged": true
