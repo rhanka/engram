@@ -27,6 +27,10 @@
       "types": "./dist/codecs.d.ts",
       "import": "./dist/codecs.js"
     },
+    "./evaluation": {
+      "types": "./dist/evaluation.d.ts",
+      "import": "./dist/evaluation.js"
+    },
     "./llm-mesh": {
       "types": "./dist/llm-mesh.d.ts",
       "import": "./dist/llm-mesh.js"
@@ -185,10 +189,11 @@
     "test:all": "vitest run && npm run test:smoke",
     "prepublishOnly": "npm run build && node scripts/assert-studio-app.mjs && npm test",
     "postinstall": "node -e \"if(require('fs').existsSync('engram-memory/package.json'))require('child_process').execSync('npm --prefix engram-memory install --no-audit --no-fund',{stdio:'inherit'})\"",
-    "pretest": "npm run test:g0-types && npm run test:annotation-trust-types && npm run test:eval-judge-ext-types",
+    "pretest": "npm run test:g0-types && npm run test:annotation-trust-types && npm run test:eval-judge-ext-types && npm run test:evaluation-types",
     "test:g0": "npm run test:g0-types && vitest run tests/ontology-guardian-g0*.test.ts && npm run test:g0-mutants",
     "test:annotation-trust-types": "tsc --noEmit -p tsconfig.annotation-trust-types.json",
-    "test:eval-judge-ext-types": "tsc --noEmit -p tsconfig.eval-judge-ext-types.json"
+    "test:eval-judge-ext-types": "tsc --noEmit -p tsconfig.eval-judge-ext-types.json",
+    "test:evaluation-types": "tsc --noEmit -p tsconfig.evaluation-types.json"
   },
   "keywords": [
     "engram",
