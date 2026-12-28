@@ -56,7 +56,7 @@ function makeSpaDir(): string {
 }
 
 function compileProcessStdForestFixture(): { arcs: OntologyHierarchyArc[]; index: OntologyHierarchyIndex } {
-  const profilePath = join(fixtureRoot, "engram", "ontology-profile.yaml");
+  const profilePath = join(fixtureRoot, "profile", "ontology-profile.yaml");
   const profile = loadOntologyProfile(profilePath);
   const spec: NormalizedOntologyRegistrySpec = {
     ...profile.registries.processes,

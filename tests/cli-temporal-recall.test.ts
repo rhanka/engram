@@ -197,7 +197,7 @@ describe("temporal recall configured store", () => {
       [
         "version: 1",
         "profile:",
-        "  path: engram/profile.yaml",
+        "  path: profile/profile.yaml",
         "inputs:",
         "  corpus: [raw]",
         "storage:",

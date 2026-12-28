@@ -16,7 +16,7 @@ function baseState(): ProfileState {
     profile_version: "1",
     profile_hash: "hash-demo",
     project_config_path: join(fixtureRoot, "engram.yaml"),
-    ontology_profile_path: join(fixtureRoot, "engram", "ontology-profile.yaml"),
+    ontology_profile_path: join(fixtureRoot, "profile", "ontology-profile.yaml"),
     state_dir: join(fixtureRoot, ".engram"),
     detect_roots: [join(fixtureRoot, "raw", "manuals")],
     exclude_roots: [join(fixtureRoot, "derived", "full-page-screenshots")],

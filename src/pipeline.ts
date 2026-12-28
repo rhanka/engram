@@ -311,7 +311,7 @@ export async function buildProject(
         onWarning: (message) => warnings.push({ code: "studio_skipped", message }),
       });
       studioDir = result.outDir;
-      // Migration: erase a stale legacy graph viz left by an older engram version.
+      // Migration: erase a stale legacy graph viz left by an older version.
       removeLegacyGraphViz(paths.stateDir);
     } catch (err) {
       const message =

@@ -56,12 +56,11 @@ describe("engram path contract", () => {
     expect(paths.profile.dataprepReport).toBe(join(root, ".engram", "profile", "dataprep-report.md"));
   });
 
-  it("preserves legacy root scratch paths for the current standalone build behavior", () => {
+  it("keeps the removed scratch alias out of the path contract", () => {
     const root = resolve("/tmp/engram-path-contract");
     const paths = resolveEngramPaths({ root });
 
-    expect(paths.legacyRootScratch.detect).toBe(join(root, ".engram_detect.json"));
-    expect(paths.legacyRootScratch.extract).toBe(join(root, ".engram_extract.json"));
+    expect(paths).not.toHaveProperty("legacyRootScratch");
   });
 
   it("accepts a custom state root without changing callers", () => {

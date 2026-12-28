@@ -1,7 +1,7 @@
 version: 1
 
 profile:
-  path: engram/ontology-profile.yaml
+  path: profile/ontology-profile.yaml
 
 inputs:
   corpus:

@@ -26,14 +26,14 @@ export function writeOntologyWriteFixture(root: string): OntologyWriteFixture {
   const profileDir = join(stateDir, "profile");
   const ontologyDir = join(stateDir, "ontology");
   const reconciliationDir = join(ontologyDir, "reconciliation");
-  const decisionsPath = join(root, "engram", "reconciliation", "decisions.jsonl");
+  const decisionsPath = join(root, "profile", "reconciliation", "decisions.jsonl");
   const auditPath = join(reconciliationDir, "applied-patches.jsonl");
   const rejectedAuditPath = join(reconciliationDir, "rejected-patches.jsonl");
 
   mkdirSync(profileDir, { recursive: true });
   mkdirSync(ontologyDir, { recursive: true });
   mkdirSync(reconciliationDir, { recursive: true });
-  mkdirSync(join(root, "engram", "reconciliation"), { recursive: true });
+  mkdirSync(join(root, "profile", "reconciliation"), { recursive: true });
   writeFileSync(decisionsPath, "", "utf-8");
 
   const profileStatePath = join(profileDir, "profile-state.json");
@@ -45,7 +45,7 @@ export function writeOntologyWriteFixture(root: string): OntologyWriteFixture {
         profile_version: "1",
         profile_hash: PROFILE_HASH,
         project_config_path: join(root, "engram.yaml"),
-        ontology_profile_path: join(root, "engram", "ontology-profile.yaml"),
+        ontology_profile_path: join(root, "profile", "ontology-profile.yaml"),
         state_dir: stateDir,
         detect_roots: [join(root, "docs")],
         exclude_roots: [],
@@ -114,8 +114,8 @@ export function writeOntologyWriteFixture(root: string): OntologyWriteFixture {
         sourcePath: join(root, "engram.yaml"),
         configDir: root,
         profile: {
-          path: "engram/ontology-profile.yaml",
-          resolvedPath: join(root, "engram", "ontology-profile.yaml"),
+          path: "profile/ontology-profile.yaml",
+          resolvedPath: join(root, "profile", "ontology-profile.yaml"),
         },
         inputs: {
           corpus: [join(root, "docs")],
