@@ -201,8 +201,23 @@ for (const [name, value] of Object.entries({ acceptanceRule, clopperPearson, pai
     throw new Error(`Missing evaluation runtime or declaration export: ${name}`);
   }
 }
-if (scores({ tp: 1, fp: 0, fn: 0 }).f1 !== 1) {
+const perfectCounts = { tp: 1, fp: 0, fn: 0 };
+if (scores(perfectCounts, { zeroDenominator: 0 }).f1 !== 1) {
   throw new Error("Installed evaluation scored a perfect match incorrectly");
+}
+const exact = clopperPearson(1, 1, { side: "lower" });
+if (!exact || Math.abs(exact[0] - 0.05) > 1e-12 || exact[1] !== 1) {
+  throw new Error("Installed evaluation returned an incorrect Clopper–Pearson interval");
+}
+const paired = pairedClusterBootstrap([{ tp: 0, fp: 1, fn: 1 }], [[perfectCounts]], { repetitions: 1 });
+const comparison = paired.candidates[0];
+if (comparison?.f1.diffCi?.[0] !== 1 || comparison.f1.diffCi[1] !== 1) {
+  throw new Error("Installed evaluation returned an incorrect paired F1 interval");
+}
+const decision = acceptanceRule(comparison, { recallGain: 0.01, precisionMargin: 0.005 });
+if (!decision.accepted || !decision.f1Significant || !decision.recallGainOk
+    || !decision.precisionOk || decision.reasons.length !== 0) {
+  throw new Error("Installed evaluation refused a perfect candidate against a failing baseline");
 }
 
 const lineageDecl = readDeclarationClosure("dist/lineage-registry.d.ts");

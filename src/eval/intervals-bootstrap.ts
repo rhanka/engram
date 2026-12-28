@@ -4,6 +4,7 @@
 // ceiling. Pure: no clock, no random source.
 import { createHash } from "node:crypto";
 import type { BenchInterval } from "../bench-dossier/results-types.js";
+import { BOOTSTRAP_RESAMPLES, mulberry32 } from "./bootstrap-random.js";
 import { assertClustersNested } from "./intervals-kg.js";
 import type { DesignCluster, DesignStratum } from "./intervals-kg.js";
 
@@ -13,7 +14,7 @@ export interface BootstrapSeedInput {
   readonly runDigest: string;
   readonly stratumId: string;
 }
-export const BOOTSTRAP_RESAMPLES = 10_000;
+export { BOOTSTRAP_RESAMPLES, mulberry32 };
 const TAIL_95 = 0.025;
 const UPPER_95 = 0.975;
 
@@ -40,19 +41,6 @@ export function bootstrapSeedHex(seed: BootstrapSeedInput): string {
   return createHash("sha256")
     .update("engram.eval.bootstrap/v1:" + fields.join(":"), "utf8")
     .digest("hex");
-}
-
-// mulberry32: 32-bit state from the first 8 seed hex chars. Math.imul and >>>
-// make the stream bit-identical in every JS engine; no clock either.
-export function mulberry32(seedHexValue: string): () => number {
-  let state = parseInt(seedHexValue.slice(0, 8), 16) >>> 0;
-  return () => {
-    state = (state + 0x6D2B79F5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 // Percentile bootstrap over whole duplicate groups, stratified: each stratum owns a

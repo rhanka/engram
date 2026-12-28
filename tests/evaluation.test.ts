@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import manifest from "../package.json";
-import { acceptanceRule, clopperPearson, pairedClusterBootstrap, scores } from "../src/evaluation.js";
+import { acceptanceRule, clopperPearson, pairedClusterBootstrap, scores, type BootstrapOptions } from "../src/evaluation.js";
 import fixture from "./fixtures/evaluation/paired-scores.json";
+import { fixtureComparison, fixtureDecision } from "./helpers/evaluation-fixture-results.js";
 import { fixtureRandom } from "./helpers/evaluation-fixture-random.js";
 
 const margins = fixture.conventions.gate_defaults;
@@ -27,10 +28,13 @@ describe("evaluation fixture replay", () => {
       next: fixtureRandom(fixture.bootstrap.seed),
       repetitions: fixture.bootstrap.reps,
       zeroDenominator: 0,
-      percentile: "outer",
+      percentile: "sampleSizeMinusOne",
     });
-    expect({ baseline, candidate }).toEqual(sample.expected);
-    expect(candidate && acceptanceRule(candidate, margins)).toMatchObject(sample.gate);
+    expect({ baseline, candidate }).toEqual({
+      baseline: fixtureComparison(sample.expected.baseline),
+      candidate: fixtureComparison(sample.expected.candidate),
+    });
+    expect(acceptanceRule(candidate!, margins)).toMatchObject(fixtureDecision(sample.gate));
   });
 
   it.each(fixture.clopper_pearson_lower)("replays the beta lower bound for $successes/$n", ({ successes, n, expected }) => {
@@ -41,7 +45,7 @@ describe("evaluation fixture replay", () => {
 describe("evaluation edge cases", () => {
   it("handles undefined ratios separately and validates counts", () => {
     expect(scores(zero)).toEqual({ precision: null, recall: null, f1: null });
-    expect(scores(zero, 0)).toEqual({ precision: 0, recall: 0, f1: 0 });
+    expect(scores(zero, { zeroDenominator: 0 })).toEqual({ precision: 0, recall: 0, f1: 0 });
     expect(scores(miss)).toEqual({ precision: null, recall: 0, f1: 0 });
     expect(scores({ ...zero, fp: 1 })).toEqual({ precision: 0, recall: null, f1: 0 });
     expect(() => scores({ ...zero, fp: -1 })).toThrow(/fp.*nonnegative.*integer/);
@@ -66,21 +70,21 @@ describe("evaluation edge cases", () => {
     });
     expect(draws).toBe(8);
     expect(identical).toEqual(baseline);
-    expect(missing?.precision).toEqual({ point: null, ci: null, diff: null, diff_ci: null });
-    expect(acceptanceRule(missing!, margins)).toMatchObject({ accepted: false, precision_ok: false, reasons: expect.arrayContaining(["precision"]) });
+    expect(missing?.precision).toEqual({ point: null, ci: null, diff: null, diffCi: null });
+    expect(acceptanceRule(missing!, margins)).toMatchObject({ accepted: false, precisionOk: false, reasons: expect.arrayContaining(["precision"]) });
   });
 
   it("applies the requested percentile ranks and uses a deterministic default stream", () => {
     const baseline = [hit, miss];
     const candidate = [miss, hit];
-    const run = (percentile: "engram" | "outer") => {
+    const run = (percentile: "sampleSize" | "sampleSizeMinusOne") => {
       let draws = 0;
       return pairedClusterBootstrap(baseline, [candidate], {
         repetitions: 40, percentile, next: () => draws++ < 2 ? 0 : 0.9,
       }).baseline.recall.ci;
     };
-    expect(run("engram")).toEqual([0, 0]);
-    expect(run("outer")).toEqual([0, 1]);
+    expect(run("sampleSize")).toEqual([0, 0]);
+    expect(run("sampleSizeMinusOne")).toEqual([0, 1]);
     expect(pairedClusterBootstrap(baseline, [candidate], { repetitions: 40 }))
       .toEqual(pairedClusterBootstrap(baseline, [candidate], { repetitions: 40 }));
   });
@@ -96,5 +100,74 @@ describe("evaluation edge cases", () => {
     expect(() => acceptanceRule(result, { ...margins, recallGain: -1 })).toThrow(/recallGain/);
     expect(() => acceptanceRule(result, { ...margins, precisionMargin: NaN })).toThrow(/precisionMargin/);
     expect(acceptanceRule(result, margins).reasons).toEqual(["improvement", "precision"]);
+  });
+});
+
+describe("public evaluation contract", () => {
+  it("rejects unrecognized literal options with their accepted values", () => {
+    expect(() => clopperPearson(5, 10, { side: "two_sided" as "two-sided" }))
+      .toThrow(new RangeError('side must be "two-sided", "lower", or "upper"'));
+    expect(() => pairedClusterBootstrap([hit], [[hit]], {
+      percentile: "unknown" as NonNullable<BootstrapOptions["percentile"]>,
+    })).toThrow(new RangeError('percentile must be "sampleSize" or "sampleSizeMinusOne"'));
+    expect(() => scores(zero, { zeroDenominator: 1 as 0 }))
+      .toThrow(new RangeError("zeroDenominator must be 0 or null"));
+    expect(() => pairedClusterBootstrap([hit], [[hit]], { zeroDenominator: NaN as 0 }))
+      .toThrow(new RangeError("zeroDenominator must be 0 or null"));
+  });
+
+  it("rejects unsafe cluster sums at the point and in a replicate", () => {
+    const large = { ...zero, tp: Number.MAX_SAFE_INTEGER };
+    expect(() => pairedClusterBootstrap([large, hit], [[hit, hit]], { repetitions: 1 }))
+      .toThrow(new RangeError("cluster sum for tp exceeds Number.MAX_SAFE_INTEGER"));
+    expect(() => pairedClusterBootstrap([hit, miss], [[large, zero]], { repetitions: 1, next: () => 0 }))
+      .toThrow(new RangeError("cluster sum for tp exceeds Number.MAX_SAFE_INTEGER"));
+  });
+
+  it("rejects trial counts beyond the supported quantile range", () => {
+    expect(() => clopperPearson(Number.MAX_VALUE / 2, Number.MAX_VALUE))
+      .toThrow(new RangeError("n must be at most 1000000 for the beta quantile"));
+  });
+
+  it("computes interior one-sided bounds and both ends at a different confidence", () => {
+    const lower = clopperPearson(5, 10, { side: "lower" })!;
+    const upper = clopperPearson(5, 10, { side: "upper" })!;
+    expect(lower[0]).toBeCloseTo(0.2224411010081294, 12);
+    expect(lower[1]).toBe(1);
+    expect(upper[0]).toBe(0);
+    expect(upper[1]).toBeCloseTo(0.7775588989918706, 12);
+    const twoSided = clopperPearson(5, 10, { confidence: 0.9 })!;
+    expect(twoSided[0]).toBeCloseTo(lower[0], 12);
+    expect(twoSided[1]).toBeCloseTo(upper[1], 12);
+  });
+
+  it("returns the full comparison for one replicate", () => {
+    expect(pairedClusterBootstrap([hit, miss], [[hit, hit]], { repetitions: 1, next: () => 0 })).toEqual({
+      baseline: {
+        precision: { point: 1, ci: [1, 1], diff: 0, diffCi: [0, 0] },
+        recall: { point: 0.5, ci: [1, 1], diff: 0, diffCi: [0, 0] },
+        f1: { point: 2 / 3, ci: [1, 1], diff: 0, diffCi: [0, 0] },
+      },
+      candidates: [{
+        precision: { point: 1, ci: [1, 1], diff: 0, diffCi: [0, 0] },
+        recall: { point: 1, ci: [1, 1], diff: 0.5, diffCi: [0, 0] },
+        f1: { point: 1, ci: [1, 1], diff: 1 - 2 / 3, diffCi: [0, 0] },
+      }],
+    });
+  });
+
+  it("keeps the candidate interval when the baseline point is null", () => {
+    const { candidates: [candidate] } = pairedClusterBootstrap([miss], [[hit]], { repetitions: 1 });
+    expect(candidate?.precision).toEqual({ point: 1, ci: [1, 1], diff: null, diffCi: null });
+  });
+
+  it("makes the affected intervals null if even one replicate is undefined", () => {
+    let draws = 0;
+    const { baseline, candidates: [candidate] } = pairedClusterBootstrap([hit, miss], [[hit, hit]], {
+      repetitions: 3,
+      next: () => draws++ < 2 ? 0.9 : 0,
+    });
+    expect(baseline.precision).toEqual({ point: 1, ci: null, diff: 0, diffCi: null });
+    expect(candidate?.precision).toEqual({ point: 1, ci: [1, 1], diff: 0, diffCi: null });
   });
 });
