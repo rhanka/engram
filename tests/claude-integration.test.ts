@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 describe("Claude integration contract", () => {
-  it("replaces an existing graphify Claude hook instead of keeping stale config", () => {
+  it("replaces an existing Engram Claude hook instead of keeping stale config", () => {
     const dir = mkdtempSync(join(tmpdir(), "graphify-claude-hook-reinstall-"));
     tempDirs.push(dir);
     mkdirSync(join(dir, ".claude"), { recursive: true });
@@ -25,7 +25,7 @@ describe("Claude integration contract", () => {
           PreToolUse: [
             {
               matcher: "Glob|Grep",
-              hooks: [{ type: "command", command: "echo stale graphify hook" }],
+              hooks: [{ type: "command", command: "echo stale engram hook" }],
             },
             {
               matcher: "Bash",
@@ -47,9 +47,9 @@ describe("Claude integration contract", () => {
     );
     const matchers = (settings.hooks?.PreToolUse ?? []).map((entry) => entry.matcher ?? "");
 
-    // Two graphify hooks cover Bash searches and direct Read|Glob calls.
-    expect(commands.filter((command) => command.includes("graphify")).length).toBeGreaterThanOrEqual(2);
-    expect(commands.some((command) => command.includes("stale graphify hook"))).toBe(false);
+    // Two Engram hooks cover Bash searches and direct Read|Glob calls.
+    expect(commands.filter((command) => command.includes("engram")).length).toBeGreaterThanOrEqual(2);
+    expect(commands.some((command) => command.includes("stale engram hook"))).toBe(false);
     expect(commands.some((command) => command.includes("unrelated hook"))).toBe(true);
     expect(matchers).toContain("Bash");
     expect(matchers).toContain("Read|Glob");

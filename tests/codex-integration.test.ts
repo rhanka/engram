@@ -101,7 +101,7 @@ describe("Codex integration contract", () => {
     expect(existsSync(join(dir, ".codex", "hooks.json"))).toBe(true);
   });
 
-  it("replaces an existing graphify Codex hook instead of keeping stale config", () => {
+  it("replaces an existing Engram Codex hook instead of keeping stale config", () => {
     const dir = mkdtempSync(join(tmpdir(), "graphify-codex-hook-reinstall-"));
     tempDirs.push(dir);
     mkdirSync(join(dir, ".codex"), { recursive: true });
@@ -112,7 +112,7 @@ describe("Codex integration contract", () => {
           PreToolUse: [
             {
               matcher: "Bash",
-              hooks: [{ type: "command", command: "echo stale graphify hook" }],
+              hooks: [{ type: "command", command: "echo stale engram hook" }],
             },
             {
               matcher: "Bash",
@@ -134,7 +134,7 @@ describe("Codex integration contract", () => {
     );
 
     expect(commands.filter((command) => command === "engram hook-check")).toHaveLength(1);
-    expect(commands.some((command) => command.includes("stale graphify hook"))).toBe(false);
+    expect(commands.some((command) => command.includes("stale engram hook"))).toBe(false);
     expect(commands.some((command) => command.includes("unrelated hook"))).toBe(true);
   });
 

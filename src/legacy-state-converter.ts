@@ -8,7 +8,7 @@ import type { ContentKind } from "./legacy-state-content.js";
 import {
   assistantFiles, assistantJsonFiles, assistantSkillDirs, assistantTomlFiles, configNames, currentStateName,
   currentMergeConfigPrefix, databaseNotes, extraHookFiles, hookFiles, legacyMergeConfigPrefix, legacyEnvironmentNames, legacyShell, legacyWorkingPrefix, markdownFiles, newName, oldName,
-  generatedSkillVersion, openCodeConfig, openCodePlugin, openCodePluginTarget, rootStateFiles, skillVersionFile, slashPath,
+  generatedSkillVersion, openCodeConfig, openCodePlugin, openCodePluginTarget, referenceTransactionHook, rootStateFiles, skillVersionFile, slashPath,
   stateNames, stateReference, workingName, workingTarget,
 } from "./legacy-state-names.js";
 import {
@@ -186,7 +186,7 @@ function verifyHookLocations(root: string, integrations: GitIntegration[], chang
   for (const { config, hooks } of integrations) {
     if (!hooks) continue;
     const directory = join(root, hooks);
-    const hookUpdates = new Set(hookFiles.map((name) => pathKey(join(hooks, name), ignoreCase)));
+    const hookUpdates = new Set([...hookFiles, referenceTransactionHook].map((name) => pathKey(join(hooks, name), ignoreCase)));
     for (const change of changes) {
       if (change.source === change.target && hookUpdates.has(pathKey(change.source, ignoreCase))) continue;
       if ([change.source, change.target].some((path) =>
@@ -448,13 +448,15 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
         const original = item.directory ? undefined : readRegular(root, item.path);
         const contentKind = directory ? entryKind(item.path, kind) : kind;
         const name = basename(item.path);
-        const shell = original !== undefined && (shellName.test(name) || shellHeader.test(original.subarray(0, 512).toString("utf8")) || kind === "hook");
+        const managedHook = kind === "hook" || kind === "reference-hook";
+        const shell = original !== undefined && (shellName.test(name) ||
+          shellHeader.test(original.subarray(0, 512).toString("utf8")) || managedHook);
         const environment = !item.directory && envName.test(name);
         const validText = original !== undefined && isUtf8(original);
         const text = original && (shell || environment || contentKind !== "copy" || pinManifest.test(name) ||
           artifactManifest.test(name)) ? original.toString("utf8") : "";
         if (original && !validText && contentKind !== "copy") report(`${location(item.path)}: invalid UTF-8; preserve bytes`);
-        if ((shell || environment) && validText) reportReferences(item.path, text, shell);
+        if ((shell || environment) && validText && !managedHook) reportReferences(item.path, text, shell);
         const protectedByPin = !item.directory && isProtected(item.path, text || original!.subarray(0, 512).toString("utf8"));
         const yamlIntegrity = !protectedByPin && validText && /\.ya?ml$/i.test(name) &&
           hasYamlIntegrityFields(parseDocument(original!.toString("utf8")));
@@ -463,7 +465,8 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
           const reason = yamlIntegrity ? "YAML integrity fields" : "signed or digest-pinned artifact";
           report(`${location(item.path)}: ${reason}; preserve bytes and verify external references`);
         }
-        const manualFile = protectedFile || environment || (shell && kind !== "hook");
+        const manualFile = protectedFile || environment || (shell && !managedHook);
+        if (kind === "assistant" && source === target && !hasLegacyReference(text, kind)) return;
         if (projectConfig && (manualFile || !validText)) {
           if (!protectedFile && validText) report(`${location(item.path)}: shell content; retain the configuration path`);
           return;
@@ -484,6 +487,7 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
             if (disposition !== "advisory") blocked = true;
             report(message);
           }, projectConfig ? currentStateName : undefined, integrationPath, movePlugin);
+        if (managedHook && validText && modified === text) reportReferences(item.path, text, true);
         if (projectConfig && blocked) return;
         if (kind === "assistant" && directory && contentKind === "assistant" && modified === text) {
           report(`${location(source)}: review custom or unverified assistant skill directory`);
@@ -563,18 +567,17 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
   for (const base of assistantSkillDirs) {
     plan(join(base, oldName), join(base, newName), "assistant", true);
     const installed = join(base, newName);
+    const skill = join(installed, "SKILL.md");
+    plan(skill, skill, "assistant");
     const version = join(installed, skillVersionFile);
     safely(() => {
       if (!inspect(root, version)?.isFile()) return;
-      const skill = join(installed, "SKILL.md");
       if (!uncertainPins && inspect(root, skill)?.isFile() && generatedSkill(readRegular(root, skill).toString("utf8")) &&
           readRegular(root, version).toString("utf8") === generatedSkillVersion) {
         plan(version, version.replace(skillVersionFile, ".engram_version"), "copy");
       } else report(`${location(version)}: review unverified assistant version marker`);
     });
   }
-  const aider = join(".aider", oldName);
-  plan(aider, join(".aider", newName), "assistant", true);
   for (const path of markdownFiles) plan(path, path, "markdown");
   for (const path of assistantTomlFiles) plan(path, path, "client-toml");
 
@@ -630,6 +633,8 @@ function planRoot(root: string, home: boolean, git: GitIntegration[], ignoreCase
     if (!hooks || plannedHooks.has(key(hooks))) continue;
     plannedHooks.add(key(hooks));
     for (const name of hookFiles) plan(join(hooks, name), join(hooks, name), "hook");
+    const refHook = join(hooks, referenceTransactionHook);
+    plan(refHook, refHook, "reference-hook");
     for (const name of extraHookFiles) {
       const path = join(hooks, name);
       safely(() => {

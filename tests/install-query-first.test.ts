@@ -22,7 +22,7 @@ const bannedReportFirstPatterns = [
 ];
 
 function expectQueryFirst(name: string, text: string): void {
-  expect(text, `${name} should mention graphify/engram query`).toMatch(/(?:graphify|engram) query/);
+  expect(text, `${name} should mention engram query`).toMatch(/engram query/);
   for (const pattern of bannedReportFirstPatterns) {
     expect(text, `${name} should not use report-first phrasing: ${pattern}`).not.toMatch(pattern);
   }
@@ -80,13 +80,13 @@ describe("query-first install guidance", () => {
     expectQueryFirst("Claude hook", claudeSettings);
   });
 
-  it("replaces an existing graphify Markdown section in place", () => {
+  it("replaces an existing engram Markdown section in place", () => {
     const old = [
       "# Project",
       "",
-      "## graphify",
+      "## engram",
       "",
-      "- Before answering architecture questions, read .graphify/GRAPH_REPORT.md before searching raw files.",
+      "- Before answering architecture questions, read .engram/GRAPH_REPORT.md before searching raw files.",
       "- Keep this stale line out.",
       "",
       "## Other",
@@ -94,12 +94,12 @@ describe("query-first install guidance", () => {
       "Keep me.",
       "",
     ].join("\n");
-    const next = "## graphify\n\n- Use graphify query first; read GRAPH_REPORT.md only as fallback.\n";
+    const next = "## engram\n\n- Use engram query first; read GRAPH_REPORT.md only as fallback.\n";
 
-    const updated = replaceOrAppendSection(old, "## graphify", next);
+    const updated = replaceOrAppendSection(old, "## engram", next);
 
-    expect(updated.match(/## graphify/g)).toHaveLength(1);
-    expect(updated).toContain("Use graphify query first");
+    expect(updated.match(/## engram/g)).toHaveLength(1);
+    expect(updated).toContain("Use engram query first");
     expect(updated).toContain("## Other\n\nKeep me.");
     expect(updated).not.toContain("Keep this stale line out.");
   });
@@ -110,7 +110,7 @@ describe("query-first install guidance", () => {
 
     writeFileSync(
       join(dir, "AGENTS.md"),
-      "## graphify\n\n- Before answering architecture questions, read .graphify/GRAPH_REPORT.md before searching raw files.\n",
+      "## engram\n\n- Before answering architecture questions, read .engram/GRAPH_REPORT.md before searching raw files.\n",
       "utf-8",
     );
     agentsInstall(dir, "codex");
@@ -118,7 +118,7 @@ describe("query-first install guidance", () => {
 
     writeFileSync(
       join(dir, "GEMINI.md"),
-      "## graphify\n\n- Before answering architecture questions, read .graphify/GRAPH_REPORT.md before searching raw files.\n",
+      "## engram\n\n- Before answering architecture questions, read .engram/GRAPH_REPORT.md before searching raw files.\n",
       "utf-8",
     );
     geminiInstall(dir);
@@ -126,14 +126,13 @@ describe("query-first install guidance", () => {
 
     mkdirSync(join(dir, ".kiro", "steering"), { recursive: true });
     writeFileSync(
-      join(dir, ".kiro", "steering", "graphify.md"),
-      "graphify: A knowledge graph of this project lives in `.graphify/`. If `.graphify/GRAPH_REPORT.md` exists, read it before answering architecture questions.\n",
+      join(dir, ".kiro", "steering", "engram.md"),
+      "engram: A knowledge graph of this project lives in `.engram/`. If `.engram/GRAPH_REPORT.md` exists, read it before answering architecture questions.\n",
       "utf-8",
     );
     kiroInstall(dir);
     expectQueryFirst("refreshed Kiro steering", readFileSync(join(dir, ".kiro", "steering", "engram.md"), "utf-8"));
-    // The legacy steering file is replaced in place, not duplicated.
-    expect(existsSync(join(dir, ".kiro", "steering", "graphify.md"))).toBe(false);
+    expect(readdirSync(join(dir, ".kiro", "steering"))).toEqual(["engram.md"]);
 
     mkdirSync(join(dir, ".claude"), { recursive: true });
     writeFileSync(
@@ -143,7 +142,7 @@ describe("query-first install guidance", () => {
           PreToolUse: [
             {
               matcher: "Bash",
-              hooks: [{ type: "command", command: "echo graphify: read GRAPH_REPORT.md before grepping" }],
+              hooks: [{ type: "command", command: "echo engram: read GRAPH_REPORT.md before grepping" }],
             },
           ],
         },

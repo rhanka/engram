@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { geminiInstall, getInvocationExample } from "../src/cli.js";
 
 const tempDirs: string[] = [];
@@ -41,13 +42,13 @@ describe("Gemini integration contract", () => {
     expect(settings.mcpServers).not.toHaveProperty("graphify");
   });
 
-  it("replaces a legacy graphify MCP entry and GEMINI.md section in place", () => {
+  it("installs after converting legacy Gemini configuration", () => {
     const dir = mkdtempSync(join(tmpdir(), "graphify-gemini-legacy-"));
     tempDirs.push(dir);
 
     writeFileSync(
       join(dir, "GEMINI.md"),
-      "# Project\n\n## graphify\n\nlegacy section\n",
+      "# Project\n\n" + readFileSync(new URL("./fixtures/legacy-state/agents.md", import.meta.url), "utf8"),
       "utf-8",
     );
     mkdirSync(join(dir, ".gemini"), { recursive: true });
@@ -59,12 +60,14 @@ describe("Gemini integration contract", () => {
             command: "graphify",
             args: ["serve", ".graphify/graph.json"],
             trust: false,
+            description: "graphify knowledge graph MCP server",
           },
         },
       }),
       "utf-8",
     );
 
+    migrateLegacyState({ root: dir, apply: true, env: {} });
     geminiInstall(dir);
 
     const geminiMd = readFileSync(join(dir, "GEMINI.md"), "utf-8");

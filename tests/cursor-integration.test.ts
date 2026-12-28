@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { cursorInstall, cursorUninstall } from "../src/cli.js";
 
 const tempDirs: string[] = [];
@@ -33,7 +34,8 @@ describe("Cursor integration contract", () => {
 
     const legacyRulePath = join(dir, ".cursor", "rules", "graphify.mdc");
     mkdirSync(join(dir, ".cursor", "rules"), { recursive: true });
-    writeFileSync(legacyRulePath, "---\ndescription: legacy\n---\nlegacy rule\n", "utf-8");
+    writeFileSync(legacyRulePath, readFileSync(new URL("./fixtures/legacy-state/cursor.mdc", import.meta.url), "utf8"), "utf-8");
+    migrateLegacyState({ root: dir, apply: true, env: {} });
 
     cursorInstall(dir);
 
@@ -66,17 +68,19 @@ describe("Cursor integration contract", () => {
     expect(existsSync(join(dir, ".cursor", "rules", "engram.mdc"))).toBe(false);
   });
 
-  it("removes a legacy graphify rule on uninstall", () => {
+  it("uninstalls a converted rule", () => {
     const dir = mkdtempSync(join(tmpdir(), "graphify-cursor-legacy-uninstall-"));
     tempDirs.push(dir);
 
     const legacyRulePath = join(dir, ".cursor", "rules", "graphify.mdc");
     mkdirSync(join(dir, ".cursor", "rules"), { recursive: true });
-    writeFileSync(legacyRulePath, "legacy rule\n", "utf-8");
+    writeFileSync(legacyRulePath, readFileSync(new URL("./fixtures/legacy-state/cursor.mdc", import.meta.url), "utf8"), "utf-8");
+    migrateLegacyState({ root: dir, apply: true, env: {} });
 
     cursorUninstall(dir);
 
     expect(existsSync(legacyRulePath)).toBe(false);
+    expect(existsSync(join(dir, ".cursor", "rules", "engram.mdc"))).toBe(false);
   });
 
   it("is a no-op when the Cursor rule is absent", () => {

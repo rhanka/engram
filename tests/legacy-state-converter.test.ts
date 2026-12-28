@@ -340,9 +340,9 @@ it("converts old output and updates mixed installations without touching unrelat
   expect(git(root, "config", "--local", "--get", "merge.engram-json.driver")).toBe("engram merge-driver %O %A %B");
   expect(read(root, ".git/hooks/post-merge")).toContain("echo custom\n# engram-post-merge");
   expect(read(root, ".git/hooks/post-merge")).toContain('command -v engram');
-  expect(read(root, ".git/hooks/post-merge")).toContain('GRAPHIFY_CMD="engram"');
-  expect(read(root, ".git/hooks/post-merge")).toContain("$GRAPHIFY_CMD hook-rebuild");
-  expect(read(root, ".git/hooks/post-merge")).toContain("export GRAPHIFY_CHANGED");
+  expect(read(root, ".git/hooks/post-merge")).toContain('ENGRAM_CMD="engram"');
+  expect(read(root, ".git/hooks/post-merge")).toContain("$ENGRAM_CMD hook-rebuild");
+  expect(read(root, ".git/hooks/post-merge")).toContain("export ENGRAM_CHANGED");
   if (process.platform === "win32") {
     // Make the generated block exit before it can start a graph rebuild.
     mkdirSync(join(root, ".git/rebase-merge"));
@@ -492,8 +492,8 @@ it("only converts home data when a user directory is explicitly selected", () =>
   expect(read(userDirectory, ".config/git/hooks/post-commit")).toContain("command -v graphify");
   migrateLegacyState({ root, userDirectory, apply: true });
   expect(read(userDirectory, ".engram/repos/acme/graph.json")).toBe("{}");
-  expect(read(userDirectory, ".config/git/hooks/post-commit")).toContain('GRAPHIFY_CMD="engram"');
-  expect(read(userDirectory, ".config/git/hooks/post-commit")).toContain("$GRAPHIFY_CMD hook-rebuild");
+  expect(read(userDirectory, ".config/git/hooks/post-commit")).toContain('ENGRAM_CMD="engram"');
+  expect(read(userDirectory, ".config/git/hooks/post-commit")).toContain("$ENGRAM_CMD hook-rebuild");
 });
 
 it("makes legacy project-config defaults explicit in the converted config", () => {
@@ -1185,6 +1185,21 @@ it("reports linked Git metadata and custom hook references without leaking value
   const metadata = migrateLegacyState({ root: linked }).reports.join("\n");
   expect(metadata).toMatch(/\.git: linked Git metadata/);
   expect(metadata).not.toContain("missing-private-directory");
+});
+
+it("migrates the verified repository gate without touching an unrelated hook", () => {
+  const root = project();
+  git(root, "init", "-q");
+  const file = ".git/hooks/reference-transaction";
+  const original = fixture("reference-transaction.txt");
+  put(root, file, original, 0o755);
+  put(root, ".git/hooks/commit-msg", "#!/bin/sh\nexit 0\n", 0o755);
+
+  const result = migrateLegacyState({ root, apply: true, env: {} });
+  expect(result.changes).toEqual([{ root, source: join(file), target: join(file) }]);
+  expect(read(root, file)).toBe(original.replaceAll("GRAPHIFY_GATE", "ENGRAM_GATE"));
+  expect(read(root, ".git/hooks/commit-msg")).toBe("#!/bin/sh\nexit 0\n");
+  expect(migrateLegacyState({ root, env: {} }).changes).toEqual([]);
 });
 
 it.each(["staged", "original", "published"])("refuses resume when the %s bytes are modified", (kind) => {

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { migrateLegacyState } from "../src/migrate-state.js";
 import { agentsInstall, getAgentsMdSection, getInvocationExample } from "../src/cli.js";
 
 const tempDirs: string[] = [];
@@ -45,7 +46,7 @@ describe("Aider integration contract", () => {
     expect(existsSync(join(dir, "opencode.json"))).toBe(false);
   });
 
-  it("installs Aider snippets that resume semantic extraction with legacy or current state", async () => {
+  it("installs Aider snippets that resume semantic extraction after converting legacy state", async () => {
     const home = mkdtempSync(join(tmpdir(), "graphify-aider-home-"));
     tempDirs.push(home);
 
@@ -88,6 +89,8 @@ describe("Aider integration contract", () => {
       writeState(".graphify_semantic_new.json", { nodes: [{ id: "legacy" }], edges: [] });
       writeState(".graphify_uncached.txt", "legacy.md");
 
+      migrateLegacyState({ root: home, apply: true, env: {} });
+      expect(existsSync(join(state, ".graphify_detect.json"))).toBe(false);
       run(snippets[0]);
       expect(readFileSync(join(state, ".engram_uncached.txt"), "utf-8")).toBe("legacy.md");
       expect(run(snippets[1])).toContain("Cached 1 files");

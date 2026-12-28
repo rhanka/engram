@@ -24,11 +24,15 @@ export const assistantFiles = [
   ".opencode/plugins/graphify.js",
   ".kiro/steering/graphify.md",
   ".gemini/commands/graphify.toml",
+  ".gemini/commands/engram.toml",
+  ".cursor/rules/engram.mdc",
+  ".agents/rules/engram.md",
+  ".opencode/plugins/engram.js",
 ];
 export const assistantSkillDirs = [
   ".claude/skills", ".agents/skills", ".codex/skills", ".config/opencode/skills",
   ".opencode/skills", ".copilot/skills", ".claw/skills", ".factory/skills",
-  ".trae/skills", ".kiro/skills", ".hermes/skills", ".gemini/config/skills", "skills",
+  ".trae/skills", ".trae-cn/skills", ".kimi/skills", ".kiro/skills", ".hermes/skills", ".gemini/config/skills", "skills", ".aider",
 ];
 export const legacySpannerNames = {
   node: "graphify_nodes",
@@ -60,11 +64,13 @@ export const assistantJsonFiles = [
 ];
 export const assistantTomlFiles = [".codex/config.toml"];
 export const hookFiles = ["post-commit", "post-checkout", "post-merge", "post-rewrite"];
-export const extraHookFiles = ["reference-transaction", "commit-msg", "pre-commit"];
-export const hookBlock = /^([ \t]*# graphify-[\w-]*[- \t])(start)[ \t]*\r?\n[\s\S]*?^\1end[ \t]*(?=\r?$)/gm;
+export const extraHookFiles = ["commit-msg", "pre-commit"];
+export const referenceTransactionHook = "reference-transaction";
+export const hookBlock = /^([ \t]*# (?:graphify|engram)-[\w-]*[- \t])(start)[ \t]*\r?\n[\s\S]*?^\1end[ \t]*(?=\r?$)/gm;
 export const hookMarker = /^[ \t]*# (graphify|engram)-[\w-]*[- \t](?:start|end)[ \t]*$/m;
 export const markdownSection = /^#{1,2} graphify[ \t]*\r?\n[\s\S]*?(?=^#{1,2} |(?![\s\S]))/gm;
 export const legacyMarkdownHeading = /^ {0,3}#{1,6}[ \t]+graphify(?:[ \t]+#+)?[ \t]*\r?$/gim;
+export const installedMarkdownSection = /^#{1,2} engram[ \t]*\r?\n[\s\S]*?(?=^#{1,2} |(?![\s\S]))/gm;
 export const currentMarkdownSection = /^ {0,3}#{1,6}[ \t]+engram(?:[ \t]+#+)?[ \t]*\r?$/im;
 export const gitDriverHeader = /^([ \t]*\[[ \t]*merge[ \t]+)"graphify-json"([ \t]*\][^\r\n]*)/gim;
 export const currentGitDriverHeader = /^[ \t]*\[[ \t]*merge(?:[ \t]+"engram-json"|\.engram-json)[ \t]*\]/im;
@@ -169,14 +175,34 @@ export function persistedValue(value: string): string {
   return convertibleSchemaIds.get(value) ?? value;
 }
 
-// Called only for byte-verified installer templates. Preserve URI and environment tokens.
+// Called only for byte-verified installer templates. Preserve external URIs.
 export function generatedReplacement(value: string): string {
   return value.replace(/(?:[a-z][a-z\d+.-]*:\/\/|mailto:)[^\s`"'<>)]+|\bGRAPHIFY_[A-Z0-9_]+\b|\bgraphify-out\b|\.graphifyignore\b|\.graphify_(?=\w)|\bgraphify_(?=[a-z])|\bGraphifyPlugin\b|\bgraphify\b/gi, (token) => {
-    if (token.includes(":") || token.startsWith("GRAPHIFY_")) return token;
+    if (token.startsWith("graphify://")) return "engram://" + token.slice("graphify://".length);
+    if (token.includes(":")) return token;
+    if (token.startsWith("GRAPHIFY_")) return replacementEnvironmentName(token)!;
     if (token === "graphify-out") return currentStateName;
     if (token === "GraphifyPlugin") return "EngramPlugin";
     return token.replace(/graphify/i, token.startsWith("G") ? "Engram" : newName);
   });
+}
+
+/** Normalize instructions and shell fallbacks only after verifying their template. */
+export function migrateGeneratedTemplate(value: string): string {
+  return generatedReplacement(value
+    .replace(/^([^\n]*)If [^\n]*graphify-out\/graph\.json[^\n]*$/gm,
+      (_, prefix: string) => prefix + "For older projects, preview the conversion with engram migrate-state --dry-run.")
+    .replace(/^.*An existing `\.graphify\/` state dir[^\n]*\n/gm, "")
+    .replace(/ \(alias `\/graphify`\)/g, "")
+    .replace(/ \(or `\.engram\/\.graphify_uncached\.txt` if resuming and the current file is missing\)/g, "")
+    .replace(/ \.engram\/\.graphify_(?:cached\.json|uncached\.txt|semantic_new\.json)/g, "")
+    .replace(/    const current = '\.engram\/\.engram_' \+ name;\n    const legacy[^\n]*\n    return [^\n]*\n/g,
+      "    return '.engram/.engram_' + name;\n")
+    .replaceAll(' && !existsSync(join(directory, ".graphify", "graph.json"))', "")
+    .replaceAll('( [ -f .engram/graph.json ] || [ -f .graphify/graph.json ] )', '[ -f .engram/graph.json ]')
+    .replaceAll("&&!s.includes('.graphify/')&&!s.includes('graphify-out/')", "")
+    .replace(/^    \[ -[df] "\.(?:engram|graphify)[^"]*" \] \|\| .*graphify.*$/gm, '    [ -d ".engram" ]')
+    .replace(/    if command -v graphify[^\n]*\n        ENGRAM_CMD="graphify"\n        return 0\n    fi\n/g, ""));
 }
 
 export const geminiMcpEntry = {
@@ -201,6 +227,9 @@ export const databaseNotes = [
 
 // Exact installer output from 0ec9b8714 (CLI) and 99bf6f0ad (Git hooks).
 export const generatedAssistantFiles = {
+  ".cursor/rules/engram.mdc": "400991f3c30e47fc0a6f0acd364b1e338c3d4ec72da70a1fd4d0cafbf40d385d",
+  ".agents/rules/engram.md": "46fd58c9b0eb1f5efef0496d0398aaa93fb4b1e2442e85f6a53b0dd6ef83e255",
+  ".opencode/plugins/engram.js": "c75bf3ba91e4176255b78ef0751cc4d0dbf6ac05fc9989cf057b39d05bf6d2ee",
   ".cursor/rules/graphify.mdc": "29bb08b42bb039d5e951de4d281cb57ae64787b17e9668fed348852c19aa054b",
   ".agents/rules/graphify.md": "a8b1e5b0e70eef7942553e538a569bfcd537d062c84cd3dc2752fe81b9adb7eb",
   ".agents/workflows/graphify.md": "9271b63a0d9407d1bdddfee9cd5958ef649b055811e88eeb65fe1fabb481f2cc",
@@ -209,6 +238,18 @@ export const generatedAssistantFiles = {
 } as const;
 // skill.md, Codex, OpenCode, Claw, Droid, Trae, Kiro, Windows, and rendered Aider.
 export const generatedSkills = [
+  "9ec410ac289dd28b40cce4581d0ba27be1c3e1530e7253d6d0e9fa063f5df4b3",
+  "68dc63fcb2438d8a52970d0891ac692352f96d94ca0bdcb0bc16878779b2c0a6",
+  "c8a9293f0e3f49d51e2dc4747a6f3477d6c596eaa1f5ad94a1ffc2a085d132be",
+  "0f01b2b03979f9b8fdee2367ac0c4f2390ea367c2a99621b1b06e51b4c0b7890",
+  "c9c0a856757e9aed1e6e945a83bfddd60c79b9fa53635a47e6ac07c3dd2550f7",
+  "f083a75edd4e887db775b88c08f4702adf573b4ec32b66f775bdc71f94246be0",
+  "c4676c9d462fbcc02bc38c5a454c774640c7ed0efaae74de867036f530a02f59",
+  "3433c59831d95f0d32f327a77e2a56a59b1540607ae07e4424b382c334073b2e",
+  "bc387f6cfc3b6c11479de8b0e8d65e789025c71870ad7208a428d1e2e0f105af",
+  "ce564f122ade064ebf16085b445b3eafe24aa33bf757703b3252731974abb95e",
+  "2d3678ad601677a03f38050480095ffae52bf5339922769269b7a412d7b1af65",
+  "601057ff8bab2f7fb9f6a30155c2093909f0a0f36092f3318841d56c4713d635",
   "d5ba95cea2deec173d423d969869954608f378ef0c92024481575e6fc2dfd88f",
   "539ca579ebd64bce32995392ff312beae8ade520c2ff070385fa88946833feed",
   "7727f8b4ecff0fab87bb87901d027332d8e6e89108977a40f4fb2e1cadfe0be3",
@@ -220,6 +261,11 @@ export const generatedSkills = [
   "708b2da9e27a186d6281bd2e7fe68fcc3464916b3c21731ea8c2dbc72aeb211f"
 ] as const;
 export const generatedMarkdown = [
+  "5bc9084a157cd41077df9a0aa8d7b3c0b600e08c1b1528a47bb357ef1a5ccfea",
+  "67385c92fdb87d3a3980bcbd0ac0b88f36417b4d92e2d3ffef96faa234525b21",
+  "fe431dfd76658d69d9c67fc84bb2819c3c81a1c7f741154a66161e8cd532dd26",
+  "59e959c8f035cfa0c0c399ffa29aa202002008183ce5a837b6be6e669edc4346",
+  "e5c66a8dd5fe469508dbb28acde4ae44853eeb605da2decbe548b2394f01ef3a",
   "f1be5e5f09d062050620b191f9fc33a6337407c9e69d0107a3609e2e412b8e35",
   "80b02e17ac0037db5f4137067260deb768732422f608a2def642816ca6cebe87",
   "7d5c4a3ccfa994f5921ccc37476205fcfcf5a909675c0cfef5f0519dc5e45da7",
@@ -232,7 +278,17 @@ export const generatedGitHooks = [
   "5472757d6875d124f54406ea928acd0dd9e4cb5626c8a8e372fce70d6f13dd57",
   "8d4903f6edf4d9fcdc327e0ffa5acd259c5e86d65ee1a31265ae418ce544c06a"
 ] as const;
+export const previousGeneratedGitHooks = [
+  "eaa5a0eb8dfade01a83c13df6aa4a4e991ecde65e955c6e5891a82ff0d903e26",
+  "750886ee127ae63a802b6883c64cf7f01de5f488123a1d380a8f0b93ebf576ee",
+  "5a5cc9795d0d9c3954310c22b5e6bc1305f5d5557a0b9517ab2b85f41a90f43f",
+  "5bb82dd656724633724922cd12f03a38704b9e508131d5b11af2b44263e39dfd"
+] as const;
+export const generatedReferenceTransaction = "15ebbaccd6e197665b022ab4b456117ac447b4c9da5a13ba6c7cc2b6d330e05b";
+
 export const generatedClaudeCommands = [
+  ["Bash","ae3086bbf7955d7f644520151f112a266600bbf4ecb0eb6c8ca2486c1164790b"],
+  ["Read|Glob","70850e4dc5e3372f32d9cfffd9f719b5091f541495fac484ba68209fcaa6ec53"],
   [
     "Bash",
     "47cd8d6bff3a50a6e75ba119e76c196b8867fde3e0c911871a0632c6bb20c851"
