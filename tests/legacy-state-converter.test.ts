@@ -1187,6 +1187,20 @@ it("reports linked Git metadata and custom hook references without leaking value
   expect(metadata).not.toContain("missing-private-directory");
 });
 
+it("reports a former Whisper model cache only when its user directory is selected", () => {
+  const root = project();
+  const userDirectory = project();
+  const cache = join(userDirectory, "cache");
+  mkdirSync(join(cache, "graphify", "faster-whisper"), { recursive: true });
+  const env = { XDG_CACHE_HOME: cache, LOCALAPPDATA: cache };
+  expect(migrateLegacyState({ root, env }).reports).toEqual([]);
+  const result = migrateLegacyState({ root, userDirectory, env });
+  expect(result.changes).toEqual([]);
+  expect(result.reports).toContain(
+    "Legacy Whisper model cache detected. Set ENGRAM_WHISPER_CACHE_DIR to reuse it or use the current default cache.",
+  );
+});
+
 it("migrates the verified repository gate without touching an unrelated hook", () => {
   const root = project();
   git(root, "init", "-q");

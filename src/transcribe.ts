@@ -107,15 +107,15 @@ function runCommand(
   return result;
 }
 
-function defaultWhisperCacheDir(namespace: "engram" | "graphify"): string {
+function defaultWhisperCacheDir(): string {
   if (platform() === "win32") {
     return join(
       process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"),
-      namespace,
+      "engram",
       "faster-whisper",
     );
   }
-  return join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), namespace, "faster-whisper");
+  return join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "engram", "faster-whisper");
 }
 
 function resolveRequestedModel(modelName?: string): { requested: string; resolved: string } {
@@ -192,17 +192,13 @@ async function ensureWhisperArtifacts(modelName?: string): Promise<WhisperArtifa
   }
 
   const cacheOverride = engramEnv("ENGRAM_WHISPER_CACHE_DIR");
-  const cacheRoot = cacheOverride ? resolve(cacheOverride) : defaultWhisperCacheDir("engram");
+  const cacheRoot = cacheOverride ? resolve(cacheOverride) : defaultWhisperCacheDir();
   const repoId = whisperModelRepoId(resolved);
   const revision = whisperModelRevision();
   const modelNameOnDisk = sanitizeCacheSegment(repoId) + "-" + sanitizeCacheSegment(revision);
   const modelDir = join(cacheRoot, modelNameOnDisk);
-  const candidates = [modelDir];
-  if (!cacheOverride) candidates.push(join(defaultWhisperCacheDir("graphify"), modelNameOnDisk));
-  for (const candidate of candidates) {
-    if (missingModelFiles(candidate).length === 0) {
-      return { requestedModel: requested, resolvedModel: resolved, modelDir: candidate, repoId, revision };
-    }
+  if (missingModelFiles(modelDir).length === 0) {
+    return { requestedModel: requested, resolvedModel: resolved, modelDir, repoId, revision };
   }
   mkdirSync(cacheRoot, { recursive: true });
 

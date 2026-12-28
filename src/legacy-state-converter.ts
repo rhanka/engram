@@ -1,5 +1,5 @@
 import { isUtf8 } from "node:buffer";
-import { lstatSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { parseDocument } from "yaml";
 
@@ -654,8 +654,16 @@ function runMigration(options: LegacyStateOptions): LegacyStateResult {
   const home = sharedRoot ? root : user;
   const reports = new Set<string>();
   const report = (message: string) => reports.add(message);
-  const envNames = Object.keys(options.env ?? process.env).filter((name) => legacyEnvironmentNames.has(name)).sort();
+  const env = options.env ?? process.env;
+  const envNames = Object.keys(env).filter((name) => legacyEnvironmentNames.has(name)).sort();
   if (envNames.length) report(`Process environment: migrate ${envNames.join(", ")} manually`);
+  if (home) {
+    const cache = process.platform === "win32" ? env.LOCALAPPDATA ?? join(home, "AppData", "Local")
+      : env.XDG_CACHE_HOME ?? join(home, ".cache");
+    if (existsSync(join(cache, oldName, "faster-whisper"))) {
+      report("Legacy Whisper model cache detected. Set ENGRAM_WHISPER_CACHE_DIR to reuse it or use the current default cache.");
+    }
+  }
   const scopes = [...new Set(home ? [root, home] : [root])].map((directory) => {
     const ignoreCase = caseInsensitive(directory);
     const pending = readPending(directory);

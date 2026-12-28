@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Use the Engram Whisper model cache.** Audio transcription now uses the Engram cache by default. Set `ENGRAM_WHISPER_CACHE_DIR=/path/to/faster-whisper` before running `engram extract` to reuse an existing model cache.
 - **Convert older assistant and Git installations before refreshing them.** Run `engram migrate-state --dry-run --user` and then `engram migrate-state --apply --user`. Use `engram install --platform <name>`, `engram hook install`, `engram://` MCP resource URIs, and `ENGRAM_GATE=1` for the repository merge gate. The converter reports custom integration references for manual review.
 - **Use Engram names in TypeScript imports.** Update imports to `resolveEngramPaths`, `scanPortableEngramArtifacts`, `planLegacyOutputMigration`, `migrateLegacyOutput`, `createEngramMesh` and the corresponding Engram types. Run `npx tsc --noEmit` in the consuming project after updating the imports.
 - **Preserve protected project files during conversion.** Run `engram migrate-state --dry-run` to preview the migration. The converter recognizes current minified Studio refusal guards, preserves YAML with integrity fields, and keeps the original configuration path when pin coverage is uncertain.
