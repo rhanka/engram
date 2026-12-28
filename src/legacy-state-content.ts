@@ -404,12 +404,12 @@ function migrateRoutingSchema(text: string, location: string, report: (message: 
 }
 
 function isStudioRefusalGuard(script: string): boolean {
-  const keyLiteral = `["'\x60]${legacyStudioBundleKey}["'\x60]`;
+  const keyLiteral = `(?:"${legacyStudioBundleKey}"|'${legacyStudioBundleKey}'|\`${legacyStudioBundleKey}\`)`;
   const declaration = new RegExp(`(?:\\b(?:const|let|var)\\s+|,\\s*)([$\\w]+)\\s*=\\s*${keyLiteral}(?=\\s*[,;])`);
   const alias = declaration.exec(script)?.[1];
   const identifier = alias?.replaceAll("$", "\\$");
   const key = identifier ? `(?:${keyLiteral}|${identifier})` : keyLiteral;
-  const browserCheck = '(?:typeof\\s+window\\s*(?:(?:!==?|!=)\\s*["\']undefined["\']|<\\s*["\']u["\'])\\s*&&\\s*)?';
+  const browserCheck = '(?:typeof\\s+window\\s*(?:!==?\\s*["\']undefined["\']|<\\s*["\']u["\'])\\s*&&\\s*)?';
   const refusal = new RegExp(`\\bif\\s*\\(\\s*${browserCheck}Object\\.hasOwn\\(\\s*window\\s*,\\s*${key}\\s*\\)\\s*\\)\\s*(?:\\{\\s*)?throw\\b`, "g");
   if (!script.match(refusal)) return false;
   const cleanup = new RegExp(`\\bdelete\\s+window\\[\\s*${key}\\s*\\]`, "g");
@@ -519,6 +519,10 @@ export function migrateText(text: string, kind: ContentKind, location: string, r
     }
     case "markdown": {
       if (!text.toLowerCase().includes(oldName)) return text;
+      if (/^[ \t]*(?:```|~~~)|<!--|^ {4}\S|^\t\S/m.test(text)) {
+        report(`${location}: review custom or ambiguous Markdown instructions`);
+        return text;
+      }
       const headings = text.match(legacyMarkdownHeading);
       if (!headings) {
         const sections = [...text.matchAll(installedMarkdownSection)].filter(([body]) => body.toLowerCase().includes(oldName));
@@ -530,7 +534,7 @@ export function migrateText(text: string, kind: ContentKind, location: string, r
         return text;
       }
       const sections = [...text.matchAll(markdownSection)];
-      if (headings?.length !== 1 || /^[ \t]*(?:```|~~~)|<!--|^ {4}\S|^\t\S/m.test(text) || sections.length !== 1 ||
+      if (headings.length !== 1 || sections.length !== 1 ||
           !matchesTemplate(sections[0]![0].trimEnd(), generatedMarkdown)) {
         report(`${location}: review custom or ambiguous Markdown instructions`);
         return text;

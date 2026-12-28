@@ -39,6 +39,7 @@ describe("migrate-state: offline Studio bundle", () => {
     'const version=1,$e="__GRAPHIFY_BUNDLE__";if(Object.hasOwn(window,$e))throw new Error("Re-export with Engram");delete window[$e];',
     'if(Object.hasOwn(window,"__GRAPHIFY_BUNDLE__"))throw new Error("Re-export with Engram");delete window["__GRAPHIFY_BUNDLE__"];',
     'if(typeof window<"u"&&Object.hasOwn(window,`__GRAPHIFY_BUNDLE__`))throw Error("Re-export with Engram");',
+    'const n="__GRAPHIFY_BUNDLE__";function t(){if(typeof window>"u")return null;if(Object.hasOwn(window,n))throw new Error("Legacy Studio bundle.");return window.__ENGRAM_BUNDLE__}function d(){typeof window<"u"&&(delete window.__ENGRAM_BUNDLE__,delete window[n])}',
   ])("leaves a current Studio export with the legacy refusal guard untouched (%#)", (guard) => {
     const root = mkdtempSync(join(tmpdir(), "engram-studio-current-"));
     dirs.push(root);
@@ -128,7 +129,7 @@ describe("removeLegacyGraphViz (legacy graph.html migration cleanup)", () => {
   });
 
   it("deletes a stale legacy graph viz and reports it, idempotently", () => {
-    const stateDir = mkdtempSync(join(tmpdir(), "graphify-migrate-"));
+    const stateDir = mkdtempSync(join(tmpdir(), "engram-migrate-"));
     dirs.push(stateDir);
     const legacy = join(stateDir, "graph" + ".html");
     writeFileSync(legacy, "<html>legacy vis-network</html>");
@@ -143,7 +144,7 @@ describe("removeLegacyGraphViz (legacy graph.html migration cleanup)", () => {
   });
 
   it("is a safe no-op when there is no legacy viz", () => {
-    const stateDir = mkdtempSync(join(tmpdir(), "graphify-migrate-"));
+    const stateDir = mkdtempSync(join(tmpdir(), "engram-migrate-"));
     dirs.push(stateDir);
     expect(removeLegacyGraphViz(stateDir)).toBe(false);
   });
@@ -156,7 +157,7 @@ describe("buildStaticStudio destructive-target guard", () => {
   });
 
   function makeStateDir(): { stateDir: string; spaDir: string; graphRaw: string } {
-    const stateDir = mkdtempSync(join(tmpdir(), "graphify-export-state-"));
+    const stateDir = mkdtempSync(join(tmpdir(), "engram-export-state-"));
     dirs.push(stateDir);
     const graphRaw = JSON.stringify({
       nodes: [{ id: "a", label: "A" }],
@@ -168,7 +169,7 @@ describe("buildStaticStudio destructive-target guard", () => {
     writeFileSync(join(stateDir, "ontology", "citations.json"), "{}");
 
     // Minimal fake prebuilt SPA so the SPA-not-built guard passes.
-    const spaDir = mkdtempSync(join(tmpdir(), "graphify-export-spa-"));
+    const spaDir = mkdtempSync(join(tmpdir(), "engram-export-spa-"));
     dirs.push(spaDir);
     writeFileSync(join(spaDir, "index.html"), "<html></html>");
     return { stateDir, spaDir, graphRaw };
