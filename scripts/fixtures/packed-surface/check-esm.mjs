@@ -14,6 +14,7 @@ import {
 } from "@sentropic/engram/session-front-contracts";
 import * as rootNamespace from "@sentropic/engram";
 import * as dreamingNamespace from "@sentropic/engram/dreaming";
+import { acceptanceRule, clopperPearson, pairedClusterBootstrap, scores, weightedRecallBootstrap } from "@sentropic/engram/evaluation";
 import * as lineageRegistryNamespace from "@sentropic/engram/lineage-registry";
 import * as h2aLineageNamespace from "@sentropic/engram/h2a-lineage";
 import {
@@ -192,6 +193,39 @@ function readDeclarationClosure(entryRel) {
     }
   }
   return combined;
+}
+
+const evaluationDecl = readDeclarationClosure("dist/evaluation.d.ts");
+for (const [name, value] of Object.entries({ acceptanceRule, clopperPearson, pairedClusterBootstrap, scores, weightedRecallBootstrap })) {
+  if (typeof value !== "function" || !evaluationDecl.includes(name)) {
+    throw new Error(`Missing evaluation runtime or declaration export: ${name}`);
+  }
+}
+const perfectCounts = { tp: 1, fp: 0, fn: 0 };
+if (scores(perfectCounts, { zeroDenominator: 0 }).f1 !== 1) {
+  throw new Error("Installed evaluation scored a perfect match incorrectly");
+}
+const exact = clopperPearson(1, 1, { side: "lower" });
+if (!exact || Math.abs(exact[0] - 0.05) > 1e-12 || exact[1] !== 1) {
+  throw new Error("Installed evaluation returned an incorrect Clopper–Pearson interval");
+}
+const paired = pairedClusterBootstrap([{ tp: 0, fp: 1, fn: 1 }], [[perfectCounts]], { repetitions: 1 });
+const comparison = paired.candidates[0];
+if (comparison?.f1.diffCi?.[0] !== 1 || comparison.f1.diffCi[1] !== 1) {
+  throw new Error("Installed evaluation returned an incorrect paired F1 interval");
+}
+const decision = acceptanceRule(comparison, { recallGain: 0.01, precisionMargin: 0.005 });
+if (!decision.accepted || !decision.f1Significant || !decision.recallGainOk
+    || !decision.precisionOk || decision.reasons.length !== 0) {
+  throw new Error("Installed evaluation refused a perfect candidate against a failing baseline");
+}
+
+const weighted = weightedRecallBootstrap([
+  { cluster: "a", weight: 3, kept: true },
+  { cluster: "a", weight: 1, kept: false },
+], { repetitions: 1 });
+if (weighted.point !== 0.75 || weighted.lower !== 0.75 || weighted.ci[1] !== 0.75) {
+  throw new Error("Installed evaluation returned incorrect weighted recall");
 }
 
 const lineageDecl = readDeclarationClosure("dist/lineage-registry.d.ts");
