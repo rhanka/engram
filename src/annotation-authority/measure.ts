@@ -4,6 +4,8 @@ import { mergeExtractionsWithCitations, type ExtractionMergeConflict } from "../
 import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import type { Extraction } from "../types.js";
 
+const PROVENANCE_FIELDS = new Set(["source_file", "source_location", "provenance_handle"]);
+
 function readField(value: unknown, field: string): unknown {
   if (value === null || typeof value !== "object") return undefined;
   const row = value as Record<string, unknown>;
@@ -30,7 +32,7 @@ export function measureAnnotationMerge(
   };
   const { conflicts } = mergeExtractionsWithCitations([raw]);
   return conflicts.flatMap(conflict => {
-    if (conflict.kind !== "node" || !graph.hasNode(conflict.id)) return [];
+    if (conflict.kind !== "node" || PROVENANCE_FIELDS.has(conflict.field) || !graph.hasNode(conflict.id)) return [];
     const kept = readField(graph.getNodeAttributes(conflict.id), conflict.field);
     const resolved = tryCanonicalBytes(kept);
     return resolved === null ? [] : [{ ...conflict, resolved }];

@@ -45,9 +45,9 @@ export const ANSWER_GRAMMAR = {
     referent: ["record/<id>", "none-of-these"], identity: ["same", "distinct"] },
   reasons: BOTH_HOLD_REASONS,
 } as const;
-export const ANSWER_VOCABULARY = Object.freeze({
-  id: ANSWER_GRAMMAR.format, version: "0.1.0", digest: digestOfPreimage(ANSWER_GRAMMAR),
-});
+export function answerVocabulary() {
+  return { id: ANSWER_GRAMMAR.format, version: "0.1.0", contentDigest: digestOfPreimage(ANSWER_GRAMMAR) };
+}
 
 export function parseAnnotationAuthority(profile: OntologyProfile): AnnotationAuthorityProfile | undefined {
   if (profile.annotation_authority === undefined) return undefined;
