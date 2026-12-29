@@ -519,6 +519,15 @@ The AI proposes `record/P-131`. The name stays unlinked until a person who holds
 - In the reconciliation queue, a refused pair and a pair joined to it by a merge come back unchanged at the next run. `accept_match` accepts both pairs, in either direction.
 - Twelve orders of the same claims and decisions give the same result.
 
+### Storage
+
+The repository file journal is the first-class, complete store for decisions,
+pending questions and the functions that may decide them. Engram reads and
+writes these records through its own CLI and API in every setting, including
+repositories with no application. The journal keeps the question and rights
+snapshots needed to verify and replay decisions. An application store is an
+optional adapter over these same records.
+
 ## 8. Decisions
 
 | # | Decision | Options | Recommendation |
