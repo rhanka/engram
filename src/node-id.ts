@@ -46,3 +46,7 @@ export function makeNodeId(...parts: string[]): string {
     .join("_");
   return normalizeIdPart(combined).toLowerCase();
 }
+
+export function registrySeedNodeId(registryId: string, recordId: string): string {
+  return `registry_${normalizeIdPart(registryId)}_${normalizeIdPart(recordId)}`;
+}

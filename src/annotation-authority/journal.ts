@@ -6,6 +6,7 @@ import { encodeTransactions, readTransactions, type AuthorityRecord, type Transa
 import { streamKey } from "./questions.js";
 
 export type JournalState = { revision: number; records: readonly AuthorityRecord[] };
+export const ANNOTATION_JOURNAL_FILE = "annotation-authority.jsonl";
 export interface AnnotationJournal {
   read(): JournalState;
   transact(expectedRevision: number, requestId: string, command: unknown,

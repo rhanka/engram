@@ -3,8 +3,8 @@ import { extname, resolve } from "node:path";
 import { parse as parseCsv } from "csv-parse/sync";
 import { parse as parseYaml } from "yaml";
 
-import { auditNormalizerContracts, compileNormalizerByNodeType } from "./entity-normalizer.js";
-import { normalizeIdPart } from "./node-id.js";
+import { auditNormalizerContracts, compileNormalizerByNodeType, type AllowRegistryCollision } from "./entity-normalizer.js";
+import { registrySeedNodeId } from "./node-id.js";
 import type {
   Extraction,
   NormalizedOntologyProfile,
@@ -124,6 +124,7 @@ export function loadProfileRegistry(
 
 export function loadProfileRegistries(
   profile: NormalizedOntologyProfile,
+  allowCollision?: AllowRegistryCollision,
 ): Record<string, RegistryRecord[]> {
   const registries = Object.fromEntries(
     Object.entries(profile.registries).map(([registryId, registrySpec]) => [
@@ -133,20 +134,8 @@ export function loadProfileRegistries(
   ) as Record<string, RegistryRecord[]>;
   // The whole registry is now in memory, but no corpus source has been read:
   // this is the L3 $0 boundary for idempotence and partition-scoped anti-merge.
-  auditNormalizerContracts(profile, registries, compileNormalizerByNodeType(profile));
+  auditNormalizerContracts(profile, registries, compileNormalizerByNodeType(profile), allowCollision);
   return registries;
-}
-
-/**
- * Case-preserving, Unicode-safe id fragment.
- *
- * An ASCII-only fold collapsed every non-Latin record id to the empty string,
- * so two records such as `日本語` and `中文` produced the same `registry_<id>_`
- * node id and the second was silently dropped by the `seen` guard below.
- * Registries are exactly where non-Latin proper names live.
- */
-function safeIdPart(value: string): string {
-  return normalizeIdPart(value);
 }
 
 export function registryRecordsToExtraction(
@@ -157,7 +146,7 @@ export function registryRecordsToExtraction(
   const seen = new Set<string>();
   for (const records of Object.values(registries)) {
     for (const record of records) {
-      const nodeId = `registry_${safeIdPart(record.registryId)}_${safeIdPart(record.id)}`;
+      const nodeId = registrySeedNodeId(record.registryId, record.id);
       if (seen.has(nodeId)) continue;
       seen.add(nodeId);
       nodes.push({
