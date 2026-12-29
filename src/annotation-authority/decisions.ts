@@ -47,7 +47,8 @@ function checkedRight(frame: AuthorityFrame, history: readonly Entry[], previous
   const code = answerCode(selectedValue(entry, history));
   if (code === null || !question.answers.includes(code)) return "unknown-answer";
   if (!changes) return null;
-  if (!snapshot || digestOfPreimage({ areas: snapshot.areas, rights: snapshot.rights }) !== snapshot.digest
+  if (!snapshot || !snapshot.rights.some(right => right.id === "root")
+    || digestOfPreimage({ areas: snapshot.areas, rights: snapshot.rights }) !== snapshot.digest
     || !entry.evidence.sourceRows?.some(row => row.sourceDigest === questionDigest(question))) return "without-right";
   const date = new Date(entry.recordedAt).toISOString().slice(0, 10);
   if (!coveringRight(question, snapshot, date, functions)) return "without-right";
