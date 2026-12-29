@@ -4,8 +4,9 @@ import { tmpdir } from "node:os"; import { join } from "node:path"; import { fil
 import { buildSync } from "esbuild";
 import { beforeAll, expect, it } from "vitest";
 import type { ReplayReport } from "./fixtures/p1-7-replay.js";
-const baselineCommit = "453b95b55d3d1f8d89cf181a3ea53ed16d8e7260";
+import { commitInThisHistory } from "./helpers/rewritten-commit.js";
 const root = fileURLToPath(new URL("../", import.meta.url));
+const baselineCommit = commitInThisHistory("453b95b55d3d1f8d89cf181a3ea53ed16d8e7260", root);
 const runner = "tests/fixtures/p1-7-replay.ts";
 let baseline: ReplayReport, candidate: ReplayReport;
 const setup = (tag: string): [string, string] => {
