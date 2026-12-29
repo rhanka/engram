@@ -539,6 +539,7 @@ export type { CitedSourceRefValidation } from "./cited-source-refs.js";
 // public but their input/output types were not — consumers could not
 // `import type { CitedSourceRef } from "@sentropic/engram"`.
 export type { CitedSourceRef, CitationModality, OntologyCitation } from "./types.js";
+export { measureAnnotationMerge } from "./annotation-authority/measure.js";
 export { prepareSemanticDetection } from "./semantic-prepare.js";
 export type { SemanticPreparationOptions, SemanticPreparationResult } from "./semantic-prepare.js";
 export {

@@ -150,7 +150,7 @@ function rootForOptions(options?: BuildOptions): string | undefined {
   return typeof r === "string" && r.length > 0 ? resolve(r) : undefined;
 }
 
-function resolveRemap(remap: Map<string, string>, id: string): string {
+export function resolveNodeRemap(remap: ReadonlyMap<string, string>, id: string): string {
   const seen = new Set<string>();
   let current = id;
   while (remap.has(current) && !seen.has(current)) {
@@ -298,15 +298,15 @@ export function deduplicateByLabelPrepared(extraction: Extraction): Extraction {
   return deduplicateByLabelBody(extraction);
 }
 
-function deduplicateByLabelBody(extraction: Extraction): Extraction {
+/** The node identifiers joined by the explicit build's label passes. */
+export function nodeLabelRemap(nodes: readonly Extraction["nodes"][number][]): ReadonlyMap<string, string> {
   const remap = new Map<string, string>();
-  const nodes = extraction.nodes ?? [];
 
   const applyLabelPass = (partitionBySource: boolean): void => {
     const canonicalByLabel = new Map<string, Array<Extraction["nodes"][number]>>();
 
     for (const node of nodes) {
-      if (resolveRemap(remap, node.id) !== node.id) continue;
+      if (resolveNodeRemap(remap, node.id) !== node.id) continue;
 
       const label = dedupLabelKey(node);
       if (!label) continue;
@@ -344,18 +344,23 @@ function deduplicateByLabelBody(extraction: Extraction): Extraction {
 
   applyLabelPass(true);
   applyLabelPass(false);
+  return remap;
+}
 
+function deduplicateByLabelBody(extraction: Extraction): Extraction {
+  const nodes = extraction.nodes ?? [];
+  const remap = nodeLabelRemap(nodes);
   if (remap.size === 0) {
     return { ...extraction, edges: remapRelationEmissions(extraction.edges ?? [], id => id) };
   }
 
   console.error(`[engram] Deduplicated ${remap.size} duplicate node(s) by label.`);
 
-  const deduplicatedNodes = nodes.filter((node) => resolveRemap(remap, node.id) === node.id);
-  const edges = remapRelationEmissions(extraction.edges ?? [], id => resolveRemap(remap, id));
+  const deduplicatedNodes = nodes.filter((node) => resolveNodeRemap(remap, node.id) === node.id);
+  const edges = remapRelationEmissions(extraction.edges ?? [], id => resolveNodeRemap(remap, id));
   const hyperedges = (extraction.hyperedges ?? []).map((hyperedge) => ({
     ...hyperedge,
-    nodes: hyperedge.nodes.map((nodeId) => resolveRemap(remap, nodeId)),
+    nodes: hyperedge.nodes.map((nodeId) => resolveNodeRemap(remap, nodeId)),
   }));
 
   return {
