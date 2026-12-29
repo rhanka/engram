@@ -1,0 +1,60 @@
+import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
+import type { AuthorityFrame } from "./decisions.js";
+import type { Question } from "./questions.js";
+
+export type AuthorityRecord =
+  | { kind: "question"; question: Question; deciders: readonly string[]; date: string }
+  | { kind: "act"; frame: AuthorityFrame };
+export type Transaction = {
+  revision: number; prior: string | null; requestId: string; commandDigest: string;
+  records: readonly AuthorityRecord[]; digest: string;
+};
+const format = "engram.annotation-authority-journal/v1";
+type Manifest = { format: typeof format; revision: number; head: string | null };
+
+function corrupt(line: number): never {
+  throw new Error(`Invalid annotation authority journal at line ${line}`);
+}
+
+function objectLine(lines: string[], index: number): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(lines[index] ?? "");
+    if (value && typeof value === "object" && !Array.isArray(value) && canonicalBytes(value) === lines[index]) {
+      return value as Record<string, unknown>;
+    }
+  } catch {
+    // The caller receives the line number for invalid JSON or canonical encoding.
+  }
+  return corrupt(index + 1);
+}
+
+export function readTransactions(content: string): Transaction[] {
+  if (!content.endsWith("\n")) return corrupt(content.split("\n").length);
+  const lines = content.slice(0, -1).split("\n");
+  const manifest = objectLine(lines, 0) as unknown as Manifest;
+  if (manifest.format !== format || !Number.isSafeInteger(manifest.revision) || manifest.revision < 0) return corrupt(1);
+  const transactions: Transaction[] = [];
+  const requestIds = new Set<string>();
+  for (let index = 1; index < lines.length; index++) {
+    const { digest, ...body } = objectLine(lines, index);
+    const previous = transactions.at(-1);
+    if (body.revision !== index || body.prior !== (previous?.digest ?? null)
+      || typeof body.requestId !== "string" || requestIds.has(body.requestId) || typeof body.commandDigest !== "string"
+      || !Array.isArray(body.records) || !body.records.length || digest !== digestOfPreimage(body)) return corrupt(index + 1);
+    for (const record of body.records) {
+      if (!record || record.kind === "question" && (!record.question?.stream || !Array.isArray(record.deciders))
+        || record.kind === "act" && !record.frame?.entry
+        || record.kind !== "question" && record.kind !== "act") return corrupt(index + 1);
+    }
+    requestIds.add(body.requestId);
+    transactions.push({ ...body, digest } as unknown as Transaction);
+  }
+  if (transactions.length !== manifest.revision) return corrupt(Math.min(transactions.length, manifest.revision) + 2);
+  if ((transactions.at(-1)?.digest ?? null) !== manifest.head) return corrupt(1);
+  return transactions;
+}
+
+export function encodeTransactions(transactions: readonly Transaction[]): string {
+  const manifest: Manifest = { format, revision: transactions.length, head: transactions.at(-1)?.digest ?? null };
+  return [canonicalBytes(manifest), ...transactions.map(canonicalBytes), ""].join("\n");
+}
