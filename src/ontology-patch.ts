@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { ProfileState } from "./configured-dataprep.js";
+import { projectMergeRefusals } from "./annotation-authority/refusals.js";
 import type { NormalizedOntologyProfile, OntologyStatus } from "./types.js";
 
 export const ONTOLOGY_PATCH_SCHEMA = "engram_ontology_patch_v1";
@@ -387,6 +388,12 @@ function validateAcceptMatch(patch: OntologyPatch, context: OntologyPatchContext
   const canonicalId = nonEmptyString(patch.target.canonical_id);
   if (!nodeById(context, candidateId)) addError(issues, "target.candidate_id does not exist in ontology nodes");
   if (!nodeById(context, canonicalId)) addError(issues, "target.canonical_id does not exist in ontology nodes");
+  try {
+    if (candidateId && canonicalId && projectMergeRefusals(context)?.blocked(candidateId, canonicalId,
+      nonEmptyString(patch.target.mapping_id) ?? undefined)) addError(issues, "annotation authority refuses this merge");
+  } catch (error) {
+    addError(issues, String(error));
+  }
 }
 
 function validateSetStatus(patch: OntologyPatch, context: OntologyPatchContext, issues: OntologyPatchIssue[]): void {
