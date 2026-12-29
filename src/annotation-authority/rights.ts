@@ -24,8 +24,10 @@ export function coveringRights(question: QuestionScope, snapshot: RightsSnapshot
     if (!chain.includes(right.area) || !coversList(right.questions, [question.kind])
       || !coversList(right.about, [question.about]) || previous && !wideEnough(right, previous, snapshot)) return false;
     let active: Right | undefined = right;
-    while (active && containsDay(active.period, date)) {
+    const visited = new Set<string>();
+    while (active && !visited.has(active.id) && containsDay(active.period, date)) {
       if (!active.via) return true;
+      visited.add(active.id);
       active = byId.get(active.via);
     }
     return false;
