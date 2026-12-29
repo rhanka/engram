@@ -20,6 +20,7 @@ import { remapRelationEmissions } from "./relation-remap.js";
 import { assertGraphJsonFileSize } from "./graph-size-guard.js";
 import { cleanupStaleNodes } from "./semantic-cleanup.js";
 import { validateExtraction } from "./validate.js";
+import { writeClaimDocuments } from "./annotation-authority/collection.js";
 import {
   assertMemoryProjectionFresh,
   reconcileMemoryProjectionInGraph,
@@ -478,6 +479,8 @@ export function build(extractions: Extraction[], options?: BuildOptions): Graph 
 }
 
 export interface BuildMergeOptions extends BuildOptions {
+  /** Persist unmerged extraction items for an enabled annotation authority profile. */
+  annotationDocumentsDir?: string;
   graphPath?: string;
   pruneSources?: string[];
   /**
@@ -512,6 +515,11 @@ export interface BuildMergeOptions extends BuildOptions {
 }
 
 export function buildMerge(newChunks: Extraction[], options?: BuildMergeOptions): Graph {
+  if (options?.annotationDocumentsDir !== undefined) {
+    writeClaimDocuments(options.annotationDocumentsDir, newChunks, {
+      root: rootForOptions(options), deleted: options.pruneSources,
+    });
+  }
   const graphPath = resolveGraphInputPath(options?.graphPath);
   const base: Extraction[] = [];
   let existingCodeNodeCount = 0;
