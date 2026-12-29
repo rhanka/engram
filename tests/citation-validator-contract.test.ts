@@ -10,6 +10,7 @@ import { parseValidationEntity } from "../src/citation-validator/schemas.js";
 import type { AnnotationVerdictEvent } from "../src/citation-validator/types.js";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
 import { MANDATORY_CATEGORIES, verifyValidatorContractCorpus, type IntentVector, type SlotStateVector, type ValidatorContract } from "./citation-validator-contract-harness.js";
+import { commitInThisHistory } from "./helpers/rewritten-commit.js";
 
 type ContractDoc = ValidatorContract & Readonly<{ schema: string; spec: string; generatedFrom: string }>;
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -52,7 +53,7 @@ it("verifiesGeneratedFromAncestryAndRunsTheImmutabilityGate", () => {
   if (!existsSync(join(ROOT, ".git"))) return;
   const env = cleanGitEnv();
   if (execFileSync("git", ["rev-parse", "--is-shallow-repository"], { cwd: ROOT, env, encoding: "utf8" }).trim() === "true") return;
-  execFileSync("git", ["merge-base", "--is-ancestor", doc.generatedFrom, "HEAD"], { cwd: ROOT, env, stdio: "pipe" });
+  execFileSync("git", ["merge-base", "--is-ancestor", commitInThisHistory(doc.generatedFrom, ROOT), "HEAD"], { cwd: ROOT, env, stdio: "pipe" });
   execFileSync(process.execPath, [join(ROOT, "scripts/check-validator-contract-immutability.mjs")], { cwd: ROOT, env, stdio: "pipe" });
 });
 
