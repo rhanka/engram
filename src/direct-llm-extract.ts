@@ -39,6 +39,7 @@ export interface DirectSemanticExtractionClient {
 }
 
 export interface DirectSemanticExtractionOptions {
+  onFragments?: (fragments: readonly Extraction[]) => void;
   root: string;
   client: DirectSemanticExtractionClient;
   tokenBudget?: number;
@@ -316,5 +317,7 @@ export async function extractSemanticFilesDirectParallel(
     });
   }
 
-  return mergeExtractions(results.filter((entry) => entry !== undefined) as Partial<Extraction>[]);
+  const fragments = results.filter((entry) => entry !== undefined);
+  options.onFragments?.(fragments.map(extractionShape));
+  return mergeExtractions(fragments);
 }

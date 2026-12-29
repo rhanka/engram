@@ -1195,7 +1195,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .requiredOption("--cached <path>")
     .requiredOption("--new <path>")
     .requiredOption("--out <path>")
-    .action((opts) => {
+    .action(async (opts) => {
       // Validate + sanitize each fragment independently. A malformed cached
       // or fresh fragment is skipped with a warning so a single bad chunk
       // cannot crash the whole pipeline.
@@ -1203,6 +1203,8 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const freshLoad = loadAndSanitizeFragment(opts.new, "new");
       const cached = cachedLoad.extraction;
       const fresh = freshLoad.extraction;
+      const { captureAnnotationDocuments } = await import("./annotation-authority/collection.js");
+      captureAnnotationDocuments(process.cwd(), dirname(resolve(opts.out)), [fresh]);
 
       const dedupedNodes: Extraction["nodes"] = [];
       const byId = new Map<string, Extraction["nodes"][number]>();
@@ -1294,6 +1296,11 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const semanticNew = opts.semanticNew
         ? (loadAndSanitizeFragment(opts.semanticNew, "semantic-new").extraction as Partial<Extraction>)
         : null;
+
+      const { captureAnnotationDocuments } = await import("./annotation-authority/collection.js");
+      captureAnnotationDocuments(root, dirname(resolve(opts.graphOut)), [
+        ast, ...(semanticNew ? [ensureExtractionShape(semanticNew)] : []),
+      ], { deleted: detection.deleted_files });
 
       if (semanticNew) {
         saveSemanticCache(

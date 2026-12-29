@@ -209,6 +209,7 @@ export interface HeadlessClock {
 export interface HeadlessExtractInput {
   /** Same fresh-locator preparation context as the downstream build. */
   readonly root?: string;
+  readonly annotationDocumentsDir?: string;
   readonly document: HeadlessDocumentInput;
   readonly profileBundle: ProfileBundleV1;
   readonly modelPolicy: ExtractionModelPolicyV1;
@@ -2738,6 +2739,14 @@ async function extractDocumentBatchInternal(
         }
 
         // All chunks accepted -> merge via §4 `mergeExtractionsWithCitations`
+        if (bundleCheck.sortedProfile.annotation_authority !== undefined && (input.annotationDocumentsDir || input.root)) {
+          const [{ writeClaimDocuments }, { resolveEngramPaths }, { normalizeSourceFilePath }] = await Promise.all([
+            import("./annotation-authority/collection.js"), import("./paths.js"), import("./graph.js"),
+          ]);
+          const file = normalizeSourceFilePath(input.document.sourceFile, input.root) ?? input.document.sourceFile;
+          writeClaimDocuments(input.annotationDocumentsDir ?? resolveEngramPaths({ root: input.root }).stateDir,
+            acceptedChunks, { root: input.root, inspected: [file], metadata: { [file]: { docSha: normId.docSha } } });
+        }
         const merged = mergeAcceptedChunksPrepared(acceptedChunks, { root: input.root });
         produceEndedRow = 22;
         produceSuggestedExit = 0;
