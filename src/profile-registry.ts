@@ -21,7 +21,7 @@ function columnsOf(rows: Array<Record<string, unknown>>): Set<string> {
   return new Set(rows.flatMap((row) => Object.keys(row)));
 }
 
-function readRegistryRows(path: string): RegistryRows {
+export function readRegistryRows(path: string): RegistryRows {
   const ext = extname(path).toLowerCase();
   const raw = readFileSync(path, "utf-8");
   if (ext === ".csv") {
