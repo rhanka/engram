@@ -1,0 +1,105 @@
+import type { Claim } from "./claims.js";
+import { readAuthorityAnswer } from "./decisions.js";
+import type { AuthorityRecord } from "./journal-format.js";
+import { framesFor } from "./journal.js";
+import { comparePositions, formPositions, type Conflict, type Position } from "./positions.js";
+import type { AnnotationAuthorityProfile } from "./profile.js";
+import { streamKey, type Question } from "./questions.js";
+import { rankQuestion, rankSource } from "./ranks.js";
+import { areaAncestors, containsDay, day } from "./scope.js";
+import { conflictQuestion, groundedPositions, pairOutcome, positionAttacks, referenceOutcome } from "./settlement.js";
+import type { AuthorityTables } from "./tables.js";
+
+export type FactContext = {
+  profile: AnnotationAuthorityProfile; tables: AuthorityTables; claims: readonly Claim[];
+  scopeRef: string; records: readonly AuthorityRecord[];
+};
+export type FactAt = { subject: string; kind: string; area: string; date: string };
+export type FactState = "none" | "uncontested" | "settled-by-rule" | "decided" | "awaiting-decision" | "reopened";
+
+export function readQuestion(question: Question, context: Pick<FactContext, "records" | "tables">, date: string) {
+  return readAuthorityAnswer(question, framesFor(question.stream, context.records), context.tables.snapshot, date);
+}
+
+function historicalConflicts(records: readonly AuthorityRecord[], at: FactAt): Conflict[] {
+  const pairs = new Map<string, Conflict>();
+  for (const record of records) {
+    if (record.kind !== "act" || record.frame.question?.kind !== "conflict") continue;
+    const evidence = record.frame.question.evidence as Conflict | null;
+    if (evidence?.sides?.[0]?.subject === at.subject && evidence.sides[0].kind === at.kind) {
+      pairs.set(evidence.id, evidence);
+    }
+  }
+  return [...pairs.values()];
+}
+
+export function readAnnotationFact(at: FactAt, context: FactContext) {
+  const { claims, profile, tables, scopeRef, records } = context;
+  const rule = Object.hasOwn(profile.claim_kinds, at.kind) ? profile.claim_kinds[at.kind] : undefined;
+  if (!rule || !day(at.date)) throw new Error("Supply a declared claim kind and an ISO day");
+  const areas = tables.snapshot.areas;
+  const ancestors = areaAncestors(areas, at.area);
+  const matching = claims.filter(claim => claim.subject === at.subject && claim.kind === at.kind);
+  const { positions: all, incomplete } = formPositions(matching, rule.compare);
+  const ranks = Object.fromEntries([...new Set(matching.map(claim => claim.source))].sort().map(source => [source,
+    rankSource({ source, date: at.date, area: at.area, kind: at.kind, tables }, grant => {
+      const answer = readQuestion(rankQuestion(grant, scopeRef), context, at.date);
+      return answer.state === "decided" ? answer.code : null;
+    }),
+  ]));
+  const omitted: Array<{ claim: Claim; cause: string }> = [];
+  const positions = all.flatMap(position => {
+    const live = position.claims.filter(claim => {
+      if (!ancestors.includes(position.area) || !containsDay(position.period, at.date)) return false;
+      const cause = claim.replacedFrom && at.date >= claim.replacedFrom ? "replaced-edition"
+        : ranks[claim.source]?.rank === "excluded" ? "excluded-source" : null;
+      if (cause) omitted.push({ claim, cause });
+      return cause === null;
+    });
+    return live.length ? [{ ...position, claims: live }] : [];
+  });
+
+  const references = (position: Position) => [...new Map(position.claims.flatMap(claim =>
+    ranks[claim.source]?.rank === "reference" ? ranks[claim.source]!.grants.map(grant => [grant.id, grant] as const) : [],
+  )).values()];
+  const conflicts = positions.flatMap((a, index) => positions.slice(index + 1).flatMap(b => {
+    const pair = comparePositions(a, b, areas);
+    return pair ? [pair] : [];
+  }));
+  const resolved = conflicts.map(pair => {
+    const backing = pair.sides.map(references) as [ReturnType<typeof references>, ReturnType<typeof references>];
+    const conflict = backing.every(side => side.length) ? { ...pair, types: [...pair.types, "authority" as const] } : pair;
+    const question = conflictQuestion(conflict, rule, scopeRef, backing);
+    const answer = readQuestion(question, context, at.date);
+    return { conflict, question, answer, references: backing, ...pairOutcome(conflict, answer,
+      referenceOutcome(backing, rule.between_references, areas, tables.grants)) };
+  });
+
+  const currentStreams = new Set(resolved.map(pair => streamKey(pair.question.stream)));
+  const byId = new Map(positions.map(position => [position.id, position]));
+  const withdrawn = historicalConflicts(records, at).flatMap(pair => {
+    const [a, b] = pair.sides.map(side => byId.get(side.id));
+    if (Boolean(a) === Boolean(b) || !ancestors.includes(pair.area)) return [];
+    const question = conflictQuestion(pair, rule, scopeRef, [a ? references(a) : [], b ? references(b) : []], [!!a, !!b]);
+    if (currentStreams.has(streamKey(question.stream))) return [];
+    const answer = readQuestion(question, context, at.date);
+    const remaining = (a ?? b)!;
+    if (answer.state !== "reopened" || !answer.previous.startsWith("prevails/")
+      || answer.previous === `prevails/${remaining.id}`) return [];
+    return [{ question, answer, remaining: remaining.id }];
+  });
+  const attacks = resolved.flatMap(pair => positionAttacks(pair.conflict, pair.code));
+  for (const pair of withdrawn) attacks.push([pair.remaining, pair.remaining]);
+  const standing = new Set(groundedPositions(positions.map(position => position.id), attacks));
+  const open = resolved.filter(pair => pair.code === null);
+  const reopened = withdrawn.length > 0 || open.some(pair => pair.answer.state === "reopened");
+  const decided = resolved.some(pair => !pair.computed && pair.code !== null);
+  const state: FactState = !positions.length ? "none"
+    : reopened ? "reopened"
+    : open.length || !standing.size && !resolved.some(pair => pair.code === "none-holds") ? "awaiting-decision"
+    : decided ? "decided"
+    : resolved.length ? "settled-by-rule" : "uncontested";
+  const values = state === "awaiting-decision" || state === "reopened" ? []
+    : positions.filter(position => standing.has(position.id)).map(position => position.value);
+  return { ...at, state, values, positions, ranks, incomplete, omitted, conflicts: resolved, withdrawn };
+}
