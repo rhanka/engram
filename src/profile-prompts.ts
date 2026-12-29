@@ -189,6 +189,14 @@ export function buildProfileExtractionPrompt(
   state: ProfilePromptState,
   options: ProfilePromptOptions = {},
 ): string {
+  const authority = state.profile.annotation_authority;
+  const claims = authority === undefined ? [] : [
+    "## Annotation claims",
+    "Keep separate copies when passages state different values. Cite each copy and fill fields only when stated.",
+    ...Object.entries(authority.claim_kinds).map(([id, kind]) =>
+      `- ${id} (${kind.on}): ${[kind.value ?? "target", ...Object.values(kind.fields), ...kind.qualifiers].join(", ")}`),
+    "",
+  ];
   return [
     `# Engram Ontology Dataprep Extraction Prompt`,
     ``,
@@ -215,6 +223,7 @@ export function buildProfileExtractionPrompt(
     ``,
     schemaSection(),
     ``,
+    ...claims,
     genericSafetySection(),
   ].join("\n");
 }
