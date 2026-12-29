@@ -1207,6 +1207,7 @@ export interface OntologyProfileOutputs {
 }
 
 export interface OntologyProfile {
+  annotation_authority?: unknown;
   id?: string;
   version?: string | number;
   data_model?: ModelHeader;
@@ -1274,6 +1275,7 @@ export interface NormalizedOntologyProfileOutputs {
 }
 
 export interface NormalizedOntologyProfile {
+  annotation_authority?: import("./annotation-authority/profile.js").AnnotationAuthorityProfile;
   id: string;
   version: string;
   data_model?: ModelHeader;
