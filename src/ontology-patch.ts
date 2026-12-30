@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { ProfileState } from "./configured-dataprep.js";
 import { projectMergeRefusals } from "./annotation-authority/refusals.js";
+import { ANNOTATION_JOURNAL_FILE, withAnnotationJournalLock } from "./annotation-authority/journal.js";
 import type { NormalizedOntologyProfile, OntologyStatus } from "./types.js";
 
 export const ONTOLOGY_PATCH_SCHEMA = "engram_ontology_patch_v1";
@@ -615,6 +616,18 @@ export function applyOntologyPatch(
   value: unknown,
   context: OntologyPatchContext,
   options: OntologyPatchApplyOptions = {},
+): OntologyPatchApplyResult {
+  if (context.profile.annotation_authority && options.write === true && options.dryRun !== true) {
+    return withAnnotationJournalLock(join(context.rootDir, ANNOTATION_JOURNAL_FILE),
+      () => applyOntologyPatchWithoutAuthorityLock(value, context, options));
+  }
+  return applyOntologyPatchWithoutAuthorityLock(value, context, options);
+}
+
+function applyOntologyPatchWithoutAuthorityLock(
+  value: unknown,
+  context: OntologyPatchContext,
+  options: OntologyPatchApplyOptions,
 ): OntologyPatchApplyResult {
   const patch = normalizeOntologyPatch(value);
   const validation = validateOntologyPatch(value, context);
