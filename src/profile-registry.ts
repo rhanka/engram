@@ -86,7 +86,7 @@ export function normalizeRegistryRecord(
     id,
     label,
     aliases: registrySpec.alias_columns
-      .map((column) => field(rawRecord, column))
+      .flatMap((column) => field(rawRecord, column).split(";").map((alias) => alias.trim()))
       .filter(Boolean),
     nodeType: registrySpec.node_type,
     ...(partition ? { partition } : {}),
@@ -133,7 +133,7 @@ export function loadProfileRegistries(
     ]),
   ) as Record<string, RegistryRecord[]>;
   // The whole registry is now in memory, but no corpus source has been read:
-  // this is the L3 $0 boundary for idempotence and partition-scoped anti-merge.
+  // Check the normalizer contract and any annotation authority decisions.
   auditNormalizerContracts(profile, registries, compileNormalizerByNodeType(profile), allowCollision);
   return registries;
 }
