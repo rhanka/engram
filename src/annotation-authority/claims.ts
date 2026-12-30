@@ -55,10 +55,14 @@ function collectDocument(document: ClaimDocument, profile: AnnotationAuthorityPr
     bindings.set(node.id, ids);
   }
   const subjectIds = new Map([...bindings].flatMap(([id, ids]) => ids.size === 1 ? [[id, [...ids][0]] as const] : []));
+  const mentionSubjects = new Map<string, string>();
   const unresolved = new Set<string>();
   for (const mention of document.mentions ?? []) {
     for (const id of [mention.id, mention.node_id].filter((value): value is string => typeof value === "string")) {
-      if (mention.canonical_id) subjectIds.set(id, mention.canonical_id);
+      if (mention.canonical_id) {
+        subjectIds.set(id, mention.canonical_id);
+        mentionSubjects.set(id, mention.canonical_id);
+      }
       else unresolved.add(id);
     }
   }
@@ -76,7 +80,7 @@ function collectDocument(document: ClaimDocument, profile: AnnotationAuthorityPr
       const value = toJsonValue(resolvedValue);
       if (!value.ok || value.value === null) continue;
       const directSubject = relation ? undefined : binding(item as GraphNode);
-      const subject = directSubject ?? subjectIds.get(id) ?? id;
+      const subject = mentionSubjects.get(id) ?? directSubject ?? subjectIds.get(id) ?? id;
       const details = claimDetails(item, rule, edition, subjectArea?.(subject), profile, tables);
       if (unresolved.has(id) || rule.compare === "record" && typeof rawValue === "string" && unresolved.has(rawValue)) {
         details.incomplete.push("mention");
