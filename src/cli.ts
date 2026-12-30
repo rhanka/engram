@@ -794,6 +794,9 @@ const SKILL_REGISTRATION =
 const PORTABLE_GRAPH_RULE =
   "- Before proposing or committing .engram artifacts, run `engram portable-check .engram`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, .engram/worktree.json, .engram/needs_update, or .engram/cache/. If a repo already tracks any of them, first add them to .gitignore, then propose `git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update` and `git rm -r --cached .engram/cache`; never mutate git state without asking";
 
+const HOOK_REBUILD_RULE =
+  "- After modifying code files, run `engram hook-rebuild` once using the installed CLI. If it skips, leave the stale marker in place and keep the memory limits set by the operator.";
+
 const CLAUDE_MD_SECTION = `## engram
 
 This project has an engram knowledge graph at .engram/.
@@ -806,7 +809,7 @@ Rules:
 - Before deep graph traversal, prefer \`engram summary --graph .engram/graph.json\` for compact first-hop orientation
 - For review impact on changed files, use \`engram review-delta --graph .engram/graph.json\` instead of generic traversal
 - Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`query\` / \`path\` / \`explain\` do not surface enough context
-- After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current (it skips when available memory is low or another rebuild is running)
+${HOOK_REBUILD_RULE}
 `;
 
 const GEMINI_MD_SECTION = `## engram
@@ -823,7 +826,7 @@ Rules:
 - Before deep graph traversal, prefer \`engram summary --graph .engram/graph.json\` or MCP \`first_hop_summary\` for compact first-hop orientation
 - For review impact on changed files, use \`engram review-delta --graph .engram/graph.json\` or MCP \`review_delta\` instead of generic traversal
 - Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`query\` / \`path\` / \`explain\` do not surface enough context
-- After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current (it skips when available memory is low or another rebuild is running)
+${HOOK_REBUILD_RULE}
 `;
 
 const GEMINI_MCP_SERVER = {
@@ -1022,7 +1025,7 @@ This project has an engram knowledge graph at .engram/.
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`query\` / \`path\` / \`explain\` do not surface enough context
-- After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current (it skips when available memory is low or another rebuild is running)
+${HOOK_REBUILD_RULE}
 `;
 
 const ANTIGRAVITY_RULE_PATH = join(".agents", "rules", "engram.md");
@@ -1041,7 +1044,7 @@ Rules:
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - If the engram MCP server is active, prefer graph tools like \`query_graph\`, \`get_node\`, and \`shortest_path\` for architecture navigation
 - Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`query\` / \`path\` / \`explain\` do not surface enough context
-- After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current (it skips when available memory is low or another rebuild is running)
+${HOOK_REBUILD_RULE}
 `;
 
 const ANTIGRAVITY_WORKFLOW = `---
@@ -1321,7 +1324,7 @@ export function getAgentsMdSection(platformName: string): string {
     "- Before deep graph traversal, prefer `engram summary --graph .engram/graph.json` for compact first-hop orientation",
     "- For review impact on changed files, use `engram review-delta --graph .engram/graph.json` instead of generic traversal",
     "- Read `.engram/GRAPH_REPORT.md` only for broad architecture review or when `query` / `path` / `explain` do not surface enough context",
-    "- After modifying code files in this session, run `npx engram hook-rebuild` to keep the graph current (it skips when available memory is low or another rebuild is running)",
+    HOOK_REBUILD_RULE,
   ];
   if (platformName === "codex") {
     lines.splice(
