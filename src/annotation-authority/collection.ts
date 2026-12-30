@@ -15,6 +15,7 @@ export function authorityProjectRoot(configPath: string): string {
   return basename(folder) === ".engram" ? dirname(folder) : folder;
 }
 type Fragment = Pick<Extraction, "nodes" | "edges" | "mentions">;
+type CapturedDocument = Omit<ClaimDocument, keyof Fragment> & Fragment;
 type UpdateOptions = {
   root?: string; deleted?: readonly string[]; inspected?: readonly string[];
   metadata?: Readonly<Record<string, { docSha?: string; original?: string }>>;
@@ -50,13 +51,13 @@ function checksum(root: string, file: string): string | undefined {
 export function updateClaimDocuments(previous: readonly ClaimDocument[],
   fragments: readonly Fragment[], options: UpdateOptions = {}): ClaimDocument[] {
   const path = (value: string) => normalizeSourceFilePath(value, options.root) ?? value;
-  const fresh = new Map<string, ClaimDocument & Fragment>();
-  const document = (file: string) => {
+  const fresh = new Map<string, CapturedDocument>();
+  const document = (file: string): CapturedDocument => {
     const existing = fresh.get(file);
     if (existing) return existing;
     const target = options.root ? documentPath(options.root, file) : undefined;
     const original = target ? resolveConvertedOrigin(target)?.original : undefined;
-    const created = { file, nodes: [], edges: [], ...(original ? { original: path(original) } : {}),
+    const created: CapturedDocument = { file, nodes: [], edges: [], ...(original ? { original: path(original) } : {}),
       ...options.metadata?.[file] };
     fresh.set(file, created);
     return created;
