@@ -28,6 +28,7 @@ import {
   readCitationsSidecar,
   type CitationAggregateMap,
 } from "./citations.js";
+import { withEvidenceCitations } from "./evidence-citations.js";
 import { cluster, scoreAll } from "./cluster.js";
 import { detect, detectIncremental, saveManifest } from "./detect.js";
 import {
@@ -275,14 +276,15 @@ function objectToStringMap(obj?: Record<string, string> | null): Map<number, str
 }
 
 function ensureExtractionShape(value?: Partial<Extraction> | null): Extraction {
-  return {
+  return withEvidenceCitations({
     ...(Array.isArray(value?.mentions) ? { mentions: value.mentions } : {}),
+    ...(value?.evidence ? { evidence: value.evidence } : {}),
     nodes: value?.nodes ?? [],
     edges: value?.edges ?? [],
     hyperedges: value?.hyperedges ?? [],
     input_tokens: value?.input_tokens ?? 0,
     output_tokens: value?.output_tokens ?? 0,
-  };
+  });
 }
 
 /**

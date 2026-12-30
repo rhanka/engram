@@ -42,6 +42,7 @@ import {
   extractionCitationKey,
   unionExtractionCitations,
 } from "./citations.js";
+import { withEvidenceCitations } from "./evidence-citations.js";
 import { mergeExtractionsWithCitations, mergeExtractionsWithCitationsPrepared } from "./extract-git.js";
 import type {
   ExtractionMergeConflict,
@@ -1383,7 +1384,12 @@ function validateAndPruneChunkExtraction(params: {
     return { ok: false, row: 17, reason: "fragment must be a plain object" };
   }
 
-  const fragment = structuredClone(params.rawParsed) as unknown as Extraction;
+  const fragment = withEvidenceCitations(structuredClone(params.rawParsed) as unknown as Extraction);
+  // Citation locators now pass through the batch checks below. Keep the IDs
+  // for profile validation without letting it rehydrate an unchecked locator.
+  if (Array.isArray(fragment.evidence)) {
+    fragment.evidence = fragment.evidence.filter(record => typeof record?.id === "string").map(({ id }) => ({ id }));
+  }
   const initialItemCount =
     (Array.isArray(fragment.nodes) ? fragment.nodes.length : 0) +
     (Array.isArray(fragment.edges) ? fragment.edges.length : 0);

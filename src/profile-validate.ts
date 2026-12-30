@@ -1,3 +1,5 @@
+import { citationHasNumberedPages, normalizedCitationPage } from "./cited-source-refs.js";
+import { withEvidenceCitations } from "./evidence-citations.js";
 import { validateExtraction } from "./validate.js";
 import type { MetamodelTemplateDocument, StateMachineDecl } from "./metamodel/types.js";
 import type {
@@ -87,11 +89,6 @@ function citations(value: Record<string, unknown>): Array<Record<string, unknown
     : [];
 }
 
-function hasPageCitation(citation: Record<string, unknown>): boolean {
-  const page = citation.page;
-  return typeof page === "number" || (typeof page === "string" && page.trim().length > 0);
-}
-
 function addIssue(
   issues: ProfileValidationIssue[],
   issue: ProfileValidationIssue,
@@ -104,8 +101,21 @@ function validateCitations(
   profile: NormalizedOntologyProfile,
   issues: ProfileValidationIssue[],
   where: { nodeId?: string; edgeIndex?: number; path: string },
+  required = true,
 ): void {
   const entityCitations = citations(entity);
+  entityCitations.forEach((citation, index) => {
+    if (citation.page === undefined || !citationHasNumberedPages(citation) || normalizedCitationPage(citation) !== undefined) return;
+    const path = `${where.path}.citations[${index}].page`;
+    addIssue(issues, {
+      ...where,
+      path,
+      severity: "error",
+      code: "invalid_citation_page",
+      message: `${path} must be a positive integer (1 for a single-page image)`,
+    });
+  });
+  if (!required) return;
   if (profile.citation_policy.require_source_file) {
     if (entityCitations.length === 0 || !entityCitations.some((citation) => stringValue(citation.source_file))) {
       addIssue(issues, {
@@ -118,7 +128,10 @@ function validateCitations(
   }
 
   if (profile.citation_policy.minimum_granularity === "page") {
-    if (entityCitations.length === 0 || !entityCitations.some(hasPageCitation)) {
+    const hasPage = entityCitations.some(citation => citationHasNumberedPages(citation)
+      ? normalizedCitationPage(citation) !== undefined
+      : typeof citation.page === "number" || Boolean(stringValue(citation.page)));
+    if (!hasPage) {
       addIssue(issues, {
         severity: "error",
         code: "missing_citation_page",
@@ -180,9 +193,10 @@ function buildEvidenceIds(extraction: Extraction): Set<string> {
   return ids;
 }
 
-function buildRegistryRecords(registryExtraction?: Extraction): Map<string, Set<string>> {
+function buildRegistryRecords(registryExtraction?: Extraction): Map<string, Set<string>> | undefined {
+  if (!registryExtraction) return undefined;
   const records = new Map<string, Set<string>>();
-  for (const node of registryExtraction?.nodes ?? []) {
+  for (const node of registryExtraction.nodes) {
     const registryId = stringValue(node.registry_id);
     const recordId = stringValue(node.registry_record_id);
     if (!registryId || !recordId) continue;
@@ -229,7 +243,7 @@ function validateEvidenceRefs(
 function validateRegistryRefs(
   node: GraphNode,
   profile: NormalizedOntologyProfile,
-  registryRecords: Map<string, Set<string>>,
+  registryRecords: Map<string, Set<string>> | undefined,
   issues: ProfileValidationIssue[],
   index: number,
 ): void {
@@ -237,7 +251,7 @@ function validateRegistryRefs(
   const recordId = stringValue(node.registry_record_id);
   if (!registryId && !recordId) return;
   const nodePath = `nodes[${index}]`;
-  if (!profile.registries[registryId]) {
+  if (!Object.hasOwn(profile.registries, registryId)) {
     addIssue(issues, {
       severity: "error",
       code: "unknown_registry_ref",
@@ -247,7 +261,7 @@ function validateRegistryRefs(
     });
     return;
   }
-  if (registryRecords.size === 0 || !recordId) return;
+  if (!registryRecords || !recordId) return;
   if (!registryRecords.get(registryId)?.has(recordId)) {
     addIssue(issues, {
       severity: "error",
@@ -257,10 +271,6 @@ function validateRegistryRefs(
       nodeId: node.id,
     });
   }
-}
-
-function isRegistrySeed(node: GraphNode): boolean {
-  return Boolean(stringValue(node.registry_id) && stringValue(node.registry_record_id));
 }
 
 function isStateMachineDecl(value: unknown): value is StateMachineDecl {
@@ -458,7 +468,7 @@ function validateNode(
   node: GraphNode,
   profile: NormalizedOntologyProfile,
   evidenceIds: Set<string>,
-  registryRecords: Map<string, Set<string>>,
+  registryRecords: Map<string, Set<string>> | undefined,
   issues: ProfileValidationIssue[],
   index: number,
   metamodelTemplate?: MetamodelTemplateDocument,
@@ -495,17 +505,19 @@ function validateNode(
     node_types: [],
     relation_types: [],
   };
-  const evidenceRequired = evidencePolicy.require_evidence_refs
+  const registryId = stringValue(node.registry_id);
+  const recordId = stringValue(node.registry_record_id);
+  const registryAttested = Boolean(recordId && Object.hasOwn(profile.registries, registryId)
+    && (!registryRecords || registryRecords.get(registryId)?.has(recordId)));
+  const evidenceRequired = !registryAttested && evidencePolicy.require_evidence_refs
     && (evidencePolicy.node_types.length === 0 || evidencePolicy.node_types.includes(nodeType));
   validateEvidenceRefs(node, profile, evidenceIds, issues, { nodeId: node.id, path: nodePath }, {
     required: evidenceRequired,
     minRefs: evidenceRequired ? evidencePolicy.min_refs : 0,
   });
-  if (!isRegistrySeed(node)) {
-    validateCitations(node, profile, issues, { nodeId: node.id, path: nodePath });
-  }
+  validateCitations(node, profile, issues, { nodeId: node.id, path: nodePath }, !registryAttested);
 
-  if (profileNodeType.registry && (!stringValue(node.registry_id) || !stringValue(node.registry_record_id))) {
+  if (profileNodeType.registry && (!registryId || !recordId)) {
     addIssue(issues, {
       severity: "warning",
       code: "missing_registry_link",
@@ -701,7 +713,7 @@ export function validateProfileExtraction(
   }));
 
   if (baseErrors.length === 0) {
-    const typed = extraction as Extraction;
+    const typed = withEvidenceCitations(extraction as Extraction);
     const nodesById = new Map<string, GraphNode>();
     const evidenceIds = buildEvidenceIds(typed);
     const registryRecords = buildRegistryRecords(profileState.registryExtraction);
