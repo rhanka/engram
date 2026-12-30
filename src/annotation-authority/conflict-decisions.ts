@@ -151,7 +151,8 @@ function byConflict(acts: readonly Act[], rule?: ClaimKind): Map<string, Act[]> 
     if (!act.question) continue;
     const id = groupOf(act.question, rule);
     const group = grouped.get(id) ?? [];
-    group.push(act);
+    const code = translate(act.code, act.question, rule);
+    group.push(code === act.code ? act : { ...act, code });
     grouped.set(id, group);
   }
   return grouped;
@@ -206,13 +207,13 @@ function collectActs(question: Question, records: readonly AuthorityRecord[]): A
     const entry = parseEntry(frame.entry, { live: false });
     history.push(entry);
     histories.set(key, history);
-    reduceEntries(history, { stream: entry.stream, subjectVersion: entry.subjectVersion ?? "", vocabulary: answerVocabulary() });
+    reduceEntries(history, { stream: entry.stream, subjectVersion: entry.subjectVersion ?? "", vocabulary: answerVocabulary("conflict") });
     if (!movesHead(entry)) continue;
     const shown = frame.question;
     const scoped = shown && validDecisionScope(shown.scope, shown.area);
     const snapshot = frame.snapshot && validRightsSnapshot(frame.snapshot) ? frame.snapshot : undefined;
     const act: Act = { frame: snapshot ? frame : { ...frame, snapshot: undefined }, question: scoped ? shown : undefined,
-      code: answerCode(selectedValue(entry, history)), refusal: entry.action.kind === "reject" };
+      code: answerCode(selectedValue(entry, history), "conflict"), refusal: entry.action.kind === "reject" };
     const right = scoped ? checkedRight(frame, history) : "without-right";
     if (!right || typeof right === "string") act.cause = right ?? "without-right";
     else {

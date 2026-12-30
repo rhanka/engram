@@ -1,8 +1,9 @@
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { parseEntry } from "../annotation-trust/parse.js";
+import { reduceEntries } from "../annotation-trust/reduce.js";
 import type { Entry, StreamRef } from "../annotation-trust/types.js";
 import type { AuthorityFrame } from "./decisions.js";
-import type { Question } from "./questions.js";
+import { streamKey, type Question } from "./questions.js";
 import { validDecisionScope } from "./decision-scope.js";
 
 export type AuthorityRecord =
@@ -41,6 +42,7 @@ export function readTransactions(content: string): Transaction[] {
   if (manifest.format !== format || !Number.isSafeInteger(manifest.revision) || manifest.revision < 0) return corrupt(1);
   const transactions: Transaction[] = [];
   const requestIds = new Set<string>();
+  const actStreams = new Map<string, { entries: Entry[]; line: number }>();
   for (let index = 1; index < lines.length; index++) {
     const { digest, ...body } = objectLine(lines, index);
     const previous = transactions.at(-1);
@@ -57,6 +59,18 @@ export function readTransactions(content: string): Transaction[] {
         question?.kind !== "conflict" || !question.stream || !validDecisionScope(question.scope, question.area)))) return corrupt(index + 1);
       const question = record.kind === "question" ? record.question : record.kind === "act" ? record.frame.question : undefined;
       if (question?.kind === "conflict" && !validDecisionScope(question.scope, question.area)) return corrupt(index + 1);
+      if (record.kind === "act") {
+        try {
+          const entry = parseEntry(record.frame.entry, { live: false });
+          const key = streamKey(entry.stream);
+          const history = actStreams.get(key) ?? { entries: [], line: index + 1 };
+          history.entries.push(entry);
+          history.line = index + 1;
+          actStreams.set(key, history);
+        } catch {
+          return corrupt(index + 1);
+        }
+      }
       if (record.kind === "claim-review" || record.kind === "note") {
         try {
           if (record.kind === "note") checkNote(record);
@@ -68,6 +82,14 @@ export function readTransactions(content: string): Transaction[] {
     }
     requestIds.add(body.requestId);
     transactions.push({ ...body, digest } as unknown as Transaction);
+  }
+  for (const { entries, line } of actStreams.values()) {
+    const first = entries[0]!;
+    try {
+      reduceEntries(entries, { stream: first.stream, subjectVersion: first.subjectVersion ?? "", vocabulary: null });
+    } catch {
+      return corrupt(line);
+    }
   }
   if (transactions.length !== manifest.revision) return corrupt(Math.min(transactions.length, manifest.revision) + 2);
   if ((transactions.at(-1)?.digest ?? null) !== manifest.head) return corrupt(1);

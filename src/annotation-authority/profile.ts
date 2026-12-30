@@ -43,8 +43,13 @@ export const ANSWER_GRAMMAR = {
     referent: ["record/<id>", "none-of-these"], identity: ["same", "distinct"] },
   reasons: BOTH_HOLD_REASONS,
 } as const;
-export function answerVocabulary() {
-  return { id: ANSWER_GRAMMAR.format, version: "0.2.0", contentDigest: digestOfPreimage(ANSWER_GRAMMAR) };
+const legacyAnswerGrammar = { ...ANSWER_GRAMMAR,
+  codes: { ...ANSWER_GRAMMAR.codes, outcome: ["prevails/<position>", "both-hold/<reason>", "none-holds"] } };
+
+export function answerVocabulary(kind?: QuestionKind) {
+  const conflict = kind === "conflict";
+  return { id: ANSWER_GRAMMAR.format, version: conflict ? "0.2.0" : "0.1.0",
+    contentDigest: digestOfPreimage(conflict ? ANSWER_GRAMMAR : legacyAnswerGrammar) };
 }
 
 export function parseAnnotationAuthority(profile: OntologyProfile): AnnotationAuthorityProfile | undefined {

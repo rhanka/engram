@@ -1,7 +1,7 @@
 import { parseEntry } from "../annotation-trust/parse.js";
 import { reduceEntries } from "../annotation-trust/reduce.js";
 import type { Entry, Value } from "../annotation-trust/types.js";
-import { answerVocabulary } from "./profile.js";
+import { answerVocabulary, type QuestionKind } from "./profile.js";
 import { questionDigest, streamKey, type Question } from "./questions.js";
 import { coveringRights, listDeciders } from "./rights.js";
 import type { Right, RightsSnapshot } from "./scope.js";
@@ -18,9 +18,9 @@ export type Answer =
   | { state: "awaiting-decision"; because: "refused" | CoverageCause | null;
       act: number | null; proposal: string | null; deciders: string[] };
 
-export function answerCode(value: Value | null | undefined): string | null {
+export function answerCode(value: Value | null | undefined, kind?: QuestionKind): string | null {
   if (value?.kind !== "class") return null;
-  const pin = answerVocabulary();
+  const pin = answerVocabulary(kind);
   const actual = value.vocabulary;
   return pin.id === actual.id && pin.version === actual.version && pin.contentDigest === actual.contentDigest ? value.code : null;
 }
@@ -44,7 +44,7 @@ export function checkedRight(frame: AuthorityFrame, history: readonly Entry[], p
   if (!question || streamKey(question.stream) !== streamKey(entry.stream) || question.subjectVersion !== entry.subjectVersion) {
     return "without-right";
   }
-  const code = answerCode(selectedValue(entry, history));
+  const code = answerCode(selectedValue(entry, history), question.kind);
   if (code === null || !question.answers.includes(code)) return "unknown-answer";
   if (frame.confirmedCode !== undefined && (entry.action.kind !== "confirm" || frame.confirmedCode !== code)) {
     return "unknown-answer";
@@ -88,7 +88,7 @@ export function checkAuthorityAct(frame: AuthorityFrame, history: readonly Autho
   const entries = history.map(item => parseEntry(item.entry, { live: false }));
   if (frame.question) {
     reduceEntries([...entries, parseEntry(frame.entry)], {
-      stream: frame.question.stream, subjectVersion: frame.question.subjectVersion, vocabulary: answerVocabulary(),
+      stream: frame.question.stream, subjectVersion: frame.question.subjectVersion, vocabulary: answerVocabulary(frame.question.kind),
     });
   }
   const checked = checkedRight(frame, entries, scoped ? undefined : lastCoverage(history, entries).last?.right);
@@ -99,9 +99,9 @@ export function readAuthorityAnswer(question: Question, frames: readonly Authori
   snapshot: RightsSnapshot, date: string): Answer {
   const entries = frames.map(frame => parseEntry(frame.entry, { live: false }));
   const base = reduceEntries(entries, { stream: question.stream, subjectVersion: question.subjectVersion,
-    vocabulary: answerVocabulary() });
+    vocabulary: answerVocabulary(question.kind) });
   const { last, failure } = lastCoverage(frames, entries);
-  const suggested = answerCode(base.ai?.value);
+  const suggested = answerCode(base.ai?.value, question.kind);
   const proposal = suggested && question.answers.includes(suggested) ? suggested : null;
   const deciders = listDeciders(question, snapshot, date, last?.right);
   if (last?.entry.action.kind === "reject") {

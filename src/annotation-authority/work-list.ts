@@ -133,7 +133,7 @@ function decisionRecord(state: JournalState, snapshot: RightsSnapshot, command: 
     ? conflictRights(question, state.records, snapshot, date).find(candidate => command.functions.includes(candidate.function))
     : coveringRight(question, snapshot, date, command.functions, previous);
   if (!right) throw new Error("narrower-right");
-  const vocabulary = answerVocabulary();
+  const vocabulary = answerVocabulary(question.kind);
   const base = reduceEntries(history.map(frame => frame.entry), { stream: question.stream,
     subjectVersion: question.subjectVersion, vocabulary });
   const verdict = command.verdict;
