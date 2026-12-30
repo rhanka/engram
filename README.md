@@ -344,6 +344,10 @@ Code was Engram's **original use case** and remains a first-class one: a codebas
 - **Review surfaces**: `engram review-delta`, `engram review-analysis`, and `engram recommend-commits` (advisory-only) give blast radius, bridge nodes, test-gap hints, and impacted communities for changed files. Review impact rules intentionally **favor recall over precision** — false positives are reported, not hidden. Review benchmarks (`engram review-eval`) are deterministic local fixtures, not a universal quality guarantee. Token metrics are estimates unless backed by actual model calls.
 - **Git lifecycle**: `engram hook install` wires post-commit/checkout/merge/rewrite hooks plus a JSON merge driver that **union-merges graph nodes** when branches build the graph concurrently, so `.engram/graph.json` survives merges instead of conflicting.
 
+Automatic Git and watch rebuilds use a 2048 MiB memory floor by default. On Linux, the guard uses the tighter of cgroup v2 headroom (including reclaimable inactive file cache and slab) and `MemAvailable` from `/proc/meminfo`. It uses `MemAvailable` on cgroup v1, hybrid, or when the cgroup reading is unavailable. On macOS and Windows it uses Node’s `os.freemem()`. The macOS default is 512 MiB because that reading counts free pages only. Set `ENGRAM_HOOK_REBUILD_MIN_FREE_MB` to override the floor in MiB.
+
+The hook and watcher report the memory source they use. An unavailable guard leaves `.engram/needs_update` set. Git hook diagnostics append to the worktree’s log at the path returned by `git rev-parse --git-path engram-rebuild.log`.
+
 ## Realization tracking: agent-stats
 
 Removed from the engram CLI (owner decision D-2, lot F12 complete): this CLI registers no `agent-stats` command. The module now lives in the h2a package `@sentropic/agent-stats` (receiving import: h2a branch `feat/agent-stats-import`, commit `b503d9a7`, 124/124 tests).

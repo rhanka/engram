@@ -152,6 +152,8 @@ type CommunityLabelsInput = NumericMapLike<string>;
 type CommunityLabelOptions = { communityLabels?: CommunityLabelsInput };
 type JsonOptions = CommunityLabelOptions & {
   force?: boolean;
+  /** Source worktree for a graph written to a staging directory. */
+  freshnessRoot?: string;
   /**
    * MCP-L3 freshness proof (M10 l.1399): the live high-water cursor the
    * caller vouches for. A graph carrying memory nodes is always gated —
@@ -206,6 +208,7 @@ function isCommunityLabelOptions(
   return !(value instanceof Map) && (
     Object.prototype.hasOwnProperty.call(value, "communityLabels") ||
     Object.prototype.hasOwnProperty.call(value, "force") ||
+    Object.prototype.hasOwnProperty.call(value, "freshnessRoot") ||
     Object.prototype.hasOwnProperty.call(value, "memoryHighWaterCursor")
   );
 }
@@ -238,12 +241,11 @@ function normalizeCommunityLabels(
   return labelsOrOptions.communityLabels ? toNumericMap(labelsOrOptions.communityLabels) : undefined;
 }
 
-function buildFreshnessMetadata(outputPath: string): { built_from_commit?: string } {
+function buildFreshnessMetadata(outputPath: string, freshnessRoot?: string): { built_from_commit?: string } {
   const resolved = resolve(outputPath);
   if (basename(resolved) !== "graph.json") return {};
-  const stateDir = basename(dirname(resolved));
-  if (stateDir !== ".engram") return {};
-  const root = dirname(dirname(resolved));
+  if (!freshnessRoot && basename(dirname(resolved)) !== ".engram") return {};
+  const root = freshnessRoot ?? dirname(dirname(resolved));
   const head = safeGitRevParse(root, ["HEAD"]);
   return head ? { built_from_commit: head } : {};
 }
@@ -343,12 +345,8 @@ export function toJson(
   // memory nodes is gated, with no parameter that skips the gate. Without a
   // high-water proof — or behind it — the stale projection is refused
   // (`PROJECTION_STALE`) instead of being exported as a current view.
-  const memoryHighWaterCursor =
-    communityLabelsOrOptions &&
-    !(communityLabelsOrOptions instanceof Map) &&
-    typeof (communityLabelsOrOptions as JsonOptions).memoryHighWaterCursor === "string"
-      ? (communityLabelsOrOptions as JsonOptions).memoryHighWaterCursor as string
-      : undefined;
+  const options = communityLabelsOrOptions instanceof Map ? undefined : communityLabelsOrOptions as JsonOptions | undefined;
+  const memoryHighWaterCursor = typeof options?.memoryHighWaterCursor === "string" ? options.memoryHighWaterCursor : undefined;
   enforceMemoryFreshnessForSurface(G, memoryHighWaterCursor);
 
   const provenance = G.getAttribute("provenance");
@@ -360,7 +358,7 @@ export function toJson(
   const sanitisedGraphBlock = sanitizeMetadata({
     ...(provenance !== undefined ? { provenance } : {}),
     community_labels: communityLabelsObject,
-    ...buildFreshnessMetadata(outputPath),
+    ...buildFreshnessMetadata(outputPath, options?.freshnessRoot),
     ...(typeof memoryProjectionCursor === "string" ? { [MEMORY_PROJECTION_CURSOR_ATTR]: memoryProjectionCursor } : {}),
     ...(typeof memoryHighWaterPinned === "string" ? { [MEMORY_HIGH_WATER_CURSOR_ATTR]: memoryHighWaterPinned } : {}),
   });
@@ -436,6 +434,7 @@ export function persistGraphWithCitations(
     ? {
       ...(options.communityLabels ? { communityLabels: options.communityLabels } : {}),
       ...(options.force ? { force: true } : {}),
+      ...(options.freshnessRoot ? { freshnessRoot: options.freshnessRoot } : {}),
       ...(typeof options.memoryHighWaterCursor === "string" ? { memoryHighWaterCursor: options.memoryHighWaterCursor } : {}),
     }
     : undefined;

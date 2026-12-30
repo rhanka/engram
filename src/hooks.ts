@@ -45,8 +45,15 @@ engram_has_state() {
     [ -d ".engram" ]
 }
 
-engram_mark_stale() {
+engram_unset_node_options() {
+    for ENGRAM_OPTION_NAME in $(env | LC_ALL=C awk -F= 'tolower($1) == "node_options" {print $1}'); do
+        unset "$ENGRAM_OPTION_NAME"
+    done
+}
+
+engram_mark_stale() (
     engram_detect_cmd || return 1
+    engram_unset_node_options
     [ "$($ENGRAM_CMD hook-check --git-rebuild)" = "${GIT_REBUILD_READY}" ] || return 1
     ENGRAM_STALE_REASON=\${1:-hook}
     mkdir -p ".engram"
@@ -55,7 +62,7 @@ engram_mark_stale() {
         $ENGRAM_CMD hook-mark-stale "$ENGRAM_STALE_REASON" >/dev/null 2>&1 || true
     fi
     return 0
-}
+)
 
 engram_detect_cmd() {
     if command -v engram >/dev/null 2>&1; then
@@ -66,26 +73,17 @@ engram_detect_cmd() {
     return 1
 }
 
-engram_rebuild_code() {
+engram_rebuild_code() (
     engram_detect_cmd || return 0
-    if [ -n "\${XDG_CACHE_HOME:-}" ]; then
-        ENGRAM_CACHE_DIR="$XDG_CACHE_HOME/engram"
-    elif [ -n "\${LOCALAPPDATA:-}" ]; then
-        ENGRAM_CACHE_DIR="$LOCALAPPDATA/engram"
-    elif [ -n "\${HOME:-}" ]; then
-        ENGRAM_CACHE_DIR="$HOME/.cache/engram"
-    else
-        ENGRAM_CACHE_DIR=".engram"
-    fi
-    ENGRAM_LOG="$ENGRAM_CACHE_DIR/rebuild.log"
-    mkdir -p "$ENGRAM_CACHE_DIR"
+    engram_unset_node_options
+    ENGRAM_LOG=$(git rev-parse --git-path engram-rebuild.log) || return 0
     if command -v nohup >/dev/null 2>&1; then
-        nohup sh -c "$ENGRAM_CMD hook-rebuild || true" > "$ENGRAM_LOG" 2>&1 < /dev/null &
+        nohup "$ENGRAM_CMD" hook-rebuild >> "$ENGRAM_LOG" 2>&1 < /dev/null &
     else
-        sh -c "$ENGRAM_CMD hook-rebuild || true" > "$ENGRAM_LOG" 2>&1 < /dev/null &
+        "$ENGRAM_CMD" hook-rebuild >> "$ENGRAM_LOG" 2>&1 < /dev/null &
     fi
     disown 2>/dev/null || true
-}
+)
 `;
 
 const POST_COMMIT_SCRIPT = `${POST_COMMIT_MARKER}
