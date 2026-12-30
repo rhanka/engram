@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync, readSync,
+import { closeSync, constants, fstatSync, openSync, readFileSync, readSync,
   realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { resolveConvertedOrigin } from "../converted-provenance.js";
@@ -8,6 +8,7 @@ import { loadOntologyProfile, parseOntologyProfile } from "../ontology-profile.j
 import { discoverProjectConfig, loadProjectConfig, parseProjectConfig } from "../project-config.js";
 import type { Extraction } from "../types.js";
 import type { ClaimDocument } from "./claims.js";
+import { withAnnotationJournalLock } from "./journal.js";
 
 export const CLAIM_DOCUMENTS_FILE = "annotation-claims.json";
 export function authorityProjectRoot(configPath: string): string {
@@ -20,6 +21,7 @@ type UpdateOptions = {
   root?: string; deleted?: readonly string[]; inspected?: readonly string[];
   metadata?: Readonly<Record<string, { docSha?: string; original?: string }>>;
   inventory?: readonly string[];
+  preserveCurrent?: boolean;
 };
 
 function documentPath(root: string, file: string): string | undefined {
@@ -88,9 +90,13 @@ export function updateClaimDocuments(previous: readonly ClaimDocument[],
       ?? (options.root ? checksum(options.root, doc.original ?? doc.file) : undefined);
     if (digest) doc.docSha = digest;
   }
+  const previousByFile = new Map(previous.map(doc => [doc.file, doc]));
   return [
     ...previous.filter(doc => !fresh.has(doc.file) && !deleted.has(doc.file) && (!inventory || inventory.has(doc.file))),
-    ...[...fresh.values()].filter(doc => !deleted.has(doc.file)),
+    ...[...fresh.values()].filter(doc => !deleted.has(doc.file)).map(doc => {
+      const prior = previousByFile.get(doc.file);
+      return options.preserveCurrent && doc.docSha && prior?.docSha === doc.docSha ? prior : doc;
+    }),
   ].sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
 }
 
@@ -111,19 +117,16 @@ export function readClaimDocuments(stateDir: string): ClaimDocument[] {
 
 export function writeClaimDocuments(stateDir: string, fragments: readonly Fragment[], options: UpdateOptions): void {
   const path = join(stateDir, CLAIM_DOCUMENTS_FILE);
-  mkdirSync(dirname(path), { recursive: true });
-  const lock = `${path}.lock`;
-  const fd = openSync(lock, "wx");
-  const pending = `${path}.${randomUUID()}.pending`;
-  try {
-    const documents = updateClaimDocuments(readClaimDocuments(stateDir), fragments, options);
-    writeFileSync(pending, JSON.stringify(documents), { flag: "wx" });
-    renameSync(pending, path);
-  } finally {
-    rmSync(pending, { force: true });
-    closeSync(fd);
-    rmSync(lock, { force: true });
-  }
+  withAnnotationJournalLock(path, () => {
+    const pending = `${path}.${randomUUID()}.pending`;
+    try {
+      const documents = updateClaimDocuments(readClaimDocuments(stateDir), fragments, options);
+      writeFileSync(pending, JSON.stringify(documents), { flag: "wx" });
+      renameSync(pending, path);
+    } finally {
+      rmSync(pending, { force: true });
+    }
+  });
 }
 
 export function projectAnnotationAuthority(root: string) {

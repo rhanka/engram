@@ -1,11 +1,11 @@
 import { parseEntry } from "../annotation-trust/parse.js";
 import { reduceEntries } from "../annotation-trust/reduce.js";
 import type { Entry, Value } from "../annotation-trust/types.js";
-import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { answerVocabulary } from "./profile.js";
 import { questionDigest, streamKey, type Question } from "./questions.js";
-import { coveringRight, listDeciders } from "./rights.js";
+import { coveringRights, listDeciders } from "./rights.js";
 import type { Right, RightsSnapshot } from "./scope.js";
+import { validRightsSnapshot } from "./tables.js";
 
 export type AuthorityFrame = {
   entry: Entry; question?: Question; snapshot?: RightsSnapshot; functions: readonly string[];
@@ -47,14 +47,13 @@ function checkedRight(frame: AuthorityFrame, history: readonly Entry[], previous
   const code = answerCode(selectedValue(entry, history));
   if (code === null || !question.answers.includes(code)) return "unknown-answer";
   if (!changes) return null;
-  if (!snapshot || !snapshot.rights.some(right => right.id === "root")
-    || digestOfPreimage({ areas: snapshot.areas, rights: snapshot.rights }) !== snapshot.digest
+  if (!snapshot || !validRightsSnapshot(snapshot)
     || !entry.evidence.sourceRows?.some(row => row.sourceDigest === questionDigest(question))) return "without-right";
   const date = new Date(entry.recordedAt).toISOString().slice(0, 10);
-  if (!coveringRight(question, snapshot, date, functions)) return "without-right";
-  const right = coveringRight(question, snapshot, date, functions, previous);
-  if (!right) return "narrower-right";
-  return entry.policyRef === `${right.id}@${snapshot.digest}` ? right : "without-right";
+  if (!coveringRights(question, snapshot, date).some(right => functions.includes(right.function))) return "without-right";
+  const rights = coveringRights(question, snapshot, date, previous).filter(right => functions.includes(right.function));
+  if (!rights.length) return "narrower-right";
+  return rights.find(right => entry.policyRef === `${right.id}@${snapshot.digest}`) ?? "without-right";
 }
 
 function lastCoverage(frames: readonly AuthorityFrame[], entries: readonly Entry[]) {

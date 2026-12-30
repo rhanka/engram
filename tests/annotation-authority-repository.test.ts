@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { AnnotationFileJournal } from "../src/annotation-authority/journal.js";
+import { AnnotationFileJournal, type AnnotationJournal } from "../src/annotation-authority/journal.js";
 import { makeQuestion } from "../src/annotation-authority/questions.js";
 import { decideInJournal, listJournalQuestions, publishQuestions } from "../src/annotation-authority/work-list.js";
 import { buildAuthorityTables } from "../src/annotation-authority/tables.js";
@@ -50,5 +50,34 @@ it("records a model suggestion and only lets an authorized person confirm it", (
       .toMatchObject({ state: "decided", decision: 2, code: "record/A" });
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("retries publication at the live revision and keeps exact retries idempotent", () => {
+  const root = mkdtempSync(join(process.cwd(), "annotation-publish-test-"));
+  try {
+    const journal = new AnnotationFileJournal(join(root, "journal.jsonl"));
+    const { snapshot } = buildAuthorityTables({ area: "harbour", function: "editor" }, {});
+    const make = (id: string) => makeQuestion({ kind: "identity", area: "harbour", scopeRef: "project",
+      about: "Person", key: [id, "common"], inputs: id, answers: ["same", "distinct"] });
+    const first = make("first");
+    const second = make("second");
+    const date = "2026-01-01";
+    let inserted = false;
+    const concurrent: AnnotationJournal = {
+      read: () => journal.read(),
+      transact: (...args) => {
+        if (!inserted) {
+          inserted = true;
+          publishQuestions(journal, [first], snapshot, date);
+        }
+        return journal.transact(...args);
+      },
+    };
+    expect(publishQuestions(concurrent, [second], snapshot, date)).toBe(2);
+    expect(publishQuestions(concurrent, [second], snapshot, date)).toBe(2);
+    expect(journal.read().records).toHaveLength(2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

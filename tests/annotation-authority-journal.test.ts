@@ -1,5 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { AnnotationFileJournal } from "../src/annotation-authority/journal.js";
 import { makeQuestion } from "../src/annotation-authority/questions.js";
@@ -33,4 +33,13 @@ it("verifies hash continuity and detects truncation", () => {
   expect(() => journal.read()).toThrow(/line 2/);
   writeFileSync(journal.path, `${manifest}\n${first}\n`);
   expect(() => journal.read()).toThrow(/line 3/);
+});
+
+it("creates a missing journal directory and recovers a lock left by a dead process", () => {
+  const original = start();
+  const nested = new AnnotationFileJournal(join(dirname(original.path), "nested", "journal.jsonl"));
+  expect(nested.transact(0, "nested", event, () => [event]).revision).toBe(1);
+  mkdirSync(`${original.path}.lock`);
+  writeFileSync(join(`${original.path}.lock`, "2147483647-dead-owner"), "");
+  expect(original.transact(0, "recover", event, () => [event]).revision).toBe(1);
 });

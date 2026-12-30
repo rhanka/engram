@@ -1,4 +1,6 @@
 import type { Claim } from "./claims.js";
+import { reduceEntries } from "../annotation-trust/reduce.js";
+import type { Entry } from "../annotation-trust/types.js";
 import { readAuthorityAnswer } from "./decisions.js";
 import type { AuthorityRecord } from "./journal-format.js";
 import { framesFor } from "./journal.js";
@@ -40,6 +42,20 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
   const areas = tables.snapshot.areas;
   const ancestors = areaAncestors(areas, at.area);
   const matching = claims.filter(claim => claim.subject === at.subject && claim.kind === at.kind);
+  const matchingIds = new Set(matching.map(claim => claim.id));
+  const claimReviews = new Map<string, Entry[]>();
+  for (const record of records) {
+    if (record.kind !== "claim-review" || record.entry.stream.scopeRef !== scopeRef) continue;
+    const id = record.entry.stream.subjectRef;
+    if (!matchingIds.has(id)) continue;
+    const history = claimReviews.get(id) ?? [];
+    history.push(record.entry);
+    claimReviews.set(id, history);
+  }
+  const rejected = new Set([...claimReviews].flatMap(([id, entries]) => {
+    const review = reduceEntries(entries, { stream: entries[0]!.stream, subjectVersion: id, vocabulary: null });
+    return review.human?.kind === "veto" && review.human.judged.subjectVersion === id ? [id] : [];
+  }));
   const { positions: all, incomplete } = formPositions(matching, rule.compare);
   const ranks = Object.fromEntries([...new Set(matching.map(claim => claim.source))].sort().map(source => [source,
     rankSource({ source, date: at.date, area: at.area, kind: at.kind, tables }, grant => {
@@ -52,7 +68,8 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
     const live = position.claims.filter(claim => {
       if (!ancestors.includes(position.area) || !containsDay(position.period, at.date)) return false;
       const cause = claim.replacedFrom && at.date >= claim.replacedFrom ? "replaced-edition"
-        : ranks[claim.source]?.rank === "excluded" ? "excluded-source" : null;
+        : ranks[claim.source]?.rank === "excluded" ? "excluded-source"
+        : rejected.has(claim.id) ? "base-rejected" : null;
       if (cause) omitted.push({ claim, cause });
       return cause === null;
     });
@@ -85,21 +102,30 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
     if (currentStreams.has(streamKey(question.stream))) return [];
     const answer = readQuestion(question, context, at.date);
     const remaining = (a ?? b)!;
-    if (answer.state !== "reopened" || !answer.previous.startsWith("prevails/")
-      || answer.previous === `prevails/${remaining.id}`) return [];
+    if (answer.state === "awaiting-decision") return [];
+    if (answer.state === "reopened" && (answer.previous.startsWith("both-hold/")
+      || answer.previous === `prevails/${remaining.id}`)) return [];
     return [{ question, answer, remaining: remaining.id }];
   });
-  const excluded = resolved.flatMap(pair => pair.code === "none-holds" ? pair.conflict.sides.map(side => side.id) : []);
+  const excluded = [
+    ...resolved.flatMap(pair => pair.code === "none-holds" ? pair.conflict.sides.map(side => side.id) : []),
+    ...withdrawn.flatMap(({ answer, remaining }) => answer.state === "decided"
+      && (answer.code === "none-holds" || answer.code.startsWith("prevails/") && answer.code !== `prevails/${remaining}`)
+      ? [remaining] : []),
+  ];
   const attacks = resolved.flatMap(pair => pair.code === "none-holds" ? [] : positionAttacks(pair.conflict, pair.code));
-  for (const pair of withdrawn) attacks.push([pair.remaining, pair.remaining]);
+  for (const pair of withdrawn) {
+    if (pair.answer.state === "reopened") attacks.push([pair.remaining, pair.remaining]);
+  }
   const grounded = groundedOutcome(positions.map(position => position.id), attacks, excluded);
   const standing = new Set(grounded.accepted);
   const open = resolved.filter(pair => pair.code === null && pair.conflict.sides.every(side => !grounded.defeated.has(side.id)));
-  const reopened = withdrawn.length > 0 || open.some(pair => pair.answer.state === "reopened");
-  const decided = resolved.some(pair => !pair.computed && pair.code !== null);
+  const reopened = withdrawn.some(pair => pair.answer.state === "reopened") || open.some(pair => pair.answer.state === "reopened");
+  const withdrawnDecided = withdrawn.some(pair => pair.answer.state === "decided");
+  const decided = withdrawnDecided || resolved.some(pair => !pair.computed && pair.code !== null);
   const state: FactState = !positions.length ? "none"
     : reopened ? "reopened"
-    : open.length || !standing.size && !resolved.some(pair => pair.code === "none-holds") ? "awaiting-decision"
+    : open.length || !standing.size && !withdrawnDecided && !resolved.some(pair => pair.code === "none-holds") ? "awaiting-decision"
     : decided ? "decided"
     : resolved.length ? "settled-by-rule" : "uncontested";
   const values = state === "awaiting-decision" || state === "reopened" ? []
