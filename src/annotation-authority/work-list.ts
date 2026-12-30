@@ -2,17 +2,17 @@ import { PROFILE_PIN, TEMPLATE_REF } from "../annotation-trust/profile.js";
 import { parseEntry } from "../annotation-trust/parse.js";
 import { reduceEntries } from "../annotation-trust/reduce.js";
 import type { RejectReason, RequestId, StreamRef } from "../annotation-trust/types.js";
-import { digestOfPreimage } from "../ontology-guardian/canonical.js";
-import { conflictRights, factConflict, readConflictAt, replayConflict } from "./conflict-decisions.js";
+import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
+import { conflictArea, conflictRights, factConflict, readConflictAt, replayConflict } from "./conflict-decisions.js";
 import { lastCoveredRight, readAuthorityAnswer, type Answer } from "./decisions.js";
 import { comparableQuestion } from "./earlier-decisions.js";
 import { framesFor, StaleAnnotationRevision, type AnnotationJournal, type JournalState } from "./journal.js";
 import type { AuthorityRecord } from "./journal-format.js";
 import { answerVocabulary } from "./profile.js";
 import { questionProposal } from "./proposals.js";
-import { questionDigest, streamKey, type Question } from "./questions.js";
+import { questionDigest, streamKey, type DecisionScope, type Question } from "./questions.js";
 import { coveringRight, listDeciders } from "./rights.js";
-import type { RightsSnapshot } from "./scope.js";
+import { containsDay, type RightsSnapshot } from "./scope.js";
 
 const questionKey = (question: Question) => question.scope
   ? digestOfPreimage([question.stream, question.scope]) : streamKey(question.stream);
@@ -228,21 +228,25 @@ export function decideDistinctGroup(journal: AnnotationJournal, snapshot: Rights
   });
 }
 
-export function displayedConflict(question: Question, records: readonly AuthorityRecord[], snapshot: RightsSnapshot, date: string) {
+export function displayedConflict(question: Question, records: readonly AuthorityRecord[], snapshot: RightsSnapshot, date: string):
+  Answer & { scope?: DecisionScope; earlier: readonly Question[] } {
   const scope = question.scope!;
-  const at = { area: scope.area, date: scope.period.from ?? scope.period.to ?? date, qualifiers: scope.qualifiers };
+  const acts = replayConflict(question, records);
+  const at = { area: conflictArea(scope.area, snapshot, acts), date: scope.period.from ?? scope.period.to ?? date,
+    qualifiers: scope.qualifiers };
   const rule = factConflict(question)?.rule;
-  const basis = factConflict(question)?.cells?.find(cell => cell.area === at.area && cell.period.from === scope.period.from)?.basis ?? "";
-  const result = readConflictAt(replayConflict(question, records), at, snapshot, basis, rule);
+  const basis = factConflict(question)?.cells?.find(cell => cell.area === at.area && containsDay(cell.period, at.date)
+    && canonicalBytes(cell.qualifiers) === canonicalBytes(at.qualifiers))?.basis ?? "";
+  const result = readConflictAt(acts, at, snapshot, basis, rule);
   const deciders = [...new Set(conflictRights(question, records, snapshot, date).map(right => right.function))];
   const { answer, code, refusal, failure, priorQuestions, reason } = result;
   if (answer && code) {
-    if (!reason) return { state: "decided" as const, code, decision: answer.frame.entry.revision, right: answer.right!.id,
+    if (!reason) return { state: "decided", code, decision: answer.frame.entry.revision, right: answer.right!.id,
       scope: answer.question?.scope, earlier: priorQuestions };
-    return { state: "reopened" as const, previous: code, decision: answer.frame.entry.revision,
+    return { state: "reopened", previous: code, decision: answer.frame.entry.revision,
       because: reason, act: failure?.frame.entry.revision ?? refusal?.frame.entry.revision ?? null,
       proposal: null, deciders, scope: answer.question?.scope, earlier: priorQuestions };
   }
-  return { state: "awaiting-decision" as const, because: refusal ? "refused" as const : failure?.cause ?? null,
-    act: refusal?.frame.entry.revision ?? null, proposal: null, deciders, earlier: priorQuestions };
+  return { state: "awaiting-decision", because: refusal ? "refused" : failure?.cause ?? null,
+    act: refusal?.frame.entry.revision ?? failure?.frame.entry.revision ?? null, proposal: null, deciders, earlier: priorQuestions };
 }
