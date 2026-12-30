@@ -103,6 +103,16 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
     })));
     return narrower.find(area => local.has(area) || known?.has(area)) ?? conflict.area;
   };
+  const questionFor = (conflict: Conflict, backing: Parameters<typeof conflictQuestion>[3],
+    live?: readonly [boolean, boolean]) => {
+    const area = questionArea(conflict);
+    const scoped = conflictQuestion(conflict, rule, scopeRef, backing, live, area);
+    if (area === conflict.area || framesFor(scoped.stream, records).length) return scoped;
+    // Early journals used the pair alone even when the grants came from a child area.
+    const legacy = conflictQuestion(conflict, rule, scopeRef, backing, live);
+    return framesFor(legacy.stream, records).some(frame => frame.entry.actor.kind === "human"
+      && frame.entry.subjectVersion === legacy.subjectVersion) ? legacy : scoped;
+  };
   const conflicts = positions.flatMap((a, index) => positions.slice(index + 1).flatMap(b => {
     const pair = comparePositions(a, b, areas);
     return pair ? [pair] : [];
@@ -110,7 +120,7 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
   const resolved = conflicts.map(pair => {
     const backing = pair.sides.map(references) as [ReturnType<typeof references>, ReturnType<typeof references>];
     const conflict = backing.every(side => side.length) ? { ...pair, types: [...pair.types, "authority" as const] } : pair;
-    const question = conflictQuestion(conflict, rule, scopeRef, backing, undefined, questionArea(conflict));
+    const question = questionFor(conflict, backing);
     const answer = readQuestion(question, context, at.date);
     return { conflict, question, answer, references: backing, ...pairOutcome(conflict, answer,
       referenceOutcome(backing, rule.between_references, areas, tables.grants)) };
@@ -124,7 +134,7 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
     if (Boolean(a) === Boolean(b) || !ancestors.includes(pair.area)
       || !pair.sides.every(side => containsDay(side.period, at.date))) return [];
     const backing = [a ? references(a) : [], b ? references(b) : []] as const;
-    const question = conflictQuestion(pair, rule, scopeRef, backing, [!!a, !!b], questionArea(pair));
+    const question = questionFor(pair, backing, [!!a, !!b]);
     if (currentStreams.has(streamKey(question.stream))) return [];
     const answer = readQuestion(question, context, at.date);
     const remaining = (a ?? b)!;

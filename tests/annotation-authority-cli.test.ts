@@ -4,8 +4,11 @@ import { join } from "node:path";
 import { Command } from "commander";
 import { expect, it, vi } from "vitest";
 import { captureAnnotationDocuments, readClaimDocuments } from "../src/annotation-authority/collection.js";
+import * as collection from "../src/annotation-authority/collection.js";
 import { openRepositoryAnnotationAuthority } from "../src/annotation-authority/repository.js";
 import { registerAnnotationAuthorityCommands } from "../src/annotation-authority/commands.js";
+import { parseAnnotationAuthority } from "../src/annotation-authority/profile.js";
+import { conflictQuestion } from "../src/annotation-authority/settlement.js";
 import type { GraphNode } from "../src/types.js";
 import { main } from "../src/cli.js";
 
@@ -45,11 +48,15 @@ it("captures two texts, lists the deciding function, decides and reads the fact 
     const { question, answer } = list.questions[0];
     expect(answer.deciders).toEqual(["editor"]);
     expect(question.citations.map((citation: { quote: string }) => citation.quote).sort()).toEqual(["30 days", "45 days"]);
-    const note = await run("note", question.stream.subjectRef, question.stream.slot, "Check the original permit",
-      "--version", question.subjectVersion, "--revision", String(list.revision), "--actor", "visitor");
+    const noteArgs = ["note", question.stream.subjectRef, question.stream.slot, "Check the original permit",
+      "--version", question.subjectVersion, "--revision", String(list.revision), "--actor", "visitor",
+      "--request-id", randomUUID()];
+    const note = await run(...noteArgs);
+    expect(await run(...noteArgs)).toEqual(note);
     expect(await run("trail", question.stream.subjectRef, question.stream.slot)).toContainEqual(note.records[0]);
     expect(note.records[0].entry).toMatchObject({ stream: { slot: expect.stringMatching(/^note\//) },
       action: { kind: "assert", value: { kind: "note", text: "Check the original permit" } } });
+    expect(await run("trail", question.stream.subjectRef, note.records[0].entry.stream.slot)).toEqual(note.records);
     expect(await run("list")).toMatchObject({ questions: [{ answer: { state: "awaiting-decision" } }] });
     const chosen = question.evidence.sides.find((position: { value: number }) => position.value === 30);
     await run("decide", question.stream.subjectRef, question.stream.slot, `prevails/${chosen.id}`, "--version",
@@ -103,7 +110,7 @@ it("syncs a withdrawn period strictly inside the surviving claim's period", () =
   }
 });
 
-it("keeps decisions for sibling areas and a later historical observation on resync", () => {
+it.each([false, true])("keeps scoped decisions stable on resync (legacy decision: %s)", legacy => {
   const root = mkdtempSync(join(process.cwd(), "annotation-area-windows-test-"));
   try {
     writeProject(root);
@@ -131,6 +138,20 @@ it("keeps decisions for sibling areas and a later historical observation on resy
     for (const { question } of repo.list(date).questions.filter(item => item.question.kind === "source-rank")) {
       revision = repo.decide({ stream: question.stream, version: question.subjectVersion, code: "reference",
         actor: "editor", functions: ["editor"], revision, requestId: randomUUID() }).revision;
+    }
+    if (legacy) {
+      const fact = { subject: "permit", kind: "duration", area: "north", date: "2026-07-01" };
+      const pair = repo.fact(fact).conflicts[0]!;
+      const rule = parseAnnotationAuthority(profile)!.claim_kinds.duration!;
+      const old = conflictQuestion(pair.conflict, rule, profile.id, pair.references);
+      const revision = repo.publish([old], date);
+      repo.decide({ stream: old.stream, version: old.subjectVersion, code: "none-holds",
+        actor: "editor", functions: ["editor"], revision, requestId: randomUUID() });
+      repo.sync(date);
+      expect(repo.fact(fact)).toMatchObject({ state: "decided", values: [] });
+      expect(repo.list(date).questions.find(({ question }) => question.stream.subjectRef === old.stream.subjectRef)?.answer)
+        .toMatchObject({ state: "decided", code: "none-holds" });
+      return;
     }
     repo.sync(date);
     const conflicts = repo.list(date).questions.filter(item => item.question.kind === "conflict" && item.question.area !== "harbour");
@@ -228,6 +249,40 @@ it("captures assistant semantic input when the raw sidecar has no matching docum
   } finally {
     process.argv = argv;
     log.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("captures and prunes finalize-update claims before merging into the graph", async () => {
+  const root = mkdtempSync(join(process.cwd(), "annotation-finalize-update-test-"));
+  try {
+    writeProject(root);
+    const stateDir = join(root, ".engram");
+    captureAnnotationDocuments(root, stateDir, [{ edges: [], nodes: [permit("deleted.md", 30)] }]);
+    const detectPath = join(stateDir, "detect.json");
+    const astPath = join(stateDir, "ast.json");
+    const graphPath = join(stateDir, "graph.json");
+    writeFileSync(detectPath, JSON.stringify({ files: { code: [], document: ["new.md"] }, deleted_files: ["deleted.md"] }));
+    writeFileSync(astPath, JSON.stringify({ nodes: [permit("new.md", 45)], edges: [] }));
+    writeFileSync(graphPath, JSON.stringify({ nodes: [], links: [] }));
+    const original = collection.captureAnnotationDocuments;
+    const stop = new Error("Stopped after capturing claims and before merging");
+    const capture = vi.spyOn(collection, "captureAnnotationDocuments").mockImplementation((...args) => {
+      original(...args);
+      throw stop;
+    });
+    try {
+      const { main: runtime } = await import("../src/skill-runtime.js");
+      await expect(runtime(["node", "skill-runtime", "finalize-update",
+        "--detect", detectPath, "--ast", astPath, "--existing-graph", graphPath, "--root", root,
+        "--graph-out", graphPath, "--report-out", join(stateDir, "report.md"),
+        "--analysis-out", join(stateDir, "analysis.json"), "--cost-out", join(stateDir, "cost.json"),
+      ])).rejects.toBe(stop);
+      expect(readClaimDocuments(stateDir)).toMatchObject([{ file: "new.md", nodes: [{ days: 45 }] }]);
+    } finally {
+      capture.mockRestore();
+    }
+  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
