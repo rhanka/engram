@@ -64,21 +64,23 @@ describe("image dataprep", () => {
     const root = makeTempDir();
     const directImage = join(root, "diagram.png");
     const cropDir = join(root, ".engram", "converted", "pdf", "manual_images");
-    const cropImage = join(cropDir, "page-2.png");
+    const cropImage = join(cropDir, "page-02.png");
+    const outOfRangeCrop = join(cropDir, "page-3.png");
     const markdown = join(root, ".engram", "converted", "pdf", "manual.md");
     mkdirSync(cropDir, { recursive: true });
     writeFileSync(directImage, "png", "utf-8");
     writeFileSync(cropImage, "png", "utf-8");
+    writeFileSync(outOfRangeCrop, "png", "utf-8");
     writeFileSync(markdown, "# Manual", "utf-8");
 
     const manifest = buildImageDataprepManifest({
       root,
       mode: "assistant",
-      detection: detection(root, [directImage, cropImage]),
+      detection: detection(root, [directImage, cropImage, outOfRangeCrop]),
       pdfArtifacts: [{
         sourceFile: join(root, "manual.pdf"),
         markdownPath: markdown,
-        imagePaths: [cropImage],
+        imagePaths: [cropImage, outOfRangeCrop],
         provider: "mistral-ocr",
         mode: "auto",
         status: "converted",
@@ -98,8 +100,13 @@ describe("image dataprep", () => {
       }],
     });
 
-    expect(manifest.artifact_count).toBe(2);
-    expect(manifest.artifacts.map((artifact) => artifact.source_kind).sort()).toEqual(["direct_image", "ocr_crop"]);
+    expect(manifest.artifact_count).toBe(3);
+    expect(manifest.artifacts.find(artifact => artifact.path === directImage)).toMatchObject({
+      source_file: directImage,
+      source_page: 1,
+      source_kind: "direct_image",
+    });
+    expect(manifest.artifacts.find(artifact => artifact.path === outOfRangeCrop)?.source_page).toBeNull();
     expect(manifest.artifacts.find((artifact) => artifact.path === cropImage)).toMatchObject({
       source_file: join(root, "manual.pdf"),
       source_page: 2,
