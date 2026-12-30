@@ -241,6 +241,8 @@ engram profile report --profile-state .engram/profile/profile-state.json \
   --graph .engram/graph.json --out .engram/profile/profile-report.md
 ```
 
+Set `ENGRAM_STATE_DIR` to override the default `.engram` state directory. Relative values are resolved from the workspace root. An explicit state path or `outputs.state_dir` takes precedence. The `profile dataprep --out-dir` flag resolves relative paths from the current working directory.
+
 Registries are normalized into ordinary extraction fragments with stable IDs and profile attributes, so external authoritative data and extracted mentions live in the same graph.
 
 ### Canonical entities and cross-source reconciliation

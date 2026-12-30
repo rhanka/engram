@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { DEFAULT_ENGRAM_STATE_DIR, projectConfigNames } from "./paths.js";
+import { DEFAULT_ENGRAM_STATE_DIR, projectConfigNames, stateDirFromEnv } from "./paths.js";
 import { listGraphStoreIds } from "./storage/registry.js";
 
 import type {
@@ -335,9 +335,9 @@ export function normalizeProjectConfig(
 
   const resolvedSourcePath = resolve(sourcePath);
   const configDir = dirname(resolvedSourcePath);
-  const defaultStateRoot = basename(configDir) === DEFAULT_ENGRAM_STATE_DIR
-    ? configDir
-    : join(configDir, DEFAULT_ENGRAM_STATE_DIR);
+  const configInStateDir = basename(configDir) === DEFAULT_ENGRAM_STATE_DIR;
+  const workspaceRoot = configInStateDir ? dirname(configDir) : configDir;
+  const defaultStateRoot = resolve(workspaceRoot, stateDirFromEnv() ?? DEFAULT_ENGRAM_STATE_DIR);
   const profile = asRecord(config.profile) as EngramProjectConfigProfile;
   const inputs = asRecord(config.inputs) as EngramProjectInputs;
   const dataprep = asRecord(config.dataprep) as EngramDataprepPolicy;
