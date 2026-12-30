@@ -10,7 +10,7 @@ Rules:
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and rebuild/update the graph when appropriate
 - Before deep graph traversal, prefer `engram summary --graph .engram/graph.json` for compact first-hop orientation
 - For review impact on changed files, use `engram review-delta --graph .engram/graph.json` instead of generic traversal
-- After modifying code files in this session, run `npx engram hook-rebuild` to keep the graph current
+- After modifying code files in this session, run `npx engram hook-rebuild` to keep the graph current (it skips when available memory is low or another rebuild is running)
 
 ## npm Trusted Publishers (owner rule, 16/12/2026)
 
