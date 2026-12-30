@@ -73,7 +73,9 @@ export function openRepositoryAnnotationAuthority(root: string, options: { state
       const relevant = current.claims.filter(claim => claim.subject === fact.subject && claim.kind === fact.kind);
       const grants = tables.grants.filter(grant => grant.claimKind === fact.kind);
       const dates = new Set([
-        ...relevant.flatMap(claim => [...periodBoundaries(claim.period), ...(claim.replacedFrom ? [claim.replacedFrom] : [])]),
+        ...relevant.flatMap(claim => [
+          ...periodBoundaries(claim.period), ...periodBoundaries({ from: claim.replacedFrom ?? null, to: null }),
+        ]),
         ...grants.flatMap(grant => periodBoundaries(grant.period)),
       ]);
       const orderedDates = [date, ...[...dates].filter(on => on < date).sort().reverse(),
