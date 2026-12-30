@@ -70,7 +70,8 @@ The conflict record of the first path is the closest thing to a detection. It li
 | **Grant** | The statement that gives a source its rank | The rank itself, which only a person confers |
 | **Right** | The statement that lets a function answer questions | The base's writer check, which says who may write in a stream |
 | **Covered act** | A human act that passed the three tests of §3.1 on the day it was written. Any other is *uncovered* | An act that the base accepts |
-| **Position** | The claims that give the same value for the same area, period and qualifiers | One claim |
+| **Position** | The live claims that give the same value where the reader asks, whatever area, period and qualifiers they state (§5.3) | One claim |
+| **Scope** | The area, the period and the qualifiers that an answer to a conflict applies to (§5.8) | The base's `scopeRef` and the status-confidence `scope` |
 | **Question** | A closed choice put to a person | The base's `needs-elicitation`, a free question about one value |
 | **Record** | The registry entry that fixes the identity of an entity. Libraries call it an authority record | A source |
 
@@ -87,14 +88,15 @@ type Question = {
   stream: StreamRef;             // base type. subjectRef is a digest of the key alone
   about: string;                 // the claim kind or the node type
   area: string;                  // decides who can answer
+  scope: DecisionScope | null;   // for a conflict, where the answer applies (§5.8). Its area is the one above
   answers: readonly string[];    // closed list, computed from the inputs
-  subjectVersion: string;        // digest of the inputs and the answers
+  subjectVersion: string;        // digest of the inputs, the answers and the scope
 };
 type Cause = "unknown-answer" | "without-right" | "narrower-right";
 type Answer =
   | { state: "decided"; code: string; decision: number; right: string }
   | { state: "reopened"; previous: string; decision: number;        // the earlier decision
-      because: "inputs-changed" | Cause; act: number | null;        // the act that withholds the value
+      because: "inputs-changed" | "refused" | Cause; act: number | null;   // the act that withholds the value
       proposal: string | null; deciders: string[] }
   | { state: "awaiting-decision"; because: "refused" | Cause | null; act: number | null;
       proposal: string | null; deciders: string[] };
@@ -103,17 +105,17 @@ type Answer =
 | Kind · slot | Key, which never changes | Inputs, whose change reopens the question | Area | Answers |
 |---|---|---|---|---|
 | `source-rank` · `rank` | The grant | The fields of the grant and its basis | That of the grant | `reference`, `contributing`, `excluded` |
-| `conflict` · `outcome` | The two positions | The reference grants behind each position, whether each still has a live claim, the declaration of the claim kind | The smaller of the two | `prevails/<position>` for each side, `both-hold/<reason>`, `none-holds` |
+| `conflict` · `outcome` | The subject, the claim kind and the two values | In each part of the scope: the live claims about the fact, the grants that make their sources a reference, the declaration of the claim kind (§5.8) | That of the scope | `prevails/<value>` for each side, `both-hold/<reason>`, `none-holds` |
 | `mention` · `referent` | The document digest, the offsets, the node type | The candidate records | That of the document | `record/<id>` for each candidate, `none-of-these` |
 | `identity` · `identity` | The two records | Their node types | The smallest that contains both records | `same`, `distinct` |
 
 A question whose area is not known belongs to the root area.
 
-1. **Key and inputs are separate.** The key names the stream, so a question keeps its history. A changed input gives a new `subjectVersion`, which withholds the earlier decision and asks again. The base already behaves this way.
+1. **Key and inputs are separate.** The key names the stream, so a question keeps its history. A changed input gives a new `subjectVersion`, which withholds the earlier decision and asks again. The base already behaves this way. For a conflict, only the part of the scope that changed is asked again (§5.8).
 2. **An answer is an ordinary act.** An AI may assert one, flag it as ambiguous or ask something. Only a human confirms, corrects or rejects. A human may also answer without any AI proposal.
 3. **Questions are computed, not stored.** A question that received an act stays listed even if a later run no longer raises it. With each human act, the host keeps a copy of the question as shown, with its claims, candidates and reasons. The act names this copy by reference and digest in `evidence.sourceRows`, an existing field, so the trail shows what the person saw.
-4. **An earlier decision is offered, never transferred.** When a new edition repeats the same passage or the same two values, the read lists the earlier decision beside the new question.
-5. **The answer vocabulary has its own pin.** Its digest covers the grammar: the format name, the four kinds, the code templates such as `prevails/<position>`, and the reasons. The codes of one question are covered by its `subjectVersion`. A position is named by the digest of its value, area, period and qualifiers. A new version of the companion that leaves the grammar unchanged keeps every decision valid.
+4. **An earlier decision is offered, never transferred.** When a new edition repeats the same passage, the read lists the earlier decision beside the new question. A conflict between the same two values keeps its question and its earlier answers (§5.8).
+5. **The answer vocabulary has its own pin.** Its digest covers the grammar: the format name, the four kinds, the code templates such as `prevails/<value>`, and the reasons. The codes of one question are covered by its `subjectVersion`. A side of a conflict is named by the digest of its value. A new version of the companion that leaves the grammar unchanged keeps every decision valid.
 
 ### 3.1 The check before the write
 
@@ -125,7 +127,7 @@ The right is therefore checked before the act is written. Engram provides a pure
 |---|---|
 | `unknown-answer` | The code is not in the closed list. This also applies to an AI proposal |
 | `without-right` | No right held by the writer covers the question that day |
-| `narrower-right` | A right covers it, and is narrower than the right of the last covered act (§4.2) |
+| `narrower-right` | A right covers it, and is narrower than the right of the last covered act (§4.2) or, for a conflict, of an act that counts in its scope (§5.8, point 5) |
 
 A refused act writes nothing. The question stays as it was, and an AI proposal stays open for the person who holds the right. Someone without the right can still leave a note on the question.
 
@@ -148,7 +150,9 @@ A log can be imported, replayed, or written by a host that skipped the check. Th
 
 Only the first line returns an answer. On the others the earlier decision, when there is one, is shown and not applied, because the base itself no longer returns it (`src/annotation-trust/reduce.ts:211-215`). One covered `assert` repairs the stream: it names the uncovered act in `replacesHuman`, and its own right is measured against the last covered act. An act that did not move the human head changes nothing. A log that breaks the rules of the base is refused by the base first.
 
-The companion may withhold what the base trusts, never the reverse.
+**A conflict** has answers for several scopes on one stream. The three tests then apply to each human act that needs a right (§3.1), whether or not it moved the head, and the table of §5.8, point 2, takes the place of the one above.
+
+The companion may withhold what the base trusts, never the reverse. For a conflict, this is judged when each answer is written (§7, guarantee 3).
 
 ## 4. Authority
 
@@ -213,7 +217,7 @@ type Right = {
 - **Declared.** The other rights are rows of a table (§5.1). Being the author of a document, its recipient or a senior manager gives no right.
 - **Held by a function.** The host says which functions the writer held on the day of the act, as it already checks live permissions (base §2, Authority). No personal name enters the profile or the tables.
 - **Judged on the day of the act.** The day is the UTC date of `recordedAt`. A right that ends later does not undo the decision.
-- **Wide enough to replace.** A right can replace or refuse an earlier covered act only if it covers at least the same kinds of question, the same facts and the same area as the right of that act. The period does not count. This also holds while the decision is reopened. The root right is wider than any other, so a decision can always be replaced, even after its area has left the tree.
+- **Wide enough to replace.** A right can replace or refuse an earlier covered act only if it covers at least the same kinds of question, the same facts and the same area as the right of that act. The period does not count. This also holds while the decision is reopened. The root right is wider than any other, so a decision can always be replaced, even after its area has left the tree. For a conflict, §5.8, point 5, says which earlier acts are compared.
 - **Delegated downwards only.** A delegated right cites the text that delegates it, stays within the questions, area and period of its parent, and lapses with it.
 
 Two people who hold the same function can replace each other's decision. The act then names the decision it replaces, so the change is visible. A second person can be required later (§10, point 4).
@@ -302,8 +306,8 @@ Each field is read on the node or the relation, then in its `attributes`, where 
 Detection makes no model call.
 
 1. **Group.** Claims about the same subject and claim kind are compared. Two claims are set apart only when both state a qualifier and the two values differ. A qualifier stated on one side only does not hide the contradiction. A claim whose subject or value is still an open mention waits for §6.
-2. **Keep the live claims.** For an area and a date, keep the claims whose area contains the area asked and whose period contains the date. A claim for a smaller area does not answer for the whole. Leave out a claim whose source is `excluded`, whose edition was replaced, or that a person rejected in the base. What is left out is listed with its cause.
-3. **Form positions.** Claims with the same value, area, period and qualifiers form one position. `8.20` and `8.2` are the same decimal (`src/decimal.ts:3`). Units are never converted.
+2. **Keep the live claims.** For an area, a date and a value of each qualifier, keep the claims whose area contains the area asked, whose period contains the date, and that state no other value for these qualifiers. A claim for a smaller area does not answer for the whole. Leave out a claim whose source is `excluded`, whose edition was replaced, or that a person rejected in the base. What is left out is listed with its cause.
+3. **Form positions.** Live claims with the same value form one position, whatever area, period and qualifiers they state. A reference behind one of these claims backs the position. `8.20` and `8.2` are the same decimal (`src/decimal.ts:3`). Units are never converted.
 4. **Compare.** Two positions with different values contradict each other.
 
 Periods are compared as ISO days with both ends included, which is the closed convention of engram (`src/temporal-interval.ts:2`). The existing helper needs a number as its start (`src/temporal-interval.ts:24-34`), so the companion has its own comparison.
@@ -317,7 +321,7 @@ The number of sources on a side is shown, copies counted once, and settles nothi
 | Type | Known by | Meaning |
 |---|---|---|
 | `value` | Computed | Same area and period, different values |
-| `area` | Computed | One position holds in an area that contains the area of the other |
+| `area` | Computed | One claim holds in an area that contains the area of the other |
 | `period` | Computed | The periods overlap without being equal. The earlier statement may simply have ended |
 | `authority` | Computed | A reference backs each position |
 | `definition` | Proposed | One word covers two notions |
@@ -325,41 +329,40 @@ The number of sources on a side is shown, copies counted once, and settles nothi
 | `use` | Proposed | Each value is right for a different use |
 | `identity` | Proposed | The claims concern two different subjects |
 
-A contradiction carries every computed type that applies. A proposed type is the answer `both-hold/<reason>`, which an AI or a person puts forward and a covered decision accepts. The reasons are `area`, `period`, `definition`, `stage`, `use` and `identity`. This answer names the detail that was missing. Once the claims carry it, as a qualifier, an area, a period or another subject, the next run no longer compares them. This is how two facts that look alike are told apart.
+`value`, `area` and `period` compare a claim of one side with a claim of the other. A contradiction carries every computed type that applies. A proposed type is the answer `both-hold/<reason>`, which an AI or a person puts forward and a covered decision accepts. The reasons are `area`, `period`, `definition`, `stage`, `use` and `identity`. This answer names the detail that was missing. Once the claims carry it, as a qualifier, an area, a period or another subject, the next run no longer compares them. This is how two facts that look alike are told apart. The answer is then reopened, because its claims changed, and a person confirms it (§5.8).
 
 ### 5.5 What settles a contradiction, and who decides
 
-For each pair of positions, the first line that applies wins:
+For each pair of positions where the reader asks, the first line that applies wins:
 
-1. A person's decision, covered by a right.
+1. A person's decision, covered by a right (§5.8).
 2. A position backed by a reference prevails over one that is not.
-3. Between two references, the rule of the claim kind applies: the narrowest area, the widest area, or the source that delegated its authority to the other, directly or through a chain.
+3. Between two references, the rule of the claim kind applies: the narrowest area, the widest area, or the source that delegated its authority to the other, directly or through a chain. If a side has several references, every pair of references must give the same side.
 4. A person decides. The function comes from §4.2.
 
-Lines 2 and 3 are computed at each read, labelled as computed and never stored. They do not apply to a pair whose proposal was refused by a person who holds the right. An uncovered act does not stop them by itself.
+Lines 2 and 3 are computed at each read, labelled as computed and never stored. Where a covered answer or refusal counts on one conflict of a fact, they settle nothing about that fact (§5.8, point 4). An uncovered act does not stop them by itself.
 
 **More than two positions.** A decision for A over B sets B aside and says nothing about A and C. In an open pair, each position sets the other aside. `both-hold` sets neither aside, and `none-holds` sets both. A position stands once everything that would set it aside has itself fallen, so a circle of decisions leaves no value. This is the grounded extension of an argumentation framework. It is unique, and the order of the inputs does not matter.[^dung]
 
-**When the inputs of a decision change.** The next rules are not part of that framework. The companion adds them so that a person's decision is never reversed without a person.
+**When the inputs change.** The next rules are not part of that framework. The companion adds them so that a person's decision is never reversed without a person.
 
-- A decision is reopened when a reference appears or disappears behind one of its positions, when a position loses its last live claim, or when the declaration of the claim kind changes. An uncovered act reopens it too (§3.2).
-- A position that a person set aside does not come back because the other side disappeared. The state is `reopened`, without a value. If the position that was set aside disappears, the other one is `uncontested`.
-- While a decision is reopened, lines 2 and 3 apply only if they agree with it. The state is then `settled-by-rule`, and the earlier decision is shown beside the value.
+- A person's decision is reopened wherever something it rests on has changed. No rule and no remaining text takes its place (§5.8).
 - A win computed by line 2 or 3 is not a decision and is not protected. If the reference is withdrawn, the other side is `uncontested` again, with its rank shown.
-- One more ordinary source reopens nothing. The read shows the claims that the act did not cite.
 
 ### 5.6 States
 
 | State | When | What the reader gets |
 |---|---|---|
 | `none` | No claim holds there on that date | Nothing |
-| `uncontested` | No two live claims contradict each other | The value, or one value per stated qualifier, and the rank of its sources. Not contradicted does not mean confirmed |
-| `settled-by-rule` | Lines 2 and 3 leave a single value | The value, marked as computed, with the grant, and the earlier decision when there is one |
-| `decided` | A decision was needed and nothing remains open | The value, the decision and its right. For `both-hold`, each value with the reason. For `none-holds`, no value |
-| `awaiting-decision` | Several values can still be right | No value. Every position with its citations, the AI proposal, and the functions that can decide |
-| `reopened` | A decision exists, and its inputs changed or an uncovered act followed it | The same, with the earlier decision and the cause |
+| `uncontested` | No two live claims contradict each other, and no decision counts there | The value and the rank of its sources. Not contradicted does not mean confirmed |
+| `settled-by-rule` | Lines 2 and 3 leave a single value | The value, marked as computed, with the grant |
+| `decided` | A decision counts there and nothing remains open | The value, the decision and its right. For `both-hold`, each value with the reason. No value for `none-holds`, for a circle of decisions, or when no live claim states the chosen value |
+| `awaiting-decision` | Several values can still be right, or a refusal waits for an answer | No value. Every position with its citations, the AI proposal, and the functions that can decide |
+| `reopened` | A decision exists, and its inputs changed, or a refusal or an uncovered act followed it | The same, with the earlier decision and the cause |
 
-A read names the subject, the claim kind, the area, the date and, when they matter, the qualifiers. The work list contains a pair as soon as both of its positions are undecided on one day of their common period.
+When several states fit, the read gives the first of `none`, `reopened`, `awaiting-decision`, `decided`, `settled-by-rule` and `uncontested`.
+
+A read names the subject, the claim kind, the area, the date and, when they matter, the qualifiers. A read that leaves out a qualifier gets one result for each stated value and one for any other value. The work list is described in §5.8, point 6.
 
 ### 5.7 Examples
 
@@ -373,12 +376,12 @@ The survey register gives 8.2 m for the north basin from 1 January 2026. The pil
 | The basin lead decides for the register, under a right that ends on 30 June | `decided` | 8.2 m. The decision outlives the right |
 | A person without a right confirms an AI proposal for the notes | `awaiting-decision` | None. The act is refused before it is written, and the proposal stays open for the basin lead |
 | An imported log holds an act without a right, in favour of the notes, after the lead's decision | `reopened` | None. The read shows the lead's decision, that act and the cause `without-right` |
-| After the lead's decision, a dredging report gives 7.9 m | `awaiting-decision` | None. The decision stands, and the third position has not been compared |
+| After the lead's decision, a dredging report gives 7.9 m | `reopened` | None. The lead had not seen the third text. Once the decision is given again, 7.9 m still waits for an answer |
 | The decision was for the notes, then the register becomes the reference | `reopened` | None until a person confirms or changes it |
-| The decision was for the register, then the register becomes the reference | `settled-by-rule` | 8.2 m, with the earlier decision |
+| The decision was for the register, then the register becomes the reference | `reopened` | None until a person confirms it, although the rule agrees |
 | The decision was for the register, then its claim is withdrawn | `reopened` | None. The notes do not win by default |
 | Nobody decided, the register was the reference, then its claim is withdrawn | `uncontested` | 7.6 m, with the rank `unknown` |
-| A person answers `both-hold/definition`: one depth is at low tide, the other at mean tide | `decided` | Two values. Once each claim states its `tide_reference`, they are set apart and no longer contradict each other |
+| A person answers `both-hold/definition`: one depth is at low tide, the other at mean tide | `decided` | Two values. Once each claim states its `tide_reference`, they no longer contradict each other, and a person confirms the answer |
 
 **Nested areas.** The harbour rules set 6 knots for vessels under 20 m in the whole harbour, the basin rules set 4 knots in the north basin, and both are references. With `between_references: narrowest`, the limit is 4 knots in the north basin and 6 elsewhere. With `none`, a person decides for the north basin.
 
@@ -386,123 +389,143 @@ The survey register gives 8.2 m for the north basin from 1 January 2026. The pil
 
 ### 5.8 Decision scope across areas and periods
 
-Three reviews of the implementation found the same class of defect. When a narrower area or period appeared, engram opened an empty question beside a person's decision, then let a rule settle it or showed the only text left. On 29 December 2026 the owner asked for a written rule before the next fix. This section is that rule. Where an earlier section says otherwise, this one prevails. It ends with the list of what it replaces.
+Three reviews of the implementation found the same class of defect. When a narrower area or period appeared, engram opened an empty question beside a person's decision, then let a rule settle it or showed the only text left. On 29 December 2026 the owner asked for a written rule before the next fix. This section is that rule. It concerns `conflict` questions.
 
-**The rule.** A decision applies to its area and its period, and to everything inside them. Any change to what it rests on asks the question again. Inside that scope, the reader gets what the decision gave or no value, until a person answers again.
+**The rule.** An answer applies to its area and its period, and to everything inside them. Any change to what it rests on asks the question again. Until a person answers, the reader gets no value there, and sees both cited texts and who can decide.
 
-It concerns `conflict` questions. A *decision* is a covered act (§2) that gives an answer. In this section, *covers* speaks of its scope, not of the right behind it. A conflict *awaits an answer* when it is `reopened`, or `awaiting-decision` while neither of its values is set aside.
+Everything below is said of a *point*: one area, one day and one value for each qualifier. An *answer* is a covered act (§2) that asserts, confirms or corrects. A *refusal* is a covered act that rejects.
 
-**1. One question per conflict.** A conflict is two different values, compared as in §5.3, for one subject and one claim kind. The stream key holds these and nothing else.
+**1. One question per conflict.** A conflict is two different values for one subject and one claim kind. The stream key holds these and nothing else.
 
 ```ts
 type DecisionScope = { area: string; period: Period; qualifiers: Record<string, JsonValue> };
 // stream key of a conflict: [subject, claim kind, the two values]
-// scope: a field of the question as shown, covered by its subjectVersion. Its area is the area of the question (§3).
-// An act names one question, so it has one scope.
+// scope: a field of the question as shown, covered by its subjectVersion. An act names one question, so it has one scope.
 ```
 
-- The area and the date being read stay out of the key. So do the area, the period and the qualifiers of the claims. A new edition or a local text with the same two values therefore finds the earlier decision.
-- A decision is found through the question kept with it. Its two values are compared under the declaration in force, so a change of `compare` does not detach it.
+- The areas, periods and qualifiers of the texts stay out of the key, and so do those of the read. A new edition or a local text with the same two values therefore finds the earlier answers.
 - An answer names a value, as in `prevails/<value>`, and means the same thing in every scope.
-- With `compare: none`, the two passages take the place of the two values. The scope is the area given when the pair was raised.
+- A scope is not limited by what it leaves out: a bound of its period, or the value of a qualifier.
+- An act belongs to the conflict that its two values form under the declaration in force. A change of `compare` therefore reopens an answer and never loses it, even if the two values become equal. The next answer goes to the stream of the values as they are now compared.
+- With `compare: none`, the two passages take the place of the two values, and the answer rests on them. The scope is the area given when the pair was raised, with `period: { from: null, to: null }` and `qualifiers: {}`.
 
-At `be7d615db`, the area being read can enter the key (`src/annotation-authority/settlement.ts:48`). The rest of the key is made of positions, which hold an area and a period (`src/annotation-authority/positions.ts:37-39`). An answer given for the wider area counts only if nothing has changed since (`src/annotation-authority/facts.ts:112-114`).
+**2. Which answer counts.** At each point, the answer for the smallest area counts. Between two answers for the same area, the last one written counts. Periods and qualifiers say where an answer applies, and give no priority. This order is total: the areas that contain a point form a line, and acts are written one after the other.
 
-**2. Inheritance.** A decision covers every area inside its area and every day of its period. It covers no wider or neighbouring area, and no other day. Qualifiers bound it in the same way: an answer for small vessels covers small vessels only, and an answer without a qualifier covers them all.
+| Act for a scope | Where an answer for the same or a wider area counts | Where no answer counts |
+|---|---|---|
+| Answer | Takes its place | Counts |
+| Refusal | Reopens it if it gave the refused answer. Otherwise changes nothing | The conflict waits for an answer |
+| Uncovered act | Reopens it where a covered act would have changed it | Changes nothing, and is shown |
 
-- **The narrowest decision applies.** The narrowest area comes first, as for ranks (§4.1, rule 4), then the period inside the other, then the scope with more qualifiers. If these do not separate two decisions, the later one replaces the earlier one on their common days, as in the base.
-- **A narrower decision keeps its place**, even while it is reopened. The wider one does not come back there, and a later answer for the wider area leaves it in place.
-- **The scope offered** is the widest area where the conflict awaits an answer, then the longest run of days. Its qualifiers are those of the decision to confirm or, without one, those that either side states. The question shows what the reader already gets inside it, such as a value given by a rule or by a narrower decision. The answer takes the place of all this except the narrower decisions, so a narrower decision that is reopened is offered apart. A person may choose another scope inside the conflict. Engram then builds the question of that scope, and the act keeps it.
-- **The right.** An answer that takes the place of a decision or of a refusal, even in a part of its scope, needs a right at least as wide as the one used for it (§4.2), also while it is reopened. The functions listed are those that pass this test.
-- **The tree.** An area added later is compared with the nearest area above it that the kept tree knows. If the area of a decision leaves the tree, the conflict is `reopened` in the nearest area that contained it, until a person answers there under the new tree.
+None of them touches an answer for a smaller area, even a reopened one, so an answer for the harbour leaves the answer for the north basin in place. In one area, a later answer for a whole year does replace an earlier one for one month or for small vessels only, and the question shows it first (point 6). There is one exception: an uncovered act whose question or snapshot cannot be found has no known scope, so it reopens every answer on its stream.
 
-**3. Reopening.** The question kept with the act holds the inputs of its whole scope, with their areas and days. A read takes those that applied at its area and date, and compares them with those that apply there now. If they are the same, the decision holds. If not, it is `reopened` at that area and date, and only there. The inputs are:
+**When the area tree changes.** An area added later is read as the one above it. An answer stops applying where its area no longer contains the point, or has left the tree. Wherever a change of the tree would make another act count, or none, the conflict waits for a new answer. For an area that has left the tree, it waits in the nearest area above it that is left, and not in the others inside that one. The read knows the earlier trees, because each act names the one of its day in its rights snapshot (§3.1).
 
-- every live claim about the fact, whatever its value, by source, edition, value and qualifiers. Claims that a qualifier sets apart are about another fact;
-- the grants that make these sources a reference there (§4.1), by every field except the period;
-- the declaration of the claim kind.
+**3. What an answer rests on.** For each part of its scope, the question kept with an act (§3, rule 3) records the declaration of the claim kind, every live claim about the fact (§5.3) by source, edition, value and qualifiers, and the grants that make these sources a reference there. The read compares this with what applies now. Where they differ, the conflict is `reopened`, and only there.
 
-A new text, a new edition, a withdrawn, excluded or rejected claim, and a new or ended grant are all changes, even when they agree with the decision. These are not: the answer to another conflict, a `contributing` rank for a source that had none, an incomplete claim (§5.2), a document extracted again with the same claims, and anything that the question already showed, such as the stated end of a grant. A change that is undone restores the decision.
+- **Changes:** a new text, a new edition, a withdrawn, excluded or rejected claim, and a new, replaced or ended grant, even when they agree with the answer.
+- **Not changes:** the answer to another conflict, a `contributing` rank for a source that had none, an incomplete claim (§5.2), a document extracted again with the same claims, and anything that the question already showed, such as the stated end of a grant.
 
-While a decision is reopened:
+A change that is undone restores the answer.
 
-- The fact has no value there, and it is `reopened` even if another of its conflicts is `awaiting-decision`. The reader gets the earlier decision with its scope, what changed, both texts, any other live claim, and the functions that can decide. A text that is gone is shown as the person saw it, and marked as gone.
-- Lines 2 and 3 of §5.5 cannot end it, even when they agree with the decision.
-- It ends when a person answers for that scope. With more than two values, it also ends when another decision holds there, and each of its two values is set aside by such a decision or no longer claimed.
+**4. A person before any rule.** Where an answer or a refusal counts on one conflict of a fact, reopened or not, lines 2 and 3 of §5.5 settle nothing about that fact, even when they agree with it.
 
-Where a decision holds, lines 2 and 3 never set aside a value that it keeps, so a third value backed by a reference still awaits an answer. If no live claim states that value there, no other value takes its place. If nothing is claimed at all, the state is `none`.
+- While a conflict is reopened or a refusal waits, the fact has no value there. Neither a rule nor an answer to another conflict ends this. The state is `reopened` if a person had answered, and `awaiting-decision` otherwise.
+- The value that an answer chose keeps its weight against the others (§5.5) even if no live claim states it any more. It is not returned, and no other value takes its place without a person. If nothing at all is claimed there, the state is `none`.
+- The reader gets the earlier answer with its scope, what changed, both texts, any other live claim, and the functions that can decide. A text that is gone is shown as the person saw it, and marked as gone.
 
-A refusal has a scope too, and lines 2 and 3 cannot end it either. As in the base, the refusal of a proposal counts only if no decision held there when it was written. Refusing a proposal that contradicts a decision therefore leaves the decision in place.
+**5. The right.** An answer or a refusal needs a right at least as wide (§4.2) as the right of every answer and refusal that counts where it would itself count, on every conflict of the fact, reopened or not. The check before the write (§3.1) therefore reads the acts of all these conflicts, and the functions listed are those that pass it. A narrower right cannot end a wider answer, either directly or through a third value.
 
-**Several decisions on one stream.** The base keeps one human head per stream (§3.1), and an answer for another scope moves it. The base does not change. The companion reads each act against the stream as it stood when the act was written, with the version that the act names. It already does so for refusals (`src/annotation-authority/decisions.ts:68`).
+**6. The work list.** `sync` lists every scope where a conflict waits for an answer: where it is reopened, where a refusal waits, and where nothing settles it while neither value has fallen (§5.5). To find them, it reads the fact:
 
-- `replacesHuman` names the last human act of the stream, as the base requires. What an act replaces comes from its scope.
-- The base accepts `confirm`, `correct` and `reject` on a person's answer only while it is the head (`src/annotation-trust/reduce.ts:53-54`). An earlier answer is therefore replaced with an `assert`.
-- The base makes the refusal of a proposal the head only if that proposal is the last one on the stream (`src/annotation-trust/reduce.ts:119`). The companion counts it in its scope, whatever was proposed later for another scope.
-- The table of §3.2 applies to each scope. An act without a right reopens its own scope only, or the whole conflict if its question cannot be found.
+- in every area of the tree;
+- for every stated value of a qualifier, and for any other value;
+- in every interval between two bounds of the claims, the editions, the grants and the scopes of the acts, past and future days included.
 
-**The work list.** `sync` lists every scope where a conflict awaits an answer, past and future days included. Nothing changes between two bounds of a claim, an edition, a grant or a decision, or below the areas they name, so these areas and days are the only ones to read. An answer closes its scope. For the rest, each run replaces the open scopes of the previous run. They depend neither on the day of the run nor on the order of the areas, and a run that finds nothing new writes nothing.
+These bounds and values come from today's data and from the kept questions. The acts are the answers, the refusals and the uncovered acts. Nothing else can change a state.
 
-**Limit.** A subject that takes another identifier is another fact here, and its decisions do not follow it.
+An entry is one conflict and one scope: the highest area where the conflict waits, and one run of days. A smaller area or a qualifier value has its own entry only where an answer to the entries above would leave it waiting. The question shows what the reader gets now in each part of the scope, so the person sees what the answer will replace. A person may choose another scope, and engram then builds its question.
 
-**4. Cases.** Unless a row says otherwise, the guide says that a berth permit lasts 30 days and the notice says 45, both for the whole harbour from 1 January 2026, without an end. The harbour contains the north and south basins. No source has a rank, and `between_references` is `none`. *D* is the harbour editor's answer for the guide on that whole scope, and *elsewhere* is the rest of it. A state without a place holds in the whole harbour. Rows 1 to 8 show inheritance, 9 to 28 reopening, 29 to 35 conflicts that no decision covers at first, and 36 to 38 rights and journals.
+Each run replaces the open entries of the previous one. They depend neither on the day of the run nor on the order of the areas, and a run that finds nothing new writes nothing.
+
+**7. The base does not change.** The base keeps one human head per stream (§3.1), and an answer for another scope moves it. It still checks every log. The companion reads the acts of a stream in the order in which they were written and applies point 2 to each one, whether or not the base made it the head.
+
+- `replacesHuman` names the human head where the base requires it (`src/annotation-trust/reduce.ts:66-69`, `:119-121`). It does not say what an act replaces. The scope does.
+- A refusal counts in its scope even where the base does not make it the head (`src/annotation-trust/reduce.ts:115-119`). A proposal for another scope, before or after it, therefore changes nothing.
+- The base accepts `confirm`, `correct` and `reject` on a person's answer only while that answer is the head (`src/annotation-trust/reduce.ts:53-54`). After that, an `assert` replaces it.
+
+**Limit.** A subject that takes another identifier is another fact here, and its answers do not follow it.
+
+**8. Cases.** Unless a row says otherwise:
+
+- the guide says that a berth permit lasts 30 days and the notice says 45, both for the whole harbour from 1 January 2026, without an end;
+- the harbour contains the north and south basins, and the north basin contains a quay;
+- no source has a rank, and `between_references` is `none`;
+- the harbour editor holds the root right.
+
+*D* is the editor's answer for the guide on that whole scope, and *elsewhere* is the rest of it. A state without a place holds in the whole harbour, and the state of a basin holds for the areas inside it. Rows 1 to 8 show which answer counts, 9 to 28 reopening, 29 to 35 conflicts without an answer at first, 36 to 38 rights and journals, and 39 to 45 the cases that the review of this section added.
 
 | # | Situation | What the reader gets | The test also checks |
 |---|---|---|---|
-| 1 | Nothing has changed since D | `decided`, 30, in every area and on every day of the scope | The read names D and its scope |
-| 2 | The editor also answers for the notice in the north basin, before or after D | North: `decided`, 45. Elsewhere: `decided`, 30 | Both answers are on one stream |
+| 1 | Nothing has changed since D | `decided`, 30, in every area and on every day of the scope | The read names D and its scope. The list is empty |
+| 2 | The editor also answers for the notice in the north basin, before or after D | North: `decided`, 45. Elsewhere: `decided`, 30 | Both answers are on one stream. The second one names the first in `replacesHuman` |
 | 3 | The editor has answered for the north basin only, for the notice | North: `decided`, 45. Harbour and south: `awaiting-decision` | The list offers the harbour and shows the answer for the north basin |
 | 4 | The guide states that it ends on 31 December 2026 | In 2026: `decided`, 30. From 2027: `uncontested`, 45 | The scope of D ends on that day |
-| 5 | The editor answers for the guide from January to June 2026, then for the notice from April to December 2026 | January to March: `decided`, 30. April to December: `decided`, 45 | In the other order, 30 holds until June |
-| 6 | When the editor gives D, the notice is already a reference in the north basin, or the guide is already excluded there | North: `decided`, 30 in the first case, without a value in the second | The question showed that the north basin had 45 |
-| 7 | Each text gives its value once for small vessels and once for large ones. The editor answers for small vessels | `awaiting-decision`, for large vessels | The list keeps that scope only |
-| 8 | An area is added inside the north basin after D | In that area: `decided`, 30 | |
+| 5 | The editor answers for the notice from May to July 2026, then for the notice from January to June, then for the guide from April to December | January to March: `decided`, 45. April to December: `decided`, 30. From 2027: `awaiting-decision` | In the six orders of these answers, the last one that applies on a day counts |
+| 6 | When the editor gives D, the notice is already a reference in the north basin, or the guide is already excluded there | North: `decided`, 30 in the first case, without a value in the second. Elsewhere: `decided`, 30 | The question showed that the north basin had 45 |
+| 7 | Each text gives its value once for small vessels and once for large ones. The editor answers for small vessels | Small: `decided`, 30. Large: `awaiting-decision` | The list keeps the scope of large vessels only |
+| 8 | An area is added inside the north basin after D | In that area: `decided`, 30 | After row 2, that area has 45 |
 | 9 | After D, the notice becomes a reference in the north basin from 1 July 2026 | North from 1 July: `reopened`. North before, and elsewhere: `decided`, 30 | The rule would give 45, and gives nothing. The list has that scope |
 | 10 | After D, the guide is excluded in the north basin | North: `reopened`. Elsewhere: `decided`, 30 | The text of the guide is still shown |
 | 11 | After D, the guide becomes the reference in the harbour | `reopened` | The rule agrees with D, and gives nothing |
 | 12 | Both texts are references when the editor gives D. A grant answered `contributing` then replaces that of the guide from 1 July 2026 | From 1 July: `reopened`. Before: `decided`, 30 | |
 | 13 | After D, either text is withdrawn, or its claim is rejected in the base | `reopened` | The value that is left is not returned |
-| 14 | The guide is withdrawn after D, then the editor answers `none-holds`, or the guide again | `decided`, without a value | |
-| 15 | The guide is withdrawn after D, then the editor refuses an AI proposal for the notice | `awaiting-decision`, `refused` | The same when a later proposal concerns another scope |
-| 16 | After D, the editor refuses an AI proposal for the notice in the north basin | `decided`, 30 | |
-| 17 | After D, another text speaks for the harbour. It gives 30 days, or 60 with or without a reference | `reopened` | Once D is given again, 60 still awaits an answer |
-| 18 | After row 2, another text gives 60 days for the harbour | `reopened`, in the north basin and elsewhere | The list has both scopes. An answer for the harbour leaves the north basin `reopened` |
-| 19 | After D, another text gives 45 days for the north basin, with or without a reference | North: `reopened`. Elsewhere: `decided`, 30 | The question is on the stream of D |
+| 14 | The guide is withdrawn after D, then the editor answers `none-holds`, or the guide again | `decided`, without a value | If another text gives 60 days, 60 is returned after `none-holds`, and waits for an answer after the guide |
+| 15 | The guide is withdrawn after D, then the editor refuses an AI proposal for the notice | `reopened` | The same when a proposal for another scope comes before or after the refusal |
+| 16 | After D, the editor refuses an AI proposal for the notice in the north basin | `decided`, 30 | The same when a proposal for another scope comes before or after the refusal. D still counts where the base makes the refusal its head |
+| 17 | After D, another text speaks for the harbour. It gives 30 days, or 60 with or without a reference | `reopened` | With 60: once D is given again, 60 still waits for an answer. After `none-holds` instead: `decided`, 60 |
+| 18 | After row 2, another text gives 60 days for the harbour | `reopened`, in the north basin and elsewhere | For 30 against 45, the list has both scopes. An answer for the harbour leaves the north basin `reopened` |
+| 19 | After D, another text gives 45 days for the north basin, with or without a reference | North: `reopened`. Elsewhere: `decided`, 30 | The question is on the stream of D. The two texts that give 45 form one side |
 | 20 | After D, a new edition of the notice, dated and effective on 1 July 2026, gives 45 days again, or 50 | From 1 July: `reopened`. Before: `decided`, 30 | |
-| 21 | After D, new editions of both texts, effective on 1 July 2026, give 60 days | From 1 July: `reopened`. Before: `decided`, 30 | Once the editor answers `none-holds`, the reader gets 60 from 1 July |
-| 22 | After D, both texts are withdrawn and nothing else is claimed | `none` | |
-| 23 | The editor answers `both-hold/definition`, then each text states the vessels it concerns | `reopened` | The same answer given again returns both values |
-| 24 | After D, `compare` or `between_references` changes | `reopened` | D is still shown |
+| 21 | After D, new editions of both texts, effective on 1 July 2026, give 60 days | From 1 July: `reopened`. Before: `decided`, 30 | Once the editor answers `none-holds` from 1 July: `decided`, 60 |
+| 22 | After D, both texts are withdrawn and nothing else is claimed | `none` | The list is empty |
+| 23 | The editor answers `both-hold/definition`, then each text states the vessels it concerns | `reopened` | Once the same answer is given again: `decided`, 30 for small vessels and 45 for large ones |
+| 24 | After D, `compare` or `between_references` changes | `reopened` | D is still shown. The same when the texts give 8.20 and 8.2 and `compare` changes from `exact` to `decimal` |
 | 25 | After D, a text without a usable date arrives, or a source without a rank is answered `contributing` | `decided`, 30 | The claim is listed as incomplete |
 | 26 | The guide is withdrawn after D, then comes back unchanged | `decided`, 30 | |
-| 27 | After row 9, the editor answers for the notice in the north basin, then that grant ends on 31 August 2026 | North in July and August: `decided`, 45. North from September: `reopened`. Elsewhere: `decided`, 30 | D does not come back in the north basin |
-| 28 | After row 2, the north basin leaves the area tree | `reopened` | A new answer for the harbour ends it |
+| 27 | After row 9, the editor answers for the notice in the north basin from 1 July. Another grant, answered `contributing`, then replaces that of the notice from 1 September 2026 | North in July and August: `decided`, 45. North from September: `reopened`. North before July, and elsewhere: `decided`, 30 | D does not come back in the north basin |
+| 28 | After row 2, the north basin leaves the area tree with its quay | Harbour: `reopened`. South: `decided`, 30 | The same for both orders of row 2. If the quay stays in the harbour, it is `reopened` too. A new answer for the harbour ends this. After D alone, nothing is reopened |
 | 29 | The guide is the reference in the harbour, and the notice in the north and south basins, by two grants | Harbour: `settled-by-rule`, 30. North and south: `awaiting-decision` | The list has both scopes |
 | 30 | After row 29, the editor answers for the notice in the north basin, and `sync` runs again | North: `decided`, 45. South: `awaiting-decision`. Harbour: `settled-by-rule`, 30 | The run writes nothing, whatever its day and the order of the area identifiers |
 | 31 | The guide is the reference in the harbour. In the north basin each text has its own grant, and the rule is `narrowest` | Harbour and south: `settled-by-rule`, 30. North: `awaiting-decision` | |
 | 32 | The guide is the reference until 30 June 2026 | Until then: `settled-by-rule`, 30. From 1 July: `awaiting-decision` | A run in January lists that scope. Once it is answered, another run writes nothing, whatever its day |
 | 33 | The texts have no start. They end on 30 June and 31 December 2025, and `sync` runs in 2026 | Until 30 June 2025: `awaiting-decision`. In 2026: `none` | The list has that scope |
-| 34 | The guide speaks in February 2025 only, and the notice all that year. The editor answers, then the guide is withdrawn | In February: `reopened`. The rest of 2025: `uncontested`, 45 | A run in 2026 lists February |
+| 34 | The guide speaks in February 2025 only, and the notice all that year. The editor answers for the guide, then the guide is withdrawn | In February: `reopened`. The rest of 2025: `uncontested`, 45 | A run in 2026 lists February |
 | 35 | A log also gives 30 days for the harbour. The guide is the reference there, and is excluded in the north basin | Harbour and south: `settled-by-rule`, 30. North: `awaiting-decision` | The list has the north basin |
-| 36 | After D, the north lead answers for the north basin, the only area of their right | The act is refused, `narrower-right`. The state does not change | The same after row 9. The lead is not among the functions listed |
-| 37 | After D, an imported log adds an act without a right for the north basin | North: `reopened`, `without-right`. Elsewhere: `decided`, 30 | |
+| 36 | After D, the north lead, whose right covers the north basin only, answers for that basin or refuses an AI proposal there | The act is refused, `narrower-right`. The state does not change | The same after row 9. The lead is not among the functions listed |
+| 37 | After D, an imported log adds an answer without a right for the north basin | North: `reopened`, `without-right`. Elsewhere: `decided`, 30 | The list has the north basin. If the question of that act cannot be found, the whole harbour is `reopened` |
 | 38 | The journal holds a conflict question without a scope | The journal is refused, with the number of its line | |
+| 39 | After row 17 with 60 days, the north lead answers for 60 in the north basin, against 30 and against 45 | Both acts are refused, `narrower-right`. The state stays `reopened` | In an imported log, these acts give no value. Once D is given again, 60 still waits for an answer |
+| 40 | Before any answer, the editor refuses an AI proposal for the guide in the north basin. The guide then becomes the reference in the harbour | North: `awaiting-decision`, `refused`. Elsewhere: `settled-by-rule`, 30 | The north basin still waits if the notice is then withdrawn. An answer for the harbour ends this |
+| 41 | After row 2, the quay moves from the north basin to the south basin | Quay: `reopened`. North: `decided`, 45. Elsewhere: `decided`, 30 | If the quay moves back, it has 45 again. With an answer for the south basin alone, the quay is `reopened` too |
+| 42 | After D, the editor refuses D itself, or an AI proposal for the guide in the north basin | `reopened`, `refused`: everywhere in the first case, in the north basin only in the second | When the editor refuses an answer of the north lead, the lead cannot give it again: `narrower-right` |
+| 43 | Another text gives 60 days. The editor answers for 30 against 45, for 45 against 60, and for 60 against 30 | `decided`, without a value | The list is empty |
+| 44 | Another text gives 60 days. The editor answers for 30 against 45 at the quay. The north lead then answers for 60 against 30 in the north basin | The act is refused, `narrower-right`. The state does not change | The lead may answer on 30 against 45 for the north basin. The quay keeps the editor's answer |
+| 45 | After row 17 with 60 days, the editor answers for 60 against 30, then against 45 | `reopened` | The list keeps 30 against 45. Once it is answered, whatever the answer: `decided`, 60 |
 
-**5. Tests.** The fix adds one test per row, named by its number, in `tests/annotation-authority-scope.test.ts`, and writes it first. Each test answers through the journal, makes the change, then reads the fact in each area and on each day that its row names. Rows 9 to 13, 17, 19 to 21 and 24 run after D and again after `none-holds`, where no value takes the place of 30. Two more tests check the rule itself:
+**9. Tests.** The fix adds one test per row, named by its number, in `tests/annotation-authority-scope.test.ts`, and writes it first. Each test answers through the journal, makes the change, then reads the fact in each area and on each day that its row names. Rows 9 to 13, 15, 17, 19 to 21 and 24 run after D and again after `none-holds`. The states are the same, without a value where D gives 30. Three more tests check the rule itself. The last two run on every row except 38.
 
-- **Only a person gives another value.** After D, `none-holds` and `both-hold`, apply each change of rows 8 to 28 that is not an answer, alone and in pairs. In each area and at each bound of the scope, the values are those given right after the answer, or none.
-- **The list is complete.** In every row, answer the listed scopes one after the other, always for the lowest value, with a `sync` after each. Every scope listed awaits an answer in its own area on each of its days. Once the list is empty, no read awaits one.
+- **Only a person gives another value.** After D, `none-holds` and `both-hold`, apply each change of rows 8 to 28 and 41 that is not an answer, alone and in pairs. In each area and at each bound of the scope, the values are those given right after the answer, or none.
+- **The list is complete.** Answer the listed scopes one after the other, always for the lowest value, with a `sync` after each. Every scope listed waits for an answer in its own area on each of its days. Once the list is empty, no read waits for one.
+- **A narrower right changes no wider answer.** Add each answer and each refusal that the north lead could write for the north basin, on each conflict of the fact, through the check and then as an imported act. Where an act of the editor counts, the values are the same as before, or none.
 
-**What this replaces.** The tests of §9 that repeat these points change with them.
+**In the code.** At `be7d615db`, the fix removes or changes these points. No release contains this module.
 
-- §3: the `conflict` line of the table, for its key, inputs, area and codes. Rule 4 no longer concerns a conflict between two values, which keeps its question. In rule 5, a side is named by the digest of its value, which changes the answer grammar and its pin.
-- §3.1: `narrower-right` compares with the decision or the refusal whose place the answer takes, not with the last covered act of the stream.
-- §3.2 and §7, guarantee 3: the companion never returns a decision that the base withheld when it was written.
-- §5.4: once the claims carry the detail that `both-hold/<reason>` names, a person confirms the answer.
-- §5.5, "When the inputs of a decision change": the first three points and the last one. The fourth stays, so a win by rule is not protected.
-- §5.6: `settled-by-rule` no longer comes with an earlier decision, and the work list is the one described here.
-- §5.7: three examples become `reopened`. They are the dredging report after the lead's decision, the register that becomes the reference after a decision in its favour, and the two depths that state their tide after `both-hold/definition`. The results expected at `tests/annotation-authority-facts.test.ts:148` and `:163-164` change with them.
-- The reading of answers without a scope (`src/annotation-authority/facts.ts:111-114`, `src/annotation-authority/repository.ts:104-109`) and its test (`tests/annotation-authority-cli.test.ts:113`, `legacy`). No release has written such an answer.
+- The key holds the area being read (`src/annotation-authority/settlement.ts:48`), and positions that hold an area, a period and qualifiers (`src/annotation-authority/positions.ts:37-39`). The codes name positions (`src/annotation-authority/profile.ts:42`), so the pin of the answers changes. The search for an earlier decision on the same two values has no more use (`src/annotation-authority/earlier-decisions.ts:12-15`).
+- A question for a smaller area takes the place of the wider one, and answers without a scope are read (`src/annotation-authority/facts.ts:82-115`, `src/annotation-authority/repository.ts:104-109`, and the `legacy` case of `tests/annotation-authority-cli.test.ts:113`).
+- A refusal that is not the head of the base is skipped (`src/annotation-authority/decisions.ts:68-70`), and a right is compared with the last covered act of one stream (`:82-96`, `src/annotation-authority/work-list.ts:106-112`).
+- A read takes no qualifier (`src/annotation-authority/facts.ts:19`), and `sync` reads only the areas that claims, grants and earlier questions name (`src/annotation-authority/repository.ts:94-97`). The journal gives one open question per stream (`src/annotation-authority/work-list.ts:16-24`), and one stream can now have several.
+- Three expected results become `reopened`: `tests/annotation-authority-facts.test.ts:70-72`, `:148` and `:163-164`.
 
 ## 6. Which entity a name refers to
 
@@ -538,11 +561,11 @@ Reasons are listed, not added up. No score chooses a record. A record that start
 
 These rules apply only in a profile with the companion's block. Without it, linking does not change.
 
-A name links without a question only when the passage quotes the identifier of one record, or when exactly one record carries the name, as its label or as a declared alias. Three things change:
+A name links without a question only when the passage quotes the identifier of one record, or when exactly one record that is not set aside (§6.1) carries the name, as its label or as a declared alias. Three things change:
 
 - **Several records share the name.** All of them are kept on the occurrence with their reasons, and a question opens. Labels and aliases count together. Today the list survives only in a warning, and a label hides the alias of another record.
 - **Only a model suggested the record.** The suggestion becomes a proposal. Today it links at once.
-- **The passage quotes an identifier.** It links. Today an identifier is recognised only when it is also declared as an alias.
+- **The passage quotes an identifier.** It links, unless its record is set aside, or does not carry the name while another record does, even one that is set aside. A question then opens. A notice of 10 February 2026 reads "Ada Brenn [P-999]". P-999 is John Smith, and the only Ada Brenn starts in June, so the name stays open. Today an identifier is recognised only when it is also declared as an alias.
 
 ### 6.3 Two entities with the same name
 
@@ -594,11 +617,11 @@ The AI proposes `record/P-131`. The name stays unlinked until a person who holds
 | `Entry` and its parser | Every answer is an ordinary entry | Nothing. The parser refuses an extra key |
 | Stream | `subjectRef` is the digest of the question key | Four slots: `rank`, `outcome`, `referent`, `identity` |
 | `class` value | The code is the answer, under the pin of the answer vocabulary | The check of the closed list |
-| `subjectVersion` | Digest of the inputs and answers | What the inputs are |
+| `subjectVersion` | Digest of the inputs, the answers and the scope | What the inputs are |
 | `evidence` | The citations behind the answer | A copy of the question as shown, named in `sourceRows` |
 | `policyRef`, `authorityReceiptRef` | The right with the digest of the rights snapshot, and the host's receipt. Both fields exist and are required today (`src/annotation-trust/parse.ts:40`) | The check of the right, before the write and at the read |
 | Write transaction | Unchanged | One call before the append |
-| Human head, veto, trust values | Unchanged | It can only withhold more |
+| Human head, veto, trust values | Unchanged | It can only withhold more. For a conflict, it reads every act and not only the head (§5.8, point 7) |
 | `contradicted` rejection | Unchanged. The rejected claim is no longer live | The conflict question holds the other side, which the code alone does not name |
 | Exposure and evaluation pairs | Unchanged. A confirmation given with the proposal displayed never scores the model | One report per slot |
 
@@ -608,7 +631,7 @@ The AI proposes `record/P-131`. The name stays unlinked until a person who holds
 
 1. The template, digest, parser and reducer of the base do not change. Consumers pin version 0.2.3 literally (`src/citation-validator/schemas.ts:69`, `src/citation-validator/schemas.ts:107`).
 2. A profile without the `annotation_authority` block gives byte-identical outputs: graph, prompts, links, alias reports and candidate queue.
-3. The companion never returns a decision that the base withholds.
+3. The companion never returns a decision that the base withholds. The stream of a conflict holds answers for several scopes and one head. For a conflict, the companion returns only an answer that the base returned when it was written.
 4. An act without a right is not written. In an imported log, it gives no value.
 5. No AI act confers a rank, settles a contradiction or links an ambiguous name.
 6. The block is refused in a profile without `metamodel_version: engram.metamodel/v1`. The `profile_hash` of an untagged profile ignores an added block, so a change of the root function or of the compared facts would go unseen (executed). A `data_model` profile refuses that tag (`src/ontology-profile.ts:339`), so it cannot carry the block.
@@ -688,15 +711,15 @@ Lot 0 needs no decision. Its count is a minimum, because today's prompt asks for
 | 1b Tables | The four files load and give no node, no registry record and no line in the prompt. An unknown parent area, an area cycle and a delegated right wider than its parent are refused. Editing a table keeps `profile_hash` | Table loader, area tree, rights snapshot and its digest. `src/profile-registry.ts` exports its row reader · 150 |
 | 2a Claims | Two documents give two claims, each with its citations, source and date. A field is also found in `attributes`. An unknown area, a missing unit and a date that is not a day give incomplete claims. The digest finds the row of a renamed file | Pure collector and lookup in the tables · 150 |
 | 2b Collection | `finalize-build`, `engram build`, a batch and the script of `skill.md` give the same claims, although they keep different values. An unchanged document keeps its items. The prompt gains one section with the block and none without it | Derived file of items, one call before each merge of extractions listed in §1.1, scripts of the instructions included, prompt section · 150 |
-| 3 Positions | `8.20` and `8.2` form one position. `ft` instead of `m` gives an incomplete claim. A qualifier stated on one side only does not hide a contradiction. Periods that share one day overlap. The two depths give a contradiction of type `period` | Comparators, positions, computed types · 150 |
+| 3 Positions | `8.20` and `8.2` form one position. So do a harbour text and a north basin text with one value, for a read in the north basin. `ft` instead of `m` gives an incomplete claim. A qualifier stated on one side only does not hide a contradiction. Periods that share one day overlap. The two depths give a contradiction of type `period` | Comparators, positions, computed types · 150 |
 | 4 Rights | The listed deciders are exactly the functions that the check accepts, narrowest area first. The last day of a right counts and the next day does not. The root covers a question whose area has left the tree | Coverage, width, deciders · 120 |
 | 5a Before the write | A `confirm` without a right is refused, the stream keeps its bytes, and the person who holds the right can still confirm the AI proposal. An unknown code and a narrower right are refused. An exact retry returns its act | Question builder, copy of the question as shown, check · 150 |
-| 5b At the read | The table of §3.2 passes line by line, on logs written without the check. One covered `assert` repairs each case. No log that the base accepts gives a decision that the base withholds | Companion read and its causes · 150 |
+| 5b At the read | The table of §3.2 passes line by line, on logs written without the check. One covered `assert` repairs each case. No log that the base accepts breaks guarantee 3 of §7 | Companion read and its causes · 150 |
 | 6 Rank | An unanswered row changes no rank. A delegated grant lapses after its last day and falls with its parent. `reference` is not offered without a stated basis. A replaced grant ends on the first day of the new one | Grants, rank computation, `source-rank` question · 150 |
 | 7a Settlement | The two speed limits of §5.7 give 4, 6 or no value according to the declared rule. A circle of decisions gives no value. A refused proposal keeps the pair open against a reference. Any order of the inputs gives the same bytes | Lines 1 to 4, positions that stand · 140 |
-| 7b Facts | The table of §5.7 passes line by line. A position set aside by a person does not come back when the other side disappears, and one set aside by a rule does | States, reopening, fact read and work list · 150 |
+| 7b Facts | The tables of §5.7 and §5.8 pass line by line. A position set aside by a person does not come back when the other side disappears, and one set aside by a rule does | States, reopening, fact read and work list · 150 |
 | 8a Candidates | The table of §6.5 passes. A name that is the label of one record and an alias of another gives both candidates. A registry without declared columns gives no `title` reason | Candidates and reasons, optional field on the occurrence · 150 |
-| 8b Linking | With the block, a model suggestion that matches no name gives a proposal and no link, and a quoted identifier links. Without the block, both give the bytes of today | The three rules of §6.2 in `src/entity-linking.ts` · 130 |
+| 8b Linking | With the block, a model suggestion that matches no name gives a proposal and no link, and a quoted identifier links. "Ada Brenn [P-999]" stays open when P-999 is John Smith and the only Ada Brenn is set aside. Without the block, both give the bytes of today | The three rules of §6.2 in `src/entity-linking.ts` · 130 |
 | 9 Same names | The inspection call lists each pair of the group that stops the loading. Once every pair is distinct, the registry loads and a shared alias asks for no review. With one pair missing, loading stops with the message of today | Optional input of the audit in `src/entity-normalizer.ts`, inspection call, alias report in `src/ontology-output.ts` · 150 |
 | 10 Lasting refusals | P-014 and P-131 are distinct. After P-014 is merged into P-300, merging P-300 with P-131 is refused in both directions and the queue does not offer the pair. The same holds after P-300 is merged into P-014. A `reject_match` without an answer blocks only its own pair | One function that reads both journals, called by `src/ontology-patch.ts` and `src/ontology-reconciliation.ts` · 150 |
 | 11 Export | The first example of §5.7 exports with the terms of §7 only, and each prefix has its IRI. Nothing reads an export back | JSON-LD view and golden file · 140 |
@@ -734,5 +757,7 @@ Each open point carries the default that applies until someone decides otherwise
 6. **Names** (§6.2, §6.3). The linking rules depend on the block, the first `identity` question has an entry point, and its cost is stated.
 7. **Decisions** D3, D7 and D9 have comparable options (§8), and a rule between two references can follow a delegation (§5.5).
 8. **Clarifications.** The pin of the answers (§3, rule 5), the comparison of periods (§5.3), the reopening rules (§5.5) and the export prefixes (§7).
+9. **Decision scope** (§5.8, added on 29 December 2026 and revised on 30 December after its review). Each conflict has one question, one order says which answer counts, and any change asks again. The earlier sections were edited to match: positions group claims by value alone (§5.3), no rule settles a fact on which a person has answered (§5.5), and guarantee 3 is stated for conflicts (§7).
+10. **Quoted identifiers** (§6.2). An identifier that contradicts the name opens a question, even when the record with that name is set aside.
 
 [^dung]: P. M. Dung, "On the acceptability of arguments and its fundamental role in nonmonotonic reasoning, logic programming and n-person games", *Artificial Intelligence* 77 (1995), pages 321 to 357.
