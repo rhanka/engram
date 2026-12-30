@@ -31,7 +31,7 @@ export function describeCandidates(records: readonly RegistryRecord[], context: 
   const { paragraph, normalize, recordColumns: columns, citation } = context;
   const normalized = normalize(context.raw);
   const passage = normalize(paragraph);
-  const quoted = new Set(records.filter(record => includesTerm(passage, normalize(record.id))).map(record => record.id));
+  const quoted = new Set(records.filter(record => includesTerm(paragraph, record.id)).map(record => record.id));
   const titles = new Set(records.flatMap(record => {
     const title = column(record, columns?.title);
     return title && includesTerm(passage, normalize(title)) ? [normalize(title)] : [];
@@ -80,11 +80,20 @@ export function chooseMention(candidates: readonly MentionCandidate[], answer?: 
 
 export function mentionQuestion(input: { scopeRef: string; about: string; area: string; docSha: string;
   offsets: { start: number; end: number }; candidates: readonly MentionCandidate[];
-  citation: OntologyCitation; paragraph: string }) {
+  citation: OntologyCitation; paragraph: string; quote: string; proposed?: string; model?: string }) {
   const eligible = input.candidates.filter(candidate => candidate.setAside === null);
+  const inputs = eligible.map(candidate => ({
+    record: candidate.record, registry: candidate.registry, partition: candidate.partition,
+    supports: candidate.supports.map(({ code, ref }) => ({ code, ref: ref ?? null })),
+    against: candidate.against.map(({ code, ref }) => ({ code, ref: ref ?? null })),
+  }));
   return makeQuestion({
     kind: "mention", scopeRef: input.scopeRef, key: [input.docSha, input.offsets.start, input.offsets.end, input.about],
     about: input.about, area: input.area, answers: [...eligible.map(candidate => `record/${candidate.record}`), "none-of-these"],
-    inputs: eligible, evidence: { candidates: input.candidates, paragraph: input.paragraph }, citations: [input.citation],
+    inputs, evidence: { candidates: input.candidates, paragraph: input.paragraph, quote: input.quote,
+      ...(input.proposed && eligible.some(item => item.record === input.proposed) ? {
+        proposal: { code: `record/${input.proposed}`, model: input.model ?? "unreported-span-proposer" },
+      } : {}) },
+    citations: [input.citation],
   });
 }
