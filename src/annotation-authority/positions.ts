@@ -1,13 +1,13 @@
 import { canonDecimal } from "../decimal.js";
 import type { JsonValue } from "../json-value.js";
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
-import type { Claim } from "./claims.js";
+import type { AnnotationAuthorityClaim } from "./claims.js";
 import type { ClaimKind } from "./profile.js";
 import { areaAncestors, day, type Area, type Period } from "./scope.js";
 
 export type Position = {
   id: string; subject: string; kind: string; value: JsonValue; area: string;
-  period: Period; qualifiers: Claim["qualifiers"]; claims: Claim[];
+  period: Period; qualifiers: AnnotationAuthorityClaim["qualifiers"]; claims: AnnotationAuthorityClaim[];
 };
 export type ConflictType = "value" | "area" | "period" | "authority";
 export type Conflict = { id: string; sides: readonly [Position, Position]; area: string; types: ConflictType[] };
@@ -25,9 +25,9 @@ export function canonicalValue(value: JsonValue, compare: ClaimKind["compare"]):
   return value;
 }
 
-export function formPositions(claims: readonly Claim[], compare: ClaimKind["compare"]) {
+export function formPositions(claims: readonly AnnotationAuthorityClaim[], compare: ClaimKind["compare"]) {
   const positions = new Map<string, Position>();
-  const incomplete: Claim[] = [];
+  const incomplete: AnnotationAuthorityClaim[] = [];
   for (const claim of [...claims].sort(compareIds)) {
     const value = canonicalValue(claim.value, compare);
     if (value === null || !claim.area || claim.incomplete.length > 0) {

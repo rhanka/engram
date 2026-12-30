@@ -2,7 +2,7 @@ import { reduceEntries } from "../annotation-trust/reduce.js";
 import type { Entry } from "../annotation-trust/types.js";
 import type { JsonValue } from "../json-value.js";
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
-import type { Claim } from "./claims.js";
+import type { AnnotationAuthorityClaim } from "./claims.js";
 import { conflictId, conflictRights, factConflict, orderValues, readConflictAt, replayFactConflicts, valueCode,
   type ConflictCell, type FactConflictEvidence, type FactIdentity } from "./conflict-decisions.js";
 import { areasWithin, firstDay, matchesQualifiers, periodRuns, qualifierPoints, validDecisionScope,
@@ -19,7 +19,7 @@ import { groundedOutcome, positionAttacks, referenceOutcome } from "./settlement
 import type { AuthorityTables } from "./tables.js";
 
 export type FactContext = {
-  profile: AnnotationAuthorityProfile; tables: AuthorityTables; claims: readonly Claim[];
+  profile: AnnotationAuthorityProfile; tables: AuthorityTables; claims: readonly AnnotationAuthorityClaim[];
   scopeRef: string; records: readonly AuthorityRecord[];
 };
 export type FactAt = FactIdentity & DecisionPoint;
@@ -58,7 +58,7 @@ export function factPartitions(fact: FactIdentity, context: FactContext, within?
     qualifiers: qualifierPoints([...claims, ...scopes, ...kept].map(row => row.qualifiers), within?.qualifiers) };
 }
 
-function positionFor(fact: FactIdentity, value: JsonValue, area: string, claims: Claim[] = []): Position {
+function positionFor(fact: FactIdentity, value: JsonValue, area: string, claims: AnnotationAuthorityClaim[] = []): Position {
   return { ...fact, value, id: digestOfPreimage(value), area, period: { from: null, to: null }, qualifiers: {}, claims };
 }
 
@@ -109,7 +109,7 @@ function liveFact(at: FactAt, context: FactContext, rule: ClaimKind) {
       const answer = readQuestion(rankQuestion(grant, scopeRef), context, at.date);
       return answer.state === "decided" ? answer.code : null;
     })]));
-  const omitted: Array<{ claim: Claim; cause: string }> = [];
+  const omitted: Array<{ claim: AnnotationAuthorityClaim; cause: string }> = [];
   const live = new Map<string, Position>();
   for (const position of all) {
     if (!ancestors.includes(position.area) || !containsDay(position.period, at.date)
@@ -265,7 +265,7 @@ export function buildFactQuestion(fact: FactIdentity, values: readonly [JsonValu
   const normalized = values.map(value => canonicalValue(value, rule.compare) ?? value);
   const id = conflictId(fact, normalized);
   const cells: ConflictCell[] = [];
-  const observedClaims = new Map<string, Claim>();
+  const observedClaims = new Map<string, AnnotationAuthorityClaim>();
   const earlier: Question[] = [];
   const { periods, qualifiers } = factPartitions(fact, context, scope);
   for (const { id: area } of areasWithin(snapshot.areas, scope.area)) for (const period of periods) for (const point of qualifiers) {
