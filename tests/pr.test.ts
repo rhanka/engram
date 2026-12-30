@@ -32,6 +32,9 @@ describe("pull request inspection", () => {
     expect(githubRepoFromRemote("https://github.com/rhanka/engram.git")).toBe("rhanka/engram");
     expect(githubRepoFromRemote("git@github.com:rhanka/engram.git")).toBe("rhanka/engram");
     expect(githubRepoFromRemote("ssh://git@github.com/rhanka/engram.git")).toBe("rhanka/engram");
+    expect(githubRepoFromRemote("ssh://git:FAKE-TOKEN@GitHub.com/rhanka/engram.git")).toBe("rhanka/engram");
+    expect(githubRepoFromRemote("git:FAKE-TOKEN@GitHub.com:rhanka/engram.git")).toBe("rhanka/engram");
+    expect(githubRepoFromRemote("git@github.com:rhanka/engram.git?token=FAKE-TOKEN#FAKE-FRAG")).toBe("rhanka/engram");
     expect(githubRepoFromRemote("https://example.com/rhanka/engram.git")).toBeUndefined();
   });
 
@@ -61,7 +64,7 @@ describe("pull request inspection", () => {
 
   it("scopes gh calls to the origin GitHub repository when available", () => {
     const runner = fakeRunner({
-      "git remote get-url origin": "https://github.com/rhanka/engram.git",
+      "git remote get-url origin": "https://x-access-token:FAKE-TOKEN@github.com/rhanka/engram.git?token=FAKE-QUERY",
       "gh pr list --repo rhanka/engram --state open --limit 2 --json number,title,state,isDraft,headRefName,baseRefName,author,url,mergeable,mergeStateStatus,reviewDecision,updatedAt": [
         {
           number: 52,
