@@ -713,9 +713,12 @@ Use when you've added or modified files since the last run. Only re-extracts cha
 ```bash
 node -e "
 const fs = require('fs');
-const { detectIncremental } = require('@sentropic/engram');
+const { detectIncremental, captureAnnotationDocuments } = require('@sentropic/engram');
 
 const result = detectIncremental('INPUT_PATH');
+if (result.deleted_files?.length) {
+    captureAnnotationDocuments(process.cwd(), '.engram', [], { deleted: result.deleted_files });
+}
 const newTotal = result.new_total || 0;
 console.log(JSON.stringify(result, null, 2));
 fs.writeFileSync('.engram/.engram_incremental.json', JSON.stringify(result));

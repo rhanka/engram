@@ -13,7 +13,7 @@ afterEach(() => {
   while (cleanup.length > 0) rmSync(cleanup.pop()!, { recursive: true, force: true });
 });
 
-function setupProject(): string {
+function setupProject(authority = false): string {
   const root = mkdtempSync(join(tmpdir(), "engram-link-cli-"));
   cleanup.push(root);
   const profileDir = join(root, ".engram", "profile");
@@ -22,6 +22,14 @@ function setupProject(): string {
   const profile = normalizeOntologyProfile({
     id: "cli-link",
     version: 1,
+    ...(authority ? {
+      metamodel_version: "engram.metamodel/v1",
+      annotation_authority: {
+        requires: { id: "annotation-trust-feedback", version: "0.2.3" },
+        root: { area: "harbour", function: "editor" },
+        claim_kinds: {},
+      },
+    } : {}),
     node_types: {
       Zone: {
         registry: "zones",
@@ -56,7 +64,7 @@ function setupProject(): string {
     raw: {},
   }];
   const detection: DetectionResult = {
-    files: { code: [], document: [document], paper: [], image: [], video: [] },
+    files: { code: [], document: [authority ? "docs/compton.md" : document], paper: [], image: [], video: [] },
     total_files: 1,
     total_words: 1,
     needs_graph: false,
@@ -105,6 +113,12 @@ async function runCli(args: string[], cwd: string): Promise<string[]> {
 }
 
 describe("engram link CLI", () => {
+  it("links with annotation authority from outside the profile workspace", async () => {
+    const root = setupProject(true);
+    await runCli(["link", "--profile-state", join(root, ".engram/profile/profile-state.json")], process.cwd());
+    const occurrences = JSON.parse(readFileSync(join(root, ".engram/ontology/occurrences.json"), "utf8"));
+    expect(occurrences).toMatchObject([{ registry_record_id: "compton-c15", source_file: "docs/compton.md" }]);
+  });
   it("consumes profile-state dataprep artifacts and writes list + Studio sidecar", async () => {
     const root = setupProject();
     const logs = await runCli(["link", root, "--profile-state", ".engram/profile/profile-state.json"], root);

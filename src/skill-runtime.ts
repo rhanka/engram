@@ -276,6 +276,7 @@ function objectToStringMap(obj?: Record<string, string> | null): Map<number, str
 
 function ensureExtractionShape(value?: Partial<Extraction> | null): Extraction {
   return {
+    ...(Array.isArray(value?.mentions) ? { mentions: value.mentions } : {}),
     nodes: value?.nodes ?? [],
     edges: value?.edges ?? [],
     hyperedges: value?.hyperedges ?? [],
@@ -1403,6 +1404,9 @@ export async function main(argv: string[] = process.argv): Promise<void> {
 
       const oldGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
       const mergedGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
+      captureAnnotationDocuments(root, dirname(resolve(opts.graphOut)), [
+        ast, ...(semanticNew ? [ensureExtractionShape(semanticNew)] : []),
+      ], { deleted: detection.deleted_files });
       const newGraph = buildFromJson(extraction, {
         directed: shouldBuildDirected(opts, oldGraph),
       });
