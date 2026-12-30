@@ -322,6 +322,49 @@ it("raises passage conflicts, imports claim reviews and renders JSON-LD through 
   }
 });
 
+it("lists and syncs removed-area text conflicts without losing the prior deciding right", async () => {
+  const root = mkdtempSync(join(process.cwd(), "annotation-cli-removed-area-"));
+  const output = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    writeProject(root);
+    const config = join(root, "profile.json");
+    const profile = JSON.parse(readFileSync(config, "utf8"));
+    profile.annotation_authority.claim_kinds.reality = { on: "Permit", compare: "none" };
+    profile.annotation_authority.tables = { areas: "areas", rights: "rights" };
+    writeFileSync(config, JSON.stringify(profile));
+    writeFileSync(join(root, "engram.yaml"),
+      "profile:\n  path: profile.json\ninputs:\n  corpus: [.]\n  registries: [areas.csv, rights.csv]\n");
+    const areas = join(root, "areas.csv");
+    writeFileSync(areas, "id,parent\nharbour,\nnorth,harbour\n");
+    writeFileSync(join(root, "rights.csv"), "id,function,area,questions,about\nharbour-lead,harbour lead,harbour,conflict,all\n");
+    const before = openRepositoryAnnotationAuthority(root);
+    const { question, revision } = before.raiseTextConflict({ subject: "permit", area: "north", about: "reality",
+      citations: [{ source_file: "guide.md", quote: "In force" }, { source_file: "notice.md", quote: "Withdrawn" }] });
+    const command = { stream: question.stream, version: question.subjectVersion, code: question.answers[0]!, actor: "reviewer" };
+    before.decide({ ...command, revision, functions: ["editor"], requestId: randomUUID() });
+
+    writeFileSync(areas, "id,parent\nharbour,\n");
+    const after = openRepositoryAnnotationAuthority(root);
+    expect(after.list().questions).toMatchObject([{ question: { area: "north" },
+      answer: { state: "reopened", previous: command.code, deciders: ["editor"] } }]);
+    const program = new Command();
+    registerAnnotationAuthorityCommands(program);
+    await program.parseAsync(["annotation-authority", "sync", "--root", root], { from: "user" });
+    expect(JSON.parse(output.mock.lastCall![0]).questions).toEqual(after.list().questions);
+
+    const narrower = { ...command, revision: after.journal.read().revision, functions: ["harbour lead"] };
+    expect(() => after.decide({ ...narrower, requestId: randomUUID() })).toThrow("narrower-right");
+    expect(() => after.decide({ ...narrower, requestId: randomUUID(),
+      verdict: { kind: "reject", judged: 1, reason: "contradicted" } })).toThrow("narrower-right");
+    expect(after.journal.read().revision).toBe(narrower.revision);
+    after.decide({ ...narrower, code: "none-holds", functions: ["editor"], requestId: randomUUID() });
+    expect(after.list().questions).toMatchObject([{ answer: { state: "decided", code: "none-holds", right: "root" } }]);
+  } finally {
+    output.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it("inspects registry collisions and decides a group through the CLI", async () => {
   const root = mkdtempSync(join(process.cwd(), "annotation-cli-identities-"));
   const output = vi.spyOn(console, "log").mockImplementation(() => {});

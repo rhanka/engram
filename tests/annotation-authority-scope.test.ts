@@ -452,6 +452,21 @@ it("row 41 reopens a moved quay and restores it if the move is undone", () => {
   }
 });
 
+it("row 41 keeps a moved quay reopened when a wider answer cannot replace the south answer", () => {
+  const f = fixture();
+  f.answer(scope(south), 45);
+  f.move();
+  f.expect("reopened", [], quay);
+  expect(f.list()).toEqual([scope(), scope(quay)]);
+  f.answer();
+  f.expect("decided", [30]);
+  f.expect("decided", [45], south);
+  f.expect("reopened", [], quay);
+  expect(f.list()).toEqual([scope(quay)]);
+  f.answer(scope(quay), 45);
+  f.expect("decided", [45], quay);
+});
+
 it("row 42 reopens the refused answer and retains the refusing right", () => {
   const f = fixture(); f.answer(); f.refuse(scope(north), 30); f.expect("reopened", [], north); f.expect("decided", [30], south);
   expect(() => f.answer(scope(north), 45, [30, 45], "north lead")).toThrow("narrower-right");
@@ -522,10 +537,11 @@ it("row 48 preserves an outstanding refusal through a move or a removal", () => 
 
 it("row 49 reopens the replacement area and its descendants", () => {
   const f = fixture(); f.answer(); f.answer(scope(north), 45);
-  f.configure([], areaRows.map(area => area.id === north ? { id: "new-north", parent: root }
-    : area.parent === north ? { ...area, parent: "new-north" } : area));
+  f.configure([], [...areaRows.map(area => area.id === north ? { id: "new-north", parent: root }
+    : area.parent === north ? { ...area, parent: "new-north" } : area), { id: "west", parent: south }]);
   for (const area of [root, "new-north", quay]) f.expect("reopened", [], area);
   f.expect("decided", [30], south);
+  f.expect("decided", [30], "west");
   expect(f.list()).toEqual([scope()]);
   f.answer(); f.expect("decided", [30], quay);
 });
