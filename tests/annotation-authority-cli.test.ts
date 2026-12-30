@@ -7,6 +7,9 @@ import { captureAnnotationDocuments, readClaimDocuments } from "../src/annotatio
 import * as collection from "../src/annotation-authority/collection.js";
 import { openRepositoryAnnotationAuthority } from "../src/annotation-authority/repository.js";
 import { registerAnnotationAuthorityCommands } from "../src/annotation-authority/commands.js";
+import { makeQuestion } from "../src/annotation-authority/questions.js";
+import { questionProposal } from "../src/annotation-authority/proposals.js";
+import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
 import type { GraphNode } from "../src/types.js";
 import { main } from "../src/cli.js";
 
@@ -272,6 +275,80 @@ it("captures and prunes finalize-update claims before merging into the graph", a
       capture.mockRestore();
     }
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("raises passage conflicts, imports claim reviews and renders JSON-LD through the CLI", async () => {
+  const root = mkdtempSync(join(process.cwd(), "annotation-cli-review-"));
+  const output = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    writeProject(root);
+    const config = join(root, "profile.json");
+    const profile = JSON.parse(readFileSync(config, "utf8"));
+    profile.annotation_authority.claim_kinds.reality = { on: "Permit", compare: "none" };
+    writeFileSync(config, JSON.stringify(profile));
+    const citations = [{ source_file: "guide.md", quote: "In force" }, { source_file: "notice.md", quote: "Withdrawn" }];
+    const request = join(root, "conflict.json");
+    writeFileSync(request, JSON.stringify({ subject: "permit", area: "harbour", about: "reality", citations }));
+    const stateDir = join(root, ".engram");
+    captureAnnotationDocuments(root, stateDir, [{ edges: [], nodes: [permit("guide.md", 30)] }]);
+    async function run(...args: string[]) {
+      const program = new Command();
+      registerAnnotationAuthorityCommands(program);
+      await program.parseAsync(["annotation-authority", ...args, "--root", root], { from: "user" });
+      return JSON.parse(output.mock.lastCall![0]);
+    }
+    const raised = await run("raise-text-conflict", request);
+    expect(raised.question).toMatchObject({ scope: { area: "harbour", period: { from: null, to: null }, qualifiers: {} } });
+    expect(raised.question.citations).toEqual(expect.arrayContaining(citations));
+    const repo = openRepositoryAnnotationAuthority(root);
+    const claim = repo.fact({ subject: "permit", kind: "duration" }).positions[0]!.claims[0]!;
+    const proposal = makeQuestion({ kind: "mention", scopeRef: "harbour", area: "harbour", about: "duration",
+      key: claim.id, inputs: claim.id, answers: ["record/permit"],
+      evidence: { proposal: { code: "record/permit", model: "test" } } });
+    const { contentDigest: _, ...entry } = questionProposal(proposal, [])!.entry;
+    const body = { ...entry, stream: { scopeRef: "harbour", slot: "claim", subjectRef: claim.id }, subjectVersion: claim.id };
+    const file = join(root, "claim-review.json");
+    writeFileSync(file, JSON.stringify({ ...body, contentDigest: digestOfPreimage(body) }));
+    expect(await run("import-claim-review", file, "--revision", String(raised.revision)))
+      .toMatchObject({ records: [{ kind: "claim-review" }] });
+    expect(await run("fact", "permit", "duration", "--json-ld")).toMatchObject({
+      "@type": "Fact", state: "uncontested", value: [30],
+    });
+  } finally {
+    output.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("inspects registry collisions and decides a group through the CLI", async () => {
+  const root = mkdtempSync(join(process.cwd(), "annotation-cli-identities-"));
+  const output = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    writeProject(root);
+    const config = join(root, "profile.json");
+    const profile = JSON.parse(readFileSync(config, "utf8"));
+    profile.node_types.Permit = { registry: "permits", linking: { preset: "gazetteer-exact" } };
+    profile.registries = { permits: { source: "permits", id_column: "id", label_column: "label", node_type: "Permit" } };
+    writeFileSync(config, JSON.stringify(profile));
+    writeFileSync(join(root, "engram.yaml"), "profile:\n  path: profile.json\ninputs:\n  corpus: [.]\n  registries: [permits.csv]\n");
+    writeFileSync(join(root, "permits.csv"), "id,label\nA,Same permit\nB,Same permit\n");
+    async function run(...args: string[]) {
+      const program = new Command();
+      registerAnnotationAuthorityCommands(program);
+      await program.parseAsync(["annotation-authority", ...args, "--root", root], { from: "user" });
+      return JSON.parse(output.mock.lastCall![0]);
+    }
+    const questions = await run("inspect-identities");
+    expect(questions).toMatchObject([{ kind: "identity", answers: ["distinct", "same"] }]);
+    const file = join(root, "group.json");
+    writeFileSync(file, JSON.stringify(questions));
+    const list = await run("list");
+    await run("decide-distinct", file, "--revision", String(list.revision), "--actor", "reviewer", "--function", "editor");
+    expect(await run("list")).toMatchObject({ questions: [{ answer: { state: "decided", code: "distinct" } }] });
+  } finally {
+    output.mockRestore();
     rmSync(root, { recursive: true, force: true });
   }
 });
