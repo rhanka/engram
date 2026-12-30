@@ -112,9 +112,7 @@ describe("hooks", () => {
       expect(content).toContain("CHERRY_PICK_HEAD");
     }
     const postCommit = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
-    expect(postCommit).toContain("LOCALAPPDATA");
-    expect(postCommit).toContain("XDG_CACHE_HOME");
-    expect(postCommit).toContain("ENGRAM_LOG=\"$ENGRAM_CACHE_DIR/rebuild.log\"");
+    expect(postCommit).toContain('git rev-parse --git-path engram-rebuild.log');
     expect(postCommit).toContain("nohup");
     expect(postCommit).toContain("command -v nohup");
     expect(postCommit).toContain("disown");
@@ -122,7 +120,7 @@ describe("hooks", () => {
     expect(git(tmpDir, ["config", "--local", "--get", "merge.engram-json.driver"])).toContain("engram merge-driver %O %A %B");
   });
 
-  it.skipIf(process.platform === "win32")("skips the rebuild during a real Git commit when the preflight is not ready", () => {
+  it.skipIf(process.platform === "win32")("keeps inherited Node options out of preflight and skips when it is not ready", () => {
     git(tmpDir, ["-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--allow-empty", "-qm", "initial"]);
     writeFileSync(join(tmpDir, "tracked.txt"), "tracked\n");
     git(tmpDir, ["add", "tracked.txt"]);
@@ -132,13 +130,17 @@ describe("hooks", () => {
     writeFileSync(join(bin, "engram"), [
       "#!/bin/sh",
       'if [ "$1 $2" = "hook-check --git-rebuild" ]; then',
+      '  [ -z "${NODE_OPTIONS+x}${NoDe_OpTiOnS+x}" ] || echo "Node options leaked" >&2',
       '  echo "Rebuild is not available" >&2',
       "fi",
       "exit 0",
     ].join("\n"), { mode: 0o755 });
     const result = spawnSync("git", [
       "-C", tmpDir, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "-qm", "tracked file",
-    ], { encoding: "utf8", env: { ...process.env, PATH: bin + delimiter + process.env.PATH } });
+    ], { encoding: "utf8", env: {
+      ...process.env, PATH: bin + delimiter + process.env.PATH,
+      NODE_OPTIONS: "--require=missing-preload", NoDe_OpTiOnS: "--max-old-space-size=1",
+    } });
     expect(result.status).toBe(0);
     expect(result.stderr.trim()).toBe("Rebuild is not available");
     expect(existsSync(join(tmpDir, ".engram"))).toBe(false);
@@ -311,9 +313,9 @@ describe("hooks", () => {
       install(tmpDir);
       const content = readFileSync(hookPath(tmpDir, "post-commit"), "utf-8");
       // The redirect target must be double-quoted so paths with spaces work.
-      expect(content).toContain('> "$ENGRAM_LOG"');
+      expect(content).toContain('>> "$ENGRAM_LOG"');
       // nohup must be present for background execution.
-      expect(content).toContain("nohup sh -c");
+      expect(content).toContain('nohup "$ENGRAM_CMD"');
     });
   });
 
