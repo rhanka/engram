@@ -313,7 +313,7 @@ Merge cached + new results into `.engram/.engram_semantic.json`. Each chunk is i
 ```bash
 node -e "
 const fs = require('fs');
-const { validateSemanticFragment, sanitizeSemanticFragment } = require('@sentropic/engram');
+const { validateSemanticFragment, sanitizeSemanticFragment, captureAnnotationDocuments } = require('@sentropic/engram');
 
 function loadAndClean(path, label) {
   if (!fs.existsSync(path)) return {nodes:[],edges:[],hyperedges:[]};
@@ -327,6 +327,7 @@ function loadAndClean(path, label) {
 
 const cached = loadAndClean('.engram/.engram_cached.json', 'cached');
 const raw = loadAndClean('.engram/.engram_semantic_new.json', 'new');
+captureAnnotationDocuments(process.cwd(), '.engram', [raw]);
 
 const allNodes = (cached.nodes || []).concat(raw.nodes || []);
 const allEdges = (cached.edges || []).concat(raw.edges || []);

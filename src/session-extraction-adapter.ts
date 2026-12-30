@@ -1,4 +1,7 @@
 import { types } from "node:util";
+import { writeClaimDocuments } from "./annotation-authority/collection.js";
+
+type AnnotationCapture = { root: string; stateDir: string };
 import {
   decodeStrictJsonValue,
   decodeStrictObject,
@@ -654,6 +657,7 @@ function mergeCandidates(
   slice: AdmittedSlice,
   candidates: readonly ExtractedCandidateItem[],
   profiles: ReadonlyMap<string, ActiveProfile>,
+  annotationCapture?: AnnotationCapture,
 ): Result<ExtractedCandidateItem[]> {
   const events = new Map(slice.rawEvents.map((event) => [event.eventRecordId, event.citation]));
   const byKey = new Map(candidates.map((item) => [item.localCandidateKey, item]));
@@ -707,6 +711,9 @@ function mergeCandidates(
   }
   const merged = new Map<string, ExtractedCandidateItem>();
   for (const [{ profile, template }, chunks] of groups) {
+    if (annotationCapture && profile.annotation_authority) {
+      writeClaimDocuments(annotationCapture.stateDir, chunks, { root: annotationCapture.root });
+    }
     const { extraction, conflicts } = mergeExtractionsWithCitations(chunks);
     if (conflicts.length) {
       const message = "Conflicting extraction fragments: " + canonicalBytes(conflicts);
@@ -910,8 +917,9 @@ async function recordChecked(
   batch: CheckedBatch,
   profiles: ReadonlyMap<string, ActiveProfile>,
   ports: AdmittedPorts,
+  annotationCapture?: AnnotationCapture,
 ): Promise<Result<SessionExtractionReceipt>> {
-  const merged = mergeCandidates(slice, batch.candidates, profiles);
+  const merged = mergeCandidates(slice, batch.candidates, profiles, annotationCapture);
   if (!merged.ok) return merged;
   const recorded = readReply(
     await ports.recordExtraction(
@@ -956,6 +964,7 @@ export function sessionExtractionRunner(revalidate: RevalidateBundle) {
   return async (
     input: SessionExtractionSliceInput,
     capabilities: SessionExtractionPorts,
+    annotationCapture?: AnnotationCapture,
   ): Promise<Result<SessionExtractionReceipt>> => {
     let slice: AdmittedSlice;
     let ports: AdmittedPorts;
@@ -975,7 +984,7 @@ export function sessionExtractionRunner(revalidate: RevalidateBundle) {
       if (!proposal.ok) return proposal;
       const checked = admitBatch(proposal.value, slice, ports);
       if (!checked.ok) return deepFreeze(checked);
-      return await recordChecked(slice, checked.value, profiles.value, ports);
+      return await recordChecked(slice, checked.value, profiles.value, ports, annotationCapture);
     } catch {
       return refusal("STORE_UNAVAILABLE", "Session extraction could not complete.", true);
     }

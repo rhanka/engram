@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { isMetamodelV1Tag } from "../metamodel/metamodel-version-tag.js";
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import type { OntologyProfile } from "../types.js";
 
@@ -51,7 +50,7 @@ export function answerVocabulary() {
 
 export function parseAnnotationAuthority(profile: OntologyProfile): AnnotationAuthorityProfile | undefined {
   if (profile.annotation_authority === undefined) return undefined;
-  if (!isMetamodelV1Tag(profile.metamodel_version) || profile.data_model !== undefined) {
+  if (profile.metamodel_version !== "engram.metamodel/v1" || profile.data_model !== undefined) {
     throw new Error("annotation_authority requires engram.metamodel/v1");
   }
   const parsed = declaration.safeParse(profile.annotation_authority);

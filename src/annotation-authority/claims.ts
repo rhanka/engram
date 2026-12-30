@@ -1,6 +1,7 @@
 import { toJsonValue, type JsonValue } from "../json-value.js";
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
-import type { GraphEdge, GraphNode, OntologyCitation } from "../types.js";
+import type { GraphEdge, GraphNode, OntologyCitation, OntologyMention } from "../types.js";
+import { registrySeedNodeId } from "../node-id.js";
 import type { AnnotationAuthorityProfile, ClaimKind } from "./profile.js";
 import { day, type Period, type SourceEdition } from "./scope.js";
 import type { AuthorityTables } from "./tables.js";
@@ -8,6 +9,7 @@ import type { AuthorityTables } from "./tables.js";
 export type ClaimDocument = {
   file: string; docSha?: string; original?: string;
   nodes: readonly GraphNode[]; edges: readonly GraphEdge[];
+  mentions?: readonly OntologyMention[];
 };
 export type Claim = {
   id: string; subject: string; kind: string; area: string | null; period: Period;
@@ -19,7 +21,9 @@ type Item = GraphNode | GraphEdge;
 
 export function lookupSource(document: Pick<ClaimDocument, "file" | "docSha" | "original">,
   sources: readonly SourceEdition[]): SourceEdition | undefined {
-  return (document.docSha ? sources.find(row => row.doc_sha === document.docSha) : undefined)
+  const hash = (value: string) => value.replace(/^sha256:/i, "").toLowerCase();
+  const matched = document.docSha ? sources.filter(row => row.doc_sha && hash(row.doc_sha) === hash(document.docSha!)) : [];
+  return (matched.length === 1 ? matched[0] : undefined)
     ?? sources.find(row => row.file === document.file)
     ?? (document.original ? sources.find(row => row.file === document.original) : undefined);
 }
@@ -40,16 +44,34 @@ function collectDocument(document: ClaimDocument, profile: AnnotationAuthorityPr
   const replacement = tables.sources.filter(row => edition && row.replaces === edition.id && row.effective)
     .sort((a, b) => a.effective! < b.effective! ? -1 : a.effective! > b.effective! ? 1 : 0)[0];
   const claims: Claim[] = [];
+  const subjectIds = new Map(document.nodes.map(node => [node.id,
+    node.registry_id && node.registry_record_id ? registrySeedNodeId(node.registry_id, node.registry_record_id) : node.id,
+  ]));
+  const unresolved = new Set<string>();
+  for (const mention of document.mentions ?? []) {
+    for (const id of [mention.id, mention.node_id].filter((value): value is string => typeof value === "string")) {
+      if (mention.canonical_id) subjectIds.set(id, mention.canonical_id);
+      else unresolved.add(id);
+    }
+  }
   const items = [
-    ...document.nodes.map(item => ({ item, type: item.node_type, subject: item.id, relation: false as const })),
-    ...document.edges.map(item => ({ item, type: item.relation, subject: item.source, relation: true as const })),
+    ...document.nodes.map(item => ({ item, type: item.node_type, id: item.id, relation: false as const })),
+    ...document.edges.map(item => ({ item, type: item.relation,
+      id: item.source, relation: true as const })),
   ];
   for (const [kind, rule] of Object.entries(profile.claim_kinds)) {
-    for (const { item, type, subject, relation } of items) {
+    for (const { item, type, id, relation } of items) {
       if (type !== rule.on || rule.compare === "none") continue;
-      const value = toJsonValue(relation ? item.target : field(item, rule.value));
+      const rawValue = relation ? item.target : field(item, rule.value);
+      const resolvedValue = rule.compare === "record" && typeof rawValue === "string"
+        ? subjectIds.get(rawValue) ?? rawValue : rawValue;
+      const value = toJsonValue(resolvedValue);
       if (!value.ok || value.value === null) continue;
+      const subject = subjectIds.get(id) ?? id;
       const details = claimDetails(item, rule, edition, subjectArea?.(subject), profile, tables);
+      if (unresolved.has(id) || rule.compare === "record" && typeof rawValue === "string" && unresolved.has(rawValue)) {
+        details.incomplete.push("mention");
+      }
       const qualifiers = Object.fromEntries(rule.qualifiers.flatMap(key => {
         const qualifier = toJsonValue(field(item, key));
         return qualifier.ok && qualifier.value !== null ? [[key, qualifier.value]] : [];

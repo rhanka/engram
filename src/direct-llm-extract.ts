@@ -39,7 +39,7 @@ export interface DirectSemanticExtractionClient {
 }
 
 export interface DirectSemanticExtractionOptions {
-  onFragments?: (fragments: readonly Extraction[]) => void;
+  onFragments?: (fragments: readonly Extraction[], files: readonly string[]) => void;
   root: string;
   client: DirectSemanticExtractionClient;
   tokenBudget?: number;
@@ -271,6 +271,7 @@ export async function extractSemanticFilesDirectParallel(
   const chunks = packSemanticFilesByTokenBudget(files, { tokenBudget: options.tokenBudget });
   const maxConcurrency = Math.max(1, Math.floor(options.maxConcurrency ?? 4));
   const results: Partial<Extraction>[] = new Array(chunks.length);
+  const inspected: string[][] = new Array(chunks.length);
   // Track per-chunk success so we can surface a clear non-zero exit when
   // every chunk errored (e.g. backend SDK missing, invalid API key,
   // network outage). Per-chunk failures are otherwise non-fatal: we
@@ -290,6 +291,7 @@ export async function extractSemanticFilesDirectParallel(
           chunkCount: chunks.length,
           files: semanticFiles,
         });
+        inspected[index] = chunk.files;
         succeeded += 1;
       } catch (err) {
         const error = err instanceof Error ? err : new Error(String(err));
@@ -318,6 +320,6 @@ export async function extractSemanticFilesDirectParallel(
   }
 
   const fragments = results.filter((entry) => entry !== undefined);
-  options.onFragments?.(fragments.map(extractionShape));
+  options.onFragments?.(fragments.map(extractionShape), inspected.flat());
   return mergeExtractions(fragments);
 }

@@ -515,11 +515,7 @@ export interface BuildMergeOptions extends BuildOptions {
 }
 
 export function buildMerge(newChunks: Extraction[], options?: BuildMergeOptions): Graph {
-  if (options?.annotationDocumentsDir !== undefined) {
-    writeClaimDocuments(options.annotationDocumentsDir, newChunks, {
-      root: rootForOptions(options), deleted: options.pruneSources,
-    });
-  }
+  const annotationFragments = options?.annotationDocumentsDir === undefined ? undefined : structuredClone(newChunks);
   const graphPath = resolveGraphInputPath(options?.graphPath);
   const base: Extraction[] = [];
   let existingCodeNodeCount = 0;
@@ -618,5 +614,10 @@ export function buildMerge(newChunks: Extraction[], options?: BuildMergeOptions)
     stripAllMemoryProjectionFromGraph(graph);
   }
 
+  if (annotationFragments && options?.annotationDocumentsDir !== undefined) {
+    writeClaimDocuments(options.annotationDocumentsDir, annotationFragments, {
+      root: rootForOptions(options), deleted: options.pruneSources,
+    });
+  }
   return graph;
 }
