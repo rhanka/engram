@@ -22,6 +22,17 @@ export function framesFor(stream: AuthorityFrame["entry"]["stream"], records: re
   return records.flatMap(record => record.kind === "act" && streamKey(record.frame.entry.stream) === key ? [record.frame] : []);
 }
 
+export function withAnnotationJournalLock<T>(journalPath: string, task: () => T): T {
+  const lock = `${journalPath}.lock`;
+  const fd = openSync(lock, "wx", 0o600);
+  try {
+    return task();
+  } finally {
+    closeSync(fd);
+    rmSync(lock);
+  }
+}
+
 export class AnnotationFileJournal implements AnnotationJournal {
   constructor(readonly path: string) {}
 
@@ -40,9 +51,7 @@ export class AnnotationFileJournal implements AnnotationJournal {
 
   transact(expectedRevision: number, requestId: string, command: unknown,
     makeRecords: (state: JournalState) => readonly AuthorityRecord[]): Transaction {
-    const lock = `${this.path}.lock`;
-    const fd = openSync(lock, "wx", 0o600);
-    try {
+    return withAnnotationJournalLock(this.path, () => {
       const previous = this.transactions();
       const digest = digestOfPreimage({ expectedRevision, command });
       const retry = previous.find(transaction => transaction.requestId === requestId);
@@ -68,10 +77,7 @@ export class AnnotationFileJournal implements AnnotationJournal {
       const transaction = { ...transactionBody, digest: digestOfPreimage(transactionBody) };
       this.commit([...previous, transaction]);
       return transaction;
-    } finally {
-      closeSync(fd);
-      rmSync(lock);
-    }
+    });
   }
 
   private commit(transactions: readonly Transaction[]): void {
