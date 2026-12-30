@@ -5,7 +5,7 @@ export function engramEnv(key: string, env: NodeJS.ProcessEnv = process.env): st
 
 export function engramEnvNumber(key: string, fallback: number, env: NodeJS.ProcessEnv = process.env): number {
   const raw = engramEnv(key, env);
-  if (!raw) return fallback;
+  if (!raw?.trim()) return fallback;
   const value = Number(raw);
   return Number.isFinite(value) ? value : fallback;
 }

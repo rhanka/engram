@@ -17,7 +17,7 @@ import {
 import { createHash } from "node:crypto";
 import { join, resolve, dirname, extname, basename } from "node:path";
 import { homedir, platform } from "node:os";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Command } from "commander";
 import type Graph from "graphology";
 import type {
@@ -48,8 +48,7 @@ import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromD
 import { registerFragranceAdmissionCommands } from "./fragrance/proposal-admission-cli.js";
 import { registerPlanCommands } from "./plan-graph/cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
-import { safeExecGit } from "./git.js";
-import { safeGitRevParse } from "./git.js";
+import { resolveGitContext, safeExecGit, safeGitRevParse } from "./git.js";
 import { engramEnv } from "./env.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
@@ -795,6 +794,9 @@ const SKILL_REGISTRATION =
 const PORTABLE_GRAPH_RULE =
   "- Before proposing or committing .engram artifacts, run `engram portable-check .engram`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, .engram/worktree.json, .engram/needs_update, or .engram/cache/. If a repo already tracks any of them, first add them to .gitignore, then propose `git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update` and `git rm -r --cached .engram/cache`; never mutate git state without asking";
 
+const HOOK_REBUILD_RULE =
+  "- After modifying code files, run `engram hook-rebuild` once using the installed CLI. If it skips, leave the stale marker in place and keep the memory limits set by the operator.";
+
 const CLAUDE_MD_SECTION = `## engram
 
 This project has an engram knowledge graph at .engram/.
@@ -807,7 +809,7 @@ Rules:
 - Before deep graph traversal, prefer \`engram summary --graph .engram/graph.json\` for compact first-hop orientation
 - For review impact on changed files, use \`engram review-delta --graph .engram/graph.json\` instead of generic traversal
 - Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`query\` / \`path\` / \`explain\` do not surface enough context
-- After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
+${HOOK_REBUILD_RULE}
 `;
 
 const GEMINI_MD_SECTION = `## engram
@@ -824,7 +826,7 @@ Rules:
 - Before deep graph traversal, prefer \`engram summary --graph .engram/graph.json\` or MCP \`first_hop_summary\` for compact first-hop orientation
 - For review impact on changed files, use \`engram review-delta --graph .engram/graph.json\` or MCP \`review_delta\` instead of generic traversal
 - Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`query\` / \`path\` / \`explain\` do not surface enough context
-- After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
+${HOOK_REBUILD_RULE}
 `;
 
 const GEMINI_MCP_SERVER = {
@@ -1023,7 +1025,7 @@ This project has an engram knowledge graph at .engram/.
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`query\` / \`path\` / \`explain\` do not surface enough context
-- After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
+${HOOK_REBUILD_RULE}
 `;
 
 const ANTIGRAVITY_RULE_PATH = join(".agents", "rules", "engram.md");
@@ -1042,7 +1044,7 @@ Rules:
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - If the engram MCP server is active, prefer graph tools like \`query_graph\`, \`get_node\`, and \`shortest_path\` for architecture navigation
 - Read \`.engram/GRAPH_REPORT.md\` only for broad architecture review or when \`query\` / \`path\` / \`explain\` do not surface enough context
-- After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
+${HOOK_REBUILD_RULE}
 `;
 
 const ANTIGRAVITY_WORKFLOW = `---
@@ -1322,7 +1324,7 @@ export function getAgentsMdSection(platformName: string): string {
     "- Before deep graph traversal, prefer `engram summary --graph .engram/graph.json` for compact first-hop orientation",
     "- For review impact on changed files, use `engram review-delta --graph .engram/graph.json` instead of generic traversal",
     "- Read `.engram/GRAPH_REPORT.md` only for broad architecture review or when `query` / `path` / `explain` do not surface enough context",
-    "- After modifying code files in this session, run `npx engram hook-rebuild` to keep the graph current",
+    HOOK_REBUILD_RULE,
   ];
   if (platformName === "codex") {
     lines.splice(
@@ -2406,6 +2408,31 @@ async function runAdvisoryHook(action: () => void | Promise<void>): Promise<void
   }
 }
 
+// Imported by the heap-limited subprocess through this CLI bundle.
+export async function rebuildHookGraph(
+  root: string,
+  scopeSelection: { mode: EngramInputScopeMode; source: InputScopeSource },
+  clearStale: boolean,
+  stagedStateDir?: string,
+): Promise<boolean> {
+  const { rebuildCode } = await import("./watch.js");
+  return rebuildCode(root, false, {
+    stagedStateDir,
+    // The supervisor marks the live graph fresh after publishing staged files.
+    clearStale: !stagedStateDir && clearStale,
+    // Keep the legacy check-update nudge and LLM-free citation re-projection.
+    markDescribePending: true,
+    citationsReproject: true,
+    scope: scopeSelection.mode,
+    scopeSource: scopeSelection.source,
+  });
+}
+
+export function shouldLoadProjectDotEnv(command: string, gitRebuild: boolean): boolean {
+  if (command === "hook-rebuild" || command === "hook-mark-stale" || command === "merge-driver") return false;
+  return command !== "hook-check" || gitRebuild;
+}
+
 export async function main(): Promise<void> {
   // H0 (LIVE §7): dispatch the signal-only hook entry BEFORE any
   // repo-controlled configuration loading. `loadProjectDotEnv()` below loads
@@ -2433,9 +2460,7 @@ export async function main(): Promise<void> {
   const { ENGRAM_LINKED_LOCKS: locks, ENGRAM_POSTGRES_URL: postgres } = process.env;
   let restoreDotEnv: (() => void) | undefined;
   program.hook("preAction", (_program, command) => {
-    const name = command.name();
-    if (name === "hook-mark-stale" || name === "merge-driver") return;
-    if (name === "hook-check" && command.opts().gitRebuild !== true) return;
+    if (!shouldLoadProjectDotEnv(command.name(), command.opts().gitRebuild === true)) return;
     restoreDotEnv = loadProjectDotEnv(projectDotEnvRoot(command));
     if (command.opts().project === true) return;
     for (const platformName of getPlatformsToCheck(process.argv.slice(2))) {
@@ -6107,7 +6132,6 @@ export async function main(): Promise<void> {
     .option("--scope <mode>", scopeOptionDescription())
     .option("--all", "Alias for --scope all")
     .action((opts) => runAdvisoryHook(async () => {
-      const { rebuildCode } = await import("./watch.js");
       const changedFiles = (engramEnv("ENGRAM_CHANGED") ?? "")
         .split(/\r?\n/)
         .map((p) => p.trim())
@@ -6122,21 +6146,26 @@ export async function main(): Promise<void> {
         clearStale = changedFiles.every((p) => CODE_EXTENSIONS.has(extname(p).toLowerCase()));
       }
       const scopeSelection = resolveCliScopeSelection(opts);
-      await rebuildCode(".", false, {
-        clearStale,
-        // L1a / LIVE §11: rebuildCode is the deterministic code-only rebuild —
-        // descriptions and salient labels are no longer reachable from the
-        // live path at all (no LLM passes on the commit path, by construction).
-        // `markDescribePending: true` keeps the explicit legacy git-hook
-        // `.engram_describe_pending` nudge for `check-update`.
-        markDescribePending: true,
-        // Re-derive citations.json LLM-free with the no-shrink guard so the
-        // fast commit-time rebuild never clobbers a fuller existing sidecar
-        // (and rebuilds the full tail from the extraction output when present).
-        citationsReproject: true,
-        scope: scopeSelection.mode,
-        scopeSource: scopeSelection.source,
-      });
+      const git = resolveGitContext(".");
+      const root = git?.worktreeRoot ?? process.cwd();
+      const { acquireSharedRebuildLock, rebuildLockStateDir } = await import("./rebuild-lock.js");
+      const lockStateDir = rebuildLockStateDir(root, git);
+      if (!isDirectCliExecution()) {
+        // Source-level callers can exercise the deterministic rebuild without
+        // needing the published JavaScript bundle on disk.
+        const lock = acquireSharedRebuildLock(lockStateDir);
+        if (!lock) return;
+        try {
+          await rebuildHookGraph(root, scopeSelection, clearStale);
+        } finally {
+          lock.release();
+        }
+        return;
+      }
+      const { launchHookRebuild, runHookRebuild } = await import("./hook-rebuild-guard.js");
+      await runHookRebuild(root, clearStale, (stage, heapArg, lock) =>
+        launchHookRebuild(pathToFileURL(__filename).href, root, scopeSelection, stage, heapArg, lock),
+      { lockStateDir });
     }));
 
   program

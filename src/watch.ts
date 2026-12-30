@@ -20,6 +20,8 @@ import { inspectInputScope } from "./input-scope.js";
 import { markLifecycleAnalyzed, markLifecycleStale, readLifecycleMetadata } from "./lifecycle.js";
 import { engramEnv } from "./env.js";
 import { safeGitRevParse } from "./git.js";
+import { checkAutomaticRebuildMemory, skipAutomaticRebuild } from "./hook-rebuild-guard.js";
+import { acquireSharedRebuildLock, rebuildLockStateDir, type RebuildLock } from "./rebuild-lock.js";
 import {
   makeDetectionPortable,
   makeExtractionPortable,
@@ -165,6 +167,8 @@ export async function rebuildCode(
   watchPath: string,
   followSymlinks: boolean = false,
   options: {
+    /** Temporary state directory for a supervised hook rebuild. */
+    stagedStateDir?: string;
     clearStale?: boolean;
     force?: boolean;
     scope?: EngramInputScopeMode;
@@ -208,8 +212,11 @@ export async function rebuildCode(
     enrichment?: RebuildEnrichmentOptions;
   } = {},
 ): Promise<boolean> {
-  const paths = resolveEngramPaths({ root: watchPath });
-  const extractionPath = options.citationsReproject ? paths.scratch.extract : undefined;
+  const livePaths = resolveEngramPaths({ root: watchPath });
+  const paths = options.stagedStateDir
+    ? resolveEngramPaths({ root: watchPath, stateDir: options.stagedStateDir })
+    : livePaths;
+  const extractionPath = options.citationsReproject ? livePaths.scratch.extract : undefined;
   try {
     let previousProvenance: ExtractionProvenance | undefined;
     if (existsSync(paths.graph)) {
@@ -494,7 +501,7 @@ export async function rebuildCode(
     // Snapshot before overwrite when graph cost
     // LLM tokens or has been human-curated.
     const { backupIfProtected } = await import("./export.js");
-    backupIfProtected(paths.stateDir);
+    backupIfProtected(livePaths.stateDir);
 
     // L1a / LIVE §11: NO description stage on the live code-only path — no
     // model inference, no assistant instruction emission, no deferred marker.
@@ -547,6 +554,7 @@ export async function rebuildCode(
     const jsonWritten = persistGraphWithCitations(G, communities, paths.graph, {
       communityLabels: labels,
       force: options.force,
+      ...(options.stagedStateDir ? { freshnessRoot: watchPath } : {}),
       ...(options.citationsTopK !== undefined ? { citations: { topK: options.citationsTopK } } : {}),
     });
     if (!jsonWritten) {
@@ -673,7 +681,7 @@ export async function rebuildCode(
       `[engram watch] Rebuilt: ${G.order} nodes, ${G.size} edges, ${communities.size} communities`,
     );
     console.log(
-      `[engram watch] graph.json and GRAPH_REPORT.md updated in ${outDir}`,
+      `[engram watch] graph.json and GRAPH_REPORT.md updated in ${livePaths.stateDir}`,
     );
     return true;
   } catch (err) {
@@ -803,6 +811,10 @@ function hasNonCode(changedPaths: string[]): boolean {
   return changedPaths.some((p) => !CODE_EXTENSIONS.has(extname(p).toLowerCase()));
 }
 
+function hasCode(changedPaths: string[]): boolean {
+  return changedPaths.some((p) => CODE_EXTENSIONS.has(extname(p).toLowerCase()));
+}
+
 // ---------------------------------------------------------------------------
 // Watch batch dispatch (LIVE §11 / L1a)
 // ---------------------------------------------------------------------------
@@ -833,9 +845,7 @@ export async function rebuildWatchBatch(
   changedPaths: string[],
   options: WatchBatchOptions = {},
 ): Promise<WatchBatchOutcome> {
-  const codeChanged = changedPaths.some((p) =>
-    CODE_EXTENSIONS.has(extname(p).toLowerCase()),
-  );
+  const codeChanged = hasCode(changedPaths);
   const nonCodeChanged = hasNonCode(changedPaths);
   let codeRebuilt = false;
   if (codeChanged) {
@@ -854,47 +864,8 @@ export async function rebuildWatchBatch(
 // Main watcher
 // ---------------------------------------------------------------------------
 
-function rebuildLockPath(watchPath: string): string {
-  return join(resolveEngramPaths({ root: pathResolve(watchPath) }).stateDir, ".rebuild.lock");
-}
-
-/**
- * Acquire the watch rebuild lock by writing a single PID line. Returns true
- * when the caller holds the lock, false when another rebuild is already in
- * flight. The lock file is intentionally short (one line, current PID + LF)
- * so downstream tooling can `kill -0` the recorded PID for liveness checks.
- *
- * Write a single PID line on acquire and unlink on release so a stale lock
- * from a crashed run does not deadlock subsequent rebuilds.
- */
-export function acquireRebuildLock(watchPath: string): boolean {
-  const lockPath = rebuildLockPath(watchPath);
-  mkdirSync(dirname(lockPath), { recursive: true });
-  if (existsSync(lockPath)) {
-    const recorded = readFileSync(lockPath, "utf-8").trim().split(/\s+/)[0];
-    const pid = recorded ? Number.parseInt(recorded, 10) : NaN;
-    if (Number.isFinite(pid) && pid > 0) {
-      try {
-        process.kill(pid, 0);
-        return false;
-      } catch {
-        // Stale lock - the PID is no longer alive, fall through to overwrite.
-      }
-    }
-  }
-  writeFileSync(lockPath, `${process.pid}\n`, "utf-8");
-  return true;
-}
-
-export function releaseRebuildLock(watchPath: string): void {
-  const lockPath = rebuildLockPath(watchPath);
-  if (existsSync(lockPath)) {
-    try {
-      unlinkSync(lockPath);
-    } catch {
-      // Best effort: a concurrent watcher may have already released it.
-    }
-  }
+export function acquireRebuildLock(watchPath: string, lockStateDir = rebuildLockStateDir(watchPath)) {
+  return acquireSharedRebuildLock(lockStateDir);
 }
 
 function isStateDirectory(name: string): boolean {
@@ -919,6 +890,8 @@ export async function watch(
   }
 
   const resolvedPath = pathResolve(watchPath);
+  const lockStateDir = rebuildLockStateDir(resolvedPath);
+  const stateDir = resolveEngramPaths({ root: resolvedPath }).stateDir;
   let lastTrigger = 0;
   let pending = false;
   let rebuilding = false;
@@ -962,21 +935,33 @@ export async function watch(
     if (Date.now() - lastTrigger < debounceMs) return;
     if (rebuilding) return; // already running; wait for the next tick
 
-    if (!acquireRebuildLock(watchPath)) {
-      // Another engram watch process holds the lock; check again next tick.
-      return;
-    }
-
-    pending = false;
-    rebuilding = true;
-    const batch = [...changed];
-    changed.clear();
+    let lock: RebuildLock | undefined;
+    let failure: Error | undefined;
     try {
+      lock = acquireRebuildLock(resolvedPath, lockStateDir);
+      if (!lock) return; // Another rebuild is running; check again next tick.
+      const batch = [...changed];
+      if (hasCode(batch)) console.log(`[engram watch] Memory check: ${checkAutomaticRebuildMemory()}`);
+
+      pending = false;
+      rebuilding = true;
+      changed.clear();
       console.log(`\n[engram watch] ${batch.length} file(s) changed`);
       await rebuildWatchBatch(watchPath, batch, options);
+    } catch (error) {
+      if (!rebuilding) {
+        pending = false;
+        changed.clear();
+      }
+      failure = error instanceof Error ? error : new Error(String(error));
     } finally {
       rebuilding = false;
-      releaseRebuildLock(watchPath);
+      try {
+        lock?.release();
+      } catch (error) {
+        failure ??= error instanceof Error ? error : new Error(String(error));
+      }
+      if (failure) skipAutomaticRebuild(stateDir, "watch", failure);
     }
   }, 500);
 
@@ -985,7 +970,6 @@ export async function watch(
     console.log("\n[engram watch] Stopped.");
     clearInterval(poll);
     watcher.close();
-    releaseRebuildLock(watchPath);
     process.exit(0);
   };
 

@@ -23,7 +23,8 @@ describe("Cursor integration contract", () => {
     const rule = readFileSync(join(dir, ".cursor", "rules", "engram.mdc"), "utf-8");
     expect(rule).toContain("alwaysApply: true");
     expect(rule).toContain(".engram/GRAPH_REPORT.md");
-    expect(rule).toContain("npx engram hook-rebuild");
+    expect(rule).toContain("run `engram hook-rebuild` once using the installed CLI");
+    expect(rule).toContain("keep the memory limits set by the operator");
   });
 
   it("is idempotent and does not overwrite an existing rule", () => {

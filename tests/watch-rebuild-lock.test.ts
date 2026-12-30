@@ -1,81 +1,81 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { EventEmitter } from "node:events";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as lockApi from "../src/rebuild-lock.js";
+import * as guard from "../src/hook-rebuild-guard.js";
+import { acquireRebuildLock, watch } from "../src/watch.js";
 
-import { acquireRebuildLock, releaseRebuildLock } from "../src/watch.js";
+const watcher = vi.hoisted(() => vi.fn());
+vi.mock("chokidar", () => ({ watch: watcher }));
 
 const tempDirs: string[] = [];
 
-function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "engram-rebuild-lock-"));
-  tempDirs.push(dir);
-  return dir;
-}
-
 afterEach(() => {
-  while (tempDirs.length) {
-    const dir = tempDirs.pop();
-    if (dir) rmSync(dir, { recursive: true, force: true });
-  }
+  vi.restoreAllMocks();
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-describe("watch .rebuild.lock lifecycle", () => {
-  it("writes a single PID line on acquire and unlinks on release", () => {
-    const dir = makeTempDir();
-    const lockPath = join(dir, ".engram", ".rebuild.lock");
+describe("watch rebuild lock", () => {
+  it("rejects a concurrent holder and can be reacquired after release", () => {
+    const dir = mkdtempSync(join(process.cwd(), ".watch-rebuild-lock-"));
+    tempDirs.push(dir);
+    execFileSync("git", ["init", "--quiet", dir]);
 
-    expect(acquireRebuildLock(dir)).toBe(true);
-    expect(existsSync(lockPath)).toBe(true);
+    const lock = acquireRebuildLock(dir);
+    try {
+      expect(lock).toBeDefined();
+      expect(acquireRebuildLock(dir)).toBeUndefined();
+    } finally {
+      lock?.release();
+    }
 
-    const contents = readFileSync(lockPath, "utf-8");
-    // Single line, current PID followed by exactly one LF.
-    expect(contents).toBe(`${process.pid}\n`);
-
-    releaseRebuildLock(dir);
-    expect(existsSync(lockPath)).toBe(false);
+    const next = acquireRebuildLock(dir);
+    try {
+      expect(next).toBeDefined();
+    } finally {
+      next?.release();
+    }
   });
 
-  it("refuses a second acquire while a live PID still holds the lock", () => {
-    const dir = makeTempDir();
-
-    expect(acquireRebuildLock(dir)).toBe(true);
-    // Second attempt from the same process must report 'already held'.
-    expect(acquireRebuildLock(dir)).toBe(false);
-
-    releaseRebuildLock(dir);
-  });
-
-  it("overwrites a stale lock left by a dead PID", () => {
-    const dir = makeTempDir();
-    const lockPath = join(dir, ".engram", ".rebuild.lock");
-
-    mkdirSync(dirname(lockPath), { recursive: true });
-    // Use a PID outside the kernel max_pid range on every platform that runs
-    // vitest. process.kill(<huge>, 0) throws ESRCH so the stale path triggers.
-    writeFileSync(lockPath, "2147483646\n", "utf-8");
-
-    expect(acquireRebuildLock(dir)).toBe(true);
-    expect(readFileSync(lockPath, "utf-8")).toBe(`${process.pid}\n`);
-
-    releaseRebuildLock(dir);
-  });
-
-  it("releaseRebuildLock is a no-op when the lock is absent", () => {
-    const dir = makeTempDir();
-    expect(() => releaseRebuildLock(dir)).not.toThrow();
-  });
-
-  it("ignores a lock file with garbage contents and overwrites it", () => {
-    const dir = makeTempDir();
-    const lockPath = join(dir, ".engram", ".rebuild.lock");
-
-    mkdirSync(dirname(lockPath), { recursive: true });
-    writeFileSync(lockPath, "not-a-pid\n", "utf-8");
-
-    expect(acquireRebuildLock(dir)).toBe(true);
-    expect(readFileSync(lockPath, "utf-8")).toBe(`${process.pid}\n`);
-
-    releaseRebuildLock(dir);
+  it.each(["lock helper", "memory reader"])("skips a batch when the %s throws", async (guardName) => {
+    const dir = mkdtempSync(join(process.cwd(), ".watch-rebuild-lock-"));
+    tempDirs.push(dir);
+    const events = new EventEmitter();
+    watcher.mockReturnValue(events);
+    const signalHandlers = new Map(["SIGINT", "SIGTERM"].map((name) => [name, process.listeners(name)]));
+    const release = vi.fn();
+    const fail = () => { throw new Error(`${guardName} unavailable\ninternal detail`); };
+    vi.spyOn(lockApi, "acquireSharedRebuildLock").mockImplementation(
+      guardName === "lock helper" ? fail : () => ({ release, trackWorker: vi.fn() }),
+    );
+    const interval = vi.spyOn(globalThis, "setInterval").mockImplementation(() => 0 as unknown as NodeJS.Timeout);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await watch(dir, 0);
+      events.emit("all", "change", join(dir, "source.ts"));
+      const [tick] = interval.mock.calls[0]!;
+      const readMemory = guardName === "memory reader"
+        ? vi.spyOn(guard, "checkAutomaticRebuildMemory").mockImplementation(fail)
+        : undefined;
+      await expect(tick()).resolves.toBeUndefined();
+      expect(existsSync(join(dir, ".engram", "needs_update"))).toBe(true);
+      expect(log.mock.calls.flat().filter((line) => line.includes("unavailable"))).toEqual([
+        `[engram watch] Rebuild skipped: ${guardName} unavailable`,
+      ]);
+      if (readMemory) {
+        expect(readMemory).toHaveBeenCalledOnce();
+        expect(release).toHaveBeenCalledOnce();
+      }
+      await tick();
+      expect(log.mock.calls.flat().filter((line) => line.includes("unavailable"))).toHaveLength(1);
+    } finally {
+      for (const [signal, previous] of signalHandlers) {
+        for (const handler of process.listeners(signal)) {
+          if (!previous.includes(handler)) process.off(signal, handler);
+        }
+      }
+    }
   });
 });
