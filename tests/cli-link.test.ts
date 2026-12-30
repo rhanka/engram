@@ -5,6 +5,8 @@ import { join } from "node:path";
 
 import { main } from "../src/cli.js";
 import { normalizeOntologyProfile } from "../src/ontology-profile.js";
+import { knownMentionNeighbours } from "../src/annotation-authority/neighbours.js";
+import { registrySeedNodeId } from "../src/registry-node-id.js";
 import type { DetectionResult, RegistryRecord } from "../src/types.js";
 
 const cleanup: string[] = [];
@@ -113,6 +115,22 @@ async function runCli(args: string[], cwd: string): Promise<string[]> {
 }
 
 describe("engram link CLI", () => {
+  it("uses a linked neighbour only at its recorded span in the current paragraph", () => {
+    const root = setupProject();
+    const stateDir = join(root, ".engram");
+    mkdirSync(join(stateDir, "ontology"));
+    writeFileSync(join(stateDir, "ontology", "occurrences.json"), JSON.stringify([{
+      raw_span: "Basin", offsets: { start: 30, end: 35 }, source_file: "docs/compton.md",
+      node_type: "Zone", resolution: "linked", registry_record_id: "Z-15",
+    }]));
+    writeFileSync(join(stateDir, "graph.json"), JSON.stringify({ links: [
+      { source: registrySeedNodeId("zones", "Z-15"), target: registrySeedNodeId("zones", "Z-16"), relation: "beside" },
+    ] }));
+    const neighbours = knownMentionNeighbours(stateDir, { Zone: "zones" })!;
+    expect(neighbours("docs/compton.md", "Basin", 10, "zones", ["Z-16"]).size).toBe(0);
+    expect(neighbours("docs/compton.md", "Basin", 30, "zones", ["Z-16"]).get("Z-16")).toContain("beside");
+  });
+
   it("links with annotation authority from outside the profile workspace", async () => {
     const root = setupProject(true);
     await runCli(["link", "--profile-state", join(root, ".engram/profile/profile-state.json")], process.cwd());
