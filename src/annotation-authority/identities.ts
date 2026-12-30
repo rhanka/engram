@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { AllowRegistryCollision } from "../entity-normalizer.js";
-import { registrySeedNodeId } from "../node-id.js";
+import { registrySeedNodeId } from "../registry-node-id.js";
 import { loadProfileRegistries } from "../profile-registry.js";
 import type { NormalizedOntologyProfile, RegistryRecord } from "../types.js";
 import { projectAnnotationAuthority } from "./collection.js";

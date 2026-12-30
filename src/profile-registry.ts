@@ -4,7 +4,7 @@ import { parse as parseCsv } from "csv-parse/sync";
 import { parse as parseYaml } from "yaml";
 
 import { auditNormalizerContracts, compileNormalizerByNodeType, type AllowRegistryCollision } from "./entity-normalizer.js";
-import { registrySeedNodeId } from "./node-id.js";
+import { registrySeedNodeId } from "./registry-node-id.js";
 import type {
   Extraction,
   NormalizedOntologyProfile,

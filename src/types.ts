@@ -676,6 +676,21 @@ export interface OntologyOccurrence {
   [key: string]: unknown;
 }
 
+export type AnnotationMentionReason = {
+  code: "id" | "label" | "alias" | "title" | "neighbour" | "area" | "period" | "model";
+  citation?: OntologyCitation;
+  ref?: string;
+};
+
+export type AnnotationMentionCandidate = {
+  record: string;
+  registry: string;
+  partition: string | null;
+  supports: AnnotationMentionReason[];
+  against: AnnotationMentionReason[];
+  setAside: "starts-after-document" | null;
+};
+
 export interface TypedEntityOccurrenceV1 {
   id: string;
   node_type: string;
@@ -688,7 +703,7 @@ export interface TypedEntityOccurrenceV1 {
   resolution: "linked" | "unlinked" | "ambiguous";
   registry_record_id?: string;
   registry_partition: string | null;
-  candidates?: import("./annotation-authority/mentions.js").MentionCandidate[];
+  candidates?: AnnotationMentionCandidate[];
 }
 
 export interface LinkValidationIssue {
@@ -1275,8 +1290,28 @@ export interface NormalizedOntologyProfileOutputs {
   ontology: NormalizedOntologyOutputPolicy;
 }
 
+export type AnnotationClaimKind = {
+  on: string;
+  value?: string;
+  compare: "exact" | "decimal" | "date" | "record" | "none";
+  unit?: string;
+  fields: { area?: string; from?: string; to?: string; unit?: string };
+  qualifiers: string[];
+  area_from: "text" | "subject" | "everywhere";
+  period_from: "text" | "document-date" | "timeless";
+  between_references: "narrowest" | "widest" | "delegator" | "none";
+};
+
+export type AnnotationAuthorityProfile = {
+  requires: { id: "annotation-trust-feedback"; version: "0.2.3" };
+  root: { area: string; function: string };
+  tables: { areas?: string; sources?: string; grants?: string; rights?: string };
+  records: Record<string, { title?: string; area?: string; from?: string; to?: string }>;
+  claim_kinds: Record<string, AnnotationClaimKind>;
+};
+
 export interface NormalizedOntologyProfile {
-  annotation_authority?: import("./annotation-authority/profile.js").AnnotationAuthorityProfile;
+  annotation_authority?: AnnotationAuthorityProfile;
   id: string;
   version: string;
   data_model?: ModelHeader;

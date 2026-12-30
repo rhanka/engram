@@ -1,7 +1,7 @@
 import { toJsonValue, type JsonValue } from "../json-value.js";
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import type { GraphEdge, GraphNode, OntologyCitation, OntologyMention } from "../types.js";
-import { registrySeedNodeId } from "../node-id.js";
+import { registrySeedNodeId } from "../registry-node-id.js";
 import type { AnnotationAuthorityProfile, ClaimKind } from "./profile.js";
 import { day, type Period, type SourceEdition } from "./scope.js";
 import type { AuthorityTables } from "./tables.js";
