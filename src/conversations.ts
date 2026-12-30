@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 import { commitId, repoKey as defaultRepoKey } from "./repo-key.js";
+import { parseGitRemote } from "./git-remote.js";
 import type { Extraction, GraphEdge, GraphNode, OntologyProfile } from "./types.js";
 
 // Persisted in extraction provenance.
@@ -372,6 +373,7 @@ export async function buildConversationsExtraction(
   for (const session of sessions) {
     const prompts = promptStats.get(session.sessionId) ?? { textLength: 0, textHashes: [] };
     const sid = sessionId(session);
+    const remote = session.repoUrl ? parseGitRemote(session.repoUrl) : undefined;
     nodes.push({
       id: sid,
       label: `${session.tool} ${session.sessionId}`,
@@ -391,7 +393,7 @@ export async function buildConversationsExtraction(
       turns: session.turns,
       total_usage: session.totalUsage,
       git_branch: session.gitBranch,
-      repo_url_hash: session.repoUrl ? sha256short(session.repoUrl) : undefined,
+      repo_url_hash: remote ? sha256short(remote.safeUrl) : undefined,
       is_subagent: session.isSubagent,
       forked_from_id_hash: session.forkedFromId ? sha256short(session.forkedFromId) : undefined,
       agent_nickname: session.agentNickname,

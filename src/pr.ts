@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { basename } from "node:path";
+import { githubRepoFromGitRemote, parseGitRemote } from "./git-remote.js";
 
 export interface CommandRunner {
   run(command: string, args: string[], cwd: string): string;
@@ -83,14 +84,8 @@ function normalizeBoolean(value: unknown): boolean {
 }
 
 export function githubRepoFromRemote(remoteUrl: string): string | undefined {
-  const trimmed = remoteUrl.trim().replace(/\.git$/i, "");
-  const https = trimmed.match(/^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)$/i);
-  if (https) return `${https[1]}/${https[2]}`;
-  const ssh = trimmed.match(/^git@github\.com:([^/\s]+)\/([^/\s]+)$/i);
-  if (ssh) return `${ssh[1]}/${ssh[2]}`;
-  const sshUrl = trimmed.match(/^ssh:\/\/git@github\.com\/([^/\s]+)\/([^/\s]+)$/i);
-  if (sshUrl) return `${sshUrl[1]}/${sshUrl[2]}`;
-  return undefined;
+  const remote = parseGitRemote(remoteUrl);
+  return remote && githubRepoFromGitRemote(remote);
 }
 
 function ghRepoArgs(runner: CommandRunner, cwd: string): string[] {

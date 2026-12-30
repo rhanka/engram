@@ -31,6 +31,8 @@ describe("repo clone helpers", () => {
     const cacheRoot = tempDir("engram-clone-cache-");
     const destination = defaultCloneDestination("https://github.com/acme/alpha", cacheRoot);
     expect(destination).toBe(join(cacheRoot, "acme", "alpha"));
+    const credentialedUrl = "https://bot:FAKE-TOKEN@github.com/acme/alpha.git?token=FAKE-QUERY";
+    expect(defaultCloneDestination(credentialedUrl, cacheRoot)).toBe(destination);
   });
 
   it("clones a local repository into an explicit destination", () => {

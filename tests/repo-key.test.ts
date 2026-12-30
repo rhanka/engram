@@ -109,8 +109,48 @@ describe("repoKey — remote userinfo", () => {
     ["git://bot:FAKE-TOKEN@example.com/acme/widget.git", "repo:example.com/acme/widget"],
     ["https://example.com/acme/widget.git", "repo:example.com/acme/widget"],
     ["https://example.com/acme/widget@mirror.git", "repo:example.com/acme/widget@mirror"],
+    ["user:p@FAKE-TOKEN@gitlab.example.com:acme/widget.git", "repo:gitlab.example.com/acme/widget"],
+    ["alice@corp.com:FAKE-TOKEN@gitlab.example.com:acme/widget.git", "repo:gitlab.example.com/acme/widget"],
+    ["alice@corp.com@ssh.dev.azure.com:v3/org/proj/repo.git", "repo:ssh.dev.azure.com/v3/org/proj/repo"],
+    ["git@host:owner/repo@mirror.git", "repo:host/owner/repo@mirror"],
+    ["git@host:acme/widget:mirror@tag.git", "repo:host/acme/widget/mirror@tag"],
+    ["git@host:/acme/widget.git", "repo:host/acme/widget"],
+    ["git+https://alice@corp.com:FAKE-TOKEN@example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["ftps://bot:FAKE-TOKEN@example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["git+ssh://bot:FAKE-TOKEN@example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["file://fileserver/acme/widget.git", "repo:fileserver/acme/widget"],
+    ["https://alice@corp.com:my TOKEN@example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["https://alice%40corp.com:FAKE-TOKEN@example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["https://bot%3AFAKE-TOKEN@example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["https://FAKE-TOKEN@example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["https://:FAKE-TOKEN@example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["git@[2001:db8::1]:acme/widget.git", "repo:[2001:db8::1]/acme/widget"],
+    ["git@[::1]:acme/widget.git", "repo:[::1]/acme/widget"],
+    ["https://bot:FAKE-TOKEN@[2001:db8::1]:8443/acme/widget.git", "repo:[2001:db8::1]:8443/acme/widget"],
+    ["ssh://git:FAKE-TOKEN@[::1]:2222/acme/widget.git", "repo:[::1]:2222/acme/widget"],
+    ["ssh://git:FAKE-TOKEN@GitHub.com/acme/widget.git", "repo:github.com/acme/widget"],
+    ["git:FAKE-TOKEN@GitHub.com:acme/widget.git", "repo:github.com/acme/widget"],
+    ["https://example.com/acme/widget.git?token=FAKE-TOKEN#FAKE-FRAGMENT", "repo:example.com/acme/widget"],
   ])("derives a stable key from %s", (remote, expected) => {
     expect(repoKey("/some/path", fakeRunner(remote))).toBe(expected);
+  });
+
+  it.each([
+    "file://alice@corp.com:FAKE-TOKEN@fileserver/acme/widget.git",
+    "file:bot:FAKE-TOKEN@host/repo.git",
+    "https::https://bot:FAKE-TOKEN@example.com/acme/widget.git",
+    "gcrypt::https://bot:FAKE-TOKEN@example.com/acme/widget.git",
+    "https://bot:a@FAKE-TOKEN@example.com:8443/",
+    "https://bot:FAKE-TOKEN@example.com",
+    "bot:FAKE-TOKEN@example.com/acme/widget.git",
+    "https://bot:FAKE-TOKEN%40example.com/acme/widget.git",
+    "https://bot%3AFAKE-TOKEN%40example.com/acme/widget.git",
+    "git+https://bot%3AFAKE-TOKEN%40example.com/acme/widget.git",
+    "https://bot%253AFAKE-TOKEN%2540example.com/acme/widget.git",
+    "https://example.com:FAKE-TOKEN/acme/widget.git",
+    "bot:FAKE-TOKEN%40example.com:acme/widget.git",
+  ])("uses the local key for %s", (remote) => {
+    expect(repoKey("/some/path", fakeRunner(remote))).toBe(repoKey("/some/path", fakeRunner(null)));
   });
 });
 

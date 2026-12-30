@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -25,7 +26,7 @@ const events: ConversationsSessionEvent[] = [
     model: "gpt-5.1-codex",
     gitBranch: "wp5-conversations",
     gitCommit: codexSha,
-    repoUrl: "https://github.com/acme/demo.git",
+    repoUrl: "https://bot:FAKE-TOKEN@github.com/acme/demo.git?token=FAKE-QUERY",
     isSubagent: false,
     surface: "cli",
   },
@@ -228,6 +229,8 @@ describe("conversations connector", () => {
     expect(codex.skills_by_name).toEqual({ "test-driven-development": 1 });
     expect(codex.text_length_total).toBe(45);
     expect(codex.text_hashes).toEqual(["1111111111111111"]);
+    const publicRemoteHash = createHash("sha256").update("https://github.com/acme/demo.git").digest("hex").slice(0, 16);
+    expect(codex.repo_url_hash).toBe(publicRemoteHash);
 
     const targets = extraction.edges.map((edge) => edge.target).sort();
     expect(targets).toContain(`commit:${repoKeyValue}@${codexSha}`);

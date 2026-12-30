@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { basename, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
-import { githubRepoFromRemote } from "./pr.js";
+import { githubRepoFromGitRemote, parseGitRemote } from "./git-remote.js";
 
 export interface RepoKeyRunner {
   run(command: string, args: string[], cwd: string): string;
@@ -27,39 +27,6 @@ const defaultRepoKeyRunner: RepoKeyRunner = {
 };
 
 /**
- * Parse a remote URL and extract a stable host/path key without userinfo.
- *
- * Handles:
- *   - https://gitlab.example.com/owner/name.git    → "gitlab.example.com/owner/name"
- *   - git@gitlab.example.com:owner/name.git        → "gitlab.example.com/owner/name"
- *   - ssh://git@self-hosted.io/owner/name.git      → "self-hosted.io/owner/name"
- *   - git://self-hosted.io/owner/name.git          → "self-hosted.io/owner/name"
- *
- * Returns undefined if the URL cannot be parsed.
- */
-function remoteKeyFromUrl(remoteUrl: string): string | undefined {
-  const trimmed = remoteUrl.trim().replace(/\.git$/i, "");
-
-  // Strip userinfo within the authority only, leaving any @ in the path intact.
-  const url = trimmed.match(/^(?:https?|ssh|git):\/\/(?:[^/\s]*@)?([^/@\s]+)(\/.+)$/i);
-  if (url) {
-    const host = url[1] ?? "";
-    const path = (url[2] ?? "").replace(/^\/+/, "").replace(/\/+$/, "");
-    if (host && path) return `${host}/${path}`;
-  }
-
-  // SSH scp-style: git@host:path  (colon delimiter, no :// prefix)
-  const scp = trimmed.match(/^(?:[^@]+@)?([^:/\s]+):(?!\/\/)(.+)$/);
-  if (scp) {
-    const host = scp[1] ?? "";
-    const path = (scp[2] ?? "").replace(/^\/+/, "").replace(/\/+$/, "").replace(/:/g, "/");
-    if (host && path) return `${host}/${path}`;
-  }
-
-  return undefined;
-}
-
-/**
  * Derive a stable, unique key for a repository.
  *
  * Resolution order:
@@ -82,19 +49,14 @@ export function repoKey(
     // no remote — fall through to local fallback
   }
 
-  if (remoteUrl) {
-    // Keep GitHub's canonical key for HTTPS remotes with or without userinfo.
-    const githubRemote = remoteUrl.trim().replace(/^(https:\/\/)[^/\s]*@/i, "$1");
-    const github = githubRepoFromRemote(githubRemote);
-    if (github) {
-      return `repo:github.com/${github}`;
-    }
+  const remote = remoteUrl ? parseGitRemote(remoteUrl) : undefined;
+  if (remote) {
+    const github = githubRepoFromGitRemote(remote);
+    if (github) return `repo:github.com/${github}`;
 
-    // Non-GitHub remote
-    const fallback = remoteKeyFromUrl(remoteUrl);
-    if (fallback) {
-      return `repo:${fallback}`;
-    }
+    const path = remote.pathname.replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "");
+    const normalizedPath = remote.protocol === "scp" ? path.replace(/:/g, "/") : path;
+    if (remote.host && normalizedPath) return `repo:${remote.host}/${normalizedPath}`;
   }
 
   // No remote or unparseable URL — deterministic local fallback
