@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import os, { tmpdir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -86,4 +86,36 @@ describe("repo clone helpers", () => {
     expect(result.path).toBe(join(home, ".engram", "repos", "external", basename(source)));
   });
 
+  it("keeps an opaque remote out of the destination, logs, result and saved origin", () => {
+    const source = join(tempDir("engram-clone-source-"), "FAKE-TOKEN@example.test");
+    mkdirSync(source);
+    initRepo(source);
+    writeFileSync(join(source, "README.md"), "# hello\n");
+    execGit(source, ["add", "README.md"]);
+    execGit(source, ["commit", "-q", "-m", "init"]);
+    const cacheRoot = tempDir("engram-clone-cache-");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = cloneRepo({ url: source, cacheRoot });
+    expect(result.path).toBe(defaultCloneDestination(source, cacheRoot));
+    expect(result.repo).toMatch(/^[a-f0-9]{64}$/);
+    expect(execGit(result.path, ["config", "--get", "remote.origin.url"])).toBe(result.remote);
+    expect(JSON.stringify({ result, logs: log.mock.calls })).not.toContain("FAKE-TOKEN");
+    expect(cloneRepo({ url: source, cacheRoot }).reused).toBe(true);
+  });
+
+  it("redacts credentials from failed clone diagnostics", () => {
+    const source = join(tempDir("engram-clone-source-"), "FAKE-TOKEN@example.test");
+    const cacheRoot = tempDir("engram-clone-cache-");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(() => cloneRepo({ url: source, cacheRoot })).toThrow(/^git clone failed \(/);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("FAKE-TOKEN");
+  });
+
+  it("uses the same destination for SCP remotes with query or fragment credentials", () => {
+    const cacheRoot = tempDir("engram-clone-cache-");
+    expect(defaultCloneDestination("git@github.com:acme/alpha.git?token=FAKE-TOKEN#FAKE-FRAG", cacheRoot))
+      .toBe(join(cacheRoot, "acme", "alpha"));
+  });
 });

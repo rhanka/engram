@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { basename, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
-import { githubRepoFromGitRemote, parseGitRemote } from "./git-remote.js";
+import { inspectGitRemote } from "./git-remote.js";
 
 export interface RepoKeyRunner {
   run(command: string, args: string[], cwd: string): string;
@@ -32,7 +32,8 @@ const defaultRepoKeyRunner: RepoKeyRunner = {
  * Resolution order:
  *  1. GitHub remote   → `repo:github.com/<owner>/<name>`
  *  2. Non-GitHub remote → `repo:<host>/<path-normalised>`
- *  3. No remote       → `repo:local/<basename>@<8-hex-sha256-of-resolved-path>`
+ *  3. Unrecognised remote → `repo:remote/<sha256-of-sanitized-remote>`
+ *  4. No remote       → `repo:local/<basename>@<8-hex-sha256-of-resolved-path>`
  *
  * The `runner` parameter is injectable for testing (avoids real git calls).
  */
@@ -49,17 +50,9 @@ export function repoKey(
     // no remote — fall through to local fallback
   }
 
-  const remote = remoteUrl ? parseGitRemote(remoteUrl) : undefined;
-  if (remote) {
-    const github = githubRepoFromGitRemote(remote);
-    if (github) return `repo:github.com/${github}`;
+  if (remoteUrl?.trim()) return `repo:${inspectGitRemote(remoteUrl).identity}`;
 
-    const path = remote.pathname.replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "");
-    const normalizedPath = remote.protocol === "scp" ? path.replace(/:/g, "/") : path;
-    if (remote.host && normalizedPath) return `repo:${remote.host}/${normalizedPath}`;
-  }
-
-  // No remote or unparseable URL — deterministic local fallback
+  // No configured remote — deterministic local fallback
   const name = basename(absRoot);
   const hash = createHash("sha256").update(absRoot).digest("hex").slice(0, 8);
   return `repo:local/${name}@${hash}`;
