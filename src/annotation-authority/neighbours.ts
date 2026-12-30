@@ -32,11 +32,13 @@ export function knownMentionNeighbours(stateDir: string, registryByType: Readonl
       byNode.set(endpoint, index);
     }
   }
-  return (file: string, paragraph: string, registry: string, candidates: readonly string[]) => {
+  return (file: string, paragraph: string, start: number, registry: string, candidates: readonly string[]) => {
     const nodes = new Map(candidates.map(id => [registrySeedNodeId(registry, id), id]));
     const reasons = new Map<string, string>();
     for (const occurrence of byFile.get(file) ?? []) {
-      if (!paragraph.includes(occurrence.raw_span)) continue;
+      const from = occurrence.offsets.start - start;
+      const to = occurrence.offsets.end - start;
+      if (from < 0 || to > paragraph.length || paragraph.slice(from, to) !== occurrence.raw_span) continue;
       const node = registrySeedNodeId(registryByType[occurrence.node_type]!, occurrence.registry_record_id!);
       for (const link of byNode.get(node) ?? []) {
         const candidate = nodes.get(link.source === node ? link.target : link.source);

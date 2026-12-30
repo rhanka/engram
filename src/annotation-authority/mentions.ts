@@ -1,11 +1,12 @@
 import type { AnnotationMentionCandidate, AnnotationMentionReason, OntologyCitation, RegistryRecord } from "../types.js";
 import { makeQuestion } from "./questions.js";
-import { areaAncestors, containsDay, type Area } from "./scope.js";
+import { areaAncestors, containsDay, day, type Area } from "./scope.js";
 
 type Reason = AnnotationMentionReason;
 type MentionCandidate = AnnotationMentionCandidate;
 type MentionContext = {
   raw: string; paragraph: string; proposed?: string; normalize: (text: string) => string;
+  paragraphOffset?: number;
   recordColumns?: { title?: string; area?: string; from?: string; to?: string };
   area?: string; date?: string; areas?: readonly Area[];
   citation?: OntologyCitation; neighbours?: ReadonlyMap<string, string>;
@@ -25,7 +26,13 @@ export function describeCandidates(records: readonly RegistryRecord[], context: 
   const { paragraph, normalize, recordColumns: columns, citation } = context;
   const normalized = normalize(context.raw);
   const passage = normalize(paragraph);
-  const quoted = new Set(records.filter(record => includesTerm(paragraph, record.id)).map(record => record.id));
+  const start = context.paragraphOffset ?? paragraph.indexOf(context.raw);
+  const unambiguousSpan = start >= 0 && (context.paragraphOffset !== undefined
+    || paragraph.indexOf(context.raw, start + 1) === -1);
+  const suffix = unambiguousSpan ? paragraph.slice(start + context.raw.length) : "";
+  const qualifier = /^\s*(?:\[([^\]\r\n]+)\]|\(([^)\r\n]+)\))/.exec(suffix);
+  const quotedId = qualifier?.[1]?.trim() ?? qualifier?.[2]?.trim();
+  const literalId = records.some(record => record.id === context.raw);
   const titles = new Set(records.flatMap(record => {
     const title = column(record, columns?.title);
     return title && includesTerm(passage, normalize(title)) ? [normalize(title)] : [];
@@ -33,14 +40,14 @@ export function describeCandidates(records: readonly RegistryRecord[], context: 
   return records.flatMap(record => {
     const label = normalize(record.label) === normalized;
     const alias = record.aliases.some(value => normalize(value) === normalized);
-    const id = quoted.has(record.id);
+    const id = literalId ? record.id === context.raw : (label || alias) && record.id === quotedId;
     const model = record.id === context.proposed;
     if (!label && !alias && !id && !model) return [];
     const supports: Reason[] = [];
     const against: Reason[] = [];
     const add = (code: Reason["code"], applies: boolean, ref?: string) => (applies ? supports : against)
       .push({ code, ...(citation ? { citation } : {}), ...(ref ? { ref } : {}) });
-    if (quoted.size) add("id", id);
+    if (id) add("id", true);
     if (label) add("label", true);
     if (alias) add("alias", true);
     const title = column(record, columns?.title);
@@ -48,12 +55,17 @@ export function describeCandidates(records: readonly RegistryRecord[], context: 
     const neighbour = context.neighbours?.get(record.id);
     if (neighbour) add("neighbour", true, neighbour);
     const area = column(record, columns?.area);
-    if (area && context.area && context.areas) add("area", areaAncestors(context.areas, context.area).includes(area));
+    if (area && context.area && context.areas) {
+      const id = context.areas.find(candidate => candidate.id === area || candidate.name === area)?.id;
+      if (id) add("area", areaAncestors(context.areas, context.area).includes(id));
+    }
     const from = column(record, columns?.from);
     const to = column(record, columns?.to);
-    if (context.date && (from || to)) add("period", containsDay({ from, to }, context.date));
+    const setAside = context.date && from && day(from) && context.date < from ? "starts-after-document" as const : null;
+    if (!setAside && context.date && (from || to) && (!from || day(from)) && (!to || day(to))) {
+      add("period", containsDay({ from, to }, context.date));
+    }
     if (model) add("model", true);
-    const setAside = context.date && from && context.date < from ? "starts-after-document" as const : null;
     return [{ record: record.id, registry: record.registryId, partition: record.partition ?? null, supports, against, setAside }];
   }).sort((a, b) => a.record < b.record ? -1 : 1);
 }
