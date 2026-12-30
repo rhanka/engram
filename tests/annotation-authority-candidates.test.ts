@@ -40,3 +40,23 @@ it("binds quoted identifiers only to the mention they qualify", () => {
     ...context, raw: "P-131", paragraph: "Ada Brenn (P-131) and Ada Brenn (P-014)",
   }))).toMatchObject({ resolution: "linked", registryRecordId: "P-131" });
 });
+
+it.each(["P-999", "P-207"])("keeps a mention with a contradictory or future ID (%s) open", id => {
+  const people = [records[0]!, records[2]!, record("P-999", "John Smith", [], "editor", "2020-01-01")];
+  const candidates = describeCandidates(people, {
+    ...context, proposed: undefined, paragraph: `Signed by Ada Brenn [${id}].`,
+  });
+  expect(candidates.find(candidate => candidate.record === "P-014")?.against).toContainEqual({ code: "id", ref: id });
+  expect(candidates.find(candidate => candidate.record === id)?.supports).toContainEqual({ code: "id" });
+  expect(chooseMention(candidates)).toMatchObject({ resolution: "ambiguous", registryRecordId: undefined });
+  expect(chooseMention(candidates, "record/P-014")).toMatchObject({ resolution: "linked", registryRecordId: "P-014" });
+});
+
+it("finds a named area and ignores invalid record date bounds", () => {
+  const pilot = { ...records[0]!, raw: { region: "North Basin", since: "2026-02-30" } };
+  const [candidate] = describeCandidates([pilot], {
+    ...context, proposed: undefined, area: "north", recordColumns: { area: "region", from: "since" },
+    areas: [{ id: "harbour", parent: null, name: "Harbour" }, { id: "north", parent: "harbour", name: "North Basin" }],
+  });
+  expect(candidate).toMatchObject({ supports: [{ code: "label" }, { code: "area" }], against: [], setAside: null });
+});

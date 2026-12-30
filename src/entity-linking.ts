@@ -820,7 +820,7 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
       const { document, edition, paragraph, citation } = described;
       candidates = described.candidates;
       resolution = chooseMention(candidates);
-      if (candidates.some(item => !item.setAside)) {
+      if (resolution.resolution === "ambiguous" || candidates.some(item => !item.setAside)) {
         const question = mentionQuestion({
           scopeRef: input.profile.id, about: type.nodeType, area: edition?.area ?? declaration.root.area,
           docSha: document.docSha, offsets: candidate.offsets, candidates, citation, paragraph,
