@@ -17,6 +17,7 @@ export function textConflictQuestion(scope: TextConflictScope,
   if (sides[0]!.id === sides[1]!.id) throw new Error("Supply two distinct passages");
   return makeQuestion({
     ...scope, kind: "conflict", key: [scope.subject, scope.about, ...sides.map(side => side.id)],
+    scope: { area: scope.area, period: { from: null, to: null }, qualifiers: {} },
     inputs: sides, answers: [...sides.map(side => `prevails/${side.id}`),
       ...BOTH_HOLD_REASONS.map(reason => `both-hold/${reason}`), "none-holds"],
     evidence: { subject: scope.subject, passages: sides }, citations: sides.map(side => side.citation),

@@ -8,30 +8,23 @@ import { normalizeSourceFilePath } from "../graph.js";
 import type { GraphNode } from "../types.js";
 import { collectClaims } from "./claims.js";
 import { projectAnnotationAuthority, readClaimDocuments } from "./collection.js";
-import { historicalConflicts, readAnnotationFact, type FactAt, type FactContext } from "./facts.js";
+import { buildFactQuestion, readAnnotationFact, readQuestion, type FactAt, type FactContext } from "./facts.js";
 import { inspectIdentityQuestions } from "./identities.js";
 import { ANNOTATION_JOURNAL_FILE, AnnotationFileJournal, type AnnotationJournal } from "./journal.js";
 import { parseClaimReview } from "./journal-format.js";
-import { streamKey, type Question } from "./questions.js";
+import type { DecisionScope, Question } from "./questions.js";
+import type { JsonValue } from "../json-value.js";
+import { firstDay } from "./decision-scope.js";
+import { factConflict, type FactIdentity } from "./conflict-decisions.js";
+import { factWorkList } from "./fact-work-list.js";
 import { rankQuestion } from "./ranks.js";
-import { day, type Period } from "./scope.js";
+import { day } from "./scope.js";
 import { loadAuthorityTables } from "./tables.js";
 import { textConflictQuestion } from "./text-conflicts.js";
-import { decideDistinctGroup, decideInJournal, journalQuestions, latestQuestions, noteInJournal, publishQuestions,
+import { decideDistinctGroup, decideInJournal, displayedConflict, journalQuestions, noteInJournal, publishQuestions,
   type DistinctGroup, type FileDecision, type FileNote } from "./work-list.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
-
-function periodBoundaries({ from, to }: Period): string[] {
-  const around = (boundary: string | null, offset: number) => {
-    if (!boundary || !day(boundary)) return [];
-    const adjacent = new Date(boundary);
-    adjacent.setUTCDate(adjacent.getUTCDate() + offset);
-    const date = adjacent.toISOString().slice(0, 10);
-    return day(date) ? [boundary, date] : [boundary];
-  };
-  return [...around(from, -1), ...around(to, 1)];
-}
 
 export function openRepositoryAnnotationAuthority(root: string, options: { stateDir?: string; journal?: AnnotationJournal } = {}) {
   const absolute = resolve(root);
@@ -52,82 +45,31 @@ export function openRepositoryAnnotationAuthority(root: string, options: { state
       }
     }
   }
-  const context = (): FactContext => ({
+  const context = (records = journal.read().records): FactContext => ({
     profile: declaration, tables,
     claims: collectClaims(readClaimDocuments(paths.stateDir), declaration, tables, subject => subjectAreas.get(subject)),
     scopeRef: profile.id,
-    records: journal.read().records,
+    records,
   });
 
   function sync(date = today(), extra: readonly Question[] = []) {
     if (!day(date)) throw new Error("Supply an ISO day");
-    const current = context();
-    const questions = new Map<string, Question>();
-    const add = (question: Question) => questions.set(streamKey(question.stream), question);
-    for (const grant of tables.grants) add(rankQuestion(grant, current.scopeRef));
-    for (const question of extra) add(question);
-    const facts = new Map<string, Pick<FactAt, "subject" | "kind">>();
-    const answered = new Set(current.records.flatMap(record => record.kind === "act" ? [streamKey(record.frame.entry.stream)] : []));
-    const history = historicalConflicts(current.records, current.scopeRef).flatMap(pair => pair.sides);
-    const priorQuestions = latestQuestions(current.records);
-    const observedOn = (question?: Question) => {
-      const anchor = (question?.evidence as { observedOn?: string } | null)?.observedOn;
-      return anchor && day(anchor) ? anchor : undefined;
-    };
-    for (const { subject, kind } of current.claims) facts.set(JSON.stringify([subject, kind]), { subject, kind });
-    for (const fact of facts.values()) {
-      const relevant = current.claims.filter(claim => claim.subject === fact.subject && claim.kind === fact.kind);
-      const past = history.filter(position => position.subject === fact.subject && position.kind === fact.kind);
-      const grants = tables.grants.filter(grant => grant.claimKind === fact.kind);
-      const prior = [...priorQuestions.values()].filter(question => question.kind === "conflict"
-        && question.about === fact.kind && (question.evidence as { sides?: typeof past } | null)?.sides?.[0]?.subject === fact.subject);
-      const dates = new Set([
-        ...prior.flatMap(question => observedOn(question) ?? []),
-        ...past.flatMap(position => periodBoundaries(position.period)),
-        ...relevant.flatMap(claim => [
-          ...periodBoundaries(claim.period), ...periodBoundaries({ from: claim.replacedFrom ?? null, to: null }),
-        ]),
-        ...grants.flatMap(grant => periodBoundaries(grant.period)),
-      ]);
-      const orderedDates = [date, ...[...dates].filter(on => on < date).sort().reverse(),
-        ...[...dates].filter(on => on > date).sort()];
-      const areas = [...new Set([
-        ...relevant.flatMap(claim => claim.area ? [claim.area] : []), ...grants.map(grant => grant.area),
-        ...past.map(position => position.area), ...prior.map(question => question.area),
-      ])].filter(area => tables.snapshot.areas.some(candidate => candidate.id === area)).sort();
-      const observed = new Map<string, { question: Question; on: string }>();
-      for (const on of orderedDates) {
-        for (const area of areas) {
-          const offer = (question: Question) => {
-            const key = streamKey(question.stream);
-            const prior = priorQuestions.get(key);
-            const legacy = area !== question.area && answered.has(key) && prior?.subjectVersion === question.subjectVersion;
-            if (area !== question.area && !legacy) return;
-            const selected = observed.get(key);
-            if (!selected || on === observedOn(prior)
-              || legacy && selected.question.subjectVersion !== question.subjectVersion) {
-              observed.set(key, { question, on });
-            }
-          };
-          const result = readAnnotationFact({ ...fact, area, date: on }, current);
-          for (const pair of result.conflicts) {
-            if (pair.pending || answered.has(streamKey(pair.question.stream))) offer(pair.question);
-          }
-          for (const pair of result.withdrawn) offer(pair.question);
-        }
-      }
-      for (const [key, { question, on }] of observed) {
-        if (questions.has(key)) continue;
-        const anchor = observedOn(priorQuestions.get(key));
-        add(on === date && !anchor ? question : { ...question, evidence: { ...(question.evidence as object), observedOn: on } });
-      }
-    }
-    return publishQuestions(journal, [...questions.values()], tables.snapshot, date);
+    const ranks = tables.grants.map(grant => rankQuestion(grant, profile.id));
+    return publishQuestions(journal, [...ranks, ...extra], tables.snapshot, date, state => {
+      const current = context(state.records);
+      const facts = new Map<string, FactIdentity>();
+      for (const { subject, kind } of current.claims) facts.set(JSON.stringify([subject, kind]), { subject, kind });
+      return [...facts].sort(([a], [b]) => a.localeCompare(b)).flatMap(([, fact]) => factWorkList(fact, current));
+    });
   }
 
   const publish = (questions: readonly Question[], date = today()) => publishQuestions(journal, questions, tables.snapshot, date);
   return {
     journal, sync,
+    scopeQuestion: (fact: FactIdentity, values: [JsonValue, JsonValue], scope: DecisionScope) => {
+      const question = buildFactQuestion(fact, values, scope, context());
+      return { question, revision: publish([question]) };
+    },
     coverage: () => {
       const documents = readClaimDocuments(paths.stateDir);
       const captured = new Set(documents.flatMap(doc => doc.original ? [doc.file, doc.original] : [doc.file]));
@@ -159,9 +101,24 @@ export function openRepositoryAnnotationAuthority(root: string, options: { state
     list: (date = today()) => {
       if (!day(date)) throw new Error("Supply an ISO day");
       const state = journal.read();
-      return { revision: state.revision, questions: journalQuestions(state, tables.snapshot, date) };
+      const current = context(state.records);
+      return { revision: state.revision, questions: journalQuestions(state, tables.snapshot, date, question => {
+        const side = factConflict(question)?.sides[0];
+        const scope = question.scope;
+        if (!side || !scope || !tables.snapshot.areas.some(area => area.id === scope.area)) {
+          return question.kind === "conflict" ? displayedConflict(question, state.records, tables.snapshot, date)
+            : readQuestion(question, current, date);
+        }
+        const read = readAnnotationFact({ subject: side.subject, kind: side.kind, area: scope.area,
+          date: scope.period.from ?? firstDay, qualifiers: scope.qualifiers }, current);
+        const pair = [...read.conflicts, ...read.withdrawn].find(item =>
+          item.question.stream.subjectRef === question.stream.subjectRef);
+        return pair?.answer ?? displayedConflict(question, state.records, tables.snapshot, date);
+      }) };
     },
     trail: (subjectRef: string, slot: string) => journal.read().records.filter(record => {
+      if (record.kind === "work-list") return record.questions.some(question =>
+        question.stream.subjectRef === subjectRef && question.stream.slot === slot);
       if (record.kind === "note") {
         return record.target.subjectRef === subjectRef && (record.target.slot === slot || record.entry.stream.slot === slot);
       }

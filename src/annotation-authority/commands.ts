@@ -60,7 +60,7 @@ export function registerAnnotationAuthorityCommands(program: Command): void {
     .action((subjectRef, slot, text, opts) => {
       const repo = repository(opts);
       const selected = repo.list().questions.find(({ question }) =>
-        question.stream.subjectRef === subjectRef && question.stream.slot === slot)?.question;
+        question.stream.subjectRef === subjectRef && question.stream.slot === slot && question.subjectVersion === opts.version)?.question;
       if (!selected) throw new Error("Question not found in the journal");
       print(repo.note({ stream: selected.stream, version: opts.version, text, actor: opts.actor,
         revision: revisionNumber(opts.revision), requestId: opts.requestId ?? randomUUID() }));
@@ -79,12 +79,19 @@ export function registerAnnotationAuthorityCommands(program: Command): void {
     });
   project(authority.command("raise-text-conflict <json>").description("Record a question about two cited passages"))
     .action((file, opts) => print(repository(opts).raiseTextConflict(JSON.parse(readFileSync(file, "utf8")))));
+  project(authority.command("scope-question <json>").description("Prepare a conflict question for a chosen scope"))
+    .action((file, opts) => {
+      const { fact, values, scope } = JSON.parse(readFileSync(file, "utf8"));
+      print(repository(opts).scopeQuestion(fact, values, scope));
+    });
   project(authority.command("fact <subject> <kind>").description("Read a fact, its positions and conflicting citations"))
     .option("--date <day>", "ISO day for reading the fact")
     .option("--area <id>", "Area for reading the fact")
+    .option("--qualifiers <json>", "Qualifier values for reading the fact")
     .option("--json-ld", "Render the fact as JSON-LD")
     .action((subject, kind, opts) => {
-      const fact = repository(opts).fact({ subject, kind, date: opts.date, area: opts.area });
+      const fact = repository(opts).fact({ subject, kind, date: opts.date, area: opts.area,
+        ...(opts.qualifiers ? { qualifiers: JSON.parse(opts.qualifiers) } : {}) });
       print(opts.jsonLd ? exportAuthorityFact(fact) : fact);
     });
   project(authority.command("decide <subject-ref> <slot> <code>").description("Record a human decision with a self-declared function"))

@@ -13,23 +13,23 @@ export type AuthorityFrame = {
 export type CoverageCause = "unknown-answer" | "without-right" | "narrower-right";
 export type Answer =
   | { state: "decided"; code: string; decision: number; right: string }
-  | { state: "reopened"; previous: string; decision: number; because: "inputs-changed" | CoverageCause;
+  | { state: "reopened"; previous: string; decision: number; because: "inputs-changed" | "refused" | CoverageCause;
       act: number | null; proposal: string | null; deciders: string[] }
   | { state: "awaiting-decision"; because: "refused" | CoverageCause | null;
       act: number | null; proposal: string | null; deciders: string[] };
 
-function answerCode(value: Value | null | undefined): string | null {
+export function answerCode(value: Value | null | undefined): string | null {
   if (value?.kind !== "class") return null;
   const pin = answerVocabulary();
   const actual = value.vocabulary;
   return pin.id === actual.id && pin.version === actual.version && pin.contentDigest === actual.contentDigest ? value.code : null;
 }
 
-function movesHead(entry: Entry): boolean {
+export function movesHead(entry: Entry): boolean {
   return entry.actor.kind === "human" && ["assert", "confirm", "correct", "reject"].includes(entry.action.kind);
 }
 
-function selectedValue(entry: Entry, history: readonly Entry[]): Value | null {
+export function selectedValue(entry: Entry, history: readonly Entry[]): Value | null {
   const action = entry.action;
   if (action.kind === "assert" || action.kind === "correct") return action.value;
   if (action.kind !== "confirm" && action.kind !== "reject") return null;
@@ -37,7 +37,7 @@ function selectedValue(entry: Entry, history: readonly Entry[]): Value | null {
   return target?.kind === "assert" || target?.kind === "correct" ? target.value : null;
 }
 
-function checkedRight(frame: AuthorityFrame, history: readonly Entry[], previous?: Right): Right | CoverageCause | null {
+export function checkedRight(frame: AuthorityFrame, history: readonly Entry[], previous?: Right): Right | CoverageCause | null {
   const { entry, question, snapshot, functions } = frame;
   const changes = movesHead(entry);
   if (!changes && !(entry.actor.kind === "ai" && entry.action.kind === "assert")) return null;
@@ -84,14 +84,14 @@ export function lastCoveredRight(frames: readonly AuthorityFrame[]): Right | und
   return lastCoverage(frames, entries).last?.right;
 }
 
-export function checkAuthorityAct(frame: AuthorityFrame, history: readonly AuthorityFrame[]): CoverageCause | null {
+export function checkAuthorityAct(frame: AuthorityFrame, history: readonly AuthorityFrame[], scoped = false): CoverageCause | null {
   const entries = history.map(item => parseEntry(item.entry, { live: false }));
   if (frame.question) {
     reduceEntries([...entries, parseEntry(frame.entry)], {
       stream: frame.question.stream, subjectVersion: frame.question.subjectVersion, vocabulary: answerVocabulary(),
     });
   }
-  const checked = checkedRight(frame, entries, lastCoverage(history, entries).last?.right);
+  const checked = checkedRight(frame, entries, scoped ? undefined : lastCoverage(history, entries).last?.right);
   return typeof checked === "string" ? checked : null;
 }
 

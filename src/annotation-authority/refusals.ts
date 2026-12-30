@@ -70,7 +70,7 @@ export function distinctIdentityPairs(profile: OntologyPatchContext["profile"], 
   const records = new AnnotationFileJournal(join(root, ANNOTATION_JOURNAL_FILE)).read().records;
   const latest = new Map<string, Question>();
   for (const record of records) {
-    if (record.kind === "claim-review" || record.kind === "note") continue;
+    if (record.kind === "claim-review" || record.kind === "note" || record.kind === "work-list") continue;
     const question = record.kind === "act" ? record.frame.question : record.question;
     if (question?.kind === "identity" && question.stream.scopeRef === profile.id) latest.set(streamKey(question.stream), question);
   }

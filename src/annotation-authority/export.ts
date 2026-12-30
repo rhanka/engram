@@ -26,6 +26,7 @@ export function exportAuthorityQuestion(question: Question, answer: Answer) {
     outcome: answer.state === "decided" ? answer : {
       ...answer, "prov:hadRole": answer.deciders.map(id => ({ "@id": urn("function", id), "@type": "prov:Role" })),
     },
+    ...(question.scope ? { scope: question.scope } : {}),
     ...(identityLink ? { identity: identityLink } : {}),
   };
 }

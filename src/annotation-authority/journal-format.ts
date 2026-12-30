@@ -3,8 +3,10 @@ import { parseEntry } from "../annotation-trust/parse.js";
 import type { Entry, StreamRef } from "../annotation-trust/types.js";
 import type { AuthorityFrame } from "./decisions.js";
 import type { Question } from "./questions.js";
+import { validDecisionScope } from "./decision-scope.js";
 
 export type AuthorityRecord =
+  | { kind: "work-list"; questions: readonly Question[] }
   | { kind: "question"; question: Question; deciders: readonly string[]; date: string }
   | { kind: "claim-review"; entry: Entry }
   | { kind: "note"; target: StreamRef; entry: Entry }
@@ -50,7 +52,11 @@ export function readTransactions(content: string): Transaction[] {
         || record.kind === "act" && (!record.frame?.entry || !Array.isArray(record.frame.functions)
           || !record.frame.functions.every((value: unknown) => typeof value === "string"))
         || record.kind !== "question" && record.kind !== "act" && record.kind !== "claim-review"
-          && record.kind !== "note") return corrupt(index + 1);
+          && record.kind !== "note" && record.kind !== "work-list") return corrupt(index + 1);
+      if (record.kind === "work-list" && (!Array.isArray(record.questions) || record.questions.some((question: Question) =>
+        question?.kind !== "conflict" || !question.stream || !validDecisionScope(question.scope, question.area)))) return corrupt(index + 1);
+      const question = record.kind === "question" ? record.question : record.kind === "act" ? record.frame.question : undefined;
+      if (question?.kind === "conflict" && !validDecisionScope(question.scope, question.area)) return corrupt(index + 1);
       if (record.kind === "claim-review" || record.kind === "note") {
         try {
           if (record.kind === "note") checkNote(record);

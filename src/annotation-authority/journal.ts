@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { reduceEntries } from "../annotation-trust/reduce.js";
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { checkAuthorityAct, type AuthorityFrame } from "./decisions.js";
+import { conflictRights } from "./conflict-decisions.js";
+import { validDecisionScope } from "./decision-scope.js";
 import { checkNote, encodeTransactions, parseClaimReview, readTransactions, type AuthorityRecord, type Transaction } from "./journal-format.js";
 import { streamKey } from "./questions.js";
 
@@ -123,7 +125,12 @@ export class AnnotationFileJournal implements AnnotationJournal {
         if (record.kind === "note") checkNote(record);
         if (record.kind === "act") {
           if (!record.frame.question) throw new Error("Annotation act is missing the question snapshot");
-          const reason = checkAuthorityAct(record.frame, framesFor(record.frame.entry.stream, accepted));
+          const { question, snapshot, entry, functions } = record.frame;
+          if (question.kind === "conflict" && !validDecisionScope(question.scope, question.area)) throw new Error("Invalid conflict scope");
+          const scoped = question.kind === "conflict" && snapshot && entry.actor.kind === "human";
+          const reason = checkAuthorityAct(record.frame, framesFor(entry.stream, accepted), Boolean(scoped));
+          if (scoped && !reason && !conflictRights(question, accepted, snapshot, entry.recordedAt.slice(0, 10))
+            .some(right => functions.includes(right.function) && entry.policyRef === `${right.id}@${snapshot.digest}`)) throw new Error("narrower-right");
           if (reason) throw new Error(reason);
         }
         if (record.kind === "claim-review") {
