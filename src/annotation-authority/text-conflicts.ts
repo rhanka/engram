@@ -35,7 +35,8 @@ export function realityArbitrationQuestions(scope: TextConflictScope,
       return alone.ok && alone.value.value.value === item.supports && item.supports !== "unknown";
     });
     for (const [index, left] of sides.entries()) {
-      if (assertedCitation && left.supports !== candidate.value.value) {
+      if (assertedCitation && left.supports !== candidate.value.value
+        && digestOfPreimage(assertedCitation) !== digestOfPreimage(left.citation)) {
         questions.push(textConflictQuestion(scope, [assertedCitation, left.citation]));
       }
       for (const right of sides.slice(index + 1)) {

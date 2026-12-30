@@ -657,8 +657,7 @@ function mergeCandidates(
   slice: AdmittedSlice,
   candidates: readonly ExtractedCandidateItem[],
   profiles: ReadonlyMap<string, ActiveProfile>,
-  annotationCapture?: AnnotationCapture,
-): Result<ExtractedCandidateItem[]> {
+): Result<{ candidates: ExtractedCandidateItem[]; claimFragments: Extraction[] }> {
   const events = new Map(slice.rawEvents.map((event) => [event.eventRecordId, event.citation]));
   const byKey = new Map(candidates.map((item) => [item.localCandidateKey, item]));
   const byCitation = new Map(slice.rawEvents.map(({ citation }) => [citation.citation_id, citation]));
@@ -710,10 +709,10 @@ function mergeCandidates(
     groups.set(active, chunks);
   }
   const merged = new Map<string, ExtractedCandidateItem>();
+  const claimFragments: Extraction[] = [];
   for (const [{ profile, template }, chunks] of groups) {
-    if (annotationCapture && profile.annotation_authority) {
-      writeClaimDocuments(annotationCapture.stateDir, chunks, { root: annotationCapture.root });
-    }
+    // Keep the raw fragments for capture only after validation and recording.
+    if (profile.annotation_authority) claimFragments.push(...structuredClone(chunks));
     const { extraction, conflicts } = mergeExtractionsWithCitations(chunks);
     if (conflicts.length) {
       const message = "Conflicting extraction fragments: " + canonicalBytes(conflicts);
@@ -747,7 +746,7 @@ function mergeCandidates(
   }
   return {
     ok: true,
-    value: candidates.map((item) => merged.get(item.localCandidateKey)!),
+    value: { candidates: candidates.map((item) => merged.get(item.localCandidateKey)!), claimFragments },
   };
 }
 
@@ -919,13 +918,13 @@ async function recordChecked(
   ports: AdmittedPorts,
   annotationCapture?: AnnotationCapture,
 ): Promise<Result<SessionExtractionReceipt>> {
-  const merged = mergeCandidates(slice, batch.candidates, profiles, annotationCapture);
+  const merged = mergeCandidates(slice, batch.candidates, profiles);
   if (!merged.ok) return merged;
   const recorded = readReply(
     await ports.recordExtraction(
       deepFreeze({
         ...batch,
-        candidates: merged.value,
+        candidates: merged.value.candidates,
         extractor: {
           ...batch.extractor,
           llmMeshAttemptRef: ports.attemptRef,
@@ -937,6 +936,9 @@ async function recordChecked(
   const hasAmendments = batch.contextAmendments !== undefined;
   const useGatePort = hasAmendments && ports.applyContextAmendments !== undefined;
   const checkedReceipt = checkReceipt(recorded.value, batch, hasAmendments && !useGatePort);
+  if (checkedReceipt.ok && annotationCapture && merged.value.claimFragments.length) {
+    writeClaimDocuments(annotationCapture.stateDir, merged.value.claimFragments, { root: annotationCapture.root });
+  }
   if (!checkedReceipt.ok || !useGatePort) return checkedReceipt;
   const gated = readReply(
     await ports.applyContextAmendments!(

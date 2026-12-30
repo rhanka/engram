@@ -44,9 +44,17 @@ function collectDocument(document: ClaimDocument, profile: AnnotationAuthorityPr
   const replacement = tables.sources.filter(row => edition && row.replaces === edition.id && row.effective)
     .sort((a, b) => a.effective! < b.effective! ? -1 : a.effective! > b.effective! ? 1 : 0)[0];
   const claims: Claim[] = [];
-  const subjectIds = new Map(document.nodes.map(node => [node.id,
-    node.registry_id && node.registry_record_id ? registrySeedNodeId(node.registry_id, node.registry_record_id) : node.id,
-  ]));
+  const binding = (node: GraphNode) => node.registry_id && node.registry_record_id
+    ? registrySeedNodeId(node.registry_id, node.registry_record_id) : undefined;
+  const bindings = new Map<string, Set<string>>();
+  for (const node of document.nodes) {
+    const id = binding(node);
+    if (!id) continue;
+    const ids = bindings.get(node.id) ?? new Set<string>();
+    ids.add(id);
+    bindings.set(node.id, ids);
+  }
+  const subjectIds = new Map([...bindings].flatMap(([id, ids]) => ids.size === 1 ? [[id, [...ids][0]] as const] : []));
   const unresolved = new Set<string>();
   for (const mention of document.mentions ?? []) {
     for (const id of [mention.id, mention.node_id].filter((value): value is string => typeof value === "string")) {
@@ -67,10 +75,15 @@ function collectDocument(document: ClaimDocument, profile: AnnotationAuthorityPr
         ? subjectIds.get(rawValue) ?? rawValue : rawValue;
       const value = toJsonValue(resolvedValue);
       if (!value.ok || value.value === null) continue;
-      const subject = subjectIds.get(id) ?? id;
+      const directSubject = relation ? undefined : binding(item as GraphNode);
+      const subject = directSubject ?? subjectIds.get(id) ?? id;
       const details = claimDetails(item, rule, edition, subjectArea?.(subject), profile, tables);
       if (unresolved.has(id) || rule.compare === "record" && typeof rawValue === "string" && unresolved.has(rawValue)) {
         details.incomplete.push("mention");
+      }
+      if (!directSubject && !subjectIds.has(id) && bindings.has(id)
+        || rule.compare === "record" && typeof rawValue === "string" && !subjectIds.has(rawValue) && bindings.has(rawValue)) {
+        details.incomplete.push("ambiguous-record");
       }
       const qualifiers = Object.fromEntries(rule.qualifiers.flatMap(key => {
         const qualifier = toJsonValue(field(item, key));

@@ -20,12 +20,13 @@ export function mergeRefusals(distinct: readonly Pair[], patches: readonly Patch
   };
   const direct = new Set<string>();
   const items = new Set<string>();
+  const candidates = new Set<string>();
   const conflictingMerges: string[] = [];
   for (const patch of patches) {
     const { candidate_id: candidate, canonical_id: canonical, mapping_id: item } = patch.target;
     if (patch.operation === "reject_match" && (patch.status === "rejected" || patch.status === "applied")) {
       if (typeof candidate === "string" && typeof canonical === "string") direct.add(pairKey(candidate, canonical));
-      else if (typeof candidate === "string") items.add(candidate);
+      else if (typeof candidate === "string") candidates.add(candidate);
       if (typeof item === "string") items.add(item);
     }
     if (patch.operation !== "accept_match" || patch.status !== "applied"
@@ -43,6 +44,7 @@ export function mergeRefusals(distinct: readonly Pair[], patches: readonly Patch
     conflictingMerges,
     blocked: (a: string, b: string, candidateItem?: string) => direct.has(pairKey(a, b))
       || inherited.has(pairKey(representative(a), representative(b)))
+      || candidates.has(a) || candidates.has(b)
       || candidateItem !== undefined && items.has(candidateItem),
   };
 }
@@ -68,6 +70,7 @@ export function distinctIdentityPairs(profile: OntologyPatchContext["profile"], 
   const records = new AnnotationFileJournal(join(root, ANNOTATION_JOURNAL_FILE)).read().records;
   const latest = new Map<string, Question>();
   for (const record of records) {
+    if (record.kind === "claim-review") continue;
     const question = record.kind === "act" ? record.frame.question : record.question;
     if (question?.kind === "identity" && question.stream.scopeRef === profile.id) latest.set(streamKey(question.stream), question);
   }
