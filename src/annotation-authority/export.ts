@@ -32,9 +32,9 @@ export function exportAuthorityQuestion(question: Question, answer: Answer) {
 }
 
 export function exportAuthorityFact(result: ReturnType<typeof readAnnotationFact>) {
-  const questions = [...result.conflicts, ...result.withdrawn].map(({ question, answer }) => {
+  const questions = [...result.conflicts, ...result.withdrawn].map(({ question, answer, gone }) => {
     const { "@context": _context, ...node } = exportAuthorityQuestion(question, answer);
-    return node;
+    return gone.length ? { ...node, gone } : node;
   });
   const sourceRanks = Object.entries(result.ranks).map(([source, result]) => ({
     source, rank: result.rank, grants: result.grants.map(grant => ({

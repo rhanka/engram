@@ -12,7 +12,7 @@ export function questionProposal(question: Question, history: readonly Authority
   if (history.some(({ entry }) => entry.actor.kind === "ai" && entry.action.kind === "assert"
     && entry.subjectVersion === question.subjectVersion && entry.action.value.kind === "class"
     && entry.action.value.code === proposed.code)) return null;
-  const vocabulary = answerVocabulary();
+  const vocabulary = answerVocabulary(question.kind);
   const shown = questionDigest(question);
   const revision = history.length;
   const actorRef = question.kind === "mention" ? "engram:mention-detector" : "engram:annotation-authority";

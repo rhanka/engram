@@ -15,7 +15,7 @@ import { parseClaimReview } from "./journal-format.js";
 import type { DecisionScope, Question } from "./questions.js";
 import type { JsonValue } from "../json-value.js";
 import { firstDay } from "./decision-scope.js";
-import { factConflict, type FactIdentity } from "./conflict-decisions.js";
+import { conflictRights, factConflict, type FactIdentity } from "./conflict-decisions.js";
 import { factWorkList } from "./fact-work-list.js";
 import { rankQuestion } from "./ranks.js";
 import { day } from "./scope.js";
@@ -110,10 +110,13 @@ export function openRepositoryAnnotationAuthority(root: string, options: { state
             : readQuestion(question, current, date);
         }
         const read = readAnnotationFact({ subject: side.subject, kind: side.kind, area: scope.area,
-          date: scope.period.from ?? firstDay, qualifiers: scope.qualifiers }, current);
+          date: scope.period.from ?? firstDay, qualifiers: scope.qualifiers }, current, false);
         const pair = [...read.conflicts, ...read.withdrawn].find(item =>
           item.question.stream.subjectRef === question.stream.subjectRef);
-        return pair?.answer ?? displayedConflict(question, state.records, tables.snapshot, date);
+        if (!pair) return displayedConflict(question, state.records, tables.snapshot, date);
+        if (pair.answer.state === "decided") return pair.answer;
+        const deciders = [...new Set(conflictRights(question, state.records, tables.snapshot, date).map(right => right.function))];
+        return { ...pair.answer, deciders };
       }) };
     },
     trail: (subjectRef: string, slot: string) => journal.read().records.filter(record => {
