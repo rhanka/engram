@@ -38,13 +38,18 @@ it("preserves occurrence, alias and candidate queue bytes when a disabled worksp
   try {
     const profile = normalizeOntologyProfile({
       id: "harbour", version: 1,
-      node_types: { Permit: { registry: "permits", linking: { preset: "gazetteer-exact" } } },
-      registries: { permits: { source: "permits", id_column: "id", label_column: "label", node_type: "Permit" } },
-    });
-    const file = join(root, "permit.md");
-    writeFileSync(file, "Original Permit\n");
-    const record: RegistryRecord = { id: "P-014", label: "Original Permit", aliases: [], registryId: "permits",
-      nodeType: "Permit", sourceFile: "permits.csv", raw: {} };
+      node_types: { Permit: { registry: "permits", linking: {
+        preset: "gazetteer-exact", partition_from: { source_frontmatter: "municipality" },
+      } } },
+      registries: { permits: {
+        source: "permits", id_column: "id", label_column: "label", node_type: "Permit", partition_column: "municipality",
+      } },
+      outputs: { ontology: { occurrence_node_types: ["Permit"] } },
+    }, join(root, "profile.yaml"));
+    const file = join(root, "notice.md");
+    writeFileSync(file, "---\nmunicipality: compton\n---\n\nLe code C-15 est applicable.\n");
+    const record: RegistryRecord = { id: "P-014", label: "C-15", aliases: [], registryId: "permits",
+      nodeType: "Permit", partition: "compton", sourceFile: "permits.csv", raw: {} };
     const extraction = {
       nodes: [{ id: "primary", label: "Original Permit", aliases: ["Permit"], node_type: "Permit",
         file_type: "document" as const, source_file: "permit.md" }],
@@ -52,14 +57,17 @@ it("preserves occurrence, alias and candidate queue bytes when a disabled worksp
     };
     const nodes: OntologyPatchContext["nodes"] = [
       { id: "primary", label: "Original Permit", type: "Permit", status: "validated",
+        registry_id: "permits", registry_partition: "compton",
         aliases: ["Permit"], normalized_terms: ["original permit", "permit"], source_refs: ["permit.md"] },
       { id: "secondary", label: "Permit", type: "Permit", status: "candidate",
+        registry_id: "permits", registry_partition: "compton",
         aliases: [], normalized_terms: ["permit"], source_refs: ["copy.md"] },
     ];
     const render = async (output: string) => {
       const outputDir = join(root, output);
-      const { occurrences } = await linkEntities({ root, profile, registries: { permits: [record] }, sourceFiles: [file] });
-      expect(occurrences).toMatchObject([{ registry_record_id: "P-014" }]);
+      const linked = await linkEntities({ root, profile, registries: { permits: [record] }, sourceFiles: [file] });
+      const { occurrences } = linked;
+      expect(occurrences, JSON.stringify(linked)).toMatchObject([{ registry_record_id: "P-014" }]);
       compileOntologyOutputs({ outputDir, authorityRoot: root, extraction, profile, occurrences,
         config: { enabled: true, canonical_node_types: ["Permit"], occurrence_node_types: ["Permit"] } });
       const config = { rootDir: root, stateDir: join(root, ".engram"), graphHash: "test-graph", profile, nodes,
