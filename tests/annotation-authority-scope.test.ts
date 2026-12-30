@@ -13,6 +13,9 @@ import type { DecisionScope } from "../src/annotation-authority/questions.js";
 import { buildAuthorityTables } from "../src/annotation-authority/tables.js";
 import { decideInJournal, publishQuestions, type FileDecision } from "../src/annotation-authority/work-list.js";
 import { factWorkList } from "../src/annotation-authority/fact-work-list.js";
+import { parseEntry } from "../src/annotation-trust/parse.js";
+import { questionProposal } from "../src/annotation-authority/proposals.js";
+import { makeQuestion } from "../src/annotation-authority/questions.js";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
 
 const start = "2026-01-01", july = "2026-07-01", september = "2026-09-01", end = "2026-12-31";
@@ -70,7 +73,13 @@ function fixture() {
     return submit(proposed, code, fn, { kind: "reject", judged, reason: "contradicted" });
   }
   return {
-    answer, refuse, submit, guide, notice, profile, journal, context, replace: (...next: Claim[]) => { claims = next; },
+    answer, refuse, submit, guide, notice, profile, journal, context,
+    propose(where: DecisionScope, value: JsonValue) {
+      const question = buildFactQuestion(fact, [30, 45], where, context());
+      publishQuestions(journal, [{ ...question, evidence: { ...(question.evidence as object),
+        proposal: { code: "prevails/" + digestOfPreimage(value), model: "test" } } }], tables.snapshot, start);
+    },
+    replace: (...next: Claim[]) => { claims = next; },
     configure(rows: ReturnType<typeof grant>[] = [], areas = areaRows) {
       tables = buildAuthorityTables(profile.root, { areas, grants: rows, rights: rightRows.filter(right =>
         areas.some(area => area.id === right.area)) });
@@ -200,6 +209,21 @@ it("row 12 reopens when a contributing grant replaces a reference", () => {
 it("row 13 hides the survivor after either withdrawal", () => {
   for (const kept of ["guide", "notice"] as const) for (const code of [30, "none-holds"]) {
     const f = fixture(); f.answer(scope(), code); f.replace(f[kept]); f.expect("reopened", []);
+    const rejected = kept === "guide" ? f.notice : f.guide;
+    f.replace(f.guide, f.notice);
+    const proposal = makeQuestion({ kind: "mention", area: root, scopeRef: "test", about: fact.kind,
+      key: rejected.id, inputs: rejected.id, answers: ["record/permit"],
+      evidence: { proposal: { code: "record/permit", model: "test" } } });
+    const { contentDigest: _unused, ...entry } = questionProposal(proposal, [])!.entry;
+    const claimStream = { scopeRef: "test", slot: "claim", subjectRef: rejected.id };
+    const asserted = { ...entry, stream: claimStream, subjectVersion: rejected.id };
+    const refused = { ...asserted, requestId: randomUUID(), revision: 2, expectedRevision: 1,
+      actor: { kind: "human", channel: "ui-select", actorRef: "editor", receiptRef: "example" },
+      action: { kind: "reject", judged: 1, reason: "contradicted" }, exposure: { proposal: "shown", shown: [1] } };
+    const add = [asserted, refused].map(body =>
+      ({ kind: "claim-review" as const, entry: parseEntry({ ...body, contentDigest: digestOfPreimage(body) }) }));
+    f.journal.transact(f.journal.read().revision, randomUUID(), "claim-review", () => add);
+    f.expect("reopened", []);
   }
 });
 
@@ -212,13 +236,23 @@ it("row 14 can confirm an absent value or set aside the original pair", () => {
 });
 
 it("row 15 keeps a reopened answer after refusal of the surviving value", () => {
-  for (const code of [30, "none-holds"]) {
-    const f = fixture(); f.answer(scope(), code); f.replace(f.notice); f.refuse(scope(), 45); f.expect("reopened", []);
+  for (const code of [30, "none-holds"]) for (const before of [false, true]) {
+    const f = fixture(); f.answer(scope(), code); f.replace(f.notice);
+    if (before) f.propose(scope(south), 45);
+    f.refuse(scope(), 45);
+    if (!before) f.propose(scope(south), 45);
+    f.expect("reopened", []);
   }
 });
 
 it("row 16 leaves a different covered answer in force", () => {
-  const f = fixture(); f.answer(); f.refuse(scope(north), 45); f.expect("decided", [30], north);
+  for (const before of [false, true]) {
+    const f = fixture(); f.answer();
+    if (before) f.propose(scope(south), 45);
+    f.refuse(scope(north), 45);
+    if (!before) f.propose(scope(south), 45);
+    f.expect("decided", [30], north);
+  }
 });
 
 it("row 17 reopens for every new live claim and still requires the third conflict", () => {
@@ -369,6 +403,9 @@ it("row 36 rejects a narrower act whatever value it names", () => {
     expect(() => f.refuse(scope(north), value, "north lead")).toThrow("narrower-right");
   }
   f.configure([grant("n", "notice", north, july)]); f.rank("n");
+  const newer = scope(north, july);
+  expect(() => f.answer(newer, 45, [30, 45], "north lead")).toThrow("narrower-right");
+  expect(() => f.refuse(newer, 30, "north lead")).toThrow("narrower-right");
   expect(f.read(north, july).conflicts[0]?.answer).toMatchObject({ deciders: ["editor"] });
 });
 
@@ -418,6 +455,14 @@ it("row 41 reopens a moved quay and restores it if the move is undone", () => {
 it("row 42 reopens the refused answer and retains the refusing right", () => {
   const f = fixture(); f.answer(); f.refuse(scope(north), 30); f.expect("reopened", [], north); f.expect("decided", [30], south);
   expect(() => f.answer(scope(north), 45, [30, 45], "north lead")).toThrow("narrower-right");
+
+  const whole = fixture();
+  const original = whole.question(scope());
+  const code = "prevails/" + digestOfPreimage(30);
+  whole.submit(original, code);
+  whole.submit(original, code, "editor", { kind: "reject", judged: 1, reason: "contradicted" });
+  whole.expect("reopened", [], north);
+  whole.expect("reopened", [], south);
 });
 
 it("row 43 accepts a person-made cycle without projecting a value", () => {

@@ -100,7 +100,10 @@ function fold(acts: readonly Act[], point: DecisionPoint, today: RightsSnapshot,
   let result: Counting = {};
   for (const act of acts) {
     if (act.cause && (!act.question?.scope || !act.frame.snapshot)) {
-      if (result.answer || result.refusal) result = { ...result, failure: act };
+      const counted = result.answer ?? result.refusal;
+      if (counted && streamKey(counted.frame.entry.stream) === streamKey(act.frame.entry.stream)) {
+        result = { ...result, failure: act };
+      }
       continue;
     }
     if (!areaAt(act, point, today, lane) || blocked(result, act, point, today, lane)) continue;
