@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import os from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { githubRepoFromGitRemote, parseGitRemote } from "./git-remote.js";
 
 export interface CloneRepoOptions {
   url: string;
@@ -19,64 +20,55 @@ export interface CloneRepoResult {
   repo: string;
 }
 
-interface GithubRepoRef {
-  owner: string;
-  repo: string;
-  cloneUrl: string;
-}
-
 function execGit(args: string[]): string {
-  return execFileSync("git", args, {
-    encoding: "utf-8",
-    maxBuffer: 64 * 1024 * 1024,
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
-}
-
-function maybeGithubRepo(url: string): GithubRepoRef | null {
-  const normalized = url.trim().replace(/\/+$/, "");
-  const match = normalized.match(/github\.com[:/]([^/]+)\/([^/]+?)(?:\.git)?$/i);
-  if (!match) return null;
-  const owner = match[1]!;
-  const repo = match[2]!;
-  return {
-    owner,
-    repo,
-    cloneUrl: normalized.endsWith(".git") ? normalized : `${normalized}.git`,
-  };
-}
-
-function repoNameFromUrl(url: string): string {
-  const github = maybeGithubRepo(url);
-  if (github) return github.repo;
-
   try {
-    if (url.startsWith("file://")) {
-      return basename(fileURLToPath(url)).replace(/\.git$/i, "") || "repo";
+    return execFileSync("git", args, {
+      encoding: "utf-8",
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  } catch (error) {
+    // Git errors can include the authenticated command line or remote URL.
+    const { status, code } = error as { status?: number; code?: string };
+    const command = args[0] === "-C" ? args[2] : args[0];
+    throw new Error(`git ${command} failed (${status ?? code ?? "unknown error"})`);
+  }
+}
+
+function cloneRemoteInfo(url: string): Pick<CloneRepoResult, "remote" | "owner" | "repo"> {
+  const trimmed = url.trim();
+  const parsed = isAbsolute(trimmed) ? undefined : parseGitRemote(trimmed);
+  if (!parsed) {
+    if (!/^[^/\\]*:/.test(trimmed) || isAbsolute(trimmed)) {
+      return { remote: trimmed, repo: basename(trimmed).replace(/\.git$/i, "") || "repo" };
     }
-    if (/^[a-z]+:\/\//i.test(url)) {
-      const parsed = new URL(url);
-      return basename(parsed.pathname).replace(/\.git$/i, "") || "repo";
-    }
-  } catch {
-    // Fall through to path-like handling below.
+    return { remote: "[remote]", repo: "repo" };
   }
 
-  return basename(url).replace(/\.git$/i, "") || "repo";
+  const github = githubRepoFromGitRemote(parsed)?.split("/");
+  if (github) {
+    const [owner, repo] = github;
+    if (owner && repo) return { remote: parsed.safeUrl, owner, repo };
+  }
+  let pathname = parsed.pathname;
+  if (parsed.protocol === "file:") {
+    try {
+      pathname = fileURLToPath(parsed.safeUrl);
+    } catch {
+      // Non-local file URLs still have a pathname for naming the clone.
+    }
+  }
+  return { remote: parsed.safeUrl, repo: basename(pathname).replace(/\.git$/i, "") || "repo" };
 }
 
 export function defaultCloneDestination(url: string, cacheRoot: string = join(os.homedir(), ".engram", "repos")): string {
-  const github = maybeGithubRepo(url);
-  if (github) {
-    return resolve(cacheRoot, github.owner, github.repo);
-  }
-  return resolve(cacheRoot, "external", repoNameFromUrl(url));
+  const { owner, repo } = cloneRemoteInfo(url);
+  return resolve(cacheRoot, owner ?? "external", repo);
 }
 
 export function cloneRepo(options: CloneRepoOptions): CloneRepoResult {
-  const github = maybeGithubRepo(options.url);
-  const remote = github?.cloneUrl ?? options.url.trim();
-  const repo = github?.repo ?? repoNameFromUrl(options.url);
+  const info = cloneRemoteInfo(options.url);
+  const remote = options.url.trim();
   const destination = resolve(options.outDir ?? defaultCloneDestination(options.url, options.cacheRoot));
 
   if (existsSync(destination)) {
@@ -100,17 +92,11 @@ export function cloneRepo(options: CloneRepoOptions): CloneRepoResult {
     } else {
       execGit(["-C", destination, "pull", "--ff-only"]);
     }
-    return {
-      path: destination,
-      remote,
-      reused: true,
-      ...(github ? { owner: github.owner } : {}),
-      repo,
-    };
+    return { ...info, path: destination, reused: true };
   }
 
   mkdirSync(join(destination, ".."), { recursive: true });
-  console.error(`Cloning ${options.url} -> ${destination} ...`);
+  console.error(`Cloning ${info.remote} -> ${destination} ...`);
   const args = ["clone", "--depth", "1"];
   if (options.branch) {
     args.push("--branch", options.branch);
@@ -118,11 +104,5 @@ export function cloneRepo(options: CloneRepoOptions): CloneRepoResult {
   args.push(remote, destination);
   execGit(args);
 
-  return {
-    path: destination,
-    remote,
-    reused: false,
-    ...(github ? { owner: github.owner } : {}),
-    repo,
-  };
+  return { ...info, path: destination, reused: false };
 }
