@@ -11,12 +11,13 @@ export type ClaimDocument = {
   nodes: readonly GraphNode[]; edges: readonly GraphEdge[];
   mentions?: readonly OntologyMention[];
 };
-export type Claim = {
+export type AnnotationAuthorityClaim = {
   id: string; subject: string; kind: string; area: string | null; period: Period;
   value: JsonValue; qualifiers: Record<string, JsonValue>; unit: string | null;
   file: string; source: string; edition: string | null; citations: readonly OntologyCitation[];
   incomplete: string[]; assumedPeriod: boolean; replacedBy: string | null; replacedFrom?: string;
 };
+export type { AnnotationAuthorityClaim as Claim };
 type Item = GraphNode | GraphEdge;
 
 export function lookupSource(document: Pick<ClaimDocument, "file" | "docSha" | "original">,
@@ -39,11 +40,11 @@ function text(value: unknown): string | null {
 }
 
 function collectDocument(document: ClaimDocument, profile: AnnotationAuthorityProfile, tables: AuthorityTables,
-  subjectArea?: (subject: string) => string | undefined): Claim[] {
+  subjectArea?: (subject: string) => string | undefined): AnnotationAuthorityClaim[] {
   const edition = lookupSource(document, tables.sources);
   const replacement = tables.sources.filter(row => edition && row.replaces === edition.id && row.effective)
     .sort((a, b) => a.effective! < b.effective! ? -1 : a.effective! > b.effective! ? 1 : 0)[0];
-  const claims: Claim[] = [];
+  const claims: AnnotationAuthorityClaim[] = [];
   const binding = (node: GraphNode) => node.registry_id && node.registry_record_id
     ? registrySeedNodeId(node.registry_id, node.registry_record_id) : undefined;
   const bindings = new Map<string, Set<string>>();
@@ -127,6 +128,6 @@ function claimDetails(item: Item, rule: ClaimKind, edition: SourceEdition | unde
 }
 
 export function collectClaims(documents: readonly ClaimDocument[], profile: AnnotationAuthorityProfile,
-  tables: AuthorityTables, subjectArea?: (subject: string) => string | undefined): Claim[] {
+  tables: AuthorityTables, subjectArea?: (subject: string) => string | undefined): AnnotationAuthorityClaim[] {
   return documents.flatMap(document => collectDocument(document, profile, tables, subjectArea));
 }
