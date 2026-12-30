@@ -12,6 +12,10 @@ it("keeps both cited passages and has a stable key when the two sides are revers
   expect(a.answers).toContain("both-hold/definition");
 });
 
+it("rejects the same cited passage as both sides of a conflict", () => {
+  expect(() => textConflictQuestion(scope, [citations[0], { ...citations[0] }])).toThrow();
+});
+
 it("opens a question for competing sufficient reality evidence", () => {
   const period = "2026-04-01";
   const verdict = realityArbitrationQuestions(scope, {

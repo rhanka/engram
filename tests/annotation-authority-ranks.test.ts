@@ -19,3 +19,15 @@ it("requires a cited mandate and a current parent grant", () => {
   expect(rankSource({ ...context, date: "2026-06-30" }, () => "reference").rank).toBe("unknown");
   expect(rankSource({ ...context, date: "2026-06-28" }, grant => grant.id === "parent" ? null : "reference").rank).toBe("unknown");
 });
+
+it("applies an approved replacement whose start is unbounded", () => {
+  const tables = buildAuthorityTables({ area: "harbour", function: "editor" }, { grants: [
+    { id: "original", source: "register", claimKind: "depth", area: "harbour",
+      basis_file: "order.md", basis_quote: "The register controls", reading: "stated" },
+    { id: "revision", source: "notice", claimKind: "depth", area: "harbour", replaces: "original",
+      basis_file: "order.md", basis_quote: "The notice replaces the register", reading: "stated" },
+  ] });
+  const at = { tables, kind: "depth", area: "harbour", source: "register", date: "2026-01-01" };
+  expect(rankSource(at, grant => grant.id === "original" ? "reference" : null).rank).toBe("reference");
+  expect(rankSource(at, () => "reference").rank).toBe("unknown");
+});
