@@ -1,12 +1,13 @@
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { parseEntry } from "../annotation-trust/parse.js";
-import type { Entry } from "../annotation-trust/types.js";
+import type { Entry, StreamRef } from "../annotation-trust/types.js";
 import type { AuthorityFrame } from "./decisions.js";
 import type { Question } from "./questions.js";
 
 export type AuthorityRecord =
   | { kind: "question"; question: Question; deciders: readonly string[]; date: string }
   | { kind: "claim-review"; entry: Entry }
+  | { kind: "note"; target: StreamRef; entry: Entry }
   | { kind: "act"; frame: AuthorityFrame };
 export type Transaction = {
   revision: number; prior: string | null; requestId: string; commandDigest: string;
@@ -48,10 +49,12 @@ export function readTransactions(content: string): Transaction[] {
       if (!record || record.kind === "question" && (!record.question?.stream || !Array.isArray(record.deciders))
         || record.kind === "act" && (!record.frame?.entry || !Array.isArray(record.frame.functions)
           || !record.frame.functions.every((value: unknown) => typeof value === "string"))
-        || record.kind !== "question" && record.kind !== "act" && record.kind !== "claim-review") return corrupt(index + 1);
-      if (record.kind === "claim-review") {
+        || record.kind !== "question" && record.kind !== "act" && record.kind !== "claim-review"
+          && record.kind !== "note") return corrupt(index + 1);
+      if (record.kind === "claim-review" || record.kind === "note") {
         try {
-          parseClaimReview(record.entry);
+          if (record.kind === "note") checkNote(record);
+          else parseClaimReview(record.entry);
         } catch {
           return corrupt(index + 1);
         }
@@ -63,6 +66,17 @@ export function readTransactions(content: string): Transaction[] {
   if (transactions.length !== manifest.revision) return corrupt(Math.min(transactions.length, manifest.revision) + 2);
   if ((transactions.at(-1)?.digest ?? null) !== manifest.head) return corrupt(1);
   return transactions;
+}
+
+export function checkNote(record: Extract<AuthorityRecord, { kind: "note" }>): void {
+  const entry = parseEntry(record.entry);
+  const { target } = record;
+  if (entry.actor.kind !== "human" || entry.action.kind !== "assert" || entry.action.value.kind !== "note"
+    || !entry.action.value.text.trim() || entry.revision !== 1 || entry.replacesHuman !== null
+    || entry.stream.slot !== `note/${entry.requestId}` || !target?.slot || target.slot.startsWith("note/")
+    || target.subjectRef !== entry.stream.subjectRef || target.scopeRef !== entry.stream.scopeRef) {
+    throw new Error("Invalid annotation authority note");
+  }
 }
 
 export function parseClaimReview(raw: unknown): Entry {

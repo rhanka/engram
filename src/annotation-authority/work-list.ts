@@ -13,10 +13,10 @@ import { questionDigest, streamKey, type Question } from "./questions.js";
 import { coveringRight, listDeciders } from "./rights.js";
 import type { RightsSnapshot } from "./scope.js";
 
-function latestQuestions(records: readonly AuthorityRecord[]): Map<string, Question> {
+export function latestQuestions(records: readonly AuthorityRecord[]): Map<string, Question> {
   const result = new Map<string, Question>();
   for (const record of records) {
-    if (record.kind === "claim-review") continue;
+    if (record.kind === "claim-review" || record.kind === "note") continue;
     const question = record.kind === "question" ? record.question : record.frame.question;
     if (question) result.set(streamKey(question.stream), question);
   }
@@ -30,7 +30,7 @@ export function listJournalQuestions(journal: AnnotationJournal, snapshot: Right
 export function journalQuestions(state: JournalState, snapshot: RightsSnapshot, date: string) {
   const firstSeen = new Map<string, number>();
   for (const [index, record] of state.records.entries()) {
-    if (record.kind === "claim-review") continue;
+    if (record.kind === "claim-review" || record.kind === "note") continue;
     const stream = record.kind === "question" ? record.question.stream : record.frame.entry.stream;
     const key = streamKey(stream);
     if (!firstSeen.has(key)) firstSeen.set(key, index);
@@ -139,11 +139,39 @@ function decisionRecord(state: JournalState, snapshot: RightsSnapshot, command: 
     exposure, action,
   };
   const entry = parseEntry({ ...body, contentDigest: digestOfPreimage(body) });
-  return { kind: "act", frame: { entry, question, snapshot, functions: command.functions } };
+  return { kind: "act", frame: { entry, question, snapshot, functions: command.functions,
+    ...(question.kind === "identity" && verdict?.kind === "confirm" ? { confirmedCode: command.code } : {}) } };
 }
 
 export function decideInJournal(journal: AnnotationJournal, snapshot: RightsSnapshot, command: FileDecision) {
   return journal.transact(command.revision, command.requestId, command, state => [decisionRecord(state, snapshot, command)]);
+}
+
+export type FileNote = Pick<FileDecision, "stream" | "version" | "actor" | "revision" | "requestId"> & { text: string };
+
+export function noteInJournal(journal: AnnotationJournal, command: FileNote) {
+  return journal.transact(command.revision, command.requestId, command, state => {
+    const question = latestQuestions(state.records).get(streamKey(command.stream));
+    if (!question || question.subjectVersion !== command.version) throw new Error("Question version changed");
+    const recordedAt = new Date().toISOString();
+    const receipt = `self-declared/${digestOfPreimage({ actor: command.actor, recordedAt })}`;
+    const action = { kind: "assert", value: { kind: "note", text: command.text } };
+    const shown = questionDigest(question);
+    const body = {
+      stream: { ...question.stream, slot: `note/${command.requestId}` },
+      subjectVersion: question.subjectVersion, revision: 1, expectedRevision: 0, replacesHuman: null, recordedAt,
+      template: TEMPLATE_REF, profile: PROFILE_PIN, pinsDigest: digestOfPreimage({ profile: PROFILE_PIN }),
+      resultDigest: digestOfPreimage(action), commandDigest: digestOfPreimage(command),
+      requestId: command.requestId, recorderRef: "engram:file-journal",
+      authorityReceiptRef: receipt, policyRef: "engram:file-journal/note",
+      evidence: { citations: [...question.citations], evidenceRefs: [],
+        sourceRows: [{ sourceRef: `question/${shown}`, sourceDigest: shown }] },
+      actor: { kind: "human", actorRef: command.actor, channel: "ui-select", receiptRef: receipt },
+      exposure: { proposal: "not-shown" }, action,
+    };
+    const entry = parseEntry({ ...body, contentDigest: digestOfPreimage(body) });
+    return [{ kind: "note", target: question.stream, entry }];
+  });
 }
 
 export type DistinctGroup = Omit<FileDecision, "stream" | "version" | "code" | "verdict"> & {
