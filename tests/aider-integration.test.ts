@@ -81,7 +81,7 @@ describe("Aider integration contract", () => {
       mkdirSync(fakeEngram, { recursive: true });
       const installedEntry = createRequire(import.meta.url).resolve("@sentropic/engram");
       writeFileSync(join(fakeEngram, "index.js"), [
-        `exports.captureAnnotationDocuments = require(${JSON.stringify(installedEntry)}).captureAnnotationDocuments;`,
+        `exports.captureAnnotationDocuments = (...args) => require(${JSON.stringify(installedEntry)}).captureAnnotationDocuments(...args);`,
         "exports.checkSemanticCache = files => [[], [], [], files];",
         "exports.saveSemanticCache = nodes => nodes.length;",
       ].join("\n"));
