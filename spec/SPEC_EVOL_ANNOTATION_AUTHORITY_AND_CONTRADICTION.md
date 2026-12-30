@@ -528,6 +528,15 @@ repositories with no application. The journal keeps the question and rights
 snapshots needed to verify and replay decisions. An application store is an
 optional adapter over these same records.
 
+Engram uses `annotation-authority.jsonl` at the repository root.
+`engram annotation-authority sync` records the computed work list and
+`engram annotation-authority list` reads it with the current journal revision.
+`engram annotation-authority decide` takes the question version, the journal
+revision and the deciding person's declared functions. Use
+`engram annotation-authority inspect-identities` before loading a registry
+with name collisions. The API follows the same workflow through
+`openRepositoryAnnotationAuthority`.
+
 ## 8. Decisions
 
 | # | Decision | Options | Recommendation |
