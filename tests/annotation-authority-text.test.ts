@@ -27,3 +27,15 @@ it("opens a question for competing sufficient reality evidence", () => {
   expect(verdict.questions[0]?.citations).toHaveLength(2);
   expect(verdict.result).toMatchObject({ ok: true, value: { arbitration: true } });
 });
+
+it("does not raise a reality conflict between contradictory readings of the same passage", () => {
+  const period = "2026-04-01";
+  const { result, questions } = realityArbitrationQuestions(scope, {
+    subjectKey: "permit", period, value: { axis: "reality", value: "existing", basis: "observed" },
+  }, [
+    { subjectKey: "permit", period, kind: "observed", supports: "existing", citation: citations[0] },
+    { subjectKey: "permit", period, kind: "withdrawal", supports: "retired", citation: citations[0] },
+  ], citations[0]);
+  expect(result).toMatchObject({ ok: true, value: { arbitration: true } });
+  expect(questions).toEqual([]);
+});

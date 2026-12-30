@@ -60,3 +60,12 @@ it("finds a named area and ignores invalid record date bounds", () => {
   });
   expect(candidate).toMatchObject({ supports: [{ code: "label" }, { code: "area" }], against: [], setAside: null });
 });
+
+it("does not link an active quoted ID that contradicts the only matching name, even when that name is set aside", () => {
+  const people = [records[2]!, record("P-999", "John Smith", [], "editor", "2020-01-01")];
+  const candidates = describeCandidates(people, { ...context, proposed: undefined, paragraph: "Signed by Ada Brenn [P-999]." });
+  expect(chooseMention(candidates)).toMatchObject({ resolution: "ambiguous", registryRecordId: undefined });
+  expect(candidates.find(candidate => candidate.record === "P-207")).toMatchObject({
+    setAside: "starts-after-document", against: [{ code: "id", ref: "P-999" }],
+  });
+});
