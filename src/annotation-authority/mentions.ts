@@ -33,14 +33,15 @@ export function describeCandidates(records: readonly RegistryRecord[], context: 
   const qualifier = /^\s*(?:\[([^\]\r\n]+)\]|\(([^)\r\n]+)\))/.exec(suffix);
   const quotedId = qualifier?.[1]?.trim() ?? qualifier?.[2]?.trim();
   const literalId = records.some(record => record.id === context.raw);
+  const citedId = literalId ? context.raw : records.some(record => record.id === quotedId) ? quotedId : undefined;
   const titles = new Set(records.flatMap(record => {
     const title = column(record, columns?.title);
     return title && includesTerm(passage, normalize(title)) ? [normalize(title)] : [];
   }));
   return records.flatMap(record => {
-    const label = normalize(record.label) === normalized;
-    const alias = record.aliases.some(value => normalize(value) === normalized);
-    const id = literalId ? record.id === context.raw : (label || alias) && record.id === quotedId;
+    const label = !literalId && normalize(record.label) === normalized;
+    const alias = !literalId && record.aliases.some(value => normalize(value) === normalized);
+    const id = record.id === citedId;
     const model = record.id === context.proposed;
     if (!label && !alias && !id && !model) return [];
     const supports: Reason[] = [];
@@ -48,6 +49,7 @@ export function describeCandidates(records: readonly RegistryRecord[], context: 
     const add = (code: Reason["code"], applies: boolean, ref?: string) => (applies ? supports : against)
       .push({ code, ...(citation ? { citation } : {}), ...(ref ? { ref } : {}) });
     if (id) add("id", true);
+    else if (citedId) add("id", false, citedId);
     if (label) add("label", true);
     if (alias) add("alias", true);
     const title = column(record, columns?.title);
@@ -72,14 +74,17 @@ export function describeCandidates(records: readonly RegistryRecord[], context: 
 
 export function chooseMention(candidates: readonly MentionCandidate[], answer?: string) {
   const possible = candidates.filter(candidate => !candidate.setAside);
-  const ids = possible.filter(item => item.supports.some(reason => reason.code === "id"));
+  const ids = candidates.filter(item => item.supports.some(reason => reason.code === "id"));
   const names = possible.filter(item => item.supports.some(reason => reason.code === "label" || reason.code === "alias"));
+  const cited = ids.length === 1 ? ids[0] : undefined;
+  const conflictingId = ids.length > 1 || !!cited && (cited.setAside !== null
+    || names.length > 0 && !names.includes(cited));
   const chosen = answer === "none-of-these" ? undefined
     : answer?.startsWith("record/") ? possible.find(item => item.record === answer.slice(7))
-    : ids.length === 1 ? ids[0] : names.length === 1 && ids.length === 0 ? names[0] : undefined;
+    : conflictingId ? undefined : cited ?? (names.length === 1 ? names[0] : undefined);
   return {
     resolution: chosen ? "linked" as const : answer === "none-of-these" ? "unlinked" as const
-      : names.length > 1 || ids.length > 1 ? "ambiguous" as const : "unlinked" as const,
+      : names.length > 1 || conflictingId ? "ambiguous" as const : "unlinked" as const,
     registryRecordId: chosen?.record, candidateIds: candidates.map(candidate => candidate.record),
   };
 }
