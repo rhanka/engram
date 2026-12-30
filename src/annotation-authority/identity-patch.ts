@@ -14,8 +14,11 @@ export function identityPatches(transaction: Transaction,
     const action = decision.kind === "confirm"
       ? framesFor(entry.stream, history).find(frame => frame.entry.revision === decision.judged)?.entry.action
       : decision;
-    if (action?.kind !== "assert" && action?.kind !== "correct" || action.value.kind !== "class") return [];
-    const code = action.value.code;
+    const code = (action?.kind === "assert" || action?.kind === "correct") && action.value.kind === "class"
+      ? action.value.code : decision.kind === "confirm" && !action ? record.frame.confirmedCode : undefined;
+    if (decision.kind === "confirm" && !action && !code) {
+      throw new Error("Supply the journal history for this identity confirmation");
+    }
     if (code !== "same" && code !== "distinct") return [];
     const evidence = question.evidence as { records?: Array<{ id: string }> } | null;
     const candidateId = evidence?.records?.[0]?.id;

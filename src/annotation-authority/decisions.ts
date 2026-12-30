@@ -8,7 +8,7 @@ import type { Right, RightsSnapshot } from "./scope.js";
 import { validRightsSnapshot } from "./tables.js";
 
 export type AuthorityFrame = {
-  entry: Entry; question?: Question; snapshot?: RightsSnapshot; functions: readonly string[];
+  entry: Entry; question?: Question; snapshot?: RightsSnapshot; functions: readonly string[]; confirmedCode?: string;
 };
 export type CoverageCause = "unknown-answer" | "without-right" | "narrower-right";
 export type Answer =
@@ -46,6 +46,9 @@ function checkedRight(frame: AuthorityFrame, history: readonly Entry[], previous
   }
   const code = answerCode(selectedValue(entry, history));
   if (code === null || !question.answers.includes(code)) return "unknown-answer";
+  if (frame.confirmedCode !== undefined && (entry.action.kind !== "confirm" || frame.confirmedCode !== code)) {
+    return "unknown-answer";
+  }
   if (!changes) return null;
   if (!snapshot || !validRightsSnapshot(snapshot)
     || !entry.evidence.sourceRows?.some(row => row.sourceDigest === questionDigest(question))) return "without-right";
