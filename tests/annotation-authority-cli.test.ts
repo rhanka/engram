@@ -262,7 +262,9 @@ it("captures and prunes finalize-update claims before merging into the graph", a
     const detectPath = join(stateDir, "detect.json");
     const astPath = join(stateDir, "ast.json");
     const graphPath = join(stateDir, "graph.json");
-    writeFileSync(detectPath, JSON.stringify({ files: { code: [], document: ["new.md"] }, deleted_files: ["deleted.md"] }));
+    writeFileSync(detectPath, JSON.stringify({
+      files: { code: [], document: ["new.md"] }, skipped_sensitive: [], deleted_files: ["deleted.md"],
+    }));
     writeFileSync(astPath, JSON.stringify({ nodes: [permit("new.md", 45)], edges: [] }));
     writeFileSync(graphPath, JSON.stringify({ nodes: [], links: [] }));
     const original = collection.captureAnnotationDocuments;
