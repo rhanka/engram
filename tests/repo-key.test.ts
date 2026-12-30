@@ -98,6 +98,22 @@ describe("repoKey — non-GitHub remote fallback", () => {
   });
 });
 
+describe("repoKey — remote userinfo", () => {
+  it.each([
+    ["https://bot:FAKE-TOKEN@example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["https://bot:FAKE-TOKEN@GitHub.com/acme/widget.git", "repo:github.com/acme/widget"],
+    ["http://bot:FAKE-TOKEN@example.com:8080/acme/widget.git", "repo:example.com:8080/acme/widget"],
+    ["ssh://git@example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["ssh://git:FAKE-TOKEN@example.com:2222/acme/widget.git", "repo:example.com:2222/acme/widget"],
+    ["git@host:owner/repo.git", "repo:host/owner/repo"],
+    ["git://bot:FAKE-TOKEN@example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["https://example.com/acme/widget.git", "repo:example.com/acme/widget"],
+    ["https://example.com/acme/widget@mirror.git", "repo:example.com/acme/widget@mirror"],
+  ])("derives a stable key from %s", (remote, expected) => {
+    expect(repoKey("/some/path", fakeRunner(remote))).toBe(expected);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // repoKey() — No remote (local fallback)
 // ---------------------------------------------------------------------------
