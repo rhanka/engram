@@ -100,8 +100,14 @@ export function openRepositoryAnnotationAuthority(root: string, options: { state
         for (const area of areas) {
           const offer = (question: Question) => {
             const key = streamKey(question.stream);
-            if (area !== question.area) return;
-            if (!observed.has(key) || on === observedOn(priorQuestions.get(key))) observed.set(key, { question, on });
+            const prior = priorQuestions.get(key);
+            const legacy = area !== question.area && answered.has(key) && prior?.subjectVersion === question.subjectVersion;
+            if (area !== question.area && !legacy) return;
+            const selected = observed.get(key);
+            if (!selected || on === observedOn(prior)
+              || legacy && selected.question.subjectVersion !== question.subjectVersion) {
+              observed.set(key, { question, on });
+            }
           };
           const result = readAnnotationFact({ ...fact, area, date: on }, current);
           for (const pair of result.conflicts) {
@@ -156,8 +162,10 @@ export function openRepositoryAnnotationAuthority(root: string, options: { state
       return { revision: state.revision, questions: journalQuestions(state, tables.snapshot, date) };
     },
     trail: (subjectRef: string, slot: string) => journal.read().records.filter(record => {
+      if (record.kind === "note") {
+        return record.target.subjectRef === subjectRef && (record.target.slot === slot || record.entry.stream.slot === slot);
+      }
       const stream = record.kind === "question" ? record.question.stream
-        : record.kind === "note" ? record.target
         : record.kind === "claim-review" ? record.entry.stream : record.frame.entry.stream;
       return stream.subjectRef === subjectRef && stream.slot === slot;
     }),
