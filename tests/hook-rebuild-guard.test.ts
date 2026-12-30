@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -58,15 +59,28 @@ describe("hook rebuild guards", () => {
   });
 
   it("applies the requested heap to a fresh process despite inherited Node options", async () => {
+    const requestedHeapMb = 128;
+    const heapArg = `--max-old-space-size=${requestedHeapMb}`;
+    const v8Import = `import { getHeapStatistics } from "node:v8";`;
+    // Measure the V8 overhead for this Node binary with the same old-space cap.
+    const referenceLimit = Number(execFileSync(process.execPath, [
+      heapArg, "--input-type=module", "--eval",
+      `${v8Import} console.log(getHeapStatistics().heap_size_limit);`,
+    ], { cwd: root, env: { ...process.env, NODE_OPTIONS: "" }, encoding: "utf8" }));
+
     vi.stubEnv("NODE_OPTIONS", "--max-old-space-size=4096 --require=missing-test-preload");
-    const module = `import { getHeapStatistics } from "node:v8";
+    const module = `${v8Import}
       export function rebuildHookGraph() {
-        console.log(getHeapStatistics().heap_size_limit / 1024 ** 2);
+        console.log(JSON.stringify({
+          execArgv: process.execArgv,
+          nodeOptions: process.env.NODE_OPTIONS ?? null,
+          heapLimit: getHeapStatistics().heap_size_limit,
+        }));
         return true;
       }`;
     const child = launchHookRebuild(
       `data:text/javascript,${encodeURIComponent(module)}`,
-      root, { mode: "auto", source: "default-auto" }, state, "--max-old-space-size=128",
+      root, { mode: "auto", source: "default-auto" }, state, heapArg,
     );
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => { output += chunk.toString(); });
@@ -75,9 +89,11 @@ describe("hook rebuild guards", () => {
       child.once("close", resolve);
     });
     expect(exit).toBe(0);
-    // V8's total heap limit includes the young generation as well as old space.
-    expect(Number(output.trim())).toBeGreaterThanOrEqual(128);
-    expect(Number(output.trim())).toBeLessThan(256);
+    const { execArgv, nodeOptions, heapLimit } = JSON.parse(output);
+    expect(execArgv).toContain(heapArg);
+    expect(nodeOptions).toBeNull();
+    expect(heapLimit).toBeGreaterThanOrEqual(requestedHeapMb * 1024 ** 2);
+    expect(heapLimit).toBeLessThanOrEqual(referenceLimit);
   });
 
   it("reports contention without starting a second worker", async () => {
