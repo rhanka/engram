@@ -232,11 +232,9 @@ function readFact(at: FactAt, context: FactContext, rule: ClaimKind, pointScope:
   const standing = groundedOutcome([...candidatesForGrounding], attacks, excluded);
   const pending = resolved.filter(pair => pair.waiting || pair.code === null
     && pair.conflict.sides.every(side => !standing.defeated.has(side.id)));
-  const blockedByMissing = [...live.keys()].some(id => !standing.defeated.has(id) && !standing.accepted.includes(id))
-    && candidatesForGrounding.size > live.size;
   const state: FactState = !live.size ? "none"
     : resolved.some(pair => pair.answer.state === "reopened") ? "reopened"
-    : pending.length || blockedByMissing ? "awaiting-decision"
+    : pending.length ? "awaiting-decision"
     : human ? "decided" : resolved.length ? "settled-by-rule" : "uncontested";
   const values = ["none", "reopened", "awaiting-decision"].includes(state) ? []
     : data.positions.filter(position => standing.accepted.includes(position.id)).map(position => position.value);
