@@ -32,6 +32,7 @@ const LOCAL_LIFECYCLE_FILES = new Set([
 
 const LOCAL_LIFECYCLE_PREFIXES = [
   ".engram_",
+  ".hook-rebuild-",
   "cache/",
   "converted/",
   "memory/",
