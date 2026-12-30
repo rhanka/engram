@@ -7,8 +7,6 @@ import { captureAnnotationDocuments, readClaimDocuments } from "../src/annotatio
 import * as collection from "../src/annotation-authority/collection.js";
 import { openRepositoryAnnotationAuthority } from "../src/annotation-authority/repository.js";
 import { registerAnnotationAuthorityCommands } from "../src/annotation-authority/commands.js";
-import { parseAnnotationAuthority } from "../src/annotation-authority/profile.js";
-import { conflictQuestion } from "../src/annotation-authority/settlement.js";
 import type { GraphNode } from "../src/types.js";
 import { main } from "../src/cli.js";
 
@@ -110,7 +108,7 @@ it("syncs a withdrawn period strictly inside the surviving claim's period", () =
   }
 });
 
-it.each([false, true])("keeps scoped decisions stable on resync (legacy decision: %s)", legacy => {
+it("keeps scoped decisions stable on resync with a child that sorts before its parent", () => {
   const root = mkdtempSync(join(process.cwd(), "annotation-area-windows-test-"));
   try {
     writeProject(root);
@@ -122,11 +120,11 @@ it.each([false, true])("keeps scoped decisions stable on resync (legacy decision
       "profile:", "  path: profile.json", "inputs:", "  corpus: [.]",
       "  registries: [areas.csv, grants.csv]",
     ].join("\n"));
-    writeFileSync(join(root, "areas.csv"), "id,parent\nharbour,\nnorth,harbour\nsouth,harbour\n");
+    writeFileSync(join(root, "areas.csv"), "id,parent\nharbour,\nbasin,harbour\nsouth,harbour\n");
     writeFileSync(join(root, "grants.csv"), [
       "id,source,claimKind,area,from,to,basis_file,basis_quote,reading",
       "g1,guide.md,duration,harbour,,,act.md,Guide is authoritative,stated",
-      "g2,notice.md,duration,north,2026-07-01,,act.md,Notice is authoritative,stated",
+      "g2,notice.md,duration,basin,2026-07-01,,act.md,Notice is authoritative,stated",
       "g3,notice.md,duration,south,,,act.md,Notice is authoritative,stated",
     ].join("\n"));
     captureAnnotationDocuments(root, join(root, ".engram"), [{
@@ -139,31 +137,20 @@ it.each([false, true])("keeps scoped decisions stable on resync (legacy decision
       revision = repo.decide({ stream: question.stream, version: question.subjectVersion, code: "reference",
         actor: "editor", functions: ["editor"], revision, requestId: randomUUID() }).revision;
     }
-    if (legacy) {
-      const fact = { subject: "permit", kind: "duration", area: "north", date: "2026-07-01" };
-      const pair = repo.fact(fact).conflicts[0]!;
-      const rule = parseAnnotationAuthority(profile)!.claim_kinds.duration!;
-      const old = conflictQuestion(pair.conflict, rule, profile.id, pair.references);
-      const revision = repo.publish([old], date);
-      repo.decide({ stream: old.stream, version: old.subjectVersion, code: "none-holds",
-        actor: "editor", functions: ["editor"], revision, requestId: randomUUID() });
-      repo.sync(date);
-      expect(repo.fact(fact)).toMatchObject({ state: "decided", values: [] });
-      expect(repo.list(date).questions.find(({ question }) => question.stream.subjectRef === old.stream.subjectRef)?.answer)
-        .toMatchObject({ state: "decided", code: "none-holds" });
-      return;
-    }
     repo.sync(date);
     const conflicts = repo.list(date).questions.filter(item => item.question.kind === "conflict" && item.question.area !== "harbour");
-    expect(conflicts.map(item => item.question.area).sort()).toEqual(["north", "south"]);
+    expect(conflicts.map(item => item.question.area).sort()).toEqual(["basin", "south"]);
     for (const { question } of conflicts) {
       repo.decide({ stream: question.stream, version: question.subjectVersion, code: "none-holds",
         actor: "editor", functions: ["editor"], revision: repo.journal.read().revision, requestId: randomUUID() });
     }
     const before = repo.journal.read().revision;
-    expect(repo.sync(date)).toBe(before);
-    expect(repo.list(date).questions.filter(item => conflicts.some(prior => prior.question.area === item.question.area
-      && item.question.kind === "conflict")).map(item => item.answer.state)).toEqual(["decided", "decided"]);
+    const cleared = repo.sync(date);
+    expect(cleared).toBe(before);
+    expect(repo.sync("2027-02-01")).toBe(cleared);
+    expect(repo.list(date).questions.filter(item => item.question.kind === "conflict")).toEqual([]);
+    for (const area of ["basin", "south"]) expect(repo.fact({ subject: "permit", kind: "duration", area, date: "2026-07-01" }))
+      .toMatchObject({ state: "decided", values: [] });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

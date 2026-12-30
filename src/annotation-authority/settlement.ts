@@ -1,7 +1,5 @@
-import type { Answer } from "./decisions.js";
-import { compareIds, type Conflict } from "./positions.js";
-import { BOTH_HOLD_REASONS, type ClaimKind } from "./profile.js";
-import { makeQuestion } from "./questions.js";
+import type { Conflict } from "./positions.js";
+import type { ClaimKind } from "./profile.js";
 import { areaAncestors, type Area, type Grant } from "./scope.js";
 
 type References = readonly [readonly Grant[], readonly Grant[]];
@@ -39,26 +37,6 @@ export function referenceOutcome(references: References, rule: ClaimKind["betwee
     }
   }
   return ranks.size === 1 ? [...ranks][0] as 0 | 1 : null;
-}
-
-export function conflictQuestion(conflict: Conflict, rule: ClaimKind, scopeRef: string,
-  references: References, live: readonly [boolean, boolean] = [true, true], area = conflict.area) {
-  const positions = conflict.sides.map(side => side.id);
-  return makeQuestion({
-    kind: "conflict", scopeRef, key: area === conflict.area ? positions : [...positions, area],
-    about: conflict.sides[0].kind, area,
-    inputs: { rule, referenceGrants: references.map(side => [...side].sort(compareIds)), live },
-    answers: [...positions.map(id => `prevails/${id}`), ...BOTH_HOLD_REASONS.map(reason => `both-hold/${reason}`), "none-holds"],
-    evidence: conflict, citations: conflict.sides.flatMap(side => side.claims.flatMap(claim => claim.citations)),
-  });
-}
-
-export function pairOutcome(conflict: Conflict, answer: Answer, ruleWinner: 0 | 1 | null) {
-  const computed = ruleWinner === null ? null : `prevails/${conflict.sides[ruleWinner].id}`;
-  if (answer.state === "decided") return { code: answer.code, computed: false };
-  if (answer.state === "awaiting-decision" && answer.because === "refused"
-    || answer.state === "reopened" && answer.previous !== computed) return { code: null, computed: false };
-  return { code: computed, computed: computed !== null };
 }
 
 export function positionAttacks(conflict: Conflict, code: string | null): Attack[] {

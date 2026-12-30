@@ -8,7 +8,7 @@ function ancestors(snapshot: RightsSnapshot, area: string): string[] {
   return areaAncestors(snapshot.areas, snapshot.areas.some(candidate => candidate.id === area) ? area : root.area);
 }
 
-function wideEnough(right: Right, previous: Right, snapshot: RightsSnapshot): boolean {
+export function wideEnough(right: Right, previous: Right, snapshot: RightsSnapshot): boolean {
   return right.id === "root" || previous.id !== "root"
     && snapshot.areas.some(area => area.id === previous.area)
     && areaAncestors(snapshot.areas, previous.area).includes(right.area)

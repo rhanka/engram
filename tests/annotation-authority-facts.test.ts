@@ -68,7 +68,7 @@ it.each(["none-holds", "refuse-survivor"])("keeps a surviving position hidden af
       revision: updatedRevision, actor: "reviewer", functions: ["editor"], requestId: "e00b5a00-0000-4000-8000-000000000002",
     });
     expect(read([b])).toMatchObject(action === "none-holds" ? { state: "decided", values: [] } : {
-      state: "awaiting-decision", values: [], withdrawn: [{ answer: { because: "refused" } }],
+      state: "reopened", values: [], withdrawn: [{ answer: { because: "inputs-changed" } }],
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -145,7 +145,7 @@ it("applies the fact-state examples for rank, rights expiry, an imported act, an
     const lead = scenarios("lead");
     lead.write(lead.q, lead.win("8.2 m"), ["basin lead"]);
     expect(lead.read([a, b], "2026-07-01")).toMatchObject({ state: "decided", values: ["8.2 m"] });
-    expect(lead.read([a, b, c])).toMatchObject({ state: "awaiting-decision", values: [] });
+    expect(lead.read([a, b, c])).toMatchObject({ state: "reopened", values: [] });
     expect(lead.read([b])).toMatchObject({ state: "reopened", values: [] });
     const another = lead.write(lead.q, lead.win("7.6 m"));
     const record = another.records[0]!;
@@ -160,8 +160,7 @@ it("applies the fact-state examples for rank, rights expiry, an imported act, an
       const scenario = scenarios(value);
       scenario.write(scenario.q, scenario.win(value));
       scenario.write(reference, "reference");
-      expect(scenario.read()).toMatchObject(value === "8.2 m"
-        ? { state: "settled-by-rule", values: ["8.2 m"] } : { state: "reopened", values: [] });
+      expect(scenario.read()).toMatchObject({ state: "reopened", values: [] });
     }
     const both = scenarios("both");
     both.write(both.q, "both-hold/definition");

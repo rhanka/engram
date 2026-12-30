@@ -39,12 +39,12 @@ export const SOURCE_RANKS = ["reference", "contributing", "excluded"] as const;
 export const ANSWER_GRAMMAR = {
   format: "annotation-authority-answers",
   slots: QUESTION_SLOTS,
-  codes: { rank: SOURCE_RANKS, outcome: ["prevails/<position>", "both-hold/<reason>", "none-holds"],
+  codes: { rank: SOURCE_RANKS, outcome: ["prevails/<value>", "both-hold/<reason>", "none-holds"],
     referent: ["record/<id>", "none-of-these"], identity: ["same", "distinct"] },
   reasons: BOTH_HOLD_REASONS,
 } as const;
 export function answerVocabulary() {
-  return { id: ANSWER_GRAMMAR.format, version: "0.1.0", contentDigest: digestOfPreimage(ANSWER_GRAMMAR) };
+  return { id: ANSWER_GRAMMAR.format, version: "0.2.0", contentDigest: digestOfPreimage(ANSWER_GRAMMAR) };
 }
 
 export function parseAnnotationAuthority(profile: OntologyProfile): AnnotationAuthorityProfile | undefined {

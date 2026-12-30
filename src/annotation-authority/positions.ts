@@ -16,7 +16,7 @@ export function compareIds(a: { id: string }, b: { id: string }): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function canonicalValue(value: JsonValue, compare: ClaimKind["compare"]): JsonValue {
+export function canonicalValue(value: JsonValue, compare: ClaimKind["compare"]): JsonValue {
   if (compare === "decimal") {
     return typeof value === "number" || typeof value === "string" ? canonDecimal(String(value), true) : null;
   }

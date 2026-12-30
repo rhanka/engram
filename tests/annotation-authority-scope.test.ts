@@ -19,7 +19,7 @@ const start = "2026-01-01", july = "2026-07-01", september = "2026-09-01", end =
 const root = "harbour", north = "north", south = "south", quay = "quay";
 const fact = { subject: "permit", kind: "duration" };
 const areaRows = [{ id: root }, { id: north, parent: root }, { id: south, parent: root }, { id: quay, parent: north }];
-const rightRows = [north, south].map(area => ({ id: area, function: area + " lead", area, questions: "conflict" }));
+const rightRows = [north, south].map(area => ({ id: area, function: area + " lead", area, questions: "conflict", about: "all" }));
 const scope = (area = root, from: string | null = start, to: string | null = null, qualifiers = {}): DecisionScope =>
   ({ area, period: { from, to }, qualifiers });
 const claim = (source: string, value: JsonValue, area = root, from: string | null = start, to: string | null = null,
@@ -50,7 +50,7 @@ function fixture() {
   let claims = [guide, notice];
   const context = (): FactContext => ({ profile, tables, claims, scopeRef: "test", records: journal.read().records });
   const submit = (question: ReturnType<typeof buildFactQuestion>, code: string, fn = "editor", verdict?: FileDecision["verdict"]) =>
-    decideInJournal(journal, tables.snapshot, { stream: question.stream, version: question.subjectVersion, code, verdict,
+    decideInJournal(journal, tables.snapshot, { stream: question.stream, version: question.subjectVersion, code, ...(verdict ? { verdict } : {}),
       functions: [fn], actor: "reviewer", requestId: randomUUID(),
       revision: publishQuestions(journal, [question], tables.snapshot, start) });
   const answer = (where = scope(), value: JsonValue = 30, pair: [JsonValue, JsonValue] = [30, 45], fn = "editor") => {
@@ -67,7 +67,7 @@ function fixture() {
       judged = journal.read().records.filter(record => record.kind === "act" &&
         record.frame.entry.stream.subjectRef === question.stream.subjectRef).length;
     }
-    return submit(judged === undefined ? question : proposed, code, fn, { kind: "reject", judged, reason: "contradicted" });
+    return submit(proposed, code, fn, { kind: "reject", judged, reason: "contradicted" });
   }
   return {
     answer, refuse, submit, guide, notice, profile, journal, context, replace: (...next: Claim[]) => { claims = next; },
