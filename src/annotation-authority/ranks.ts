@@ -31,7 +31,7 @@ export function rankSource(at: { source: string; kind: string; area: string; dat
       || !ancestors.includes(grant.area) || !containsDay(grant.period, at.date)) return false;
     const grantAreas = areaAncestors(snapshot.areas, grant.area);
     if (grants.some(other => other.replaces === grant.id && other.id !== grant.id && other.claimKind === at.kind
-      && other.period.from !== null && other.period.from <= at.date && answer(other) !== "unknown"
+      && (other.period.from === null || other.period.from <= at.date) && answer(other) !== "unknown"
       && grantAreas.includes(other.area))) return false;
     if (grant.via === null) return true;
     const parent = byId.get(grant.via);
