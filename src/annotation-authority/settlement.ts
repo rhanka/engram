@@ -66,17 +66,22 @@ export function positionAttacks(conflict: Conflict, code: string | null): Attack
   return [[a, b], [b, a]];
 }
 
-export function groundedPositions(positions: readonly string[], attacks: readonly Attack[]): string[] {
+export function groundedOutcome(positions: readonly string[], attacks: readonly Attack[],
+  excluded: readonly string[] = []) {
   const attackers = new Map(positions.map(id => [id, new Set<string>()]));
   for (const [a, b] of attacks) attackers.get(b)?.add(a);
   const accepted = new Set<string>();
-  const defeated = new Set<string>();
+  const defeated = new Set(excluded);
   for (;;) {
     const next = positions.filter(id => !accepted.has(id) && !defeated.has(id)
       && [...(attackers.get(id) ?? [])].every(attacker => defeated.has(attacker)));
-    if (!next.length) return [...accepted].sort();
+    if (!next.length) return { accepted: [...accepted].sort(), defeated };
     const standing = new Set(next);
     for (const id of next) accepted.add(id);
     for (const [a, b] of attacks) if (standing.has(a)) defeated.add(b);
   }
+}
+
+export function groundedPositions(positions: readonly string[], attacks: readonly Attack[]): string[] {
+  return groundedOutcome(positions, attacks).accepted;
 }

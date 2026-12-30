@@ -7,7 +7,7 @@ import type { AnnotationAuthorityProfile } from "./profile.js";
 import { streamKey, type Question } from "./questions.js";
 import { rankQuestion, rankSource } from "./ranks.js";
 import { areaAncestors, containsDay, day } from "./scope.js";
-import { conflictQuestion, groundedPositions, pairOutcome, positionAttacks, referenceOutcome } from "./settlement.js";
+import { conflictQuestion, groundedOutcome, pairOutcome, positionAttacks, referenceOutcome } from "./settlement.js";
 import type { AuthorityTables } from "./tables.js";
 
 export type FactContext = {
@@ -79,7 +79,8 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
   const byId = new Map(positions.map(position => [position.id, position]));
   const withdrawn = historicalConflicts(records, at).flatMap(pair => {
     const [a, b] = pair.sides.map(side => byId.get(side.id));
-    if (Boolean(a) === Boolean(b) || !ancestors.includes(pair.area)) return [];
+    if (Boolean(a) === Boolean(b) || !ancestors.includes(pair.area)
+      || !pair.sides.every(side => containsDay(side.period, at.date))) return [];
     const question = conflictQuestion(pair, rule, scopeRef, [a ? references(a) : [], b ? references(b) : []], [!!a, !!b]);
     if (currentStreams.has(streamKey(question.stream))) return [];
     const answer = readQuestion(question, context, at.date);
@@ -88,10 +89,12 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
       || answer.previous === `prevails/${remaining.id}`) return [];
     return [{ question, answer, remaining: remaining.id }];
   });
-  const attacks = resolved.flatMap(pair => positionAttacks(pair.conflict, pair.code));
+  const excluded = resolved.flatMap(pair => pair.code === "none-holds" ? pair.conflict.sides.map(side => side.id) : []);
+  const attacks = resolved.flatMap(pair => pair.code === "none-holds" ? [] : positionAttacks(pair.conflict, pair.code));
   for (const pair of withdrawn) attacks.push([pair.remaining, pair.remaining]);
-  const standing = new Set(groundedPositions(positions.map(position => position.id), attacks));
-  const open = resolved.filter(pair => pair.code === null);
+  const grounded = groundedOutcome(positions.map(position => position.id), attacks, excluded);
+  const standing = new Set(grounded.accepted);
+  const open = resolved.filter(pair => pair.code === null && pair.conflict.sides.every(side => !grounded.defeated.has(side.id)));
   const reopened = withdrawn.length > 0 || open.some(pair => pair.answer.state === "reopened");
   const decided = resolved.some(pair => !pair.computed && pair.code !== null);
   const state: FactState = !positions.length ? "none"
@@ -101,5 +104,6 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
     : resolved.length ? "settled-by-rule" : "uncontested";
   const values = state === "awaiting-decision" || state === "reopened" ? []
     : positions.filter(position => standing.has(position.id)).map(position => position.value);
-  return { ...at, state, values, positions, ranks, incomplete, omitted, conflicts: resolved, withdrawn };
+  return { ...at, state, values, positions, ranks, incomplete, omitted,
+    conflicts: resolved.map(pair => ({ ...pair, pending: open.includes(pair) })), withdrawn };
 }
