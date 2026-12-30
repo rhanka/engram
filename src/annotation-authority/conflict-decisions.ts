@@ -4,7 +4,7 @@ import { reduceEntries } from "../annotation-trust/reduce.js";
 import type { JsonValue } from "../json-value.js";
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { answerCode, checkedRight, movesHead, selectedValue, type AuthorityFrame, type CoverageCause } from "./decisions.js";
-import { firstDay, hasArea, mapArea, matchesQualifiers, periodRuns, qualifierPoints, validDecisionScope,
+import { areasWithin, firstDay, hasArea, mapArea, matchesQualifiers, periodRuns, qualifierPoints, validDecisionScope,
   type DecisionPoint, type Qualifiers } from "./decision-scope.js";
 import type { AuthorityRecord } from "./journal-format.js";
 import { canonicalValue, type Conflict } from "./positions.js";
@@ -45,26 +45,33 @@ export function conflictId(fact: FactIdentity, values: readonly JsonValue[]): st
 
 export type Act = {
   frame: AuthorityFrame; question: Question | undefined; code: string | null;
-  refusal: boolean; right?: Right; cause?: CoverageCause;
+  refusal: boolean; right?: Right; cause?: CoverageCause; area?: string;
 };
 type Counting = { answer?: Act; refusal?: Act; veto?: Act; failure?: Act };
 type Lane = "recorded" | "current";
+
+export function conflictArea(area: string, snapshot: RightsSnapshot, acts: readonly Act[]): string {
+  if (hasArea(snapshot.areas, area)) return area;
+  const recorded = [...acts].reverse().find(act => act.frame.snapshot && hasArea(act.frame.snapshot.areas, area))?.frame.snapshot;
+  return mapArea(area, recorded?.areas ?? [], snapshot.areas);
+}
 
 function areaAt(act: Act, point: DecisionPoint, snapshot: RightsSnapshot, lane: Lane): string | undefined {
   const scope = act.question?.scope;
   const recorded = act.frame.snapshot?.areas;
   if (!scope || !recorded || !containsDay(scope.period, point.date) || !matchesQualifiers(scope.qualifiers, point.qualifiers)) return;
+  const scopeArea = act.area ?? scope.area;
   const oldPoint = mapArea(point.area, snapshot.areas, recorded);
   if (lane === "recorded") {
-    if (areaAncestors(recorded, oldPoint).includes(scope.area)) return scope.area;
+    if (areaAncestors(recorded, oldPoint).includes(scopeArea)) return scopeArea;
     return;
   }
-  const mapped = mapArea(scope.area, recorded, snapshot.areas);
+  const mapped = mapArea(scopeArea, recorded, snapshot.areas);
   if (!areaAncestors(snapshot.areas, point.area).includes(mapped)) return;
-  // A removed area brings its decisions to its surviving ancestor and to the part of
-  // that ancestor's subtree it formerly covered. Newly introduced areas can inherit it.
-  if (mapped !== scope.area && point.area !== mapped && hasArea(recorded, point.area)
-    && !areaAncestors(recorded, oldPoint).includes(scope.area)) return;
+  // A new area inherits through its closest recorded ancestor. A removed scope
+  // applies at its surviving ancestor and where it covered that recorded point.
+  if (mapped !== scopeArea && point.area !== mapped && oldPoint !== mapped
+    && !areaAncestors(recorded, oldPoint).includes(scopeArea)) return;
   return mapped;
 }
 
@@ -75,18 +82,18 @@ function blocked(prior: Counting, incoming: Act, point: DecisionPoint, today: Ri
   const incomingArea = areaAt(incoming, point, today, lane);
   const previousArea = areaAt(answer, point, today, lane);
   if (!incomingArea || !previousArea) return false;
-  const priorScope = answer.question?.scope?.area;
+  const priorScope = answer.area ?? answer.question?.scope?.area;
   const pathUnchanged = hasArea(tree.areas, point.area)
     && canonicalBytes(areaAncestors(tree.areas, point.area)) === canonicalBytes(areaAncestors(today.areas, point.area));
   const priorRecorded = areaAt(answer, point, today, "recorded");
   const priorCurrent = areaAt(answer, point, today, "current");
-  if (pathUnchanged && (priorScope && !hasArea(tree.areas, priorScope)
+  if (lane === "recorded" && pathUnchanged && (priorScope && !hasArea(tree.areas, priorScope)
     || priorRecorded !== priorCurrent && hasArea(answer.frame.snapshot!.areas, point.area)
       && canonicalBytes(areaAncestors(answer.frame.snapshot!.areas, point.area)) !== canonicalBytes(areaAncestors(tree.areas, point.area)))) {
     return false;
   }
   if (previousArea === incomingArea) {
-    const incomingScope = incoming.question?.scope?.area;
+    const incomingScope = incoming.area ?? incoming.question?.scope?.area;
     return !!priorScope && !!incomingScope && priorScope !== incomingScope && hasArea(tree.areas, priorScope)
       && areaAncestors(tree.areas, priorScope).includes(incomingScope);
   }
@@ -101,7 +108,7 @@ function fold(acts: readonly Act[], point: DecisionPoint, today: RightsSnapshot,
   for (const act of acts) {
     if (act.cause && (!act.question?.scope || !act.frame.snapshot)) {
       const counted = result.answer ?? result.refusal;
-      if (counted && streamKey(counted.frame.entry.stream) === streamKey(act.frame.entry.stream)) {
+      if (!counted || streamKey(counted.frame.entry.stream) === streamKey(act.frame.entry.stream)) {
         result = { ...result, failure: act };
       }
       continue;
@@ -109,7 +116,7 @@ function fold(acts: readonly Act[], point: DecisionPoint, today: RightsSnapshot,
     if (!areaAt(act, point, today, lane) || blocked(result, act, point, today, lane)) continue;
     const changes = !act.refusal || !result.answer || act.code === result.answer.code;
     if (act.cause) {
-      if (changes && (result.answer || result.refusal)) result = { ...result, failure: act };
+      if (changes) result = { ...result, failure: act };
     } else if (act.refusal) {
       result = { ...result, refusal: act, ...(changes ? { veto: act, failure: undefined } : {}) };
     } else {
@@ -161,12 +168,11 @@ function byConflict(acts: readonly Act[], rule?: ClaimKind): Map<string, Act[]> 
   return grouped;
 }
 
-function scopePoints(question: Question, relevant: readonly Question[], snapshot: RightsSnapshot): DecisionPoint[] {
-  const scope = question.scope!;
+function scopePoints(scope: NonNullable<Question["scope"]>, relevant: readonly Question[], snapshot: RightsSnapshot): DecisionPoint[] {
   const scopes = relevant.flatMap(item => item.scope ? [item.scope] : []);
   const periods = periodRuns(scopes.map(item => item.period), scope.period);
   const qualifiers = qualifierPoints(scopes.map(item => item.qualifiers), scope.qualifiers);
-  return snapshot.areas.filter(area => areaAncestors(snapshot.areas, area.id).includes(scope.area))
+  return areasWithin(snapshot.areas, scope.area)
     .flatMap(area => periods.flatMap(period => qualifiers.map(values =>
       ({ area: area.id, date: period.from ?? firstDay, qualifiers: values }))));
 }
@@ -174,9 +180,10 @@ function scopePoints(question: Question, relevant: readonly Question[], snapshot
 function requiredRights(question: Question, acts: readonly Act[], snapshot: RightsSnapshot, rule?: ClaimKind): Right[] {
   const groups = byConflict(acts, rule);
   const own = groups.get(groupOf(question, rule)) ?? [];
-  const incoming: Act = { frame: { snapshot } as AuthorityFrame, question, code: null, refusal: false };
+  const area = conflictArea(question.scope!.area, snapshot, acts);
+  const incoming: Act = { frame: { snapshot } as AuthorityFrame, question, area, code: null, refusal: false };
   const rights = new Map<string, Right>();
-  for (const point of scopePoints(question, acts.flatMap(act => act.question ? [act.question] : []), snapshot)) {
+  for (const point of scopePoints({ ...question.scope!, area }, acts.flatMap(act => act.question ? [act.question] : []), snapshot)) {
     for (const lane of ["recorded", "current"] as const) {
       if (blocked(fold(own, point, snapshot, lane), incoming, point, snapshot, lane)) continue;
       for (const group of groups.values()) {
@@ -216,6 +223,7 @@ function collectActs(question: Question, records: readonly AuthorityRecord[]): A
     const scoped = shown && validDecisionScope(shown.scope, shown.area);
     const snapshot = frame.snapshot && validRightsSnapshot(frame.snapshot) ? frame.snapshot : undefined;
     const act: Act = { frame: snapshot ? frame : { ...frame, snapshot: undefined }, question: scoped ? shown : undefined,
+      area: scoped && snapshot ? conflictArea(shown.scope!.area, snapshot, acts) : undefined,
       code: answerCode(selectedValue(entry, history), "conflict"), refusal: entry.action.kind === "reject" };
     const right = scoped ? checkedRight(frame, history) : "without-right";
     if (!right || typeof right === "string") act.cause = right ?? "without-right";
@@ -257,7 +265,7 @@ export function readConflictAt(acts: readonly Act[], point: DecisionPoint, snaps
   const refused = Boolean(recorded.veto || current.veto);
   const frame = answer ?? refusal;
   const code = answer?.question ? translate(answer.code, answer.question, rule) : null;
-  const lostArea = answer?.question && !hasArea(snapshot.areas, answer.question.area);
+  const lostArea = answer?.question && !hasArea(snapshot.areas, answer.area ?? answer.question.area);
   const changedArea = recorded.answer !== current.answer || lostArea;
   const oldPoint = answer?.frame.snapshot ? mapArea(point.area, snapshot.areas, answer.frame.snapshot.areas) : point.area;
   const oldBasis = answer?.question && factConflict(answer.question)?.cells
@@ -269,5 +277,5 @@ export function readConflictAt(acts: readonly Act[], point: DecisionPoint, snaps
     code, frame, answer, refusal, failure, reason,
     priorQuestions: [...new Set([recorded.answer, current.answer, recorded.refusal, current.refusal])]
       .flatMap(act => act?.question ? [act.question] : []),
-  };
+  } as const;
 }
