@@ -78,6 +78,8 @@ import { prepareSemanticDetection } from "./semantic-prepare.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
+import { authorityProjectRoot, captureAnnotationDocuments } from "./annotation-authority/collection.js";
+import { collisionDecider } from "./annotation-authority/identities.js";
 import { runConfiguredDataprep, type ProfileState } from "./configured-dataprep.js";
 import { buildProfileExtractionPrompt, type ProfilePromptState } from "./profile-prompts.js";
 import { buildProfileDiscoveryPrompt } from "./profile-prompts.js";
@@ -845,13 +847,16 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .action((opts) => {
       const context = loadProfileRuntimeContext(opts.profileState);
       const extraction = ensureExtractionShape(readJson<Partial<Extraction>>(opts.input));
+      const authorityRoot = authorityProjectRoot(context.profileState.project_config_path);
       const result = compileOntologyOutputs({
         outputDir: resolve(opts.outDir),
         statePath: basename(dirname(dirname(resolve(opts.profileState)))),
         extraction,
         profile: context.profile,
         config: context.profile.outputs.ontology,
-        registries: loadProfileRegistries(context.profile),
+        registries: loadProfileRegistries(context.profile,
+          collisionDecider(context.profile, authorityRoot, context.projectConfig?.inputs.registrySources)),
+        authorityRoot,
       });
       if (!result.enabled) {
         console.log("Ontology outputs disabled by profile config");
@@ -1195,7 +1200,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .requiredOption("--cached <path>")
     .requiredOption("--new <path>")
     .requiredOption("--out <path>")
-    .action(async (opts) => {
+    .action((opts) => {
       // Validate + sanitize each fragment independently. A malformed cached
       // or fresh fragment is skipped with a warning so a single bad chunk
       // cannot crash the whole pipeline.
@@ -1203,7 +1208,6 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const freshLoad = loadAndSanitizeFragment(opts.new, "new");
       const cached = cachedLoad.extraction;
       const fresh = freshLoad.extraction;
-      const { captureAnnotationDocuments } = await import("./annotation-authority/collection.js");
       captureAnnotationDocuments(process.cwd(), dirname(resolve(opts.out)), [fresh]);
 
       const dedupedNodes: Extraction["nodes"] = [];
@@ -1243,6 +1247,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       // The AST side is produced by Tree-sitter and trusted as-is. The
       // semantic side is LLM-generated and must be validated + sanitized
       const semantic = loadAndSanitizeFragment(opts.semantic, "semantic").extraction;
+      captureAnnotationDocuments(process.cwd(), dirname(resolve(opts.out)), [ast]);
 
       const mergedNodes: Extraction["nodes"] = [...ast.nodes];
       const byId = new Map(mergedNodes.map((node) => [node.id, node]));
@@ -1297,10 +1302,12 @@ export async function main(argv: string[] = process.argv): Promise<void> {
         ? (loadAndSanitizeFragment(opts.semanticNew, "semantic-new").extraction as Partial<Extraction>)
         : null;
 
-      const { captureAnnotationDocuments } = await import("./annotation-authority/collection.js");
       captureAnnotationDocuments(root, dirname(resolve(opts.graphOut)), [
         ast, ...(semanticNew ? [ensureExtractionShape(semanticNew)] : []),
-      ], { deleted: detection.deleted_files });
+      ], {
+        deleted: detection.deleted_files,
+        inventory: detection.incremental ? undefined : Object.values(detection.files).flat(),
+      });
 
       if (semanticNew) {
         saveSemanticCache(
