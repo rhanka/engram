@@ -7,6 +7,7 @@ import type {
   RegistryRecord,
 } from "./types.js";
 import type { OntologyDiscoverySample } from "./ontology-discovery.js";
+import type { AnnotationAuthorityProfile } from "./annotation-authority/profile.js";
 
 export interface ProfilePromptState {
   profile: NormalizedOntologyProfile;
@@ -185,18 +186,21 @@ function chunkGuidance(fileType: string): string {
   ].join("\n");
 }
 
-export function buildProfileExtractionPrompt(
-  state: ProfilePromptState,
-  options: ProfilePromptOptions = {},
-): string {
-  const authority = state.profile.annotation_authority;
-  const claims = authority === undefined ? [] : [
+export function annotationClaimPrompt(authority?: AnnotationAuthorityProfile): string[] {
+  return authority === undefined ? [] : [
     "## Annotation claims",
     "Keep separate copies when passages state different values. Cite each copy and fill fields only when stated.",
+    "Use node_type for a declared node type and relation for a declared relation type.",
     ...Object.entries(authority.claim_kinds).map(([id, kind]) =>
       `- ${id} (${kind.on}): ${[kind.value ?? "target", ...Object.values(kind.fields), ...kind.qualifiers].join(", ")}`),
     "",
   ];
+}
+
+export function buildProfileExtractionPrompt(
+  state: ProfilePromptState,
+  options: ProfilePromptOptions = {},
+): string {
   return [
     `# Engram Ontology Dataprep Extraction Prompt`,
     ``,
@@ -223,7 +227,7 @@ export function buildProfileExtractionPrompt(
     ``,
     schemaSection(),
     ``,
-    ...claims,
+    ...annotationClaimPrompt(state.profile.annotation_authority),
     genericSafetySection(),
   ].join("\n");
 }

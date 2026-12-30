@@ -3744,7 +3744,10 @@ export async function main(): Promise<void> {
         }
 
         let semanticExtraction = ensureCliExtractionShape();
+        let semanticWasMergedByAssistant = false;
         if (opts.semantic) {
+          semanticWasMergedByAssistant = [paths.scratch.semantic, resolveEngramPaths({ root }).scratch.semantic]
+            .includes(resolve(opts.semantic));
           semanticExtraction = makeExtractionPortable(ensureCliExtractionShape(readJson<Partial<Extraction>>(opts.semantic)), root);
           writeJson(paths.scratch.semantic, semanticExtraction);
         } else if (opts.backend) {
@@ -3763,6 +3766,7 @@ export async function main(): Promise<void> {
           // assistant harness) can complete the semantic step without
           // mixing API key paths.
           if (backend === "claude-cli") {
+            const { annotationClaimPrompt } = await import("./profile-prompts.js");
             const textSemanticFiles = [
               ...(rawDetection.files.document ?? []),
               ...(rawDetection.files.paper ?? []),
@@ -3790,6 +3794,7 @@ export async function main(): Promise<void> {
               `\`engram extract --semantic <that path>\` (or finish the assemble /`,
               `cluster steps directly).`,
               ``,
+              ...annotationClaimPrompt(authority?.declaration),
               `## Text semantic files (${textSemanticFiles.length})`,
               ``,
               ...(textSemanticFiles.length > 0
@@ -3853,6 +3858,7 @@ export async function main(): Promise<void> {
                 client: createDirectSemanticExtractionClient({
                   provider: backend,
                   model: typeof opts.model === "string" ? opts.model : undefined,
+                  annotationAuthority: authority?.declaration,
                 }),
                 tokenBudget: Number.isFinite(tokenBudget) && tokenBudget > 0 ? tokenBudget : 60_000,
                 maxConcurrency: Number.isFinite(maxConcurrency) && maxConcurrency > 0 ? maxConcurrency : 4,
@@ -3878,7 +3884,7 @@ export async function main(): Promise<void> {
         if (authority) {
           writeClaimDocuments(paths.stateDir, [
             ensureCliExtractionShape(astExtraction),
-            ...(directFragments ?? [ensureCliExtractionShape(semanticExtraction)]),
+            ...(directFragments ?? (semanticWasMergedByAssistant ? [] : [ensureCliExtractionShape(semanticExtraction)])),
           ], { root, deleted: rawDetection.deleted_files,
             inventory: Object.values(rawDetection.files).flat(), inspected: directFiles });
         }
