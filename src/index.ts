@@ -540,6 +540,17 @@ export type { CitedSourceRefValidation } from "./cited-source-refs.js";
 // `import type { CitedSourceRef } from "@sentropic/engram"`.
 export type { CitedSourceRef, CitationModality, OntologyCitation } from "./types.js";
 export { measureAnnotationMerge } from "./annotation-authority/measure.js";
+export { captureAnnotationDocuments } from "./annotation-authority/collection.js";
+export { openRepositoryAnnotationAuthority } from "./annotation-authority/repository.js";
+export { AnnotationFileJournal } from "./annotation-authority/journal.js";
+export type { AnnotationJournal } from "./annotation-authority/journal.js";
+export { exportAuthorityFact, exportAuthorityQuestion } from "./annotation-authority/export.js";
+export { realityArbitrationQuestions, textConflictQuestion } from "./annotation-authority/text-conflicts.js";
+export { checkAuthorityAct, readAuthorityAnswer } from "./annotation-authority/decisions.js";
+export { makeQuestion } from "./annotation-authority/questions.js";
+export type { Answer, AuthorityFrame } from "./annotation-authority/decisions.js";
+export type { Question } from "./annotation-authority/questions.js";
+export { identityPatches } from "./annotation-authority/identity-patch.js";
 export { prepareSemanticDetection } from "./semantic-prepare.js";
 export type { SemanticPreparationOptions, SemanticPreparationResult } from "./semantic-prepare.js";
 export {
