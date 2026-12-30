@@ -51,6 +51,7 @@ it.each(["assert", "confirm", "correct"] as const)("projects a covered identity 
       nodes: records.slice(0, 2).map(record => ({ id: registrySeedNodeId("people", record.id), source_refs: ["people.csv"] })),
     } as OntologyPatchContext;
     const [patch] = identityPatches(decision, context, journal.read().records);
+    expect(identityPatches(decision, context)).toEqual([patch]);
     expect(validateOntologyPatch(patch, context)).toMatchObject({ valid: true, issues: [] });
     expect(patch).toMatchObject({ evidence_refs: ["people.csv"], operation: "accept_match" });
   } finally {
