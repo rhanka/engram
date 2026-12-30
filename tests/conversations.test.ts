@@ -88,6 +88,7 @@ const events: ConversationsSessionEvent[] = [
     projectCwd: repoRoot,
     model: "claude-fable-5",
     gitBranch: "wp5-conversations",
+    repoUrl: "bot:p/FAKE-TOKEN%40github.com:acme/demo.git?token=FAKE-QUERY#FAKE-FRAG",
     isSubagent: false,
   },
   {
@@ -231,6 +232,9 @@ describe("conversations connector", () => {
     expect(codex.text_hashes).toEqual(["1111111111111111"]);
     const publicRemoteHash = createHash("sha256").update("https://github.com/acme/demo.git").digest("hex").slice(0, 16);
     expect(codex.repo_url_hash).toBe(publicRemoteHash);
+    const claude = extraction.nodes.find((node) => node.id === "agent-session:claude:claude-session");
+    const publicScpHash = createHash("sha256").update("github.com:acme/demo.git").digest("hex").slice(0, 16);
+    expect(claude?.repo_url_hash).toBe(publicScpHash);
 
     const targets = extraction.edges.map((edge) => edge.target).sort();
     expect(targets).toContain(`commit:${repoKeyValue}@${codexSha}`);

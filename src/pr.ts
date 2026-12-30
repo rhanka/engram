@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { basename } from "node:path";
-import { githubRepoFromGitRemote, parseGitRemote } from "./git-remote.js";
+import { githubRepoFromGitRemote, inspectGitRemote } from "./git-remote.js";
 
 export interface CommandRunner {
   run(command: string, args: string[], cwd: string): string;
@@ -84,7 +84,7 @@ function normalizeBoolean(value: unknown): boolean {
 }
 
 export function githubRepoFromRemote(remoteUrl: string): string | undefined {
-  const remote = parseGitRemote(remoteUrl);
+  const { remote } = inspectGitRemote(remoteUrl);
   return remote && githubRepoFromGitRemote(remote);
 }
 

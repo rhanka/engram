@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isIPv6 } from "node:net";
 
 export interface GitRemote {
@@ -7,40 +8,93 @@ export interface GitRemote {
   safeUrl: string;
 }
 
-/** Parse a Git remote for identification and display without credentials. */
-export function parseGitRemote(remoteUrl: string): GitRemote | undefined {
-  const remote = remoteUrl.trim();
+const helperPrefix = /^(?:[a-z\d_.+-]+::)+/i;
+const schemePrefix = /^[a-z][a-z\d+.-]*:\/\//i;
+const hostPort = /^(\[[\da-f:.]+\]|[a-z\d_.-]+)(?::(\d+))?$/i;
 
-  // A remote helper or malformed URL must never fall through to SCP parsing.
-  if (/^[a-z\d][a-z\d+.-]*::/i.test(remote)) return undefined;
-  if (/^[a-z][a-z\d+.-]*:\/\//i.test(remote)) {
-    if (remote.includes("\\")) return undefined;
-    try {
-      const url = new URL(remote);
-      if ((!url.hostname && url.protocol !== "file:") || url.hostname.includes("%")) return undefined;
-      url.username = "";
-      url.password = "";
-      url.search = "";
-      url.hash = "";
-      return { protocol: url.protocol, host: url.host, pathname: url.pathname, safeUrl: url.href };
-    } catch {
-      return undefined;
+function decodeAuthority(authority: string): string {
+  // Only ASCII can occur in an accepted host or port. Decode one layer.
+  return authority.replace(/%([\da-f]{2})/gi, (_, hex: string) =>
+    String.fromCharCode(Number.parseInt(hex, 16)));
+}
+
+function validHost(authority: string, allowPort: boolean): boolean {
+  const match = hostPort.exec(authority);
+  if (!match) return false;
+  const [, host = "", port] = match;
+  return (!port || (allowPort && Number(port) <= 65535))
+    && (!host.startsWith("[") || isIPv6(host.slice(1, -1)));
+}
+
+function parseRemote(remote: string, wrapped: boolean): GitRemote | undefined {
+  if (/[\\\x00-\x1f\x7f]/.test(remote)) return undefined;
+
+  const scheme = schemePrefix.exec(remote)?.[0];
+  if (scheme) {
+    const protocol = scheme.slice(0, -2).toLowerCase();
+    const location = remote.slice(scheme.length);
+    const slash = location.indexOf("/");
+    const authority = decodeAuthority(slash === -1 ? location : location.slice(0, slash));
+    const host = authority.slice(authority.lastIndexOf("@") + 1);
+    const pathname = slash === -1 ? "/" : location.slice(slash);
+    if (!(protocol === "file:" && !authority) && !validHost(host, true)) return undefined;
+    return { protocol, host, pathname, safeUrl: `${protocol}//${host}${pathname}` };
+  }
+  if (remote.includes("://")) return undefined;
+
+  // A colon is a separator only when preceded by an allow-listed host.
+  // Track explicit userinfo separately from bare hosts so passwords can contain colons and slashes.
+  let authorityStart = 0;
+  let encodedLayers = false;
+  let bare: GitRemote | undefined;
+  let explicit: GitRemote | undefined;
+  for (const delimiter of remote.matchAll(/@|%(?:25)*40|:/gi)) {
+    const index = delimiter.index ?? 0;
+    if (delimiter[0] !== ":") {
+      authorityStart = index + delimiter[0].length;
+      encodedLayers = delimiter[0].length > 3;
+      continue;
+    }
+
+    const host = decodeAuthority(remote.slice(authorityStart, index));
+    if (!validHost(host, false)) continue;
+    const pathname = remote.slice(index + 1);
+    if (!pathname) continue;
+    const parsed = { protocol: "scp", host, pathname, safeUrl: `${host}:${pathname}` };
+    if (authorityStart === 0) {
+      bare = parsed;
+    } else {
+      // Multiple valid boundaries are ambiguous: a path can itself contain @host:.
+      if (explicit || encodedLayers) return undefined;
+      explicit = parsed;
     }
   }
-  if (remote.includes("://") || /^(?:file|https?|ftps?|ssh|git(?:\+[a-z\d+.-]+)?):/i.test(remote)) {
-    return undefined;
+
+  // An opaque helper payload or schemeless credential string can resemble bare SCP.
+  return explicit ?? (wrapped || authorityStart > 0 ? undefined : bare);
+}
+
+/** Inspect a remote without exposing values outside the accepted host/path fields. */
+export function inspectGitRemote(remoteUrl: string): { remote?: GitRemote; identity: string } {
+  const trimmed = remoteUrl.trim();
+  const unwrapped = trimmed.replace(helperPrefix, "");
+  const [location = ""] = unwrapped.split(/[?#]/, 1);
+  const remote = parseRemote(location, unwrapped !== trimmed);
+  if (remote) {
+    const github = githubRepoFromGitRemote(remote);
+    if (github) return { remote, identity: `github.com/${github}` };
+
+    const path = remote.pathname.replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "");
+    const normalizedPath = remote.protocol === "scp" ? path.replace(/:/g, "/") : path;
+    if (remote.host && normalizedPath) return { remote, identity: `${remote.host}/${normalizedPath}` };
   }
 
-  // The first slash bounds the SCP authority. An @ later in the path is literal.
-  const beforeSlash = remote.split("/", 1)[0] ?? "";
-  const location = remote.slice(beforeSlash.lastIndexOf("@") + 1);
-  const match = /^(\[[\da-f:.]+\]|[a-z\d_.-]+):(.+)$/i.exec(location);
-  if (!match) return undefined;
-  const [, host = "", pathname = ""] = match;
-  // Encoded delimiters before the first slash can be malformed userinfo.
-  if (/%(?:25)*(?:40|3a)/i.test(pathname.split("/", 1)[0] ?? "")) return undefined;
-  if (host.startsWith("[") && !isIPv6(host.slice(1, -1))) return undefined;
-  return { protocol: "scp", host, pathname, safeUrl: location };
+  const scheme = schemePrefix.exec(location)?.[0];
+  const address = scheme ? location.slice(scheme.length) : location;
+  const withoutUserinfo = address.replace(/^.*(?:@|%(?:25)*40)/is, "");
+  const normalized = remote?.safeUrl ?? (scheme?.toLowerCase() ?? "") + withoutUserinfo;
+  const hash = createHash("sha256").update(normalized).digest("hex");
+  return { remote, identity: `remote/${hash}` };
 }
 
 export function githubRepoFromGitRemote(remote: GitRemote): string | undefined {

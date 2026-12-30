@@ -34,6 +34,7 @@ describe("pull request inspection", () => {
     expect(githubRepoFromRemote("ssh://git@github.com/rhanka/engram.git")).toBe("rhanka/engram");
     expect(githubRepoFromRemote("ssh://git:FAKE-TOKEN@GitHub.com/rhanka/engram.git")).toBe("rhanka/engram");
     expect(githubRepoFromRemote("git:FAKE-TOKEN@GitHub.com:rhanka/engram.git")).toBe("rhanka/engram");
+    expect(githubRepoFromRemote("git@github.com:rhanka/engram.git?token=FAKE-TOKEN#FAKE-FRAG")).toBe("rhanka/engram");
     expect(githubRepoFromRemote("https://example.com/rhanka/engram.git")).toBeUndefined();
   });
 
