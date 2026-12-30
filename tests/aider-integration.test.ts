@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
@@ -78,7 +79,9 @@ describe("Aider integration contract", () => {
       writeFileSync(join(home, "package.json"), "{}");
       const fakeEngram = join(home, "node_modules", "@sentropic", "engram");
       mkdirSync(fakeEngram, { recursive: true });
+      const installedEntry = createRequire(import.meta.url).resolve("@sentropic/engram");
       writeFileSync(join(fakeEngram, "index.js"), [
+        `exports.captureAnnotationDocuments = require(${JSON.stringify(installedEntry)}).captureAnnotationDocuments;`,
         "exports.checkSemanticCache = files => [[], [], [], files];",
         "exports.saveSemanticCache = nodes => nodes.length;",
       ].join("\n"));
