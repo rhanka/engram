@@ -41,3 +41,10 @@ it("withholds an imported uncovered act and lets an authorized assertion repair 
   expect(read([first, second])).toMatchObject({ state: "reopened", previous: "distinct", act: 2, because: "without-right" });
   expect(read([first, second, third])).toMatchObject({ state: "decided", code: "distinct", decision: 3 });
 });
+
+it("reopens a covered decision when its answer inputs change", () => {
+  const changed = makeQuestion({ kind: "identity", scopeRef: "project", key: ["A", "B"],
+    about: "Person", area: "harbour", answers: ["same", "distinct"], inputs: ["Person", "Organization"] });
+  expect(readAuthorityAnswer(changed, [act(1, "distinct", ["editor"])], snapshot, "2026-06-01"))
+    .toMatchObject({ state: "reopened", because: "inputs-changed", previous: "distinct" });
+});

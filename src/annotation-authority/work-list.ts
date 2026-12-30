@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { PROFILE_PIN, TEMPLATE_REF } from "../annotation-trust/profile.js";
+import { parseEntry } from "../annotation-trust/parse.js";
 import { reduceEntries } from "../annotation-trust/reduce.js";
-import type { Entry, RequestId, StreamRef } from "../annotation-trust/types.js";
+import type { RejectReason, RequestId, StreamRef } from "../annotation-trust/types.js";
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { lastCoveredRight, readAuthorityAnswer } from "./decisions.js";
-import { framesFor, type AnnotationJournal } from "./journal.js";
+import { comparableQuestion } from "./earlier-decisions.js";
+import { framesFor, type AnnotationJournal, type JournalState } from "./journal.js";
 import type { AuthorityRecord } from "./journal-format.js";
 import { answerVocabulary } from "./profile.js";
+import { mentionProposal } from "./proposals.js";
 import { questionDigest, streamKey, type Question } from "./questions.js";
 import { coveringRight, listDeciders } from "./rights.js";
 import type { RightsSnapshot } from "./scope.js";
@@ -21,11 +24,30 @@ function latestQuestions(records: readonly AuthorityRecord[]): Map<string, Quest
 }
 
 export function listJournalQuestions(journal: AnnotationJournal, snapshot: RightsSnapshot, date: string) {
-  const state = journal.read();
-  return [...latestQuestions(state.records).entries()].sort(([a], [b]) => a < b ? -1 : 1).map(([, question]) => ({
-    question,
-    answer: readAuthorityAnswer(question, framesFor(question.stream, state.records), snapshot, date),
-  }));
+  return journalQuestions(journal.read(), snapshot, date);
+}
+
+export function journalQuestions(state: JournalState, snapshot: RightsSnapshot, date: string) {
+  const firstSeen = new Map<string, number>();
+  for (const [index, record] of state.records.entries()) {
+    const stream = record.kind === "question" ? record.question.stream : record.frame.entry.stream;
+    const key = streamKey(stream);
+    if (!firstSeen.has(key)) firstSeen.set(key, index);
+  }
+  const questions = [...latestQuestions(state.records).entries()].sort(([a], [b]) => a < b ? -1 : 1)
+    .map(([key, question]) => ({ key, comparable: comparableQuestion(question), question,
+      answer: readAuthorityAnswer(question, framesFor(question.stream, state.records), snapshot, date) }));
+  const decided = new Map<string, Array<(typeof questions)[number]>>();
+  for (const item of questions) {
+    if (!item.comparable || item.answer.state !== "decided") continue;
+    decided.set(item.comparable, [...(decided.get(item.comparable) ?? []), item]);
+  }
+  return questions.map(item => {
+    const earlier = item.comparable ? (decided.get(item.comparable) ?? []).filter(other =>
+      firstSeen.get(other.key)! < firstSeen.get(item.key)!) : [];
+    return { question: item.question, answer: item.answer,
+      ...(earlier.length ? { earlierDecisions: earlier.map(({ question, answer }) => ({ stream: question.stream, answer })) } : {}) };
+  });
 }
 
 export function publishQuestions(journal: AnnotationJournal, questions: readonly Question[],
@@ -38,11 +60,13 @@ export function publishQuestions(journal: AnnotationJournal, questions: readonly
   for (const question of questions) {
     const key = streamKey(question.stream);
     const prior = latest.get(key);
-    const deciders = listDeciders(question, snapshot, date, lastCoveredRight(framesFor(question.stream, state.records)));
+    const history = framesFor(question.stream, [...state.records, ...fresh]);
+    const deciders = listDeciders(question, snapshot, date, lastCoveredRight(history));
     const row = { kind: "question", question, deciders, date } as const;
-    if (prior && questionDigest(prior) === questionDigest(question)
-      && digestOfPreimage(assigned.get(key) ?? []) === digestOfPreimage(deciders)) continue;
-    fresh.push(row);
+    if (!prior || questionDigest(prior) !== questionDigest(question)
+      || digestOfPreimage(assigned.get(key) ?? []) !== digestOfPreimage(deciders)) fresh.push(row);
+    const proposal = mentionProposal(question, history);
+    if (proposal) fresh.push({ kind: "act", frame: proposal });
     latest.set(key, question);
     assigned.set(key, deciders);
   }
@@ -53,38 +77,68 @@ export function publishQuestions(journal: AnnotationJournal, questions: readonly
 export type FileDecision = {
   stream: StreamRef; version: string; code: string; actor: string; functions: readonly string[];
   revision: number; requestId: string;
+  verdict?: { kind: "confirm" | "correct"; judged: number } | { kind: "reject"; judged: number; reason: RejectReason };
 };
 
+function decisionRecord(state: JournalState, snapshot: RightsSnapshot, command: FileDecision): AuthorityRecord {
+  const question = latestQuestions(state.records).get(streamKey(command.stream));
+  if (!question || question.subjectVersion !== command.version) throw new Error("Question version changed");
+  if (!question.answers.includes(command.code)) throw new Error("unknown-answer");
+  const history = framesFor(question.stream, state.records);
+  const previous = lastCoveredRight(history);
+  const now = new Date().toISOString();
+  const date = now.slice(0, 10);
+  if (!coveringRight(question, snapshot, date, command.functions)) throw new Error("without-right");
+  const right = coveringRight(question, snapshot, date, command.functions, previous);
+  if (!right) throw new Error("narrower-right");
+  const vocabulary = answerVocabulary();
+  const base = reduceEntries(history.map(frame => frame.entry), { stream: question.stream,
+    subjectVersion: question.subjectVersion, vocabulary });
+  const verdict = command.verdict;
+  const target = verdict ? history[verdict.judged - 1]?.entry.action : undefined;
+  if (verdict && verdict.kind !== "correct" && (!(target?.kind === "assert" || target?.kind === "correct")
+    || target.value.kind !== "class" || target.value.code !== command.code)) throw new Error("The judged answer changed");
+  const value = { kind: "class", vocabulary, code: command.code };
+  const action = verdict?.kind === "correct" ? { ...verdict, value } : verdict ?? { kind: "assert", value };
+  const shownRevision = verdict?.judged ?? (base.ai?.subjectVersion === question.subjectVersion ? base.ai.revision : undefined);
+  const exposure = shownRevision === undefined ? { proposal: "not-shown" } : { proposal: "shown", shown: [shownRevision] };
+  const canVeto = verdict?.kind === "reject" && (base.human?.kind === "value" && base.human.selected.revision === verdict.judged
+    || base.ai?.revision === verdict.judged && (base.human === null
+      || base.human.kind === "value" && base.human.selected.subjectVersion !== question.subjectVersion));
+  const replacesHuman = verdict?.kind !== "reject" || canVeto ? base.human?.decision ?? null : null;
+  const receipt = `self-declared/${digestOfPreimage({ actor: command.actor, functions: command.functions, now })}`;
+  const shown = questionDigest(question);
+  const body = {
+    stream: question.stream, subjectVersion: question.subjectVersion, revision: base.revision + 1,
+    expectedRevision: base.revision, replacesHuman, recordedAt: now,
+    template: TEMPLATE_REF, profile: PROFILE_PIN, pinsDigest: digestOfPreimage({ profile: PROFILE_PIN, vocabulary }),
+    resultDigest: digestOfPreimage(action), commandDigest: digestOfPreimage(command),
+    requestId: command.requestId as RequestId, recorderRef: "engram:file-journal",
+    authorityReceiptRef: receipt, policyRef: `${right.id}@${snapshot.digest}`,
+    evidence: { citations: [...question.citations], evidenceRefs: [], sourceRows: [{ sourceRef: `question/${shown}`, sourceDigest: shown }] },
+    actor: { kind: "human", actorRef: command.actor, channel: "ui-select", receiptRef: receipt },
+    exposure, action,
+  };
+  const entry = parseEntry({ ...body, contentDigest: digestOfPreimage(body) });
+  return { kind: "act", frame: { entry, question, snapshot, functions: command.functions } };
+}
+
 export function decideInJournal(journal: AnnotationJournal, snapshot: RightsSnapshot, command: FileDecision) {
+  return journal.transact(command.revision, command.requestId, command, state => [decisionRecord(state, snapshot, command)]);
+}
+
+export type DistinctGroup = Omit<FileDecision, "stream" | "version" | "code" | "verdict"> & {
+  questions: ReadonlyArray<Pick<FileDecision, "stream" | "version">>;
+};
+
+export function decideDistinctGroup(journal: AnnotationJournal, snapshot: RightsSnapshot, command: DistinctGroup) {
   return journal.transact(command.revision, command.requestId, command, state => {
-    const question = latestQuestions(state.records).get(streamKey(command.stream));
-    if (!question || question.subjectVersion !== command.version) throw new Error("Question version changed");
-    if (!question.answers.includes(command.code)) throw new Error("unknown-answer");
-    const history = framesFor(question.stream, state.records);
-    const previous = lastCoveredRight(history);
-    const now = new Date().toISOString();
-    const date = now.slice(0, 10);
-    if (!coveringRight(question, snapshot, date, command.functions)) throw new Error("without-right");
-    const right = coveringRight(question, snapshot, date, command.functions, previous);
-    if (!right) throw new Error("narrower-right");
-    const vocabulary = answerVocabulary();
-    const base = reduceEntries(history.map(frame => frame.entry), { stream: question.stream,
-      subjectVersion: question.subjectVersion, vocabulary });
-    const receipt = `self-declared/${digestOfPreimage({ actor: command.actor, functions: command.functions, now })}`;
-    const shown = questionDigest(question);
-    const body = {
-      stream: question.stream, subjectVersion: question.subjectVersion, revision: base.revision + 1,
-      expectedRevision: base.revision, replacesHuman: base.human?.decision ?? null, recordedAt: now,
-      template: TEMPLATE_REF, profile: PROFILE_PIN, pinsDigest: digestOfPreimage({ profile: PROFILE_PIN, vocabulary }),
-      resultDigest: digestOfPreimage(command.code), commandDigest: digestOfPreimage(command),
-      requestId: command.requestId as RequestId, recorderRef: "engram:file-journal",
-      authorityReceiptRef: receipt, policyRef: `${right.id}@${snapshot.digest}`,
-      evidence: { citations: [...question.citations], evidenceRefs: [], sourceRows: [{ sourceRef: `question/${shown}`, sourceDigest: shown }] },
-      actor: { kind: "human" as const, actorRef: command.actor, channel: "ui-select" as const, receiptRef: receipt },
-      exposure: { proposal: "not-shown" as const },
-      action: { kind: "assert" as const, value: { kind: "class" as const, vocabulary, code: command.code } },
-    };
-    const entry: Entry = { ...body, contentDigest: digestOfPreimage(body) };
-    return [{ kind: "act", frame: { entry, question, snapshot, functions: command.functions } }];
+    const seen = new Set<string>();
+    return command.questions.map(question => {
+      const key = streamKey(question.stream);
+      if (question.stream.slot !== "identity" || seen.has(key)) throw new Error("Supply distinct identity questions");
+      seen.add(key);
+      return decisionRecord(state, snapshot, { ...command, ...question, code: "distinct" });
+    });
   });
 }
