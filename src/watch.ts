@@ -165,6 +165,8 @@ export async function rebuildCode(
   watchPath: string,
   followSymlinks: boolean = false,
   options: {
+    /** Temporary state directory for a supervised hook rebuild. */
+    stagedStateDir?: string;
     clearStale?: boolean;
     force?: boolean;
     scope?: EngramInputScopeMode;
@@ -208,8 +210,11 @@ export async function rebuildCode(
     enrichment?: RebuildEnrichmentOptions;
   } = {},
 ): Promise<boolean> {
-  const paths = resolveEngramPaths({ root: watchPath });
-  const extractionPath = options.citationsReproject ? paths.scratch.extract : undefined;
+  const livePaths = resolveEngramPaths({ root: watchPath });
+  const paths = options.stagedStateDir
+    ? resolveEngramPaths({ root: watchPath, stateDir: options.stagedStateDir })
+    : livePaths;
+  const extractionPath = options.citationsReproject ? livePaths.scratch.extract : undefined;
   try {
     let previousProvenance: ExtractionProvenance | undefined;
     if (existsSync(paths.graph)) {
@@ -494,7 +499,7 @@ export async function rebuildCode(
     // Snapshot before overwrite when graph cost
     // LLM tokens or has been human-curated.
     const { backupIfProtected } = await import("./export.js");
-    backupIfProtected(paths.stateDir);
+    backupIfProtected(livePaths.stateDir);
 
     // L1a / LIVE §11: NO description stage on the live code-only path — no
     // model inference, no assistant instruction emission, no deferred marker.
@@ -673,7 +678,7 @@ export async function rebuildCode(
       `[engram watch] Rebuilt: ${G.order} nodes, ${G.size} edges, ${communities.size} communities`,
     );
     console.log(
-      `[engram watch] graph.json and GRAPH_REPORT.md updated in ${outDir}`,
+      `[engram watch] graph.json and GRAPH_REPORT.md updated in ${livePaths.stateDir}`,
     );
     return true;
   } catch (err) {
