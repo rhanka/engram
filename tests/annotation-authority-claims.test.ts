@@ -41,3 +41,17 @@ it("identifies incomplete claims without filling their values", () => {
   }], profile, tables);
   expect(claims[0]?.incomplete).toEqual(["area", "period", "unit"]);
 });
+
+it("keeps the explicit registry binding of each node with the same local ID", () => {
+  const shared = { area: "harbour", unit: "m", since: "2026-02-01" };
+  const claims = collectClaims([{ file: "pilot.md", edges: [], nodes: [
+    { ...node("pilot.md", { ...shared, depth: 8.2 }), registry_id: "basins", registry_record_id: "north" },
+    { ...node("pilot.md", { ...shared, depth: 7.6 }), registry_id: "basins", registry_record_id: "south" },
+    node("pilot.md", { ...shared, depth: 7.9 }),
+  ] }], profile, tables);
+  expect(claims).toMatchObject([
+    { subject: "registry_basins_north", incomplete: [] },
+    { subject: "registry_basins_south", incomplete: [] },
+    { subject: "basin", incomplete: ["ambiguous-record"] },
+  ]);
+});
