@@ -23,14 +23,13 @@ export function readQuestion(question: Question, context: Pick<FactContext, "rec
   return readAuthorityAnswer(question, framesFor(question.stream, context.records), context.tables.snapshot, date);
 }
 
-function historicalConflicts(records: readonly AuthorityRecord[], at: FactAt): Conflict[] {
+export function historicalConflicts(records: readonly AuthorityRecord[], scopeRef: string): Conflict[] {
   const pairs = new Map<string, Conflict>();
   for (const record of records) {
-    if (record.kind !== "act" || record.frame.question?.kind !== "conflict") continue;
+    if (record.kind !== "act" || record.frame.question?.kind !== "conflict"
+      || record.frame.question.stream.scopeRef !== scopeRef) continue;
     const evidence = record.frame.question.evidence as Conflict | null;
-    if (evidence?.sides?.[0]?.subject === at.subject && evidence.sides[0].kind === at.kind) {
-      pairs.set(evidence.id, evidence);
-    }
+    if (evidence?.sides?.[0]) pairs.set(evidence.id, evidence);
   }
   return [...pairs.values()];
 }
@@ -57,12 +56,13 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
     return review.human?.kind === "veto" && review.human.judged.subjectVersion === id ? [id] : [];
   }));
   const { positions: all, incomplete } = formPositions(matching, rule.compare);
-  const ranks = Object.fromEntries([...new Set(matching.map(claim => claim.source))].sort().map(source => [source,
-    rankSource({ source, date: at.date, area: at.area, kind: at.kind, tables }, grant => {
+  const rankAt = (source: string, area: string) =>
+    rankSource({ source, date: at.date, area, kind: at.kind, tables }, grant => {
       const answer = readQuestion(rankQuestion(grant, scopeRef), context, at.date);
       return answer.state === "decided" ? answer.code : null;
-    }),
-  ]));
+    });
+  const ranks = Object.fromEntries([...new Set(matching.map(claim => claim.source))].sort()
+    .map(source => [source, rankAt(source, at.area)]));
   const omitted: Array<{ claim: Claim; cause: string }> = [];
   const positions = all.flatMap(position => {
     const live = position.claims.filter(claim => {
@@ -79,6 +79,30 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
   const references = (position: Position) => [...new Map(position.claims.flatMap(claim =>
     ranks[claim.source]?.rank === "reference" ? ranks[claim.source]!.grants.map(grant => [grant.id, grant] as const) : [],
   )).values()];
+  const questionsByConflict = new Map<string, Set<string>>();
+  for (const record of records) {
+    const question = record.kind === "question" ? record.question : record.kind === "act" ? record.frame.question : undefined;
+    if (question?.kind !== "conflict" || question.stream.scopeRef !== scopeRef) continue;
+    const id = (question.evidence as Conflict | null)?.id;
+    if (!id) continue;
+    const areas = questionsByConflict.get(id) ?? new Set<string>();
+    areas.add(question.area);
+    questionsByConflict.set(id, areas);
+  }
+  const questionArea = (conflict: Conflict) => {
+    const narrower = ancestors.slice(0, ancestors.indexOf(conflict.area));
+    if (!narrower.length) return conflict.area;
+    const known = questionsByConflict.get(conflict.id);
+    const local = new Set(conflict.sides.flatMap(side => side.claims.flatMap(claim => {
+      const selected = ranks[claim.source];
+      const grantArea = selected?.grants[0]?.area;
+      if (!grantArea || !narrower.includes(grantArea)) return [];
+      const inherited = rankAt(claim.source, conflict.area);
+      return selected.rank === "reference" || selected.rank === "excluded"
+        || inherited.rank === "reference" || inherited.rank === "excluded" ? [grantArea] : [];
+    })));
+    return narrower.find(area => local.has(area) || known?.has(area)) ?? conflict.area;
+  };
   const conflicts = positions.flatMap((a, index) => positions.slice(index + 1).flatMap(b => {
     const pair = comparePositions(a, b, areas);
     return pair ? [pair] : [];
@@ -86,7 +110,7 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
   const resolved = conflicts.map(pair => {
     const backing = pair.sides.map(references) as [ReturnType<typeof references>, ReturnType<typeof references>];
     const conflict = backing.every(side => side.length) ? { ...pair, types: [...pair.types, "authority" as const] } : pair;
-    const question = conflictQuestion(conflict, rule, scopeRef, backing);
+    const question = conflictQuestion(conflict, rule, scopeRef, backing, undefined, questionArea(conflict));
     const answer = readQuestion(question, context, at.date);
     return { conflict, question, answer, references: backing, ...pairOutcome(conflict, answer,
       referenceOutcome(backing, rule.between_references, areas, tables.grants)) };
@@ -94,15 +118,17 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
 
   const currentStreams = new Set(resolved.map(pair => streamKey(pair.question.stream)));
   const byId = new Map(positions.map(position => [position.id, position]));
-  const withdrawn = historicalConflicts(records, at).flatMap(pair => {
+  const withdrawn = historicalConflicts(records, scopeRef).flatMap(pair => {
+    if (pair.sides[0].subject !== at.subject || pair.sides[0].kind !== at.kind) return [];
     const [a, b] = pair.sides.map(side => byId.get(side.id));
     if (Boolean(a) === Boolean(b) || !ancestors.includes(pair.area)
       || !pair.sides.every(side => containsDay(side.period, at.date))) return [];
-    const question = conflictQuestion(pair, rule, scopeRef, [a ? references(a) : [], b ? references(b) : []], [!!a, !!b]);
+    const backing = [a ? references(a) : [], b ? references(b) : []] as const;
+    const question = conflictQuestion(pair, rule, scopeRef, backing, [!!a, !!b], questionArea(pair));
     if (currentStreams.has(streamKey(question.stream))) return [];
     const answer = readQuestion(question, context, at.date);
     const remaining = (a ?? b)!;
-    if (answer.state === "awaiting-decision") return [];
+    if (answer.state === "awaiting-decision" && answer.because !== "refused") return [];
     if (answer.state === "reopened" && (answer.previous.startsWith("both-hold/")
       || answer.previous === `prevails/${remaining.id}`)) return [];
     return [{ question, answer, remaining: remaining.id }];
@@ -115,7 +141,7 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
   ];
   const attacks = resolved.flatMap(pair => pair.code === "none-holds" ? [] : positionAttacks(pair.conflict, pair.code));
   for (const pair of withdrawn) {
-    if (pair.answer.state === "reopened") attacks.push([pair.remaining, pair.remaining]);
+    if (pair.answer.state !== "decided") attacks.push([pair.remaining, pair.remaining]);
   }
   const grounded = groundedOutcome(positions.map(position => position.id), attacks, excluded);
   const standing = new Set(grounded.accepted);
@@ -125,7 +151,8 @@ export function readAnnotationFact(at: FactAt, context: FactContext) {
   const decided = withdrawnDecided || resolved.some(pair => !pair.computed && pair.code !== null);
   const state: FactState = !positions.length ? "none"
     : reopened ? "reopened"
-    : open.length || !standing.size && !withdrawnDecided && !resolved.some(pair => pair.code === "none-holds") ? "awaiting-decision"
+    : open.length || withdrawn.some(pair => pair.answer.state === "awaiting-decision" && !grounded.defeated.has(pair.remaining))
+      || !standing.size && !withdrawnDecided && !resolved.some(pair => pair.code === "none-holds") ? "awaiting-decision"
     : decided ? "decided"
     : resolved.length ? "settled-by-rule" : "uncontested";
   const values = state === "awaiting-decision" || state === "reopened" ? []

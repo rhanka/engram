@@ -42,10 +42,11 @@ export function referenceOutcome(references: References, rule: ClaimKind["betwee
 }
 
 export function conflictQuestion(conflict: Conflict, rule: ClaimKind, scopeRef: string,
-  references: References, live: readonly [boolean, boolean] = [true, true]) {
+  references: References, live: readonly [boolean, boolean] = [true, true], area = conflict.area) {
   const positions = conflict.sides.map(side => side.id);
   return makeQuestion({
-    kind: "conflict", scopeRef, key: positions, about: conflict.sides[0].kind, area: conflict.area,
+    kind: "conflict", scopeRef, key: area === conflict.area ? positions : [...positions, area],
+    about: conflict.sides[0].kind, area,
     inputs: { rule, referenceGrants: references.map(side => [...side].sort(compareIds)), live },
     answers: [...positions.map(id => `prevails/${id}`), ...BOTH_HOLD_REASONS.map(reason => `both-hold/${reason}`), "none-holds"],
     evidence: conflict, citations: conflict.sides.flatMap(side => side.claims.flatMap(claim => claim.citations)),
