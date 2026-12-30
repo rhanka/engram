@@ -1,11 +1,11 @@
 # SPEC — Unique, repository-qualified graph ids and a graph header
 
 Status: **DRAFT — design only, no implementation. Owner decisions: section 6.** The credentials fix (lot 0a)
-needs none of them. D3 comes before lot 0b, D2 before lot 1, D5 before lot 2, D1, D6 and D8 before lot 3, D4
+needs none of them. D3 comes before lot 0b, D2 before lot 1, D1, D5 and D6 before lot 2, D8 before lot 3, D4
 before lot 6, D7 before lot 10. Sections 1 to 5 describe the recommended options; another answer changes the
 parts named in its row.
 
-Date: 2026-12-30, round 2
+Date: 2026-12-30, round 3
 
 Baseline: `main` at `c1eb50222` (package 0.38.0). Every `file:line` below is at this commit.
 
@@ -21,7 +21,7 @@ converter; section 4.2 lists what breaks.
 A fact with a `file:line` was read in the code. A consequence marked *(by reading)* was deduced and not run.
 The counts taken from E1 were not run again. No repository was indexed for this spec. The rules of 1.1, 1.2 and
 1.5 were tried in a scratch script that loads no code of the repository. That is not a test of the build: T4,
-T5 and T18 are.
+T5, T18 and T22 are.
 
 ## 0. What is wrong today
 
@@ -38,7 +38,7 @@ T5 and T18 are.
 | F9 | A file without an extractor leaves no record and no diagnostic. A file whose extraction fails leaves a diagnostic and no record. | `src/extract-core.ts:7874-7875`, `src/extract-core.ts:7886-7891` |
 | F10 | `merge-graphs` joins by id, and guesses the repository of a node from the folder that holds the graph file. | `src/merge-graphs.ts:42-60`, `src/merge-graphs.ts:86-104` |
 | F11 | The commit of a graph is `HEAD` when the file is written, not when the sources are read. | `src/export.ts:244-251` |
-| F12 | The repository key keeps the user, the password, the token and the query of a remote URL. It changes with the URL rewriting of the machine and, without a remote, with the absolute path. | `src/pr.ts:85-94`, `src/repo-key.ts:43`, `src/repo-key.ts:51-55`, `src/repo-key.ts:59`, `src/repo-key.ts:87`, `src/repo-key.ts:106-109` |
+| F12 | The repository key keeps the user, the password, the token, the query and the fragment of a remote URL. It changes with the URL rewriting of the machine and, without a remote, with the absolute path. | `src/pr.ts:85-94`, `src/repo-key.ts:43`, `src/repo-key.ts:51-55`, `src/repo-key.ts:59`, `src/repo-key.ts:87`, `src/repo-key.ts:106-109` |
 | F13 | A graph keeps one `provenance`. When two readings are joined, the last one wins, without a message. | `src/build.ts:465`, `src/build.ts:530`, `src/extract-git.ts:356` |
 | F14 | In the default scope, a file whose path is not ASCII is never read: Git quotes the path, the quoted path is not on the disk, and the file is only counted as missing *(by reading)*. | `src/input-scope.ts:139-145`, `src/input-scope.ts:170-177` |
 
@@ -77,18 +77,18 @@ file:repo:github.com/acme/r#docs/rules.md::quote/3f1c…/color%20token
 given:repo:github.com/acme/r#plan/lot-1
 ```
 
-**1. Escape.** One function is used once on each part, before the parts are joined. It reads the UTF-8 bytes of
-the part once, from left to right, and writes `%XX` (upper case) for each byte of a character that its slot
-does not allow. `%` comes first: it is in every list, so a `%` of the text becomes `%25` and is never taken for
-an escape. There is no second pass.
+**1. Escape.** One function is used once on each part, before the parts are joined. It reads the bytes of the
+part once, from left to right, and writes `%XX` (upper case) for each byte of a character that its slot does not
+allow, and for each byte that is not valid UTF-8. `%` comes first: it is in every list, so a `%` of the text
+becomes `%25` and is never taken for an escape. There is no second pass.
 
 | Slot | Escaped |
 | --- | --- |
 | each `<segment>` of a repository | `%` `#` `/` W C |
-| each segment of `<path>` | `%` `#` `:` W C, and each byte that is not valid UTF-8 |
+| each segment of `<path>` | `%` `#` `:` W C |
 | `<name>`, `<title>`, `<identifier>`, `<term>`, `<owner>`, `<key>` | `%` `#` `:` `/` `.` `~` W C |
 | `<host>`, `<sha>`, `<number>`, `<kind>`, `<space>`, `<authority>`, `<n>`, `<hex32>` | nothing: a text outside the pattern below is refused |
-| `<branch>` | nothing: it ends the id, as today |
+| `<branch>` | nothing: it ends the id, as today. A name that is not valid UTF-8 gets no record |
 
 W is white space: U+0009–000D, 0020, 0085, 00A0, 1680, 2000–200A, 2028, 2029, 202F, 205F, 3000, FEFF. C is
 control: U+0000–001F, 007F–009F. Both lists are written in the module, because `\s` follows the Unicode version
@@ -97,30 +97,37 @@ normalisation of a path or a name.
 
 | Slot | Pattern |
 | --- | --- |
-| `<host>` | no `/` `?` `#` `@` `%` `:` W C, then an optional `:` and a port number. An IPv6 address stands in brackets |
+| `<host>` | a name without `/` `?` `#` `@` `%` `:` `[` `]` W C, or an IPv6 address in brackets (hex digits, `:` and `.`); then an optional `:` and a port number |
 | `<kind>` | `class` (every declared type), `function`, `method`, `const`, `namespace`, `case`, `server`, else `symbol`. Given by the branch of the extractor, never by the label |
-| `<space>` | `type`, `module`, `path`, `doc`, `command`, `env`, `term`, `sdk`, `framework` |
+| `<space>` | `type`, `module`, `path`, `doc`, `command`, `env`, `sdk`, `framework`, and `term`, used with D4(b) only |
 | `<authority>` | `npm`, `pypi`, `nuget`, `rfc` |
 | `<n>` | decimal, 2 or more, no leading zero. The first of a family has no rank |
 | `<number>`, `<sha>`, `<hex32>` | decimal, 1 or more, no leading zero; 40 or 64, and 32, lower-case hex digits |
 
-**2. Reading back.** The repository ends at the first `#` (for `commit:`, at the last `@`), the file at the
-first `::`, the kind at the next `/`. The strict reader accepts an id only when making it again gives the same
-text: `%61` for `a`, `~1` and `~02` are refused, so a thing has one spelling. Two different inputs never give
-one id; for the forms with a `<hex32>`, short of two equal hashes of 128 bits. The scratch script checked the
-forms on 400,000 generated texts, for the ten new forms, `commit:`, `branch:` and `pr:`, with raw bytes: no
-reading error and no shared id. When one character is taken out of a list (`%` or `/` of a repository, `%` of a
-path, `/`, `.` or `~` of a name), the same script finds errors.
+**No part is empty**: no host, segment, name, title, identifier, term, owner, key or branch. No segment of a path
+is `.` or `..`. A thing without a name, such as a heading without text, gets no record.
 
-**3. Bytes.** A path goes to the escape as the bytes that Git or the disk gives (`-z`, `Buffer`). Decoded first,
-each bad byte becomes U+FFFD, and two files share an id. JSON cannot hold such a path: `source_file` then keeps
-the escaped form. A name with half of a surrogate pair is refused; a JSON escape can give one.
+**2. Reading back.** The strict reader goes from left to right and looks for each mark only after the one before:
+the repository up to the first `#` (for `commit:`, up to the last `@`), the path up to the next `::`, the kind up
+to the next `/`. So the `::` of an IPv6 host never ends a path:
+`file:repo:[2001:db8::1]/a/b#src/x.ts::function/one` has the path `src/x.ts`. The reader accepts an id only when
+making it again gives the same text: `%61` for `a`, `~1` and `~02` are refused, so a thing has one spelling. Two
+different inputs never give one id; for the forms with a `<hex32>`, short of two equal hashes of 128 bits. The
+scratch script checked the ten new forms, `commit:`, `branch:` and `pr:` on 400,000 generated texts, with IPv6
+hosts and with raw bytes in paths and repository keys: no reading error and no shared id. When one character is
+taken out of a list (`%`, `#` or `/` of a repository, `%` or `:` of a path, `/`, `.` or `~` of a name), the same
+script finds errors.
+
+**3. Bytes.** A path goes to the escape as the bytes that Git or the disk gives (`-z`, `Buffer`). So do the name
+of a folder that enters a repository key, and the decoded `%XX` of a remote URL (1.5). Decoded to text first, each
+bad byte becomes U+FFFD, and two files share an id. JSON cannot hold such a path: `source_file` then keeps the
+escaped form. A name with half of a surrogate pair is refused; a JSON escape can give one.
 
 **4. Path.** From the top level of the Git repository, as Git records it. A file that Git does not track uses its
 path from the same top level. Outside Git, the root of the build is used. On Windows, a `\` read from the disk
 is a separator and becomes `/`; elsewhere it is a character of the name. A submodule or a nested repository has
-its own key. A file outside the root is refused, so an id never holds `..` as a segment. `source_file` does not
-change: it stays relative to the root of the build (`src/portable-artifacts.ts:129-135`).
+its own key. A file outside the root is refused. `source_file` does not change: it stays relative to the root of
+the build (`src/portable-artifacts.ts:129-135`).
 
 **5. Names.** The whole chain: namespace, class, member. Today the members of a namespace keep the scope of the
 file (`src/extract-core.ts:2443-2447`).
@@ -138,12 +145,12 @@ admission of section 3 takes these ids as they are.
 
 | Prefix | Made by | Note |
 | --- | --- | --- |
-| `registry_` | `src/profile-registry.ts:160`, `src/entity-linking.ts:822-824` | Key of a registry row. It is known by its fields `registry_id` and `registry_record_id` (`src/profile-registry.ts:169-170`), not by the prefix: a file `registry.ts` gives `registry_foo` today |
+| `registry_` | `src/profile-registry.ts:160`, `src/entity-linking.ts:822-824` | Key of a registry row, without a repository (section 8). A record of this kind is known by its fields `registry_id` and `registry_record_id` (`src/profile-registry.ts:169-170`), not by the prefix: a file `registry.ts` gives `registry_foo` today |
 | `memory:` | `src/graph-memory-projection.ts:54` | Key of a memory |
 | `conversation:` | `src/conversations.ts:222-224` | Hash of the path of the project folder |
 | `agent-session:` | `src/conversations.ts:226-228` | Tool and session number |
 | `class:` | `src/ontology-class-hierarchies.ts:41-46` | In `class-hierarchies.json`, never a node of `graph.json` (`src/ontology-class-hierarchies.ts:4-13`) |
-| `spec:` `specsec:` `req:` `twp:` `titem:` `tdec:` `entity:` `field:` `route:` `comp:` `ep:` `diag:` | `src/app-context/node-id.ts:5-27` | Application context. Nothing calls it today. The hash holds the repository key (`src/app-context/node-id.ts:42-44`) |
+| `spec:` `specsec:` `req:` `twp:` `titem:` `tdec:` `entity:` `field:` `route:` `comp:` `ep:` `diag:` | `src/app-context/node-id.ts:5-27` | Application context. Nothing calls it today. The prefix, then a hash of 32 hex digits that holds the repository key (`src/app-context/node-id.ts:42-44`), and nothing else: the key `req:12` of a planning tool is not one of these ids |
 
 The nine other prefixes of that map take the forms above when it is wired: `file:`, `commit:` and `branch:`
 (`src/app-context/node-id.ts:18-20`) as they are here; `sym:` a symbol; `mcpcfg:` a file; `mcpsrv:`
@@ -153,47 +160,100 @@ The nine other prefixes of that map take the forms above when it is wired: `file
 
 ### 1.2 Things read in prose: the model gives handles, code gives ids
 
-1. **Handle.** The `id` that a model writes is a handle, even when it looks like a form of 1.1. It is valid
-   inside one fragment and never reaches the graph. Code turns handles into ids before the fragment is cached
-   or joined to another one, so equal handles of two fragments never meet.
-2. **Asked of the model.** A source file, a quote, and `block`: the first words of the block that holds the
-   quote, copied from the file. Today the record has only the source file (`src/skills/skill.md:313`).
-3. **Text rule.** NFC, then each run of W (so CR, LF and tab too) becomes one space, then both ends are trimmed.
-   The file, the quote, the block and the label pass this rule before any comparison or hash: a CRLF checkout
-   gives the ids of an LF one. The search of a quote also ignores `*`, `_` and the back quote on both sides,
-   because a model drops these marks.
-4. **Block.** A heading line, a list item, a table row or a paragraph. Its opening marks (`#`, `-`, `*`, `+`,
-   `1.`, `1)`, `a)`, `|`) are not part of its text: a list that is numbered again changes no id.
-5. **Sentence.** It ends at `.`, `!`, `?` or `…`, with the quotes and brackets that close there, when white space
-   or the end of the block follows; at `。`, `！` and `？`, always. There is no list of abbreviations: `e.g. x` is
-   cut, each time at the same place. `Intl.Segmenter` is excluded: its result follows the ICU version of Node.
-6. **Identifier.** ASCII letters and digits, in parts joined by `-`, `_` or `.`, with at least one digit, and not a
-   number alone: `R12`, `4.2`, `REQ-7`; not `1` or `a`, which are list marks. It opens the block, after emphasis
-   marks if any. After it comes the end of the emphasis, `:`, `)`, `|`, a dash, a point and a space, or the
-   end of the block; in a heading, a space is enough.
-7. **Place.** When the block that holds the start of the quote opens with an identifier, the id is
-   `rule/<identifier>`. The second and later blocks of the file with the same identifier get `~2`, `~3`, in
-   source order: a list added later in the file changes no earlier id. A second `R12` put *before* the first one
-   takes its id: that is the price of a rank. Otherwise the id is `quote/<hex32>` of the first sentence that the
-   quote touches. That is the sentence of the file, not the text that the model copied: a model cuts one sentence
-   differently from one run to the next. A rule keeps its id when its text is edited. An edited sentence is a new
-   statement, with a new id.
-8. **Quote found more than once, or nowhere.**
+**From the answer of a model to ids**
 
-   | Case | Result |
-   | --- | --- |
-   | `block` fits one place only | That place |
-   | All places hold the same sentence | One `quote/<hex32>`: two equal sentences of a file are one statement, and the record lists its places. If one of them is a rule, the diagnostic `quote-ambiguous` is recorded |
-   | The places hold different sentences: the quote is too short | Not admitted, `quote-ambiguous` |
-   | Nowhere | Not admitted, `quote-not-found` |
+1. **Handle.** The `id` that a model writes is a handle: it ties together the records, edges and hyperedges of
+   one answer. It never reaches the graph, even when it looks like a form of 1.1.
+2. **One fragment for each answer.** Today the assistant joins the answers of its sub-agents in one file before
+   any code reads them (`src/skills/skill-opencode.md:227`, `src/skills/skill-droid.md:228`,
+   `src/skills/skill-codex.md:257`), so equal handles of two answers meet there. The skills must write one file
+   for each answer, and an option that takes an answer also takes a folder of them. When two records of one answer
+   share a handle and get two ids, both are kept, and an edge that names this handle is dropped, with the
+   diagnostic `handle-ambiguous`.
+3. **Asked of the model.** For each record: a source file, a label, and `place`, which holds a quote and `block`,
+   the first words of the block that holds the quote. Both are copied from the file. Today there is no quote
+   (`src/skills/skill.md:313`).
+4. **One resolver, at every door.** It makes the id of each record from the file, the label and `place`, by the
+   rules below, never from the id that it finds, and these three fields stay on the record. So a fragment that is
+   resolved twice, on the same files, does not change, and no command needs to know whether its input was resolved
+   before. The resolver takes each fragment alone, before it is cached or joined to another one.
 
-9. **Term.** `<term>` is added when the label is found in the sentence, letter case aside, with no letter, digit
-   or `_` just before or after it. The first match from the left counts, and the id takes the text of the
-   file, with its case: `authservice` gives `AuthService`. `Auth Service` is not in `AuthService` and gives no
-   term. A term keeps apart two things named in one sentence. It also gives, with D4(b), one record
-   `name:<repository>#term/<term in lower case>` that code links to each of its places. The model still
-   chooses the words; section 6, D4, says what follows.
-10. **Hashes.** Each `<hex32>` is the first 32 hex digits of SHA-256 over the canonical JSON (RFC 8785,
+   | Step | Reads | Then |
+   | --- | --- | --- |
+   | `save-semantic-cache` (`src/skill-runtime.ts:1176-1191`) | `--input`: handles | The cache holds ids only, and refuses any other text. The input file is not written again |
+   | `merge-semantic` (`src/skill-runtime.ts:1198-1205`) | `--cached`: ids. `--new`: handles | Each is resolved alone, then both are joined under section 3 |
+   | `finalize-build`, `finalize-update` (`src/skill-runtime.ts:1291-1305`, `src/skill-runtime.ts:1370-1384`) | `--cached`: ids. `--semantic-new`: handles | The same, and the new fragment is cached |
+   | `merge-extraction` (`src/skill-runtime.ts:1243`), `extract --semantic` (`src/cli.ts:3755-3756`) | Ids or handles | Joined with the records of the code |
+   | `extract --backend` (`src/direct-llm-extract.ts:319`), the batch path (`src/extraction-batch.ts:2741`) | Handles, one fragment for each chunk | Each chunk is resolved before the chunks are joined |
+
+   `merge-semantic` and `merge-extraction` get the option `--root`, because the resolver reads the files. The
+   scripts inside the skills and the CLI (`src/skills/skill.md:345-409`, `src/cli.ts:1151-1197`) call these commands
+   and lose their own copies.
+5. **Ends of edges, members of hyperedges.** Each one is looked up among the records of its fragment, then among
+   the handles of the prompt (item 15), then read as an id of 1.1, those of its item 8 included. Such an id is
+   kept: it can only point at a record that exists, because section 3 drops an edge without an end. Anything else
+   drops the edge, with `edge-end-missing`.
+6. **Checks**, in this order.
+   - The fragment validator keeps its caps (`src/semantic-fragment-validation.ts:28-37`) and no longer judges the
+     text of an id. Today it refuses `/`, `..`, `#`, `%`, `~` and more than 256 characters
+     (`src/semantic-fragment-validation.ts:39-49`, `src/semantic-fragment-validation.ts:195-213`), to protect files
+     that are named after an id (`src/semantic-fragment-validation.ts:8-9`), so it would skip every fragment of the
+     cache. File names will come from a hash (4.2).
+   - The sanitizer looks up the members of a hyperedge as in item 5. Today it removes those that are not in the
+     fragment, so a group of functions is lost *(by reading)* (`src/semantic-fragment-validation.ts:372-394`).
+   - The resolver. After it, the strict reader of 1.1 accepts every id of the fragment.
+   - The other validator refuses an edge to a node outside the fragment, `commit:` and `branch:` apart
+     (`src/validate.ts:127-132`, `src/validate.ts:25-28`). It must let each id of 1.1 pass.
+
+**From the file to a place**
+
+7. **Lines, then blocks.** The file is cut into lines at CR LF, LF or CR, before any other rule. A heading line, a
+   list item, a table row or a paragraph is a block; an empty line ends it. Its opening marks (`#`, `-`, `*`, `+`,
+   `1.`, `1)`, `a)`, `|`) are read at the start of a line and are not part of its text: a list that is numbered
+   again changes no id. The quote and `block` are cut in the same way.
+8. **Identifier.** ASCII letters and digits, in parts joined by `-`, `_` or `.`, with at least one digit, and not
+   digits alone: `R12`, `4.2`, `REQ-7`; not `1` or `a`, which are list marks. It opens the block, alone or after
+   marks of emphasis (`*`, `_`, back quote), and is read before the text rule, because such a mark can tell where
+   it ends. After it comes a mark of emphasis; or `:`, `)` or `|`; or a dash (`–`, `—`, or `-` after a space); or a
+   point that a space or the end of the block follows; or the end of the block. In a heading, a space is enough.
+   The identifier and the sign after it belong to no sentence: `R1: The key expires.` holds the sentence
+   `The key expires.`, and a record with the label `R12` is the rule itself.
+9. **Text rule, on each block.** It applies to a block, the quote, `block`, the label and the title of a heading,
+   never to a whole file, whose lines it would join. In this order: `*` and the back quote go; a run of `_` goes,
+   unless a word character stands on each side of it; NFC; each run of W becomes one space; both ends are trimmed. A
+   word character is a letter, a digit or a combining mark. Every comparison and every hash uses the result: a CRLF
+   checkout gives the ids of an LF one, `_AuthService_`, `*AuthService*` and `AuthService` are one text, and
+   `auth_service` keeps its `_`.
+10. **Sentence.** It starts after the identifier, if there is one. It ends at `.`, `!`, `?` or `…`, with the quotes
+    and brackets that close there, when white space or the end of the block follows; at `。`, `！` and `？`, always.
+    There is no list of abbreviations: `e.g. x` is cut, each time at the same place. `Intl.Segmenter` is excluded:
+    its result follows the ICU version of Node.
+11. **Place.** The quote is searched in the blocks, joined by one space. Its place is the block where it starts and
+    the first sentence that it touches. This is the sentence of the file, not the text that the model copied: a model
+    cuts one sentence differently from one run to the next.
+    - The block opens with an identifier: the id is `rule/<identifier>`. The second and later blocks of the file with
+      the same identifier get `~2`, `~3`, in source order: a list added later in the file changes no earlier id. A
+      second `R12` put *before* the first one takes its id: that is the price of a rank. A rule keeps its id when its
+      text is edited.
+    - Else the id is `quote/<hex32>` of the sentence. An edited sentence is a new statement, with a new id.
+12. **Several places, or none.** Each place where the quote is found gives an id. When `block` opens the text of
+    some of these blocks, only those places count; when it opens none of them, it is ignored.
+
+    | Ids that are left | Result |
+    | --- | --- |
+    | One | It is the id. Several places can give it: two equal sentences of a file are one statement, and the record lists its places |
+    | Two or more: two rules, or two sentences | Not admitted, `quote-ambiguous`: the quote is too short, or `block` is missing |
+    | None, or the file is not in the table of 1.4 | Not admitted, `quote-not-found` |
+
+13. **Term.** `<term>` is added, to a rule as to a quote, when the label is found in the sentence of the place,
+    letter case aside, with no word character and no `_` just before or after it. The first match from the left
+    counts, and the id takes the text of the file, with its case: `authservice` gives `AuthService`. `Auth Service`
+    is not in `AuthService` and gives no term. A term keeps apart two things named in one sentence. With D4(b), it
+    also gives one record `name:<repository>#term/<term in lower case>`, linked to each of its places. Code makes
+    these records again from the ids each time a graph is built, not in a fragment: the cache leaves out a record
+    without a source file (`src/cache.ts:542-544`). The model still chooses the words; section 6, D4, says what
+    follows.
+14. **Hashes.** Each `<hex32>` is the first 32 hex digits of SHA-256 over the canonical JSON (RFC 8785,
     `src/ontology-guardian/canonical.ts:11-16`) of the list below, the recipe of
     `src/app-context/node-id.ts:42-44`. A change of a list is a new id scheme.
 
@@ -203,26 +263,25 @@ The nine other prefixes of that map take the forms above when it is wired: `file
     | `group` | `["engram-group/1", <relation>, [<ids of the members, each once, sorted by code unit>]]` |
     | `legacy` | `["engram-legacy/1", <old id>]` |
 
-11. **From prose to code.** Prompts give the model a short handle for each file and symbol (`f1`, `f1.s3`), and
-    code puts the real id back. This replaces the equality of ids that keeps the short form alive today
-    (`src/extract-core.ts:1020-1024`, `src/skills/skill.md:394-396`). An unknown handle drops the edge and is
-    recorded.
-12. **Validators.** The fragment validator refuses `/`, `..`, `#`, `%`, `~` and more than 256 characters
-    (`src/semantic-fragment-validation.ts:39-49`, `src/semantic-fragment-validation.ts:195-213`), so it would refuse
-    every new id. It checks handles, before they are resolved; after that, the strict reader of 1.1 checks ids.
-    The other validator refuses an edge to a node outside the fragment, `commit:` and `branch:` apart
-    (`src/validate.ts:127-132`, `src/validate.ts:25-28`): the ids of the table of 1.4 must pass too.
-13. Comments and docstrings are read by code. They always use `quote/`.
-14. An image has no text that code can check. Only its file record is admitted; what the model says of it
+**Other cases**
+
+15. **From prose to code.** Prompts give the model a short handle for each file and symbol (`f1`, `f1.s3`). The
+    command that writes this list keeps the table of these handles beside it, and the resolver puts the real ids
+    back. This replaces the equality of ids that keeps the short form alive today (`src/extract-core.ts:1020-1024`,
+    `src/skills/skill.md:394-396`).
+16. Comments and docstrings are read by code. They always use `quote/`, and their records have no `place`.
+17. An image has no text that code can check. Only its file record is admitted; what the model says of it
     becomes an attribute of that record.
-15. **Who wrote the fragment** decides what an id in it means.
+18. **Who wrote the fragment** decides what an id in it means. The first row that fits decides: a fragment that
+    declares `id_scheme` is checked strictly, even with a `provenance`, which always names an owner
+    (`src/validate.ts:8-14`).
 
     | Door | Meaning of the ids |
     | --- | --- |
-    | A model: `--semantic`, `--backend`, the batch path, the commands that the skills call | Always handles. `id_scheme` and `provenance` written by a model are dropped |
+    | A model: `extract --semantic`, `--backend`, the batch path, the commands that the skills call | Handles, always. `id_scheme` and `provenance` written by a model are dropped |
     | A program that declares `id_scheme: "engram-id/1"`: `engram build --fragment`, the API | Ids of 1.1, those of its item 8 included. The fragment is refused when one is not |
-    | A program with an owner: `provenance.source_owner`, or a new option `--owner` | An id of 1.1 is kept. Any other id is a key and becomes `given:<repository>#<owner>/<key>` |
-    | A program with neither | A record with a source file and a quote is read as prose. Any other record is refused |
+    | A program with an owner: a new option `--owner`, else `provenance.source_owner` | An id of 1.1 is kept, those of its item 8 included, such as a conversation or a registry row. Any other id is a key and becomes `given:<repository>#<owner>/<key>`, in a record, at the end of an edge and in a hyperedge |
+    | A program with neither | Handles. A record without a source file and a `place` is refused |
 
     `given:` is for records that come from no file. Planning records are the known case: they arrive by
     `engram build --fragment plan.json` with their own keys, such as `lot-1` (`docs/plan-graph.md:3`).
@@ -261,8 +320,9 @@ replaces `inferCommonRoot`, `remapFileNodeIds`, `buildCodeFileNodeIdMap` and the
   table becomes a `name:` record (today a record whose id and source are an absolute path,
   `src/extract-core.ts:6857-6865`).
 - A rebuild of one file uses the table of all files, so its ids do not change (F3). It also drops the records of a
-  file that is no longer in the table. Today only those of code files go (`src/semantic-cleanup.ts:85-92`): the
-  record of a deleted document would stay, and the count of the second criterion would be wrong.
+  file that is no longer in the table, and those that a changed file does not give any more (section 3). Today only
+  the records of deleted code files go (`src/semantic-cleanup.ts:85-94`): the record of a deleted document would
+  stay, and the count of the second criterion would be wrong.
 - An import is resolved in the table. Today `./x.js` becomes `x.ts` without a look at the disk
   (`src/extract-core.ts:934-941`), and other languages keep only a module name (1.3), which meets a file or a
   stub by chance. Edges that existed by chance go away: lot 3 gives the counts before and after.
@@ -281,7 +341,8 @@ variable (`src/hooks.ts:101`, read at `src/watch.ts:98-113`), which cannot hold 
 commits instead, and the code asks Git for the list.
 
 The forms live in one pure module, without Git and without the file system, because `engram-live` compiles a
-closed list of modules (`scripts/build-live.mjs:213-218`). The repository key is an argument.
+closed list of modules (`scripts/build-live.mjs:213-218`). The repository key is an argument. Only this module
+makes an id of these forms or takes one apart. For all other code, and for the studio (4.2), an id is opaque.
 
 ### 1.5 Repository key: to fix first
 
@@ -299,7 +360,7 @@ token. The rules, in this order:
    brackets. Else the remote is not usable, and the key is that of a repository without a remote. The refused
    URL is never printed.
 
-The scratch script tried 26 invented remotes: 9 give their secret to today's key and none to the new one, and the
+The scratch script tried 28 invented remotes: 11 give their secret to today's key and none to the new one, and the
 13 ordinary ones keep their key.
 
 A key that holds a token puts it in the records of commits and branches (`src/extract-git.ts:306-335`) and of
@@ -307,17 +368,26 @@ pull requests (`src/extract-gh.ts:171-194`), in `provenance.source_id` (`src/ext
 `src/extract-gh.ts:255`), in the `repo` tag of `merge-graphs` (`src/merge-graphs.ts:86-91`) and in the commit
 edges of conversations (`src/conversations.ts:418-443`). **Revoke the token, then build the graph again.**
 
-Lot 0a moves the `commit:`, `branch:` and `pr:` ids of an HTTPS remote with a user part, also a harmless one such as
-`https://org@dev.azure.com/org/p/_git/r`. A hook rebuild keeps the records that it did not make
-(`src/watch.ts:339-355`), so lot 0a also drops, at the next rebuild, each record whose key has an `@` in its host.
+Lot 0a moves the `commit:`, `branch:` and `pr:` ids of a remote with a user part, a query or a fragment, also a
+harmless one such as `https://org@dev.azure.com/org/p/_git/r`. A hook rebuild keeps the records that it did not
+make (`src/watch.ts:339-355`). So lot 0a also drops, at each rebuild, the old records of these three kinds whose
+key can hold a secret: its host does not fit the pattern of 1.1, or the key holds a `?` or a `#`. Two keys always
+pass: the one that the rebuild computes now, and one that starts with `repo:local/`, which never came from a URL.
+The key is read in the field `repo` of the record (`src/extract-git.ts:314`, `src/extract-git.ts:331`,
+`src/extract-gh.ts:179`), not in its id: in `branch:repo:git.example.com/a/b#<token>#main`, the token looks like a
+part of the branch name. A pull request that was dropped comes back at its next reading. A merged graph is merged
+again.
+
+Copies stay, in the dated backups (`src/export.ts:59-69`) and in the Git history of a graph that was committed.
+That is why the token must be revoked.
 
 **The rest of the key: lot 0b, in the same release as lots 3 to 9.** It moves ids too. Alone, it would leave old
 and new records side by side in graphs of the old format, with no converter.
 
 | Case | Today | Change |
 | --- | --- | --- |
-| URL rewriting (`insteadOf`) | `git remote get-url` gives the rewritten URL (`src/repo-key.ts:87`) | Read the recorded URL. Expand it only when its host has no dot (an alias), then clean it |
-| `%XX` in a URL path | Kept | Decoded, then escaped by 1.1: `My%20Project` keeps its key, `caf%C3%A9` and `café` share one |
+| URL rewriting (`insteadOf`) | `git remote get-url` gives the rewritten URL (`src/repo-key.ts:87`) | Read the recorded URL and clean it. When no host with a dot is left (an alias such as `gh:`), take the URL that Git rewrites, and clean that one. The cleaning comes first because a user name can hold a dot: `john.doe@my_alias:team/r.git` |
+| `%XX` or an empty folder (`a//b`) in a URL path | Kept | `%XX` is decoded to bytes, then escaped by 1.1: `My%20Project` keeps its key, `caf%C3%A9` and `café` share one. An empty folder is left out |
 | No remote | Folder name and hash of the absolute path (`src/repo-key.ts:106-109`) | `repo:local/<12 hex>` of the first commit on the first-parent line. A copy of the repository keeps the key |
 | Shallow clone, no commit, or no Git | Same | Key given by the user, else today's form, escaped, with the diagnostic `repository-key-not-portable` |
 | Fork, rename, difference of case | Another key | Key given by the user in `engram.yaml` (decision D3), checked by the reader of 1.1 |
@@ -348,7 +418,7 @@ Other remotes keep their key, so their `commit:`, `branch:` and `pr:` ids do not
 | `schema`, `id_scheme` | As above |
 | `repository` | The key of 1.5 |
 | `commit` | Read once, before the first source (F11); `null` outside Git. `built_from_commit` becomes a copy |
-| `dirty` | Engram reads the files on disk (`src/extract-core.ts:390-394`), so a commit alone can be a false claim. `true` when a file that was read is not the one of the commit, as `git status` sees it: line ends that Git itself changed do not count. Always `true` when `commit` is `null` |
+| `dirty` | Engram reads the files on disk (`src/extract-core.ts:390-394`), so a commit alone can be a false claim. `false` only when what was read is what the commit holds, in the scope: each file of the commit was there and unchanged, as `git status` sees it (line ends that Git itself changed do not count), and no other file was read. So a deleted file gives `true`. Today it is only counted (`src/input-scope.ts:170-177`), together with submodules and links to a folder: these are not files and do not count here. Always `true` when `commit` is `null` |
 | `files_read` | Size of the table of 1.4: the second criterion of E1 can be checked on the graph alone |
 | `engram_version` | From one helper. There are eight today: `src/cli.ts:87`, `src/serve.ts:198`, `src/skill-runtime.ts:211`, and in `src/storage/`, `postgres.ts:124`, `sqlite.ts:144`, `neo4j.ts:79`, `spanner.ts:84`, `file.ts:27` |
 | `profile` | The configured ontology profile (`src/ontology-profile.ts:681-683`, `src/ontology-profile.ts:715`), else the built-in `code-git` (`src/extract-git.ts:30-32`). The digest leaves out local paths (`src/ontology-guardian/digests.ts:107-127`) |
@@ -387,7 +457,9 @@ the merge driver must carry it. A writer refuses a graph without a header.
 5. **Records, edges and hyperedges** are joined under section 3, then sorted.
 6. **Repository of a node.** It comes from its id, not from the folder of the file. The example
    `engram merge-graphs repoA.json repoB.json` (`README.md:360`) puts both graphs in one folder, so both get
-   the same tag today. The same path in two repositories gives two ids: both files stay, with their symbols.
+   the same tag today. The field `repo` of a record holds this key, for a reader that takes ids as opaque; an id
+   without a repository gives no `repo`. The same path in two repositories gives two ids: both files stay, with
+   their symbols.
 7. **One repository twice.** Ids hold no commit, so two versions of a file would be taken for one.
 
    | Headers of the repository | Result |
@@ -414,13 +486,26 @@ first merge after the migration fails.
 
 **Anchor**: the parts of an id before the escape (repository, path, kind, names, rank).
 
+**A later reading is not a collision.** A run that adds to an existing graph (a hook, `finalize-update`,
+`engram build --fragment`) replaces what it reads again. The values of the new record win, but a model or a program
+never replaces a value read by code. A description or a citation that was added to the old record stays, as today
+(`src/watch.ts:341-353`), and so does what a model said of an image (1.2, item 17).
+
+When a file is read again without a failure, its old records that the same reader does not give any more are
+dropped. Those of code have an id that starts with the id of the file, and no `place`; those of a model have a
+`place`, or a `legacy:` id (1.2, items 3 and 16; 4.1). Today each old record is put back (`src/watch.ts:354`), so a
+function that was removed from a file stays in the graph after a hook rebuild *(by reading)*. With the new ids, the
+old text of an edited sentence and a rank `~2` that is gone would stay too.
+
+The table is about the records of one run, and of graphs that are merged.
+
 | Case | Result |
 | --- | --- |
-| Same id, same anchor | One thing. The records are joined field by field. A value read by code wins over one from a model; then the one of the first source file by code unit; then the first by canonical JSON. The other value is recorded |
+| Same id, same anchor | One thing. The records are joined field by field. A value read by code wins over any other; then the one of the first source file by code unit; then the first by canonical JSON. The other value is recorded. The label and the `place` of a prose record count as one field: taken from two records, they could lead the resolver to another id |
 | Same id, other anchor, id made from code | **Error `graph-id-collision`.** Both records are named. Nothing is written; the old graph stays |
-| Same `registry_` id, other `registry_id` or `registry_record_id` | Same error. The id folds the keys `A-1` and `A_1` into one, and the second row is skipped without a message (`src/profile-registry.ts:160-161`) |
+| Same `registry_` id, other `registry_id`, `registry_record_id` or `registry_partition` | Same error. The id folds the keys `A-1` and `A_1` into one, and the second row is skipped without a message (`src/profile-registry.ts:160-161`). It also leaves out the partition (`src/profile-registry.ts:171`), which other code counts as a part of the identity (`src/build.ts:210-212`, `src/entity-linking.ts:808-809`). A partition that is missing on one side is not another one |
 | Two prose records at one place, not kept apart by a term | One record. The other label becomes an alias. The diagnostic `prose-same-place` is recorded |
-| An id outside the forms and the table of 1.1 | It is resolved by its door (1.2, item 15), or the record is refused with a diagnostic |
+| An id outside the forms and the table of 1.1 | It is resolved by its door (1.2, item 18), or the record is refused with a diagnostic |
 | An edge or a hyperedge that names a record that is not there | Dropped, with the diagnostic `edge-end-missing`. Today there is no message (`src/graph.ts:337`, `src/relation-replay.ts:42`) |
 | Two rows of one `graph.json` with one id | Equal: one. Different: error on load |
 
@@ -471,15 +556,15 @@ The skills call the function instead of their own `seen` sets. The optional pass
 4. **What cost tokens or a human decision is carried**: descriptions, citations, records and edges read by a
    model, community labels, reconciliation decisions. A prose record gets its place from the quote of its
    citation, else from its label when the file holds it word for word, else a `legacy:` id and the status
-   `unresolved`. The share of the last case is `unknown`: the dry run gives it.
+   `unresolved`, until a model reads its file again. The share of the last case is `unknown`: the dry run gives it.
 5. **`split`.** What the old record held goes to the new record that has its `source_file`. An edge that ends on
    the old id is decided by its own `source_file`. If that is not enough, it is listed, not guessed.
 6. **Reading a `split` entry later.** An erasure goes to **all** the targets: an erased record must never come back.
    Every other reader gets the list, as an ambiguous answer; it never takes the first one.
 7. Check: number of entries + `unchanged` = number of nodes in the old graph, and each new id is in the new
    graph. Entries are sorted. A second run gives the same file.
-8. An old id that holds a user or a token (1.5) is not written in the table: its SHA-256 is, and a lookup hashes
-   the id it is given.
+8. An old id whose key can hold a secret (the test of lot 0a, 1.5) is not written in the table: its SHA-256 is,
+   and a lookup hashes the id it is given.
 9. A merged graph is refused: convert its sources, then merge again.
 
 The table is the documented override that the id-diff guard asks for
@@ -548,16 +633,16 @@ file is about 7.9 MB. The digest is part of the new format.
 | Ids in MCP answers | Cut at 256 characters (`src/serve.ts:228-230`, `src/security.ts:377-389`): a cut id cannot be used in the next call | Not cut | 8 |
 | CLI `path`, `explain`, `tree` | Only labels and sources are compared (`src/cli.ts:569-585`) | Lookup order | 8 |
 | Studio, old links | `?node=` (`src/ontology-studio.ts:646-650`) and `/api/ontology/entity/<id>` (`src/ontology-studio.ts:661-666`) find nothing. Exported pages hold old ids (`src/studio-export.ts:631-640`) | Lookup order. Pages are exported again | 8 |
-| Studio, new ids | They hold `/`, `#` and `%`, and can end in `.ts` | The client encodes an id once and the server decodes it once, as today (`studio/src/lib/api.js:217`, `src/ontology-studio.ts:663`). An id never goes into a client route, where a last part with an extension is taken for a file (`src/studio-assets.ts:118-122`): it goes into the query, like `?node=` | 8 |
+| Studio, new ids | They hold `/`, `#` and `%`, and can end in `.ts`. Today the studio reads the prefix `class:` in an id (`studio/src/lib/classNodes.js:181`) and shows the id in its panel (`studio/src/components/EntityPanel.svelte:138`) | The studio takes every id as an opaque string: it reads nothing in it, builds none from another, and shows it only in its technical part (studio contract agreed with the design system, `CONTRAT.md`, section 16, point 2). What it shows comes from fields such as `label`, `source_file` and `repo`. The client encodes an id once and the server decodes it once, as today (`studio/src/lib/api.js:217`, `src/ontology-studio.ts:663`). An id never goes into a client route, where a last part with an extension is taken for a file (`src/studio-assets.ts:118-122`): it goes into the query, like `?node=` | 8 |
 
 #### Producers and packages
 
 | Consumer | What breaks | Answer | Lot |
 | --- | --- | --- | --- |
-| Fragments made outside Engram | Their ids become handles (`src/cli.ts:3618-3633`, `src/cli.ts:3755-3756`) | The doors of 1.2, item 15. The functions that make ids are exported | 6 |
+| Fragments made outside Engram | Their ids become handles (`src/cli.ts:3618-3633`, `src/cli.ts:3755-3756`) | The doors of 1.2, item 18. The functions that make ids are exported | 6 |
 | Planning records | Their keys are not ids of 1.1 (`docs/plan-graph.md:3`) | `given:` ids. A plan file without an owner needs `--owner` | 6 |
-| Fragment validator | It refuses every new id (1.2, item 12). It is called before the cache is written and before each merge (`src/skill-runtime.ts:1180`, `src/skill-runtime.ts:297-318`), in the batch path (`src/extraction-batch.ts:1374`) and by the skills, and it is exported (`src/index.ts:488-499`) | Handles only, before they are resolved | 6 |
-| Skills | They hold the id rule, a merge script and the format marker (`src/skills/skill.md:1683`) | Same release. Users run `engram install` again | 6 |
+| Fragment validator | It refuses every new id (1.2, item 6). It is called before the cache is written and before each merge (`src/skill-runtime.ts:1180`, `src/skill-runtime.ts:297-318`), in the batch path (`src/extraction-batch.ts:1374`) and by the skills, and it is exported (`src/index.ts:488-499`). `extract --semantic` and `--backend` do not call it (`src/cli.ts:3755-3756`, `src/direct-llm-extract.ts:218-225`) | It keeps its caps and no longer judges the text of an id. The resolver follows it at every door (1.2, items 4 to 6) | 6 |
+| Skills | They hold the id rule, a merge script and the format marker (`src/skills/skill.md:1683`). They ask the assistant to join the answers of its sub-agents in one file (`src/skills/skill-codex.md:257`) | One file for each answer, and commands in place of the scripts (1.2, items 2 and 4). Same release. Users run `engram install` again | 6 |
 | Prose graphs | One idea read in 40 files is 40 records, not one. Records read in an image become attributes of its file | Decision D4 | 6 |
 | Git-flow view, pull requests | Without branch records, the view loses names and unmerged branches, and the edges of a pull request to its branches have no end (`src/extract-gh.ts:228-233`) | Decision D6 | 3 |
 | TypeScript API | `extract` (`src/index.ts:460`), `codeFileNodeId` and `buildCodeFileNodeIdMap` (`src/index.ts:464-465`), `toJson` without a header | Decision D8 | 3, 4 |
@@ -589,15 +674,18 @@ and earlier state (none, or the same graph, labels and descriptions).
 | Absolute paths in keys and ids (`src/repo-key.ts:106-109`, `src/extract-core.ts:6751`, `src/extract-core.ts:6812`), URL rewriting, list of files (F3) | Sections 1.4 and 1.5 |
 | Hyperedges and graph attributes written in arrival order (`src/export.ts:374`, `src/graph.ts:367-378`) | Sorted |
 | Order of the arguments of `merge-graphs` (`src/merge-graphs.ts:97-101`), one `provenance` for several readings (F13) | Orders of 2.1 and 2.2 |
-| Line ends of the checkout, in a hashed text | Text rule of 1.2 |
+| Line ends of the checkout, in a hashed text | Lines first, then the text rule on each block (1.2) |
 | Cache without a version (`src/cache.ts:208-220`) | A folder for each version and each repository key |
 | "Last wins" and "first wins" | Order of section 3 |
 
 Limits. A new call to a model may give other records: the promise covers code, and prose whose fragments are in
 the cache. Another Engram version changes the header, by design. Two checkouts with other line ends have the same
-*ids*, not always the same bytes. A graph updated step by step has the same *ids* as a full build, not always the
-same bytes: its community numbers follow the last graph. A shallow clone holds less history, so it gives another
-graph: it must be marked `partial`, which only an explicit bound does today (`src/extract-git.ts:1341-1351`).
+*ids*, not always the same bytes. In a graph updated step by step, each thing has the *id* of a full build, but the
+bytes can differ: community numbers follow the last graph, and an old edge whose two ends still exist is put back,
+as today (`src/watch.ts:356`), with the `name:` record where it can end. A shallow clone holds less history, so it
+gives another graph: it must be marked `partial`, which only an explicit bound does today
+(`src/extract-git.ts:1341-1351`). Two versions of Node can differ on a character that Unicode added between them:
+whether it is a letter, and its lower case.
 
 ## 6. Options
 
@@ -606,17 +694,17 @@ another answer changes.
 
 | # | Choice | Options and consequence | Recommendation | Parts |
 | --- | --- | --- | --- | --- |
-| **D1** | Where the new ids go | **(a)** New format `engram-graph/3` and a converter: older writers are refused, all upgrade together. **(b)** Same format, ids changed in place: an older writer accepts the file, mixes both kinds of id and drops the header. **(c)** Old ids kept, a second field `uid`: nothing breaks, but the join still uses the old id, so records are still lost | **(a)** | 2.2, 4 |
-| **D2** | Form of the ids: two separate answers | *Path.* **(a)** Readable: longer files, ids that people can read and search. **(b)** Hash: short, but a table is needed to read any graph. *Second declaration of one name.* **(r)** Rank in the file: simple, but a new overload placed before the others shifts their ranks, and what is keyed by id (description, citation) then sits on another overload. **(s)** Signature: stable when the order changes; it needs a rule for each language, and a change of a parameter changes the id | **(a)** and **(r)** | 1.1 |
+| **D1** | Where the new ids go | **(a)** New format `engram-graph/3` and a converter: older writers are refused, all upgrade together. **(b)** Same format, ids changed in place: an older writer accepts the file, mixes both kinds of id and drops the header. **(c)** Old ids kept, a second field `uid`: nothing breaks, but the join still uses the old id, so records are still lost | **(a)** | 2, 3, 4 |
+| **D2** | Form of the ids: two separate answers | *Path.* **(a)** Readable: longer files, ids that people can read and search. They carry the names of folders and files, so a copy that is cut for an audience must remove or replace ids like any other name (studio contract, rule 10 of section 8.2). **(b)** Hash: short, but a table is needed to read any graph. It hides a path only from a reader who cannot guess it, and the names after `::` stay readable. The studio works with both: it takes every id as an opaque string (4.2). *Second declaration of one name.* **(r)** Rank in the file: simple, but a new overload placed before the others shifts their ranks, and what is keyed by id (description, citation) then sits on another overload. **(s)** Signature: stable when the order changes; it needs a rule for each language, and a change of a parameter changes the id | **(a)** and **(r)** | 1.1 |
 | **D3** | Key without a remote, fork, rename | **(a)** First commit, and an optional key in `engram.yaml`. The ids of commits and branches of a repository without a remote change once. Two projects started from one template commit share a key: `merge-graphs` refuses them (2.2, rule 7) until a key is set. A history rewritten from its first commit changes the key. **(b)** Today's path hash, and no setting: these ids do not change, but two computers never agree, so criterion 4 fails without a remote, and a fork or a rename always gives another key | **(a)** | 1.5 |
-| **D4** | One idea in several files | **(a)** One record for each place, no link: exact, but the hubs of prose graphs go away. **(b)** The same, plus one `term` record for each term that code found in the text: hubs stay, and their text is always text of the files. But the model still picks the words: `color token` in one file and `color tokens` in another give two hubs, another run can pick other words, and a name that is not in the sentence gives no hub. **(c)** One shared record, as today: against E1 | **(b)** | 1.2, 1.3 |
-| **D5** | Collision | **(a)** Error for code and registry rows, recorded diagnostic for prose. With the forms of 1.1, code can only collide by a bug; two registry keys that fold into one stop the build until someone changes a key. **(b)** Diagnostic for all: the build always ends, and a wrong graph can be published | **(a)** | 3 |
-| **D6** | Git history by default | **(a)** Commits that the read commit reaches, no branch record: criterion 4 holds between two clones. By default the Git-flow view then draws the longest line as trunk (`spec/SPEC_GITFLOW_VIEW.md:53-57`), without branch names or unmerged branches, and `ON_BRANCH` (`src/extract-git.ts:1325-1336`), `FROM_BRANCH` and `INTO_BRANCH` edges are gone. An option brings branches back and lists them in `refs`. **(b)** Active branches, as today: the view and these edges stay, but criterion 4 fails when a local branch moves or 30 days pass | **(a)** | 2.1, 5 |
+| **D4** | One idea in several files | **(a)** One record for each place, no link: exact, but the hubs of prose graphs go away. **(b)** The same, plus one `term` record for each term that code found in the text: hubs stay, and their text is always text of the files. But the model still picks the words: `color token` in one file and `color tokens` in another give two hubs, another run can pick other words, and a name that is not in the sentence gives no hub. **(c)** One shared record, as today: against E1 | **(b)** | 1.2, 3, 4.2 |
+| **D5** | Collision | **(a)** Error for code and registry rows, recorded diagnostic for prose. With the forms of 1.1, code can only collide by a bug; two registry keys that fold into one, or one key in two partitions, stop the build or the merge until someone changes the registry. **(b)** Diagnostic for all: the build always ends, and a wrong graph can be published | **(a)** | 3 |
+| **D6** | Git history by default | **(a)** Commits that the read commit reaches, no branch record: criterion 4 holds between two clones. By default the Git-flow view then draws the longest line as trunk (`spec/SPEC_GITFLOW_VIEW.md:53-57`), without branch names or unmerged branches, and `ON_BRANCH` (`src/extract-git.ts:1325-1336`), `FROM_BRANCH` and `INTO_BRANCH` edges are gone. An option brings branches back and lists them in `refs`. **(b)** Active branches, as today: the view and these edges stay, but criterion 4 fails when a local branch moves or 30 days pass | **(a)** | 2.1, 4.2, 5 |
 | **D7** | Release | **(a)** 0.39.0, with the converter in the same release. **(b)** 1.0.0: a clearer sign, but it also promises the stability of every other contract. In both cases the table stays readable for as long as annotation entries hold old ids; only the converter can retire | **(a)** | 4.3 |
 | **D8** | API | **(a)** Calls keep their form. `extract(paths)` finds the top level and the key itself, and options can set them. `extract` makes the header and `buildFromJson` carries it; `toJson` refuses a graph that has none, so a program that makes a graph by hand fails when it runs, with a message that names the function to call. `codeFileNodeId` and `buildCodeFileNodeIdMap` are removed for the table of 1.4. **(b)** The key, for `extract`, and the header, for `toJson`, become mandatory arguments: each caller must change, the script of E1 included, and TypeScript shows where | **(a)** | 2.1, 4.2 |
 
-Not open, because E1 or the brief settles them: the repository is in each id, the model never gives an id,
-nothing is overwritten in silence, each graph has a header.
+Not open, because E1 or the brief settles them: the repository is in the id of each file, of each symbol and of
+each thing read in prose; the model never gives an id; nothing is overwritten in silence; each graph has a header.
 
 ## 7. Tests and lots
 
@@ -632,23 +720,32 @@ nothing is overwritten in silence, each graph has a header.
   `engram build --fragment`; a call to the overloaded function still has its edge.
 - T4 Property test on the module of forms, for each slot: read back gives the parts; no two inputs share an id; a
   symbol id starts with the id of its file; a second spelling is refused. The inputs hold each character of the
-  lists of 1.1, bytes that are not UTF-8, and repository keys with `%`, `#` and a space. Fixed cases: heading
-  `A/B`, and `B` under `A`; heading `Foo~2`, and the second `Foo`; identifier `A/B`, and `A` with term `B`.
+  lists of 1.1, bytes that are not UTF-8 in paths and in repository keys, IPv6 hosts, and repository keys with `%`,
+  `#` and a space. Fixed cases: heading `A/B`, and `B` under `A`; heading `Foo~2`, and the second `Foo`; identifier
+  `A/B`, and `A` with term `B`; `file:repo:[2001:db8::1]/a/b#src/x.ts::function/one`, whose file is `src/x.ts`.
+  Refused: each form with an empty part, and a path with a segment `.` or `..`.
 - T5 Prose.
-  - Two fragments with one model id, in two files: two records. A model id never appears in a graph, even when it
-    has a form of 1.1.
-  - `R12` gives `rule/`, a sentence without identifier gives `quote/`. A numbered list or a second `R12` added
-    after a block changes no earlier id.
-  - One clause in the rules `R1` and `R2`: with `block`, the right rule; without it, `quote/` and
-    `quote-ambiguous`. A short quote that fits two sentences, or none: no record, one diagnostic.
-  - Two equal sentences: one record with two places. The same file with CRLF, tabs or other list numbers: same ids.
-  - Two labels in one sentence: two terms. `authservice` and `AuthService`: one id. Two labels that are not in
-    the sentence: one record and `prose-same-place`.
+  - Two fragments with one model id, in two files: two records. The id that a model gave to a record never appears
+    in a graph, even when it has a form of 1.1.
+  - `R12` gives `rule/`, a sentence without identifier gives `quote/`. The label `R12` gives `rule/R12` without a
+    term. A numbered list or a second `R12` added after a block changes no earlier id.
+  - One clause in the rules `R1` and `R2`: with `block`, the right rule; without it, no record and
+    `quote-ambiguous`. A short quote that fits two sentences: the same result. A quote that fits none: no record and
+    `quote-not-found`.
+  - Two equal sentences: one record with two places. The same file with CRLF, with CR alone, with tabs, with other
+    list numbers or with other marks of emphasis: same ids.
+  - Two labels in one sentence: two terms. `authservice` and `AuthService`: one id. `_AuthService_`,
+    `*AuthService*` and the same name between back quotes: the term `AuthService`. `service` is no term in a
+    sentence that holds only `auth_service`. Two labels that are not in the sentence: one record and
+    `prose-same-place`.
   - With D4(b): one term in two files gives one hub with two edges; `color token` and `color tokens` give two.
 - T6 A broken escape, injected: error `graph-id-collision`, both records named, old graph intact. One test for
-  each place of section 3. Registry keys `A-1` and `A_1`: same error. An edge without an end: `edge-end-missing`.
-- T7 A rebuild of one changed file gives the ids of the full build. After a code file and a document are deleted, it
-  holds as many `file:` records as `files_read` says.
+  each place of section 3. Registry keys `A-1` and `A_1`, and one key with two partitions in two graphs: same error.
+  An edge without an end: `edge-end-missing`.
+- T7 A rebuild of one changed file gives, for this file, the ids of the full build, also after a function or the
+  second of two overloads was removed from it; the records that a model read in it stay. After a code file and a
+  document are deleted, the graph holds as many `file:` records as `files_read` says. A build from a folder below
+  the top level keeps its `MODIFIES` edges.
 
 **Criterion 2 — as many file records as files read**
 
@@ -673,15 +770,18 @@ nothing is overwritten in silence, each graph has a header.
 **Criterion 4 — the same commit read twice gives the same bytes**
 
 - T16 Two clones in two folders, cold cache then warm cache, files given in another order, another clock: only
-  `observed_at` differs. `dirty` is `false`; it is `true` after an edit, with an untracked file that is read,
-  and outside Git. A shallow clone gives `partial: true`.
+  `observed_at` differs. `dirty` is `false`, also with a submodule and a link to a folder; it is `true` after an
+  edit, after a file is deleted, with an untracked file that is read, and outside Git. A shallow clone gives
+  `partial: true`.
 - T17 Between the two readings: a new local branch, an `insteadOf` rule, 31 days. With branches asked for, `refs`
   lists them and no edge lacks its end.
 - T18 The repository key. Remotes with a user, a password that holds `@`, a token in the user part, in the query
   and in the fragment, each for GitHub, another HTTPS host, `ssh://` and `user@host:path`, and a token that
   comes from an `insteadOf` rule: no key, id, header, tag, edge, table or message holds the secret. The ordinary
-  remotes keep their key. An old record with a secret in its key is gone after one rebuild. A copy without a
-  remote keeps its key. A shallow clone without a remote gives `repository-key-not-portable`.
+  remotes keep their key. An old commit, branch or pull request record with a secret in its key, in each of the
+  three places, is gone after one rebuild; one with a clean key stays. An alias is expanded, also when its user name
+  holds a dot. A copy without a remote keeps its key. A shallow clone without a remote gives
+  `repository-key-not-portable`.
 
 **Migration**
 
@@ -693,8 +793,19 @@ nothing is overwritten in silence, each graph has a header.
   Studio. A `split` id gives a list everywhere. An id with `#`, `/`, `%` and `.ts` passes the Studio API.
 - T21 An erased record does not come back after a push, in PostgreSQL and in SQLite, and an erased `split` id
   erases all its targets. An annotation entry keeps its digest and finds its subject.
-- T22 Fragment validator: it takes handles and refuses an id of 1.1. The same fragment passes the strict reader once
-  it is resolved, with an id longer than 256. Ids made by the exported functions pass with `id_scheme`.
+- T22 The resolver and the checks of a fragment.
+  - A fragment that is resolved once and one that is resolved twice hold the same bytes.
+  - `merge-semantic` with ids in `--cached` and handles in `--new`, then `merge-extraction` and
+    `extract --semantic` on the result: no record is lost and no handle is left. The same through `finalize-build`,
+    `--backend` and the batch path.
+  - Two answers that use the handle `n1` for two things: two records, each with its own edges. One answer that does
+    it: both records, no edge from `n1`, and `handle-ambiguous`.
+  - A group of functions that a model read keeps all its members. A document that a model reads again after a change
+    keeps no record of its old sentences, and no `legacy:` record.
+  - The caps still refuse a fragment that is too large. An id longer than 256 characters passes.
+  - One fragment for each row of the table of doors. With `id_scheme` and `provenance`, it is refused when one id
+    does not have a form of 1.1. With an owner only, each key, such as `lot-1` or `req:12`, becomes a `given:` id,
+    also at the ends of edges and in hyperedges; an id of a file and a `conversation:` id stay.
 - T23 Exports: wiki, Sheets, Cypher, Spanner, GraphML, SVG, canvas, flows and time slice hold only new ids, and the
   headers where they have a place. A push in `replace` mode leaves no old row, in the four databases and through
   `pushToNeo4j`. All writers give one `topo/3`.
@@ -721,7 +832,7 @@ Each lot starts with its failing tests. One subject for each commit.
 | 3 | Table of file ids; paths from Git; AST, Git and corpus code on it; names of 1.3; imports; Git history; counts of edges before and after | T1, T2, T3, T7, T8, T9 |
 | 4 | Build, load and write: admission, header, format `/3`, one marker, `topo/3` in the six places, time slice. **Ships with lot 3**, never alone | T1, T3, T6, T13, T23 (signature, slice) |
 | 5 | `merge-graphs`, merge driver and its hook, hyperedges, communities | T11, T12, T13, T14, T15 |
-| 6 | Prose: handles, quotes, places, terms, doors, fragment validator, description prompts, skills, caches | T5, T22, T26 |
+| 6 | Prose: handles, one resolver at every door, quotes, places, terms, doors, fragment validator, description prompts, skills, caches | T5, T7 (records of a model), T22, T26 |
 | 7 | Converter and table; descriptions, citations, labels, analysis, flows, reconciliation | T19, T20 |
 | 8 | Consumers: MCP, CLI, Studio, memory, annotations, exports, mirrors, erasures, vectors, file names | T20, T21, T23, T24 |
 | 9 | Determinism | T16, T17 |
@@ -733,15 +844,20 @@ Lots 0b and 3 to 9 are one release: a graph between two of them would hold both 
 
 - `unverified`: the counts of E1 (2,875, 478, 133, 19 and 296), and the count of the design system at
   `78ad25b317`.
-- `unverified`: the consequences marked *(by reading)*. T3, T7 and T8 settle them.
+- `unverified`: the consequences marked *(by reading)*. T3, T7, T8 and T22 settle them.
 - `unknown`: uses of exact ids in other repositories; the share of prose records that end as `unresolved` or
   `quote-ambiguous`; the extra output tokens of the quotes and of `block`; the number of edges that existed only
   by a collision; whether a graph that was already published holds a token.
 - Not covered: ids inside the ontology output (mentions, evidence, canonical entities, and relation ids that hash
-  them, `src/ontology-output.ts:396-404`); the batch extraction path past its validator; `source_file` of PDF, OCR
-  and transcript texts; terms in a language written without spaces, which are never found; the ids that the corpus
+  them, `src/ontology-output.ts:396-404`); what the batch path does after its chunks are joined; `source_file` of PDF,
+  OCR and transcript texts; terms in a language written without spaces, which are never found; the ids that the corpus
   pilot makes for its own files (`src/corpus/pilot-ast.ts:165`): no code of `src/corpus/` writes a `graph.json`.
 - Not covered: a `conversation:` id hashes a local path (`src/conversations.ts:222-224`), and the `provenance` of
   conversations holds that path (`src/conversations.ts:448`). A graph with conversations differs between two
   computers.
+- Not covered: an id for links. The studio contract asks for one (`LinkId`), E1 does not. An edge has none today
+  (`src/types.ts:102-103`), and two records can have several edges (`src/graph.ts:302`).
+- Not covered: a `registry_` id holds no repository. In a merged graph, two repositories with one registry name and
+  one row key share a record: right for a shared registry, wrong for two different ones. The values that differ are
+  recorded (section 3).
 - Out of scope: request E2.
