@@ -105,6 +105,8 @@ describe("L0 writer inventory", () => {
     ["node source path normalization", "src/build.ts", "buildFromJson", "raw-edge-rewrite", "normalizedAttrs.source_file = normalizeSourceFilePath(normalizedAttrs.source_file, root) ?? normalizedAttrs.source_file"],
     ["MCP settings write", "src/cli.ts", "installGeminiMcp", "raw-graph-writer", 'writeFileSync(settingsPath, JSON.stringify(settings, null, 2), "utf-8")'],
     ["stat-index write", "src/cache.ts", "flushStatIndex", "raw-graph-writer", "writeFileSync(tmp, JSON.stringify(statIndex))"],
+    ["claim sidecar write", "src/annotation-authority/collection.ts", "writeClaimDocuments", "raw-graph-writer", 'writeFileSync(pending, JSON.stringify(documents), { flag: "wx" })'],
+    ["authority journal write", "src/annotation-authority/journal.ts", "commit", "raw-graph-writer", "writeFileSync(fd, encodeTransactions(transactions))"],
   ];
   for (const [label, file, owner, kind, statement] of preservedOperations) it("accepts preserved " + label, () => {
     const sites = inventory(file, readFileSync(file, "utf8")).filter(s => s.owner === owner && s.kind === kind && s.text === statement);
