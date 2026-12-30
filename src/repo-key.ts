@@ -27,31 +27,24 @@ const defaultRepoKeyRunner: RepoKeyRunner = {
 };
 
 /**
- * Parse a non-GitHub remote URL and extract a stable host/path key.
+ * Parse a remote URL and extract a stable host/path key without userinfo.
  *
  * Handles:
  *   - https://gitlab.example.com/owner/name.git    → "gitlab.example.com/owner/name"
  *   - git@gitlab.example.com:owner/name.git        → "gitlab.example.com/owner/name"
  *   - ssh://git@self-hosted.io/owner/name.git      → "self-hosted.io/owner/name"
+ *   - git://self-hosted.io/owner/name.git          → "self-hosted.io/owner/name"
  *
  * Returns undefined if the URL cannot be parsed.
  */
 function remoteKeyFromUrl(remoteUrl: string): string | undefined {
   const trimmed = remoteUrl.trim().replace(/\.git$/i, "");
 
-  // SSH URL: ssh://[user@]host/path  (must be before SCP pattern)
-  const sshUrl = trimmed.match(/^ssh:\/\/(?:[^@]+@)?([^/\s]+)(\/.+)$/i);
-  if (sshUrl) {
-    const host = sshUrl[1] ?? "";
-    const path = (sshUrl[2] ?? "").replace(/^\/+/, "").replace(/\/+$/, "");
-    if (host && path) return `${host}/${path}`;
-  }
-
-  // HTTPS: https://host/path
-  const https = trimmed.match(/^https?:\/\/([^/\s]+)(\/.+)$/i);
-  if (https) {
-    const host = https[1] ?? "";
-    const path = (https[2] ?? "").replace(/^\/+/, "").replace(/\/+$/, "");
+  // Strip userinfo within the authority only, leaving any @ in the path intact.
+  const url = trimmed.match(/^(?:https?|ssh|git):\/\/(?:[^/\s]*@)?([^/@\s]+)(\/.+)$/i);
+  if (url) {
+    const host = url[1] ?? "";
+    const path = (url[2] ?? "").replace(/^\/+/, "").replace(/\/+$/, "");
     if (host && path) return `${host}/${path}`;
   }
 
@@ -90,8 +83,9 @@ export function repoKey(
   }
 
   if (remoteUrl) {
-    // Try GitHub first
-    const github = githubRepoFromRemote(remoteUrl);
+    // Keep GitHub's canonical key for HTTPS remotes with or without userinfo.
+    const githubRemote = remoteUrl.trim().replace(/^(https:\/\/)[^/\s]*@/i, "$1");
+    const github = githubRepoFromRemote(githubRemote);
     if (github) {
       return `repo:github.com/${github}`;
     }
