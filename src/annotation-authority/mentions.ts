@@ -1,15 +1,9 @@
-import type { OntologyCitation, RegistryRecord } from "../types.js";
+import type { AnnotationMentionCandidate, AnnotationMentionReason, OntologyCitation, RegistryRecord } from "../types.js";
 import { makeQuestion } from "./questions.js";
 import { areaAncestors, containsDay, type Area } from "./scope.js";
 
-type Reason = {
-  code: "id" | "label" | "alias" | "title" | "neighbour" | "area" | "period" | "model";
-  citation?: OntologyCitation; ref?: string;
-};
-export type MentionCandidate = {
-  record: string; registry: string; partition: string | null;
-  supports: Reason[]; against: Reason[]; setAside: "starts-after-document" | null;
-};
+type Reason = AnnotationMentionReason;
+type MentionCandidate = AnnotationMentionCandidate;
 type MentionContext = {
   raw: string; paragraph: string; proposed?: string; normalize: (text: string) => string;
   recordColumns?: { title?: string; area?: string; from?: string; to?: string };

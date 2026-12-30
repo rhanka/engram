@@ -1,6 +1,6 @@
 import { extname, join, resolve } from "node:path";
 import { CODE_EXTENSIONS, loadManifest } from "../detect.js";
-import { registrySeedNodeId } from "../node-id.js";
+import { registrySeedNodeId } from "../registry-node-id.js";
 import { resolveEngramPaths } from "../paths.js";
 import { loadProfileRegistry } from "../profile-registry.js";
 import { collectClaims } from "./claims.js";

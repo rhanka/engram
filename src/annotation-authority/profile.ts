@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
-import type { OntologyProfile } from "../types.js";
+import type { AnnotationAuthorityProfile, OntologyProfile } from "../types.js";
+
+export type { AnnotationAuthorityProfile, AnnotationClaimKind as ClaimKind } from "../types.js";
 
 const name = z.string().trim().min(1);
 const fields = z.strictObject({
@@ -27,9 +29,6 @@ const declaration = z.strictObject({
   records: z.record(name, fields.omit({ unit: true }).extend({ title: name.optional() })).default({}),
   claim_kinds: z.record(name, claimKind),
 });
-
-export type AnnotationAuthorityProfile = z.infer<typeof declaration>;
-export type ClaimKind = z.infer<typeof claimKind>;
 
 export const QUESTION_SLOTS = {
   "source-rank": "rank", conflict: "outcome", mention: "referent", identity: "identity",

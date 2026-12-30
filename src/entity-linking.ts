@@ -13,7 +13,7 @@ import {
   type ParsedSource,
   type SourceUnit,
 } from "./source-grounding.js";
-import { registrySeedNodeId } from "./node-id.js";
+import { registrySeedNodeId } from "./registry-node-id.js";
 import type { TextJsonGenerationClient } from "./llm-execution.js";
 import { lookupSource } from "./annotation-authority/claims.js";
 import { projectAnnotationAuthority } from "./annotation-authority/collection.js";

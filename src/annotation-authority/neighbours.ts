@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { registrySeedNodeId } from "../node-id.js";
+import { registrySeedNodeId } from "../registry-node-id.js";
 import type { TypedEntityOccurrenceV1 } from "../types.js";
 
 /** Use verified links from an earlier pass as contextual evidence for a new mention. */
