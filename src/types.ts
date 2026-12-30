@@ -688,6 +688,7 @@ export interface TypedEntityOccurrenceV1 {
   resolution: "linked" | "unlinked" | "ambiguous";
   registry_record_id?: string;
   registry_partition: string | null;
+  candidates?: import("./annotation-authority/mentions.js").MentionCandidate[];
 }
 
 export interface LinkValidationIssue {
