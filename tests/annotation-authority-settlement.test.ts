@@ -9,6 +9,13 @@ const grant = (id: string, area: string, via: string | null = null): Grant => ({
 const broad = grant("broad", "harbour");
 const local = grant("local", "north", "broad");
 
+it("keeps tied areas and independent delegations undecided", () => {
+  const independent = grant("independent", "north");
+  const grants = [broad, local, independent];
+  expect(referenceOutcome([[local], [broad, independent]], "narrowest", areas, grants)).toBeNull();
+  expect(referenceOutcome([[broad], [local, independent]], "delegator", areas, grants)).toBeNull();
+});
+
 it("uses the configured scope or delegation rule between references", () => {
   expect(referenceOutcome([[broad], [local]], "narrowest", areas, [local, broad])).toBe(1);
   expect(referenceOutcome([[broad], [local]], "widest", areas, [local, broad])).toBe(0);

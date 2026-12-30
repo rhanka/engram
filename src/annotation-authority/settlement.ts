@@ -26,13 +26,16 @@ export function referenceOutcome(references: References, rule: ClaimKind["betwee
   const ranks = new Set<number>();
   for (const a of left) {
     for (const b of right) {
+      const pair = new Set<number>();
       if (rule === "delegator") {
-        if (delegates(a, b, grants)) ranks.add(0);
-        if (delegates(b, a, grants)) ranks.add(1);
+        if (delegates(a, b, grants)) pair.add(0);
+        if (delegates(b, a, grants)) pair.add(1);
       } else if (a.area !== b.area) {
-        if (areaAncestors(areas, a.area).includes(b.area)) ranks.add(rule === "narrowest" ? 0 : 1);
-        if (areaAncestors(areas, b.area).includes(a.area)) ranks.add(rule === "narrowest" ? 1 : 0);
+        if (areaAncestors(areas, a.area).includes(b.area)) pair.add(rule === "narrowest" ? 0 : 1);
+        if (areaAncestors(areas, b.area).includes(a.area)) pair.add(rule === "narrowest" ? 1 : 0);
       }
+      if (pair.size !== 1) return null;
+      for (const winner of pair) ranks.add(winner);
     }
   }
   return ranks.size === 1 ? [...ranks][0] as 0 | 1 : null;
