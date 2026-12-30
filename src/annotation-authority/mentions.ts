@@ -75,10 +75,11 @@ export function describeCandidates(records: readonly RegistryRecord[], context: 
 export function chooseMention(candidates: readonly MentionCandidate[], answer?: string) {
   const possible = candidates.filter(candidate => !candidate.setAside);
   const ids = candidates.filter(item => item.supports.some(reason => reason.code === "id"));
-  const names = possible.filter(item => item.supports.some(reason => reason.code === "label" || reason.code === "alias"));
+  const named = candidates.filter(item => item.supports.some(reason => reason.code === "label" || reason.code === "alias"));
+  const names = named.filter(item => !item.setAside);
   const cited = ids.length === 1 ? ids[0] : undefined;
   const conflictingId = ids.length > 1 || !!cited && (cited.setAside !== null
-    || names.length > 0 && !names.includes(cited));
+    || named.length > 0 && !named.includes(cited));
   const chosen = answer === "none-of-these" ? undefined
     : answer?.startsWith("record/") ? possible.find(item => item.record === answer.slice(7))
     : conflictingId ? undefined : cited ?? (names.length === 1 ? names[0] : undefined);

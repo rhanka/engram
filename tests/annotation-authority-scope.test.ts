@@ -440,3 +440,96 @@ it("row 45 keeps reopening visible even when other answers defeat both values", 
   f.expect("reopened", []); expect(f.list()).toEqual([scope()]);
   f.answer(); f.expect("decided", [60]);
 });
+
+it("row 46 neither reading permits a narrower replacement at a moved quay", () => {
+  for (const area of [north, south]) {
+    const f = fixture();
+    f.configure([grant("g", "guide")]); f.rank("g"); f.answer(scope(area), 45);
+    f.configure([grant("g", "guide")], areaRows.map(row => row.id === quay ? { ...row, parent: south } : row));
+    f.expect("reopened", [], quay); f.expect("decided", [45], area); f.expect("settled-by-rule", [30]);
+    for (const where of [scope(quay), scope(south)]) {
+      expect(() => f.answer(where, 30, [30, 45], "south lead")).toThrow("narrower-right");
+      expect(() => f.refuse(where, 45, "south lead")).toThrow("narrower-right");
+    }
+  }
+});
+
+it("row 47 removal preserves the original right at the surviving ancestor", () => {
+  const f = fixture();
+  f.configure([grant("g", "guide")]); f.rank("g"); f.answer(scope(north), 45);
+  f.configure([grant("g", "guide")], areaRows.filter(area => area.id !== north && area.id !== quay));
+  f.expect("reopened", []); f.expect("settled-by-rule", [30], south);
+  expect(f.list()).toContainEqual(scope());
+});
+
+it("row 48 preserves an outstanding refusal through a move or a removal", () => {
+  for (const removed of [false, true]) {
+    const f = fixture();
+    f.configure([grant("g", "guide")]); f.refuse(scope(north), 30); f.rank("g");
+    f.configure([grant("g", "guide")], removed ? areaRows.filter(area => area.id !== north && area.id !== quay)
+      : areaRows.map(area => area.id === quay ? { ...area, parent: south } : area));
+    const waiting = removed ? root : quay;
+    f.expect("awaiting-decision", [], waiting);
+    expect(f.read(waiting).conflicts[0]?.answer).toMatchObject({ because: "refused" });
+    f.expect("settled-by-rule", [30], south);
+  }
+});
+
+it("row 49 reopens the replacement area and its descendants", () => {
+  const f = fixture(); f.answer(); f.answer(scope(north), 45);
+  f.configure([], areaRows.map(area => area.id === north ? { id: "new-north", parent: root }
+    : area.parent === north ? { ...area, parent: "new-north" } : area));
+  for (const area of [root, "new-north", quay]) f.expect("reopened", [], area);
+  f.expect("decided", [30], south);
+  expect(f.list()).toEqual([scope()]);
+  f.answer(); f.expect("decided", [30], quay);
+});
+
+it("row 50 checks each act only against earlier acts across conflicts", () => {
+  const f = fixture(); f.replace(f.guide, f.notice, claim("log", 60));
+  f.answer(scope(north), 60, [30, 60], "north lead");
+  f.answer(scope(north), 60, [45, 60], "north lead");
+  f.answer();
+  f.expect("decided", [60], north); f.expect("awaiting-decision", [], south);
+  for (const other of [30, 45]) {
+    expect(() => f.answer(scope(north), 60, [other, 60], "north lead")).toThrow("narrower-right");
+  }
+});
+
+it("only a person gives another value after inputs change individually or together", () => {
+  for (const code of [30, "none-holds", "both-hold/definition"]) for (const mask of [1, 2, 3]) {
+    const f = fixture(); f.answer(scope(), code);
+    const before = f.read(north).values;
+    f.replace(f.guide, f.notice, ...(mask & 1 ? [claim("later", 60, north, july)] : []));
+    if (mask & 2) { f.configure([grant("g", "notice", north, july)]); f.rank("g"); }
+    for (const { id } of areaRows) for (const day of [start, july, end]) {
+      expect(f.read(id, day).values.every(value => before.includes(value))).toBe(true);
+    }
+  }
+});
+
+it("the work list can be drained across areas and periods", () => {
+  const f = fixture(); f.answer(); f.answer(scope(north), 45);
+  f.replace(f.guide, f.notice, claim("log", 60, root, july));
+  for (let remaining = 12; remaining > 0; remaining--) {
+    const question = factWorkList(fact, f.context())[0];
+    if (!question) break;
+    const where = question.scope!;
+    const date = where.period.from ?? "0000-01-01";
+    expect(["reopened", "awaiting-decision"]).toContain(f.read(where.area, date, where.qualifiers).state);
+    const pair = question.evidence as { sides: [{ value: number }, { value: number }] };
+    f.submit(question, "prevails/" + digestOfPreimage(Math.min(...pair.sides.map(side => side.value))));
+  }
+  expect(f.list()).toEqual([]);
+  for (const { id } of areaRows) for (const day of [start, july, end]) expect(f.read(id, day).state).toBe("decided");
+});
+
+it("a narrower right changes no wider answer including when imported", () => {
+  const f = fixture(); f.answer(); f.replace(f.guide, f.notice, claim("log", 60, north));
+  expect(() => f.answer(scope(north), 60, [30, 60], "north lead")).toThrow("narrower-right");
+  const act = f.answer(scope(north), 60, [30, 60]).records[0];
+  if (act?.kind !== "act") throw new Error("Expected an act");
+  const records = f.journal.read().records.map(record => record.kind === "act" && record.frame.entry.requestId === act.frame.entry.requestId
+    ? { ...record, frame: { ...record.frame, functions: ["north lead"] } } : record);
+  expect(f.read(north, start, {}, records)).toMatchObject({ state: "reopened", values: [] });
+});

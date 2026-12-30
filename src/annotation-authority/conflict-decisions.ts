@@ -75,8 +75,17 @@ function blocked(prior: Counting, incoming: Act, point: DecisionPoint, today: Ri
   const incomingArea = areaAt(incoming, point, today, lane);
   const previousArea = areaAt(answer, point, today, lane);
   if (!incomingArea || !previousArea) return false;
+  const priorScope = answer.question?.scope?.area;
+  const pathUnchanged = hasArea(tree.areas, point.area)
+    && canonicalBytes(areaAncestors(tree.areas, point.area)) === canonicalBytes(areaAncestors(today.areas, point.area));
+  const priorRecorded = areaAt(answer, point, today, "recorded");
+  const priorCurrent = areaAt(answer, point, today, "current");
+  if (pathUnchanged && (priorScope && !hasArea(tree.areas, priorScope)
+    || priorRecorded !== priorCurrent && hasArea(answer.frame.snapshot!.areas, point.area)
+      && canonicalBytes(areaAncestors(answer.frame.snapshot!.areas, point.area)) !== canonicalBytes(areaAncestors(tree.areas, point.area)))) {
+    return false;
+  }
   if (previousArea === incomingArea) {
-    const priorScope = answer.question?.scope?.area;
     const incomingScope = incoming.question?.scope?.area;
     return !!priorScope && !!incomingScope && priorScope !== incomingScope && hasArea(tree.areas, priorScope)
       && areaAncestors(tree.areas, priorScope).includes(incomingScope);
@@ -244,10 +253,8 @@ export function readConflictAt(acts: readonly Act[], point: DecisionPoint, snaps
   const refused = Boolean(recorded.veto || current.veto);
   const frame = answer ?? refusal;
   const code = answer?.question ? translate(answer.code, answer.question, rule) : null;
-  const removedRoot = answer?.question && answer.frame.snapshot
-    && answer.question.area === answer.frame.snapshot.areas.find(area => area.parent === null)?.id
-    && !hasArea(snapshot.areas, answer.question.area);
-  const changedArea = recorded.answer !== current.answer || removedRoot;
+  const lostArea = answer?.question && !hasArea(snapshot.areas, answer.question.area);
+  const changedArea = recorded.answer !== current.answer || lostArea;
   const oldPoint = answer?.frame.snapshot ? mapArea(point.area, snapshot.areas, answer.frame.snapshot.areas) : point.area;
   const oldBasis = answer?.question && factConflict(answer.question)?.cells
     ?.filter(cell => cell.area === oldPoint && containsDay(cell.period, point.date)
