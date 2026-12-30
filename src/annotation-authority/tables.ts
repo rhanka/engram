@@ -1,7 +1,7 @@
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { readRegistryRows } from "../profile-registry.js";
 import type { AnnotationAuthorityProfile } from "./profile.js";
-import { areaAncestors, containsPeriod, coversList, type Area, type Grant, type Right,
+import { areaAncestors, containsPeriod, coversList, day, type Area, type Grant, type Right,
   type RightsSnapshot, type SourceEdition } from "./scope.js";
 import { cell, grantRow, required, rightRow, sourceRow, type Row } from "./table-rows.js";
 
@@ -31,6 +31,34 @@ function validateRight(areas: Area[], rights: Right[], right: Right): void {
     }
     visited.add(parent.id);
     child = parent;
+  }
+}
+
+export function validRightsSnapshot(snapshot: RightsSnapshot): boolean {
+  try {
+    const { areas, rights } = snapshot;
+    const root = rights.find(right => right.id === "root");
+    if (!root || root.questions !== "all" || root.about !== "all" || root.via !== null || root.basis !== null
+      || root.period.from !== null || root.period.to !== null
+      || new Set(areas.map(area => area.id)).size !== areas.length
+      || new Set(rights.map(right => right.id)).size !== rights.length) return false;
+    for (const area of areas) {
+      if (typeof area.id !== "string" || areaAncestors(areas, area.id).at(-1) !== root.area) return false;
+    }
+    const stringList = (value: unknown) => value === "all" || Array.isArray(value) && value.length > 0
+      && value.every(item => typeof item === "string" && item.trim());
+    for (const right of rights) {
+      const { from, to } = right.period;
+      if (typeof right.id !== "string" || typeof right.function !== "string" || !right.function.trim()
+        || !stringList(right.questions) || !stringList(right.about)
+        || from !== null && !day(from) || to !== null && !day(to) || from !== null && to !== null && from > to
+        || right.via !== null && (!right.basis?.citation.source_file?.trim() || !right.basis.citation.quote?.trim()
+          || !["stated", "interpreted"].includes(right.basis.reading))) return false;
+      validateRight(areas, rights, right);
+    }
+    return digestOfPreimage({ areas, rights }) === snapshot.digest;
+  } catch {
+    return false;
   }
 }
 

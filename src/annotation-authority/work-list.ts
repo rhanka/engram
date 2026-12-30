@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { PROFILE_PIN, TEMPLATE_REF } from "../annotation-trust/profile.js";
 import { parseEntry } from "../annotation-trust/parse.js";
 import { reduceEntries } from "../annotation-trust/reduce.js";
@@ -6,10 +5,10 @@ import type { RejectReason, RequestId, StreamRef } from "../annotation-trust/typ
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { lastCoveredRight, readAuthorityAnswer } from "./decisions.js";
 import { comparableQuestion } from "./earlier-decisions.js";
-import { framesFor, type AnnotationJournal, type JournalState } from "./journal.js";
+import { framesFor, StaleAnnotationRevision, type AnnotationJournal, type JournalState } from "./journal.js";
 import type { AuthorityRecord } from "./journal-format.js";
 import { answerVocabulary } from "./profile.js";
-import { mentionProposal } from "./proposals.js";
+import { questionProposal } from "./proposals.js";
 import { questionDigest, streamKey, type Question } from "./questions.js";
 import { coveringRight, listDeciders } from "./rights.js";
 import type { RightsSnapshot } from "./scope.js";
@@ -17,6 +16,7 @@ import type { RightsSnapshot } from "./scope.js";
 function latestQuestions(records: readonly AuthorityRecord[]): Map<string, Question> {
   const result = new Map<string, Question>();
   for (const record of records) {
+    if (record.kind === "claim-review") continue;
     const question = record.kind === "question" ? record.question : record.frame.question;
     if (question) result.set(streamKey(question.stream), question);
   }
@@ -30,6 +30,7 @@ export function listJournalQuestions(journal: AnnotationJournal, snapshot: Right
 export function journalQuestions(state: JournalState, snapshot: RightsSnapshot, date: string) {
   const firstSeen = new Map<string, number>();
   for (const [index, record] of state.records.entries()) {
+    if (record.kind === "claim-review") continue;
     const stream = record.kind === "question" ? record.question.stream : record.frame.entry.stream;
     const key = streamKey(stream);
     if (!firstSeen.has(key)) firstSeen.set(key, index);
@@ -52,7 +53,26 @@ export function journalQuestions(state: JournalState, snapshot: RightsSnapshot, 
 
 export function publishQuestions(journal: AnnotationJournal, questions: readonly Question[],
   snapshot: RightsSnapshot, date: string): number {
-  const state = journal.read();
+  const command = { questions, snapshot: snapshot.digest, date };
+  const unchanged = new Error("No new annotation authority questions");
+  for (let attempts = 0; ; attempts++) {
+    const { revision } = journal.read();
+    const request = `publish/${digestOfPreimage({ revision, command })}`;
+    try {
+      return journal.transact(revision, request, command, state => {
+        const records = questionRecords(state, questions, snapshot, date);
+        if (!records.length) throw unchanged;
+        return records;
+      }).revision;
+    } catch (error) {
+      if (error === unchanged) return revision;
+      if (!(error instanceof StaleAnnotationRevision) || attempts === 4) throw error;
+    }
+  }
+}
+
+function questionRecords(state: JournalState, questions: readonly Question[],
+  snapshot: RightsSnapshot, date: string): AuthorityRecord[] {
   const latest = latestQuestions(state.records);
   const assigned = new Map(state.records.flatMap(record => record.kind === "question"
     ? [[streamKey(record.question.stream), record.deciders] as const] : []));
@@ -65,13 +85,12 @@ export function publishQuestions(journal: AnnotationJournal, questions: readonly
     const row = { kind: "question", question, deciders, date } as const;
     if (!prior || questionDigest(prior) !== questionDigest(question)
       || digestOfPreimage(assigned.get(key) ?? []) !== digestOfPreimage(deciders)) fresh.push(row);
-    const proposal = mentionProposal(question, history);
+    const proposal = questionProposal(question, history);
     if (proposal) fresh.push({ kind: "act", frame: proposal });
     latest.set(key, question);
     assigned.set(key, deciders);
   }
-  if (!fresh.length) return state.revision;
-  return journal.transact(state.revision, randomUUID(), fresh, () => fresh).revision;
+  return fresh;
 }
 
 export type FileDecision = {

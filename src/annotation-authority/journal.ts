@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { reduceEntries } from "../annotation-trust/reduce.js";
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { checkAuthorityAct, type AuthorityFrame } from "./decisions.js";
-import { encodeTransactions, readTransactions, type AuthorityRecord, type Transaction } from "./journal-format.js";
+import { encodeTransactions, parseClaimReview, readTransactions, type AuthorityRecord, type Transaction } from "./journal-format.js";
 import { streamKey } from "./questions.js";
 
 export type JournalState = { revision: number; records: readonly AuthorityRecord[] };
@@ -24,14 +26,67 @@ export function framesFor(stream: AuthorityFrame["entry"]["stream"], records: re
 
 export function withAnnotationJournalLock<T>(journalPath: string, task: () => T): T {
   const lock = `${journalPath}.lock`;
-  const fd = openSync(lock, "wx", 0o600);
+  mkdirSync(dirname(lock), { recursive: true });
+  const owner = `${process.pid}-${randomUUID()}`;
+  const pending = `${lock}.${owner}`;
+  mkdirSync(pending, { mode: 0o700 });
   try {
-    return task();
+    closeSync(openSync(join(pending, owner), "wx", 0o600));
+    const delay = new Int32Array(new SharedArrayBuffer(4));
+    const deadline = Date.now() + 5000;
+    for (let interval = 10; ; interval = Math.min(interval * 2, 100)) {
+      try {
+        // A populated directory is published atomically and cannot replace another owner.
+        renameSync(pending, lock);
+        break;
+      } catch (error) {
+        if (!["EEXIST", "ENOTEMPTY", "EISDIR", "ENOTDIR", "EPERM"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+        if (Date.now() >= deadline) throw new Error(`Timed out waiting for annotation authority lock ${lock}`, { cause: error });
+        removeDeadOwner(lock);
+        Atomics.wait(delay, 0, 0, interval);
+      }
+    }
+    try {
+      return task();
+    } finally {
+      removeLockOwner(lock, owner);
+    }
   } finally {
-    closeSync(fd);
-    rmSync(lock);
+    rmSync(pending, { recursive: true, force: true });
   }
 }
+
+function removeLockOwner(lock: string, owner: string): void {
+  rmSync(join(lock, owner), { force: true });
+  try {
+    rmdirSync(lock);
+  } catch (error) {
+    // Another writer can replace the empty directory as soon as the owner is removed.
+    if (!["ENOENT", "EEXIST", "ENOTEMPTY"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+  }
+}
+
+function removeDeadOwner(lock: string): void {
+  let owners: string[];
+  try {
+    owners = readdirSync(lock);
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return;
+    throw error;
+  }
+  const [owner] = owners;
+  if (owners.length !== 1 || !owner) return;
+  const pid = /^([1-9]\d*)-/.exec(owner)?.[1];
+  if (!pid) return;
+  try {
+    process.kill(Number(pid), 0);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ESRCH") removeLockOwner(lock, owner);
+    else if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+  }
+}
+
+export class StaleAnnotationRevision extends Error {}
 
 export class AnnotationFileJournal implements AnnotationJournal {
   constructor(readonly path: string) {}
@@ -60,7 +115,7 @@ export class AnnotationFileJournal implements AnnotationJournal {
         return retry;
       }
       const state = replay(previous);
-      if (state.revision !== expectedRevision) throw new Error(`Annotation authority revision is ${state.revision}`);
+      if (state.revision !== expectedRevision) throw new StaleAnnotationRevision(`Annotation authority revision is ${state.revision}`);
       const records = makeRecords(state);
       if (!records.length) throw new Error("No annotation authority records to write");
       const accepted = [...state.records];
@@ -69,6 +124,12 @@ export class AnnotationFileJournal implements AnnotationJournal {
           if (!record.frame.question) throw new Error("Annotation act is missing the question snapshot");
           const reason = checkAuthorityAct(record.frame, framesFor(record.frame.entry.stream, accepted));
           if (reason) throw new Error(reason);
+        }
+        if (record.kind === "claim-review") {
+          const entry = parseClaimReview(record.entry);
+          const history = accepted.flatMap(prior => prior.kind === "claim-review"
+            && streamKey(prior.entry.stream) === streamKey(entry.stream) ? [prior.entry] : []);
+          reduceEntries([...history, entry], { stream: entry.stream, subjectVersion: entry.stream.subjectRef, vocabulary: null });
         }
         accepted.push(record);
       }
@@ -91,6 +152,14 @@ export class AnnotationFileJournal implements AnnotationJournal {
         closeSync(fd);
       }
       renameSync(temporary, this.path);
+      if (process.platform !== "win32") {
+        const directory = openSync(dirname(this.path), "r");
+        try {
+          fsyncSync(directory);
+        } finally {
+          closeSync(directory);
+        }
+      }
     } finally {
       rmSync(temporary, { force: true });
     }

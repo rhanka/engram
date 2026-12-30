@@ -1,9 +1,12 @@
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
+import { parseEntry } from "../annotation-trust/parse.js";
+import type { Entry } from "../annotation-trust/types.js";
 import type { AuthorityFrame } from "./decisions.js";
 import type { Question } from "./questions.js";
 
 export type AuthorityRecord =
   | { kind: "question"; question: Question; deciders: readonly string[]; date: string }
+  | { kind: "claim-review"; entry: Entry }
   | { kind: "act"; frame: AuthorityFrame };
 export type Transaction = {
   revision: number; prior: string | null; requestId: string; commandDigest: string;
@@ -43,8 +46,16 @@ export function readTransactions(content: string): Transaction[] {
       || !Array.isArray(body.records) || !body.records.length || digest !== digestOfPreimage(body)) return corrupt(index + 1);
     for (const record of body.records) {
       if (!record || record.kind === "question" && (!record.question?.stream || !Array.isArray(record.deciders))
-        || record.kind === "act" && !record.frame?.entry
-        || record.kind !== "question" && record.kind !== "act") return corrupt(index + 1);
+        || record.kind === "act" && (!record.frame?.entry || !Array.isArray(record.frame.functions)
+          || !record.frame.functions.every((value: unknown) => typeof value === "string"))
+        || record.kind !== "question" && record.kind !== "act" && record.kind !== "claim-review") return corrupt(index + 1);
+      if (record.kind === "claim-review") {
+        try {
+          parseClaimReview(record.entry);
+        } catch {
+          return corrupt(index + 1);
+        }
+      }
     }
     requestIds.add(body.requestId);
     transactions.push({ ...body, digest } as unknown as Transaction);
@@ -52,6 +63,14 @@ export function readTransactions(content: string): Transaction[] {
   if (transactions.length !== manifest.revision) return corrupt(Math.min(transactions.length, manifest.revision) + 2);
   if ((transactions.at(-1)?.digest ?? null) !== manifest.head) return corrupt(1);
   return transactions;
+}
+
+export function parseClaimReview(raw: unknown): Entry {
+  const entry = parseEntry(raw, { live: false });
+  if (entry.stream.slot !== "claim" || entry.subjectVersion !== entry.stream.subjectRef) {
+    throw new Error("A base review must address the exact claim version in the claim stream");
+  }
+  return entry;
 }
 
 export function encodeTransactions(transactions: readonly Transaction[]): string {

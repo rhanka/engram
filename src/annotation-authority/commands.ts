@@ -9,16 +9,24 @@ import type { Question } from "./questions.js";
 import { REJECT_REASONS } from "../annotation-trust/types.js";
 import type { FileDecision } from "./work-list.js";
 
+function revisionNumber(value: string, minimum = 0): number {
+  const result = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(result) || result < minimum) {
+    throw new Error("Supply a valid integer revision");
+  }
+  return result;
+}
+
 function verdict(opts: { confirm?: string; correct?: string; reject?: string; reason?: string }): FileDecision["verdict"] {
   const actions = [opts.confirm, opts.correct, opts.reject].filter(value => value !== undefined);
   if (actions.length > 1) throw new Error("Choose one judgement of the displayed proposal");
   if (opts.reject !== undefined) {
     const reason = REJECT_REASONS.find(value => value === opts.reason);
     if (!reason) throw new Error(`Choose a rejection reason from ${REJECT_REASONS.join(", ")}`);
-    return { kind: "reject", judged: Number(opts.reject), reason };
+    return { kind: "reject", judged: revisionNumber(opts.reject, 1), reason };
   }
-  if (opts.confirm !== undefined) return { kind: "confirm", judged: Number(opts.confirm) };
-  if (opts.correct !== undefined) return { kind: "correct", judged: Number(opts.correct) };
+  if (opts.confirm !== undefined) return { kind: "confirm", judged: revisionNumber(opts.confirm, 1) };
+  if (opts.correct !== undefined) return { kind: "correct", judged: revisionNumber(opts.correct, 1) };
   return undefined;
 }
 
@@ -44,6 +52,11 @@ export function registerAnnotationAuthorityCommands(program: Command): void {
     .action(opts => print(repository(opts).coverage()));
   project(authority.command("trail <subject-ref> <slot>").description("Read a question's decisions and supporting snapshots"))
     .action((subjectRef, slot, opts) => print(repository(opts).trail(subjectRef, slot)));
+  project(authority.command("import-claim-review <json>").description("Import a base annotation entry for a captured claim"))
+    .requiredOption("--revision <number>", "Expected journal revision")
+    .action((file, opts) => print(repository(opts).importClaimReview(
+      JSON.parse(readFileSync(file, "utf8")), revisionNumber(opts.revision),
+    )));
   project(authority.command("inspect-identities").description("Inspect registry collisions before loading the corpus"))
     .action(opts => {
       const repo = repository(opts);
@@ -81,10 +94,10 @@ export function registerAnnotationAuthorityCommands(program: Command): void {
       const action = verdict(opts);
       const decision = repo.decide({
         stream: selected.stream, version: opts.version, code, actor: opts.actor, functions: opts.function,
-        revision: Number(opts.revision), requestId: opts.requestId ?? randomUUID(),
+        revision: revisionNumber(opts.revision), requestId: opts.requestId ?? randomUUID(),
         ...(action ? { verdict: action } : {}),
       });
-      print(context ? { decision, ontology_patches: identityPatches(decision, context) } : decision);
+      print(context ? { decision, ontology_patches: identityPatches(decision, context, repo.journal.read().records) } : decision);
     });
   project(authority.command("decide-distinct <json>").description("Decide a group from an inspect-identities result"))
     .requiredOption("--revision <number>", "Expected journal revision")
@@ -95,7 +108,7 @@ export function registerAnnotationAuthorityCommands(program: Command): void {
       const questions = JSON.parse(readFileSync(file, "utf8")) as Question[];
       print(repository(opts).decideDistinct({
         questions: questions.map(({ stream, subjectVersion }) => ({ stream, version: subjectVersion })),
-        actor: opts.actor, functions: opts.function, revision: Number(opts.revision), requestId: opts.requestId ?? randomUUID(),
+        actor: opts.actor, functions: opts.function, revision: revisionNumber(opts.revision), requestId: opts.requestId ?? randomUUID(),
       }));
     });
 }
