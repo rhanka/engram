@@ -52,6 +52,7 @@ import { safeExecGit } from "./git.js";
 import { safeGitRevParse } from "./git.js";
 import { engramEnv } from "./env.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
+import { authorityProjectRoot } from "./annotation-authority/collection.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
 import { normalizeLanguageSelection } from "./description-language.js";
@@ -219,7 +220,8 @@ function loadLinkRuntimeContext(profileStatePath: string): LinkRuntimeContext {
       registries[file.slice(0, -".json".length)] = readJson<RegistryRecord[]>(join(registriesDir, file));
     }
   }
-  const root = projectConfig?.configDir ?? dirname(resolve(state.project_config_path));
+  const root = profile.annotation_authority ? authorityProjectRoot(state.project_config_path)
+    : projectConfig?.configDir ?? dirname(resolve(state.project_config_path));
   const detection = readJson<DetectionResult>(join(profileDir, "semantic-detection.json"));
   return {
     root,
@@ -531,6 +533,7 @@ function printOntologyPatchResult(result: {
 function ensureCliExtractionShape(value?: Partial<Extraction> | null): Extraction {
   return {
     ...(value?.provenance ? { provenance: value.provenance } : {}),
+    ...(Array.isArray(value?.mentions) ? { mentions: value.mentions } : {}),
     nodes: value?.nodes ?? [],
     edges: value?.edges ?? [],
     hyperedges: value?.hyperedges ?? [],
@@ -1170,6 +1173,11 @@ const cachedPath = workingFile('cached.json');
 const freshPath = workingFile('semantic_new.json');
 const cached = fs.existsSync(cachedPath) ? JSON.parse(fs.readFileSync(cachedPath, 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
 const fresh = fs.existsSync(freshPath) ? JSON.parse(fs.readFileSync(freshPath, 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
+
+const { captureAnnotationDocuments } = require('@sentropic/engram');
+const incrementalPath = workingFile('incremental.json');
+const detection = fs.existsSync(incrementalPath) ? JSON.parse(fs.readFileSync(incrementalPath, 'utf-8')) : {};
+captureAnnotationDocuments(process.cwd(), '.engram', [fresh], { deleted: detection.deleted_files });
 
 const allNodes = [...cached.nodes, ...(fresh.nodes || [])];
 const allEdges = [...cached.edges, ...(fresh.edges || [])];
@@ -3613,10 +3621,13 @@ export async function main(): Promise<void> {
 
       assertValid(fragment);
       mkdirSync(dirname(graphPath), { recursive: true });
-      const authority = projectAnnotationAuthority(process.cwd());
+      const graphDir = dirname(graphPath);
+      const configPath = discoverProjectConfig(graphDir).path ?? discoverProjectConfig(dirname(graphDir)).path;
+      const root = configPath ? authorityProjectRoot(configPath) : graphDir;
+      const authority = projectAnnotationAuthority(root);
       const graph = buildMerge([fragment], {
         graphPath,
-        ...(authority ? { annotationDocumentsDir: dirname(graphPath) } : {}),
+        ...(authority ? { root, annotationDocumentsDir: graphDir } : {}),
       });
       toJson(graph, new Map(), graphPath, { force: true });
       console.log(
@@ -3884,9 +3895,10 @@ export async function main(): Promise<void> {
         if (authority) {
           writeClaimDocuments(paths.stateDir, [
             ensureCliExtractionShape(astExtraction),
-            ...(directFragments ?? (semanticWasMergedByAssistant ? [] : [ensureCliExtractionShape(semanticExtraction)])),
+            ...(directFragments ?? [semanticExtraction]),
           ], { root, deleted: rawDetection.deleted_files,
-            inventory: Object.values(rawDetection.files).flat(), inspected: directFiles });
+            inventory: Object.values(rawDetection.files).flat(), inspected: directFiles,
+            preserveCurrent: semanticWasMergedByAssistant });
         }
         const merged = makeExtractionPortable(mergeCliAstAndSemantic(astExtraction, semanticExtraction), root);
         if (opts.cluster === false) {
@@ -4672,7 +4684,7 @@ export async function main(): Promise<void> {
       }
 
       const result = await linkEntities({
-        root: runtime.profile.annotation_authority ? requestedRoot : runtime.root,
+        root: runtime.root,
         profile: runtime.profile,
         registries: runtime.registries,
         sourceFiles: runtime.sourceFiles,
@@ -4698,7 +4710,7 @@ export async function main(): Promise<void> {
         writeEntityLinkingArtifacts(dirname(outputPath), runtime.profile, result);
         if (result.authorityQuestions?.length) {
           const { openRepositoryAnnotationAuthority } = await import("./annotation-authority/repository.js");
-          openRepositoryAnnotationAuthority(requestedRoot, { stateDir: runtime.stateDir }).sync(undefined, result.authorityQuestions);
+          openRepositoryAnnotationAuthority(runtime.root, { stateDir: runtime.stateDir }).sync(undefined, result.authorityQuestions);
         }
         console.log(
           `link: wrote ${result.occurrences.length} occurrence(s) from ${result.scannedDocuments} document(s) to ${outputPath}.`,
