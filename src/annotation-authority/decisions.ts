@@ -62,6 +62,10 @@ function lastCoverage(frames: readonly AuthorityFrame[], entries: readonly Entry
   let failure: CoverageCause | null = null;
   for (const frame of frames) {
     if (!movesHead(frame.entry)) continue;
+    const entry = frame.entry;
+    if (entry.action.kind === "reject" && reduceEntries(entries.slice(0, entry.revision), {
+      stream: entry.stream, subjectVersion: entry.subjectVersion ?? "", vocabulary: answerVocabulary(),
+    }).human?.decision !== entry.revision) continue;
     const checked = checkedRight(frame, entries, last?.right);
     if (typeof checked === "string") failure = checked;
     else if (checked) {

@@ -29,3 +29,26 @@ it("persists the work list and enforces rights without an application", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it("records a model suggestion and only lets an authorized person confirm it", () => {
+  const dir = mkdtempSync(join(process.cwd(), "annotation-proposal-test-"));
+  try {
+    const journal = new AnnotationFileJournal(join(dir, "annotation-authority.jsonl"));
+    const { snapshot } = buildAuthorityTables({ area: "harbour", function: "editor" }, {});
+    const question = makeQuestion({ kind: "mention", scopeRef: "project", about: "Person", area: "harbour",
+      key: ["notice", 0, 10], inputs: ["A", "B"], answers: ["record/A", "record/B", "none-of-these"],
+      evidence: { proposal: { code: "record/A", model: "example-model" } } });
+    publishQuestions(journal, [question], snapshot, "2026-01-01");
+    expect(listJournalQuestions(journal, snapshot, "2026-01-01")[0]?.answer)
+      .toMatchObject({ state: "awaiting-decision", proposal: "record/A" });
+    const command = { stream: question.stream, version: question.subjectVersion, code: "record/A",
+      actor: "reviewer", functions: ["visitor"], revision: 1, requestId: "d00b5a00-0000-4000-8000-000000000001",
+      verdict: { kind: "confirm", judged: 1 } as const };
+    expect(() => decideInJournal(journal, snapshot, command)).toThrow("without-right");
+    decideInJournal(journal, snapshot, { ...command, functions: ["editor"] });
+    expect(listJournalQuestions(journal, snapshot, "2026-01-01")[0]?.answer)
+      .toMatchObject({ state: "decided", decision: 2, code: "record/A" });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
