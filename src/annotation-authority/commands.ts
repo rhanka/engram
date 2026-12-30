@@ -52,6 +52,19 @@ export function registerAnnotationAuthorityCommands(program: Command): void {
     .action(opts => print(repository(opts).coverage()));
   project(authority.command("trail <subject-ref> <slot>").description("Read a question's decisions and supporting snapshots"))
     .action((subjectRef, slot, opts) => print(repository(opts).trail(subjectRef, slot)));
+  project(authority.command("note <subject-ref> <slot> <text>").description("Leave a note on a question"))
+    .requiredOption("--version <digest>", "Version of the displayed question")
+    .requiredOption("--revision <number>", "Expected journal revision")
+    .requiredOption("--actor <ref>", "Reference for the note author")
+    .option("--request-id <uuid>", "Stable ID for an exact retry")
+    .action((subjectRef, slot, text, opts) => {
+      const repo = repository(opts);
+      const selected = repo.list().questions.find(({ question }) =>
+        question.stream.subjectRef === subjectRef && question.stream.slot === slot)?.question;
+      if (!selected) throw new Error("Question not found in the journal");
+      print(repo.note({ stream: selected.stream, version: opts.version, text, actor: opts.actor,
+        revision: revisionNumber(opts.revision), requestId: opts.requestId ?? randomUUID() }));
+    });
   project(authority.command("import-claim-review <json>").description("Import a base annotation entry for a captured claim"))
     .requiredOption("--revision <number>", "Expected journal revision")
     .action((file, opts) => print(repository(opts).importClaimReview(

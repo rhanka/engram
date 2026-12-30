@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Command } from "commander";
 import { expect, it, vi } from "vitest";
@@ -16,7 +17,7 @@ function writeProject(root: string): void {
       requires: { id: "annotation-trust-feedback", version: "0.2.3" },
       root: { area: "harbour", function: "editor" },
       claim_kinds: { duration: { on: "Permit", value: "days", compare: "exact",
-        area_from: "everywhere", period_from: "timeless", fields: { to: "valid_to" } } },
+        area_from: "everywhere", period_from: "timeless", fields: { from: "valid_from", to: "valid_to" } } },
     },
   }));
 }
@@ -44,12 +45,105 @@ it("captures two texts, lists the deciding function, decides and reads the fact 
     const { question, answer } = list.questions[0];
     expect(answer.deciders).toEqual(["editor"]);
     expect(question.citations.map((citation: { quote: string }) => citation.quote).sort()).toEqual(["30 days", "45 days"]);
+    const note = await run("note", question.stream.subjectRef, question.stream.slot, "Check the original permit",
+      "--version", question.subjectVersion, "--revision", String(list.revision), "--actor", "visitor");
+    expect(await run("trail", question.stream.subjectRef, question.stream.slot)).toContainEqual(note.records[0]);
+    expect(note.records[0].entry).toMatchObject({ stream: { slot: expect.stringMatching(/^note\//) },
+      action: { kind: "assert", value: { kind: "note", text: "Check the original permit" } } });
+    expect(await run("list")).toMatchObject({ questions: [{ answer: { state: "awaiting-decision" } }] });
     const chosen = question.evidence.sides.find((position: { value: number }) => position.value === 30);
     await run("decide", question.stream.subjectRef, question.stream.slot, `prevails/${chosen.id}`, "--version",
-      question.subjectVersion, "--revision", String(list.revision), "--actor", "reviewer", "--function", "editor");
+      question.subjectVersion, "--revision", String(note.revision), "--actor", "reviewer", "--function", "editor");
     expect(await run("fact", "permit", "duration")).toMatchObject({ state: "decided", values: [30] });
   } finally {
     output.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("keeps incomplete dates visible without disrupting sync for valid claims", () => {
+  const root = mkdtempSync(join(process.cwd(), "annotation-invalid-period-test-"));
+  try {
+    writeProject(root);
+    captureAnnotationDocuments(root, join(root, ".engram"), [{
+      edges: [], nodes: [permit("guide.md", 30), permit("notice.md", 45), permit("draft.md", 20, "TBD"),
+        permit("draft2.md", 10, "2026-02-30"), permit("draft3.md", 15, "2026-01-01T00:00:00Z")],
+    }]);
+    const repo = openRepositoryAnnotationAuthority(root);
+    repo.sync("2026-01-01");
+    expect(repo.list().questions).toMatchObject([{ question: { kind: "conflict" } }]);
+    expect(repo.fact({ subject: "permit", kind: "duration", date: "2026-01-01" }).incomplete).toHaveLength(3);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("syncs a withdrawn period strictly inside the surviving claim's period", () => {
+  const root = mkdtempSync(join(process.cwd(), "annotation-withdrawn-period-test-"));
+  try {
+    writeProject(root);
+    const stateDir = join(root, ".engram");
+    captureAnnotationDocuments(root, stateDir, [{
+      edges: [], nodes: [
+        { ...permit("guide.md", 30, "2025-03-01"), valid_from: "2025-02-01" },
+        { ...permit("notice.md", 45, "2025-12-31"), valid_from: "2025-01-01" },
+      ],
+    }]);
+    const repo = openRepositoryAnnotationAuthority(root);
+    const date = "2026-01-01";
+    const revision = repo.sync(date);
+    const { question } = repo.list(date).questions[0]!;
+    repo.decide({ stream: question.stream, version: question.subjectVersion, code: "none-holds",
+      actor: "editor", functions: ["editor"], revision, requestId: randomUUID() });
+    captureAnnotationDocuments(root, stateDir, [], { deleted: ["guide.md"] });
+    repo.sync(date);
+    expect(repo.list(date).questions).toMatchObject([{ answer: { state: "reopened", previous: "none-holds" } }]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("keeps decisions for sibling areas and a later historical observation on resync", () => {
+  const root = mkdtempSync(join(process.cwd(), "annotation-area-windows-test-"));
+  try {
+    writeProject(root);
+    const config = join(root, "profile.json");
+    const profile = JSON.parse(readFileSync(config, "utf8"));
+    profile.annotation_authority.tables = { areas: "areas", grants: "grants" };
+    writeFileSync(config, JSON.stringify(profile));
+    writeFileSync(join(root, "engram.yaml"), [
+      "profile:", "  path: profile.json", "inputs:", "  corpus: [.]",
+      "  registries: [areas.csv, grants.csv]",
+    ].join("\n"));
+    writeFileSync(join(root, "areas.csv"), "id,parent\nharbour,\nnorth,harbour\nsouth,harbour\n");
+    writeFileSync(join(root, "grants.csv"), [
+      "id,source,claimKind,area,from,to,basis_file,basis_quote,reading",
+      "g1,guide.md,duration,harbour,,,act.md,Guide is authoritative,stated",
+      "g2,notice.md,duration,north,2026-07-01,,act.md,Notice is authoritative,stated",
+      "g3,notice.md,duration,south,,,act.md,Notice is authoritative,stated",
+    ].join("\n"));
+    captureAnnotationDocuments(root, join(root, ".engram"), [{
+      edges: [], nodes: [permit("guide.md", 30), permit("notice.md", 45)],
+    }]);
+    const repo = openRepositoryAnnotationAuthority(root);
+    const date = "2026-01-01";
+    let revision = repo.sync(date);
+    for (const { question } of repo.list(date).questions.filter(item => item.question.kind === "source-rank")) {
+      revision = repo.decide({ stream: question.stream, version: question.subjectVersion, code: "reference",
+        actor: "editor", functions: ["editor"], revision, requestId: randomUUID() }).revision;
+    }
+    repo.sync(date);
+    const conflicts = repo.list(date).questions.filter(item => item.question.kind === "conflict" && item.question.area !== "harbour");
+    expect(conflicts.map(item => item.question.area).sort()).toEqual(["north", "south"]);
+    for (const { question } of conflicts) {
+      repo.decide({ stream: question.stream, version: question.subjectVersion, code: "none-holds",
+        actor: "editor", functions: ["editor"], revision: repo.journal.read().revision, requestId: randomUUID() });
+    }
+    const before = repo.journal.read().revision;
+    expect(repo.sync(date)).toBe(before);
+    expect(repo.list(date).questions.filter(item => conflicts.some(prior => prior.question.area === item.question.area
+      && item.question.kind === "conflict")).map(item => item.answer.state)).toEqual(["decided", "decided"]);
+  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
@@ -64,6 +158,24 @@ it("publishes a conflict with only upper period bounds after the overlap ends", 
     const repo = openRepositoryAnnotationAuthority(root);
     repo.sync("2026-01-01");
     expect(repo.list("2026-01-01").questions).toMatchObject([{ question: { kind: "conflict" } }]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("lists uncompared documents found only in the graph alongside captured documents", () => {
+  const root = mkdtempSync(join(process.cwd(), "annotation-coverage-test-"));
+  try {
+    writeProject(root);
+    const stateDir = join(root, ".engram");
+    captureAnnotationDocuments(root, stateDir, [{ edges: [], nodes: [permit("captured.md", 30)] }]);
+    writeFileSync(join(stateDir, "graph.json"), JSON.stringify({ nodes: [
+      permit("captured.md", 30), permit("not-captured.md", 45),
+      { ...permit("src/index.ts", 10), file_type: "code" },
+    ] }));
+    expect(openRepositoryAnnotationAuthority(root).coverage()).toEqual({
+      captured: ["captured.md"], notCompared: ["not-captured.md"],
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

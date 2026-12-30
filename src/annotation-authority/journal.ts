@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { reduceEntries } from "../annotation-trust/reduce.js";
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { checkAuthorityAct, type AuthorityFrame } from "./decisions.js";
-import { encodeTransactions, parseClaimReview, readTransactions, type AuthorityRecord, type Transaction } from "./journal-format.js";
+import { checkNote, encodeTransactions, parseClaimReview, readTransactions, type AuthorityRecord, type Transaction } from "./journal-format.js";
 import { streamKey } from "./questions.js";
 
 export type JournalState = { revision: number; records: readonly AuthorityRecord[] };
@@ -120,6 +120,7 @@ export class AnnotationFileJournal implements AnnotationJournal {
       if (!records.length) throw new Error("No annotation authority records to write");
       const accepted = [...state.records];
       for (const record of records) {
+        if (record.kind === "note") checkNote(record);
         if (record.kind === "act") {
           if (!record.frame.question) throw new Error("Annotation act is missing the question snapshot");
           const reason = checkAuthorityAct(record.frame, framesFor(record.frame.entry.stream, accepted));

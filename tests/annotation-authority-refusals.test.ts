@@ -18,3 +18,13 @@ it("reports a merge already applied when a distinct pair later appears", () => {
   ]);
   expect(guard.conflictingMerges).toEqual(["prior"]);
 });
+
+it("scopes a mapping refusal to the named queue item", () => {
+  const guard = mergeRefusals([], [
+    { id: "item", operation: "reject_match", status: "rejected", target: { candidate_id: "A", mapping_id: "cand-1" } },
+    { id: "candidate", operation: "reject_match", status: "applied", target: { candidate_id: "C" } },
+  ]);
+  expect(guard.blocked("A", "B", "cand-1")).toBe(true);
+  expect(guard.blocked("A", "B", "cand-2")).toBe(false);
+  expect(guard.blocked("C", "D")).toBe(true);
+});
