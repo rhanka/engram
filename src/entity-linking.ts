@@ -350,9 +350,7 @@ export async function detectLlm(
 function shouldTriggerLlm(
   verifiedZero: RawCandidate[],
   config: OntologyLinkLlmConfig,
-  registryIndex: RegistryIndex,
-  normalizer: EntityNormalizer,
-  mode: "exact" | "none",
+  resolution: (candidate: RawCandidate) => TypedEntityOccurrenceV1["resolution"],
 ): boolean {
   const count = verifiedZero.length;
   switch (config.trigger) {
@@ -362,9 +360,7 @@ function shouldTriggerLlm(
       return count < (config.min_candidates ?? 1);
     case "unresolved_candidates": {
       if (count === 0) return true;
-      return verifiedZero.some(
-        (candidate) => resolveEntityCandidate(candidate, registryIndex, normalizer, mode).resolution !== "linked",
-      );
+      return verifiedZero.some(candidate => resolution(candidate) !== "linked");
     }
     default:
       return false;
@@ -680,7 +676,31 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
   const indexCache = new Map<string, RegistryIndex>();
   let scannedDocuments = 0;
 
-  for (const rawPath of Array.from(new Set(input.sourceFiles.map((file) => resolve(file)))).sort()) {
+  function describeAuthorityMention(candidate: RawCandidate, type: LinkingType, registryIndex: RegistryIndex) {
+    if (!authority || !declaration || type.linking.resolve.mode !== "exact") return undefined;
+    const document = documents.get(candidate.source_file)!;
+    const edition = lookupSource({ file: candidate.source_file, docSha: document.docSha }, authority.tables.sources);
+    const paragraphBreak = /\r?\n[ \t]*\r?\n/;
+    const before = document.text.slice(0, candidate.offsets.start).split(paragraphBreak).at(-1) ?? "";
+    const after = document.text.slice(candidate.offsets.end).split(paragraphBreak, 1)[0];
+    const paragraph = `${before}${candidate.raw_span}${after ?? ""}`.trim();
+    const paragraphOffset = before.trimStart().length;
+    const citation = { source_file: candidate.source_file, docSha: document.docSha,
+      quote: paragraph, ...(candidate.page === null ? {} : { page: candidate.page }) };
+    const records = (input.registries[type.registryId] ?? []).filter(record => registryIndex.ids.has(record.id));
+    const candidates = describeCandidates(records, {
+      raw: candidate.raw_span, paragraph, paragraphOffset,
+      normalize: type.normalizer, proposed: candidate.registry_record_id,
+      recordColumns: declaration.records[type.registryId], area: edition?.area ?? undefined,
+      date: edition?.dated ?? undefined, areas: authority.tables.snapshot.areas, citation,
+      neighbours: input.authorityNeighbours?.(candidate.source_file, paragraph)
+        ?? knownNeighbours?.(candidate.source_file, paragraph, candidate.offsets.start - paragraphOffset,
+          type.registryId, records.map(record => record.id)),
+    });
+    return { candidates, document, edition, paragraph, citation };
+  }
+
+  for (const rawPath of Array.from(new Set(input.sourceFiles.map(file => resolve(authority ? input.root : ".", file)))).sort()) {
     let rawSource: string;
     try {
       rawSource = readFileSync(rawPath, "utf-8");
@@ -750,7 +770,11 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
       //    $0 detectors, only when its declared trigger fires, and its output is
       //    relocated verbatim then resolved by the SAME exact/none resolver.
       const llmConfig = llmConfigFromDetectors(nodeType.linking.detect);
-      if (llmConfig && shouldTriggerLlm(verifiedZero, llmConfig, registryIndex, nodeType.normalizer, nodeType.linking.resolve.mode)) {
+      if (llmConfig && shouldTriggerLlm(verifiedZero, llmConfig, candidate => {
+        const described = describeAuthorityMention(candidate, nodeType, registryIndex);
+        return described ? chooseMention(described.candidates).resolution
+          : resolveEntityCandidate(candidate, registryIndex, nodeType.normalizer, nodeType.linking.resolve.mode).resolution;
+      })) {
         const skip = llmSkipReason(llmConfig, input.llmDryRun, input.llmProposer);
         if (skip) {
           issues.push(issue(skip.code, skip.severity, nodeType.nodeType, `${skip.message} (${label})`, [`source:${label}`, `registry:${nodeType.registryId}`]));
@@ -791,23 +815,10 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
     const registryIndex = indexCache.get(key)!;
     let resolution = resolveEntityCandidate(candidate, registryIndex, type.normalizer, type.linking.resolve.mode);
     let candidates: TypedEntityOccurrenceV1["candidates"];
-    if (authority && declaration && type.linking.resolve.mode === "exact") {
-      const document = documents.get(candidate.source_file)!;
-      const edition = lookupSource({ file: candidate.source_file, docSha: document.docSha }, authority.tables.sources);
-      const paragraphBreak = /\r?\n[ \t]*\r?\n/;
-      const before = document.text.slice(0, candidate.offsets.start).split(paragraphBreak).at(-1);
-      const after = document.text.slice(candidate.offsets.end).split(paragraphBreak, 1)[0];
-      const paragraph = `${before ?? ""}${candidate.raw_span}${after ?? ""}`.trim();
-      const citation = { source_file: candidate.source_file, docSha: document.docSha,
-        quote: paragraph, ...(candidate.page === null ? {} : { page: candidate.page }) };
-      const records = (input.registries[type.registryId] ?? []).filter(record => registryIndex.ids.has(record.id));
-      candidates = describeCandidates(records, {
-        raw: candidate.raw_span, paragraph, normalize: type.normalizer, proposed: candidate.registry_record_id,
-        recordColumns: declaration.records[type.registryId], area: edition?.area ?? undefined,
-        date: edition?.dated ?? undefined, areas: authority.tables.snapshot.areas, citation,
-        neighbours: input.authorityNeighbours?.(candidate.source_file, paragraph)
-          ?? knownNeighbours?.(candidate.source_file, paragraph, type.registryId, records.map(record => record.id)),
-      });
+    const described = describeAuthorityMention(candidate, type, registryIndex);
+    if (authority && declaration && described) {
+      const { document, edition, paragraph, citation } = described;
+      candidates = described.candidates;
       resolution = chooseMention(candidates);
       if (candidates.some(item => !item.setAside)) {
         const question = mentionQuestion({

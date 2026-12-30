@@ -30,3 +30,13 @@ it("keeps a model-only hint pending", () => {
   const candidates = describeCandidates(records, { ...context, raw: "the clerk", paragraph: "Signed by the clerk." });
   expect(chooseMention(candidates)).toMatchObject({ resolution: "unlinked", candidateIds: ["P-131"] });
 });
+
+it("binds quoted identifiers only to the mention they qualify", () => {
+  const paragraph = "Approved by John Smith (P-999), signed by Ada Brenn.";
+  const people = [...records, record("P-999", "John Smith", [], "editor", "2020-01-01")];
+  expect(chooseMention(describeCandidates(people, { ...context, paragraph })))
+    .toMatchObject({ resolution: "ambiguous", candidateIds: ["P-014", "P-131", "P-207"] });
+  expect(chooseMention(describeCandidates(people, {
+    ...context, raw: "P-131", paragraph: "Ada Brenn (P-131) and Ada Brenn (P-014)",
+  }))).toMatchObject({ resolution: "linked", registryRecordId: "P-131" });
+});
