@@ -9,9 +9,13 @@ export function cgroupAvailableBytes(readFile = (path: string) => readFileSync(p
       return readFile(path);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      return undefined;
     }
   };
-  const group = /^0::(\/.*)$/m.exec(readOptional("/proc/self/cgroup") ?? "")?.[1] ?? "/";
+  const membership = readFile("/proc/self/cgroup");
+  if (/^\d+:[^:]+:/m.test(membership)) return Infinity; // v1 or hybrid
+  const group = /^0::(\/.*)$/m.exec(membership)?.[1];
+  if (!group) return Infinity;
 
   const unescape = (path: string) => path.replace(/\\([0-7]{3})/g, (_, octal) => String.fromCharCode(parseInt(octal, 8)));
   const mounts: Array<{ root: string; mount: string }> = [];
@@ -34,10 +38,14 @@ export function cgroupAvailableBytes(readFile = (path: string) => readFileSync(p
       const max = readOptional(posix.join(dir, "memory.max"))?.trim();
       if (max !== undefined && max !== "max") {
         const current = readFile(posix.join(dir, "memory.current")).trim();
-        if (!/^\d{1,20}$/.test(max) || !/^\d{1,20}$/.test(current)) {
+        const stat = readFile(posix.join(dir, "memory.stat"));
+        const file = /^inactive_file (\d+)$/m.exec(stat)?.[1];
+        const slab = /^slab_reclaimable (\d+)$/m.exec(stat)?.[1];
+        if (!/^\d{1,20}$/.test(max) || !/^\d{1,20}$/.test(current) || file === undefined) {
           throw new Error("Cannot read cgroup v2 memory headroom");
         }
-        available = Math.min(available, Math.max(0, Number(max) - Number(current)));
+        const used = Math.max(0, Number(current) - Number(file) - Number(slab ?? 0));
+        available = Math.min(available, Math.max(0, Number(max) - used));
       }
       if (dir === mount) break;
       dir = posix.dirname(dir);

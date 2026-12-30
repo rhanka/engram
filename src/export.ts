@@ -208,6 +208,7 @@ function isCommunityLabelOptions(
   return !(value instanceof Map) && (
     Object.prototype.hasOwnProperty.call(value, "communityLabels") ||
     Object.prototype.hasOwnProperty.call(value, "force") ||
+    Object.prototype.hasOwnProperty.call(value, "freshnessRoot") ||
     Object.prototype.hasOwnProperty.call(value, "memoryHighWaterCursor")
   );
 }

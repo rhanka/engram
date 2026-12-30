@@ -1,5 +1,5 @@
 import {
-  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
+  copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync,
   renameSync, rmSync, writeFileSync,
 } from "node:fs";
 import { freemem } from "node:os";
@@ -14,14 +14,26 @@ import { resolveEngramPaths } from "./paths.js";
 import { acquireSharedRebuildLock, type RebuildLock } from "./rebuild-lock.js";
 import type { EngramInputScopeMode, InputScopeSource } from "./types.js";
 
+type MemoryReading = { mb: number; source: string; defaultFloorMb?: number };
+
 export function availableMemoryMb(
   platform = process.platform,
   readMeminfo = () => readFileSync("/proc/meminfo", "utf8"),
   freeBytes = freemem,
   readCgroup?: (path: string) => string,
-): number | undefined {
-  if (platform === "darwin") return undefined;
+): MemoryReading {
+  if (platform === "darwin") {
+    // Free pages alone exclude reclaimable memory on macOS.
+    return { mb: freeBytes() / 1024 ** 2, source: "os.freemem() on macOS", defaultFloorMb: 512 };
+  }
+  if (platform === "win32") return { mb: freeBytes() / 1024 ** 2, source: "os.freemem() on Windows" };
   if (platform === "linux") {
+    let cgroup = Infinity;
+    try {
+      cgroup = cgroupAvailableBytes(readCgroup) / 1024 ** 2;
+    } catch {
+      // Missing or unreadable cgroup files fall back to MemAvailable.
+    }
     let host: number | undefined;
     try {
       const available = /^MemAvailable:\s+(\d+)\s+kB$/m.exec(readMeminfo());
@@ -29,9 +41,44 @@ export function availableMemoryMb(
     } catch {
       // Procfs may be unavailable on a minimal Linux installation.
     }
-    return Math.min(host ?? freeBytes() / 1024 ** 2, cgroupAvailableBytes(readCgroup) / 1024 ** 2);
+    if (Number.isFinite(cgroup) && cgroup <= (host ?? Infinity)) return { mb: cgroup, source: "Linux cgroup v2" };
+    if (host !== undefined) return { mb: host, source: "/proc/meminfo MemAvailable" };
+    throw new Error("Available memory reading unavailable (Linux cgroup v2 and /proc/meminfo MemAvailable)");
   }
-  return freeBytes() / 1024 ** 2;
+  throw new Error(`Available memory reading unavailable on ${platform}`);
+}
+
+export function checkAutomaticRebuildMemory(
+  env = process.env,
+  readMemory: () => MemoryReading | undefined = availableMemoryMb,
+): string {
+  const reading = readMemory();
+  if (!reading || !Number.isFinite(reading.mb) || reading.mb < 0) {
+    throw new Error("Available memory reading unavailable");
+  }
+  const defaultFloor = reading.defaultFloorMb ?? 2048;
+  const override = engramEnvNumber("ENGRAM_HOOK_REBUILD_MIN_FREE_MB", defaultFloor, env);
+  const floor = override >= 0 ? override : defaultFloor;
+  const description = `${reading.source}, ${Math.floor(reading.mb)} MiB available, ${floor} MiB required`;
+  if (reading.mb < floor) throw new Error(`low memory (${description})`);
+  return description;
+}
+
+export function skipAutomaticRebuild(
+  stateDir: string,
+  caller: "hook" | "watch",
+  reason: unknown,
+  report = console.log,
+): void {
+  let markerError = "";
+  try {
+    mkdirSync(stateDir, { recursive: true });
+    writeFileSync(join(stateDir, "needs_update"), "1", "utf8");
+  } catch {
+    markerError = " (could not write needs_update)";
+  }
+  const message = reason instanceof Error ? reason.message : String(reason);
+  report(`[engram ${caller}] Rebuild skipped: ${message.split(/[\r\n]/)[0] || "guard failed"}${markerError}`);
 }
 
 export function hookRebuildHeapArg(env = process.env): string {
@@ -41,6 +88,7 @@ export function hookRebuildHeapArg(env = process.env): string {
 }
 
 const CITATIONS = "ontology/citations.json";
+const STAGE_PREFIX = ".hook-rebuild-";
 const STAGED_INPUTS = ["graph.json", CITATIONS, ".engram_labels.json", "manifest.json"];
 const STAGED_OUTPUTS = [
   ".engram_detect.json", "scope.json", "manifest.json", ".engram_labels.json",
@@ -74,11 +122,11 @@ export function launchHookRebuild(
       "process.exitCode = await rebuildHookGraph(...JSON.parse(process.argv[2])) ? 0 : 1;" +
       "} finally { process.off('disconnect', abort); if (process.connected) process.disconnect(); }",
     entryUrl, JSON.stringify([root, scope, false, stage]),
-  ], { cwd: root, env, detached, stdio: ["ignore", "pipe", "pipe", "ipc", lock?.fd ?? "ignore"] });
+  ], { cwd: root, env, detached, stdio: ["ignore", "pipe", "pipe", "ipc"] });
   if (child.pid !== undefined) {
     try {
-      // On Windows, publish the worker's claim before allowing it to run.
-      const release = lock?.trackWorker?.(child.pid);
+      // Publish the worker's claim before allowing it to run.
+      const release = lock?.trackWorker(child.pid);
       if (release) child.once("exit", () => {
         try {
           release();
@@ -113,7 +161,7 @@ export async function runHookRebuild(
   clearStale: boolean,
   launch: (stage: string, heapArg: string, lock: RebuildLock) => RebuildChild,
   {
-    freeMb = availableMemoryMb, report = console.log, env = process.env,
+    freeMb, report = console.log, env = process.env,
     lockStateDir, timeoutMs = 10 * 60 * 1000,
   }: {
     freeMb?: () => number | undefined;
@@ -124,34 +172,29 @@ export async function runHookRebuild(
   } = {},
 ): Promise<void> {
   const paths = resolveEngramPaths({ root });
-  mkdirSync(paths.stateDir, { recursive: true });
-  const threshold = engramEnvNumber("ENGRAM_HOOK_REBUILD_MIN_FREE_MB", 2048, env);
-  const minFreeMb = threshold >= 0 ? threshold : 2048;
-  let reportedUnavailable = false;
-  const lowMemory = () => {
-    const available = freeMb();
-    if (available !== undefined) return available < minFreeMb;
-    if (!reportedUnavailable) report("[engram hook] Available-memory check skipped on macOS. The worker heap limit still applies.");
-    reportedUnavailable = true;
-    return false;
-  };
-  const skip = (reason: string) => {
-    writeFileSync(paths.needsUpdate, "1", "utf8");
-    report(`[engram hook] Rebuild skipped: ${reason}`);
+  const checkMemory = () => checkAutomaticRebuildMemory(env, freeMb && (() => {
+    const mb = freeMb();
+    return mb === undefined ? undefined : { mb, source: "provided memory reading" };
+  }));
+  let failure: Error | undefined;
+  const skip = (reason: unknown) => {
+    failure ??= reason instanceof Error ? reason : new Error(String(reason));
   };
 
   let stage: string | undefined;
   let lock: RebuildLock | undefined;
   try {
+    mkdirSync(paths.stateDir, { recursive: true });
     lock = acquireSharedRebuildLock(lockStateDir ?? paths.stateDir);
-    if (!lock) {
-      writeFileSync(paths.needsUpdate, "1", "utf8");
-      report("[engram hook] Rebuild already running");
-      return;
+    if (!lock) return skip("rebuild already running");
+    for (const entry of readdirSync(paths.stateDir, { withFileTypes: true })) {
+      if (entry.isDirectory() && /^\.hook-rebuild-[a-z\d]{6}$/i.test(entry.name)) {
+        rmSync(join(paths.stateDir, entry.name), { recursive: true, force: true });
+      }
     }
-    if (lowMemory()) return skip("low memory");
+    checkMemory();
     const head = safeGitRevParse(root, ["HEAD"]);
-    stage = mkdtempSync(join(paths.stateDir, ".hook-rebuild-"));
+    stage = mkdtempSync(join(paths.stateDir, STAGE_PREFIX));
     for (const name of STAGED_INPUTS) {
       const source = join(paths.stateDir, name);
       if (!existsSync(source)) continue;
@@ -159,7 +202,7 @@ export async function runHookRebuild(
       mkdirSync(dirname(target), { recursive: true });
       copyFileSync(source, target);
     }
-    if (lowMemory()) return skip("low memory");
+    checkMemory();
 
     const child = launch(stage, hookRebuildHeapArg(env), lock);
     let output = "";
@@ -168,10 +211,10 @@ export async function runHookRebuild(
     child.stdout.on("data", (chunk: Buffer) => { output = tail(output, chunk); });
     child.stderr.on("data", (chunk: Buffer) => { stderr = tail(stderr, chunk); });
 
-    let stopped: string | undefined;
-    const stop = (reason: string) => {
+    let stopped: Error | undefined;
+    const stop = (reason: unknown) => {
       if (stopped) return;
-      stopped = reason;
+      stopped = reason instanceof Error ? reason : new Error(String(reason));
       if (child.killGroup) {
         try {
           child.killGroup();
@@ -188,14 +231,11 @@ export async function runHookRebuild(
     const timeout = setTimeout(() => stop("worker timed out"), timeoutMs);
     const monitor = setInterval(() => {
       if (stopped) return;
-      let low: boolean;
       try {
-        low = lowMemory();
-      } catch {
-        stop("available memory reading failed");
-        return;
+        checkMemory();
+      } catch (error) {
+        stop(error);
       }
-      if (low) stop("low memory");
     }, 1000);
     let code: number | null;
     let drain: ReturnType<typeof setTimeout> | undefined;
@@ -224,7 +264,7 @@ export async function runHookRebuild(
       if (/heap out of memory|reached heap limit/i.test(stderr)) return skip("heap limit exceeded");
       return skip(stderr.trim().split(/\r?\n/)[0] || output.trim().split(/\r?\n/).at(-1) || "worker failed");
     }
-    if (lowMemory()) return skip("low memory");
+    const memoryDescription = checkMemory();
     if (safeGitRevParse(root, ["HEAD"]) !== head) return skip("HEAD changed during rebuild");
 
     // The worker can be killed at any point. Publish only after it succeeds,
@@ -237,14 +277,21 @@ export async function runHookRebuild(
       renameSync(source, target);
     }
     if (clearStale) markLifecycleAnalyzed(root);
+    report(`[engram hook] Memory check: ${memoryDescription}`);
     if (output.trim()) report(output.trim());
   } catch (error) {
-    skip(error instanceof Error ? error.message.split(/\r?\n/)[0]! : "worker failed");
+    skip(error);
   } finally {
     try {
       if (stage) rmSync(stage, { recursive: true, force: true });
-    } finally {
-      lock?.release();
+    } catch (error) {
+      skip(error);
     }
+    try {
+      lock?.release();
+    } catch (error) {
+      skip(error);
+    }
+    if (failure) skipAutomaticRebuild(paths.stateDir, "hook", failure, report);
   }
 }

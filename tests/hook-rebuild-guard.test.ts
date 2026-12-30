@@ -6,12 +6,14 @@ import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Graph from "graphology";
 import { persistGraphWithCitations } from "../src/export.js";
+import { scanPortableEngramArtifacts } from "../src/portable-artifacts.js";
 import { resolveGitContext } from "../src/git.js";
 import { acquireSharedRebuildLock, rebuildLockStateDir } from "../src/rebuild-lock.js";
 import { acquireRebuildLock } from "../src/watch.js";
 import * as cli from "../src/cli.js";
 import {
   availableMemoryMb,
+  checkAutomaticRebuildMemory,
   hookRebuildHeapArg,
   launchHookRebuild,
   runHookRebuild,
@@ -97,6 +99,25 @@ describe("hook rebuild guards", () => {
     }
   });
 
+  it.skipIf(process.platform === "win32")("passes no lock descriptor to the worker", async () => {
+    const module = `import { fstatSync } from "node:fs";
+      export function rebuildHookGraph() {
+        try { return !fstatSync(4).isFile(); } catch (error) {
+          return error.code === "EBADF";
+        }
+      }`;
+    const lock = acquireSharedRebuildLock(state)!;
+    try {
+      const child = launchHookRebuild(
+        `data:text/javascript,${encodeURIComponent(module)}`,
+        root, { mode: "auto", source: "default-auto" }, state, "--max-old-space-size=128", lock,
+      );
+      expect(await once(child, "close")).toEqual([0, null]);
+    } finally {
+      lock.release();
+    }
+  });
+
   it("shares the hook lock with watch", async () => {
     git("init", "--quiet");
     const watchLock = acquireRebuildLock(root);
@@ -132,14 +153,47 @@ describe("hook rebuild guards", () => {
     expect(JSON.parse(readFileSync(destination, "utf8")).graph.built_from_commit).toBe(head);
   });
 
-  it("uses MemAvailable on Linux, freemem as fallback, and skips the gate on macOS", () => {
+  it("preserves community labels with freshnessRoot as the only export option", () => {
+    const graph = new Graph();
+    graph.setAttribute("community_labels", { 0: "Curated" });
+    const destination = join(state, "graph.json");
+    expect(persistGraphWithCitations(graph, new Map(), destination, { freshnessRoot: root })).toBe(true);
+    expect(JSON.parse(readFileSync(destination, "utf8")).graph.community_labels).toEqual({ 0: "Curated" });
+  });
+
+  it("ignores unpublished staging artifacts in portable checks", () => {
+    const stage = mkdtempSync(join(state, ".hook-rebuild-"));
+    writeFileSync(join(stage, "graph.json"), '{"source":"/private/staged.ts"}');
+    expect(scanPortableEngramArtifacts(state).ignoredLocalFiles).toContain(
+      `${stage.slice(state.length + 1)}/graph.json`,
+    );
+  });
+
+  it("removes abandoned staging directories after taking the lock", async () => {
+    const stage = mkdtempSync(join(state, ".hook-rebuild-"));
+    const unrelated = join(state, ".hook-rebuild-not-a-stage");
+    mkdirSync(unrelated);
+    await runHookRebuild(root, true, vi.fn(), { freeMb: () => 1, report: vi.fn() });
+    expect(existsSync(stage)).toBe(false);
+    expect(existsSync(unrelated)).toBe(true);
+  });
+
+  it("uses MemAvailable on Linux and identifies the reading", () => {
     const free = () => 125 * 1024 ** 2;
     const meminfo = vi.fn(() => "MemFree: 128 kB\nMemAvailable: 2097152 kB\n");
     const noCgroup = () => { throw Object.assign(new Error("no cgroup"), { code: "ENOENT" }); };
-    expect(availableMemoryMb("linux", meminfo, free, noCgroup)).toBe(2048);
-    expect(availableMemoryMb("darwin", meminfo, free)).toBeUndefined();
+    expect(availableMemoryMb("linux", meminfo, free, noCgroup)).toMatchObject({ mb: 2048, source: "/proc/meminfo MemAvailable" });
     expect(meminfo).toHaveBeenCalledTimes(1);
-    expect(availableMemoryMb("linux", () => { throw new Error("no procfs"); }, free, noCgroup)).toBe(125);
+    expect(() => availableMemoryMb("linux", () => { throw new Error("no procfs"); }, free, noCgroup)).toThrow("MemAvailable");
+  });
+
+  it("uses freemem on macOS", () => {
+    const read = () => availableMemoryMb("darwin", undefined, () => 768 * 1024 ** 2);
+    expect(checkAutomaticRebuildMemory({}, read)).toBe(
+      "os.freemem() on macOS, 768 MiB available, 512 MiB required",
+    );
+    expect(() => checkAutomaticRebuildMemory({ ENGRAM_HOOK_REBUILD_MIN_FREE_MB: "1024" }, read))
+      .toThrow("low memory (os.freemem() on macOS, 768 MiB available, 1024 MiB required)");
   });
 
   it("caps Linux available memory at the tightest cgroup v2 ancestor", () => {
@@ -149,14 +203,44 @@ describe("hook rebuild guards", () => {
       "/sys/fs/cgroup/slice/scope/memory.max": "max\n",
       "/sys/fs/cgroup/slice/memory.max": "2147483648\n",
       "/sys/fs/cgroup/slice/memory.current": "1610612736\n",
+      "/sys/fs/cgroup/slice/memory.stat": "inactive_file 536870912\nslab_reclaimable 268435456\nanon 42\n",
     };
     const read = (path: string) => {
       if (path in files) return files[path]!;
       throw Object.assign(new Error(path), { code: "ENOENT" });
     };
-    expect(availableMemoryMb("linux", () => "MemAvailable: 8388608 kB\n", () => 0, read)).toBe(512);
-    delete files["/sys/fs/cgroup/slice/memory.current"];
-    expect(() => availableMemoryMb("linux", () => "MemAvailable: 8388608 kB\n", () => 0, read)).toThrow("memory.current");
+    expect(availableMemoryMb("linux", () => "MemAvailable: 8388608 kB\n", () => 0, read)).toMatchObject({
+      mb: 1280, source: "Linux cgroup v2",
+    });
+  });
+
+  it.each(["unreadable", "v1", "hybrid"])("falls back to MemAvailable when the v2 memory controller is %s", (kind) => {
+    const read = (path: string) => {
+      if (path === "/proc/self/cgroup") {
+        if (kind === "v1") return "5:memory:/slice\n";
+        if (kind === "hybrid") return "5:memory:/slice\n0::/slice\n";
+        return "0::/slice\n";
+      }
+      if (path === "/proc/self/mountinfo") return "5 1 0:12 / /sys/fs/cgroup rw - cgroup2 cgroup rw\n";
+      if (path.endsWith("/memory.max")) return "2147483648";
+      if (kind !== "unreadable") {
+        if (path.endsWith("/memory.current")) return "1073741824";
+        if (path.endsWith("/memory.stat")) return "inactive_file 0\nslab_reclaimable 0\n";
+      }
+      throw Object.assign(new Error(path), { code: "EACCES" });
+    };
+    expect(availableMemoryMb("linux", () => "MemAvailable: 8388608 kB\n", () => 0, read)).toMatchObject({
+      mb: 8192, source: "/proc/meminfo MemAvailable",
+    });
+  });
+
+  it("skips an unavailable memory reading with one portable diagnostic", async () => {
+    const report = vi.fn();
+    const launch = vi.fn();
+    await runHookRebuild(root, true, launch, { freeMb: () => undefined, report });
+    expect(launch).not.toHaveBeenCalled();
+    expect(report).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("memory reading unavailable"));
+    expect(existsSync(join(state, "needs_update"))).toBe(true);
   });
 
   it("skips project dotenv for the LLM-free hook command", () => {

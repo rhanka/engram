@@ -20,7 +20,8 @@ import { inspectInputScope } from "./input-scope.js";
 import { markLifecycleAnalyzed, markLifecycleStale, readLifecycleMetadata } from "./lifecycle.js";
 import { engramEnv } from "./env.js";
 import { safeGitRevParse } from "./git.js";
-import { acquireSharedRebuildLock, rebuildLockStateDir } from "./rebuild-lock.js";
+import { checkAutomaticRebuildMemory, skipAutomaticRebuild } from "./hook-rebuild-guard.js";
+import { acquireSharedRebuildLock, rebuildLockStateDir, type RebuildLock } from "./rebuild-lock.js";
 import {
   makeDetectionPortable,
   makeExtractionPortable,
@@ -810,6 +811,10 @@ function hasNonCode(changedPaths: string[]): boolean {
   return changedPaths.some((p) => !CODE_EXTENSIONS.has(extname(p).toLowerCase()));
 }
 
+function hasCode(changedPaths: string[]): boolean {
+  return changedPaths.some((p) => CODE_EXTENSIONS.has(extname(p).toLowerCase()));
+}
+
 // ---------------------------------------------------------------------------
 // Watch batch dispatch (LIVE §11 / L1a)
 // ---------------------------------------------------------------------------
@@ -840,9 +845,7 @@ export async function rebuildWatchBatch(
   changedPaths: string[],
   options: WatchBatchOptions = {},
 ): Promise<WatchBatchOutcome> {
-  const codeChanged = changedPaths.some((p) =>
-    CODE_EXTENSIONS.has(extname(p).toLowerCase()),
-  );
+  const codeChanged = hasCode(changedPaths);
   const nonCodeChanged = hasNonCode(changedPaths);
   let codeRebuilt = false;
   if (codeChanged) {
@@ -888,6 +891,7 @@ export async function watch(
 
   const resolvedPath = pathResolve(watchPath);
   const lockStateDir = rebuildLockStateDir(resolvedPath);
+  const stateDir = resolveEngramPaths({ root: resolvedPath }).stateDir;
   let lastTrigger = 0;
   let pending = false;
   let rebuilding = false;
@@ -931,19 +935,33 @@ export async function watch(
     if (Date.now() - lastTrigger < debounceMs) return;
     if (rebuilding) return; // already running; wait for the next tick
 
-    const lock = acquireRebuildLock(resolvedPath, lockStateDir);
-    if (!lock) return; // Another rebuild is running; check again next tick.
-
-    pending = false;
-    rebuilding = true;
-    const batch = [...changed];
-    changed.clear();
+    let lock: RebuildLock | undefined;
+    let failure: Error | undefined;
     try {
+      lock = acquireRebuildLock(resolvedPath, lockStateDir);
+      if (!lock) return; // Another rebuild is running; check again next tick.
+      const batch = [...changed];
+      if (hasCode(batch)) console.log(`[engram watch] Memory check: ${checkAutomaticRebuildMemory()}`);
+
+      pending = false;
+      rebuilding = true;
+      changed.clear();
       console.log(`\n[engram watch] ${batch.length} file(s) changed`);
       await rebuildWatchBatch(watchPath, batch, options);
+    } catch (error) {
+      if (!rebuilding) {
+        pending = false;
+        changed.clear();
+      }
+      failure = error instanceof Error ? error : new Error(String(error));
     } finally {
       rebuilding = false;
-      lock.release();
+      try {
+        lock?.release();
+      } catch (error) {
+        failure ??= error instanceof Error ? error : new Error(String(error));
+      }
+      if (failure) skipAutomaticRebuild(stateDir, "watch", failure);
     }
   }, 500);
 
