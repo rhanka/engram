@@ -1,11 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import Graph from "graphology";
+import { persistGraphWithCitations } from "../src/export.js";
+import { resolveGitContext } from "../src/git.js";
+import { acquireSharedRebuildLock, rebuildLockStateDir } from "../src/rebuild-lock.js";
+import { acquireRebuildLock } from "../src/watch.js";
+import * as cli from "../src/cli.js";
 import {
-  acquireHookRebuildLock,
   availableMemoryMb,
   hookRebuildHeapArg,
   launchHookRebuild,
@@ -15,6 +20,17 @@ import {
 describe("hook rebuild guards", () => {
   let root: string;
   let state: string;
+
+  function git(...args: string[]): string {
+    return execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
+  }
+
+  function commitFixture(): string {
+    git("init", "--quiet");
+    git("-c", "core.hooksPath=.fixture-no-hooks", "-c", "user.name=Fixture",
+      "-c", "user.email=fixture@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "fixture");
+    return git("rev-parse", "HEAD");
+  }
 
   beforeEach(() => {
     root = mkdtempSync(join(process.cwd(), ".hook-guard-test-"));
@@ -29,27 +45,123 @@ describe("hook rebuild guards", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it("excludes another run in the same state directory and reclaims dead PID locks", () => {
-    const deadPid = 2147483647;
-    const staleLock = join(state, `hook-rebuild.${deadPid}.lock`);
-    writeFileSync(staleLock, "");
-    const release = acquireHookRebuildLock(state, (pid) => pid === process.pid);
-    expect(release).toBeTypeOf("function");
-    expect(existsSync(staleLock)).toBe(false);
-    expect(acquireHookRebuildLock(state)).toBeUndefined();
-    release?.();
-    const next = acquireHookRebuildLock(state);
-    expect(next).toBeTypeOf("function");
-    next?.();
+  it("ignores a stale legacy claim even when its PID has been reused by this invocation", () => {
+    writeFileSync(join(state, `hook-rebuild.${process.pid}.lock`), "");
+    writeFileSync(join(state, ".rebuild.lock"), `${process.pid}\n`);
+    const lock = acquireSharedRebuildLock(state);
+    try {
+      expect(lock).toBeDefined();
+    } finally {
+      lock?.release();
+    }
   });
 
-  it("uses MemAvailable on Linux and freemem elsewhere or when procfs is unavailable", () => {
+  it("keeps the worker lock live after losing the supervisor's lock reference", async () => {
+    const module = `export async function rebuildHookGraph() {
+      console.log("worker started");
+      await new Promise(resolve => setTimeout(resolve, 10000));
+      return false;
+    }`;
+    const supervisor = acquireSharedRebuildLock(state)!;
+    const child = launchHookRebuild(
+      `data:text/javascript,${encodeURIComponent(module)}`,
+      root, { mode: "auto", source: "default-auto" }, state, "--max-old-space-size=128", supervisor,
+    );
+    const closed = new Promise((resolve, reject) => {
+      child.once("error", reject);
+      child.once("close", resolve);
+    });
+    try {
+      const started = await Promise.race([
+        once(child.stdout, "data").then(([data]) => data.toString()),
+        closed.then(() => { throw new Error("worker exited before starting"); }),
+      ]);
+      expect(started).toContain("worker started");
+      supervisor.release();
+      const contender = acquireSharedRebuildLock(state);
+      try {
+        expect(contender).toBeUndefined();
+      } finally {
+        contender?.release();
+      }
+    } finally {
+      supervisor.release();
+      child.kill("SIGKILL");
+      await closed;
+    }
+    const next = acquireSharedRebuildLock(state);
+    try {
+      expect(next).toBeDefined();
+    } finally {
+      next?.release();
+    }
+  });
+
+  it("shares the hook lock with watch", async () => {
+    git("init", "--quiet");
+    const watchLock = acquireRebuildLock(root);
+    try {
+      expect(watchLock).toBeDefined();
+      const launch = vi.fn(() => { throw new Error("unexpected worker"); });
+      await runHookRebuild(root, true, launch, {
+        lockStateDir: rebuildLockStateDir(root), freeMb: () => 4096, report: vi.fn(),
+      });
+      expect(launch).not.toHaveBeenCalled();
+    } finally {
+      watchLock?.release();
+    }
+  });
+
+  it("marks a linked worktree stale when it has no state directory yet", async () => {
+    commitFixture();
+    const linked = join(root, "linked");
+    git("-c", "core.hooksPath=.fixture-no-hooks", "worktree", "add", "--quiet", "--detach", linked);
+    const lockStateDir = rebuildLockStateDir(linked, resolveGitContext(linked));
+    expect(lockStateDir).toBe(rebuildLockStateDir(root));
+    expect(existsSync(join(linked, ".engram"))).toBe(false);
+    await runHookRebuild(linked, true, vi.fn(), { lockStateDir, freeMb: () => 1, report: vi.fn() });
+    expect(existsSync(join(linked, ".engram", "needs_update"))).toBe(true);
+  });
+
+  it("keeps built_from_commit when exporting to the staging directory", () => {
+    const head = commitFixture();
+    const stage = mkdtempSync(join(state, ".hook-rebuild-"));
+    const destination = join(stage, "graph.json");
+    // Exercise the serializer only. No source extraction or graph rebuild.
+    expect(persistGraphWithCitations(new Graph(), new Map(), destination, { freshnessRoot: root })).toBe(true);
+    expect(JSON.parse(readFileSync(destination, "utf8")).graph.built_from_commit).toBe(head);
+  });
+
+  it("uses MemAvailable on Linux, freemem as fallback, and skips the gate on macOS", () => {
     const free = () => 125 * 1024 ** 2;
     const meminfo = vi.fn(() => "MemFree: 128 kB\nMemAvailable: 2097152 kB\n");
-    expect(availableMemoryMb("linux", meminfo, free)).toBe(2048);
-    expect(availableMemoryMb("darwin", meminfo, free)).toBe(125);
+    const noCgroup = () => { throw Object.assign(new Error("no cgroup"), { code: "ENOENT" }); };
+    expect(availableMemoryMb("linux", meminfo, free, noCgroup)).toBe(2048);
+    expect(availableMemoryMb("darwin", meminfo, free)).toBeUndefined();
     expect(meminfo).toHaveBeenCalledTimes(1);
-    expect(availableMemoryMb("linux", () => { throw new Error("no procfs"); }, free)).toBe(125);
+    expect(availableMemoryMb("linux", () => { throw new Error("no procfs"); }, free, noCgroup)).toBe(125);
+  });
+
+  it("caps Linux available memory at the tightest cgroup v2 ancestor", () => {
+    const files: Record<string, string> = {
+      "/proc/self/cgroup": "0::/slice/scope\n",
+      "/proc/self/mountinfo": "5 1 0:12 / /sys/fs/cgroup rw - cgroup2 cgroup rw\n",
+      "/sys/fs/cgroup/slice/scope/memory.max": "max\n",
+      "/sys/fs/cgroup/slice/memory.max": "2147483648\n",
+      "/sys/fs/cgroup/slice/memory.current": "1610612736\n",
+    };
+    const read = (path: string) => {
+      if (path in files) return files[path]!;
+      throw Object.assign(new Error(path), { code: "ENOENT" });
+    };
+    expect(availableMemoryMb("linux", () => "MemAvailable: 8388608 kB\n", () => 0, read)).toBe(512);
+    delete files["/sys/fs/cgroup/slice/memory.current"];
+    expect(() => availableMemoryMb("linux", () => "MemAvailable: 8388608 kB\n", () => 0, read)).toThrow("memory.current");
+  });
+
+  it("skips project dotenv for the LLM-free hook command", () => {
+    expect(cli.shouldLoadProjectDotEnv("hook-rebuild", false)).toBe(false);
+    expect(cli.shouldLoadProjectDotEnv("analyze", false)).toBe(true);
   });
 
   it("uses a bounded heap by default and accepts positive MB overrides", () => {
@@ -58,7 +170,7 @@ describe("hook rebuild guards", () => {
     expect(hookRebuildHeapArg({ ENGRAM_HOOK_REBUILD_MAX_MB: "-1" })).toBe("--max-old-space-size=1024");
   });
 
-  it("applies the requested heap to a fresh process despite inherited Node options", async () => {
+  it.each(["NODE_OPTIONS", "node_options"])("applies the requested heap despite inherited %s", async (key) => {
     const requestedHeapMb = 128;
     const heapArg = `--max-old-space-size=${requestedHeapMb}`;
     const v8Import = `import { getHeapStatistics } from "node:v8";`;
@@ -68,12 +180,13 @@ describe("hook rebuild guards", () => {
       `${v8Import} console.log(getHeapStatistics().heap_size_limit);`,
     ], { cwd: root, env: { ...process.env, NODE_OPTIONS: "" }, encoding: "utf8" }));
 
-    vi.stubEnv("NODE_OPTIONS", "--max-old-space-size=4096 --require=missing-test-preload");
+    vi.stubEnv("NODE_OPTIONS", undefined);
+    vi.stubEnv(key, "--max-old-space-size=4096 --require=missing-test-preload");
     const module = `${v8Import}
       export function rebuildHookGraph() {
         console.log(JSON.stringify({
           execArgv: process.execArgv,
-          nodeOptions: process.env.NODE_OPTIONS ?? null,
+          nodeOptions: Object.keys(process.env).filter(key => /^node_options$/i.test(key)),
           heapLimit: getHeapStatistics().heap_size_limit,
         }));
         return true;
@@ -91,21 +204,22 @@ describe("hook rebuild guards", () => {
     expect(exit).toBe(0);
     const { execArgv, nodeOptions, heapLimit } = JSON.parse(output);
     expect(execArgv).toContain(heapArg);
-    expect(nodeOptions).toBeNull();
+    expect(nodeOptions).toEqual([]);
     expect(heapLimit).toBeGreaterThanOrEqual(requestedHeapMb * 1024 ** 2);
     expect(heapLimit).toBeLessThanOrEqual(referenceLimit);
   });
 
   it("reports contention without starting a second worker", async () => {
-    const release = acquireHookRebuildLock(state);
+    const lock = acquireSharedRebuildLock(state);
     try {
       const launch = vi.fn();
       const report = vi.fn();
       await runHookRebuild(root, true, launch, { freeMb: () => 4096, report });
       expect(launch).not.toHaveBeenCalled();
       expect(report).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("already running"));
+      expect(existsSync(join(state, "needs_update"))).toBe(true);
     } finally {
-      release?.();
+      lock?.release();
     }
   });
 
@@ -119,6 +233,35 @@ describe("hook rebuild guards", () => {
     expect(report).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("low memory"));
     expect(existsSync(join(state, "needs_update"))).toBe(true);
     expect(readFileSync(join(state, "graph.json"), "utf8")).toBe("previous graph");
+  });
+
+  it("keeps the default memory floor for whitespace-only overrides", async () => {
+    const launch = vi.fn(() => { throw new Error("unexpected worker"); });
+    await runHookRebuild(root, true, launch, {
+      freeMb: () => 1000, report: vi.fn(), env: { ENGRAM_HOOK_REBUILD_MIN_FREE_MB: "   " },
+    });
+    expect(launch).not.toHaveBeenCalled();
+  });
+
+  it.each(["memory reading failed", "timed out"])("aborts a worker when %s", async (reason) => {
+    vi.useFakeTimers();
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn(() => true),
+    });
+    const report = vi.fn();
+    const freeMb = vi.fn(() => 4096);
+    const pending = runHookRebuild(root, true, () => child, { freeMb, report, timeoutMs: 1500 });
+    try {
+      if (reason === "memory reading failed") freeMb.mockImplementation(() => { throw new Error(reason); });
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(child.kill).toHaveBeenCalledWith("SIGKILL");
+    } finally {
+      child.emit("exit", null, "SIGKILL");
+      child.emit("close", null, "SIGKILL");
+      await pending;
+    }
+    expect(report).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(reason));
+    expect(existsSync(join(state, "needs_update"))).toBe(true);
   });
 
   it.each(["low memory", "heap limit"])("discards staged output on %s", async (reason) => {
@@ -135,7 +278,7 @@ describe("hook rebuild guards", () => {
     const freeMb = vi.fn(() => 2048);
     const report = vi.fn();
     const pending = runHookRebuild(root, true, launch, { freeMb, report });
-    expect(launch).toHaveBeenCalledWith(expect.any(String), "--max-old-space-size=1024");
+    expect(launch).toHaveBeenCalledWith(expect.any(String), "--max-old-space-size=1024", expect.any(Object));
     if (reason === "low memory") {
       freeMb.mockReturnValue(2047);
       await vi.advanceTimersByTimeAsync(1000);
@@ -167,5 +310,23 @@ describe("hook rebuild guards", () => {
     await pending;
     expect(readFileSync(join(state, "graph.json"), "utf8")).toBe("new graph");
     expect(existsSync(join(state, "needs_update"))).toBe(false);
+  });
+
+  it("does not publish staged output when HEAD changes while the worker runs", async () => {
+    commitFixture();
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn(),
+    });
+    const report = vi.fn();
+    const pending = runHookRebuild(root, true, (stage) => {
+      writeFileSync(join(stage, "graph.json"), "new graph");
+      return child;
+    }, { freeMb: () => 4096, report });
+    commitFixture();
+    child.emit("close", 0);
+    await pending;
+    expect(report).toHaveBeenCalledWith(expect.stringContaining("HEAD changed"));
+    expect(readFileSync(join(state, "graph.json"), "utf8")).toBe("previous graph");
+    expect(existsSync(join(state, "needs_update"))).toBe(true);
   });
 });

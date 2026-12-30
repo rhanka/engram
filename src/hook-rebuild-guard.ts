@@ -1,71 +1,35 @@
 import {
-  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
+  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
   renameSync, rmSync, writeFileSync,
 } from "node:fs";
 import { freemem } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, join } from "node:path";
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import type { Readable } from "node:stream";
+import { cgroupAvailableBytes } from "./cgroup-memory.js";
 import { engramEnvNumber } from "./env.js";
-import { execGit, safeGitRevParse, type GitContext } from "./git.js";
+import { safeGitRevParse } from "./git.js";
 import { markLifecycleAnalyzed } from "./lifecycle.js";
 import { resolveEngramPaths } from "./paths.js";
+import { acquireSharedRebuildLock, type RebuildLock } from "./rebuild-lock.js";
 import type { EngramInputScopeMode, InputScopeSource } from "./types.js";
-
-function pidIsAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== "ESRCH";
-  }
-}
-
-export function acquireHookRebuildLock(
-  stateDir: string,
-  isAlive = pidIsAlive,
-): (() => void) | undefined {
-  mkdirSync(stateDir, { recursive: true });
-  const ownName = `hook-rebuild.${process.pid}.lock`;
-  const ownPath = join(stateDir, ownName);
-  try {
-    writeFileSync(ownPath, "", { flag: "wx" });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return;
-    throw error;
-  }
-
-  let acquired = false;
-  const release = () => rmSync(ownPath, { force: true });
-  try {
-    // Publish our PID before inspecting other claims. Simultaneous contenders
-    // may both back off, but cannot both enter. Dead claims can be deleted
-    // without unlinking a replacement claim belonging to another PID.
-    for (const name of readdirSync(stateDir)) {
-      const match = /^hook-rebuild\.([1-9]\d*)\.lock$/.exec(name);
-      if (!match || name === ownName) continue;
-      if (isAlive(Number(match[1]))) return;
-      rmSync(join(stateDir, name), { force: true });
-    }
-    acquired = true;
-    return release;
-  } finally {
-    if (!acquired) release();
-  }
-}
 
 export function availableMemoryMb(
   platform = process.platform,
   readMeminfo = () => readFileSync("/proc/meminfo", "utf8"),
   freeBytes = freemem,
-): number {
+  readCgroup?: (path: string) => string,
+): number | undefined {
+  if (platform === "darwin") return undefined;
   if (platform === "linux") {
+    let host: number | undefined;
     try {
       const available = /^MemAvailable:\s+(\d+)\s+kB$/m.exec(readMeminfo());
-      if (available) return Number(available[1]) / 1024;
+      if (available) host = Number(available[1]) / 1024;
     } catch {
       // Procfs may be unavailable on a minimal Linux installation.
     }
+    return Math.min(host ?? freeBytes() / 1024 ** 2, cgroupAvailableBytes(readCgroup) / 1024 ** 2);
   }
   return freeBytes() / 1024 ** 2;
 }
@@ -76,16 +40,6 @@ export function hookRebuildHeapArg(env = process.env): string {
   return `--max-old-space-size=${maxMb}`;
 }
 
-export function hookRebuildLockStateDir(root: string, git: GitContext | null): string {
-  if (!git || git.gitDir === git.commonGitDir) return resolveEngramPaths({ root }).stateDir;
-  // Git lists the main worktree first. Linked worktrees rebuild their own
-  // graph but take their lock in the same state directory as the main one.
-  const [record] = execGit(root, ["worktree", "list", "--porcelain", "-z"]).split("\0", 1);
-  const mainRoot = record?.startsWith("worktree ") ? record.slice("worktree ".length) : "";
-  if (!isAbsolute(mainRoot)) throw new Error("Cannot resolve the main worktree for the rebuild lock");
-  return resolveEngramPaths({ root: mainRoot }).stateDir;
-}
-
 const CITATIONS = "ontology/citations.json";
 const STAGED_INPUTS = ["graph.json", CITATIONS, ".engram_labels.json", "manifest.json"];
 const STAGED_OUTPUTS = [
@@ -93,7 +47,9 @@ const STAGED_OUTPUTS = [
   ".engram_describe_pending", "GRAPH_REPORT.md", CITATIONS, "graph.json",
 ];
 
-type RebuildChild = Pick<ChildProcessByStdio<null, Readable, Readable>, "stdout" | "stderr" | "once" | "kill">;
+type RebuildChild = Pick<ChildProcessByStdio<null, Readable, Readable>, "stdout" | "stderr" | "once" | "kill"> & {
+  killGroup?: () => void;
+};
 
 export function launchHookRebuild(
   entryUrl: string,
@@ -101,40 +57,98 @@ export function launchHookRebuild(
   scope: { mode: EngramInputScopeMode; source: InputScopeSource },
   stage: string,
   heapArg: string,
+  lock?: RebuildLock,
 ): RebuildChild {
   const env = { ...process.env };
   // Inherited Node flags can specify a competing heap limit or load preloads.
-  delete env.NODE_OPTIONS;
-  return spawn(process.execPath, [
+  for (const key of Object.keys(env)) {
+    if (key.toUpperCase() === "NODE_OPTIONS") delete env[key];
+  }
+  const detached = process.platform !== "win32";
+  const child = spawn(process.execPath, [
     heapArg, "--input-type=module", "--eval",
-    "const { rebuildHookGraph } = await import(process.argv[1]);" +
-      "process.exitCode = await rebuildHookGraph(...JSON.parse(process.argv[2])) ? 0 : 1;",
+    "const abort = () => process.exit(1);" +
+      "process.once('disconnect', abort);" +
+      "await new Promise(resolve => process.once('message', resolve));" +
+      "try { const { rebuildHookGraph } = await import(process.argv[1]);" +
+      "process.exitCode = await rebuildHookGraph(...JSON.parse(process.argv[2])) ? 0 : 1;" +
+      "} finally { process.off('disconnect', abort); if (process.connected) process.disconnect(); }",
     entryUrl, JSON.stringify([root, scope, false, stage]),
-  ], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+  ], { cwd: root, env, detached, stdio: ["ignore", "pipe", "pipe", "ipc", lock?.fd ?? "ignore"] });
+  if (child.pid !== undefined) {
+    try {
+      // On Windows, publish the worker's claim before allowing it to run.
+      const release = lock?.trackWorker?.(child.pid);
+      if (release) child.once("exit", () => {
+        try {
+          release();
+        } catch {
+          // A later acquisition can reclaim this exited worker's claim.
+        }
+      });
+      child.send("start", (error) => { if (error) child.kill("SIGKILL"); });
+    } catch (error) {
+      child.once("error", () => {});
+      child.kill("SIGKILL");
+      throw error;
+    }
+  }
+  return Object.assign(child as ChildProcessByStdio<null, Readable, Readable>, {
+    killGroup() {
+      if (!detached || child.pid === undefined) {
+        child.kill("SIGKILL");
+        return;
+      }
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+      }
+    },
+  });
 }
 
 export async function runHookRebuild(
   root: string,
   clearStale: boolean,
-  launch: (stage: string, heapArg: string) => RebuildChild,
-  { freeMb = availableMemoryMb, report = console.log, env = process.env, lockStateDir = undefined as string | undefined } = {},
+  launch: (stage: string, heapArg: string, lock: RebuildLock) => RebuildChild,
+  {
+    freeMb = availableMemoryMb, report = console.log, env = process.env,
+    lockStateDir, timeoutMs = 10 * 60 * 1000,
+  }: {
+    freeMb?: () => number | undefined;
+    report?: (message: string) => void;
+    env?: NodeJS.ProcessEnv;
+    lockStateDir?: string;
+    timeoutMs?: number;
+  } = {},
 ): Promise<void> {
   const paths = resolveEngramPaths({ root });
-  const release = acquireHookRebuildLock(lockStateDir ?? paths.stateDir);
-  if (!release) {
-    report("[engram hook] Rebuild already running");
-    return;
-  }
+  mkdirSync(paths.stateDir, { recursive: true });
   const threshold = engramEnvNumber("ENGRAM_HOOK_REBUILD_MIN_FREE_MB", 2048, env);
   const minFreeMb = threshold >= 0 ? threshold : 2048;
-  const lowMemory = () => freeMb() < minFreeMb;
+  let reportedUnavailable = false;
+  const lowMemory = () => {
+    const available = freeMb();
+    if (available !== undefined) return available < minFreeMb;
+    if (!reportedUnavailable) report("[engram hook] Available-memory check skipped on macOS. The worker heap limit still applies.");
+    reportedUnavailable = true;
+    return false;
+  };
   const skip = (reason: string) => {
     writeFileSync(paths.needsUpdate, "1", "utf8");
     report(`[engram hook] Rebuild skipped: ${reason}`);
   };
 
   let stage: string | undefined;
+  let lock: RebuildLock | undefined;
   try {
+    lock = acquireSharedRebuildLock(lockStateDir ?? paths.stateDir);
+    if (!lock) {
+      writeFileSync(paths.needsUpdate, "1", "utf8");
+      report("[engram hook] Rebuild already running");
+      return;
+    }
     if (lowMemory()) return skip("low memory");
     const head = safeGitRevParse(root, ["HEAD"]);
     stage = mkdtempSync(join(paths.stateDir, ".hook-rebuild-"));
@@ -147,31 +161,65 @@ export async function runHookRebuild(
     }
     if (lowMemory()) return skip("low memory");
 
-    const child = launch(stage, hookRebuildHeapArg(env));
+    const child = launch(stage, hookRebuildHeapArg(env), lock);
     let output = "";
     let stderr = "";
     const tail = (previous: string, chunk: Buffer) => (previous + chunk.toString()).slice(-8192);
     child.stdout.on("data", (chunk: Buffer) => { output = tail(output, chunk); });
     child.stderr.on("data", (chunk: Buffer) => { stderr = tail(stderr, chunk); });
 
-    let stoppedForMemory = false;
-    const monitor = setInterval(() => {
-      if (!stoppedForMemory && lowMemory()) {
-        stoppedForMemory = true;
-        child.kill("SIGKILL");
+    let stopped: string | undefined;
+    const stop = (reason: string) => {
+      if (stopped) return;
+      stopped = reason;
+      if (child.killGroup) {
+        try {
+          child.killGroup();
+          return;
+        } catch {
+          // If group signalling failed, still stop the direct worker.
+        }
       }
+      child.kill("SIGKILL");
+    };
+    const interrupt = () => stop("interrupted");
+    process.on("SIGINT", interrupt);
+    process.on("SIGTERM", interrupt);
+    const timeout = setTimeout(() => stop("worker timed out"), timeoutMs);
+    const monitor = setInterval(() => {
+      if (stopped) return;
+      let low: boolean;
+      try {
+        low = lowMemory();
+      } catch {
+        stop("available memory reading failed");
+        return;
+      }
+      if (low) stop("low memory");
     }, 1000);
     let code: number | null;
+    let drain: ReturnType<typeof setTimeout> | undefined;
     try {
       code = await new Promise<number | null>((resolve, reject) => {
         child.once("error", reject);
         child.once("close", resolve);
+        // Drain diagnostics, but a grandchild retaining a pipe cannot keep
+        // the operation waiting after the worker itself has exited.
+        child.once("exit", (exitCode) => {
+          drain = setTimeout(() => resolve(exitCode), 100);
+        });
       });
     } finally {
+      clearTimeout(drain);
       clearInterval(monitor);
+      clearTimeout(timeout);
+      process.off("SIGINT", interrupt);
+      process.off("SIGTERM", interrupt);
+      child.stdout.destroy();
+      child.stderr.destroy();
     }
 
-    if (stoppedForMemory) return skip("low memory");
+    if (stopped) return skip(stopped);
     if (code !== 0) {
       if (/heap out of memory|reached heap limit/i.test(stderr)) return skip("heap limit exceeded");
       return skip(stderr.trim().split(/\r?\n/)[0] || output.trim().split(/\r?\n/).at(-1) || "worker failed");
@@ -196,7 +244,7 @@ export async function runHookRebuild(
     try {
       if (stage) rmSync(stage, { recursive: true, force: true });
     } finally {
-      release();
+      lock?.release();
     }
   }
 }

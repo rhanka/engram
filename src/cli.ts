@@ -2425,6 +2425,11 @@ export async function rebuildHookGraph(
   });
 }
 
+export function shouldLoadProjectDotEnv(command: string, gitRebuild: boolean): boolean {
+  if (command === "hook-rebuild" || command === "hook-mark-stale" || command === "merge-driver") return false;
+  return command !== "hook-check" || gitRebuild;
+}
+
 export async function main(): Promise<void> {
   // H0 (LIVE §7): dispatch the signal-only hook entry BEFORE any
   // repo-controlled configuration loading. `loadProjectDotEnv()` below loads
@@ -2452,9 +2457,7 @@ export async function main(): Promise<void> {
   const { ENGRAM_LINKED_LOCKS: locks, ENGRAM_POSTGRES_URL: postgres } = process.env;
   let restoreDotEnv: (() => void) | undefined;
   program.hook("preAction", (_program, command) => {
-    const name = command.name();
-    if (name === "hook-mark-stale" || name === "merge-driver") return;
-    if (name === "hook-check" && command.opts().gitRebuild !== true) return;
+    if (!shouldLoadProjectDotEnv(command.name(), command.opts().gitRebuild === true)) return;
     restoreDotEnv = loadProjectDotEnv(projectDotEnvRoot(command));
     if (command.opts().project === true) return;
     for (const platformName of getPlatformsToCheck(process.argv.slice(2))) {
@@ -6142,16 +6145,24 @@ export async function main(): Promise<void> {
       const scopeSelection = resolveCliScopeSelection(opts);
       const git = resolveGitContext(".");
       const root = git?.worktreeRoot ?? process.cwd();
+      const { acquireSharedRebuildLock, rebuildLockStateDir } = await import("./rebuild-lock.js");
+      const lockStateDir = rebuildLockStateDir(root, git);
       if (!isDirectCliExecution()) {
         // Source-level callers can exercise the deterministic rebuild without
         // needing the published JavaScript bundle on disk.
-        await rebuildHookGraph(root, scopeSelection, clearStale);
+        const lock = acquireSharedRebuildLock(lockStateDir);
+        if (!lock) return;
+        try {
+          await rebuildHookGraph(root, scopeSelection, clearStale);
+        } finally {
+          lock.release();
+        }
         return;
       }
-      const { hookRebuildLockStateDir, launchHookRebuild, runHookRebuild } = await import("./hook-rebuild-guard.js");
-      const launch = (stage: string, heapArg: string) =>
-        launchHookRebuild(pathToFileURL(__filename).href, root, scopeSelection, stage, heapArg);
-      await runHookRebuild(root, clearStale, launch, { lockStateDir: hookRebuildLockStateDir(root, git) });
+      const { launchHookRebuild, runHookRebuild } = await import("./hook-rebuild-guard.js");
+      await runHookRebuild(root, clearStale, (stage, heapArg, lock) =>
+        launchHookRebuild(pathToFileURL(__filename).href, root, scopeSelection, stage, heapArg, lock),
+      { lockStateDir });
     }));
 
   program

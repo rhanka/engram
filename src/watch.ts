@@ -20,6 +20,7 @@ import { inspectInputScope } from "./input-scope.js";
 import { markLifecycleAnalyzed, markLifecycleStale, readLifecycleMetadata } from "./lifecycle.js";
 import { engramEnv } from "./env.js";
 import { safeGitRevParse } from "./git.js";
+import { acquireSharedRebuildLock, rebuildLockStateDir } from "./rebuild-lock.js";
 import {
   makeDetectionPortable,
   makeExtractionPortable,
@@ -552,6 +553,7 @@ export async function rebuildCode(
     const jsonWritten = persistGraphWithCitations(G, communities, paths.graph, {
       communityLabels: labels,
       force: options.force,
+      ...(options.stagedStateDir ? { freshnessRoot: watchPath } : {}),
       ...(options.citationsTopK !== undefined ? { citations: { topK: options.citationsTopK } } : {}),
     });
     if (!jsonWritten) {
@@ -859,47 +861,8 @@ export async function rebuildWatchBatch(
 // Main watcher
 // ---------------------------------------------------------------------------
 
-function rebuildLockPath(watchPath: string): string {
-  return join(resolveEngramPaths({ root: pathResolve(watchPath) }).stateDir, ".rebuild.lock");
-}
-
-/**
- * Acquire the watch rebuild lock by writing a single PID line. Returns true
- * when the caller holds the lock, false when another rebuild is already in
- * flight. The lock file is intentionally short (one line, current PID + LF)
- * so downstream tooling can `kill -0` the recorded PID for liveness checks.
- *
- * Write a single PID line on acquire and unlink on release so a stale lock
- * from a crashed run does not deadlock subsequent rebuilds.
- */
-export function acquireRebuildLock(watchPath: string): boolean {
-  const lockPath = rebuildLockPath(watchPath);
-  mkdirSync(dirname(lockPath), { recursive: true });
-  if (existsSync(lockPath)) {
-    const recorded = readFileSync(lockPath, "utf-8").trim().split(/\s+/)[0];
-    const pid = recorded ? Number.parseInt(recorded, 10) : NaN;
-    if (Number.isFinite(pid) && pid > 0) {
-      try {
-        process.kill(pid, 0);
-        return false;
-      } catch {
-        // Stale lock - the PID is no longer alive, fall through to overwrite.
-      }
-    }
-  }
-  writeFileSync(lockPath, `${process.pid}\n`, "utf-8");
-  return true;
-}
-
-export function releaseRebuildLock(watchPath: string): void {
-  const lockPath = rebuildLockPath(watchPath);
-  if (existsSync(lockPath)) {
-    try {
-      unlinkSync(lockPath);
-    } catch {
-      // Best effort: a concurrent watcher may have already released it.
-    }
-  }
+export function acquireRebuildLock(watchPath: string, lockStateDir = rebuildLockStateDir(watchPath)) {
+  return acquireSharedRebuildLock(lockStateDir);
 }
 
 function isStateDirectory(name: string): boolean {
@@ -924,6 +887,7 @@ export async function watch(
   }
 
   const resolvedPath = pathResolve(watchPath);
+  const lockStateDir = rebuildLockStateDir(resolvedPath);
   let lastTrigger = 0;
   let pending = false;
   let rebuilding = false;
@@ -967,10 +931,8 @@ export async function watch(
     if (Date.now() - lastTrigger < debounceMs) return;
     if (rebuilding) return; // already running; wait for the next tick
 
-    if (!acquireRebuildLock(watchPath)) {
-      // Another engram watch process holds the lock; check again next tick.
-      return;
-    }
+    const lock = acquireRebuildLock(resolvedPath, lockStateDir);
+    if (!lock) return; // Another rebuild is running; check again next tick.
 
     pending = false;
     rebuilding = true;
@@ -981,7 +943,7 @@ export async function watch(
       await rebuildWatchBatch(watchPath, batch, options);
     } finally {
       rebuilding = false;
-      releaseRebuildLock(watchPath);
+      lock.release();
     }
   }, 500);
 
@@ -990,7 +952,6 @@ export async function watch(
     console.log("\n[engram watch] Stopped.");
     clearInterval(poll);
     watcher.close();
-    releaseRebuildLock(watchPath);
     process.exit(0);
   };
 
