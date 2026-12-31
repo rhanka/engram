@@ -1,0 +1,59 @@
+{
+  "nodes": [
+    {
+      "id": "organisation_counter_team",
+      "label": "Counter Team",
+      "node_type": "business-actor",
+      "file_type": "document",
+      "source_file": "documents/organisation.md",
+      "citations": [
+        {
+          "source_file": "documents/organisation.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "id": "registry_roles_ROLE_01",
+      "label": "Counter Clerk",
+      "node_type": "business-role",
+      "file_type": "document",
+      "source_file": "documents/organisation.md",
+      "citations": [
+        {
+          "source_file": "documents/organisation.md"
+        }
+      ],
+      "registry_id": "roles",
+      "registry_record_id": "ROLE-01",
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "organisation_counter_team",
+      "relation": "assignment",
+      "target": "registry_roles_ROLE_01",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/organisation.md",
+      "citations": [
+        {
+          "source_file": "documents/organisation.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

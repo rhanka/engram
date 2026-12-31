@@ -1,0 +1,28 @@
+metamodel_version: engram.metamodel/v1
+id: bakery.data
+version: "1.0.0"
+citation_policy: {minimum_granularity: file, require_source_file: true}
+node_types:
+  business-object:
+    definition: Information used in bakery operations.
+    registry: business-objects
+    attributes: &facts
+      reality: &reality {kind: enum, values: [existing, planned, proposed]}
+      period: &period {kind: string, description: The dates as the passage gives them.}
+  data-object:
+    definition: Information stored electronically.
+    registry: data-objects
+    attributes: *facts
+relation_types:
+  realization: {source_types: [data-object], target_types: [business-object], attributes: *facts}
+  composition: {source_types: [business-object], target_types: [business-object], attributes: *facts}
+registries:
+  business-objects: {source: business-objects, id_column: id, label_column: name, alias_columns: [alias], node_type: business-object}
+  data-objects: {source: data-objects, id_column: id, label_column: name, alias_columns: [alias], node_type: data-object}
+hierarchies:
+  object-parts: {registry: business-objects, parent_column: parent_id, child_column: id, relation_type: composition, parent_node_type: business-object, child_node_type: business-object}
+outputs:
+  ontology:
+    enabled: true
+    relation_exports: [realization, composition]
+    canonical_node_types: [business-object, data-object]

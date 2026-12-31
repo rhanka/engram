@@ -1,0 +1,9 @@
+version: 1
+ontology: {name: premises, label: Premises}
+profile: {path: ontology.yaml}
+inputs:
+  corpus: [documents]
+  registries:
+    - ../references/sites.csv
+    - ../references/roles.csv
+dataprep: {pdf_ocr: dry-run, full_page_screenshot_vision: true}

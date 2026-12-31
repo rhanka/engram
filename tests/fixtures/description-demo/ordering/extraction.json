@@ -1,0 +1,248 @@
+{
+  "nodes": [
+    {
+      "id": "registry_processes_P_01",
+      "label": "Take a Counter Order",
+      "node_type": "Process",
+      "file_type": "document",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "registry_id": "processes",
+      "registry_record_id": "P-01",
+      "registry_partition": "shop",
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "id": "ordering_counter_lane",
+      "label": "Counter",
+      "node_type": "Lane",
+      "file_type": "document",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "id": "ordering_customer_request",
+      "label": "Customer Requests Bread",
+      "node_type": "StartEvent",
+      "file_type": "document",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "id": "ordering_take_order",
+      "label": "Take the Order",
+      "node_type": "UserTask",
+      "file_type": "document",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "id": "ordering_order_recorded",
+      "label": "Order Recorded",
+      "node_type": "EndEvent",
+      "file_type": "document",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "id": "registry_applications_APP_01",
+      "label": "Order Desk",
+      "node_type": "application-component",
+      "file_type": "document",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "registry_id": "applications",
+      "registry_record_id": "APP-01"
+    },
+    {
+      "id": "registry_data_objects_DO_01",
+      "label": "Order Form",
+      "node_type": "data-object",
+      "file_type": "document",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "registry_id": "data-objects",
+      "registry_record_id": "DO-01"
+    }
+  ],
+  "edges": [
+    {
+      "source": "registry_processes_P_01",
+      "relation": "flowElements",
+      "target": "ordering_customer_request",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "source": "registry_processes_P_01",
+      "relation": "flowElements",
+      "target": "ordering_take_order",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "source": "registry_processes_P_01",
+      "relation": "flowElements",
+      "target": "ordering_order_recorded",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "source": "ordering_counter_lane",
+      "relation": "flowNodeRef",
+      "target": "ordering_take_order",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "source": "ordering_customer_request",
+      "relation": "SequenceFlow",
+      "target": "ordering_take_order",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "source": "ordering_take_order",
+      "relation": "SequenceFlow",
+      "target": "ordering_order_recorded",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "source": "ordering_take_order",
+      "relation": "uses-application",
+      "target": "registry_applications_APP_01",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "source": "ordering_take_order",
+      "relation": "writes-data",
+      "target": "registry_data_objects_DO_01",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/ordering.md",
+      "citations": [
+        {
+          "source_file": "documents/ordering.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

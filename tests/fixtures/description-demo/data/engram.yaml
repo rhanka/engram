@@ -1,0 +1,9 @@
+version: 1
+ontology: {name: data, label: Data}
+profile: {path: ontology.yaml}
+inputs:
+  corpus: [documents]
+  registries:
+    - ../references/business-objects.csv
+    - ../references/data-objects.csv
+dataprep: {pdf_ocr: dry-run, full_page_screenshot_vision: true}

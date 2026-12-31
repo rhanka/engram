@@ -1,0 +1,3 @@
+id,name,alias,described_by,parent_id
+SITE-01,Maple Street Bakery,the shop,premises,
+SITE-02,Front Counter,counter,premises,SITE-01

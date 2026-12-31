@@ -1,0 +1,62 @@
+metamodel_version: engram.metamodel/v1
+id: bakery.ordering
+version: "1.0.0"
+citation_policy: {minimum_granularity: file, require_source_file: true}
+node_types:
+  Process:
+    definition: The process as a whole, from its trigger to its result.
+    registry: processes
+    attributes: &facts
+      reality: &reality {kind: enum, values: [existing, planned, proposed]}
+      period: &period {kind: string, description: The dates as the passage gives them.}
+  Lane:
+    definition: Role or team that carries out a group of steps.
+    attributes: *facts
+  StartEvent:
+    definition: What triggers the process.
+    attributes: *facts
+  EndEvent:
+    definition: How the process ends.
+    attributes: *facts
+  UserTask:
+    definition: Step that a person does with an application.
+    attributes: *facts
+  ServiceTask:
+    definition: Step that an application does alone.
+    attributes: *facts
+  ExclusiveGateway:
+    definition: Choice after which one path is followed.
+    attributes: *facts
+  CallActivity:
+    definition: Step that runs another process.
+    attributes: *facts
+  application-component:
+    definition: Defined in bakery.applications.
+    registry: applications
+  business-object:
+    definition: Defined in bakery.data.
+    registry: business-objects
+  data-object:
+    definition: Defined in bakery.data.
+    registry: data-objects
+relation_types:
+  flowElements: {source_types: [Process], target_types: [StartEvent, EndEvent, UserTask, ServiceTask, ExclusiveGateway, CallActivity], attributes: *facts}
+  flowNodeRef: {source_types: [Lane], target_types: [StartEvent, EndEvent, UserTask, ServiceTask, ExclusiveGateway, CallActivity], attributes: *facts}
+  SequenceFlow: {source_types: [StartEvent, UserTask, ServiceTask, ExclusiveGateway, CallActivity], target_types: [EndEvent, UserTask, ServiceTask, ExclusiveGateway, CallActivity], attributes: *facts}
+  calledElement: {source_types: [CallActivity], target_types: [Process], attributes: *facts}
+  uses-application: {source_types: [UserTask, ServiceTask], target_types: [application-component], attributes: *facts}
+  reads-data: {source_types: [UserTask, ServiceTask], target_types: [business-object, data-object], attributes: *facts}
+  writes-data: {source_types: [UserTask, ServiceTask], target_types: [business-object, data-object], attributes: *facts}
+  access: {source_types: [Process], target_types: [business-object], attributes: *facts}
+  corresponds-to: {source_types: [Process], target_types: [Process], attributes: *facts}
+  same-as: {source_types: [Process], target_types: [Process], attributes: *facts}
+registries:
+  processes: {source: processes, id_column: id, label_column: name, alias_columns: [alias], partition_column: catalogue, node_type: Process}
+  applications: {source: applications, id_column: id, label_column: name, alias_columns: [alias], node_type: application-component}
+  business-objects: {source: business-objects, id_column: id, label_column: name, alias_columns: [alias], node_type: business-object}
+  data-objects: {source: data-objects, id_column: id, label_column: name, alias_columns: [alias], node_type: data-object}
+outputs:
+  ontology:
+    enabled: true
+    relation_exports: [flowElements, flowNodeRef, SequenceFlow, calledElement, uses-application, reads-data, writes-data, access, corresponds-to, same-as]
+    canonical_node_types: [Process, Lane, StartEvent, EndEvent, UserTask, ServiceTask, ExclusiveGateway, CallActivity, application-component, business-object, data-object]

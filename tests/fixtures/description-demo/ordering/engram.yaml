@@ -1,0 +1,15 @@
+version: 1
+ontology: {name: ordering, label: Ordering}
+profile: {path: ontology.yaml}
+inputs:
+  corpus: [documents]
+  registries:
+    - ../references/processes.csv
+    - ../references/applications.csv
+    - ../references/business-objects.csv
+    - ../references/data-objects.csv
+    - ../references/process-objects.csv
+  links:
+    - {source: process-objects, relation: access, from: {registry: processes, column: process_id}, to: {registry: business-objects, column: object_id}}
+    - {source: processes, relation: corresponds-to, from: {registry: processes, column: id}, to: {registry: processes, column: trade_id}}
+dataprep: {pdf_ocr: dry-run, full_page_screenshot_vision: true}

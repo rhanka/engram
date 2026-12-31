@@ -1,0 +1,95 @@
+{
+  "nodes": [
+    {
+      "id": "registry_business_objects_BO_01",
+      "label": "Order",
+      "node_type": "business-object",
+      "file_type": "document",
+      "source_file": "documents/data.md",
+      "citations": [
+        {
+          "source_file": "documents/data.md"
+        }
+      ],
+      "registry_id": "business-objects",
+      "registry_record_id": "BO-01",
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "id": "registry_business_objects_BO_02",
+      "label": "Order Line",
+      "node_type": "business-object",
+      "file_type": "document",
+      "source_file": "documents/data.md",
+      "citations": [
+        {
+          "source_file": "documents/data.md"
+        }
+      ],
+      "registry_id": "business-objects",
+      "registry_record_id": "BO-02",
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "id": "registry_data_objects_DO_01",
+      "label": "Order Form",
+      "node_type": "data-object",
+      "file_type": "document",
+      "source_file": "documents/data.md",
+      "citations": [
+        {
+          "source_file": "documents/data.md"
+        }
+      ],
+      "registry_id": "data-objects",
+      "registry_record_id": "DO-01",
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "registry_data_objects_DO_01",
+      "relation": "realization",
+      "target": "registry_business_objects_BO_01",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/data.md",
+      "citations": [
+        {
+          "source_file": "documents/data.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "source": "registry_business_objects_BO_01",
+      "relation": "composition",
+      "target": "registry_business_objects_BO_02",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/data.md",
+      "citations": [
+        {
+          "source_file": "documents/data.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

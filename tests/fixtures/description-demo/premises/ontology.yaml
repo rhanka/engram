@@ -1,0 +1,27 @@
+metamodel_version: engram.metamodel/v1
+id: bakery.premises
+version: "1.0.0"
+citation_policy: {minimum_granularity: file, require_source_file: true}
+node_types:
+  location:
+    definition: Bakery site or a room within it.
+    registry: sites
+    attributes: &facts
+      reality: &reality {kind: enum, values: [existing, planned, proposed]}
+      period: &period {kind: string, description: The dates as the passage gives them.}
+  business-role:
+    definition: Defined in bakery.organisation.
+    registry: roles
+relation_types:
+  composition: {source_types: [location], target_types: [location], attributes: *facts}
+  assignment: {source_types: [location], target_types: [business-role], attributes: *facts}
+registries:
+  sites: {source: sites, id_column: id, label_column: name, alias_columns: [alias], node_type: location}
+  roles: {source: roles, id_column: id, label_column: name, alias_columns: [alias], node_type: business-role}
+hierarchies:
+  site-rooms: {registry: sites, parent_column: parent_id, child_column: id, relation_type: composition, parent_node_type: location, child_node_type: location}
+outputs:
+  ontology:
+    enabled: true
+    relation_exports: [composition, assignment]
+    canonical_node_types: [location, business-role]
