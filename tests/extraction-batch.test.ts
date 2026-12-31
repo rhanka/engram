@@ -357,9 +357,9 @@ function createManualClock(initialMs = 1_700_000_000_000) {
 }
 
 const T9_SEMANTICS_GOLDEN = {
-  semanticsVersion: "engram-extraction-semantics/2",
+  semanticsVersion: "engram-extraction-semantics/3",
   schema: "engram_extraction_v1",
-  promptSha256: "36df289e3dee99b21b719c9086d6571ef8b84d5d9648717a8b32777dfa71c473",
+  promptSha256: "dbb00967f7824a6d6bae83bb2a89fa9babbe7db1579ce53a12246fa9d7f53fa9",
   splitterSha256: "70314067b7d76e961c8bdccaef3d9414a8e5c829c76082b457bdeae56d6d0b93",
 } as const;
 
@@ -2903,7 +2903,7 @@ citation_policy:`);
     // 3. semanticsVersion move without golden update -> "re-record the golden"
     expect(() =>
       verifySemanticsGolden(
-        { ...actualPin, semanticsVersion: "engram-extraction-semantics/3" },
+        { ...actualPin, semanticsVersion: "engram-extraction-semantics/2" },
         T9_SEMANTICS_GOLDEN,
       ),
     ).toThrow(/re-record the golden/);

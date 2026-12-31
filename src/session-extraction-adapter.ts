@@ -722,6 +722,7 @@ function mergeCandidates(
       !validateProfileExtraction(extraction, {
         profile,
         metamodelTemplate: template,
+        validateAttributes: false,
       }).valid
     ) {
       return invalid("Candidate does not fit its registered template.");

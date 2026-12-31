@@ -1,5 +1,6 @@
 import type { MetamodelVersion, Sha256Digest } from "./metamodel-contracts.js";
 import type { ModelAttribute, ModelEndpoints, ModelHeader, Names, Reference } from "./model-schemas.js";
+import type { AttributeDecl } from "./metamodel/types.js";
 
 /** File type classification for corpus files. */
 export enum FileType {
@@ -864,13 +865,16 @@ export interface NormalizedOntologyNodeTypeLinking {
   normalizer: EntityNormalizerDescriptor;
 }
 
+export type OntologyAttributes = Readonly<Record<string, AttributeDecl>> | readonly ModelAttribute[];
+
 export interface OntologyNodeType {
+  definition?: string;
   aliases?: string[];
   registry?: string;
   source_backed?: boolean;
   status_policy?: string;
   linking?: OntologyNodeTypeLinking;
-  attributes?: readonly ModelAttribute[];
+  attributes?: OntologyAttributes;
   key?: Names;
   unique?: readonly Names[];
   references?: readonly Reference[];
@@ -885,7 +889,6 @@ export interface OntologyNodeType {
 /** Node-type configuration after the L3 linking contract has been compiled. */
 export interface NormalizedOntologyNodeType extends Omit<OntologyNodeType, "linking"> {
   linking?: NormalizedOntologyNodeTypeLinking;
-  attributes?: readonly ModelAttribute[];
 }
 
 export interface OntologyCardinalityBound {
@@ -899,12 +902,13 @@ export interface OntologyRelationCardinality {
 }
 
 export interface OntologyRelationType {
+  description?: string;
   source?: string | string[];
   target?: string | string[];
   source_types?: string[];
   target_types?: string[];
   cardinality?: OntologyRelationCardinality;
-  attributes?: readonly ModelAttribute[];
+  attributes?: OntologyAttributes;
   key?: Names;
   unique?: readonly Names[];
   endpoints?: ModelEndpoints;
@@ -1239,10 +1243,11 @@ export interface OntologyProfile {
 }
 
 export interface NormalizedOntologyRelationType {
+  description?: string;
   source_types: string[];
   target_types: string[];
   cardinality?: OntologyRelationCardinality;
-  attributes?: readonly ModelAttribute[];
+  attributes?: OntologyAttributes;
   key?: Names;
   unique?: readonly Names[];
   endpoints?: ModelEndpoints;

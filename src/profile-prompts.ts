@@ -1,9 +1,13 @@
 import { relative } from "node:path";
+import { attributeDeclarations } from "./communication/attributes.js";
+import { registrySeedNodeId } from "./registry-node-id.js";
+import { normalizeForMatch } from "./source-grounding.js";
 
 import type {
   Extraction,
   NormalizedOntologyProfile,
   NormalizedProjectConfig,
+  OntologyAttributes,
   RegistryRecord,
 } from "./types.js";
 import type { OntologyDiscoverySample } from "./ontology-discovery.js";
@@ -34,22 +38,31 @@ function rel(config: NormalizedProjectConfig, path: string): string {
   return value || ".";
 }
 
+function attributeLines(attributes?: OntologyAttributes): string[] {
+  return Object.entries(attributeDeclarations(attributes)).map(([name, declaration]) =>
+    `  - ${name}: ${JSON.stringify(declaration)}`,
+  );
+}
+
 function nodeTypeSection(profile: NormalizedOntologyProfile): string {
-  const lines = Object.entries(profile.node_types).map(([nodeType, spec]) => {
+  const lines = Object.entries(profile.node_types).flatMap(([nodeType, spec]) => {
     const details = [
       spec.registry ? `registry=${spec.registry}` : "",
       spec.source_backed ? "source_backed=true" : "",
       spec.status_policy ? `status_policy=${spec.status_policy}` : "",
+      spec.aliases?.length ? `aliases=${spec.aliases.join(", ")}` : "",
     ].filter(Boolean);
-    return `- ${nodeType}${details.length > 0 ? ` (${details.join(", ")})` : ""}`;
+    return [`- ${nodeType}${details.length ? ` (${details.join(", ")})` : ""}${spec.definition ? `: ${spec.definition}` : ""}`,
+      ...attributeLines(spec.attributes)];
   });
   return ["## Allowed node types", ...lines].join("\n");
 }
 
 function relationTypeSection(profile: NormalizedOntologyProfile): string {
-  const lines = Object.entries(profile.relation_types).map(([relation, spec]) =>
-    `- ${relation}: ${spec.source_types.join(" | ")} -> ${spec.target_types.join(" | ")}`,
-  );
+  const lines = Object.entries(profile.relation_types).flatMap(([relation, spec]) => [
+    `- ${relation}: ${spec.source_types.join(" | ")} -> ${spec.target_types.join(" | ")}${spec.description ? `. ${spec.description}` : ""}`,
+    ...attributeLines(spec.attributes),
+  ]);
   return ["## Allowed relation types", ...lines].join("\n");
 }
 
@@ -71,18 +84,27 @@ function relationMetadataSection(profile: NormalizedOntologyProfile): string {
   return lines.join("\n");
 }
 
-function registrySection(state: ProfilePromptState, options: ProfilePromptOptions): string {
+function registrySection(state: ProfilePromptState, options: ProfilePromptOptions, chunkText: string): string {
   const limit = sampleLimit(options);
+  const normalizedText = normalizeForMatch(chunkText);
   const lines = ["## Registry matching rules"];
   for (const [registryId, registrySpec] of Object.entries(state.profile.registries)) {
     const records = state.registries?.[registryId] ?? [];
     lines.push(`- ${registryId}: ${records.length} records, node_type=${registrySpec.node_type}`);
-    for (const record of records.slice(0, limit)) {
+    const matching = records.length <= limit ? records : records.filter((record) =>
+      [record.label, ...record.aliases].some((label) => {
+        const name = normalizeForMatch(label);
+        return name !== "" && normalizedText.includes(name);
+      }),
+    );
+    for (const record of matching) {
       const aliases = record.aliases.length > 0 ? ` aliases=${record.aliases.join(", ")}` : "";
-      lines.push(`  - sample ${record.id}: ${record.label}${aliases}`);
+      const catalogue = record.partition ? ` catalogue=${record.partition}` : "";
+      lines.push(`  - ${record.id}: ${record.label}${aliases} node_id=${registrySeedNodeId(record.registryId, record.id)}${catalogue}`);
     }
   }
   lines.push("- Link registry-backed nodes with registry_id and registry_record_id when a match is available.");
+  lines.push("- Use the registry node_id for a matched node or as an edge endpoint, even when the chunk does not repeat the node.");
   lines.push("- Do not invent registry matches; use needs_review when evidence is insufficient.");
   return lines.join("\n");
 }
@@ -148,9 +170,10 @@ function schemaSection(): string {
     "## JSON Extraction output schema",
     "- Return one JSON object with keys: nodes, edges, hyperedges, input_tokens, output_tokens.",
     "- nodes require: id, label, file_type, source_file.",
-    "- profile nodes should include: node_type, status, review_status, citations, evidence_refs, and registry identifiers when matched.",
+    "- profile nodes should include: node_type, status, review_status, citations, evidence_refs, attributes, and registry identifiers when matched.",
     "- edges require: source, target, relation, confidence, source_file.",
-    "- profile edges should include citations, status, review_status, assertion_basis, derivation_method, and evidence_refs.",
+    "- profile edges should include citations, status, review_status, assertion_basis, derivation_method, evidence_refs, and attributes.",
+    "- attributes is a JSON object keyed by declared attribute names. Include values supported by the source.",
     "- Optional profile v2 records: canonical_entities, mentions, occurrences, evidence, mappings.",
   ].join("\n");
 }
@@ -200,6 +223,7 @@ export function annotationClaimPrompt(authority?: AnnotationAuthorityProfile): s
 export function buildProfileExtractionPrompt(
   state: ProfilePromptState,
   options: ProfilePromptOptions = {},
+  chunkText = "",
 ): string {
   return [
     `# Engram Ontology Dataprep Extraction Prompt`,
@@ -213,7 +237,7 @@ export function buildProfileExtractionPrompt(
     ``,
     relationMetadataSection(state.profile),
     ``,
-    registrySection(state, options),
+    registrySection(state, options, chunkText),
     ``,
     citationSection(state.profile),
     ``,
@@ -238,7 +262,7 @@ export function buildProfileChunkPrompt(
   options: ProfilePromptOptions = {},
 ): string {
   return [
-    buildProfileExtractionPrompt(state, options),
+    buildProfileExtractionPrompt(state, options, chunk.text),
     ``,
     `# Current Chunk`,
     `File: ${chunk.filePath}`,

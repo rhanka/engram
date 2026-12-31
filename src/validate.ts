@@ -31,7 +31,7 @@ export function isExternalReferenceId(value: unknown): boolean {
  * Validate an extraction JSON dict against the Engram schema.
  * Returns a list of error strings - empty list means valid.
  */
-export function validateExtraction(data: unknown): string[] {
+export function validateExtraction(data: unknown, registryNodeIds?: ReadonlySet<string>): string[] {
   if (typeof data !== "object" || data === null || Array.isArray(data)) {
     return ["Extraction must be a JSON object"];
   }
@@ -92,7 +92,7 @@ export function validateExtraction(data: unknown): string[] {
   } else if (!Array.isArray(d.edges)) {
     errors.push("'edges' must be a list");
   } else {
-    const nodeIds = new Set<string>();
+    const nodeIds = new Set(registryNodeIds);
     if (Array.isArray(d.nodes)) {
       for (const n of d.nodes) {
         if (typeof n === "object" && n !== null && "id" in n) {
@@ -124,10 +124,10 @@ export function validateExtraction(data: unknown): string[] {
       if ("target" in edge && !isNonEmptyString(edge.target)) {
         errors.push(`Edge ${i} target must be a non-empty string`);
       }
-      if ("source" in edge && nodeIds.size > 0 && !nodeIds.has(edge.source as string) && !isExternalReferenceId(edge.source)) {
+      if ("source" in edge && (nodeIds.size > 0 || registryNodeIds) && !nodeIds.has(edge.source as string) && !isExternalReferenceId(edge.source)) {
         errors.push(`Edge ${i} source '${edge.source}' does not match any node id`);
       }
-      if ("target" in edge && nodeIds.size > 0 && !nodeIds.has(edge.target as string) && !isExternalReferenceId(edge.target)) {
+      if ("target" in edge && (nodeIds.size > 0 || registryNodeIds) && !nodeIds.has(edge.target as string) && !isExternalReferenceId(edge.target)) {
         errors.push(`Edge ${i} target '${edge.target}' does not match any node id`);
       }
     }

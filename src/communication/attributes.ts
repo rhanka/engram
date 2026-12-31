@@ -1,7 +1,7 @@
 import type { AttributeDecl } from "../metamodel/types.js";
 import { SHA256_DIGEST_RE } from "../metamodel/validate-common.js";
 import { isRecord } from "../profile-validate.js";
-import type { GraphEdge, GraphNode } from "../types.js";
+import type { GraphEdge, GraphNode, OntologyAttributes } from "../types.js";
 
 export const nonblank = (value: unknown): value is string => typeof value === "string" &&
   value.trim().length > 0 && !/\p{Surrogate}/u.test(value);
@@ -30,6 +30,10 @@ export function validDate(value: unknown): value is string {
 }
 
 type Declarations = Readonly<Record<string, AttributeDecl>>;
+
+export function attributeDeclarations(attributes?: OntologyAttributes): Declarations {
+  return isRecord(attributes) ? attributes as Declarations : {};
+}
 
 export function checkAttributes(value: unknown, declarations: Declarations, nodeType: (id: string) => string | undefined): string[] {
   const errors: string[] = [];
@@ -79,13 +83,18 @@ export function checkAttributes(value: unknown, declarations: Declarations, node
         valid = nonblank(value) && decl.targetTypes!.includes(nodeType(value) ?? "");
         break;
       case "digest": valid = typeof value === "string" && SHA256_DIGEST_RE.test(value); break;
+      case "timestamp":
       case "string":
         if (typeof value === "string" && decl.pattern === "^\\S$|^\\S[\\s\\S]*\\S$" && value !== value.trim()) {
           errors.push(`${path} has leading or trailing whitespace`);
           return;
         }
         valid = nonblank(value) && value.length >= (decl.minLength ?? 0) && value.length <= (decl.maxLength ?? Infinity) &&
-          (!decl.pattern || new RegExp(decl.pattern, "u").test(value));
+          (!decl.pattern || new RegExp(decl.pattern, "u").test(value)) &&
+          (decl.kind === "string" || (
+            /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/i.test(value) &&
+            validDate(value.slice(0, 10)) && Number.isFinite(Date.parse(value))
+          ));
         break;
     }
     if (!valid) errors.push(`${path} must be ${expected}`);

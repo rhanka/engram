@@ -50,7 +50,9 @@ export function validateCommunicationShape(input: unknown, state: CommunicationP
 }
 
 export function checkCommunicationShape(input: unknown, state: CommunicationProfile) {
-  const base = validateProfileExtraction(input, { profile: state.profile, metamodelTemplate: state.template });
+  const base = validateProfileExtraction(input, {
+    profile: state.profile, metamodelTemplate: state.template, validateAttributes: false,
+  });
   if (base.baseErrors.length) return { baseErrors: base.baseErrors, errors: base.baseErrors };
   const { nodes, edges } = input as Extraction;
   const errors = base.issues.map(issue => issue.nodeId ? `${issue.nodeId}: ${issue.message}` : issue.message);

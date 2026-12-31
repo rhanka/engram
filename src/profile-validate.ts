@@ -1,4 +1,5 @@
 import { citationHasNumberedPages, isSinglePageImageCitation, normalizedCitationPage } from "./cited-source-refs.js";
+import { attributeDeclarations, checkAttributes } from "./communication/attributes.js";
 import { withEvidenceCitations } from "./evidence-citations.js";
 import { validateExtraction } from "./validate.js";
 import type { MetamodelTemplateDocument, StateMachineDecl } from "./metamodel/types.js";
@@ -8,6 +9,7 @@ import type {
   GraphNode,
   NormalizedOntologyProfile,
   OntologyRelationCardinality,
+  OntologyAttributes,
 } from "./types.js";
 
 export const INVALID_RELATION_CARDINALITY = "MM_REL_INVALID_CARDINALITY";
@@ -62,6 +64,8 @@ export interface ProfileValidationContext {
   /** When supplied, only these registries are complete enough to check for missing records. */
   loadedRegistryIds?: readonly string[];
   metamodelTemplate?: MetamodelTemplateDocument;
+  /** Set to false when a caller applies its own attribute rules. */
+  validateAttributes?: boolean;
 }
 
 export interface ProfileValidationResult {
@@ -721,12 +725,25 @@ function validateRelationCardinalities(
   }
 }
 
+function validateItemAttributes(
+  item: GraphNode | GraphEdge,
+  attributes: OntologyAttributes | undefined,
+  nodeType: (id: string) => string | undefined,
+  issues: ProfileValidationIssue[],
+  where: { path: string; nodeId?: string; edgeIndex?: number },
+): void {
+  for (const message of checkAttributes(item.attributes, attributeDeclarations(attributes), nodeType)) {
+    addIssue(issues, { ...where, severity: "error", code: "invalid_attribute", message: `${where.path}: ${message}` });
+  }
+}
+
 export function validateProfileExtraction(
   extraction: unknown,
   profileState: ProfileValidationContext,
 ): ProfileValidationResult {
   const profile = profileState.profile;
-  const baseErrors = validateExtraction(extraction);
+  const registryNodes = profileState.registryExtraction?.nodes;
+  const baseErrors = validateExtraction(extraction, registryNodes && new Set(registryNodes.map(({ id }) => id)));
   const issues: ProfileValidationIssue[] = baseErrors.map((message) => ({
     severity: "error",
     code: "base_schema",
@@ -735,16 +752,26 @@ export function validateProfileExtraction(
 
   if (baseErrors.length === 0) {
     const typed = withEvidenceCitations(extraction as Extraction);
-    const nodesById = new Map<string, GraphNode>();
+    const nodesById = new Map(registryNodes?.map((node) => [node.id, node]));
+    for (const node of typed.nodes) nodesById.set(node.id, node);
+    const nodeType = (id: string) => nodesById.get(id)?.node_type;
     const evidenceIds = buildEvidenceIds(typed);
     const registryRecords = buildRegistryRecords(profileState.registryExtraction);
     const loadedRegistryIds = profileState.loadedRegistryIds && new Set(profileState.loadedRegistryIds);
+    const validateAttributes = !profile.data_model && profileState.validateAttributes !== false;
     typed.nodes.forEach((node, index) => {
-      nodesById.set(node.id, node);
       validateNode(node, profile, evidenceIds, registryRecords, loadedRegistryIds, issues, index, profileState.metamodelTemplate);
+      if (validateAttributes && node.node_type && Object.hasOwn(profile.node_types, node.node_type)) {
+        validateItemAttributes(node, profile.node_types[node.node_type]?.attributes, nodeType, issues,
+          { path: `nodes[${index}].attributes`, nodeId: node.id });
+      }
     });
     typed.edges.forEach((edge, index) => {
       validateEdge(edge, profile, nodesById, evidenceIds, issues, index);
+      if (validateAttributes && Object.hasOwn(profile.relation_types, edge.relation)) {
+        validateItemAttributes(edge, profile.relation_types[edge.relation]?.attributes, nodeType, issues,
+          { path: `edges[${index}].attributes`, edgeIndex: index });
+      }
     });
     validateRelationCardinalities(typed, profile, issues, profileState.metamodelTemplate);
   }

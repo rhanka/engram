@@ -41,7 +41,8 @@ export function nativeVocabulary(profile: NormalizedOntologyProfile): Map<string
   }
   for (const id of Object.keys(profile.relation_types)) terms.set(id, { kind: "relation" });
   for (const node of Object.values(profile.node_types)) {
-    for (const attribute of node.attributes ?? []) {
+    if (!Array.isArray(node.attributes)) continue;
+    for (const attribute of node.attributes) {
       if (!terms.has(attribute.name)) terms.set(attribute.name, { kind: "nativeAttribute" });
     }
   }
@@ -85,7 +86,9 @@ function checkProperty(change: Fact, field: string, profile: NormalizedOntologyP
     return;
   }
   const owners = typeId === undefined ? Object.values(profile.node_types) : [profile.node_types[typeId]];
-  const attributes = owners.flatMap((owner) => owner?.attributes?.filter(({ name }) => name === field) ?? []);
+  const attributes = owners.flatMap((owner) =>
+    Array.isArray(owner?.attributes) ? owner.attributes.filter(({ name }) => name === field) : [],
+  );
   if (!attributes.length) report("predicate.field", `${field} does not resolve to an attribute`);
   else if (!attributes.every((schema) => matchesNativeAttribute(schema, change.value))) {
     report("value", `does not match the native attribute schema for ${field}`);
