@@ -546,6 +546,66 @@ const DOCUMENT: ObjectSpec = object(ROOT);
 /** Every root field of the schema, for a check that covers all of them but those it leaves to another. */
 export const ROOT_FIELDS: readonly RootField[] = Object.freeze(Object.keys(ROOT) as RootField[]);
 
+// Project profiles also have runtime policies outside the metamodel gate.
+const PROFILE_DOCUMENT = object({
+  ...ROOT,
+  data_model: opt(object({ format: opt(TEXT), enums: opt({ is: "json" }) })),
+  annotation_authority: opt({ is: "json" }), // Checked by its own schema.
+  node_types: opt(map(object({ ...NODE.fields, key: opt(SET), unique: opt({ is: "json" }), references: opt({ is: "json" }) }))),
+  relation_types: opt(map(object({ ...RELATION.fields, key: opt(SET), unique: opt({ is: "json" }), endpoints: opt({ is: "json" }) }))),
+  citation_policy: opt(object({ minimum_granularity: opt(TEXT), require_source_file: opt(FLAG), allow_bbox: opt({ is: "json" }) })),
+  inference_policy: opt(object({ allow_inferred_relations: opt(FLAG), allowed_relation_types: opt(SET), require_evidence_refs: opt(FLAG) })),
+  evidence_policy: opt(object({ require_evidence_refs: opt(FLAG), min_refs: opt(NUMBER), node_types: opt(SET), relation_types: opt(SET) })),
+  hierarchies: opt(map(object({
+    registry: opt(TEXT), parent_column: opt(TEXT), child_column: opt(TEXT), relation_type: opt(TEXT),
+    parent_node_type: opt(TEXT), child_node_type: opt(TEXT),
+  }))),
+  class_hierarchies: opt(map(object({
+    relation_type: opt(TEXT), membership_relation_type: opt(TEXT),
+    classes: opt(map(object({ parent: opt(TEXT), label: opt(TEXT), member_node_types: opt(SET), member_hierarchies: opt(SET) }))),
+  }))),
+  outputs: opt(object({
+    ontology: opt(object({
+      enabled: opt(FLAG), artifact_schema: opt(TEXT), canonical_node_types: opt(SET), source_node_types: opt(SET),
+      occurrence_node_types: opt(SET), alias_fields: opt(SET), relation_exports: opt(list(oneOf(TEXT, object({ relation_type: opt(TEXT) })))),
+      wiki: opt(object({ enabled: opt(FLAG), page_node_types: opt(SET), include_backlinks: opt(FLAG), include_source_snippets: opt(FLAG) })),
+    })),
+  })),
+});
+
+function collectUnknownKeys(spec: Spec, value: unknown, path: string, paths: string[]): void {
+  if (spec.is === "lazy") {
+    collectUnknownKeys(spec.spec(), value, path, paths);
+  } else if (spec.is === "oneOf") {
+    const alternative = spec.specs.find((candidate) => fits(candidate, value));
+    if (alternative) collectUnknownKeys(alternative, value, path, paths);
+  } else if (Array.isArray(value)) {
+    if (spec.is === "list" || spec.is === "keyed") {
+      value.forEach((entry, index) => collectUnknownKeys(spec.of, entry, `${path}[${index}]`, paths));
+    } else if (spec.is === "transitions") {
+      const transition = object({ ...TRANSITION.fields, from: opt(NAMES), to: opt(NAMES), [spec.from]: opt(NAMES), [spec.to]: opt(NAMES) });
+      value.forEach((entry, index) => collectUnknownKeys(transition, entry, `${path}[${index}]`, paths));
+    }
+  } else if (isRecord(value)) {
+    if (spec.is === "byTag") {
+      collectUnknownKeys(taggedCase(spec, value).spec, value, path, paths);
+    } else if (spec.is === "map" || spec.is === "object") {
+      for (const [key, entry] of Object.entries(value)) {
+        const child = path ? `${path}.${key}` : key;
+        const field = spec.is === "map" ? spec.of : (own(spec.fields, key) as Field | undefined)?.spec;
+        if (field) collectUnknownKeys(field, entry, child, paths);
+        else paths.push(child);
+      }
+    }
+  }
+}
+
+export function unknownOntologyProfileKeys(value: unknown): string[] {
+  const paths: string[] = [];
+  collectUnknownKeys(PROFILE_DOCUMENT, value, "", paths);
+  return paths;
+}
+
 /** The closed schema of what the gate reads from its context: registry record envelopes, renames, the mapping file. */
 const REGISTRY_RECORD: ObjectSpec = object({
   lineage: req(NAME),

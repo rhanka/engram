@@ -2837,16 +2837,14 @@ export async function main(): Promise<void> {
     .option("--out <path>", "Optional normalized project config output")
     .option("--profile-out <path>", "Optional normalized ontology profile output")
     .action(async (opts) => {
-      const { discoverProjectConfig, loadProjectConfig } = await import("./project-config.js");
-      const { loadOntologyProfile } = await import("./ontology-profile.js");
+      const { preflightConfiguredProfile } = await import("./profile-preflight.js");
       const root = resolve(opts.root);
       const configPath = opts.config ? resolve(opts.config) : discoverProjectConfig(root).path;
       if (!configPath) {
         console.error(`error: no engram project config found under ${root}`);
         process.exit(1);
       }
-      const projectConfig = loadProjectConfig(configPath);
-      const ontologyProfile = loadOntologyProfile(projectConfig.profile.resolvedPath, { projectConfig });
+      const { projectConfig, profile: ontologyProfile } = await preflightConfiguredProfile(configPath, root);
       if (opts.out) writeJson(opts.out, projectConfig);
       if (opts.profileOut) writeJson(opts.profileOut, ontologyProfile);
       console.log(`Profile config valid: ${ontologyProfile.id}`);
@@ -2861,21 +2859,10 @@ export async function main(): Promise<void> {
     .option("--all", "Alias for --scope all")
     .action(async (profilePath = ".", opts) => {
       const { runConfiguredDataprep } = await import("./configured-dataprep.js");
-      const root = resolve(profilePath);
-      const configPath = opts.config
-        ? resolve(opts.config)
-        : discoverProjectConfig(root).path;
-      if (!configPath) {
-        console.error(`error: no engram project config found under ${root}`);
-        process.exit(1);
-      }
-      const config = loadProjectConfig(configPath);
-      const scopeSelection = resolveConfiguredInputScopeSelection(config, opts);
-      const result = await runConfiguredDataprep(root, {
+      const result = await runConfiguredDataprep(resolve(profilePath), {
         ...(opts.config ? { configPath: resolve(opts.config) } : {}),
         ...(opts.outDir ? { stateDir: resolve(opts.outDir) } : {}),
-        scope: scopeSelection.mode,
-        scopeSource: scopeSelection.source,
+        scopeOptions: opts,
       });
       console.log(
         `Profile dataprep: ${result.semanticDetection.total_files} semantic file(s), ` +

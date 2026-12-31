@@ -34,7 +34,6 @@ import { detect, detectIncremental, saveManifest } from "./detect.js";
 import {
   inspectInputScope,
   resolveCliInputScopeSelection,
-  resolveConfiguredInputScopeSelection,
 } from "./input-scope.js";
 import { persistGraphWithCitations, toCypher, toGraphml, toJson, toSvg, pushToNeo4j } from "./export.js";
 import { extractWithDiagnostics } from "./extract.js";
@@ -724,19 +723,10 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("--all", "Alias for --scope all")
     .action(async (opts) => {
       const root = resolve(opts.root);
-      const configPath = opts.config
-        ? resolve(opts.config)
-        : discoverProjectConfig(root).path;
-      if (!configPath) {
-        throw new Error(`No engram project config found under ${root}`);
-      }
-      const config = loadProjectConfig(configPath);
-      const scopeSelection = resolveConfiguredInputScopeSelection(config, opts);
       const result = await runConfiguredDataprep(root, {
         ...(opts.config ? { configPath: resolve(opts.config) } : {}),
         ...(opts.outDir ? { stateDir: resolve(opts.outDir) } : {}),
-        scope: scopeSelection.mode,
-        scopeSource: scopeSelection.source,
+        scopeOptions: opts,
       });
       console.log(
         `Configured dataprep: ${result.semanticDetection.total_files} semantic file(s), ` +

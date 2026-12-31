@@ -98,12 +98,13 @@ export function normalizeRegistryRecord(
 export function loadProfileRegistry(
   registryId: string,
   registrySpec: NormalizedOntologyRegistrySpec,
+  readRows = readRegistryRows,
 ): RegistryRecord[] {
   if (!registrySpec.bound_source_path) {
     throw new Error(`registries.${registryId} is not bound to a source file`);
   }
   const sourceFile = resolve(registrySpec.bound_source_path);
-  const { rows, columns } = readRegistryRows(sourceFile);
+  const { rows, columns } = readRows(sourceFile);
   if (registrySpec.partition_column && !columns.has(registrySpec.partition_column)) {
     throw new Error(
       `registries.${registryId}.partition_column ${registrySpec.partition_column} does not exist in ${sourceFile}`,
@@ -125,11 +126,12 @@ export function loadProfileRegistry(
 export function loadProfileRegistries(
   profile: NormalizedOntologyProfile,
   allowCollision?: AllowRegistryCollision,
+  readRows = readRegistryRows,
 ): Record<string, RegistryRecord[]> {
   const registries = Object.fromEntries(
     Object.entries(profile.registries).map(([registryId, registrySpec]) => [
       registryId,
-      loadProfileRegistry(registryId, registrySpec),
+      loadProfileRegistry(registryId, registrySpec, readRows),
     ]),
   ) as Record<string, RegistryRecord[]>;
   // The whole registry is now in memory, but no corpus source has been read:
