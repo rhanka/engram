@@ -1,0 +1,12 @@
+{
+  "sources": [
+    {
+      "id": "prior",
+      "genre": "original",
+      "titre": "Previous procedure",
+      "fichier": "previous.txt",
+      "enonces": "original.jsonl",
+      "diffusion": "interne"
+    }
+  ]
+}

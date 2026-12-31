@@ -49,6 +49,7 @@ import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromD
 import { GraphWriteRefusedError } from "./export.js";
 import { registerFragranceAdmissionCommands } from "./fragrance/proposal-admission-cli.js";
 import { registerPlanCommands } from "./plan-graph/cli.js";
+import { registerDocumentCommands } from "./long-document/cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { resolveGitContext, safeExecGit, safeGitRevParse } from "./git.js";
 import { engramEnv } from "./env.js";
@@ -2482,6 +2483,7 @@ export async function main(): Promise<void> {
   registerPlanCommands(program, loadCliGraph);
   const { registerAnnotationAuthorityCommands } = await import("./annotation-authority/commands.js");
   registerAnnotationAuthorityCommands(program);
+  registerDocumentCommands(program);
   registerFragranceAdmissionCommands(program, fileURLToPath(new URL("../profiles/", import.meta.url)));
 
   program.command("fragrance-proposals")
