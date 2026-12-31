@@ -26,6 +26,7 @@ export interface PdfPreflightResult {
 
 export interface PdfTextLayerResult {
   text: string;
+  pages?: string[];
   pageCount: number;
   provider: PdfTextLayerProvider;
 }
@@ -71,13 +72,19 @@ async function extractWithUnpdf(buffer: Buffer): Promise<PdfTextLayerResult | nu
   try {
     const { extractText, getDocumentProxy } = await import("unpdf");
     const doc = await getDocumentProxy(new Uint8Array(buffer));
-    const parsed = (await extractText(doc, { mergePages: true })) as UnpdfTextResult;
-    const text = Array.isArray(parsed.text) ? parsed.text.join("\n") : String(parsed.text ?? "");
-    return {
-      text: normalizeText(text),
-      pageCount: Math.max(1, Number(parsed.totalPages ?? 1)),
-      provider: "unpdf",
-    };
+    try {
+      const parsed = (await extractText(doc, { mergePages: false })) as UnpdfTextResult;
+      const pageCount = Math.max(1, Number(parsed.totalPages ?? 1));
+      const parts = Array.isArray(parsed.text) ? parsed.text : [String(parsed.text ?? "")];
+      return {
+        text: normalizeText(parts.join("\n")),
+        pages: parts.length === pageCount ? parts.map(normalizeText) : undefined,
+        pageCount,
+        provider: "unpdf",
+      };
+    } finally {
+      await doc.destroy?.();
+    }
   } catch {
     return null;
   }
@@ -96,26 +103,29 @@ function extractWithPdftotext(filePath: string): PdfTextLayerResult | null {
     return null;
   }
 
-  let pageCount = 1;
-  const infoResult = childProcess.spawnSync("pdfinfo", [filePath], {
-    encoding: "utf-8",
-    maxBuffer: 1024 * 1024,
-  });
-  if ((infoResult.status ?? 0) === 0 || infoResult.stdout) {
-    const match = infoResult.stdout.match(/^Pages:\s+(\d+)/m);
-    if (match) pageCount = Math.max(1, Number(match[1]));
-  }
-
+  const pages = textOutput.split("\f");
+  if (pages.at(-1) === "") pages.pop();
+  const pageCount = readPdfPageCount(filePath) ?? pages.length;
   return {
-    text: normalizeText(textOutput),
+    text: normalizeText(pages.join("\n")),
+    pages: pages.length === pageCount ? pages.map(normalizeText) : undefined,
     pageCount,
     provider: "pdftotext",
   };
 }
 
+export function readPdfPageCount(filePath: string): number | undefined {
+  const infoResult = childProcess.spawnSync("pdfinfo", [filePath], {
+    encoding: "utf-8",
+    maxBuffer: 1024 * 1024,
+  });
+  const match = infoResult.stdout?.match(/^Pages:\s+(\d+)/m);
+  return match ? Number(match[1]) || undefined : undefined;
+}
+
 export async function extractPdfTextLayer(
   filePath: string,
-  buffer = readFileSync(filePath),
+  buffer: Buffer = readFileSync(filePath),
   preferredProvider?: Exclude<PdfTextLayerProvider, "none">,
 ): Promise<PdfTextLayerResult> {
   if (preferredProvider === "pdftotext") {
@@ -138,9 +148,9 @@ export async function preflightPdf(
   filePath: string,
   mode: PdfOcrMode = parsePdfOcrMode(),
   options: PdfPreflightOptions = {},
+  buffer: Buffer = readFileSync(resolve(filePath)),
 ): Promise<PdfPreflightResult> {
   const resolved = resolve(filePath);
-  const buffer = readFileSync(resolved);
   const hash = sha256(buffer);
   const imageMarkerCount = countImageMarkers(buffer);
   const minWordsPerPage = options.minWordsPerPage ?? DEFAULT_MIN_WORDS_PER_PAGE;

@@ -13,6 +13,7 @@ export interface SemanticPreparationOptions {
   pdfOcrMode?: PdfOcrMode;
   pdfOcrModel?: string;
   mistralApiKey?: string;
+  fullPageScreenshotVision?: boolean;
 }
 
 export interface SemanticPreparationResult {
@@ -41,6 +42,7 @@ export async function prepareSemanticDetection(
     incremental: options.incremental,
     model: options.pdfOcrModel,
     apiKey: options.mistralApiKey,
+    fullPageScreenshotVision: options.fullPageScreenshotVision,
   });
 
   return {

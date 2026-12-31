@@ -1,14 +1,18 @@
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { DetectionResult } from "./types.js";
 import { engramEnv } from "./env.js";
+import { parseConvertedFrontmatter } from "./converted-provenance.js";
 import { extractPdfTextLayer, pdfOcrSidecarStem, parsePdfOcrMode, preflightPdf, type PdfOcrMode, type PdfPreflightResult } from "./pdf-preflight.js";
 import { buildPdfOcrPagesSidecar } from "./pdf-ocr-refs.js";
+import { checkPdfPageRenderer, preparePdfPageImages, type PdfPageImageResult } from "./pdf-page-images.js";
 
 const DEFAULT_OCR_MODEL = "mistral-ocr-latest";
 const PDF_IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
+const OCR_PAGE_SEPARATOR = "\n\n<!-- engram-ocr-page-break -->\n\n";
 
-export interface PdfPreparationArtifact {
+export interface PdfPreparationArtifact extends Partial<PdfPageImageResult> {
   sourceFile: string;
   markdownPath?: string;
   imagePaths?: string[];
@@ -17,6 +21,7 @@ export interface PdfPreparationArtifact {
   status: "converted" | "cached" | "skipped" | "failed";
   reason: string;
   preflight: PdfPreflightResult;
+  warning?: string;
 }
 
 export interface PdfPreparationOptions {
@@ -26,6 +31,7 @@ export interface PdfPreparationOptions {
   apiKey?: string;
   model?: string;
   failOnExplicitOcr?: boolean;
+  fullPageScreenshotVision?: boolean;
 }
 
 interface MistralOcrModule {
@@ -34,6 +40,7 @@ interface MistralOcrModule {
     model?: string;
     markdownPath?: string;
     imageOutputDir?: string;
+    pageSeparator?: string;
     generateDocx?: boolean;
     logger?: false | { log(message: string): void; warn?(message: string): void };
   }): Promise<{ markdown: string; markdownPath?: string; images?: unknown[]; ocrResponse?: unknown }>;
@@ -72,14 +79,17 @@ function listImageArtifacts(imageOutputDir: string): string[] {
     .sort();
 }
 
-function textMarkdown(sourceFile: string, text: string, provider: "unpdf" | "pdftotext"): string {
+function markPages(pages: string[], pageNumbers?: number[]): string {
+  return pages.map((text, index) =>
+    `<!-- engram-page: ${pageNumbers?.[index] ?? index + 1} -->\n${text.trim()}`).join("\n\n");
+}
+
+function textMarkdown(sourceFile: string, text: string, provider: PdfPreparationArtifact["provider"]): string {
   return [
     "---",
     "engram_source_file: " + JSON.stringify(sourceFile),
     "engram_conversion: " + provider,
     "---",
-    "",
-    "<!-- extracted from PDF text layer by engram pdf preflight -->",
     "",
     text.trim(),
     "",
@@ -128,38 +138,53 @@ function shouldFail(mode: PdfOcrMode, options: PdfPreparationOptions): boolean {
 async function preparePdf(
   filePath: string,
   outputDir: string,
+  buffer: Buffer,
   options: PdfPreparationOptions,
 ): Promise<PdfPreparationArtifact> {
   const mode = options.mode ?? parsePdfOcrMode();
-  const preflight = await preflightPdf(filePath, mode);
-  const stem = pdfOcrSidecarStem(filePath, preflight.sha256);
+  const identity = await preflightPdf(filePath, "off", {}, buffer);
+  const stem = pdfOcrSidecarStem(filePath, identity.sha256);
   const markdownPath = join(outputDir, stem + ".md");
   const imageOutputDir = join(outputDir, stem + "_images");
   const prepPath = prepMetadataPath(markdownPath);
 
   if (existsSync(markdownPath)) {
-    const provider = preflight.shouldOcr ? "mistral-ocr" : preflight.textLayerProvider === "pdftotext" ? "pdftotext" : "unpdf";
+    const markdown = readFileSync(markdownPath, "utf8");
+    const conversion = parseConvertedFrontmatter(markdown).conversion;
+    // The existing sidecar is authoritative even when today's OCR mode changed.
+    let preflight = identity;
+    try {
+      const previous = JSON.parse(readFileSync(prepPath, "utf8")).preflight as PdfPreflightResult | undefined;
+      if (previous?.sha256 === identity.sha256) preflight = { ...previous, filePath: identity.filePath };
+    } catch {
+      // The markdown may have been copied without its preparation record.
+    }
     const artifact: PdfPreparationArtifact = {
       sourceFile: resolve(filePath),
       markdownPath,
       imagePaths: listImageArtifacts(imageOutputDir),
-      provider,
+      provider: conversion === "pdftotext" || conversion === "mistral-ocr" ? conversion : "unpdf",
       mode,
       status: "cached",
       reason: "sidecar_exists",
       preflight,
+      ...(!/^<!-- engram-page: \d+ -->$/m.test(markdown) ? {
+        warning: "Cached text has no page markers. Cite a section when available.",
+      } : {}),
     };
     writeMetadata(prepPath, artifact);
     return artifact;
   }
 
+  const preflight = mode === "off" ? identity : await preflightPdf(filePath, mode, {}, buffer);
   if (!preflight.shouldOcr) {
     if (preflight.reason === "text_extractable") {
       const preferredTextProvider = preflight.textLayerProvider === "none" ? undefined : preflight.textLayerProvider;
-      const textLayer = await extractPdfTextLayer(filePath, undefined, preferredTextProvider);
+      const textLayer = await extractPdfTextLayer(filePath, buffer, preferredTextProvider);
       const text = textLayer.text;
       if (countWords(text) > 0 && textLayer.provider !== "none") {
-        writeFileSync(markdownPath, textMarkdown(resolve(filePath), text, textLayer.provider), "utf-8");
+        writeFileSync(markdownPath, textMarkdown(resolve(filePath),
+          textLayer.pages ? markPages(textLayer.pages) : text, textLayer.provider), "utf-8");
         const artifact: PdfPreparationArtifact = {
           sourceFile: resolve(filePath),
           markdownPath,
@@ -208,13 +233,11 @@ async function preparePdf(
       model: ocrModel,
       markdownPath,
       imageOutputDir,
+      pageSeparator: OCR_PAGE_SEPARATOR,
       generateDocx: false,
       logger: false,
     });
-    // Additive capture: when Mistral OCR v4 returns the structured response,
-    // persist per-page text geometry to <stem>.ocr.json. The markdown sidecar
-    // above is untouched (byte-identical), and this is skipped entirely when the
-    // response is absent (e.g. non-OCR providers / mocked conversions).
+    // Preserve OCR text geometry alongside the marked markdown when available.
     const ocrPagesSidecar = buildPdfOcrPagesSidecar({
       ocrResponse: conversion.ocrResponse,
       source_file: resolve(filePath),
@@ -224,21 +247,10 @@ async function preparePdf(
     if (ocrPagesSidecar) {
       writeFileSync(ocrPagesSidecarPath(markdownPath), JSON.stringify(ocrPagesSidecar, null, 2), "utf-8");
     }
-    const originalMarkdown = existsSync(markdownPath) ? readFileSync(markdownPath, "utf-8") : "";
-    if (originalMarkdown && !originalMarkdown.startsWith("---\n")) {
-      writeFileSync(
-        markdownPath,
-        [
-          "---",
-          "engram_source_file: " + JSON.stringify(resolve(filePath)),
-          "engram_conversion: mistral-ocr",
-          "---",
-          "",
-          originalMarkdown,
-        ].join("\n"),
-        "utf-8",
-      );
-    }
+    const pages = conversion.markdown.split(OCR_PAGE_SEPARATOR);
+    const pageNumbers = ocrPagesSidecar?.pages.map(({ page }) => page);
+    const markdown = markPages(pages, pageNumbers?.length === pages.length ? pageNumbers : undefined);
+    writeFileSync(markdownPath, textMarkdown(resolve(filePath), markdown, "mistral-ocr"), "utf8");
     const artifact: PdfPreparationArtifact = {
       sourceFile: resolve(filePath),
       markdownPath,
@@ -281,6 +293,7 @@ export async function augmentDetectionWithPdfPreflight(
   if (paperFiles.length === 0) {
     return { detection: nextDetection, pdfArtifacts: [] };
   }
+  if (options.fullPageScreenshotVision) checkPdfPageRenderer();
 
   const outputDir = resolve(options.outputDir ?? join(".engram", "converted", "pdf"));
   mkdirSync(outputDir, { recursive: true });
@@ -291,12 +304,22 @@ export async function augmentDetectionWithPdfPreflight(
   const imagePaths: string[] = [];
 
   for (const paperFile of paperFiles) {
-    const artifact = await preparePdf(paperFile, outputDir, options);
+    const buffer = readFileSync(paperFile);
+    const artifact = await preparePdf(paperFile, outputDir, buffer, options);
+    if (options.fullPageScreenshotVision) {
+      const stem = pdfOcrSidecarStem(paperFile, artifact.preflight.sha256);
+      const sourceKey = createHash("sha256").update(artifact.sourceFile).digest("hex").slice(0, 12);
+      const pages = await preparePdfPageImages(artifact.sourceFile, buffer,
+        join(outputDir, "full-page-screenshots", `${stem}_${sourceKey}`), !artifact.markdownPath);
+      Object.assign(artifact, pages);
+      imagePaths.push(...pages.pageImages.map(({ path }) => path));
+    }
     pdfArtifacts.push(artifact);
+    if (artifact.warning) console.log(`  warning: ${paperFile}: ${artifact.warning}`);
     if (artifact.markdownPath && (artifact.status === "converted" || artifact.status === "cached")) {
       convertedSources.add(resolve(paperFile));
       markdownPaths.push(artifact.markdownPath);
-      imagePaths.push(...(artifact.imagePaths ?? []));
+      if (!options.fullPageScreenshotVision) imagePaths.push(...(artifact.imagePaths ?? []));
     } else if (artifact.status === "failed") {
       console.log("  warning: PDF OCR failed for " + paperFile + ": " + artifact.reason);
     } else if (artifact.status === "skipped" && artifact.reason === "missing_mistral_api_key") {
@@ -304,7 +327,8 @@ export async function augmentDetectionWithPdfPreflight(
     }
   }
 
-  source.paper = paperFiles.filter((paperFile) => !convertedSources.has(resolve(paperFile)));
+  source.paper = options.fullPageScreenshotVision
+    ? [] : paperFiles.filter((paperFile) => !convertedSources.has(resolve(paperFile)));
   source.document = dedupe([...(source.document ?? []), ...markdownPaths]);
   source.image = dedupe([...(source.image ?? []), ...imagePaths]);
 

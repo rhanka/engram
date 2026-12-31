@@ -271,6 +271,14 @@ function dataprepReport(result: ConfiguredDataprepResult): string {
   const registryLines = Object.entries(result.profileState.registry_counts)
     .map(([registryId, count]) => `- ${registryId}: ${count} records`)
     .join("\n");
+  const pdfNotes = result.semanticPreparation.pdfArtifacts.flatMap((artifact) => {
+    const source = relative(result.root, artifact.sourceFile);
+    return [
+      ...(artifact.warning ? [`- ${source}: ${artifact.warning}`] : []),
+      ...(artifact.pagesWithoutImages ?? []).map(({ page, reason }) =>
+        `- ${source}${page === undefined ? "" : ` page ${page}`} without an image: ${reason.replace(/\s+/g, " ")}`),
+    ];
+  });
   return [
     `# Engram Profile Dataprep Report`,
     ``,
@@ -293,6 +301,7 @@ function dataprepReport(result: ConfiguredDataprepResult): string {
     `## Local Preparation`,
     `- Transcripts: ${result.semanticPreparation.transcriptPaths.length}`,
     `- PDF artifacts: ${result.semanticPreparation.pdfArtifacts.length}`,
+    ...pdfNotes,
     ``,
   ].join("\n");
 }
@@ -348,6 +357,7 @@ export async function runConfiguredDataprep(
     transcriptOutputDir: paths.transcriptsDir,
     pdfOutputDir: join(paths.convertedDir, "pdf"),
     pdfOcrMode: projectConfig.dataprep.pdf_ocr as PdfOcrMode,
+    fullPageScreenshotVision: projectConfig.dataprep.full_page_screenshot_vision,
     incremental: options.incremental,
   });
   const registryExtraction = registryRecordsToExtraction(registries, profile);
