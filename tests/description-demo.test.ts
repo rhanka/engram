@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { buildFromJson } from "../src/build.js";
@@ -11,7 +12,8 @@ import { compileOntologyOutputs } from "../src/ontology-output.js";
 import { normalizeOntologyProfile, parseOntologyProfile } from "../src/ontology-profile.js";
 import { buildProfileChunkPrompt } from "../src/profile-prompts.js";
 import { validateProfileExtraction } from "../src/profile-validate.js";
-import { mergeSemanticArtifacts } from "../src/skill-runtime.js";
+import { main as runRuntime, mergeSemanticArtifacts } from "../src/skill-runtime.js";
+import { readClaimDocuments } from "../src/annotation-authority/collection.js";
 import type { Extraction } from "../src/types.js";
 
 const fixture = resolve("tests/fixtures/description-demo");
@@ -54,6 +56,163 @@ function check(extraction: Extraction, dataprep: ConfiguredDataprepResult) {
     profile: dataprep.profile, registryExtraction: dataprep.registryExtraction,
   });
 }
+
+function copyFixture(name: string) {
+  const root = join(scratch, name);
+  cpSync(fixture, root, { recursive: true });
+  return root;
+}
+
+function edit(root: string, file: string, transform: (text: string) => string) {
+  const path = join(root, file);
+  writeFileSync(path, transform(readFileSync(path, "utf8")));
+}
+
+function linkKeys(extraction: Extraction) {
+  return extraction.edges.map(({ source, relation, target }) => `${source}/${relation}/${target}`).sort();
+}
+
+describe("description profile lists", () => {
+  it("remaps cached and fresh nodes and their links before capturing conflicting hosting values", async () => {
+    const root = join(copyFixture("claims"), "applications");
+    const stateDir = join(root, "state");
+    await runConfiguredDataprep(root, { stateDir });
+    const [desk] = extractionFor("applications").nodes;
+    const link = extractionFor("applications").edges.find(({ relation }) => relation === "access")!;
+    const cached = join(stateDir, "cached.json");
+    const fresh = join(stateDir, "fresh.json");
+    const out = join(stateDir, "semantic.json");
+    const makeNode = (id: string, label: string, file: string, hosting: string) => ({
+      ...desk, id, label, source_file: file, citations: [{ source_file: file }],
+      registry_id: undefined, registry_record_id: undefined, attributes: { hosting },
+    });
+    const oldFile = "documents/applications.md";
+    const newFile = "documents/review.md";
+    writeFileSync(cached, JSON.stringify({ nodes: [makeNode("old_desk", "Order Desk", oldFile, "on-site")], edges: [] }));
+    writeFileSync(fresh, JSON.stringify({
+      nodes: [makeNode("new_desk", "ORDER SCREEN", newFile, "online")],
+      edges: [{ ...link, source: "new_desk", source_file: newFile }],
+    }));
+    const cwd = process.cwd();
+    const extract = join(stateDir, "extract.json");
+    const ast = join(stateDir, "ast.json");
+    writeFileSync(ast, JSON.stringify({ nodes: [], edges: [] }));
+    process.chdir(root);
+    try {
+      await runRuntime(["node", "skill-runtime", "merge-semantic", "--cached", cached, "--new", fresh, "--out", out]);
+      await runRuntime(["node", "skill-runtime", "merge-extraction", "--ast", ast, "--semantic", out, "--out", extract]);
+    } finally {
+      process.chdir(cwd);
+    }
+    const merged: Extraction = JSON.parse(readFileSync(out, "utf8"));
+    expect(merged.nodes).toEqual([expect.objectContaining({
+      id: orderDesk, label: "Order Desk", status: "validated", attributes: { hosting: "on-site" },
+      citations: expect.arrayContaining([{ source_file: oldFile }, { source_file: newFile }]),
+    })]);
+    expect(merged.edges[0]?.source).toBe(orderDesk);
+    expect(readClaimDocuments(stateDir)).toMatchObject([
+      { file: oldFile, nodes: [{ id: orderDesk, attributes: { hosting: "on-site" } }] },
+      { file: newFile, nodes: [{ id: orderDesk, attributes: { hosting: "online" } }] },
+    ]);
+    const graph = buildFromJson(JSON.parse(readFileSync(extract, "utf8")));
+    const edges = graph.edges(orderDesk, link.target);
+    expect(edges).toHaveLength(1);
+    expect(graph.getEdgeAttribute(edges[0]!, "evidence_observations")).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source_file: newFile }),
+      expect.objectContaining({ derivation_method: "registry", source_location: "row 2" }),
+    ]));
+  });
+
+  it("uses explicit record ids and leaves a name shared across catalogues unresolved", async () => {
+    const state = await prepare("ordering");
+    const [shop, trade] = state.registryExtraction.nodes.filter(({ node_type }) => node_type === "Process");
+    shop!.aliases = trade!.aliases = ["Counter Process"];
+    const nodes = [
+      { ...shop!, id: "ambiguous", label: "counter process", registry_record_id: undefined, aliases: [] },
+      { ...shop!, id: "shop", label: "counter process" },
+      { ...trade!, id: "trade", label: "counter process" },
+    ];
+    const result = mergeSemanticArtifacts(null, { nodes, edges: [] }, { registryExtraction: state.registryExtraction });
+    expect(result.nodes.map(({ id }) => id)).toEqual(["ambiguous", shop!.id, trade!.id]);
+    expect(nodes.map(({ id }) => id)).toEqual(["ambiguous", "shop", "trade"]);
+  });
+
+  it("scopes shared access and corresponds-to tables to the owning process folder", async () => {
+    const root = copyFixture("process-links");
+    cpSync(join(root, "ordering"), join(root, "delivery"), { recursive: true });
+    edit(root, "delivery/engram.yaml", (text) => text.replace("name: ordering", "name: delivery"));
+    edit(root, "references/processes.csv", (text) => text + "P-02,Delivery,deliver,delivery,shop,T-07\nT-08,Trade Return,return,delivery,trade,T-07\n");
+    edit(root, "references/process-objects.csv", (text) => text + "P-02,BO-02\nT-07,BO-02\n");
+    for (const [folder, process, object] of [["ordering", "P_01", "BO_01"], ["delivery", "P_02", "BO_02"]] as const) {
+      rmSync(join(root, folder, "documents/ordering.md"));
+      const state = await runConfiguredDataprep(join(root, folder));
+      const extraction = state.registryExtraction;
+      const from = `registry_processes_${process}`;
+      expect(linkKeys(extraction)).toEqual([
+        `${from}/access/registry_business_objects_${object}`,
+        `${from}/corresponds-to/registry_processes_T_07`,
+      ]);
+      const link = extraction.edges.find(({ relation }) => relation === "corresponds-to");
+      expect(link).toMatchObject({
+        confidence: "EXTRACTED", derivation_method: "registry",
+        citations: [{ source_file: join(root, "references/processes.csv"), paragraph_id: folder === "ordering" ? "row 2" : "row 4" }],
+      });
+      expect(link).not.toHaveProperty("status");
+      expect(check(extraction, state).issues.filter(({ severity }) => severity === "error")).toEqual([]);
+      expect(extraction.nodes).toHaveLength(Object.values(state.registries).flat().length);
+    }
+  });
+
+  it("adds a parent-to-child composition and changes graph topology when a list gains a row", async () => {
+    const root = copyFixture("hierarchy-links");
+    const first = await runConfiguredDataprep(join(root, "data"));
+    expect(linkKeys(first.registryExtraction)).toEqual([
+      "registry_business_objects_BO_01/composition/registry_business_objects_BO_02",
+    ]);
+    edit(root, "references/business-objects.csv", (text) => text + "BO-03,Order Header,header,data,BO-01\n");
+    const second = await runConfiguredDataprep(join(root, "data"));
+    expect(second.profile.profile_hash).toBe(first.profile.profile_hash);
+    const graphHash = (state: ConfiguredDataprepResult) => createHash("sha256")
+      .update(JSON.stringify(serializeGraph(buildFromJson(state.registryExtraction)))).digest("hex");
+    expect(graphHash(second)).not.toBe(graphHash(first));
+  });
+
+  it("merges cyclic references independently of folder order", async () => {
+    const root = copyFixture("cyclic-links");
+    edit(root, "data/ontology.yaml", (text) => text
+      .replace("node_types:\n", "node_types:\n  application-component: {definition: Application reference., registry: applications}\n  Process: {definition: Process reference., registry: processes}\n")
+      .replace("relation_types:\n", "relation_types:\n  serves: {source_types: [data-object], target_types: [application-component]}\n  used-by: {source_types: [business-object], target_types: [Process]}\n")
+      .replace("registries:\n", "registries:\n  applications: {source: applications, id_column: id, label_column: name, alias_columns: [alias], node_type: application-component}\n  processes: {source: processes, id_column: id, label_column: name, alias_columns: [alias], partition_column: catalogue, node_type: Process}\n"));
+    edit(root, "data/engram.yaml", (text) => text.replace("dataprep:", `    - ../references/applications.csv
+    - ../references/processes.csv
+    - ../references/application-objects.csv
+    - ../references/process-objects.csv
+  links:
+    - {source: application-objects, relation: serves, from: {registry: data-objects, column: object_id}, to: {registry: applications, column: application_id}}
+    - {source: process-objects, relation: used-by, from: {registry: business-objects, column: object_id}, to: {registry: processes, column: process_id}}
+dataprep:`));
+    async function build(order: string[]) {
+      const inputs: string[] = [];
+      for (const folder of order) {
+        const state = await runConfiguredDataprep(join(root, folder));
+        const path = join(root, `${folder}.json`);
+        writeFileSync(path, JSON.stringify(serializeGraph(buildFromJson(state.registryExtraction, { directed: true }))));
+        inputs.push(path);
+      }
+      return mergeGraphsFromFiles({ inputs, out: join(root, "merged.json"), runner: () => "" });
+    }
+    const order = ["applications", "data", "ordering"];
+    const { graph, out } = await build(order);
+    const forward = graph.mapEdges((_key, { relation }, source, target) => `${source}/${relation}/${target}`);
+    const serialized = readFileSync(out, "utf8");
+    expect(forward).toContain(`${orderDesk}/access/registry_data_objects_DO_01`);
+    expect(forward).toContain(`registry_data_objects_DO_01/serves/${orderDesk}`);
+    expect(forward).toContain("registry_processes_P_01/access/registry_business_objects_BO_01");
+    expect(forward).toContain("registry_business_objects_BO_01/used-by/registry_processes_P_01");
+    await build([...order].reverse());
+    expect(readFileSync(out, "utf8")).toBe(serialized);
+  });
+});
 
 describe("bakery description profiles", () => {
   it("carries a relation attribute through normalization, prompting and graph assembly", async () => {

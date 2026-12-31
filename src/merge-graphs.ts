@@ -75,8 +75,9 @@ export function mergeGraphsFromFiles(options: MergeGraphsOptions): MergeGraphsRe
     throw new Error("merge-graphs requires at least two graph.json inputs");
   }
 
-  const graphs = options.inputs.map((inputPath) => {
-    const resolved = resolve(inputPath);
+  // Shared nodes can carry different profile metadata in each graph. Replay
+  // inputs in a stable order so the same set of folders has one result.
+  const graphs = options.inputs.map((path) => resolve(path)).sort().map((resolved) => {
     if (!existsSync(resolved)) {
       throw new Error(`graph file not found: ${resolved}`);
     }

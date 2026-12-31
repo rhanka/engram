@@ -341,7 +341,7 @@ console.log(\`Cached \${saved} files\`);
 
 ```
 
-Merge cached and fresh results after capturing annotation claims from the fresh fragments. The runtime validates each fragment independently, keeps registry labels and statuses, and reports conflicting attribute values as it collapses duplicates.
+The runtime validates cached and fresh fragments independently, then remaps their registry node IDs and link endpoints before capturing annotation claims from both sets of source documents. It then merges duplicates, keeps registry labels and statuses, and reports conflicting attribute values.
 
 ```bash
 ENGRAM_DIST_DIR=$(node -p "require('path').dirname(require.resolve('@sentropic/engram'))")

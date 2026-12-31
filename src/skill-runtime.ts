@@ -79,6 +79,7 @@ import { prepareSemanticDetection } from "./semantic-prepare.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
+import { remapRegistryIds } from "./profile-registry-remap.js";
 import { authorityProjectRoot, captureAnnotationDocuments } from "./annotation-authority/collection.js";
 import { collisionDecider } from "./annotation-authority/identities.js";
 import { runConfiguredDataprep, type ProfileState } from "./configured-dataprep.js";
@@ -558,6 +559,11 @@ function registryExtractionIn(stateDir: string): Extraction | undefined {
   return existsSync(path) ? readJson<Extraction>(path) : undefined;
 }
 
+function registryNodeTypesIn(stateDir: string): NormalizedOntologyProfile["node_types"] | undefined {
+  const path = join(stateDir, "profile", "ontology-profile.normalized.json");
+  return existsSync(path) ? readJson<NormalizedOntologyProfile>(path).node_types : undefined;
+}
+
 function mergeAttributes(
   kept: Record<string, unknown>, duplicate: Record<string, unknown>, identity: string,
   warn: (message: string) => void,
@@ -585,7 +591,7 @@ function mergeNodes(
       mergeAttributes(kept, node, node.id, warn);
     } else {
       const seed = registry.get(node.id);
-      byId.set(node.id, seed ? { ...node, label: seed.label, status: seed.status } : { ...node });
+      byId.set(node.id, seed ? { ...seed, ...node, label: seed.label, status: seed.status } : { ...node });
     }
   }
   return [...byId.values()];
@@ -594,10 +600,19 @@ function mergeNodes(
 export function mergeSemanticArtifacts(
   cached: Partial<Extraction> | null | undefined,
   fresh: Partial<Extraction> | null | undefined,
-  { registryExtraction, warn = console.warn }: { registryExtraction?: Extraction; warn?: (message: string) => void } = {},
+  { registryExtraction, nodeTypes, capture, warn = console.warn }: {
+    registryExtraction?: Extraction;
+    nodeTypes?: NormalizedOntologyProfile["node_types"];
+    capture?: (fragments: Extraction[]) => void;
+    warn?: (message: string) => void;
+  } = {},
 ): Extraction {
-  const cachedExtraction = ensureExtractionShape(cached);
-  const freshExtraction = ensureExtractionShape(fresh);
+  const seeds = registryExtraction?.nodes ?? [];
+  const boundSeeds = nodeTypes ? seeds.filter((seed) =>
+    seed.node_type && nodeTypes[seed.node_type]?.registry === seed.registry_id) : seeds;
+  const cachedExtraction = remapRegistryIds(ensureExtractionShape(cached), boundSeeds);
+  const freshExtraction = remapRegistryIds(ensureExtractionShape(fresh), boundSeeds);
+  capture?.([cachedExtraction, freshExtraction]);
 
   const edgesById = new Map<string, Extraction["edges"]>();
   for (const edge of [...cachedExtraction.edges, ...freshExtraction.edges]) {
@@ -616,7 +631,7 @@ export function mergeSemanticArtifacts(
   });
 
   return {
-    nodes: mergeNodes([...cachedExtraction.nodes, ...freshExtraction.nodes], registryExtraction?.nodes ?? [], warn),
+    nodes: mergeNodes([...cachedExtraction.nodes, ...freshExtraction.nodes], seeds, warn),
     edges,
     hyperedges: [...(cachedExtraction.hyperedges ?? []), ...(freshExtraction.hyperedges ?? [])],
     input_tokens: freshExtraction.input_tokens ?? 0,
@@ -627,13 +642,14 @@ export function mergeSemanticArtifacts(
 export function mergeAstAndSemantic(
   astInput: Partial<Extraction> | null | undefined,
   semanticInput: Partial<Extraction> | null | undefined,
+  registry?: Extraction,
 ): Extraction {
   const ast = ensureExtractionShape(astInput);
   const semantic = ensureExtractionShape(semanticInput);
 
   return {
-    nodes: mergeNodes([...ast.nodes, ...semantic.nodes], [], console.warn),
-    edges: [...ast.edges, ...semantic.edges],
+    nodes: mergeNodes([...ast.nodes, ...semantic.nodes, ...registry?.nodes ?? []], registry?.nodes ?? [], console.warn),
+    edges: [...ast.edges, ...semantic.edges, ...registry?.edges ?? []],
     hyperedges: semantic.hyperedges ?? [],
     input_tokens: semantic.input_tokens ?? 0,
     output_tokens: semantic.output_tokens ?? 0,
@@ -1242,8 +1258,11 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const cached = cachedLoad.extraction;
       const fresh = freshLoad.extraction;
       const stateDir = dirname(resolve(opts.out));
-      captureAnnotationDocuments(process.cwd(), stateDir, [fresh]);
-      const merged = mergeSemanticArtifacts(cached, fresh, { registryExtraction: registryExtractionIn(stateDir) });
+      const merged = mergeSemanticArtifacts(cached, fresh, {
+        registryExtraction: registryExtractionIn(stateDir),
+        nodeTypes: registryNodeTypesIn(stateDir),
+        capture: (fragments) => captureAnnotationDocuments(process.cwd(), stateDir, fragments),
+      });
       writeJson(opts.out, merged);
       console.log(
         `Extraction complete - ${merged.nodes.length} nodes, ${merged.edges.length} edges (${cached.nodes.length} from cache, ${fresh.nodes.length} new)`,
@@ -1260,9 +1279,10 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       // The AST side is produced by Tree-sitter and trusted as-is. The
       // semantic side is LLM-generated and must be validated + sanitized
       const semantic = loadAndSanitizeFragment(opts.semantic, "semantic").extraction;
-      captureAnnotationDocuments(process.cwd(), dirname(resolve(opts.out)), [ast]);
+      const stateDir = dirname(resolve(opts.out));
+      captureAnnotationDocuments(process.cwd(), stateDir, [ast]);
 
-      const merged = mergeAstAndSemantic(ast, semantic);
+      const merged = mergeAstAndSemantic(ast, semantic, registryExtractionIn(stateDir));
       writeJson(opts.out, merged);
       console.log(
         `Merged: ${merged.nodes.length} nodes, ${merged.edges.length} edges (${ast.nodes.length} AST + ${semantic.nodes.length} semantic)`,
@@ -1295,13 +1315,6 @@ export async function main(argv: string[] = process.argv): Promise<void> {
         ? (loadAndSanitizeFragment(opts.semanticNew, "semantic-new").extraction as Partial<Extraction>)
         : null;
 
-      captureAnnotationDocuments(root, dirname(resolve(opts.graphOut)), [
-        ast, ...(semanticNew ? [ensureExtractionShape(semanticNew)] : []),
-      ], {
-        deleted: detection.deleted_files,
-        inventory: detection.incremental ? undefined : Object.values(detection.files).flat(),
-      });
-
       if (semanticNew) {
         saveSemanticCache(
           semanticNew.nodes as Array<Record<string, unknown>>,
@@ -1311,10 +1324,17 @@ export async function main(argv: string[] = process.argv): Promise<void> {
         );
       }
 
+      const stateDir = dirname(resolve(opts.graphOut));
+      const registryExtraction = registryExtractionIn(stateDir);
       const semantic = mergeSemanticArtifacts(cached, semanticNew, {
-        registryExtraction: registryExtractionIn(dirname(resolve(opts.graphOut))),
+        registryExtraction,
+        nodeTypes: registryNodeTypesIn(stateDir),
+        capture: (fragments) => captureAnnotationDocuments(root, stateDir, [ast, ...fragments], {
+          deleted: detection.deleted_files,
+          inventory: detection.incremental ? undefined : Object.values(detection.files).flat(),
+        }),
       });
-      const extraction = makeExtractionPortable(mergeAstAndSemantic(ast, semantic), root);
+      const extraction = makeExtractionPortable(mergeAstAndSemantic(ast, semantic, registryExtraction), root);
       const portableDetection = makeDetectionPortable(detection, root);
       const G = buildFromJson(extraction, { directed: shouldBuildDirected(opts) });
       if (G.order === 0) {
@@ -1392,13 +1412,14 @@ export async function main(argv: string[] = process.argv): Promise<void> {
         );
       }
 
-      captureAnnotationDocuments(root, dirname(resolve(opts.graphOut)), [
-        ast, ...(semanticNew ? [ensureExtractionShape(semanticNew)] : []),
-      ], { deleted: detection.deleted_files });
+      const stateDir = dirname(resolve(opts.graphOut));
+      const registryExtraction = registryExtractionIn(stateDir);
       const semantic = mergeSemanticArtifacts(cached, semanticNew, {
-        registryExtraction: registryExtractionIn(dirname(resolve(opts.graphOut))),
+        registryExtraction,
+        nodeTypes: registryNodeTypesIn(stateDir),
+        capture: (fragments) => captureAnnotationDocuments(root, stateDir, [ast, ...fragments], { deleted: detection.deleted_files }),
       });
-      const extraction = makeExtractionPortable(mergeAstAndSemantic(ast, semantic), root);
+      const extraction = makeExtractionPortable(mergeAstAndSemantic(ast, semantic, registryExtraction), root);
       const portableDetection = makeDetectionPortable(detection, root);
 
       const oldGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);

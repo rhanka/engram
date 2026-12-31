@@ -3,11 +3,11 @@ import { dirname, resolve } from "node:path";
 
 import { unknownOntologyProfileKeys } from "./metamodel/semver-gate.js";
 import { bindOntologyProfile, normalizeOntologyProfile, parseOntologyProfile } from "./ontology-profile.js";
-import { loadProfileRegistries, readRegistryRows } from "./profile-registry.js";
+import { loadProfileRegistries, readRegistryRows, registryRecordsToExtraction } from "./profile-registry.js";
 import { isRecord } from "./profile-validate.js";
 import { normalizeProjectConfig, parseProjectConfig } from "./project-config.js";
 import { registrySeedNodeId } from "./registry-node-id.js";
-import type { NormalizedOntologyProfile, NormalizedProjectConfig, RegistryRecord } from "./types.js";
+import type { GraphEdge, NormalizedOntologyProfile, NormalizedProjectConfig, RegistryRecord } from "./types.js";
 
 type KeyMap = { readonly [key: string]: true | KeyMap | [KeyMap] };
 
@@ -81,34 +81,89 @@ function requiredName(value: unknown, field: string): string {
   return value.trim();
 }
 
-function validateLinkTables(
+type Table = ReturnType<typeof readRegistryRows>;
+type LinkEnd = { registry: string; column: string };
+type LinkTable = { path: string; relation: string; from: LinkEnd; to: LinkEnd; hierarchy?: boolean };
+
+function readLinkTables(
   links: unknown,
   projectConfig: NormalizedProjectConfig,
   profile: NormalizedOntologyProfile,
-  tables: ReadonlyMap<string, ReturnType<typeof readRegistryRows>>,
-): void {
-  if (links === undefined) return;
+  tables: ReadonlyMap<string, Table>,
+): LinkTable[] {
+  if (links === undefined) return [];
   if (!Array.isArray(links)) throw new Error("inputs.links must be a list of link tables");
-  for (const [index, link] of links.entries()) {
+  return links.map((link, index) => {
     const field = `inputs.links[${index}]`;
     if (!isRecord(link)) throw new Error(`${field} must be a link table declaration`);
     const source = requiredName(link.source, `${field}.source`);
     const path = Object.hasOwn(projectConfig.inputs.registrySources, source)
       ? projectConfig.inputs.registrySources[source] : undefined;
     if (!path) throw new Error(`${field}.source ${source} is not declared in inputs.registries`);
-    requiredName(link.relation, `${field}.relation`);
-    const columns: Record<string, string> = {};
-    for (const end of ["from", "to"] as const) {
+    const relation = requiredName(link.relation, `${field}.relation`);
+    if (!Object.hasOwn(profile.relation_types, relation)) {
+      throw new Error(`${field}.relation ${relation} is not declared in the ontology profile`);
+    }
+    const readEnd = (end: "from" | "to"): LinkEnd => {
       const endpoint = link[end];
       if (!isRecord(endpoint)) throw new Error(`${field}.${end} must describe a registry column`);
       const registry = requiredName(endpoint.registry, `${field}.${end}.registry`);
       if (!Object.hasOwn(profile.registries, registry)) {
         throw new Error(`${field}.${end}.registry ${registry} is not declared in the ontology profile`);
       }
-      columns[`${field}.${end}.column`] = requiredName(endpoint.column, `${field}.${end}.column`);
+      const column = requiredName(endpoint.column, `${field}.${end}.column`);
+      requireColumns(tables.get(path)!.columns, { [`${field}.${end}.column`]: column }, path);
+      return { registry, column };
+    };
+    return { path, relation, from: readEnd("from"), to: readEnd("to") };
+  });
+}
+
+function compileRegistryLinks(
+  links: LinkTable[], profile: NormalizedOntologyProfile, registries: Record<string, RegistryRecord[]>,
+  tables: ReadonlyMap<string, Table>, ontologyName: unknown,
+): GraphEdge[] {
+  const recordsById = new Map(Object.entries(registries).map(([registry, records]) => [
+    registry, new Map(records.map((record) => [record.id, record])),
+  ]));
+  const hierarchies = Object.values(profile.hierarchies).map((spec): LinkTable => ({
+    path: profile.registries[spec.registry]!.bound_source_path!, relation: spec.relation_type,
+    from: { registry: spec.registry, column: spec.parent_column },
+    to: { registry: spec.registry, column: spec.child_column }, hierarchy: true,
+  }));
+  const edges: GraphEdge[] = [];
+  for (const { path, from, to, relation, hierarchy } of [...links, ...hierarchies]) {
+    const spec = profile.relation_types[relation]!;
+    const fromRecords = recordsById.get(from.registry)!;
+    const toRecords = recordsById.get(to.registry)!;
+    const fromPath = profile.registries[from.registry]!.bound_source_path!;
+    const hasOwner = !hierarchy && tables.get(fromPath)!.columns.has("described_by");
+    if (hasOwner && (typeof ontologyName !== "string" || !ontologyName.trim())) {
+      throw new Error(`ontology.name is required to scope inputs.links using described_by in ${fromPath}`);
     }
-    requireColumns(tables.get(path)!.columns, columns, path);
+    for (const [index, row] of tables.get(path)!.rows.entries()) {
+      const fromId = String(row[from.column] ?? "").trim();
+      const toId = String(row[to.column] ?? "").trim();
+      if (!fromId || !toId || (hierarchy && fromId === toId)) continue;
+      const location = `row ${index + (/\.csv$/i.test(path) ? 2 : 1)}`;
+      const source = fromRecords.get(fromId);
+      const target = toRecords.get(toId);
+      if (!source || !target) {
+        throw new Error(`${path} ${location}: ${relation} references unknown record ${!source ? `${from.registry}:${fromId}` : `${to.registry}:${toId}`}`);
+      }
+      if (!spec.source_types.includes(source.nodeType) || !spec.target_types.includes(target.nodeType)) {
+        throw new Error(`${path} ${location}: ${relation} does not allow ${source.nodeType} → ${target.nodeType}`);
+      }
+      if (hasOwner && String(source.raw.described_by ?? "").trim() !== ontologyName) continue;
+      if (!hierarchy && relation === "corresponds-to" && source.partition && source.partition !== "shop") continue;
+      edges.push({
+        source: registrySeedNodeId(from.registry, fromId), target: registrySeedNodeId(to.registry, toId),
+        relation, confidence: "EXTRACTED", derivation_method: "registry", source_file: path, source_location: location,
+        citations: [{ source_file: path, paragraph_id: location }],
+      });
+    }
   }
+  return edges;
 }
 
 function validateRegistryColumns(
@@ -201,7 +256,7 @@ export async function preflightConfiguredProfile(configPath: string, root: strin
   }
   validateRegistryColumns(profile, tables);
   const inputs: unknown = config.inputs;
-  validateLinkTables(isRecord(inputs) ? inputs.links : undefined, projectConfig, profile, tables);
+  const links = readLinkTables(isRecord(inputs) ? inputs.links : undefined, projectConfig, profile, tables);
 
   const allowCollision = profile.annotation_authority
     ? (await import("./annotation-authority/identities.js"))
@@ -209,5 +264,8 @@ export async function preflightConfiguredProfile(configPath: string, root: strin
     : undefined;
   const registries = loadProfileRegistries(profile, allowCollision, (path) => tables.get(path)!);
   validateSeedIds(registries);
-  return { projectConfig, profile, registries };
+  const registryExtraction = registryRecordsToExtraction(registries, profile);
+  const ontology = "ontology" in config ? config.ontology : undefined;
+  registryExtraction.edges = compileRegistryLinks(links, profile, registries, tables, isRecord(ontology) ? ontology.name : undefined);
+  return { projectConfig, profile, registries, registryExtraction };
 }

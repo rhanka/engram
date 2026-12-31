@@ -5,7 +5,6 @@ import { detect } from "./detect.js";
 import { inspectInputScope, resolveConfiguredInputScopeSelection } from "./input-scope.js";
 import { discoverProjectConfig } from "./project-config.js";
 import { preflightConfiguredProfile } from "./profile-preflight.js";
-import { registryRecordsToExtraction } from "./profile-registry.js";
 import { resolveEngramPaths, type EngramPaths } from "./paths.js";
 import { prepareSemanticDetection } from "./semantic-prepare.js";
 import type {
@@ -320,7 +319,7 @@ export async function runConfiguredDataprep(
   options: ConfiguredDataprepOptions = {},
 ): Promise<ConfiguredDataprepResult> {
   const resolvedRoot = resolve(root);
-  const { projectConfig: loadedProjectConfig, profile, registries } = await preflightConfiguredProfile(
+  const { projectConfig: loadedProjectConfig, profile, registries, registryExtraction } = await preflightConfiguredProfile(
     resolveConfigPath(resolvedRoot, options), resolvedRoot, options.profilePath,
   );
   const projectConfig = options.stateDir
@@ -360,7 +359,6 @@ export async function runConfiguredDataprep(
     fullPageScreenshotVision: projectConfig.dataprep.full_page_screenshot_vision,
     incremental: options.incremental,
   });
-  const registryExtraction = registryRecordsToExtraction(registries, profile);
   const baseResult: Omit<ConfiguredDataprepResult, "profileState"> = {
     root: resolvedRoot,
     paths,
