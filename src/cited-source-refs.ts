@@ -5,11 +5,29 @@ export interface CitedSourceRefValidation {
   errors: string[];
 }
 
-function asNumberPage(page: number | string | undefined): number | undefined {
-  if (typeof page === "number" && Number.isFinite(page)) return page;
-  if (typeof page !== "string") return undefined;
-  const parsed = Number.parseInt(page, 10);
-  return Number.isFinite(parsed) ? parsed : undefined;
+function positivePage(value: unknown): number | undefined {
+  const page = typeof value === "string" && /^[0-9]+$/.test(value.trim()) ? Number(value) : value;
+  return typeof page === "number" && Number.isSafeInteger(page) && page >= 1 ? page : undefined;
+}
+
+function citationLocator(citation: Record<string, unknown>): string {
+  return [citation.rawRef, citation.sourceUrl, citation.source_url, citation.source_file, citation.docSha]
+    .find((value): value is string => typeof value === "string" && deriveModality(value) !== undefined) ?? "";
+}
+
+export function isSinglePageImageCitation(citation: Record<string, unknown>): boolean {
+  return (citation.modality === undefined || citation.modality === "image")
+    && /\.(?:png|jpe?g|bmp|webp)$/i.test(citationLocator(citation).split(/[?#]/, 1)[0] ?? "");
+}
+
+export function citationHasNumberedPages(citation: Record<string, unknown>): boolean {
+  const modality = citation.modality ?? deriveModality(citationLocator(citation));
+  return typeof modality === "string" && isPageAddressable(modality as CitationModality);
+}
+
+export function normalizedCitationPage(citation: Record<string, unknown>): number | undefined {
+  const page = positivePage(citation.page);
+  return isSinglePageImageCitation(citation) && page !== 1 ? undefined : page;
 }
 
 /**
@@ -22,11 +40,13 @@ function asNumberPage(page: number | string | undefined): number | undefined {
 export function citationToCitedSourceRef(citation: OntologyCitation): CitedSourceRef {
   const sourceUrl = citation.sourceUrl ?? citation.source_url;
   const excerpt = citation.excerpt ?? citation.quote;
+  const page = normalizedCitationPage({ ...citation });
   return {
     ...(citation.docSha ? { docSha: citation.docSha } : {}),
     ...(citation.rawRef ? { rawRef: citation.rawRef } : {}),
     ...(sourceUrl ? { sourceUrl } : {}),
-    ...(asNumberPage(citation.page) != null ? { page: asNumberPage(citation.page)! } : {}),
+    ...(citation.modality ? { modality: citation.modality } : {}),
+    ...(page !== undefined ? { page } : {}),
     ...(citation.region ? { bbox: citation.region } : citation.bbox ? { bbox: citation.bbox } : {}),
     ...(excerpt ? { excerpt } : {}),
     ...(citation.quote ? { citation: citation.quote } : {}),
@@ -72,9 +92,8 @@ function isPageAddressable(modality: CitationModality | undefined): boolean {
  * explicit `modality`. Unknown / extension-less locators yield `undefined`, which
  * the validator treats as the lenient (non-page) path.
  */
-function deriveModality(ref: CitedSourceRef): CitationModality | undefined {
-  const locator = (ref.rawRef ?? ref.sourceUrl ?? ref.docSha ?? "").toLowerCase();
-  const path = locator.split(/[?#]/, 1)[0] ?? "";
+function deriveModality(locator: string): CitationModality | undefined {
+  const path = locator.toLowerCase().split(/[?#]/, 1)[0] ?? "";
   const dot = path.lastIndexOf(".");
   if (dot < 0) return undefined;
   switch (path.slice(dot + 1)) {
@@ -127,12 +146,15 @@ function deriveModality(ref: CitedSourceRef): CitationModality | undefined {
  */
 export function validateCitedSourceRef(ref: CitedSourceRef): CitedSourceRefValidation {
   const errors: string[] = [];
-  const modality = ref.modality ?? deriveModality(ref);
+  const modality = ref.modality ?? deriveModality(citationLocator({ ...ref }));
 
   if (!hasLocator(ref)) errors.push("missing locator: expected rawRef, sourceUrl, or docSha");
 
   if (isPageAddressable(modality)) {
-    if (!Number.isInteger(ref.page) || (ref.page ?? 0) < 1) errors.push("page must be a 1-based integer");
+    if (typeof ref.page !== "number" || normalizedCitationPage({ ...ref }) === undefined) {
+      errors.push(isSinglePageImageCitation({ ...ref })
+        ? "page must be 1 for a single-page image" : "page must be a 1-based integer");
+    }
   } else if (!hasAnchor(ref)) {
     errors.push("missing anchor: expected section or paragraph_id for non-page modalities");
   }

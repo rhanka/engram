@@ -42,6 +42,8 @@ import {
   extractionCitationKey,
   unionExtractionCitations,
 } from "./citations.js";
+import { evidenceCitations, withEvidenceCitations, withNumericPage } from "./evidence-citations.js";
+import { registryRecordsToExtraction } from "./profile-registry.js";
 import { mergeExtractionsWithCitations, mergeExtractionsWithCitationsPrepared } from "./extract-git.js";
 import type {
   ExtractionMergeConflict,
@@ -86,7 +88,7 @@ import { isDigest } from "./ontology-guardian/types.js";
 import type { Digest } from "./ontology-guardian/types.js";
 import { validateOntologyProfile } from "./ontology-profile.js";
 import { buildProfileChunkPrompt } from "./profile-prompts.js";
-import { validateProfileExtraction } from "./profile-validate.js";
+import { validateProfileExtraction, type ProfileValidationContext } from "./profile-validate.js";
 import { validateSemanticFragment } from "./semantic-fragment-validation.js";
 import { validateExtraction } from "./validate.js";
 import { toJsonValue } from "./json-value.js";
@@ -1294,7 +1296,7 @@ function locatorPart(value: string | number | null | undefined): string {
 }
 
 function processCitationsForItem(
-  citations: readonly OntologyCitation[] | undefined,
+  citations: readonly OntologyCitation[],
   pageTextByLocator: ReadonlyMap<string, string>,
   normalizedDocSha: Digest,
   sourceFile: string,
@@ -1303,14 +1305,14 @@ function processCitationsForItem(
     unknownPage: boolean;
     outOfBounds: boolean;
   },
-): OntologyCitation[] | undefined {
-  if (!Array.isArray(citations)) return undefined;
+): OntologyCitation[] {
   const kept: OntologyCitation[] = [];
 
-  for (const cit of citations) {
-    if (!isPlainObject(cit)) continue;
-    const pageLoc = locatorPart(cit.page as string | number | null | undefined);
-    const pageText = pageTextByLocator.get(pageLoc);
+  for (const citation of citations) {
+    if (!isPlainObject(citation)) continue;
+    const cit = withNumericPage(citation);
+    const pageText = pageTextByLocator.get(locatorPart(citation.page))
+      ?? pageTextByLocator.get(locatorPart(cit.page));
     if (pageText === undefined) {
       stats.unknownPage = true;
       continue;
@@ -1340,13 +1342,7 @@ function processCitationsForItem(
       stats.overwrittenCount++;
     }
 
-    const stamped: Record<string, unknown> = {};
-    for (const k of Object.keys(cit)) {
-      defineOwnProp(stamped, k, (cit as Record<string, unknown>)[k]);
-    }
-    defineOwnProp(stamped, "docSha", normalizedDocSha);
-    defineOwnProp(stamped, "source_file", sourceFile);
-    kept.push(stamped as unknown as OntologyCitation);
+    kept.push({ ...cit, docSha: normalizedDocSha, source_file: sourceFile });
   }
 
   return kept;
@@ -1354,7 +1350,7 @@ function processCitationsForItem(
 
 function validateAndPruneChunkExtraction(params: {
   rawParsed: unknown;
-  sortedProfile: NormalizedOntologyProfile;
+  validationContext: ProfileValidationContext;
   pageTextByLocator: ReadonlyMap<string, string>;
   normalizedDocSha: Digest;
   sourceFile: string;
@@ -1394,6 +1390,35 @@ function validateAndPruneChunkExtraction(params: {
     unknownPage: false,
     outOfBounds: false,
   };
+
+  if (Array.isArray(fragment.evidence)) {
+    for (const record of fragment.evidence) {
+      if (!isPlainObject(record)) continue;
+      const citations = evidenceCitations(record);
+      if (citations.length === 0) continue;
+      const direct = !Array.isArray(record.citations);
+      const kept = processCitationsForItem(
+        citations,
+        params.pageTextByLocator,
+        params.normalizedDocSha,
+        params.sourceFile,
+        citStats,
+      );
+      record.citations = kept;
+      if (direct) {
+        const citation = kept[0];
+        if (citation) {
+          Object.assign(record, citation);
+        } else {
+          for (const key of [
+            "source_file", "source_url", "rawRef", "docSha", "sourceUrl", "page",
+            "section", "paragraph_id", "figure_id", "bbox", "region", "modality",
+            "source_location", "quoteSpan",
+          ]) delete record[key];
+        }
+      }
+    }
+  }
 
   if (Array.isArray(fragment.nodes)) {
     for (const node of fragment.nodes) {
@@ -1435,9 +1460,10 @@ function validateAndPruneChunkExtraction(params: {
   }
 
   // 3. Profile validation & per-item pruning + cascade (§3(d).3)
+  const { validationContext } = params;
   let val1;
   try {
-    val1 = validateProfileExtraction(fragment, { profile: params.sortedProfile });
+    val1 = validateProfileExtraction(fragment, validationContext);
   } catch (err) {
     return {
       ok: false,
@@ -1595,7 +1621,7 @@ function validateAndPruneChunkExtraction(params: {
     // Re-validate once after pruning
     let val2;
     try {
-      val2 = validateProfileExtraction(fragment, { profile: params.sortedProfile });
+      val2 = validateProfileExtraction(fragment, validationContext);
     } catch (err) {
       return {
         ok: false,
@@ -1619,7 +1645,7 @@ function validateAndPruneChunkExtraction(params: {
 
   return {
     ok: true,
-    extraction: fragment,
+    extraction: withEvidenceCitations(fragment),
     diagnostics: chunkDiagnostics,
   };
 }
@@ -2065,6 +2091,15 @@ async function extractDocumentBatchInternal(
       defineOwnProp(promptRegistriesIdentityMap, regId, "absent");
     }
   }
+
+  const loadedRegistryIds = Object.keys(sortedPromptRegistries);
+  const validationContext: ProfileValidationContext = {
+    profile: bundleCheck.sortedProfile,
+    loadedRegistryIds,
+    registryExtraction: loadedRegistryIds.length > 0
+      ? registryRecordsToExtraction(sortedPromptRegistries, bundleCheck.sortedProfile)
+      : undefined,
+  };
 
   // Build ExtractionIdentityInput (§3(d).6) and normalize/compute key (Row 2)
   const identityInput: ExtractionIdentityInput = {
@@ -2683,7 +2718,7 @@ async function extractDocumentBatchInternal(
             // Validate & prune chunk extraction (Rows 17 & 18)
             const chunkCheck = validateAndPruneChunkExtraction({
               rawParsed: parsedJson,
-              sortedProfile: bundleCheck.sortedProfile,
+              validationContext,
               pageTextByLocator,
               normalizedDocSha: normId.docSha,
               sourceFile,

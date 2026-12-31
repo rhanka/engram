@@ -266,6 +266,9 @@ describe("profile-aware extraction validation", () => {
         nodeId: "figure",
       }),
     );
+    extraction.nodes[1]!.citations = [{ source_file: "figure.png", page: "01" }];
+    expect(validateProfileExtraction(extraction, { profile: profile() }).issues)
+      .not.toContainEqual(expect.objectContaining({ nodeId: "figure" }));
   });
 
   it("warns when registry-backed node types have no registry link", () => {

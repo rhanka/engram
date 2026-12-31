@@ -13,7 +13,8 @@ import { resolve } from "node:path";
 import { resolveGraphInputPath } from "./paths.js";
 import Graph from "graphology";
 import type { Extraction, OntologyCitation } from "./types.js";
-import { unionCitations } from "./citations.js";
+import { withEvidenceCitations } from "./evidence-citations.js";
+import { foldCitationsInto, unionCitations } from "./citations.js";
 import { assertionIdentityOf, assertSupportedGraphFormat, createGraph, edgeKey, legacyObservationFromRawLink, normalizeSourceFilePath, prepareFreshExtraction } from "./graph.js";
 import { prepareRelationContributions, replayPreparedRelationEdges } from "./relation-replay.js";
 import { remapRelationEmissions } from "./relation-remap.js";
@@ -301,7 +302,12 @@ export function deduplicateByLabelPrepared(extraction: Extraction): Extraction {
 
 /** The node identifiers joined by the explicit build's label passes. */
 export function nodeLabelRemap(nodes: readonly Extraction["nodes"][number][]): ReadonlyMap<string, string> {
+  return collectLabelDeduplication(nodes).remap;
+}
+
+function collectLabelDeduplication(nodes: readonly Extraction["nodes"][number][]) {
   const remap = new Map<string, string>();
+  const citedNodes = new Map<string, Extraction["nodes"][number]>();
 
   const applyLabelPass = (partitionBySource: boolean): void => {
     const canonicalByLabel = new Map<string, Array<Extraction["nodes"][number]>>();
@@ -334,30 +340,37 @@ export function nodeLabelRemap(nodes: readonly Extraction["nodes"][number][]): R
         continue;
       }
 
-      if (preferNode(node, existing)) {
-        remap.set(existing.id, node.id);
-        candidates[existingIndex] = node;
-      } else {
-        remap.set(node.id, existing.id);
+      const keepIncoming = preferNode(node, existing);
+      const kept = keepIncoming ? node : existing;
+      const duplicate = keepIncoming ? existing : node;
+      remap.set(duplicate.id, kept.id);
+      candidates[existingIndex] = kept;
+      const citedDuplicate = citedNodes.get(duplicate.id) ?? duplicate;
+      if (citedDuplicate.citations?.length) {
+        const merged = { ...(citedNodes.get(kept.id) ?? kept) };
+        foldCitationsInto(merged, citedDuplicate);
+        citedNodes.set(kept.id, merged);
       }
     }
   };
 
   applyLabelPass(true);
   applyLabelPass(false);
-  return remap;
+  return { remap, citedNodes };
 }
 
 function deduplicateByLabelBody(extraction: Extraction): Extraction {
   const nodes = extraction.nodes ?? [];
-  const remap = nodeLabelRemap(nodes);
+  const { remap, citedNodes } = collectLabelDeduplication(nodes);
   if (remap.size === 0) {
     return { ...extraction, edges: remapRelationEmissions(extraction.edges ?? [], id => id) };
   }
 
   console.error(`[engram] Deduplicated ${remap.size} duplicate node(s) by label.`);
 
-  const deduplicatedNodes = nodes.filter((node) => resolveNodeRemap(remap, node.id) === node.id);
+  const deduplicatedNodes = nodes
+    .filter(node => resolveNodeRemap(remap, node.id) === node.id)
+    .map(node => citedNodes.get(node.id) ?? node);
   const edges = remapRelationEmissions(extraction.edges ?? [], id => resolveNodeRemap(remap, id));
   const hyperedges = (extraction.hyperedges ?? []).map((hyperedge) => ({
     ...hyperedge,
@@ -388,7 +401,7 @@ export function buildFromJson(extraction: Extraction, options?: BuildOptions): G
   const root = rootForOptions(options);
   // CORE assembly-hygiene pre-pass (config-gated, default OFF). Runs before
   // validation so the build sees canonical ids/types and derived edges.
-  extraction = applyAssemblyHygiene(extraction, options?.assemblyHygiene);
+  extraction = applyAssemblyHygiene(withEvidenceCitations(extraction), options?.assemblyHygiene);
   for (const node of extraction.nodes ?? []) {
     const legacySource = node.source as unknown;
     if (legacySource !== undefined && node.source_file === undefined) {
@@ -467,7 +480,8 @@ export function build(extractions: Extraction[], options?: BuildOptions): Graph 
     input_tokens: 0,
     output_tokens: 0,
   };
-  for (const ext of extractions) {
+  for (const input of extractions) {
+    const ext = withEvidenceCitations(input);
     if (ext.provenance) combined.provenance = ext.provenance;
     combined.nodes.push(...(ext.nodes ?? []));
     combined.edges.push(...(ext.edges ?? []));
@@ -535,7 +549,8 @@ export function buildMerge(newChunks: Extraction[], options?: BuildMergeOptions)
     input_tokens: 0,
     output_tokens: 0,
   };
-  for (const chunk of [...base, ...newChunks]) {
+  for (const input of [...base, ...newChunks]) {
+    const chunk = withEvidenceCitations(input);
     if (chunk.provenance) mergedExtraction.provenance = chunk.provenance;
     mergedExtraction.nodes.push(...(chunk.nodes ?? []));
     mergedExtraction.edges.push(...(chunk.edges ?? []));

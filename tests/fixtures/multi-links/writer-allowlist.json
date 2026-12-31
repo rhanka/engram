@@ -2206,6 +2206,15 @@
   },
   {
     "file": "src/extraction-batch.ts",
+    "line": 1407,
+    "owner": "validateAndPruneChunkExtraction",
+    "kind": "raw-edge-rewrite",
+    "fingerprint": "e1be1bde7eb614f4cc525893c3d352b8ae8df35d3e79754993c3a51865d50a3a",
+    "reason": "Store validated citations on a fresh extraction evidence record before resolving evidence references and capturing relation observations",
+    "count": 1
+  },
+  {
+    "file": "src/extraction-batch.ts",
     "line": 1376,
     "owner": "validateAndPruneChunkExtraction",
     "kind": "raw-edge-rewrite",

@@ -21,6 +21,7 @@ describe("cited-source refs projection", () => {
       docSha: "abc",
       rawRef: "raw/proces-verbaux-montreal/cas/abc.pdf",
       sourceUrl: "https://example.test/pv.pdf",
+      modality: "pdf",
       page: 12,
       bbox: [0.1, 0.2, 0.3, 0.4],
       excerpt: "verbatim excerpt",
@@ -158,5 +159,11 @@ describe("cited-source refs projection", () => {
     );
     // .md locator, no modality → lenient (no page), valid with a section anchor
     expect(validateCitedSourceRef({ rawRef: "raw/x.md", section: "S", excerpt: "q" }).ok).toBe(true);
+    expect(validateCitedSourceRef({
+      rawRef: "raw/extensionless", sourceUrl: "https://example.test/pump.png", page: 2, excerpt: "q",
+    }).errors).toContain("page must be 1 for a single-page image");
+    expect(citationToCitedSourceRef({
+      source_file: "pump.png", source_url: "https://example.test/doc/42", page: 2,
+    }).page).toBeUndefined();
   });
 });

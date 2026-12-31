@@ -28,6 +28,7 @@ import {
   readCitationsSidecar,
   type CitationAggregateMap,
 } from "./citations.js";
+import { withEvidenceCitations } from "./evidence-citations.js";
 import { cluster, scoreAll } from "./cluster.js";
 import { detect, detectIncremental, saveManifest } from "./detect.js";
 import {
@@ -275,14 +276,15 @@ function objectToStringMap(obj?: Record<string, string> | null): Map<number, str
 }
 
 function ensureExtractionShape(value?: Partial<Extraction> | null): Extraction {
-  return {
+  return withEvidenceCitations({
     ...(Array.isArray(value?.mentions) ? { mentions: value.mentions } : {}),
+    ...(value?.evidence ? { evidence: value.evidence } : {}),
     nodes: value?.nodes ?? [],
     edges: value?.edges ?? [],
     hyperedges: value?.hyperedges ?? [],
     input_tokens: value?.input_tokens ?? 0,
     output_tokens: value?.output_tokens ?? 0,
-  };
+  });
 }
 
 /**
@@ -717,7 +719,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .description("Run deterministic local dataprep for a configured profile project")
     .option("--root <path>", "Workspace root", ".")
     .option("--config <path>", "Explicit Engram project configuration path")
-    .option("--out-dir <path>", "State output directory relative to root or absolute")
+    .option("--out-dir <path>", "State output directory relative to the current working directory or absolute")
     .option("--scope <mode>", scopeOptionDescription())
     .option("--all", "Alias for --scope all")
     .action(async (opts) => {
@@ -732,7 +734,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const scopeSelection = resolveConfiguredInputScopeSelection(config, opts);
       const result = await runConfiguredDataprep(root, {
         ...(opts.config ? { configPath: resolve(opts.config) } : {}),
-        ...(opts.outDir ? { stateDir: opts.outDir } : {}),
+        ...(opts.outDir ? { stateDir: resolve(opts.outDir) } : {}),
         scope: scopeSelection.mode,
         scopeSource: scopeSelection.source,
       });
@@ -762,7 +764,9 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .action((opts) => {
       const context = loadProfileRuntimeContext(opts.profileState);
       const extraction = ensureExtractionShape(readJson<Partial<Extraction>>(opts.input));
-      const result = validateProfileExtraction(extraction, { profile: context.profile });
+      const registryPath = join(dirname(resolve(opts.profileState)), "registry-extraction.json");
+      const registryExtraction = existsSync(registryPath) ? readJson<Extraction>(registryPath) : undefined;
+      const result = validateProfileExtraction(extraction, { profile: context.profile, registryExtraction });
       if (opts.json) {
         console.log(JSON.stringify(result, null, 2));
       } else {
