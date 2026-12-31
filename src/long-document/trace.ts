@@ -1,4 +1,4 @@
-import type { Issue, Passage } from "./body.js";
+import { figureLabel, type Issue, type Passage } from "./body.js";
 import type { Part, Reader, Source, Statement, Trace } from "./schema.js";
 
 const readership: Record<Reader, number> = { public: 0, partenaire: 1, interne: 2 };
@@ -34,7 +34,7 @@ function comparable(text: string, partNumber?: string | null): string {
 function quotationText(passage: Passage, citations: NonNullable<Trace["origine"]>): string {
   const text = citations.map(({ quote }) => quote).join(" ");
   if (passage.kind !== "figure" || !passage.number) return text;
-  const caption = text.match(/^figure\s+(\d+(?:\.\d+)*[a-z]?)\s*[–—-]\s*/iu);
+  const caption = text.match(figureLabel);
   return caption?.[1] === passage.number ? text.slice(caption[0].length) : text;
 }
 
@@ -95,16 +95,19 @@ export function traceChecker(data: ProvenanceData, issue: Issue) {
     const body = new Map(passages.map((passage) => [passage.id, passage]));
     let inherited = 0;
     for (const trace of part.trace) {
-      if (traces.has(trace.bloc)) issue(trace.bloc, "trace.duplicate", "Passage has multiple trace entries");
-      traces.set(trace.bloc, trace);
-      const passage = body.get(trace.bloc);
-      if (trace.etat !== "retiré" && !passage) issue(trace.bloc, "trace.target", "Trace does not name a passage of this part");
+      const retired = trace.etat === "retiré";
+      const passage = retired ? undefined : body.get(trace.bloc);
+      if (!retired) {
+        if (traces.has(trace.bloc)) issue(trace.bloc, "trace.duplicate", "Passage has multiple trace entries");
+        traces.set(trace.bloc, trace);
+        if (!passage) issue(trace.bloc, "trace.target", "Trace does not name a passage of this part");
+      }
       if (trace.etat !== "gardé" && !trace.raison?.trim()) issue(trace.bloc, "trace.reason", "Trace state requires a reason");
       const citations = trace.origine ?? [];
       if (trace.etat === "ajouté" && trace.origine !== undefined) {
         issue(trace.bloc, "trace.added-origin", "Added passages cannot cite an original passage");
       }
-      const needsOrigin = trace.etat !== "ajouté" && !(trace.etat === "retiré" && trace.dernierTexte)
+      const needsOrigin = trace.etat !== "ajouté" && !(retired && trace.dernierTexte?.trim())
         && passage?.kind !== "liste" && passage?.kind !== "link";
       if (needsOrigin && citations.length === 0) issue(trace.bloc, "trace.origin", "Trace state requires an original quotation");
       for (const citation of citations) checkCitation(trace, citation);

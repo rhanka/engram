@@ -25,7 +25,11 @@ export function derivedToken(text: string): string {
 const markup = /<\/?[A-Za-z][^<>]*>|<!--|&(?:[a-z]+|#\d+|#x[\da-f]+);|\*{1,3}\S[^*\n]*?\*{1,3}|(?:^|\s)_{1,3}\S[^_\n]*?_{1,3}(?=\W|$)|`|!?\[[^\]]+\]\s*[([]|\[\^[^\]]+\]|~~[^~]+~~|(?:^|\n)\s*(?:#{1,6}\s|>\s|[-*+]\s)/iu;
 const presentation = /(?:\b(?:m|cm|mm|km)[23]\b|\b(?:CO2|H2O)\b|\b(?:p\.|pages?)\s*\d+|\b\d+(?:[.,]\d+)?\s*(?:px|pt|em|rem)\b|#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\s*\(|\\(?:\(|\[|frac\b|sum\b)|\$[^$\n]+\$|[\p{L}\d]\s*[=^]\s*[\p{L}\d]|\b(?:red|blue|green|yellow|rouge|bleu[e]?|vert[e]?|jaune)\s+(?:box|card|text|row|column|frame)\b|\b(?:boîte|case|carte|texte|ligne|colonne|cadre)\s+(?:rouge|bleue?|verte?|jaune)\b|(?:^|\s)(?:note|n\.)\s*\d+\b)/iu;
 
+export const figureLabel = /^\s*figure\s+(\d+(?:\.\d+)*[a-z]?)\s*[–—-]\s*/iu;
+const nonordinarySpace = /(?! )\p{Zs}/u;
+
 function plain(text: string, id: string, issue: Issue): void {
+  if (nonordinarySpace.test(text)) issue(id, "text.space", "Body text must use ordinary spaces");
   if (markup.test(text)) issue(id, "text.markup", "Body text contains markup or a note marker");
   if (presentation.test(text)) issue(id, "text.presentation", "Body text contains a formula, typographic shorthand or layout instruction");
 }
@@ -151,7 +155,6 @@ export function indexPart(part: Part, issue: Issue): Passage[] {
           break;
         case "tableau":
           checkTable(entry, issue);
-          plain(entry.titre, entry.id, issue);
           add({ ...common, text: entry.titre, traceText: entry.colonnes.map(({ titre }) => titre).join(" | "), references: entry.renvois });
           for (const row of entry.lignes) {
             const cells = new Map(Object.entries(row.cellules).map(([key, value]) => [key, lineText(value)]));
@@ -161,6 +164,7 @@ export function indexPart(part: Part, issue: Issue): Passage[] {
           break;
         case "figure":
           checkFigure(entry, issue);
+          if (figureLabel.test(entry.legende)) issue(entry.id, "figure.caption-label", "Caption must omit the generated figure label");
           add({ ...common, text: entry.legende, number: entry.numero, references: entry.renvois });
           plain(entry.question, entry.id, issue);
           plain(entry.lecture, entry.id, issue);

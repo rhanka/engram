@@ -45,7 +45,7 @@ const box = z.strictObject({
   type: z.enum(figureTypes), classe: words.optional(), colonne: gridIndex, ligne: gridIndex, parent: id.nullable(),
 });
 const link = z.strictObject({
-  ...identified, de: id, vers: id, mot: z.string().nullable(), relation: z.enum(relations), pointe: z.boolean(),
+  ...identified, de: id, vers: id, mot: literalText.nullable(), relation: z.enum(relations), pointe: z.boolean(),
 });
 
 const heading = z.strictObject({

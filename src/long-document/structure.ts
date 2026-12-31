@@ -9,6 +9,7 @@ interface Section {
 
 export interface RelatedVolume {
   ids: ReadonlySet<string>;
+  retiredIds?: ReadonlySet<string>;
   numberLabels?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
@@ -88,7 +89,7 @@ function occurrences(text: string, phrase: string): number[] {
 
 export function referenceChecker(
   volume: Volume, live: ReadonlySet<string>, numbers: ReadonlyMap<string, ReadonlySet<string>>,
-  otherVolumes: ReadonlyMap<string, RelatedVolume>, issue: Issue,
+  otherVolumes: ReadonlyMap<string, RelatedVolume>, issue: Issue, unresolved: Issue,
 ) {
   const declared = new Set(volume.autresVolumes.map(({ id }) => id));
   let count = 0;
@@ -107,7 +108,10 @@ export function referenceChecker(
           ranges.set(ref.colonne, intervals);
         }
       }
-      if (!/^[a-z0-9-]{1,96}$/.test(ref.vers)) issue(id, "ref.target", "Cross-reference target must be an object ID");
+      if (!/^[a-z0-9-]{1,96}$/.test(ref.vers)) {
+        issue(id, "ref.target", "Cross-reference target must be an object ID");
+        continue;
+      }
       let targetNumbers: ReadonlySet<string> | undefined;
       if (ref.volume === undefined) {
         if (!live.has(ref.vers)) issue(id, "ref.target", "Cross-reference target is missing from this folder");
@@ -115,12 +119,14 @@ export function referenceChecker(
       } else if (ref.volume === volume.id) {
         if (live.has(ref.vers)) issue(id, "ref.self", "An in-folder target must omit its volume ID");
         else if (!ref.vers.startsWith(volume.prefixe)) issue(id, "ref.target", "Target must use this volume's ID prefix");
+        else unresolved(id, "ref.unresolved", `Target ${ref.volume}/${ref.vers} could not be checked because it is outside this extract`);
       } else if (!declared.has(ref.volume)) {
         issue(id, "ref.volume", "Cross-reference volume is not declared");
       } else {
         const other = otherVolumes.get(ref.volume);
-        if (other && !other.ids.has(ref.vers)) issue(id, "ref.target", "Cross-reference target is missing from the supplied volume");
-        else if (other?.numberLabels) targetNumbers = other.numberLabels.get(ref.vers) ?? new Set();
+        if (!other) unresolved(id, "ref.unresolved", `Target ${ref.volume}/${ref.vers} could not be checked because its volume was not supplied`);
+        else if (!other.ids.has(ref.vers)) issue(id, "ref.target", "Cross-reference target is missing from the supplied volume");
+        else if (other.numberLabels) targetNumbers = other.numberLabels.get(ref.vers) ?? new Set();
       }
       if (ref.mots && targetNumbers) {
         const allowed = new Set([...targetNumbers].flatMap(labels));

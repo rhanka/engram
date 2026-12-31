@@ -18,7 +18,7 @@ The manifest has `id`, `format: "document-long/1"`, `prefixe`, `titre`, optional
 
 An ID begins with the volume's `prefixe` and contains only unaccented lowercase ASCII letters, digits and hyphens, up to 96 characters including the prefix. Allocate IDs independently of content, number and position. IDs identify volumes, parts, reading paths, blocks, list items, rows, figure elements and links, questions and choices. IDs are unique across these entities and across related volumes, using case-insensitive comparison. Keep the ID on the surviving first fragment of a split or merge. Preserve it when an object moves or its wording changes. Record removal as `retiré` in the trace and reserve the ID permanently. These rules apply to question choices as well.
 
-Column keys are independent of the column's title and ordinal position. A key is unique within its table, contains lowercase ASCII letters, digits and hyphens, and has at most 32 characters. Keep it for the life of the column. A cell is addressed by its row ID and column key.
+Column keys are independent of the column's title and ordinal position. A key is unique within its table, contains lowercase ASCII letters, digits and hyphens, and has at most 32 characters. As an author rule, keep it for the life of the column. A cell is addressed by its row ID and column key.
 
 ## Body
 
@@ -31,7 +31,7 @@ Column keys are independent of the column's title and ordinal position. A key is
 | `figure` | `numero`, `legende`, `question`, `genre`, `lecture`, `boites`, `liens`, optional `grande` |
 | `encadre` | `sorte` (`note`, `règle`, `essai`), `titre` and nested `corps` |
 
-Every block has an `id`. Text is plain Unicode with ordinary spaces. Use Unicode superscripts and subscripts where possible, such as m² and CO₂, or spell them out. Put remarks in an inset. HTML, Markdown, emphasis, formula notation, note markers, output page references, layout dimensions and styled colors are outside this format. The renderer handles spacing, typography and pagination. Parts, blocks, items, rows and cards may use `objets` for index links. Rows may also use `objetsCellules`, mapping column keys to object IDs.
+Every block has an `id`. Text is plain Unicode with ordinary U+0020 spaces. Use Unicode superscripts and subscripts where possible, such as m² and CO₂, or spell them out. Put remarks in an inset. HTML, Markdown, emphasis, formula notation, note markers, output page references, layout dimensions and styled colors are outside this format. The renderer handles spacing, typography and pagination. Parts, blocks, items, rows and cards may use `objets` for index links. Rows may also use `objetsCellules`, mapping column keys to object IDs.
 
 For a table, `colonnes` entries contain `cle`, `titre` and optional `alignement`. Each row has `id` and `cellules`, a map from keys to text or a list of lines. `nomLigne` is an ordered list of column keys. Join the corresponding cells to get the row's display name. All components must be present and the resulting names must be unique within the table. The table title is required for navigation and accessibility, including when the source table had no title.
 
@@ -44,7 +44,7 @@ For a figure, `legende` contains the caption text without the generated figure l
 | `type` | `business-actor`, `business-role`, `business-process`, `business-object`, `application-service`, `application-function`, `application-component`, `application-interface`, `data-object`, `artifact`, `technology-service`, `node`, `device`, `equipment`, `facility`, `communication-network`, `path`, `grouping`, `requirement`, `constraint` |
 | `relation` | `composition`, `aggregation`, `assignment`, `realization`, `serving`, `access`, `influence`, `triggering`, `flow`, `association`, `specialization` |
 
-The limit is four columns, four rows and sixteen cards. A new large drawing uses an overview and linked details after it. Detail numbers append a letter to the overview number. Set `grande: true` when an original drawing must be retained above the limits. The checker refuses it within the limits and on figures marked `ajouté` or `remplacé`.
+The limit is four columns, four rows and sixteen cards. As an author rule for a new large drawing, create an overview followed by linked details. Append a letter to the overview number for each detail. Set `grande: true` when an original drawing must be retained above the limits. The checker refuses it within the limits and on figures marked `ajouté` or `remplacé`.
 
 ## Reading paths and cross-references
 
@@ -52,7 +52,7 @@ A section starts at a heading and ends before the next heading of the same or hi
 
 Paragraphs, list items, tables, rows, figures and cards can carry `renvois: [{ mots, vers, volume?, colonne? }]`. Match `mots` exactly once in the item or paragraph text, table title, figure caption, card text or the row cell selected by `colonne`. An explicit reference anchors relative wording such as “the next table.” A target number in linked words must agree with the target or a containing section or part.
 
-For an in-folder object, use its ID as `vers`. An off-folder target uses `volume` and `vers` together. Declare the other volume in `autresVolumes` and use its first part ID when linking to the whole volume. To link to an omitted part of an extract, use the current volume ID. An explicit current volume ID is invalid for an object present in the folder. Supply the other volume's manifest to check that the remote object exists.
+For an in-folder object, use its ID as `vers`. An off-folder target uses `volume` and `vers` together. Declare the other volume in `autresVolumes` and use its first part ID when linking to the whole volume. To link to an omitted part of an extract, use the current volume ID. An explicit current volume ID is invalid for an object present in the folder. Supply the other volume's manifest to check that the remote object exists. The checker reports the reference as unresolved if the other volume is unavailable or the target is outside the current extract.
 
 ## Provenance, values and readership
 
@@ -60,11 +60,11 @@ Each trace entry has `bloc` and `etat`. The states are `gardé` for unchanged te
 
 In a complete source, each part heading and body passage has one effective entry. A row, card or diagram link can inherit the table or figure's trace. Rows and cards under a `gardé` parent require their own quotes. Links and list containers have no quotation text of their own. `ajouté` entries omit `origine`. Other states with an original passage cite it in `origine`.
 
-A citation uses Engram's `OntologyCitation` locator and quote fields. Supply `source_file`, `quote`, and a `page` or `section`. Use `paragraph_id` for the statement ID when available. `figure_id` and `docSha` are optional. `excerpt` is invalid. An original statement has `id`, `page`, `section`, `genre` and `mots`. `quoteSpan: [start, end]` identifies a substring using UTF-16 offsets with an exclusive end. A quote with no span covers the whole statement. Quotes must occur at their stated locations. Overlapping citations are allowed and together must cover each printable statement. Repeated page furniture, drawing strokes and generated contents are exempt from coverage.
+A citation uses Engram's `OntologyCitation` locator and quote fields. Supply `source_file`, `quote`, and a `page` or `section`. Use `paragraph_id` for the statement ID when available. `figure_id` and `docSha` are optional. `excerpt` is invalid. An original statement has `id`, `page`, `section`, `genre` and `mots`. `quoteSpan: [start, end]` identifies a substring using UTF-16 offsets with an exclusive end. A quote with no span covers the whole statement. Quotes must occur at their stated locations. Overlapping citations are allowed and together must cover each printable statement. Coverage exemptions match French statement genres case-insensitively. The exempt genres are `trait` or `traits` followed by `figure` or `dessin`, with an optional `de` or `du` between the words, and `en-tête de page`, `en tête de page`, `pied de page` and `table des matières`.
 
 Compare a kept passage to the joined quotations, ignoring whitespace and table cell separators. Compare a heading with its number, ignoring the period directly after a part number. Compare a table's header cells and rows; its supplied navigation title can be new. Compare a figure's caption after removing the generated label from the original caption. An adapted passage has changed words. An adapted figure can retain its caption if the reason explains the changed drawing.
 
-Source records have `id`, `genre`, `titre` and `diffusion`. Source genres are `original`, `public`, `plan`, `règle`, `calcul`, `mesure` and `réunion`. Optional fields include `editeur`, `edition`, `url`, `lu_le`, `fichier`, `pages`, `sha256` and `enonces`. Record `url` and `lu_le` for public material. Value records contain `id`, `nom`, `texte`, `valeur`, `unite`, `sources` and optional `condition` and `calcul`. Supply the measurement conditions for performance values.
+Source records have `id`, `genre`, `titre` and `diffusion`. Source genres are `original`, `public`, `plan`, `règle`, `calcul`, `mesure` and `réunion`. Optional fields include `editeur`, `edition`, `url`, `lu_le`, `fichier`, `pages`, `sha256` and `enonces`. Record `url` and `lu_le` for public material. Value records contain `id`, `nom`, `texte`, `valeur`, `unite`, `sources` and optional `condition` and `calcul`. As an author rule, supply the measurement conditions in `condition` for performance values.
 
 Readership goes from `public` through `partenaire` to `interne`. Trace entries and questions may override the volume's `diffusion`. They can cite only sources available to their effective readers.
 
@@ -92,6 +92,19 @@ The source has no label field for comments. A thread identifies its passage by a
 
 ## Checker
 
-Run `engram document check <volume.json>`. Add `--other-volume <volume.json...>` to check external targets against supplied manifests. The checker reports errors with the offending ID when available and exits unsuccessfully if there are any. It reports inherited traces, cross-references, legacy choices lacking IDs and sections outside the reading paths.
+Run `engram document check <volume.json>`. Repeat `--other-volume <volume.json>` for each additional manifest to check. The checker exits with `0` when there are no errors and `1` for a validation or file-read error. If a file in the main volume fails to load, the checker reports the load error and skips validation of the assembled volume.
 
-A single snapshot can detect obvious title-derived IDs and obvious title- or position-derived keys. Establishing that an ID was allocated independently, checking that an earlier ID was preserved, and identifying a role written as a person's name require authoring context. The checker checks original coverage when statement files are available. An external target is checked for existence when its volume is supplied.
+The checker writes validation errors and unresolved-reference warnings to stderr as `<id> [<code>] <message>`, using the offending ID when available. Unresolved references use `ref.unresolved` and count toward the cross-reference total. They leave the exit status at `0` when there are no errors.
+
+The checker writes the following four summary lines to stdout, including zero counts.
+
+```text
+Sections outside all reading paths: <comma-separated IDs or none>
+Inherited trace entries: <count>. Cross-references: <count>.
+Legacy choices without IDs: <count>.
+Document check: <count> error(s).
+```
+
+A single snapshot can detect obvious title-derived volume IDs and obvious title- or position-derived column keys. The checker checks original coverage when statement files are available and verifies external target existence when the other volume is supplied.
+
+Author rules include allocating IDs independently of content, keeping IDs and column keys across revisions, and using role names in questions. For new large drawings, authors organize the overview and numbered details. Authors supply measurement conditions for performance values.

@@ -20,6 +20,7 @@ interface CheckResult {
   uncoveredSections: string[];
   inheritedTraces: number;
   crossReferences: number;
+  unresolvedReferences: Diagnostic[];
   legacyOptionsWithoutIds: number;
 }
 
@@ -116,8 +117,25 @@ function legacyChoices(point: Point, errors: Diagnostic[]): number {
 }
 
 const emptyResult = (errors: Diagnostic[] = []): CheckResult => ({
-  errors, uncoveredSections: [], inheritedTraces: 0, crossReferences: 0, legacyOptionsWithoutIds: 0,
+  errors, uncoveredSections: [], inheritedTraces: 0, crossReferences: 0, unresolvedReferences: [], legacyOptionsWithoutIds: 0,
 });
+
+function questionIds(point: Point): string[] {
+  return [
+    point.id,
+    ...(point.options ?? []).map(({ id }) => id),
+    ...(point.consequences ?? []).flatMap(({ id }) => id === undefined ? [] : [id]),
+  ];
+}
+
+function addQuestionNumbers(parts: readonly Part[], numbers: Map<string, Set<string>>): void {
+  for (const part of parts) {
+    for (const point of part.points) {
+      const anchorNumbers = numbers.get(point.bloc);
+      if (anchorNumbers) for (const id of questionIds(point)) numbers.set(id, anchorNumbers);
+    }
+  }
+}
 
 export function checkDocument(input: DocumentInput): CheckResult {
   const result = emptyResult();
@@ -152,9 +170,18 @@ export function checkDocument(input: DocumentInput): CheckResult {
   const sourceFile = parse(sourcesSchema, input.sources, volume.id, errors);
   const sources = new Map(sourceFile?.sources.map((source) => [source.id, source]));
   if (sourceFile && sources.size !== sourceFile.sources.length) issue(volume.id, "source.duplicate", "Source IDs are repeated");
+  for (const source of sourceFile?.sources ?? []) {
+    if (source.genre !== "public") continue;
+    for (const field of ["url", "lu_le"] as const) {
+      if (source[field] === undefined) issue(source.id, "source.public-metadata", `Public source requires ${field}`);
+    }
+  }
   if (volume.original && !sources.has(volume.original)) issue(volume.id, "volume.original", "Original source is not declared");
   const values = parse(valuesSchema, input.values ?? { valeurs: [] }, volume.id, errors);
+  const valueIds = new Set<string>();
   for (const value of values?.valeurs ?? []) {
+    if (valueIds.has(value.id)) issue(value.id, "value.duplicate", "Value ID is repeated");
+    valueIds.add(value.id);
     for (const source of value.sources) {
       if (!sources.has(source)) issue(value.id, "source.unknown", "Value cites an undeclared source");
     }
@@ -167,16 +194,19 @@ export function checkDocument(input: DocumentInput): CheckResult {
   ]));
   const provenance = traceChecker({
     reader: volume.diffusion, sources, originals, fullTrace: volume.original !== undefined,
-    values: new Set(values?.valeurs.map(({ id }) => id)),
+    values: valueIds,
   }, issue);
 
   const registry = new Set<string>();
-  function register(id: string) {
+  function register(id: string, retired = false) {
     if (!idPattern.test(id) || !id.startsWith(volume!.prefixe) || id.length <= volume!.prefixe.length) {
       issue(id, "id.form", "ID must use the volume prefix and a lowercase ASCII key of at most 96 characters total");
     }
     const folded = id.toLowerCase();
-    if (registry.has(folded)) issue(id, "id.duplicate", "ID is already in use");
+    if (registry.has(folded)) {
+      if (retired) issue(id, "id.retired", "Retired ID is repeated or is still in use");
+      else issue(id, "id.duplicate", "ID is already in use");
+    }
     registry.add(folded);
   }
   register(volume.id);
@@ -185,49 +215,45 @@ export function checkDocument(input: DocumentInput): CheckResult {
     || title === derivedToken(volume.id.slice(volume.prefixe.length)).replaceAll("-", "")) {
     issue(volume.id, "volume.title-id", "Volume ID appears derived from its title");
   }
-  const declared = new Set<string>();
-  for (const { id } of volume.autresVolumes) {
-    if (!idPattern.test(id)) issue(id, "id.form", "Volume ID must use lowercase ASCII letters, digits and hyphens");
-    if (id.toLowerCase() === volume.id.toLowerCase() || declared.has(id.toLowerCase())) {
-      issue(id, "volume.other", "Other volume ID is repeated or is this volume");
-    }
-    declared.add(id.toLowerCase());
-  }
   for (const path of volume.parcours) register(path.id);
 
   const passagesByPart = ordered.map((part) => indexPart(part, issue));
   for (const passages of passagesByPart) for (const passage of passages) register(passage.id);
   for (const part of ordered) {
-    for (const point of part.points) {
-      register(point.id);
-      for (const option of point.options ?? []) register(option.id);
-      for (const choice of point.consequences ?? []) if (choice.id !== undefined) register(choice.id);
-    }
+    for (const point of part.points) for (const id of questionIds(point)) register(id);
   }
   const live = new Set(registry);
   live.delete(volume.id);
-  const retired = new Set<string>();
   for (const part of ordered) {
     for (const trace of part.trace) {
-      if (trace.etat !== "retiré") continue;
-      if (retired.has(trace.bloc) || registry.has(trace.bloc.toLowerCase())) {
-        issue(trace.bloc, "id.retired", "Retired ID is repeated or is still in use");
-      }
-      register(trace.bloc);
-      retired.add(trace.bloc);
+      if (trace.etat === "retiré") register(trace.bloc, true);
     }
   }
-  for (const [id, { ids }] of input.otherVolumes ?? []) {
+  const declared = new Set<string>();
+  for (const { id } of volume.autresVolumes) {
+    const folded = id.toLowerCase();
+    if (!idPattern.test(id)) issue(id, "id.form", "Volume ID must use lowercase ASCII letters, digits and hyphens");
+    if (folded === volume.id.toLowerCase() || declared.has(folded)) {
+      issue(id, "volume.other", "Other volume ID is repeated or is this volume");
+    } else if (registry.has(folded)) {
+      issue(id, "id.duplicate", "Other volume ID is already in use");
+    }
+    declared.add(folded);
+    registry.add(folded);
+  }
+  for (const [id, { ids, retiredIds }] of input.otherVolumes ?? []) {
     if (!declared.has(id.toLowerCase())) continue;
-    for (const object of [id, ...ids]) {
+    for (const object of [...ids, ...(retiredIds ?? [])]) {
       if (registry.has(object.toLowerCase())) issue(object, "id.duplicate", "ID also occurs in a supplied volume");
       registry.add(object.toLowerCase());
     }
   }
 
   const paths = checkPaths(volume, passagesByPart, issue);
+  addQuestionNumbers(ordered, paths.numberLabels);
   result.uncoveredSections = paths.uncoveredSections;
-  const refs = referenceChecker(volume, live, paths.numberLabels, input.otherVolumes ?? new Map(), issue);
+  const refs = referenceChecker(volume, live, paths.numberLabels, input.otherVolumes ?? new Map(), issue,
+    (id, code, message) => result.unresolvedReferences.push({ id, code, message }));
   for (const [index, part] of ordered.entries()) {
     const passages = passagesByPart[index];
     const byId = new Map(passages.map((passage) => [passage.id, passage]));
@@ -256,41 +282,35 @@ export function checkDocument(input: DocumentInput): CheckResult {
   return result;
 }
 
-function readJson(path: string): unknown {
-  return JSON.parse(readFileSync(path, "utf8"));
+function readJson(path: string, id: string, kind: string, errors: Diagnostic[]): unknown {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    errors.push({ id, code: `file.${kind}`, message: `Could not read ${kind} as JSON` });
+    return undefined;
+  }
 }
 
 function readParts(volume: Volume, folder: string, errors: Diagnostic[]): unknown[] {
-  return volume.parties.map(({ id, fichier }) => {
-    try {
-      const raw = readJson(resolve(folder, fichier));
-      if (asRecord(raw)?.id !== id) errors.push({ id, code: "volume.part", message: "Part file ID differs from its manifest entry" });
-      return raw;
-    } catch {
-      errors.push({ id, code: "file.part", message: "Part file could not be read as JSON" });
-      return undefined;
-    }
+  return volume.parties.flatMap(({ id, fichier }) => {
+    const raw = readJson(resolve(folder, fichier), id, "part", errors);
+    if (raw === undefined) return [];
+    if (asRecord(raw)?.id !== id) errors.push({ id, code: "volume.part", message: "Part file ID differs from its manifest entry" });
+    return [raw];
   });
 }
 
 export function checkVolumeFile(file: string, otherFiles: readonly string[] = []): CheckResult {
   const errors: Diagnostic[] = [];
-  const read = (path: string, id: string, kind: string): unknown => {
-    try {
-      return readJson(path);
-    } catch {
-      errors.push({ id, code: `file.${kind}`, message: `Could not read ${kind} as JSON` });
-      return undefined;
-    }
-  };
   const folder = dirname(resolve(file));
-  const rawVolume = read(file, "volume.json", "volume");
+  const rawVolume = readJson(file, "volume.json", "volume", errors);
+  if (rawVolume === undefined) return emptyResult(errors);
   const volume = parse(volumeSchema, rawVolume, "volume.json", errors);
   if (!volume) return emptyResult(errors);
   const parts = readParts(volume, folder, errors);
-  const sources = read(resolve(folder, "sources.json"), volume.id, "sources");
+  const sources = readJson(resolve(folder, "sources.json"), volume.id, "sources", errors);
   const valueFile = resolve(folder, "valeurs.json");
-  const values = existsSync(valueFile) ? read(valueFile, volume.id, "values") : undefined;
+  const values = existsSync(valueFile) ? readJson(valueFile, volume.id, "values", errors) : undefined;
 
   const originals = new Map<string, unknown[]>();
   const parsedSources = sourcesSchema.safeParse(sources);
@@ -304,9 +324,12 @@ export function checkVolumeFile(file: string, otherFiles: readonly string[] = []
     }
   }
 
+  const mainLoadFailed = errors.some(({ code }) => code.startsWith("file."));
   const otherVolumes = new Map<string, RelatedVolume>();
   for (const path of otherFiles) {
-    const other = parse(volumeSchema, read(path, volume.id, "other volume"), volume.id, errors);
+    const rawOther = readJson(path, volume.id, "other-volume", errors);
+    if (rawOther === undefined) continue;
+    const other = parse(volumeSchema, rawOther, volume.id, errors);
     if (!other) continue;
     if (!volume.autresVolumes.some(({ id }) => id === other.id)) {
       errors.push({ id: other.id, code: "volume.other", message: "Supplied volume is not declared by this volume" });
@@ -316,28 +339,29 @@ export function checkVolumeFile(file: string, otherFiles: readonly string[] = []
       errors.push({ id: other.id, code: "volume.other", message: "Supplied volume appears more than once" });
       continue;
     }
-    const otherParts = readParts(other, dirname(resolve(path)), errors).flatMap((raw) => {
+    const rawParts = readParts(other, dirname(resolve(path)), errors);
+    if (rawParts.length !== other.parties.length) continue;
+    const otherParts = rawParts.flatMap((raw) => {
       const part = parse(partSchema, raw, other.id, errors);
       return part ? [part] : [];
     });
     const passages = otherParts.map((part) => indexPart(part, () => {}));
     const { numberLabels } = checkPaths(other, passages, () => {});
     const ids = new Set(passages.flatMap((part) => part.map(({ id }) => id)));
+    for (const path of other.parcours) ids.add(path.id);
+    const retiredIds = new Set<string>();
     const firstPart = other.parties[0];
     const volumeNumber = volume.autresVolumes.find(({ id }) => id === other.id)?.numero;
     if (firstPart && volumeNumber != null) numberLabels.get(firstPart.id)?.add(String(volumeNumber));
+    addQuestionNumbers(otherParts, numberLabels);
     for (const part of otherParts) {
-      for (const point of part.points) {
-        ids.add(point.id);
-        const anchorNumbers = numberLabels.get(point.bloc);
-        if (anchorNumbers) numberLabels.set(point.id, anchorNumbers);
-        for (const option of point.options ?? []) ids.add(option.id);
-        for (const choice of point.consequences ?? []) if (choice.id) ids.add(choice.id);
-      }
+      for (const point of part.points) for (const id of questionIds(point)) ids.add(id);
+      for (const trace of part.trace) if (trace.etat === "retiré") retiredIds.add(trace.bloc);
     }
-    otherVolumes.set(other.id, { ids, numberLabels });
+    otherVolumes.set(other.id, { ids, numberLabels, retiredIds });
   }
 
+  if (mainLoadFailed) return emptyResult(errors);
   const result = checkDocument({ volume, parts, sources, values, originals, otherVolumes });
   result.errors.unshift(...errors);
   return result;
