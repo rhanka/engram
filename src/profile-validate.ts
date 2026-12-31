@@ -59,6 +59,8 @@ export interface ProfileValidationIssue {
 export interface ProfileValidationContext {
   profile: NormalizedOntologyProfile;
   registryExtraction?: Extraction;
+  /** When supplied, only these registries are complete enough to check for missing records. */
+  loadedRegistryIds?: readonly string[];
   metamodelTemplate?: MetamodelTemplateDocument;
 }
 
@@ -104,11 +106,12 @@ function validateCitations(
   required = true,
 ): void {
   const entityCitations = citations(entity);
+  const requiresPage = required && profile.citation_policy.minimum_granularity === "page";
   let missingImagePage = false;
   entityCitations.forEach((citation, index) => {
     if (!citationHasNumberedPages(citation) || normalizedCitationPage(citation) !== undefined) return;
     const pageMissing = citation.page === undefined;
-    if (pageMissing && !isSinglePageImageCitation(citation)) return;
+    if (pageMissing && (!requiresPage || !isSinglePageImageCitation(citation))) return;
     missingImagePage ||= pageMissing;
     const path = `${where.path}.citations[${index}].page`;
     addIssue(issues, {
@@ -131,7 +134,7 @@ function validateCitations(
     }
   }
 
-  if (profile.citation_policy.minimum_granularity === "page") {
+  if (requiresPage) {
     const hasPage = entityCitations.some(citation => citationHasNumberedPages(citation)
       ? normalizedCitationPage(citation) !== undefined
       : typeof citation.page === "number" || Boolean(stringValue(citation.page)));
@@ -249,6 +252,7 @@ function validateRegistryRefs(
   nodeType: string,
   profile: NormalizedOntologyProfile,
   registryRecords: Map<string, Set<string>> | undefined,
+  loadedRegistryIds: ReadonlySet<string> | undefined,
   issues: ProfileValidationIssue[],
   index: number,
 ): boolean {
@@ -278,6 +282,7 @@ function validateRegistryRefs(
   }
   if (!registryRecords || !recordId) return false;
   if (!registryRecords.get(registryId)?.has(recordId)) {
+    if (loadedRegistryIds && !loadedRegistryIds.has(registryId)) return false;
     addIssue(issues, {
       severity: "error",
       code: "unknown_registry_record_ref",
@@ -486,6 +491,7 @@ function validateNode(
   profile: NormalizedOntologyProfile,
   evidenceIds: Set<string>,
   registryRecords: Map<string, Set<string>> | undefined,
+  loadedRegistryIds: ReadonlySet<string> | undefined,
   issues: ProfileValidationIssue[],
   index: number,
   metamodelTemplate?: MetamodelTemplateDocument,
@@ -515,7 +521,7 @@ function validateNode(
     issues,
     { nodeId: node.id, path: nodePath },
   );
-  const registryAttested = validateRegistryRefs(node, nodeType, profile, registryRecords, issues, index);
+  const registryAttested = validateRegistryRefs(node, nodeType, profile, registryRecords, loadedRegistryIds, issues, index);
   const evidencePolicy = profile.evidence_policy ?? {
     require_evidence_refs: false,
     min_refs: 0,
@@ -732,9 +738,10 @@ export function validateProfileExtraction(
     const nodesById = new Map<string, GraphNode>();
     const evidenceIds = buildEvidenceIds(typed);
     const registryRecords = buildRegistryRecords(profileState.registryExtraction);
+    const loadedRegistryIds = profileState.loadedRegistryIds && new Set(profileState.loadedRegistryIds);
     typed.nodes.forEach((node, index) => {
       nodesById.set(node.id, node);
-      validateNode(node, profile, evidenceIds, registryRecords, issues, index, profileState.metamodelTemplate);
+      validateNode(node, profile, evidenceIds, registryRecords, loadedRegistryIds, issues, index, profileState.metamodelTemplate);
     });
     typed.edges.forEach((edge, index) => {
       validateEdge(edge, profile, nodesById, evidenceIds, issues, index);
