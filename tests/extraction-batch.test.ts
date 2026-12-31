@@ -1530,11 +1530,11 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
     expect(res1.extraction?.nodes[0]?.citations).toHaveLength(1);
     expect(res1.extraction?.nodes[0]?.citations?.[0]?.docSha).toBe(DOC_SHA_1);
     expect(res1.extraction?.nodes[0]?.citations?.[0]?.source_file).toBe("docs/e2e.pdf");
-    expect(res1.extraction?.evidence).toMatchObject([
-      { ...validEvidence, citations: [{
+    expect(res1.extraction?.evidence).toEqual([
+      { ...validEvidence, source_file: "docs/e2e.pdf", docSha: DOC_SHA_1, page: 2, citation_count: 1, citations: [{
         source_file: "docs/e2e.pdf", docSha: DOC_SHA_1, page: 2, quote: "Page two a", quoteSpan: [0, 10],
       }] },
-      { ...invalidEvidence, citations: [] },
+      { id: invalidEvidence.id, quote: invalidEvidence.quote, citations: [] },
     ]);
     expect(res1.extraction?.edges).toEqual([]);
     expect(res1.extraction?.hyperedges ?? []).toEqual([]);
@@ -2165,6 +2165,63 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
       expect(bNullNode.results[0]?.receipt.status).toBe("ok");
       expect(bNullNode.results[0]?.receipt.fromCache).toBe(true);
     }
+  });
+
+  it("attests supplied registry records and requires citations for unsupplied registries", async () => {
+    const yaml = SYNTHETIC_PROFILE_YAML
+      .replace("    definition: Beta entity", "    definition: Beta entity\n    registry: reg_beta")
+      .replace("citation_policy:", `  reg_beta:
+    source: beta_src
+    id_column: id
+    label_column: label
+    node_type: Beta
+citation_policy:`);
+    const registries = { reg_alpha: DEFAULT_RECORDS };
+    const bundled = bundleProfile(yaml, { ...registries, reg_beta: [] });
+    if (!bundled.ok) throw new Error(JSON.stringify(bundled.errors));
+
+    const source_file = "docs/registry.pdf";
+    const makeNode = (id: string, node_type: "Alpha" | "Beta", registry_record_id: string) => ({
+      id, label: id, node_type, registry_record_id, source_file,
+      file_type: "document", status: "candidate",
+      registry_id: node_type === "Alpha" ? "reg_alpha" : "reg_beta",
+    });
+    const cited = { citations: [{ source_file, page: 1 }] };
+    const result = await batchSubpath.extractDocumentBatch({
+      document: { docSha: DOC_SHA_1, sourceFile: source_file, pages: [{ page: 1, text: "Evidence" }] },
+      profileBundle: bundled.bundle,
+      registries,
+      modelPolicy: DEFAULT_MODEL_POLICY,
+      promptVersion: "prompt/v1",
+      bounds: { timeoutMs: 5000, maxDocumentBytes: 100_000, maxAttempts: 2 },
+      clock: createManualClock().clock,
+      client: {
+        provider: "openai",
+        model: "gpt-4o-mini",
+        async generate() {
+          return {
+            status: "ok",
+            model: "gpt-4o-mini",
+            provider: "openai",
+            text: JSON.stringify({
+              nodes: [
+                makeNode("alpha:known", "Alpha", "rec-1"),
+                { ...makeNode("alpha:unknown", "Alpha", "unknown"), ...cited },
+                { ...makeNode("beta:cited", "Beta", "unknown"), ...cited },
+                makeNode("beta:uncited", "Beta", "unknown"),
+              ],
+              edges: [],
+            }),
+            tokensIn: null,
+            tokensOut: null,
+          };
+        },
+      },
+    });
+    expect(result.receipt.status).toBe("ok");
+    expect(result.extraction?.nodes.map(node => node.id)).toEqual(["alpha:known", "beta:cited"]);
+    expect(result.receipt.diagnostics).toContain("pruned_node:alpha:unknown:unknown_registry_record_ref");
+    expect(result.receipt.diagnostics).toContain("pruned_node:beta:uncited:missing_citation_page");
   });
 
   it("F-EN3-T7: identity and input validation, bundle re-derivation, key-sorted profile prompts, registry sorting, and sourceFile rename", async () => {

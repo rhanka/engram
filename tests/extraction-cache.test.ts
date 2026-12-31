@@ -235,7 +235,7 @@ describe("F-EN1: extraction cache, identity, and coverage registry", () => {
       { name: "docSha", input: makeBaselineIdentity({ docSha: DOC_SHA_B }) },
       { name: "profileDigest", input: makeBaselineIdentity({ profileDigest: PROFILE_DIGEST_V2 }) },
       { name: "promptVersion", input: makeBaselineIdentity({ promptVersion: "prompt-envelope/v2" }) },
-      { name: "engramVersion", input: makeBaselineIdentity({ engramVersion: "engram-extraction-semantics/2" }) },
+      { name: "engramVersion", input: makeBaselineIdentity({ engramVersion: "engram-extraction-semantics/3" }) },
       {
         name: "modelPolicy.provider",
         input: makeBaselineIdentity({

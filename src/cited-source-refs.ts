@@ -12,7 +12,7 @@ function positivePage(value: unknown): number | undefined {
 
 function citationLocator(citation: Record<string, unknown>): string {
   return [citation.rawRef, citation.sourceUrl, citation.source_url, citation.source_file, citation.docSha]
-    .find((value): value is string => typeof value === "string" && value.length > 0) ?? "";
+    .find((value): value is string => typeof value === "string" && deriveModality(value) !== undefined) ?? "";
 }
 
 export function isSinglePageImageCitation(citation: Record<string, unknown>): boolean {
@@ -21,7 +21,7 @@ export function isSinglePageImageCitation(citation: Record<string, unknown>): bo
 }
 
 export function citationHasNumberedPages(citation: Record<string, unknown>): boolean {
-  const modality = citation.modality ?? deriveModality({ rawRef: citationLocator(citation) });
+  const modality = citation.modality ?? deriveModality(citationLocator(citation));
   return typeof modality === "string" && isPageAddressable(modality as CitationModality);
 }
 
@@ -92,9 +92,8 @@ function isPageAddressable(modality: CitationModality | undefined): boolean {
  * explicit `modality`. Unknown / extension-less locators yield `undefined`, which
  * the validator treats as the lenient (non-page) path.
  */
-function deriveModality(ref: CitedSourceRef): CitationModality | undefined {
-  const locator = (ref.rawRef ?? ref.sourceUrl ?? ref.docSha ?? "").toLowerCase();
-  const path = locator.split(/[?#]/, 1)[0] ?? "";
+function deriveModality(locator: string): CitationModality | undefined {
+  const path = locator.toLowerCase().split(/[?#]/, 1)[0] ?? "";
   const dot = path.lastIndexOf(".");
   if (dot < 0) return undefined;
   switch (path.slice(dot + 1)) {
@@ -147,7 +146,7 @@ function deriveModality(ref: CitedSourceRef): CitationModality | undefined {
  */
 export function validateCitedSourceRef(ref: CitedSourceRef): CitedSourceRefValidation {
   const errors: string[] = [];
-  const modality = ref.modality ?? deriveModality(ref);
+  const modality = ref.modality ?? deriveModality(citationLocator({ ...ref }));
 
   if (!hasLocator(ref)) errors.push("missing locator: expected rawRef, sourceUrl, or docSha");
 
