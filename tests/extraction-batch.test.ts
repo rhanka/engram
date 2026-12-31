@@ -357,7 +357,7 @@ function createManualClock(initialMs = 1_700_000_000_000) {
 }
 
 const T9_SEMANTICS_GOLDEN = {
-  semanticsVersion: "engram-extraction-semantics/1",
+  semanticsVersion: "engram-extraction-semantics/2",
   schema: "engram_extraction_v1",
   promptSha256: "36df289e3dee99b21b719c9086d6571ef8b84d5d9648717a8b32777dfa71c473",
   splitterSha256: "70314067b7d76e961c8bdccaef3d9414a8e5c829c76082b457bdeae56d6d0b93",
@@ -1361,6 +1361,22 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
     const clock = createManualClock();
 
     let modelCalls = 0;
+    const validEvidence = {
+      id: "ev-alpha",
+      source_file: "wrong/file.pdf",
+      docSha: "f".repeat(64),
+      page: "02",
+      quote: "Page two a",
+      quoteSpan: [0, 10],
+      confidence: 0.9,
+      provenance_handle: "synthetic-source",
+    };
+    const invalidEvidence = {
+      id: "ev-beta",
+      source_file: "docs/e2e.pdf",
+      page: 99,
+      quote: "Unknown page",
+    };
     const responsePayload = {
       nodes: [
         {
@@ -1371,15 +1387,8 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
           node_type: "Alpha",
           status: "candidate",
           confidence: "EXTRACTED",
+          evidence_refs: [validEvidence.id],
           citations: [
-            {
-              // (a) cites page 2 with wrong docSha and wrong source_file
-              source_file: "wrong/file.pdf",
-              docSha: "f".repeat(64),
-              page: 2,
-              quoteSpan: [0, 10],
-              excerpt: "Page two a",
-            },
             {
               // (c) quoteSpan exceeds page 2 text length -> dropped
               source_file: "docs/e2e.pdf",
@@ -1399,14 +1408,7 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
           node_type: "Beta",
           status: "candidate",
           confidence: "EXTRACTED",
-          citations: [
-            {
-              source_file: "docs/e2e.pdf",
-              docSha: DOC_SHA_1,
-              page: 99,
-              excerpt: "Unknown page",
-            },
-          ],
+          evidence_refs: [invalidEvidence.id],
         },
       ],
       edges: [
@@ -1458,6 +1460,7 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
           relation: "same_as",
         },
       ],
+      evidence: [validEvidence, invalidEvidence],
       input_tokens: 100,
       output_tokens: 50,
     };
@@ -1527,6 +1530,12 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
     expect(res1.extraction?.nodes[0]?.citations).toHaveLength(1);
     expect(res1.extraction?.nodes[0]?.citations?.[0]?.docSha).toBe(DOC_SHA_1);
     expect(res1.extraction?.nodes[0]?.citations?.[0]?.source_file).toBe("docs/e2e.pdf");
+    expect(res1.extraction?.evidence).toEqual([
+      { ...validEvidence, citations: [{
+        source_file: "docs/e2e.pdf", docSha: DOC_SHA_1, page: 2, quote: "Page two a", quoteSpan: [0, 10],
+      }] },
+      { ...invalidEvidence, citations: [] },
+    ]);
     expect(res1.extraction?.edges).toEqual([]);
     expect(res1.extraction?.hyperedges ?? []).toEqual([]);
     expect(res1.extraction?.mentions).toHaveLength(1);
@@ -2837,7 +2846,7 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
     // 3. semanticsVersion move without golden update -> "re-record the golden"
     expect(() =>
       verifySemanticsGolden(
-        { ...actualPin, semanticsVersion: "engram-extraction-semantics/2" },
+        { ...actualPin, semanticsVersion: "engram-extraction-semantics/3" },
         T9_SEMANTICS_GOLDEN,
       ),
     ).toThrow(/re-record the golden/);

@@ -30,7 +30,7 @@ import {
 import type { MetamodelTemplateDocument } from "../src/metamodel/types.js";
 
 it("pins the extraction semantics version", () => {
-  expect(EXTRACTION_SEMANTICS_VERSION).toBe("engram-extraction-semantics/1");
+  expect(EXTRACTION_SEMANTICS_VERSION).toBe("engram-extraction-semantics/2");
 });
 
 const invalidVerdict = {
@@ -395,7 +395,7 @@ function batchFor(kind: ExtractionBackendKind): SessionExtractionProposalBatch {
       kind,
       modelOrAdapterId: "adapter",
       llmMeshAttemptRef: "attempt-" + kind,
-      extractionSemanticsVersion: "engram-extraction-semantics/1",
+      extractionSemanticsVersion: "engram-extraction-semantics/2",
     },
     sourceEventRecordIds: ["a", "b", "c", "d"],
     candidates: [

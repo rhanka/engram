@@ -10,13 +10,14 @@ function positivePage(value: unknown): number | undefined {
   return typeof page === "number" && Number.isSafeInteger(page) && page >= 1 ? page : undefined;
 }
 
-function isSinglePageImage(locator: string): boolean {
-  return /\.(?:png|jpe?g|bmp)$/i.test(locator.split(/[?#]/, 1)[0] ?? "");
+function citationLocator(citation: Record<string, unknown>): string {
+  return [citation.rawRef, citation.sourceUrl, citation.source_url, citation.source_file, citation.docSha]
+    .find((value): value is string => typeof value === "string" && value.length > 0) ?? "";
 }
 
-function citationLocator(citation: Record<string, unknown>): string {
-  return [citation.rawRef, citation.sourceUrl, citation.source_url, citation.source_file]
-    .find((value): value is string => typeof value === "string" && value.length > 0) ?? "";
+export function isSinglePageImageCitation(citation: Record<string, unknown>): boolean {
+  return (citation.modality === undefined || citation.modality === "image")
+    && /\.(?:png|jpe?g|bmp|webp)$/i.test(citationLocator(citation).split(/[?#]/, 1)[0] ?? "");
 }
 
 export function citationHasNumberedPages(citation: Record<string, unknown>): boolean {
@@ -25,10 +26,8 @@ export function citationHasNumberedPages(citation: Record<string, unknown>): boo
 }
 
 export function normalizedCitationPage(citation: Record<string, unknown>): number | undefined {
-  const singlePageImage = isSinglePageImage(citationLocator(citation));
-  if (citation.page === undefined && singlePageImage) return 1;
   const page = positivePage(citation.page);
-  return singlePageImage && page !== 1 ? undefined : page;
+  return isSinglePageImageCitation(citation) && page !== 1 ? undefined : page;
 }
 
 /**
@@ -46,6 +45,7 @@ export function citationToCitedSourceRef(citation: OntologyCitation): CitedSourc
     ...(citation.docSha ? { docSha: citation.docSha } : {}),
     ...(citation.rawRef ? { rawRef: citation.rawRef } : {}),
     ...(sourceUrl ? { sourceUrl } : {}),
+    ...(citation.modality ? { modality: citation.modality } : {}),
     ...(page !== undefined ? { page } : {}),
     ...(citation.region ? { bbox: citation.region } : citation.bbox ? { bbox: citation.bbox } : {}),
     ...(excerpt ? { excerpt } : {}),
@@ -152,9 +152,9 @@ export function validateCitedSourceRef(ref: CitedSourceRef): CitedSourceRefValid
   if (!hasLocator(ref)) errors.push("missing locator: expected rawRef, sourceUrl, or docSha");
 
   if (isPageAddressable(modality)) {
-    if (ref.page === undefined || normalizedCitationPage({ ...ref }) === undefined || typeof ref.page !== "number") {
-      const locator = ref.rawRef ?? ref.sourceUrl ?? "";
-      errors.push(isSinglePageImage(locator) ? "page must be 1 for a single-page image" : "page must be a 1-based integer");
+    if (typeof ref.page !== "number" || normalizedCitationPage({ ...ref }) === undefined) {
+      errors.push(isSinglePageImageCitation({ ...ref })
+        ? "page must be 1 for a single-page image" : "page must be a 1-based integer");
     }
   } else if (!hasAnchor(ref)) {
     errors.push("missing anchor: expected section or paragraph_id for non-page modalities");
