@@ -61,6 +61,41 @@ function parse<T>(schema: z.ZodType<T>, value: unknown, id: string, errors: Diag
   }
 }
 
+function checkQuestionLimits(point: Point, errors: Diagnostic[]): void {
+  const checkText = (field: string, text: string, maximum: number) => {
+    let length = 0;
+    for (const _ of text) length += 1;
+    if (length > maximum) {
+      errors.push({
+        id: point.id,
+        code: "point.text-length",
+        message: `${field} has ${length} code points (maximum ${maximum})`,
+      });
+    }
+  };
+
+  checkText("texte", point.texte, 200);
+  checkText("pourquoi", point.pourquoi, 2000);
+  checkText("hypothese", point.hypothese, 2000);
+  if (point.options === undefined) return;
+
+  const count = point.options.length;
+  const minimum = 2;
+  const maximum = 12;
+  if (count < minimum || count > maximum) {
+    const limit = count < minimum ? `minimum ${minimum}` : `maximum ${maximum}`;
+    errors.push({
+      id: point.id,
+      code: "point.option-count",
+      message: `options count is ${count} (${limit})`,
+    });
+  }
+  for (const [index, option] of point.options.entries()) {
+    checkText(`options[${index}].libelle`, option.libelle, 300);
+    checkText(`options[${index}].consequence`, option.consequence, 2000);
+  }
+}
+
 function legacyChoices(point: Point, errors: Diagnostic[]): number {
   const fail = (code: string, message: string) => errors.push({ id: point.id, code, message });
   const legacy = point.consequences ?? [];
@@ -201,6 +236,7 @@ export function checkDocument(input: DocumentInput): CheckResult {
     result.inheritedTraces += inherited;
     checkLargeFigures(part.corps, traces, issue);
     for (const point of part.points) {
+      checkQuestionLimits(point, errors);
       const anchor = byId.get(point.bloc);
       if (!anchor) issue(point.id, "point.place", "Question must name a passage in its part");
       if (point.portee.colonne && !anchor?.cells?.has(point.portee.colonne)) {

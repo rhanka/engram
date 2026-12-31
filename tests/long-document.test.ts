@@ -17,6 +17,17 @@ function fixture() {
   };
 }
 
+function fixtureWithOptions(count: number) {
+  const input = fixture();
+  const point = input.parts[0].points[0];
+  point.options = [point.options[0], ...Array.from({ length: count - 1 }, (_, index) => ({
+    id: `bk-crate-${index}`,
+    libelle: `Crate size ${index + 1}`,
+    consequence: `Carry ${index + 1} trays per crate.`,
+  }))];
+  return input;
+}
+
 describe("document-long/1", () => {
   it("checks a volume on disk and lists titles outside all paths", () => {
     expect(checkVolumeFile(resolve(directory, "volume.json"))).toEqual({
@@ -66,6 +77,38 @@ describe("document-long/1", () => {
     delete point.consequences[0].id;
     delete point.recommandee;
     expect(checkDocument(input)).toMatchObject({ errors: [], legacyOptionsWithoutIds: 1 });
+  });
+
+  it.each([
+    ["texte", 200],
+    ["options[0].libelle", 300],
+    ["options[0].consequence", 2000],
+    ["pourquoi", 2000],
+    ["hypothese", 2000],
+  ])("accepts %s at %i code points and refuses one more", (path, limit) => {
+    const input = fixture();
+    const point = input.parts[0].points[0];
+    delete point.renvois;
+    const optionField = path.split(".")[1];
+    const record = optionField ? point.options[0] : point;
+    const field = optionField ?? path;
+    record[field] = "🍞".repeat(limit - 2) + "e\u0301";
+    expect(checkDocument(input).errors).toEqual([]);
+
+    record[field] += "🍞";
+    expect(checkDocument(input).errors).toEqual([
+      { id: "bk-k4", code: "point.text-length", message: `${path} has ${limit + 1} code points (maximum ${limit})` },
+    ]);
+  });
+
+  it.each([2, 12])("accepts a question with %i options", (count) => {
+    expect(checkDocument(fixtureWithOptions(count)).errors).toEqual([]);
+  });
+
+  it.each([[1, "minimum", 2], [13, "maximum", 12]])("refuses a question with %i options", (count, bound, limit) => {
+    expect(checkDocument(fixtureWithOptions(count)).errors).toEqual([
+      { id: "bk-k4", code: "point.option-count", message: `options count is ${count} (${bound} ${limit})` },
+    ]);
   });
 
   it("checks recommendation membership and cross-volume targets on questions", () => {

@@ -74,6 +74,10 @@ A question is a `point-ouvert` record with its own `id` and a `bloc` in the same
 
 Use optional `options: [{ id, libelle, consequence }]` for choices. When present, `recommandee` names one of the question's choices by ID. Legacy records can use `consequences: [{ id?, si, alors }]` and recommend a legacy choice by ID when `options` is absent. A legacy list can omit all choice IDs. Within a list, choice labels must be distinct. Questions can use `renvois`, including the same `volume` and `vers` pair for an external target. Add `mots` when the link is anchored in the question text.
 
+Count text lengths in Unicode code points. A question's `texte` has at most 200 code points, and its `pourquoi` and `hypothese` have at most 2000 each. When `options` is present, it contains 2 to 12 entries. Each option's `libelle` has at most 300 code points and its `consequence` has at most 2000. For each violation, the checker reports an error with the question ID, the field, the observed length or count, and the applicable limit.
+
+Assign a new ID when an option's meaning changes. Retire the previous ID and never reuse a retired ID. Authors apply this rule across revisions.
+
 ## Rendering, editions and comment anchors
 
 Produce editions and extracts from one source. The body has the same text and IDs in each edition and has no `diffusion` field, including on section headings. Edits such as removing restricted traces, questions or sources are file transformations performed when generating an edition. An edition may omit `original`, the statement files, optional index data and all trace entries. The checker validates the records present in such an edition. Full trace completeness is checked on source volumes identifying their original.

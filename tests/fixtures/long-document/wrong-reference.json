@@ -160,6 +160,11 @@
           "id": "bk-c3",
           "libelle": "Deep crate",
           "consequence": "Carry larger orders."
+        },
+        {
+          "id": "bk-l2",
+          "libelle": "Shallow crate",
+          "consequence": "Keep loaves in one layer."
         }
       ],
       "recommandee": "bk-c3",
