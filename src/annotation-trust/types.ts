@@ -28,11 +28,11 @@ export type Human = { kind: "human"; actorRef: string; receiptRef: string } & (
 export type Adapter = { kind: "adapter"; actorRef: string; channel: "import" };
 export type Shown = { proposal: "shown"; shown: number[] };
 export type Exposure = Shown | { proposal: "not-shown" } | { proposal: "unknown" };
-export type Assertion = { kind: "assert"; value: Value };
+export type AnnotationTrustAssertion = { kind: "assert"; value: Value };
 export type Decide = { kind: "confirm"; judged: number } | { kind: "correct"; judged: number; value: Value } | { kind: "reject"; judged: number; reason: RejectReason };
 export type Inquire = { kind: "uncertain"; judged: number } | { kind: "needs-elicitation"; judged: number; question: string };
 export type PreservedSource = SourceLink & { batchRef?: string; reportedSource?: string; reportedClass?: string; reportedNote?: string; reportedModel?: string; pendingHuman?: boolean };
-export type Evidence = { citations: OntologyCitation[]; evidenceRefs: OntologyEvidenceRecord["id"][]; sourceRows?: SourceLink[]; extraction?: { confidence?: Confidence; confidence_score?: GraphEdge["confidence_score"] } };
+export type AnnotationTrustEvidence = { citations: OntologyCitation[]; evidenceRefs: OntologyEvidenceRecord["id"][]; sourceRows?: SourceLink[]; extraction?: { confidence?: Confidence; confidence_score?: GraphEdge["confidence_score"] } };
 export type StreamRef = { scopeRef: string; subjectRef: string; slot: string };
 // Lot 3 derived-read types (§3, §7 row 3). ReadModel is §6 verbatim, defined
 // once here; pairs and matchingRejections stay empty until lots 5 and 4a fill them.
@@ -55,14 +55,16 @@ export type ReadModel = { stream: StreamRef; revision: number; subjectVersion: s
   | { trust: Exclude<Trust, "withheld">; effective: ValueAt });
 export type RequestId = string & { readonly __requestUuid: unique symbol };
 export type TemplateRef = OntologyTemplateEnvelopeRef & { readonly lineage: typeof template.lineage };
-export type Entry = {
+export type AnnotationTrustEntry = {
   stream: StreamRef; template: TemplateRef; profile: Pin; pinsDigest: Digest; resultDigest: Digest;
   revision: number; expectedRevision: number; replacesHuman: number | null;
   requestId: RequestId; commandDigest: Digest; contentDigest: Digest; recorderRef: string;
   policyRef: string; authorityReceiptRef: string; recordedAt: string; observedAt?: string;
-  source?: SourceLink; evidence: Evidence; classReasonCode?: string; rationale?: string;
+  source?: SourceLink; evidence: AnnotationTrustEvidence; classReasonCode?: string; rationale?: string;
 } & (
-  | { subjectVersion: string; actor: AI; action: (Assertion & { ambiguous?: boolean }) | Inquire }
+  | { subjectVersion: string; actor: AI; action: (AnnotationTrustAssertion & { ambiguous?: boolean }) | Inquire }
   | { subjectVersion: string; actor: Human; exposure: Shown; action: Decide }
-  | { subjectVersion: string; actor: Human; exposure: Exposure; action: Assertion | Inquire }
+  | { subjectVersion: string; actor: Human; exposure: Exposure; action: AnnotationTrustAssertion | Inquire }
   | { subjectVersion: string | null; actor: Adapter; action: { kind: "preserve-source"; row: PreservedSource } });
+
+export type { AnnotationTrustAssertion as Assertion, AnnotationTrustEntry as Entry, AnnotationTrustEvidence as Evidence };

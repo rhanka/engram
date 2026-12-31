@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { compileNormalizerByNodeType } from "./entity-normalizer.js";
+import { distinctIdentityPairs } from "./annotation-authority/refusals.js";
 import type { NormalizerByNodeType } from "./entity-normalizer.js";
 import type {
   Extraction,
@@ -29,6 +30,7 @@ export interface OntologyOutputConfig {
 
 export interface CompileOntologyOutputsOptions {
   outputDir: string;
+  authorityRoot?: string;
   /** Workspace-relative state directory used by exported references. */
   statePath?: string;
   extraction: Extraction;
@@ -201,6 +203,7 @@ function compileNodes(
   profile: NormalizedOntologyProfile,
   config: OntologyOutputConfig,
   normalizers: NormalizerByNodeType,
+  distinct?: ReadonlySet<string>,
 ): { nodes: CompiledNode[]; aliasIssues: LinkValidationIssue[] } {
   const allowedTypes = new Set(config.canonical_node_types ?? Object.keys(profile.node_types));
   const nodes = extraction.nodes
@@ -254,6 +257,8 @@ function compileNodes(
   for (const { alias, ids } of aliases.values()) {
     const uniqueIds = Array.from(new Set(ids));
     if (uniqueIds.length > 1) {
+      if (distinct && uniqueIds.every((a, index) => uniqueIds.slice(index + 1)
+        .every(b => distinct.has(JSON.stringify([a, b].sort()))))) continue;
       const affectedNodes = nodes.filter((node) => uniqueIds.includes(node.id));
       const nodeTypes = Array.from(new Set(affectedNodes.map((node) => node.type)));
       aliasIssues.push({
@@ -457,7 +462,10 @@ export function compileOntologyOutputs(options: CompileOntologyOutputsOptions): 
   }
 
   const normalizers = compileNormalizerByNodeType(options.profile);
-  const { nodes, aliasIssues } = compileNodes(options.extraction, options.profile, options.config, normalizers);
+  const distinct = options.profile.annotation_authority && options.authorityRoot
+    ? new Set(distinctIdentityPairs(options.profile, options.authorityRoot).map(pair => JSON.stringify([...pair].sort())))
+    : undefined;
+  const { nodes, aliasIssues } = compileNodes(options.extraction, options.profile, options.config, normalizers, distinct);
   const compiledOccurrences = compileOccurrences(options.occurrences, options.config, options.outputDir);
   const relations = compileRelations(options.extraction, nodes, options.config);
   const validationIssues = [...aliasIssues, ...compiledOccurrences.validationIssues];

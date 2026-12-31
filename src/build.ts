@@ -20,6 +20,7 @@ import { remapRelationEmissions } from "./relation-remap.js";
 import { assertGraphJsonFileSize } from "./graph-size-guard.js";
 import { cleanupStaleNodes } from "./semantic-cleanup.js";
 import { validateExtraction } from "./validate.js";
+import { writeClaimDocuments } from "./annotation-authority/collection.js";
 import {
   assertMemoryProjectionFresh,
   reconcileMemoryProjectionInGraph,
@@ -150,7 +151,7 @@ function rootForOptions(options?: BuildOptions): string | undefined {
   return typeof r === "string" && r.length > 0 ? resolve(r) : undefined;
 }
 
-function resolveRemap(remap: Map<string, string>, id: string): string {
+export function resolveNodeRemap(remap: ReadonlyMap<string, string>, id: string): string {
   const seen = new Set<string>();
   let current = id;
   while (remap.has(current) && !seen.has(current)) {
@@ -298,15 +299,15 @@ export function deduplicateByLabelPrepared(extraction: Extraction): Extraction {
   return deduplicateByLabelBody(extraction);
 }
 
-function deduplicateByLabelBody(extraction: Extraction): Extraction {
+/** The node identifiers joined by the explicit build's label passes. */
+export function nodeLabelRemap(nodes: readonly Extraction["nodes"][number][]): ReadonlyMap<string, string> {
   const remap = new Map<string, string>();
-  const nodes = extraction.nodes ?? [];
 
   const applyLabelPass = (partitionBySource: boolean): void => {
     const canonicalByLabel = new Map<string, Array<Extraction["nodes"][number]>>();
 
     for (const node of nodes) {
-      if (resolveRemap(remap, node.id) !== node.id) continue;
+      if (resolveNodeRemap(remap, node.id) !== node.id) continue;
 
       const label = dedupLabelKey(node);
       if (!label) continue;
@@ -344,18 +345,23 @@ function deduplicateByLabelBody(extraction: Extraction): Extraction {
 
   applyLabelPass(true);
   applyLabelPass(false);
+  return remap;
+}
 
+function deduplicateByLabelBody(extraction: Extraction): Extraction {
+  const nodes = extraction.nodes ?? [];
+  const remap = nodeLabelRemap(nodes);
   if (remap.size === 0) {
     return { ...extraction, edges: remapRelationEmissions(extraction.edges ?? [], id => id) };
   }
 
   console.error(`[engram] Deduplicated ${remap.size} duplicate node(s) by label.`);
 
-  const deduplicatedNodes = nodes.filter((node) => resolveRemap(remap, node.id) === node.id);
-  const edges = remapRelationEmissions(extraction.edges ?? [], id => resolveRemap(remap, id));
+  const deduplicatedNodes = nodes.filter((node) => resolveNodeRemap(remap, node.id) === node.id);
+  const edges = remapRelationEmissions(extraction.edges ?? [], id => resolveNodeRemap(remap, id));
   const hyperedges = (extraction.hyperedges ?? []).map((hyperedge) => ({
     ...hyperedge,
-    nodes: hyperedge.nodes.map((nodeId) => resolveRemap(remap, nodeId)),
+    nodes: hyperedge.nodes.map((nodeId) => resolveNodeRemap(remap, nodeId)),
   }));
 
   return {
@@ -473,6 +479,8 @@ export function build(extractions: Extraction[], options?: BuildOptions): Graph 
 }
 
 export interface BuildMergeOptions extends BuildOptions {
+  /** Persist unmerged extraction items for an enabled annotation authority profile. */
+  annotationDocumentsDir?: string;
   graphPath?: string;
   pruneSources?: string[];
   /**
@@ -507,6 +515,7 @@ export interface BuildMergeOptions extends BuildOptions {
 }
 
 export function buildMerge(newChunks: Extraction[], options?: BuildMergeOptions): Graph {
+  const annotationFragments = options?.annotationDocumentsDir === undefined ? undefined : structuredClone(newChunks);
   const graphPath = resolveGraphInputPath(options?.graphPath);
   const base: Extraction[] = [];
   let existingCodeNodeCount = 0;
@@ -605,5 +614,10 @@ export function buildMerge(newChunks: Extraction[], options?: BuildMergeOptions)
     stripAllMemoryProjectionFromGraph(graph);
   }
 
+  if (annotationFragments && options?.annotationDocumentsDir !== undefined) {
+    writeClaimDocuments(options.annotationDocumentsDir, annotationFragments, {
+      root: rootForOptions(options), deleted: options.pruneSources,
+    });
+  }
   return graph;
 }

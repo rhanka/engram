@@ -13,8 +13,16 @@ import {
   type ParsedSource,
   type SourceUnit,
 } from "./source-grounding.js";
-import { normalizeIdPart } from "./node-id.js";
+import { registrySeedNodeId } from "./registry-node-id.js";
 import type { TextJsonGenerationClient } from "./llm-execution.js";
+import { lookupSource } from "./annotation-authority/claims.js";
+import { projectAnnotationAuthority } from "./annotation-authority/collection.js";
+import { readQuestion } from "./annotation-authority/facts.js";
+import { ANNOTATION_JOURNAL_FILE, AnnotationFileJournal } from "./annotation-authority/journal.js";
+import { chooseMention, describeCandidates, mentionQuestion } from "./annotation-authority/mentions.js";
+import { knownMentionNeighbours } from "./annotation-authority/neighbours.js";
+import { loadAuthorityTables } from "./annotation-authority/tables.js";
+import type { Question } from "./annotation-authority/questions.js";
 import type {
   LinkValidationIssue,
   NormalizedOntologyNodeTypeLinking,
@@ -115,6 +123,9 @@ export interface EntityLinkingInput {
   llmProposer?: LlmSpanProposer;
   /** When true, `llm` detectors never make a paid proposal call (CLI --dry-run). */
   llmDryRun?: boolean;
+  llmModel?: string;
+  authorityStateDir?: string;
+  authorityNeighbours?: (file: string, paragraph: string) => ReadonlyMap<string, string>;
 }
 
 export interface EntityLinkingResult {
@@ -122,6 +133,7 @@ export interface EntityLinkingResult {
   issues: LinkValidationIssue[];
   scannedDocuments: number;
   noOp: boolean;
+  authorityQuestions?: Question[];
 }
 
 export interface EntityOccurrenceSummary {
@@ -338,9 +350,7 @@ export async function detectLlm(
 function shouldTriggerLlm(
   verifiedZero: RawCandidate[],
   config: OntologyLinkLlmConfig,
-  registryIndex: RegistryIndex,
-  normalizer: EntityNormalizer,
-  mode: "exact" | "none",
+  resolution: (candidate: RawCandidate) => TypedEntityOccurrenceV1["resolution"],
 ): boolean {
   const count = verifiedZero.length;
   switch (config.trigger) {
@@ -350,9 +360,7 @@ function shouldTriggerLlm(
       return count < (config.min_candidates ?? 1);
     case "unresolved_candidates": {
       if (count === 0) return true;
-      return verifiedZero.some(
-        (candidate) => resolveEntityCandidate(candidate, registryIndex, normalizer, mode).resolution !== "linked",
-      );
+      return verifiedZero.some(candidate => resolution(candidate) !== "linked");
     }
     default:
       return false;
@@ -500,6 +508,7 @@ export function buildRegistryIndex(
   normalizerHash: string,
   normalizer: EntityNormalizer,
   records: RegistryRecord[],
+  includeIdentifiers = false,
 ): RegistryIndex {
   const labelIds = new Map<string, Set<string>>();
   const aliasIds = new Map<string, Set<string>>();
@@ -509,6 +518,10 @@ export function buildRegistryIndex(
   for (const record of records) {
     if ((record.partition ?? null) !== partition) continue;
     ids.add(record.id);
+    if (includeIdentifiers) {
+      surfaceTerms.add(normalizeForMatch(record.id));
+      membership.add(normalizer(record.id));
+    }
     const label = normalizer(record.label);
     addKey(labelIds, label, record.id);
     membership.add(label);
@@ -649,12 +662,45 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
   const types = linkingTypes(input.profile, input.nodeTypes, normalizers, input.preset);
   if (types.length === 0) return { occurrences: [], issues: [], scannedDocuments: 0, noOp: true };
 
+  const declaration = input.profile.annotation_authority;
+  const authority = declaration ? {
+    tables: loadAuthorityTables(declaration, projectAnnotationAuthority(input.root)?.registrySources ?? {}),
+    records: new AnnotationFileJournal(join(input.root, ANNOTATION_JOURNAL_FILE)).read().records,
+  } : undefined;
+  const authorityQuestions: Question[] = [];
+  const knownNeighbours = authority && input.authorityStateDir ? knownMentionNeighbours(input.authorityStateDir,
+    Object.fromEntries(types.map(type => [type.nodeType, type.registryId]))) : undefined;
+  const documents = new Map<string, { text: string; docSha: string }>();
   const issues: LinkValidationIssue[] = [];
   const deduped = new Map<string, RawCandidate & { nodeType: LinkingType; partition: string | null }>();
   const indexCache = new Map<string, RegistryIndex>();
   let scannedDocuments = 0;
 
-  for (const rawPath of Array.from(new Set(input.sourceFiles.map((file) => resolve(file)))).sort()) {
+  function describeAuthorityMention(candidate: RawCandidate, type: LinkingType, registryIndex: RegistryIndex) {
+    if (!authority || !declaration || type.linking.resolve.mode !== "exact") return undefined;
+    const document = documents.get(candidate.source_file)!;
+    const edition = lookupSource({ file: candidate.source_file, docSha: document.docSha }, authority.tables.sources);
+    const paragraphBreak = /\r?\n[ \t]*\r?\n/;
+    const before = document.text.slice(0, candidate.offsets.start).split(paragraphBreak).at(-1) ?? "";
+    const after = document.text.slice(candidate.offsets.end).split(paragraphBreak, 1)[0];
+    const paragraph = `${before}${candidate.raw_span}${after ?? ""}`.trim();
+    const paragraphOffset = before.trimStart().length;
+    const citation = { source_file: candidate.source_file, docSha: document.docSha,
+      quote: paragraph, ...(candidate.page === null ? {} : { page: candidate.page }) };
+    const records = (input.registries[type.registryId] ?? []).filter(record => registryIndex.ids.has(record.id));
+    const candidates = describeCandidates(records, {
+      raw: candidate.raw_span, paragraph, paragraphOffset,
+      normalize: type.normalizer, proposed: candidate.registry_record_id,
+      recordColumns: declaration.records[type.registryId], area: edition?.area ?? undefined,
+      date: edition?.dated ?? undefined, areas: authority.tables.snapshot.areas, citation,
+      neighbours: input.authorityNeighbours?.(candidate.source_file, paragraph)
+        ?? knownNeighbours?.(candidate.source_file, paragraph, candidate.offsets.start - paragraphOffset,
+          type.registryId, records.map(record => record.id)),
+    });
+    return { candidates, document, edition, paragraph, citation };
+  }
+
+  for (const rawPath of Array.from(new Set(input.sourceFiles.map(file => resolve(authority ? input.root : ".", file)))).sort()) {
     let rawSource: string;
     try {
       rawSource = readFileSync(rawPath, "utf-8");
@@ -664,6 +710,7 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
     }
     const parsed = parseSource(rawSource, detectModality(rawPath));
     const label = sourceLabel(input.root, rawPath);
+    if (authority) documents.set(label, { text: rawSource, docSha: sha256(rawSource) });
     scannedDocuments += 1;
     for (const nodeType of types) {
       const partition = partitionFor(nodeType.linking, rawPath, parsed, input.root);
@@ -687,6 +734,7 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
           nodeType.linking.normalizer.normalizer_hash,
           nodeType.normalizer,
           input.registries[nodeType.registryId] ?? [],
+          authority !== undefined,
         );
         indexCache.set(key, registryIndex);
       }
@@ -722,7 +770,11 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
       //    $0 detectors, only when its declared trigger fires, and its output is
       //    relocated verbatim then resolved by the SAME exact/none resolver.
       const llmConfig = llmConfigFromDetectors(nodeType.linking.detect);
-      if (llmConfig && shouldTriggerLlm(verifiedZero, llmConfig, registryIndex, nodeType.normalizer, nodeType.linking.resolve.mode)) {
+      if (llmConfig && shouldTriggerLlm(verifiedZero, llmConfig, candidate => {
+        const described = describeAuthorityMention(candidate, nodeType, registryIndex);
+        return described ? chooseMention(described.candidates).resolution
+          : resolveEntityCandidate(candidate, registryIndex, nodeType.normalizer, nodeType.linking.resolve.mode).resolution;
+      })) {
         const skip = llmSkipReason(llmConfig, input.llmDryRun, input.llmProposer);
         if (skip) {
           issues.push(issue(skip.code, skip.severity, nodeType.nodeType, `${skip.message} (${label})`, [`source:${label}`, `registry:${nodeType.registryId}`]));
@@ -749,6 +801,8 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
         const previous = deduped.get(keyForCandidate);
         if (!previous || DETECTOR_PRIORITY[candidate.detector] < DETECTOR_PRIORITY[previous.detector]) {
           deduped.set(keyForCandidate, { ...candidate, nodeType, partition });
+        } else if (authority && candidate.detector === "llm" && candidate.registry_record_id) {
+          previous.registry_record_id = candidate.registry_record_id;
         }
       }
     }
@@ -759,7 +813,27 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
     const type = candidate.nodeType;
     const key = registryIndexKey(type.registryId, candidate.partition, type.linking.normalizer.normalizer_hash);
     const registryIndex = indexCache.get(key)!;
-    const resolution = resolveEntityCandidate(candidate, registryIndex, type.normalizer, type.linking.resolve.mode);
+    let resolution = resolveEntityCandidate(candidate, registryIndex, type.normalizer, type.linking.resolve.mode);
+    let candidates: TypedEntityOccurrenceV1["candidates"];
+    const described = describeAuthorityMention(candidate, type, registryIndex);
+    if (authority && declaration && described) {
+      const { document, edition, paragraph, citation } = described;
+      candidates = described.candidates;
+      resolution = chooseMention(candidates);
+      if (resolution.resolution === "ambiguous" || candidates.some(item => !item.setAside)) {
+        const question = mentionQuestion({
+          scopeRef: input.profile.id, about: type.nodeType, area: edition?.area ?? declaration.root.area,
+          docSha: document.docSha, offsets: candidate.offsets, candidates, citation, paragraph,
+          quote: candidate.raw_span, proposed: candidate.registry_record_id, model: input.llmModel,
+        });
+        const answer = readQuestion(question, authority, new Date().toISOString().slice(0, 10));
+        if (answer.state === "decided") resolution = chooseMention(candidates, answer.code);
+        else if (answer.state === "reopened") {
+          resolution = { resolution: "ambiguous", candidateIds: candidates.map(item => item.record) };
+        }
+        if (resolution.resolution !== "linked" || answer.state === "decided") authorityQuestions.push(question);
+      }
+    }
     const id = sha256([input.profile.profile_hash, candidate.source_file, type.nodeType, candidate.offsets.start, candidate.offsets.end].join("|")).slice(0, 24);
     const occurrence: TypedEntityOccurrenceV1 = {
       id,
@@ -772,6 +846,7 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
       detector: candidate.detector,
       resolution: resolution.resolution,
       registry_partition: type.registryPartitioned ? candidate.partition : null,
+      ...(candidates ? { candidates } : {}),
       ...(resolution.registryRecordId ? { registry_record_id: resolution.registryRecordId } : {}),
     };
     occurrences.push(occurrence);
@@ -791,6 +866,7 @@ export async function linkEntities(input: EntityLinkingInput): Promise<EntityLin
     issues,
     scannedDocuments,
     noOp: false,
+    ...(authority ? { authorityQuestions } : {}),
   };
 }
 
@@ -812,15 +888,6 @@ function readNodeIdentityMap(outputDir: string): Map<string, string> {
     // The Studio sidecar is best-effort; a later ontology output can supply nodes.
   }
   return map;
-}
-
-/**
- * Must stay byte-for-byte equal to the seed id built in
- * `profile-registry.registryRecordsToExtraction`, so both use the same
- * Unicode-safe fragment normalizer.
- */
-function registrySeedNodeId(registryId: string, recordId: string): string {
-  return `registry_${normalizeIdPart(registryId)}_${normalizeIdPart(recordId)}`;
 }
 
 /** Aggregate linked mention occurrences into the legacy Studio node-id view. */

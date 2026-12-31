@@ -4381,5 +4381,23 @@
     "fingerprint": "514635d32249af9d034446902ef7c8f901d2586ff282ff7e2d693fece80ca5fe",
     "reason": "Stages the canonical delivery-level handoff index containing the A and B release indexes.",
     "count": 1
+  },
+  {
+    "file": "src/annotation-authority/collection.ts",
+    "line": 124,
+    "owner": "writeClaimDocuments",
+    "kind": "raw-graph-writer",
+    "fingerprint": "7dc4e1c6db629480c1d9c0ba23fb03924a072aa68e484eb34263ec702fb3bb22",
+    "reason": "Writes only the annotation-claims.json sidecar, preserving unmerged claims by document",
+    "count": 1
+  },
+  {
+    "file": "src/annotation-authority/journal.ts",
+    "line": 89,
+    "owner": "commit",
+    "kind": "raw-graph-writer",
+    "fingerprint": "77591d2b43ed8caf6043b31d27b1ec529edd2da8c9e4918fbfe1200fbf12551d",
+    "reason": "Writes only the annotation-authority JSONL journal of questions and decisions",
+    "count": 1
   }
 ]

@@ -10,6 +10,7 @@ import { canonicalBytes, digestOfPreimage } from "./ontology-guardian/canonical.
 import { fromInternalDigest, semanticProfileDigest, stableForHash, verifyMetamodelDigest } from "./ontology-guardian/digests.js";
 import { isRecord, validateRelationCardinality } from "./profile-validate.js";
 import { parseFormatVersion } from "./sheet-ontology/format-version.js";
+import { parseAnnotationAuthority } from "./annotation-authority/profile.js";
 
 import type {
   ClassHierarchyClass,
@@ -328,6 +329,11 @@ export function parseOntologyProfile(raw: string | Record<string, unknown>, sour
 }
 
 export function validateOntologyProfile(profile: OntologyProfile): string[] {
+  try {
+    parseAnnotationAuthority(profile);
+  } catch (error) {
+    return [String(error)];
+  }
   const header = profile.data_model;
   if (header !== undefined) {
     if (!isRecord(profile)) return ["profile must be an object"];
@@ -674,11 +680,13 @@ function buildRuntimeProfile(profile: OntologyProfile, sourcePath?: string, auth
 
   const { data_model } = profile;
   const v1 = isMetamodelV1Tag(profile.metamodel_version);
+  const authority = parseAnnotationAuthority(profile);
   const nodeTypes = normalizeStringMap<OntologyNodeType>(profile.node_types);
   const relationTypes = normalizeStringMap<OntologyRelationType>(profile.relation_types);
   const registries = normalizeStringMap<OntologyRegistrySpec>(profile.registries);
   const hardening = normalizeHardeningPolicy(profile.hardening);
   const runtime: Omit<NormalizedOntologyProfile, "profile_hash"> = {
+    ...(authority === undefined ? {} : { annotation_authority: authority }),
     id: profile.id!,
     version: String(profile.version),
     ...(data_model === undefined ? {} : { data_model: {

@@ -442,10 +442,15 @@ interface CollisionBucket {
  * Exhaustively enforce the normalizer contract against loaded registry keys.
  * This is intentionally invoked from registry loading, before any corpus scan.
  */
+export type AllowRegistryCollision = (collision: {
+  nodeType: string; registry: string; ids: string[]; records: RegistryRecord[];
+}) => boolean;
+
 export function auditNormalizerContracts(
   profile: NormalizedOntologyProfile,
   registries: Record<string, RegistryRecord[]>,
   normalizers = compileNormalizerByNodeType(profile),
+  allowCollision?: AllowRegistryCollision,
 ): void {
   for (const [nodeTypeId, nodeType] of Object.entries(profile.node_types)) {
     if (!nodeType.linking || !nodeType.registry) continue;
@@ -483,6 +488,8 @@ export function auditNormalizerContracts(
       if (bucket.ids.size <= 1) continue;
       const ids = Array.from(bucket.ids).sort();
       const keys = Array.from(bucket.keys).sort();
+      if (allowCollision?.({ nodeType: nodeTypeId, registry: nodeType.registry, ids,
+        records: records.filter(record => ids.includes(record.id) && (record.partition ?? "") === bucket.partition) })) continue;
       throw new Error(
         `normalizer_collision: node_type=${nodeTypeId} registry=${nodeType.registry} ` +
         `partition=${JSON.stringify(bucket.partition)} normalized=${JSON.stringify(bucket.normalized)} ` +
