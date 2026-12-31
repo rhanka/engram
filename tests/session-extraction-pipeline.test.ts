@@ -11,6 +11,9 @@ import { clusterMeshIsolation, scanInstalledClosure } from "../scripts/substrate
 import { createLineageRegistryStore } from "../src/lineage-registry/store.js";
 import { bundleProfile } from "../src/profile-bundle.js";
 import { canonicalBytes } from "../src/ontology-guardian/canonical.js";
+import { sessionExtractionRunner } from "../src/session-extraction-adapter.js";
+import { readClaimDocuments } from "../src/annotation-authority/collection.js";
+import { parseAnnotationAuthority } from "../src/annotation-authority/profile.js";
 import { fromInternalDigest } from "../src/ontology-guardian/digests.js";
 import {
   EXTRACTION_SEMANTICS_VERSION,
@@ -2301,5 +2304,46 @@ it("admits only canonical data and data descriptors at both reply boundaries", a
         strategy,
       }),
     ).toStrictEqual(badReply);
+  }
+});
+
+it("writes enabled annotation fragments only after a valid recording receipt", async () => {
+  const root = mkdtempSync(join(process.cwd(), "annotation-session-order-"));
+  try {
+    const stateDir = join(root, "state");
+    const annotation_authority = parseAnnotationAuthority({
+      metamodel_version: "engram.metamodel/v1", node_types: { item: {} },
+      annotation_authority: {
+        requires: { id: "annotation-trust-feedback", version: "0.2.3" },
+        root: { area: "workspace", function: "editor" },
+        claim_kinds: { title: { on: "item", value: "title", compare: "exact" } },
+      },
+    })!;
+    const bundle = JSON.parse(active.profileBundleJson);
+    const rederivedProfile = { ...bundle.profile, annotation_authority };
+    const input = { ...slice, activeTemplateBundles: [{
+      ...active, profileBundleJson: canonicalBytes({ ...bundle, profile: rederivedProfile }),
+    }] };
+    const run = sessionExtractionRunner(() => ({ ok: true, rederivedProfile }));
+    const { resolveTemplateVersion } = await registerTemplate();
+    const { ports } = capture();
+    const original = ports.recordExtraction;
+    const invalid = await run(input, { ...ports, resolveTemplateVersion, recordExtraction: async proposal => {
+      expect(readClaimDocuments(stateDir)).toEqual([]);
+      await original(proposal);
+      return { ok: false, error: { code: "INVALID_SCHEMA", operation: "capture", message: "Test refusal", retryable: false } };
+    } }, { root, stateDir });
+    expect(invalid.ok).toBe(false);
+    expect(readClaimDocuments(stateDir)).toEqual([]);
+    const valid = await run(input, { ...ports, resolveTemplateVersion, recordExtraction: proposal => {
+      expect(readClaimDocuments(stateDir)).toEqual([]);
+      return original(proposal);
+    } }, { root, stateDir });
+    expect(valid.ok).toBe(true);
+    expect(readClaimDocuments(stateDir)).toMatchObject([{ nodes: expect.arrayContaining([
+      expect.objectContaining({ id: item.localCandidateKey }),
+    ]) }]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

@@ -5,6 +5,8 @@ import { join } from "node:path";
 
 import { main } from "../src/cli.js";
 import { normalizeOntologyProfile } from "../src/ontology-profile.js";
+import { knownMentionNeighbours } from "../src/annotation-authority/neighbours.js";
+import { registrySeedNodeId } from "../src/registry-node-id.js";
 import type { DetectionResult, RegistryRecord } from "../src/types.js";
 
 const cleanup: string[] = [];
@@ -13,7 +15,7 @@ afterEach(() => {
   while (cleanup.length > 0) rmSync(cleanup.pop()!, { recursive: true, force: true });
 });
 
-function setupProject(): string {
+function setupProject(authority = false): string {
   const root = mkdtempSync(join(tmpdir(), "engram-link-cli-"));
   cleanup.push(root);
   const profileDir = join(root, ".engram", "profile");
@@ -22,6 +24,14 @@ function setupProject(): string {
   const profile = normalizeOntologyProfile({
     id: "cli-link",
     version: 1,
+    ...(authority ? {
+      metamodel_version: "engram.metamodel/v1",
+      annotation_authority: {
+        requires: { id: "annotation-trust-feedback", version: "0.2.3" },
+        root: { area: "harbour", function: "editor" },
+        claim_kinds: {},
+      },
+    } : {}),
     node_types: {
       Zone: {
         registry: "zones",
@@ -56,7 +66,7 @@ function setupProject(): string {
     raw: {},
   }];
   const detection: DetectionResult = {
-    files: { code: [], document: [document], paper: [], image: [], video: [] },
+    files: { code: [], document: [authority ? "docs/compton.md" : document], paper: [], image: [], video: [] },
     total_files: 1,
     total_words: 1,
     needs_graph: false,
@@ -105,6 +115,28 @@ async function runCli(args: string[], cwd: string): Promise<string[]> {
 }
 
 describe("engram link CLI", () => {
+  it("uses a linked neighbour only at its recorded span in the current paragraph", () => {
+    const root = setupProject();
+    const stateDir = join(root, ".engram");
+    mkdirSync(join(stateDir, "ontology"));
+    writeFileSync(join(stateDir, "ontology", "occurrences.json"), JSON.stringify([{
+      raw_span: "Basin", offsets: { start: 30, end: 35 }, source_file: "docs/compton.md",
+      node_type: "Zone", resolution: "linked", registry_record_id: "Z-15",
+    }]));
+    writeFileSync(join(stateDir, "graph.json"), JSON.stringify({ links: [
+      { source: registrySeedNodeId("zones", "Z-15"), target: registrySeedNodeId("zones", "Z-16"), relation: "beside" },
+    ] }));
+    const neighbours = knownMentionNeighbours(stateDir, { Zone: "zones" })!;
+    expect(neighbours("docs/compton.md", "Basin", 10, "zones", ["Z-16"]).size).toBe(0);
+    expect(neighbours("docs/compton.md", "Basin", 30, "zones", ["Z-16"]).get("Z-16")).toContain("beside");
+  });
+
+  it("links with annotation authority from outside the profile workspace", async () => {
+    const root = setupProject(true);
+    await runCli(["link", "--profile-state", join(root, ".engram/profile/profile-state.json")], process.cwd());
+    const occurrences = JSON.parse(readFileSync(join(root, ".engram/ontology/occurrences.json"), "utf8"));
+    expect(occurrences).toMatchObject([{ registry_record_id: "compton-c15", source_file: "docs/compton.md" }]);
+  });
   it("consumes profile-state dataprep artifacts and writes list + Studio sidecar", async () => {
     const root = setupProject();
     const logs = await runCli(["link", root, "--profile-state", ".engram/profile/profile-state.json"], root);

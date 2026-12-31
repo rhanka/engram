@@ -51,6 +51,7 @@ import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communit
 import { resolveGitContext, safeExecGit, safeGitRevParse } from "./git.js";
 import { engramEnv } from "./env.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
+import { authorityProjectRoot } from "./annotation-authority/collection.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
 import { normalizeLanguageSelection } from "./description-language.js";
@@ -218,7 +219,8 @@ function loadLinkRuntimeContext(profileStatePath: string): LinkRuntimeContext {
       registries[file.slice(0, -".json".length)] = readJson<RegistryRecord[]>(join(registriesDir, file));
     }
   }
-  const root = projectConfig?.configDir ?? dirname(resolve(state.project_config_path));
+  const root = profile.annotation_authority ? authorityProjectRoot(state.project_config_path)
+    : projectConfig?.configDir ?? dirname(resolve(state.project_config_path));
   const detection = readJson<DetectionResult>(join(profileDir, "semantic-detection.json"));
   return {
     root,
@@ -530,6 +532,7 @@ function printOntologyPatchResult(result: {
 function ensureCliExtractionShape(value?: Partial<Extraction> | null): Extraction {
   return {
     ...(value?.provenance ? { provenance: value.provenance } : {}),
+    ...(Array.isArray(value?.mentions) ? { mentions: value.mentions } : {}),
     nodes: value?.nodes ?? [],
     edges: value?.edges ?? [],
     hyperedges: value?.hyperedges ?? [],
@@ -1172,6 +1175,11 @@ const cachedPath = workingFile('cached.json');
 const freshPath = workingFile('semantic_new.json');
 const cached = fs.existsSync(cachedPath) ? JSON.parse(fs.readFileSync(cachedPath, 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
 const fresh = fs.existsSync(freshPath) ? JSON.parse(fs.readFileSync(freshPath, 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
+
+const { captureAnnotationDocuments } = require('@sentropic/engram');
+const incrementalPath = workingFile('incremental.json');
+const detection = fs.existsSync(incrementalPath) ? JSON.parse(fs.readFileSync(incrementalPath, 'utf-8')) : {};
+captureAnnotationDocuments(process.cwd(), '.engram', [fresh], { deleted: detection.deleted_files });
 
 const allNodes = [...cached.nodes, ...(fresh.nodes || [])];
 const allEdges = [...cached.edges, ...(fresh.edges || [])];
@@ -2469,6 +2477,8 @@ export async function main(): Promise<void> {
   });
 
   registerPlanCommands(program, loadCliGraph);
+  const { registerAnnotationAuthorityCommands } = await import("./annotation-authority/commands.js");
+  registerAnnotationAuthorityCommands(program);
   registerFragranceAdmissionCommands(program, fileURLToPath(new URL("../profiles/", import.meta.url)));
 
   program.command("fragrance-proposals")
@@ -3087,13 +3097,18 @@ export async function main(): Promise<void> {
       const { compileOntologyOutputs } = await import("./ontology-output.js");
       const context = loadCliProfileContext(opts.profileState);
       const descriptions = loadWikiDescriptionSidecarIndex(opts.descriptions);
+      const { authorityProjectRoot } = await import("./annotation-authority/collection.js");
+      const { collisionDecider } = await import("./annotation-authority/identities.js");
+      const authorityRoot = authorityProjectRoot(context.profileState.project_config_path);
       const result = compileOntologyOutputs({
         outputDir: resolve(opts.outDir),
         statePath: basename(dirname(dirname(resolve(opts.profileState)))),
         extraction: readJson(opts.input),
         profile: context.profile,
         config: context.profile.outputs.ontology,
-        registries: loadProfileRegistries(context.profile),
+        registries: loadProfileRegistries(context.profile,
+          collisionDecider(context.profile, authorityRoot, context.projectConfig?.inputs.registrySources)),
+        authorityRoot,
         ...(descriptions ? { descriptions } : {}),
       });
       if (!result.enabled) {
@@ -3172,7 +3187,8 @@ export async function main(): Promise<void> {
           extraction,
           profile: ontologyProfile,
           config: ontologyConfig,
-          registries: loadProfileRegistries(ontologyProfile),
+          registries: dataprepResult.registries,
+          authorityRoot: root,
         });
         if (result.enabled) {
           ontologyRan = true;
@@ -3626,10 +3642,18 @@ export async function main(): Promise<void> {
       const { assertValid } = await import("./validate.js");
       const { buildMerge } = await import("./build.js");
       const { toJson } = await import("./export.js");
+      const { projectAnnotationAuthority } = await import("./annotation-authority/collection.js");
 
       assertValid(fragment);
       mkdirSync(dirname(graphPath), { recursive: true });
-      const graph = buildMerge([fragment], { graphPath });
+      const graphDir = dirname(graphPath);
+      const configPath = discoverProjectConfig(graphDir).path ?? discoverProjectConfig(dirname(graphDir)).path;
+      const root = configPath ? authorityProjectRoot(configPath) : graphDir;
+      const authority = projectAnnotationAuthority(root);
+      const graph = buildMerge([fragment], {
+        graphPath,
+        ...(authority ? { root, annotationDocumentsDir: graphDir } : {}),
+      });
       toJson(graph, new Map(), graphPath, { force: true });
       console.log(
         `[engram build] ingested fragment ${fragmentPath} into ${graphPath}: ` +
@@ -3679,6 +3703,10 @@ export async function main(): Promise<void> {
 
         const outputRoot = resolve(opts.out ?? root);
         const paths = resolveEngramPaths({ root: outputRoot });
+        const { projectAnnotationAuthority, writeClaimDocuments } = await import("./annotation-authority/collection.js");
+        const authority = projectAnnotationAuthority(root);
+        let directFragments: readonly Extraction[] | undefined;
+        let directFiles: readonly string[] | undefined;
 
         const scopeSelection = resolveCliScopeSelection(opts, "all");
         const inventory = inspectInputScope(root, scopeSelection);
@@ -3752,7 +3780,10 @@ export async function main(): Promise<void> {
         }
 
         let semanticExtraction = ensureCliExtractionShape();
+        let semanticWasMergedByAssistant = false;
         if (opts.semantic) {
+          semanticWasMergedByAssistant = [paths.scratch.semantic, resolveEngramPaths({ root }).scratch.semantic]
+            .includes(resolve(opts.semantic));
           semanticExtraction = makeExtractionPortable(ensureCliExtractionShape(readJson<Partial<Extraction>>(opts.semantic)), root);
           writeJson(paths.scratch.semantic, semanticExtraction);
         } else if (opts.backend) {
@@ -3771,6 +3802,7 @@ export async function main(): Promise<void> {
           // assistant harness) can complete the semantic step without
           // mixing API key paths.
           if (backend === "claude-cli") {
+            const { annotationClaimPrompt } = await import("./profile-prompts.js");
             const textSemanticFiles = [
               ...(rawDetection.files.document ?? []),
               ...(rawDetection.files.paper ?? []),
@@ -3798,6 +3830,7 @@ export async function main(): Promise<void> {
               `\`engram extract --semantic <that path>\` (or finish the assemble /`,
               `cluster steps directly).`,
               ``,
+              ...annotationClaimPrompt(authority?.declaration),
               `## Text semantic files (${textSemanticFiles.length})`,
               ``,
               ...(textSemanticFiles.length > 0
@@ -3861,9 +3894,14 @@ export async function main(): Promise<void> {
                 client: createDirectSemanticExtractionClient({
                   provider: backend,
                   model: typeof opts.model === "string" ? opts.model : undefined,
+                  annotationAuthority: authority?.declaration,
                 }),
                 tokenBudget: Number.isFinite(tokenBudget) && tokenBudget > 0 ? tokenBudget : 60_000,
                 maxConcurrency: Number.isFinite(maxConcurrency) && maxConcurrency > 0 ? maxConcurrency : 4,
+                ...(authority ? { onFragments: (fragments: readonly Extraction[], files: readonly string[]) => {
+                  directFragments = fragments;
+                  directFiles = files;
+                } } : {}),
               }),
               root,
             );
@@ -3879,6 +3917,14 @@ export async function main(): Promise<void> {
           process.exit(1);
         }
 
+        if (authority) {
+          writeClaimDocuments(paths.stateDir, [
+            ensureCliExtractionShape(astExtraction),
+            ...(directFragments ?? [semanticExtraction]),
+          ], { root, deleted: rawDetection.deleted_files,
+            inventory: Object.values(rawDetection.files).flat(), inspected: directFiles,
+            preserveCurrent: semanticWasMergedByAssistant });
+        }
         const merged = makeExtractionPortable(mergeCliAstAndSemantic(astExtraction, semanticExtraction), root);
         if (opts.cluster === false) {
           writeJson(paths.scratch.extract, merged);
@@ -4670,6 +4716,8 @@ export async function main(): Promise<void> {
         ...(nodeTypes.length > 0 ? { nodeTypes } : {}),
         ...(preset ? { preset } : {}),
         ...(llmProposer ? { llmProposer } : {}),
+        ...(llmProposer && runtime.llmExecution?.text_json.model ? { llmModel: runtime.llmExecution.text_json.model } : {}),
+        ...(runtime.profile.annotation_authority ? { authorityStateDir: runtime.stateDir } : {}),
         ...(dryRun ? { llmDryRun: true } : {}),
       });
       if (result.noOp) {
@@ -4685,6 +4733,10 @@ export async function main(): Promise<void> {
         );
       } else {
         writeEntityLinkingArtifacts(dirname(outputPath), runtime.profile, result);
+        if (result.authorityQuestions?.length) {
+          const { openRepositoryAnnotationAuthority } = await import("./annotation-authority/repository.js");
+          openRepositoryAnnotationAuthority(runtime.root, { stateDir: runtime.stateDir }).sync(undefined, result.authorityQuestions);
+        }
         console.log(
           `link: wrote ${result.occurrences.length} occurrence(s) from ${result.scannedDocuments} document(s) to ${outputPath}.`,
         );

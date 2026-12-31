@@ -3,6 +3,8 @@ import { relative, sep, join } from "node:path";
 import { tmpdir } from "node:os";
 
 import type { Extraction } from "./types.js";
+import type { AnnotationAuthorityProfile } from "./annotation-authority/profile.js";
+import { annotationClaimPrompt } from "./profile-prompts.js";
 import {
   createDirectTextJsonClient,
   defaultDirectLlmModel,
@@ -39,6 +41,7 @@ export interface DirectSemanticExtractionClient {
 }
 
 export interface DirectSemanticExtractionOptions {
+  onFragments?: (fragments: readonly Extraction[], files: readonly string[]) => void;
   root: string;
   client: DirectSemanticExtractionClient;
   tokenBudget?: number;
@@ -52,6 +55,7 @@ export interface PackSemanticFilesOptions {
 export interface DirectSemanticClientOptions {
   provider: DirectLlmProvider;
   model?: string;
+  annotationAuthority?: AnnotationAuthorityProfile;
   /**
    * Inject an already-constructed TextJsonGenerationClient (e.g. the mesh
    * client radar adapts via `meshTextJsonClient`) — the same instance-injection
@@ -133,7 +137,7 @@ function buildExtractionPrompt(input: {
   chunkIndex: number;
   chunkCount: number;
   files: DirectSemanticFile[];
-}): string {
+}, annotationAuthority?: AnnotationAuthorityProfile): string {
   const files = input.files.map((file) => [
     `## File: ${file.relativePath}`,
     "",
@@ -158,6 +162,7 @@ function buildExtractionPrompt(input: {
     "",
     "Do not duplicate AST-level imports/calls for code files. Prefer named concepts, citations, rationale and cross-document relationships.",
     "",
+    ...annotationClaimPrompt(annotationAuthority),
     ...files,
   ].join("\n");
 }
@@ -211,7 +216,7 @@ export function createDirectSemanticExtractionClient(
         };
         await textClient.generateJson({
           schema: "engram_extraction_v1",
-          prompt: buildExtractionPrompt(input),
+          prompt: buildExtractionPrompt(input, options.annotationAuthority),
           outputPath,
           validateResponse,
         });
@@ -270,6 +275,7 @@ export async function extractSemanticFilesDirectParallel(
   const chunks = packSemanticFilesByTokenBudget(files, { tokenBudget: options.tokenBudget });
   const maxConcurrency = Math.max(1, Math.floor(options.maxConcurrency ?? 4));
   const results: Partial<Extraction>[] = new Array(chunks.length);
+  const inspected: string[][] = new Array(chunks.length);
   // Track per-chunk success so we can surface a clear non-zero exit when
   // every chunk errored (e.g. backend SDK missing, invalid API key,
   // network outage). Per-chunk failures are otherwise non-fatal: we
@@ -289,6 +295,7 @@ export async function extractSemanticFilesDirectParallel(
           chunkCount: chunks.length,
           files: semanticFiles,
         });
+        inspected[index] = chunk.files;
         succeeded += 1;
       } catch (err) {
         const error = err instanceof Error ? err : new Error(String(err));
@@ -316,5 +323,7 @@ export async function extractSemanticFilesDirectParallel(
     });
   }
 
-  return mergeExtractions(results.filter((entry) => entry !== undefined) as Partial<Extraction>[]);
+  const fragments = results.filter((entry) => entry !== undefined);
+  options.onFragments?.(fragments.map(extractionShape), inspected.flat());
+  return mergeExtractions(fragments);
 }

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { compileNormalizerByNodeType } from "./entity-normalizer.js";
+import { projectMergeRefusals } from "./annotation-authority/refusals.js";
 import type { NormalizerByNodeType } from "./entity-normalizer.js";
 import type { OntologyPatchContext, OntologyPatchNode, OntologyPatchRelation } from "./ontology-patch.js";
 
@@ -72,6 +73,7 @@ export interface OntologyReconciliationCandidateQueue {
   profile_hash: string;
   generated_at: string;
   candidate_count: number;
+  annotation_authority?: { pairs_removed: number; conflicting_merges: string[] };
   /**
    * Present only when oversized FUZZY blocking buckets were skipped. This is
    * additive to the v1 queue: without it, the fuzzy blocking pass was
@@ -2226,14 +2228,20 @@ function generateOntologyReconciliationCandidatesWithBlockingIndex(
     }
   }
 
-  candidates.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
-  const capped = Number.isFinite(cap) && cap >= 0 ? candidates.slice(0, cap) : candidates;
+  const restrictions = projectMergeRefusals(context);
+  const eligible = restrictions ? candidates.filter(candidate =>
+    !restrictions.blocked(candidate.candidate_id, candidate.canonical_id, candidate.id)) : candidates;
+  eligible.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  const capped = Number.isFinite(cap) && cap >= 0 ? eligible.slice(0, cap) : eligible;
   return {
     schema: ONTOLOGY_RECONCILIATION_CANDIDATES_SCHEMA,
     graph_hash: context.graphHash,
     profile_hash: context.profile.profile_hash,
     generated_at: options.generatedAt ?? new Date().toISOString(),
     candidate_count: capped.length,
+    ...(restrictions ? { annotation_authority: {
+      pairs_removed: candidates.length - eligible.length, conflicting_merges: restrictions.conflictingMerges,
+    } } : {}),
     ...(blockingIndex.fuzzyBucketCap ? { fuzzy_blocking_cap: blockingIndex.fuzzyBucketCap } : {}),
     ...(fuzzyTierEligibility ? { fuzzy_tier_eligibility: fuzzyTierEligibility } : {}),
     trust_tier_gate: trustTierGate,
@@ -2244,7 +2252,7 @@ function generateOntologyReconciliationCandidatesWithBlockingIndex(
       exact_pairs_offered: exactPairsOffered,
       exact_pairs_retracted: exactPairsRetracted,
     },
-    output_truncation: outputTruncationDisclosure(candidates.length, capped.length, cap),
+    output_truncation: outputTruncationDisclosure(eligible.length, capped.length, cap),
     candidates: capped,
   };
 }

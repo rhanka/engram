@@ -28,10 +28,19 @@ function tempRoot(): string {
 function profile(
   root: string,
   linking: NonNullable<OntologyProfile["node_types"]>["Zone"]["linking"],
+  authority = false,
 ): NormalizedOntologyProfile {
   return normalizeOntologyProfile({
     id: "link-llm-test",
     version: 1,
+    ...(authority ? {
+      metamodel_version: "engram.metamodel/v1" as const,
+      annotation_authority: {
+        requires: { id: "annotation-trust-feedback", version: "0.2.3" },
+        root: { area: "harbour", function: "editor" },
+        claim_kinds: {},
+      },
+    } : {}),
     node_types: { Zone: { registry: "zones", linking } },
     relation_types: {},
     registries: {
@@ -150,6 +159,24 @@ describe("engram link — llm detector proposes, engram resolves", () => {
 });
 
 describe("engram link — hybrid-recall trigger discipline", () => {
+  it("triggers unresolved-candidate recall for a label and alias conflict only with authority enabled", async () => {
+    const root = tempRoot();
+    const source = writeDoc(root, "ambiguous.md", "The sign reads C-15.");
+    const linking = {
+      detect: ["lexicon", { llm: { trigger: "unresolved_candidates", budget_usd: 1 } }],
+      resolve: "exact", partition_from: { source_frontmatter: "municipality" },
+    } satisfies NonNullable<OntologyProfile["node_types"]>["Zone"]["linking"];
+    const registries = { zones: [record("Z-15", "C-15"), record("Z-16", "C-16", "compton", ["C-15"])] };
+    const proposer = spyProposer([]);
+    const options = { root, registries, sourceFiles: [source], llmProposer: proposer };
+    expect((await linkEntities({ ...options, profile: profile(root, linking) })).occurrences)
+      .toMatchObject([{ resolution: "linked" }]);
+    expect(proposer).not.toHaveBeenCalled();
+    const enabled = await linkEntities({ ...options, profile: profile(root, linking, true) });
+    expect(proposer).toHaveBeenCalledTimes(1);
+    expect(enabled.occurrences).toMatchObject([{ resolution: "ambiguous" }]);
+  });
+
   it("calls the LLM only for documents where the $0 detectors found nothing", async () => {
     const root = tempRoot();
     const hit = writeDoc(root, "hit.md", "Le code C-15 borne la zone.");     // lexicon finds C-15

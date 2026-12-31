@@ -323,6 +323,10 @@ export async function runConfiguredDataprep(
   const profile = loadOntologyProfile(options.profilePath ?? projectConfig.profile.resolvedPath, {
     projectConfig,
   });
+  const authorityRegistries = profile.annotation_authority
+    ? loadProfileRegistries(profile, (await import("./annotation-authority/identities.js"))
+      .collisionDecider(profile, resolvedRoot, projectConfig.inputs.registrySources))
+    : undefined;
   const paths = resolveEngramPaths({ root: resolvedRoot, stateDir: projectConfig.outputs.state_dir });
   const inputs = buildConfiguredDetectionInputs(projectConfig);
   const scopeMode = options.scope ?? projectConfig.inputs.scope;
@@ -351,7 +355,7 @@ export async function runConfiguredDataprep(
     pdfOcrMode: projectConfig.dataprep.pdf_ocr as PdfOcrMode,
     incremental: options.incremental,
   });
-  const registries = loadProfileRegistries(profile);
+  const registries = authorityRegistries ?? loadProfileRegistries(profile);
   const registryExtraction = registryRecordsToExtraction(registries, profile);
   const baseResult: Omit<ConfiguredDataprepResult, "profileState"> = {
     root: resolvedRoot,

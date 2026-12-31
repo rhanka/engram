@@ -313,7 +313,7 @@ Merge cached + new results into `.engram/.engram_semantic.json`. Each chunk is i
 ```bash
 node -e "
 const fs = require('fs');
-const { validateSemanticFragment, sanitizeSemanticFragment } = require('@sentropic/engram');
+const { validateSemanticFragment, sanitizeSemanticFragment, captureAnnotationDocuments } = require('@sentropic/engram');
 
 function loadAndClean(path, label) {
   if (!fs.existsSync(path)) return {nodes:[],edges:[],hyperedges:[]};
@@ -327,6 +327,7 @@ function loadAndClean(path, label) {
 
 const cached = loadAndClean('.engram/.engram_cached.json', 'cached');
 const raw = loadAndClean('.engram/.engram_semantic_new.json', 'new');
+captureAnnotationDocuments(process.cwd(), '.engram', [raw]);
 
 const allNodes = (cached.nodes || []).concat(raw.nodes || []);
 const allEdges = (cached.edges || []).concat(raw.edges || []);
@@ -713,9 +714,12 @@ Use when you've added or modified files since the last run. Only re-extracts cha
 ```bash
 node -e "
 const fs = require('fs');
-const { detectIncremental } = require('@sentropic/engram');
+const { detectIncremental, captureAnnotationDocuments } = require('@sentropic/engram');
 
 const result = detectIncremental('INPUT_PATH');
+if (result.deleted_files?.length) {
+    captureAnnotationDocuments(process.cwd(), '.engram', [], { deleted: result.deleted_files });
+}
 const newTotal = result.new_total || 0;
 console.log(JSON.stringify(result, null, 2));
 fs.writeFileSync('.engram/.engram_incremental.json', JSON.stringify(result));

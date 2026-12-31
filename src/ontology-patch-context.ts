@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { authorityProjectRoot } from "./annotation-authority/collection.js";
 
 import type { ProfileState } from "./configured-dataprep.js";
 import { safeExecGit } from "./git.js";
@@ -102,7 +103,7 @@ export function loadOntologyPatchContext(profileStatePath: string): OntologyPatc
   const manifest = optionalJson<Record<string, unknown>>(join(ontologyDir, "manifest.json"), {});
   const rootDir = context.projectConfig?.configDir ?? dirname(resolve(context.profileState.project_config_path));
   return {
-    rootDir,
+    rootDir: context.profile.annotation_authority ? authorityProjectRoot(context.profileState.project_config_path) : rootDir,
     stateDir,
     graphHash: stringValue(manifest.graph_hash) ?? "",
     profile: context.profile,
