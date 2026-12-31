@@ -1,15 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 import { buildFromJson } from "../src/build.js";
+import { checkSemanticCache, saveSemanticCache } from "../src/cache.js";
 import { runConfiguredDataprep, type ConfiguredDataprepResult } from "../src/configured-dataprep.js";
+import { gitRevParse } from "../src/git.js";
 import { serializeGraph } from "../src/graph.js";
 import { mergeGraphsFromFiles } from "../src/merge-graphs.js";
 import { validateTemplateAgainstMetamodel } from "../src/metamodel/validate.js";
 import { compileOntologyOutputs } from "../src/ontology-output.js";
 import { normalizeOntologyProfile, parseOntologyProfile } from "../src/ontology-profile.js";
+import { scanPortableEngramArtifacts } from "../src/portable-artifacts.js";
 import { buildProfileChunkPrompt } from "../src/profile-prompts.js";
 import { validateProfileExtraction } from "../src/profile-validate.js";
 import { main as runRuntime, mergeSemanticArtifacts } from "../src/skill-runtime.js";
@@ -62,6 +64,89 @@ function copyFixture(name: string) {
   cpSync(fixture, root, { recursive: true });
   return root;
 }
+
+function compileDigest(
+  project: string,
+  state: ConfiguredDataprepResult,
+  extraction = state.registryExtraction,
+) {
+  const outputDir = join(project, ".engram/ontology");
+  compileOntologyOutputs({
+    outputDir, authorityRoot: project, extraction, profile: state.profile,
+    registries: state.registries, config: state.profile.outputs.ontology,
+  });
+  return JSON.parse(readFileSync(join(outputDir, "manifest.json"), "utf8"));
+}
+
+describe("description profile digests and portability", () => {
+  it("keeps the manifest hashes after relocation and a semantic cache hit", async () => {
+    const first = join(copyFixture("digest-fresh"), "ordering");
+    const second = join(copyFixture("digest-cached"), "ordering");
+    const firstState = await runConfiguredDataprep(first);
+    const secondState = await runConfiguredDataprep(second);
+    const document = "documents/ordering.md";
+    const semantic: Extraction = JSON.parse(readFileSync(join(first, "extraction.json"), "utf8"));
+    expect(saveSemanticCache(semantic.nodes, semantic.edges, [], second)).toBe(1);
+    const [nodes, edges, , misses] = checkSemanticCache([join(second, document)], second);
+    expect(misses).toEqual([]);
+    const fresh = structuredClone(semantic);
+    for (const item of [...fresh.nodes, ...fresh.edges]) {
+      item.source_file = join(first, item.source_file);
+      for (const citation of item.citations ?? []) {
+        citation.source_file = join(first, citation.source_file!);
+      }
+    }
+    const extraction = {
+      ...fresh,
+      nodes: [...firstState.registryExtraction.nodes, ...fresh.nodes],
+      edges: [...firstState.registryExtraction.edges, ...fresh.edges],
+      input_tokens: 250, output_tokens: 50,
+    };
+    const expected = compileDigest(first, firstState, extraction);
+    const cached = {
+      ...semantic,
+      nodes: [...secondState.registryExtraction.nodes, ...nodes as Extraction["nodes"]].reverse(),
+      edges: [...secondState.registryExtraction.edges, ...edges as Extraction["edges"]].reverse(),
+    };
+    expect(compileDigest(second, secondState, cached)).toMatchObject({
+      graph_hash: expected.graph_hash, profile_hash: expected.profile_hash,
+    });
+    cached.edges.find(({ relation }) => relation === "SequenceFlow")!.citations = [
+      { source_file: document, paragraph_id: "a different passage" },
+    ];
+    expect(compileDigest(second, secondState, cached).graph_hash).not.toBe(expected.graph_hash);
+  });
+
+  it.each(folders)("passes portable-check for %s with shared registry paths", async (folder) => {
+    const project = join(copyFixture(`portable-${folder}`), folder);
+    const state = await runConfiguredDataprep(project);
+    compileDigest(project, state);
+    const stateDir = join(project, ".engram");
+    const outputDir = join(stateDir, "ontology");
+    const nodes = JSON.parse(readFileSync(join(outputDir, "nodes.json"), "utf8"));
+    expect(nodes[0]?.source_refs[0]).toMatch(/^\.\.\/references\//);
+    if (folder === "ordering") {
+      expect(readFileSync(join(outputDir, "relations.json"), "utf8")).toContain("../references/processes.csv#row 2");
+    }
+    const result = scanPortableEngramArtifacts(stateDir);
+    expect(result.checkedFiles).toContain("ontology/manifest.json");
+    expect(result.issues).toEqual([]);
+  });
+
+  it("refuses a path that leaves the Git worktree", async () => {
+    const project = join(copyFixture("portable-escape"), "ordering");
+    const state = await runConfiguredDataprep(project);
+    const gitRoot = gitRevParse(project, ["--show-toplevel"]);
+    const escaped = relative(project, join(dirname(gitRoot), "outside.md"));
+    const extraction = structuredClone(state.registryExtraction);
+    const edge = extraction.edges[0]!;
+    edge.source_file = escaped;
+    compileDigest(project, state, extraction);
+    expect(scanPortableEngramArtifacts(join(project, ".engram")).issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: "ontology/relations.json", kind: "escaped_root_path" }),
+    ]));
+  });
+});
 
 function edit(root: string, file: string, transform: (text: string) => string) {
   const path = join(root, file);
@@ -172,9 +257,11 @@ describe("description profile lists", () => {
     edit(root, "references/business-objects.csv", (text) => text + "BO-03,Order Header,header,data,BO-01\n");
     const second = await runConfiguredDataprep(join(root, "data"));
     expect(second.profile.profile_hash).toBe(first.profile.profile_hash);
-    const graphHash = (state: ConfiguredDataprepResult) => createHash("sha256")
-      .update(JSON.stringify(serializeGraph(buildFromJson(state.registryExtraction)))).digest("hex");
-    expect(graphHash(second)).not.toBe(graphHash(first));
+    const project = join(root, "data");
+    const before = compileDigest(project, first);
+    const after = compileDigest(project, second);
+    expect(after.graph_hash).not.toBe(before.graph_hash);
+    expect(after.profile_hash).toBe(before.profile_hash);
   });
 
   it("merges cyclic references independently of folder order", async () => {

@@ -899,6 +899,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const authorityRoot = authorityProjectRoot(context.profileState.project_config_path);
       const result = compileOntologyOutputs({
         outputDir: resolve(opts.outDir),
+        projectRoot: dirname(context.profileState.project_config_path),
         statePath: basename(dirname(dirname(resolve(opts.profileState)))),
         extraction,
         profile: context.profile,

@@ -3093,6 +3093,7 @@ export async function main(): Promise<void> {
       const authorityRoot = authorityProjectRoot(context.profileState.project_config_path);
       const result = compileOntologyOutputs({
         outputDir: resolve(opts.outDir),
+        projectRoot: dirname(context.profileState.project_config_path),
         statePath: basename(dirname(dirname(resolve(opts.profileState)))),
         extraction: readJson(opts.input),
         profile: context.profile,
@@ -3174,6 +3175,7 @@ export async function main(): Promise<void> {
         const extraction = JSON.parse(readFileSync(extractionCandidate, "utf-8"));
         const result = compileOntologyOutputs({
           outputDir: ontologyOutputDir,
+          projectRoot: projectConfig.configDir,
           statePath: basename(dataprepResult.paths.stateDir),
           extraction,
           profile: ontologyProfile,
