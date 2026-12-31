@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 import { engramEnv } from "./env.js";
 import { graphDiff, godNodes, surprisingConnections, suggestQuestions } from "./analyze.js";
@@ -38,7 +39,7 @@ import {
 import { persistGraphWithCitations, toCypher, toGraphml, toJson, toSvg, pushToNeo4j } from "./export.js";
 import { extractWithDiagnostics } from "./extract.js";
 import { prepareRelationGraphReplay, replayPreparedRelationEdges, type RelationContribution } from "./relation-replay.js";
-import { assertSupportedGraphFormat, readerDegree, forEachTraversalNeighbor,
+import { assertionIdentityOf, assertSupportedGraphFormat, mergeEdgeEvidenceAll, readerDegree, forEachTraversalNeighbor,
   readerPairEdges,
   isDirectedGraph,
   loadGraphFromData,
@@ -81,9 +82,9 @@ import { loadProfileRegistries } from "./profile-registry.js";
 import { authorityProjectRoot, captureAnnotationDocuments } from "./annotation-authority/collection.js";
 import { collisionDecider } from "./annotation-authority/identities.js";
 import { runConfiguredDataprep, type ProfileState } from "./configured-dataprep.js";
-import { buildProfileExtractionPrompt, type ProfilePromptState } from "./profile-prompts.js";
+import { buildProfileChunkPrompt, buildProfileExtractionPrompt, type ProfilePromptState } from "./profile-prompts.js";
 import { buildProfileDiscoveryPrompt } from "./profile-prompts.js";
-import { validateProfileExtraction, profileValidationResultToMarkdown } from "./profile-validate.js";
+import { isRecord, validateProfileExtraction, profileValidationResultToMarkdown } from "./profile-validate.js";
 import { buildProfileReport } from "./profile-report.js";
 import { compileOntologyOutputs } from "./ontology-output.js";
 import {
@@ -552,29 +553,71 @@ function placeholderDetection(root: string = "."): DetectionResult {
   };
 }
 
+function registryExtractionIn(stateDir: string): Extraction | undefined {
+  const path = join(stateDir, "profile", "registry-extraction.json");
+  return existsSync(path) ? readJson<Extraction>(path) : undefined;
+}
+
+function mergeAttributes(
+  kept: Record<string, unknown>, duplicate: Record<string, unknown>, identity: string,
+  warn: (message: string) => void,
+): void {
+  if (!isRecord(duplicate.attributes)) return;
+  const attributes = new Map(Object.entries(isRecord(kept.attributes) ? kept.attributes : {}));
+  for (const [name, value] of Object.entries(duplicate.attributes)) {
+    if (!attributes.has(name)) attributes.set(name, value);
+    else if (!isDeepStrictEqual(attributes.get(name), value)) {
+      warn(`${identity}: kept attributes.${name}=${JSON.stringify(attributes.get(name))}; also found ${JSON.stringify(value)}`);
+    }
+  }
+  kept.attributes = Object.fromEntries(attributes);
+}
+
+function mergeNodes(
+  nodes: Extraction["nodes"], registryNodes: Extraction["nodes"], warn: (message: string) => void,
+): Extraction["nodes"] {
+  const byId = new Map<string, Extraction["nodes"][number]>();
+  const registry = new Map(registryNodes.map((node) => [node.id, node]));
+  for (const node of nodes) {
+    const kept = byId.get(node.id);
+    if (kept) {
+      foldCitationsInto(kept, node);
+      mergeAttributes(kept, node, node.id, warn);
+    } else {
+      const seed = registry.get(node.id);
+      byId.set(node.id, seed ? { ...node, label: seed.label, status: seed.status } : { ...node });
+    }
+  }
+  return [...byId.values()];
+}
+
 export function mergeSemanticArtifacts(
   cached: Partial<Extraction> | null | undefined,
   fresh: Partial<Extraction> | null | undefined,
+  { registryExtraction, warn = console.warn }: { registryExtraction?: Extraction; warn?: (message: string) => void } = {},
 ): Extraction {
   const cachedExtraction = ensureExtractionShape(cached);
   const freshExtraction = ensureExtractionShape(fresh);
 
-  const dedupedNodes: Extraction["nodes"] = [];
-  const byId = new Map<string, Extraction["nodes"][number]>();
-  for (const node of [...cachedExtraction.nodes, ...freshExtraction.nodes]) {
-    const kept = byId.get(node.id);
-    if (kept) {
-      // SPEC_CITATIONS: fold the duplicate's citations into the kept node.
-      foldCitationsInto(kept, node);
-      continue;
-    }
-    byId.set(node.id, node);
-    dedupedNodes.push(node);
+  const edgesById = new Map<string, Extraction["edges"]>();
+  for (const edge of [...cachedExtraction.edges, ...freshExtraction.edges]) {
+    const { src, tgt, relation } = assertionIdentityOf(edge.source, edge.target, edge);
+    const id = JSON.stringify([src, relation, tgt]);
+    const group = edgesById.get(id);
+    if (group) group.push(edge);
+    else edgesById.set(id, [edge]);
   }
+  const edges = [...edgesById].map(([id, [first, ...rest]]) => {
+    if (rest.length === 0) return first!;
+    const kept = { ...first!, ...mergeEdgeEvidenceAll(first!, rest), attributes: first!.attributes };
+    for (const edge of rest) mergeAttributes(kept, edge, id, warn);
+    if (kept.attributes === undefined) delete kept.attributes;
+    return kept;
+  });
 
   return {
-    nodes: dedupedNodes,
-    edges: [...cachedExtraction.edges, ...freshExtraction.edges],
+    nodes: mergeNodes([...cachedExtraction.nodes, ...freshExtraction.nodes], registryExtraction?.nodes ?? [], warn),
+    edges,
     hyperedges: [...(cachedExtraction.hyperedges ?? []), ...(freshExtraction.hyperedges ?? [])],
     input_tokens: freshExtraction.input_tokens ?? 0,
     output_tokens: freshExtraction.output_tokens ?? 0,
@@ -588,21 +631,8 @@ export function mergeAstAndSemantic(
   const ast = ensureExtractionShape(astInput);
   const semantic = ensureExtractionShape(semanticInput);
 
-  const mergedNodes: Extraction["nodes"] = [...ast.nodes];
-  const byId = new Map(mergedNodes.map((node) => [node.id, node]));
-  for (const node of semantic.nodes) {
-    const kept = byId.get(node.id);
-    if (kept) {
-      // SPEC_CITATIONS: fold the duplicate's citations into the kept node.
-      foldCitationsInto(kept, node);
-      continue;
-    }
-    byId.set(node.id, node);
-    mergedNodes.push(node);
-  }
-
   return {
-    nodes: mergedNodes,
+    nodes: mergeNodes([...ast.nodes, ...semantic.nodes], [], console.warn),
     edges: [...ast.edges, ...semantic.edges],
     hyperedges: semantic.hyperedges ?? [],
     input_tokens: semantic.input_tokens ?? 0,
@@ -739,9 +769,14 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .description("Write a profile-aware extraction prompt for assistant skills")
     .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--out <path>", "Prompt markdown output path")
+    .option("--chunk <path>", "Text of the current chunk for registry matching")
+    .option("--file-type <type>", "Chunk file type", "document")
     .action((opts) => {
       const context = loadProfileRuntimeContext(opts.profileState);
-      writeFileSync(resolve(opts.out), buildProfileExtractionPrompt(context), "utf-8");
+      const prompt = opts.chunk ? buildProfileChunkPrompt(context, {
+        filePath: opts.chunk, fileType: opts.fileType, text: readFileSync(resolve(opts.chunk), "utf-8"),
+      }) : buildProfileExtractionPrompt(context);
+      writeFileSync(resolve(opts.out), prompt, "utf-8");
       console.log(`Profile prompt written to ${resolve(opts.out)}`);
     });
 
@@ -1203,29 +1238,9 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const freshLoad = loadAndSanitizeFragment(opts.new, "new");
       const cached = cachedLoad.extraction;
       const fresh = freshLoad.extraction;
-      captureAnnotationDocuments(process.cwd(), dirname(resolve(opts.out)), [fresh]);
-
-      const dedupedNodes: Extraction["nodes"] = [];
-      const byId = new Map<string, Extraction["nodes"][number]>();
-      for (const node of [...cached.nodes, ...fresh.nodes]) {
-        const kept = byId.get(node.id);
-        if (kept) {
-          // SPEC_CITATIONS F2: fold the duplicate's citations into the kept node
-          // (mirrors mergeSemanticArtifacts) instead of discarding them.
-          foldCitationsInto(kept, node);
-          continue;
-        }
-        byId.set(node.id, node);
-        dedupedNodes.push(node);
-      }
-
-      const merged: Extraction = {
-        nodes: dedupedNodes,
-        edges: [...cached.edges, ...fresh.edges],
-        hyperedges: [...(cached.hyperedges ?? []), ...(fresh.hyperedges ?? [])],
-        input_tokens: fresh.input_tokens ?? 0,
-        output_tokens: fresh.output_tokens ?? 0,
-      };
+      const stateDir = dirname(resolve(opts.out));
+      captureAnnotationDocuments(process.cwd(), stateDir, [fresh]);
+      const merged = mergeSemanticArtifacts(cached, fresh, { registryExtraction: registryExtractionIn(stateDir) });
       writeJson(opts.out, merged);
       console.log(
         `Extraction complete - ${merged.nodes.length} nodes, ${merged.edges.length} edges (${cached.nodes.length} from cache, ${fresh.nodes.length} new)`,
@@ -1244,27 +1259,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const semantic = loadAndSanitizeFragment(opts.semantic, "semantic").extraction;
       captureAnnotationDocuments(process.cwd(), dirname(resolve(opts.out)), [ast]);
 
-      const mergedNodes: Extraction["nodes"] = [...ast.nodes];
-      const byId = new Map(mergedNodes.map((node) => [node.id, node]));
-      for (const node of semantic.nodes) {
-        const kept = byId.get(node.id);
-        if (kept) {
-          // SPEC_CITATIONS F2: fold the semantic duplicate's citations into the
-          // kept AST node (mirrors mergeAstAndSemantic) instead of discarding.
-          foldCitationsInto(kept, node);
-          continue;
-        }
-        byId.set(node.id, node);
-        mergedNodes.push(node);
-      }
-
-      const merged: Extraction = {
-        nodes: mergedNodes,
-        edges: [...ast.edges, ...semantic.edges],
-        hyperedges: semantic.hyperedges ?? [],
-        input_tokens: semantic.input_tokens ?? 0,
-        output_tokens: semantic.output_tokens ?? 0,
-      };
+      const merged = mergeAstAndSemantic(ast, semantic);
       writeJson(opts.out, merged);
       console.log(
         `Merged: ${merged.nodes.length} nodes, ${merged.edges.length} edges (${ast.nodes.length} AST + ${semantic.nodes.length} semantic)`,
@@ -1313,7 +1308,9 @@ export async function main(argv: string[] = process.argv): Promise<void> {
         );
       }
 
-      const semantic = mergeSemanticArtifacts(cached, semanticNew);
+      const semantic = mergeSemanticArtifacts(cached, semanticNew, {
+        registryExtraction: registryExtractionIn(dirname(resolve(opts.graphOut))),
+      });
       const extraction = makeExtractionPortable(mergeAstAndSemantic(ast, semantic), root);
       const portableDetection = makeDetectionPortable(detection, root);
       const G = buildFromJson(extraction, { directed: shouldBuildDirected(opts) });
@@ -1392,15 +1389,17 @@ export async function main(argv: string[] = process.argv): Promise<void> {
         );
       }
 
-      const semantic = mergeSemanticArtifacts(cached, semanticNew);
+      captureAnnotationDocuments(root, dirname(resolve(opts.graphOut)), [
+        ast, ...(semanticNew ? [ensureExtractionShape(semanticNew)] : []),
+      ], { deleted: detection.deleted_files });
+      const semantic = mergeSemanticArtifacts(cached, semanticNew, {
+        registryExtraction: registryExtractionIn(dirname(resolve(opts.graphOut))),
+      });
       const extraction = makeExtractionPortable(mergeAstAndSemantic(ast, semantic), root);
       const portableDetection = makeDetectionPortable(detection, root);
 
       const oldGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
       const mergedGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
-      captureAnnotationDocuments(root, dirname(resolve(opts.graphOut)), [
-        ast, ...(semanticNew ? [ensureExtractionShape(semanticNew)] : []),
-      ], { deleted: detection.deleted_files });
       const newGraph = buildFromJson(extraction, {
         directed: shouldBuildDirected(opts, oldGraph),
       });

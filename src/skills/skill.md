@@ -238,7 +238,7 @@ console.log(\`Cache: \${allFiles.length - uncached.length} files hit, \${uncache
 
 ```
 
-Only dispatch subagents for files listed in `.engram/.engram_uncached.txt`. If all files are cached, skip to Part C directly.
+Only dispatch subagents for files listed in `.engram/.engram_uncached.txt`. If all files are cached, proceed directly to Step B3 to merge cached results.
 
 **Step B1 - Split into chunks**
 
@@ -340,75 +340,26 @@ console.log(\`Cached \${saved} files\`);
 
 ```
 
-Merge cached + new results into `.engram/.engram_semantic.json`. Each chunk is independently validated; invalid chunks are skipped with a warning rather than crashing the merge:
+Merge cached and fresh results after capturing annotation claims from the fresh fragments. The runtime validates each fragment independently, keeps registry labels and statuses, and reports conflicting attribute values as it collapses duplicates.
+
 ```bash
-node -e "
-const fs = require('fs');
-const { validateSemanticFragment, sanitizeSemanticFragment, captureAnnotationDocuments } = require('@sentropic/engram');
-
-function loadAndClean(path, label) {
-  if (!fs.existsSync(path)) return {nodes:[],edges:[],hyperedges:[]};
-  let raw;
-  try { raw = JSON.parse(fs.readFileSync(path, 'utf-8')); }
-  catch (e) { console.warn(\`Skipping invalid \${label} fragment \${path}: \${e.message}\`); return {nodes:[],edges:[],hyperedges:[]}; }
-  const errs = validateSemanticFragment(raw);
-  if (errs.length > 0) { console.warn(\`Skipping invalid \${label} fragment \${path}: \` + errs.slice(0, 3).join('; ')); return {nodes:[],edges:[],hyperedges:[]}; }
-  return sanitizeSemanticFragment(raw);
-}
-
-const cached = loadAndClean('.engram/.engram_cached.json', 'cached');
-const raw = loadAndClean('.engram/.engram_semantic_new.json', 'new');
-captureAnnotationDocuments(process.cwd(), '.engram', [raw]);
-
-const allNodes = (cached.nodes || []).concat(raw.nodes || []);
-const allEdges = (cached.edges || []).concat(raw.edges || []);
-const allHyperedges = (cached.hyperedges || []).concat(raw.hyperedges || []);
-const seen = new Set();
-const deduped = [];
-for (const n of allNodes) { if (!seen.has(n.id)) { seen.add(n.id); deduped.push(n); } }
-
-const merged = {
-    nodes: deduped,
-    edges: allEdges,
-    hyperedges: allHyperedges,
-    input_tokens: raw.input_tokens || 0,
-    output_tokens: raw.output_tokens || 0,
-};
-fs.writeFileSync('.engram/.engram_semantic.json', JSON.stringify(merged, null, 2));
-console.log(\`Extraction complete - \${deduped.length} nodes, \${allEdges.length} edges (\${(cached.nodes||[]).length} from cache, \${(raw.nodes||[]).length} new)\`);
-"
-
+ENGRAM_DIST_DIR=$(node -p "require('path').dirname(require.resolve('@sentropic/engram'))")
+node "$ENGRAM_DIST_DIR/skill-runtime.js" merge-semantic \
+  --cached .engram/.engram_cached.json --new .engram/.engram_semantic_new.json \
+  --out .engram/.engram_semantic.json
 ```
+
 Clean up temp files: `rm -f .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json .engram/.engram_detect_semantic.json .engram/.engram_transcripts.json .engram/.engram_pdf_ocr.json`
 
 #### Part C - Merge AST + semantic into final extraction
 
-The AST side comes from Tree-sitter and is trusted as-is. The semantic side is LLM-generated and must be sanitized one more time before the final merge:
+The AST side comes from Tree-sitter and is trusted as-is. The runtime sanitizes the semantic extraction before merging.
+
 ```bash
-node -e "
-const fs = require('fs');
-const { sanitizeSemanticFragment } = require('@sentropic/engram');
-
-const ast = JSON.parse(fs.readFileSync('.engram/.engram_ast.json', 'utf-8'));
-const sem = sanitizeSemanticFragment(JSON.parse(fs.readFileSync('.engram/.engram_semantic.json', 'utf-8')));
-
-const seen = new Set(ast.nodes.map(n => n.id));
-const mergedNodes = [...ast.nodes];
-for (const n of sem.nodes) { if (!seen.has(n.id)) { mergedNodes.push(n); seen.add(n.id); } }
-
-const mergedEdges = ast.edges.concat(sem.edges);
-const mergedHyperedges = sem.hyperedges || [];
-const merged = {
-    nodes: mergedNodes,
-    edges: mergedEdges,
-    hyperedges: mergedHyperedges,
-    input_tokens: sem.input_tokens || 0,
-    output_tokens: sem.output_tokens || 0,
-};
-fs.writeFileSync('.engram/.engram_extract.json', JSON.stringify(merged, null, 2));
-console.log(\`Merged: \${mergedNodes.length} nodes, \${mergedEdges.length} edges (\${ast.nodes.length} AST + \${sem.nodes.length} semantic)\`);
-"
-
+ENGRAM_DIST_DIR=$(node -p "require('path').dirname(require.resolve('@sentropic/engram'))")
+node "$ENGRAM_DIST_DIR/skill-runtime.js" merge-extraction \
+  --ast .engram/.engram_ast.json --semantic .engram/.engram_semantic.json \
+  --out .engram/.engram_extract.json
 ```
 
 ### Step 4 - Build graph, cluster, analyze, generate outputs
@@ -1507,8 +1458,8 @@ Configured profile workflow:
 1. Keep the TypeScript runtime proof in `.engram/.engram_runtime.json`; it must contain `"runtime": "typescript"`.
 2. Run `project-config` to normalize config/profile artifacts.
 3. Run the `configured-dataprep` runtime command to produce `.engram/profile/profile-state.json`, semantic detection, and registry extraction.
-4. Run the `profile-prompt` runtime command and use that prompt for assistant semantic extraction.
-5. Run base extraction validation, then the `profile-validate-extraction` runtime command.
+4. Run the `profile-prompt` runtime command with `--chunk <text-file>` for each text chunk so that large registries show the records mentioned in that chunk.
+5. Run the `profile-validate-extraction` runtime command. It checks the base schema using the registry endpoints from dataprep.
 6. Merge `.engram/profile/registry-extraction.json` with AST and semantic extraction, then finalize through the existing build/report/export runtime commands.
 7. Run the `profile-report` runtime command to write `.engram/profile/profile-report.md`.
 8. If ontology discovery is requested, run `profile-discovery-sample`, use its prompt to produce `.engram/ontology/discovery/proposals.json`, then run `profile-discovery-diff`; present the diff/report to the user and wait for approval before any apply step.

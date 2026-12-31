@@ -9,7 +9,9 @@ import { mergeGraphsFromFiles } from "../src/merge-graphs.js";
 import { validateTemplateAgainstMetamodel } from "../src/metamodel/validate.js";
 import { compileOntologyOutputs } from "../src/ontology-output.js";
 import { normalizeOntologyProfile, parseOntologyProfile } from "../src/ontology-profile.js";
+import { buildProfileChunkPrompt } from "../src/profile-prompts.js";
 import { validateProfileExtraction } from "../src/profile-validate.js";
+import { mergeSemanticArtifacts } from "../src/skill-runtime.js";
 import type { Extraction } from "../src/types.js";
 
 const fixture = resolve("tests/fixtures/description-demo");
@@ -54,6 +56,103 @@ function check(extraction: Extraction, dataprep: ConfiguredDataprepResult) {
 }
 
 describe("bakery description profiles", () => {
+  it("carries a relation attribute through normalization, prompting and graph assembly", async () => {
+    const state = await prepare("applications");
+    expect(state.profile.relation_types.realization.attributes).toMatchObject({
+      reality: { kind: "enum", values: ["existing", "planned", "proposed"] },
+    });
+    const prompt = buildProfileChunkPrompt(state, { filePath: "applications.md", fileType: "document" });
+    expect(prompt).toContain("Function that an application offers.");
+    expect(prompt).toMatch(/realization[^\n]*\n[^\n]*reality[^\n]*existing[^\n]*planned[^\n]*proposed/);
+    expect(prompt).toContain("order screen");
+    expect(prompt).toContain(orderDesk);
+    expect(prompt).toMatch(/profile nodes[^\n]*attributes/);
+    expect(prompt).toMatch(/profile edges[^\n]*attributes/);
+    const graph = buildFromJson(extractionFor("applications"));
+    const relation = graph.outboundEdges(orderDesk, "applications_order_capture")[0]!;
+    expect(graph.getEdgeAttributes(relation)).toMatchObject({ attributes: { reality: "existing" } });
+  });
+
+  it("shows all small registry records and only matching records above the limit", async () => {
+    const state = await prepare("ordering");
+    const chunk = { filePath: "ordering.md", fileType: "document", text: "We handle RETAIL SALE." };
+    const full = buildProfileChunkPrompt(state, chunk, { maxRegistrySamplesPerRegistry: 2 });
+    expect(full).toMatch(/Counter Order[^\n]*catalogue=shop/);
+    const filtered = buildProfileChunkPrompt(state, chunk, { maxRegistrySamplesPerRegistry: 1 });
+    expect(filtered).toMatch(/Counter Sale[^\n]*catalogue=trade/);
+    expect(filtered).not.toContain("Take a Counter Order");
+  });
+
+  it.each([true, false])("hashes relation attributes with metamodel v1 = %s", (v1) => {
+    const profile = authoredProfile("applications");
+    if (!v1) {
+      delete profile.metamodel_version;
+      delete profile.annotation_authority;
+    }
+    const before = normalizeOntologyProfile(profile);
+    const relation = profile.relation_types!.realization;
+    relation.attributes = { ...relation.attributes, observed: { kind: "timestamp" } };
+    relation.description = "Provides a service.";
+    const after = normalizeOntologyProfile(profile);
+    expect(after.relation_types.realization.description).toBe("Provides a service.");
+    expect(after.profile_hash).not.toBe(before.profile_hash);
+    delete relation.description;
+    expect(normalizeOntologyProfile(profile).profile_hash).not.toBe(before.profile_hash);
+  });
+
+  it("accepts omitted registry endpoints and rejects unknown IDs and invalid attributes", async () => {
+    const state = await prepare("applications");
+    const extraction = extractionFor("applications");
+    const desk = extraction.nodes.shift()!;
+    expect(check(extraction, state).issues.filter((issue) => issue.severity === "error")).toEqual([]);
+    extraction.edges[0]!.source = "registry_applications_APP_99";
+    expect(check(extraction, state).baseErrors[0]).toContain("APP_99");
+    extraction.edges[0]!.source = orderDesk;
+    extraction.nodes.push({ ...desk, registry_record_id: "APP-99", attributes: { hosting: "hybrid" } });
+    extraction.edges[0]!.attributes = { reality: "imagined", extra: "unknown" };
+    const issues = check(extraction, state).issues.map(({ message }) => message);
+    expect(issues.join("\n")).toMatch(/unknown registry record applications:APP-99/);
+    expect(issues.join("\n")).toMatch(/hosting must be enum/);
+    expect(issues.join("\n")).toMatch(/reality must be enum/);
+    expect(issues.join("\n")).toMatch(/extra is unknown/);
+  });
+
+  it("validates relation timestamps and rejects invalid dates", async () => {
+    const state = await prepare("applications");
+    const profile = authoredProfile("applications");
+    const relation = profile.relation_types!.realization;
+    relation.attributes = { ...relation.attributes, observed: { kind: "timestamp" } };
+    const extraction = extractionFor("applications");
+    const edge = extraction.edges[0]!;
+    const context = { ...state, profile: normalizeOntologyProfile(profile) };
+    edge.attributes = { observed: "2026-01-28T11:00:00-05:00" };
+    expect(check(extraction, context).valid).toBe(true);
+    edge.attributes = { observed: "2026-02-30T11:00:00Z" };
+    expect(check(extraction, context).issues.map(({ message }) => message).join("\n")).toMatch(/observed must be timestamp/);
+  });
+
+  it("merges two Order Desk chunks and duplicate links without losing attributes or citations", async () => {
+    const state = await prepare("applications");
+    const desk = extractionFor("applications").nodes[0]!;
+    const edge = extractionFor("applications").edges[0]!;
+    const citations = [{ source_file: "other.md" }];
+    const conflicts: string[] = [];
+    const result = mergeSemanticArtifacts({
+      nodes: [{ ...desk, label: "order screen", status: "candidate", attributes: { hosting: "on-site" } }],
+      edges: [{ ...edge, attributes: { reality: "existing" } }],
+    }, {
+      nodes: [{ ...desk, citations, attributes: { reality: "existing", hosting: "online" } }],
+      edges: [{ ...edge, citations, attributes: { period: "January 2026" } }],
+    }, { registryExtraction: state.registryExtraction, warn: (message) => conflicts.push(message) });
+    expect(result.nodes).toHaveLength(1);
+    expect(result.nodes[0]).toMatchObject({ label: "Order Desk", status: "validated", attributes: { hosting: "on-site", reality: "existing" } });
+    expect(result.nodes[0]!.citations).toHaveLength(2);
+    expect(result.edges).toHaveLength(1);
+    expect(result.edges[0]!.attributes).toEqual({ reality: "existing", period: "January 2026" });
+    expect(result.edges[0]!.citations).toHaveLength(2);
+    expect(conflicts).toEqual([expect.stringMatching(/APP_01.*hosting.*online/)]);
+  });
+
   it.each(folders)("loads %s and admits its engram lineage in the metamodel", async (folder) => {
     expect((await prepare(folder)).profile.id).toBe(`bakery.${folder}`);
     const result = validateTemplateAgainstMetamodel({ ...authoredProfile(folder), lineage: "engram" });
