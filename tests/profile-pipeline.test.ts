@@ -84,8 +84,11 @@ describe("profile synthetic end-to-end pipeline", () => {
 
     expect(prompt).toContain("Allowed node types");
     expect(validateExtraction(extraction)).toEqual([]);
-    const profileValidation = validateProfileExtraction(extraction, { profile: dataprep.profile });
-    expect(profileValidation.valid).toBe(true);
+    const profileValidation = validateProfileExtraction(extraction, {
+      profile: dataprep.profile,
+      registryExtraction: dataprep.registryExtraction,
+    });
+    expect(profileValidation.valid, JSON.stringify(profileValidation.issues)).toBe(true);
 
     const graph = buildFromJson(extraction);
     const communities = cluster(graph);
