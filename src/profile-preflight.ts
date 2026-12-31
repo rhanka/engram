@@ -14,6 +14,7 @@ type KeyMap = { readonly [key: string]: true | KeyMap | [KeyMap] };
 const LINK_END = { registry: true, column: true } as const;
 const PROJECT_KEYS: KeyMap = {
   version: true,
+  quality: true,
   ontology: { name: true, label: true },
   profile: { path: true },
   inputs: {
@@ -121,7 +122,7 @@ function readLinkTables(
 
 function compileRegistryLinks(
   links: LinkTable[], profile: NormalizedOntologyProfile, registries: Record<string, RegistryRecord[]>,
-  tables: ReadonlyMap<string, Table>, ontologyName: unknown,
+  tables: ReadonlyMap<string, Table>, ontologyName: string,
 ): GraphEdge[] {
   const recordsById = new Map(Object.entries(registries).map(([registry, records]) => [
     registry, new Map(records.map((record) => [record.id, record])),
@@ -138,7 +139,7 @@ function compileRegistryLinks(
     const toRecords = recordsById.get(to.registry)!;
     const fromPath = profile.registries[from.registry]!.bound_source_path!;
     const hasOwner = !hierarchy && tables.get(fromPath)!.columns.has("described_by");
-    if (hasOwner && (typeof ontologyName !== "string" || !ontologyName.trim())) {
+    if (hasOwner && !ontologyName) {
       throw new Error(`ontology.name is required to scope inputs.links using described_by in ${fromPath}`);
     }
     for (const [index, row] of tables.get(path)!.rows.entries()) {
@@ -155,7 +156,7 @@ function compileRegistryLinks(
         throw new Error(`${path} ${location}: ${relation} does not allow ${source.nodeType} → ${target.nodeType}`);
       }
       if (hasOwner && String(source.raw.described_by ?? "").trim() !== ontologyName) continue;
-      if (!hierarchy && relation === "corresponds-to" && source.partition && source.partition !== "shop") continue;
+      if (!hierarchy && relation === "corresponds-to" && source.partition && source.partition === target.partition) continue;
       edges.push({
         source: registrySeedNodeId(from.registry, fromId), target: registrySeedNodeId(to.registry, toId),
         relation, confidence: "EXTRACTED", derivation_method: "registry", source_file: path, source_location: location,
@@ -266,6 +267,14 @@ export async function preflightConfiguredProfile(configPath: string, root: strin
   validateSeedIds(registries);
   const registryExtraction = registryRecordsToExtraction(registries, profile);
   const ontology = "ontology" in config ? config.ontology : undefined;
-  registryExtraction.edges = compileRegistryLinks(links, profile, registries, tables, isRecord(ontology) ? ontology.name : undefined);
+  const ontologyName = isRecord(ontology) && typeof ontology.name === "string" ? ontology.name.trim() : "";
+  if (ontologyName) {
+    for (const node of registryExtraction.nodes) {
+      if (isRecord(node.raw) && Object.hasOwn(node.raw, "described_by")) {
+        node.registry_owned = String(node.raw.described_by ?? "").trim() === ontologyName;
+      }
+    }
+  }
+  registryExtraction.edges = compileRegistryLinks(links, profile, registries, tables, ontologyName);
   return { projectConfig, profile, registries, registryExtraction };
 }

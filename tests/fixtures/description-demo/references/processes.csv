@@ -1,3 +1,3 @@
 id,name,alias,described_by,catalogue,trade_id
 P-01,Take a Counter Order,counter ordering,ordering,shop,T-07
-T-07,Counter Sale,retail sale,trade,trade,
+T-07,Counter Sale,retail sale,,trade,

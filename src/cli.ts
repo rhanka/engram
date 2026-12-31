@@ -2882,7 +2882,7 @@ export async function main(): Promise<void> {
       const extraction = readJson<unknown>(opts.input);
       const registryPath = join(dirname(resolve(opts.profileState)), "registry-extraction.json");
       const registryExtraction = existsSync(registryPath) ? readJson<Extraction>(registryPath) : undefined;
-      const result = validateProfileExtraction(extraction, { profile: context.profile, registryExtraction });
+      const result = validateProfileExtraction(extraction, { ...context, registryExtraction });
       if (opts.json) {
         console.log(JSON.stringify(result, null, 2));
       } else {

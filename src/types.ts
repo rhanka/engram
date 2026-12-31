@@ -64,6 +64,8 @@ export interface GraphNode {
   registry_id?: string;
   registry_record_id?: string;
   registry_partition?: string;
+  /** Whether this ontology describes the record, when the shared list declares ownership. */
+  registry_owned?: boolean;
   registry_refs?: string[];
   aliases?: string[];
   status?: OntologyStatus;

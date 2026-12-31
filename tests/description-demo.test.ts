@@ -1,11 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 import { buildFromJson } from "../src/build.js";
 import { checkSemanticCache, saveSemanticCache } from "../src/cache.js";
 import { runConfiguredDataprep, type ConfiguredDataprepResult } from "../src/configured-dataprep.js";
 import { gitRevParse } from "../src/git.js";
+import * as git from "../src/git.js";
 import { serializeGraph } from "../src/graph.js";
 import { mergeGraphsFromFiles } from "../src/merge-graphs.js";
 import { validateTemplateAgainstMetamodel } from "../src/metamodel/validate.js";
@@ -146,6 +147,19 @@ describe("description profile digests and portability", () => {
       expect.objectContaining({ path: "ontology/relations.json", kind: "escaped_root_path" }),
     ]));
   });
+
+  it("accepts shared registry paths when Git reports a symlinked worktree root", async () => {
+    const project = join(copyFixture("portable-symlink"), "ordering");
+    compileDigest(project, await runConfiguredDataprep(project));
+    const alias = join(scratch, "worktree-alias");
+    symlinkSync(gitRevParse(project, ["--show-toplevel"]), alias, "dir");
+    const gitRoot = vi.spyOn(git, "safeGitRevParse").mockReturnValue(alias);
+    try {
+      expect(scanPortableEngramArtifacts(join(project, ".engram")).issues).toEqual([]);
+    } finally {
+      gitRoot.mockRestore();
+    }
+  });
 });
 
 function edit(root: string, file: string, transform: (text: string) => string) {
@@ -158,6 +172,35 @@ function linkKeys(extraction: Extraction) {
 }
 
 describe("description profile lists", () => {
+  it("retains registry aliases and IDs when extracted nodes leave them empty", async () => {
+    const state = await prepare("applications");
+    const seed = state.registryExtraction.nodes.find(({ id }) => id === orderDesk)!;
+    const node = { ...seed, aliases: [], registry_id: undefined, registry_record_id: undefined };
+    const result = mergeSemanticArtifacts(null, { nodes: [node], edges: [] }, state);
+    expect(result.nodes).toMatchObject([{
+      id: orderDesk, aliases: ["order screen"], registry_id: "applications", registry_record_id: "APP-01",
+    }]);
+  });
+
+  it("leaves the external catalogue row unowned", async () => {
+    const state = await prepare("ordering");
+    expect(state.registries.processes.find(({ id }) => id === "T-07")?.raw.described_by).toBe("");
+  });
+
+  it.each([
+    ["ordering", "internal"],
+    ["  ordering  ", "shop"],
+  ])("scopes process links for ontology %j and catalogue %j", async (name, catalogue) => {
+    const project = join(copyFixture("process-owner"), "ordering");
+    edit(project, "engram.yaml", (text) => text.replace("name: ordering", `name: ${JSON.stringify(name)}`));
+    edit(project, "../references/processes.csv", (text) => text.replace(",shop,", `,${catalogue},`));
+    const state = await runConfiguredDataprep(project);
+    expect(linkKeys(state.registryExtraction)).toEqual([
+      "registry_processes_P_01/access/registry_business_objects_BO_01",
+      "registry_processes_P_01/corresponds-to/registry_processes_T_07",
+    ]);
+  });
+
   it("remaps cached and fresh nodes and their links before capturing conflicting hosting values", async () => {
     const root = join(copyFixture("claims"), "applications");
     const stateDir = join(root, "state");
@@ -278,12 +321,17 @@ describe("description profile lists", () => {
     - {source: application-objects, relation: serves, from: {registry: data-objects, column: object_id}, to: {registry: applications, column: application_id}}
     - {source: process-objects, relation: used-by, from: {registry: business-objects, column: object_id}, to: {registry: processes, column: process_id}}
 dataprep:`));
-    async function build(order: string[]) {
+    async function build(order: string[], rename = false) {
       const inputs: string[] = [];
-      for (const folder of order) {
+      for (const [index, folder] of order.entries()) {
         const state = await runConfiguredDataprep(join(root, folder));
-        const path = join(root, `${folder}.json`);
-        writeFileSync(path, JSON.stringify(serializeGraph(buildFromJson(state.registryExtraction, { directed: true }))));
+        const path = join(root, rename ? `${index}-${folder}.json` : `${folder}.json`);
+        const extraction = state.registryExtraction;
+        const desk = extraction.nodes.find(({ id }) => id === orderDesk)!;
+        desk.source_file = `documents/${folder}.md`;
+        desk.citations = [{ source_file: desk.source_file }];
+        desk.attributes = { hosting: folder === "applications" ? "on-site" : "online" };
+        writeFileSync(path, JSON.stringify(serializeGraph(buildFromJson(extraction, { directed: true }))));
         inputs.push(path);
       }
       return mergeGraphsFromFiles({ inputs, out: join(root, "merged.json"), runner: () => "" });
@@ -296,8 +344,26 @@ dataprep:`));
     expect(forward).toContain(`registry_data_objects_DO_01/serves/${orderDesk}`);
     expect(forward).toContain("registry_processes_P_01/access/registry_business_objects_BO_01");
     expect(forward).toContain("registry_business_objects_BO_01/used-by/registry_processes_P_01");
-    await build([...order].reverse());
+    expect(graph.getNodeAttributes(orderDesk)).toMatchObject({
+      source_file: "documents/applications.md",
+      citations: [{ source_file: "documents/applications.md" }],
+      profile_id: "bakery.applications",
+      attributes: { hosting: "on-site" },
+    });
+    await build([...order].reverse(), true);
     expect(readFileSync(out, "utf8")).toBe(serialized);
+  });
+
+  it("uses caller order for legacy graph overrides even when filenames sort the other way", () => {
+    const inputs = ["z-base", "a-override"].map((name) => {
+      const path = join(scratch, `${name}.json`);
+      const extraction = extractionFor("applications");
+      extraction.nodes.find(({ id }) => id === orderDesk)!.label = name;
+      writeFileSync(path, JSON.stringify(serializeGraph(buildFromJson(extraction))));
+      return path;
+    });
+    const { graph } = mergeGraphsFromFiles({ inputs, out: join(scratch, "legacy-merged.json") });
+    expect(graph.getNodeAttribute(orderDesk, "label")).toBe("a-override");
   });
 });
 

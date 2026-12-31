@@ -368,7 +368,8 @@ export function scanPortableEngramArtifacts(stateDir: string = ".engram"): Porta
 
   const files: string[] = [];
   const projectRoot = realpathSync(dirname(root));
-  const gitRoot = safeGitRevParse(projectRoot, ["--show-toplevel"]);
+  const reportedGitRoot = safeGitRevParse(projectRoot, ["--show-toplevel"]);
+  const gitRoot = reportedGitRoot ? realpathSync(reportedGitRoot) : null;
   const escapesRoot = (path: string) => escapedRepositoryPath(projectRoot, gitRoot, path);
   walkFiles(root, root, files);
   for (const relativePath of files.sort()) {

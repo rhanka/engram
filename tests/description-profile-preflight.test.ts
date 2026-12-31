@@ -68,6 +68,12 @@ const invalid = [
 ] as const;
 
 describe.each(["validate", "dataprep"] as const)("profile %s preflight", (command) => {
+  it("accepts existing project quality targets with a versioned profile", async () => {
+    change(join(root, "engram.yaml"), (text) => text + "quality:\n  targets:\n    bakery:\n      bundle_path: dist/bakery\n");
+    await expect(run(command)).resolves.toBeUndefined();
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
   it.each(invalid)("stops on %s before preparing any PDF", async (_label, mutate, diagnostic) => {
     mutate(root);
     const failure = await run(command).then(() => undefined, (error: unknown) => error);

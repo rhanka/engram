@@ -1,6 +1,6 @@
 import type * as childProcess from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +8,7 @@ import { checkSemanticCache, saveSemanticCache } from "../src/cache.js";
 import { runConfiguredDataprep } from "../src/configured-dataprep.js";
 import { buildImageDataprepManifest } from "../src/image-dataprep.js";
 import { augmentDetectionWithPdfPreflight } from "../src/pdf-ocr.js";
-import { buildProfileChunkPrompt } from "../src/profile-prompts.js";
+import { buildProfileChunkPrompt, buildProfileExtractionPrompt } from "../src/profile-prompts.js";
 import { validateProfileExtraction } from "../src/profile-validate.js";
 import { mergeSemanticArtifacts } from "../src/skill-runtime.js";
 import type { DetectionResult, Extraction } from "../src/types.js";
@@ -175,6 +175,33 @@ describe("description profile PDF pages", () => {
     expect(state.semanticDetection.files.image).toEqual([
       expect.stringMatching(/page-1\.png$/), expect.stringMatching(/page-2\.png$/),
     ]);
+  });
+
+  it("provides registry IDs for image and chunk-less prompts with more than three records", async () => {
+    const registry = join(scratch, "references", "applications.csv");
+    writeFileSync(registry, readFileSync(registry, "utf8") +
+      "APP-02,Stock Board,inventory,applications\nAPP-03,Baking Planner,oven planner,applications\nAPP-04,Recipe Book,recipe catalogue,applications\n");
+    const state = await prepare();
+    expect(state.registries.applications.length).toBeGreaterThan(3);
+    const image = state.semanticDetection.files.image![0]!;
+    for (const prompt of [
+      buildProfileChunkPrompt(state, { filePath: image, fileType: "image" }),
+      buildProfileExtractionPrompt(state),
+    ]) {
+      expect(prompt).toContain("APP-04: Recipe Book aliases=recipe catalogue node_id=registry_applications_APP_04");
+    }
+  });
+
+  it("resolves project-relative PDF artifacts for prompting and citation validation", async () => {
+    const state = await prepare();
+    const markdown = relative(root, state.semanticPreparation.pdfArtifacts[0]!.markdownPath!);
+    const image = relative(root, state.semanticDetection.files.image![0]!);
+    expect(buildProfileChunkPrompt(state, { filePath: image, fileType: "image" }))
+      .toContain('PDF node ID prefix: "ordering_"');
+    expect(validateProfileExtraction({ nodes: [step(markdown)], edges: [] }, state).issues)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ severity: "warning", code: "missing_citation_page" })]));
+    expect(validateProfileExtraction({ nodes: [step(image, 1)], edges: [] }, state).issues)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ severity: "error", code: "invalid_citation_page" })]));
   });
 
   it("stops dataprep when pdftoppm is missing", async () => {

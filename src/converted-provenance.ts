@@ -310,9 +310,9 @@ function resolveDocumentOrigin(documentPath: string): ConvertedOrigin | null {
   return null;
 }
 
-export function resolvePdfArtifactOrigin(path: string): ConvertedOrigin | null {
+export function resolvePdfArtifactOrigin(path: string, root?: string): ConvertedOrigin | null {
   if (!/\.(?:md|png)$/i.test(path) || isUrl(path)) return null;
-  const origin = resolveDocumentOrigin(path);
+  const origin = resolveDocumentOrigin(root ? resolve(root, path) : path);
   return origin && /\.pdf$/i.test(origin.original) ? origin : null;
 }
 

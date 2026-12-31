@@ -8,6 +8,7 @@ export function mergeGraphEdgesPrepared(target: Graph, source: Graph): void {
   replayRelationGraph(target, source);
 }
 import { createGraph, isDirectedGraph, loadGraphFromData, serializeGraph } from "./graph.js";
+import { compareCodeUnits, deepSortKeys } from "./graph-json-serialization.js";
 import { assertGraphJsonFileSize, assertGraphJsonSize } from "./graph-size-guard.js";
 import { loadHyperedges, mergeHyperedges, setHyperedges } from "./hyperedges.js";
 import type { Hyperedge } from "./hyperedges.js";
@@ -70,14 +71,20 @@ function mergeHyperedgesFromGraphs(graphs: Graph[]): Hyperedge[] {
   );
 }
 
+function compareRegistryDescriptions(left: Record<string, unknown>, right: Record<string, unknown>): number {
+  if (left.registry_owned !== right.registry_owned) return left.registry_owned ? 1 : -1;
+  return compareCodeUnits(String(left.profile_id ?? ""), String(right.profile_id ?? ""))
+    || compareCodeUnits(String(left.profile_hash ?? ""), String(right.profile_hash ?? ""))
+    || compareCodeUnits(JSON.stringify(deepSortKeys(left)), JSON.stringify(deepSortKeys(right)));
+}
+
 export function mergeGraphsFromFiles(options: MergeGraphsOptions): MergeGraphsResult {
   if (options.inputs.length < 2) {
     throw new Error("merge-graphs requires at least two graph.json inputs");
   }
 
-  // Shared nodes can carry different profile metadata in each graph. Replay
-  // inputs in a stable order so the same set of folders has one result.
-  const graphs = options.inputs.map((path) => resolve(path)).sort().map((resolved) => {
+  const graphs = options.inputs.map((path) => {
+    const resolved = resolve(path);
     if (!existsSync(resolved)) {
       throw new Error(`graph file not found: ${resolved}`);
     }
@@ -94,15 +101,28 @@ export function mergeGraphsFromFiles(options: MergeGraphsOptions): MergeGraphsRe
   });
 
   const merged = createGraph(mergedGraphType(graphs));
+  const nodes = new Map<string, Record<string, unknown>[]>();
+  for (const graph of graphs) {
+    graph.forEachNode((id, attrs) => {
+      const descriptions = nodes.get(id);
+      if (descriptions) descriptions.push(attrs);
+      else nodes.set(id, [attrs]);
+    });
+  }
+  for (const [id, descriptions] of nodes) {
+    // Legacy inputs use caller precedence. Shared registry rows with explicit
+    // ownership replay references first so the owning description wins.
+    if (descriptions.length > 1 && descriptions.every((attrs) => typeof attrs.registry_owned === "boolean")) {
+      descriptions.sort(compareRegistryDescriptions);
+    }
+    for (const attrs of descriptions) merged.mergeNode(id, attrs);
+  }
   for (const graph of graphs) {
     for (const [key, value] of Object.entries(graph.getAttributes())) {
       if (!merged.hasAttribute(key)) {
         merged.setAttribute(key, value);
       }
     }
-    graph.forEachNode((nodeId, attrs) => {
-      merged.mergeNode(nodeId, attrs);
-    });
     mergeGraphEdgesPrepared(merged, graph);
   }
 

@@ -1,4 +1,4 @@
-import { basename, extname, relative } from "node:path";
+import { basename, dirname, extname, relative } from "node:path";
 import { resolvePdfArtifactOrigin } from "./converted-provenance.js";
 import { attributeDeclarations } from "./communication/attributes.js";
 import { registrySeedNodeId } from "./registry-node-id.js";
@@ -92,12 +92,15 @@ function registrySection(state: ProfilePromptState, options: ProfilePromptOption
   for (const [registryId, registrySpec] of Object.entries(state.profile.registries)) {
     const records = state.registries?.[registryId] ?? [];
     lines.push(`- ${registryId}: ${records.length} records, node_type=${registrySpec.node_type}`);
-    const matching = records.length <= limit ? records : records.filter((record) =>
-      [record.label, ...record.aliases].some((label) => {
+    let matching = records;
+    if (normalizedText && records.length > limit) {
+      matching = records.filter((record) => [record.label, ...record.aliases].some((label) => {
         const name = normalizeForMatch(label);
         return name !== "" && normalizedText.includes(name);
-      }),
-    );
+      }));
+    } else if (!normalizedText && options.maxRegistrySamplesPerRegistry !== undefined) {
+      matching = records.slice(0, limit);
+    }
     for (const record of matching) {
       const aliases = record.aliases.length > 0 ? ` aliases=${record.aliases.join(", ")}` : "";
       const catalogue = record.partition ? ` catalogue=${record.partition}` : "";
@@ -262,7 +265,9 @@ export function buildProfileChunkPrompt(
   chunk: ProfilePromptChunk,
   options: ProfilePromptOptions = {},
 ): string {
-  const origin = resolvePdfArtifactOrigin(chunk.filePath);
+  const profilePath = state.profile.sourcePath;
+  const root = state.projectConfig?.configDir ?? (profilePath ? dirname(profilePath) : undefined);
+  const origin = resolvePdfArtifactOrigin(chunk.filePath, root);
   const pdf = origin?.original ?? (chunk.fileType === "paper" && /\.pdf$/i.test(chunk.filePath) ? chunk.filePath : undefined);
   const stem = pdf && basename(pdf, extname(pdf)).normalize("NFKC").toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "");

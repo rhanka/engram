@@ -591,7 +591,16 @@ function mergeNodes(
       mergeAttributes(kept, node, node.id, warn);
     } else {
       const seed = registry.get(node.id);
-      byId.set(node.id, seed ? { ...seed, ...node, label: seed.label, status: seed.status } : { ...node });
+      byId.set(node.id, seed ? {
+        ...seed,
+        ...node,
+        label: seed.label,
+        status: seed.status,
+        aliases: [...new Set([...seed.aliases ?? [], ...node.aliases ?? []])],
+        registry_id: seed.registry_id ?? node.registry_id,
+        registry_record_id: seed.registry_record_id ?? node.registry_record_id,
+        ...(seed.registry_owned !== undefined && { registry_owned: seed.registry_owned }),
+      } : { ...node });
     }
   }
   return [...byId.values()];
@@ -810,7 +819,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const extraction = ensureExtractionShape(readJson<Partial<Extraction>>(opts.input));
       const registryPath = join(dirname(resolve(opts.profileState)), "registry-extraction.json");
       const registryExtraction = existsSync(registryPath) ? readJson<Extraction>(registryPath) : undefined;
-      const result = validateProfileExtraction(extraction, { profile: context.profile, registryExtraction });
+      const result = validateProfileExtraction(extraction, { ...context, registryExtraction });
       if (opts.json) {
         console.log(JSON.stringify(result, null, 2));
       } else {
