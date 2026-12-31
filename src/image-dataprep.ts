@@ -69,9 +69,11 @@ function fullPageScreenshot(path: string): boolean {
   return /(^|[/\\])full[-_]page[-_]screenshots([/\\]|$)/iu.test(path);
 }
 
-function sourcePage(path: string): number | null {
-  const match = basename(path).match(/(?:page|p)[-_]?(\d+)/iu);
-  return match ? Number.parseInt(match[1]!, 10) : null;
+function sourcePage(path: string, pageCount: number): number | null {
+  const match = basename(path).match(/(?:^|[-_])(?:page|p)[-_]?(\d+)(?=[-_.]|$)/iu);
+  const page = Number(match?.[1]);
+  if (!Number.isSafeInteger(page) || page < 1 || (pageCount > 0 && page > pageCount)) return null;
+  return page;
 }
 
 function artifactId(path: string, sourceKind: ImageDataprepSourceKind): string {
@@ -115,7 +117,7 @@ export function buildImageDataprepManifest(options: BuildImageDataprepManifestOp
       id: artifactId(imagePath, sourceKind),
       path: imagePath,
       source_file: pdfArtifact?.sourceFile ?? imagePath,
-      source_page: pdfArtifact ? sourcePage(imagePath) : null,
+      source_page: pdfArtifact ? sourcePage(imagePath, pdfArtifact.preflight.pageCount) : 1,
       source_sidecar: pdfArtifact?.markdownPath ?? null,
       source_kind: sourceKind,
       mime_type: mimeType(imagePath),

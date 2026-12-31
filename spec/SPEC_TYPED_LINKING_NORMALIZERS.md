@@ -29,9 +29,11 @@ fingerprinting their complete closure and is intentionally deferred.
 
 At registry load, before corpus scanning, Engram evaluates every registry
 label and alias to verify synchronous string results, determinism, idempotence,
-and no empty result for a non-empty key. It rejects a
-`normalizer_collision` only when two distinct record IDs produce the same key
-in the same partition. Equal keys in separate partitions remain valid.
+and no empty result for a non-empty key. Distinct record IDs may share a
+normalized key. Within a partition, a shared label or alias at the active
+lookup tier yields an ambiguous occurrence with all matching record IDs.
+With annotation authority enabled, shared keys within a partition require
+identity decisions confirming that the records are distinct.
 
 The normalized profile stores a portable descriptor—built-in versions, export
 name, module SHA-256, and normalizer hash—without an absolute module path. That

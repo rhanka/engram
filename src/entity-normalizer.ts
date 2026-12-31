@@ -457,7 +457,9 @@ export function auditNormalizerContracts(
     const records = registries[nodeType.registry] ?? [];
     const normalizer = normalizers[nodeTypeId];
     if (!normalizer) continue;
-    const collisions = new Map<string, CollisionBucket>();
+    const collisions = profile.annotation_authority || allowCollision
+      ? new Map<string, CollisionBucket>()
+      : undefined;
 
     for (const record of records) {
       for (const key of [record.label, ...record.aliases]) {
@@ -472,6 +474,7 @@ export function auditNormalizerContracts(
           throw new Error(`${context} is not idempotent (${JSON.stringify(first)} -> ${JSON.stringify(second)})`);
         }
 
+        if (!collisions) continue;
         const partition = record.partition ?? "";
         const collisionKey = `${partition}\0${first}`;
         let bucket = collisions.get(collisionKey);
@@ -484,6 +487,7 @@ export function auditNormalizerContracts(
       }
     }
 
+    if (!collisions) continue;
     for (const bucket of collisions.values()) {
       if (bucket.ids.size <= 1) continue;
       const ids = Array.from(bucket.ids).sort();

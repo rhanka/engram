@@ -30,7 +30,7 @@ import {
 import type { MetamodelTemplateDocument } from "../src/metamodel/types.js";
 
 it("pins the extraction semantics version", () => {
-  expect(EXTRACTION_SEMANTICS_VERSION).toBe("engram-extraction-semantics/1");
+  expect(EXTRACTION_SEMANTICS_VERSION).toBe("engram-extraction-semantics/2");
 });
 
 const invalidVerdict = {
@@ -395,7 +395,7 @@ function batchFor(kind: ExtractionBackendKind): SessionExtractionProposalBatch {
       kind,
       modelOrAdapterId: "adapter",
       llmMeshAttemptRef: "attempt-" + kind,
-      extractionSemanticsVersion: "engram-extraction-semantics/1",
+      extractionSemanticsVersion: "engram-extraction-semantics/2",
     },
     sourceEventRecordIds: ["a", "b", "c", "d"],
     candidates: [
@@ -510,11 +510,11 @@ const projectReceipts = {
     outcomes: [
       {
         localCandidateKey: "first",
-        candidateId: "candidate_zkh6bq2m6hy6e55mqicaple3kxaqakk6ydb2cthtrjd2u47kidta",
+        candidateId: "candidate_6qlbdxxmv76t2utipywlrrhl3qlygvmd7lywaxrsvy2hzjh5fegq",
         domain: "project",
         reviewStatus: "proposed",
         verdictAuthority: "track",
-        recordDigest: "sha256:ca8fe0c34cf1f1e277ac820407ac9b55c100295ec0c3a14cf38a47aa73ea40e6",
+        recordDigest: "sha256:f41611deecaffd3d52687e2cb8c4ebdc17835583faf1605e32ae347ca4fd290d",
       },
     ],
     d7BlockedKeys: ["private"],
@@ -524,7 +524,7 @@ const projectReceipts = {
       c: "withheld_d7",
       d: "empty_verified",
     },
-    transactionReceiptDigest: "sha256:c4d3d0c1a582ef170bb18d875351dacce58c03120d05e3bbc0188849d705246b",
+    transactionReceiptDigest: "sha256:80626cc9ea6c4ffe0eab32dde467bb6510642179e73a07883c336e7435a09c17",
   },
   "session-llm": {
     status: "committed",
@@ -532,11 +532,11 @@ const projectReceipts = {
     outcomes: [
       {
         localCandidateKey: "first",
-        candidateId: "candidate_f46val3vi45bnw2ubeuaatojcxplyjsquz3zbnvkaj5emaspk7vq",
+        candidateId: "candidate_swm6jowj6dwpwbduq7a5pmdx32hrrszyff2citul4bsz5l5ba5fa",
         domain: "project",
         reviewStatus: "proposed",
         verdictAuthority: "track",
-        recordDigest: "sha256:2f3d502f75473a16db540928004dc915debc2650a67790b6aa027a46024f57eb",
+        recordDigest: "sha256:9599e4bac9f0ecfb047487c1d7b077de8f18cb382974244e8be0659eafa1074a",
       },
     ],
     d7BlockedKeys: ["private"],
@@ -546,7 +546,7 @@ const projectReceipts = {
       c: "withheld_d7",
       d: "empty_verified",
     },
-    transactionReceiptDigest: "sha256:48eeed751aec9da76d37069a2fe73f5efde17ff7bc56b7b5d38d9a5d0426fa6a",
+    transactionReceiptDigest: "sha256:e33890fd01f259ffb3e534f343e6d93ba36fdc0d94f50c1835e7f0878a29be3a",
   },
   "specialized-model": {
     status: "committed",
@@ -554,11 +554,11 @@ const projectReceipts = {
     outcomes: [
       {
         localCandidateKey: "first",
-        candidateId: "candidate_a57ug65kowm54csdv5fokqd3xar3tywnlahnl3cbela5m7o752wa",
+        candidateId: "candidate_sbudcw4iefqsy6cmkc6e2gveymmztjkc3u25imb5hsdbvpxpomza",
         domain: "project",
         reviewStatus: "proposed",
         verdictAuthority: "track",
-        recordDigest: "sha256:077f437baa7599de0a43af4ae5407bb823b9e2cd580ed5ec4122c1d67ddfeeac",
+        recordDigest: "sha256:9068315b8821612c784c50bc4d1aa4c31999a542dd35d4303d3c861abeef7332",
       },
     ],
     d7BlockedKeys: ["private"],
@@ -568,7 +568,7 @@ const projectReceipts = {
       c: "withheld_d7",
       d: "empty_verified",
     },
-    transactionReceiptDigest: "sha256:59e6414fb739e9cc00cdf0143fac0ce3fad1b771b1ed73d28d014f3f309267c9",
+    transactionReceiptDigest: "sha256:161324eb9df3cd4e743eb7fcaf930c00237959fb37a53ae799fcd21c868576bb",
   },
 } as const;
 
@@ -739,7 +739,7 @@ it("finds provider access one installed dependency beyond an exported chunk", ()
     };
     writeFileSync(join(pkg, "package.json"), JSON.stringify(testPackage));
     const dep = join(pkg, "host.js");
-    writeFileSync(dep, 'export * from "mistral-ocr";\nvoid process.env.HOST_API_KEY;');
+    writeFileSync(dep, 'export * from "mistral-ocr/fixture";\nvoid process.env.HOST_API_KEY;');
     const entry = join(scratch, "entry.mjs");
     writeFileSync(entry, 'import "neutral-host";');
     expect(scanInstalledClosure([entry], scratch, true)).toStrictEqual([
@@ -750,7 +750,7 @@ it("finds provider access one installed dependency beyond an exported chunk", ()
       },
       {
         file: dep,
-        specifier: "mistral-ocr",
+        specifier: "mistral-ocr/fixture",
         kind: "provider-access",
       },
     ]);
@@ -1162,19 +1162,19 @@ it("routes a harness template to h2a and merges repeated relations with the comm
       outcomes: [
         {
           localCandidateKey: "first",
-          candidateId: "candidate_bxrlzew54elfxp75juhmfxs7vrr2k4qd55zjx5jepvxjesw5v4ra",
+          candidateId: "candidate_krbgrguzdgfgrirsvy45hbjopzucnhsxjgc3ot5vqgv3l73k3lmq",
           domain: "harness",
           reviewStatus: "proposed",
           verdictAuthority: "h2a",
-          recordDigest: "sha256:0de2bc92dde1165bbffd4d0ec2de5fac63a57203ef729bf5247d6e924addaf22",
+          recordDigest: "sha256:5442689a99198a68a232ae39d3852e7e68269e574985b74fb581abb5ff6adad9",
         },
         {
           localCandidateKey: "next",
-          candidateId: "candidate_y3mfc7sopa4jinfvgcwqbf62tsqzktw44g7lpmgwx4fzdaahvo3q",
+          candidateId: "candidate_dx4cd7usfya4kv6osbqwcnje7lbvt4ciwhcjxaktqzevuuc4o43a",
           domain: "harness",
           reviewStatus: "proposed",
           verdictAuthority: "h2a",
-          recordDigest: "sha256:c6d8517e4e78389434b530ad0097da9ca1954edce1beb7b0d6bf0b918007abb7",
+          recordDigest: "sha256:1df821fe922e01c557ce9061613524fac359f048b1c49b815386495a505c7736",
         },
       ],
       d7BlockedKeys: [],
@@ -1185,7 +1185,7 @@ it("routes a harness template to h2a and merges repeated relations with the comm
         d: "empty_verified",
       },
       transactionReceiptDigest:
-        "sha256:82cda506ae080e437f2ddea4a4d740d5310c07708e7a6a4589fa84eb3e4baff0",
+        "sha256:f00c419e74a04399bd17d1aeda21c2991a71c1acfa3dbd2a79039f76e210c776",
     },
   });
   expect(writes).toStrictEqual([
@@ -2099,7 +2099,7 @@ it("parses each TypeScript source kind and refuses unreadable syntax in source a
       const entries = probeEntries(file);
       const typed = ext.endsWith("ts");
       const generic = "const seenKeys = new Set<string>();";
-      const edge = 'export async function load() { return import("@ai-sdk/openai"); }';
+      const edge = 'export async function load() { return import("@ai-sdk/fixture"); }';
       writeFileSync(path, typed ? generic + "\n" + edge : edge);
       writeFileSync(path + ".map", '{"sources":[]}');
       const scan = () =>
@@ -2108,14 +2108,14 @@ it("parses each TypeScript source kind and refuses unreadable syntax in source a
         expect(scanInstalledClosure([path], root, true)).toStrictEqual([
           {
             file: path,
-            specifier: "@ai-sdk/openai",
+            specifier: "@ai-sdk/fixture",
             kind: "provider-access",
           },
         ]);
       }
       expect(scan()).toStrictEqual({
         ...isolation,
-        violations: [file + ": @ai-sdk/openai"],
+        violations: [file + ": @ai-sdk/fixture"],
       });
       writeFileSync(path, "const value = ;");
       expect(scan).toThrowError(new Error("Cannot parse " + path + " (TS1109)."));

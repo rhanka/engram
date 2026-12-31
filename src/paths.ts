@@ -4,6 +4,10 @@ import { basename, dirname, join, resolve } from "node:path";
 
 export const DEFAULT_ENGRAM_STATE_DIR = ".engram";
 
+export function stateDirFromEnv(): string | undefined {
+  return process.env.ENGRAM_STATE_DIR?.trim() || undefined;
+}
+
 /** Project configuration files, in discovery order. */
 export const projectConfigNames = [
   "engram.yaml", "engram.yml",
@@ -27,7 +31,7 @@ export function stateWorkspaceForPath(path: string): string | undefined {
 export interface EngramPathOptions {
   /** Workspace root. Defaults to the current process directory. */
   root?: string;
-  /** State directory relative to root, or absolute. Defaults to .engram. */
+  /** State directory relative to root, or absolute. Defaults to ENGRAM_STATE_DIR or .engram. */
   stateDir?: string;
 }
 
@@ -123,7 +127,7 @@ function statePath(root: string, stateDir: string): string {
 
 export function resolveEngramPaths(options: EngramPathOptions = {}): EngramPaths {
   const root = resolve(options.root ?? ".");
-  const stateDir = statePath(root, options.stateDir ?? DEFAULT_ENGRAM_STATE_DIR);
+  const stateDir = statePath(root, options.stateDir ?? stateDirFromEnv() ?? DEFAULT_ENGRAM_STATE_DIR);
   const profileDir = join(stateDir, "profile");
   const imageDataprepDir = join(stateDir, "image-dataprep");
   const ontologyOutputDir = join(stateDir, "ontology");
@@ -225,7 +229,7 @@ export function detectWorktreeStateKind(root: string): WorktreeStateKind {
   return hasEngramState(root) ? "engram" : null;
 }
 
-/** Read-only `.engram/` recognition for the live-signal path. Never writes. */
+/** Read-only state directory recognition for the live-signal path. Never writes. */
 export function hasEngramState(root: string): boolean {
-  return existsSync(join(resolve(root), DEFAULT_ENGRAM_STATE_DIR));
+  return existsSync(resolveEngramPaths({ root }).stateDir);
 }

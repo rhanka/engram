@@ -321,11 +321,13 @@ describe("profile CLI commands", () => {
     const discoveryReportPath = join(discoveryDir, "report.md");
     const graphPath = writeGraph(dir);
 
+    const launchDir = join(dir, "launch");
+    mkdirSync(launchDir);
     const dataprep = await runCli([
       "profile", "dataprep", dir,
       "--config", join(dir, "engram.yaml"),
-      "--out-dir", ".engram",
-    ], dir);
+      "--out-dir", "../.engram",
+    ], launchDir);
     const validation = await runCli([
       "profile", "validate-extraction",
       "--profile-state", statePath,

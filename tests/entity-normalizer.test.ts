@@ -182,7 +182,7 @@ describe("typed-linking normalizer contract", () => {
     expect(() => loadProfileRegistries(bindRegistry(profile, registryPath))).toThrow(/not idempotent/);
   });
 
-  it("rejects intra-partition normalizer collisions and accepts equal keys across partitions", () => {
+  it("retains distinct records with equal normalized keys within and across partitions", () => {
     const root = tempDir();
     copyNormalizer(root);
     const profile = normalizedProfile(root, {
@@ -191,9 +191,8 @@ describe("typed-linking normalizer contract", () => {
     });
     const collisionPath = writeRegistry(root, "H-1,H-1,,compton\nH-10,H-10,,compton\n");
 
-    expect(() => loadProfileRegistries(bindRegistry(profile, collisionPath))).toThrow(
-      /normalizer_collision.*H-1.*H-10/,
-    );
+    expect(loadProfileRegistries(bindRegistry(profile, collisionPath)).zones?.map(record => record.id))
+      .toEqual(["H-1", "H-10"]);
 
     const crossPartitionPath = writeRegistry(
       root,

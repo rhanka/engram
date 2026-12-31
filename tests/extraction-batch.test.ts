@@ -357,7 +357,7 @@ function createManualClock(initialMs = 1_700_000_000_000) {
 }
 
 const T9_SEMANTICS_GOLDEN = {
-  semanticsVersion: "engram-extraction-semantics/1",
+  semanticsVersion: "engram-extraction-semantics/2",
   schema: "engram_extraction_v1",
   promptSha256: "36df289e3dee99b21b719c9086d6571ef8b84d5d9648717a8b32777dfa71c473",
   splitterSha256: "70314067b7d76e961c8bdccaef3d9414a8e5c829c76082b457bdeae56d6d0b93",
@@ -1361,6 +1361,22 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
     const clock = createManualClock();
 
     let modelCalls = 0;
+    const validEvidence = {
+      id: "ev-alpha",
+      source_file: "wrong/file.pdf",
+      docSha: "f".repeat(64),
+      page: "02",
+      quote: "Page two a",
+      quoteSpan: [0, 10],
+      confidence: 0.9,
+      provenance_handle: "synthetic-source",
+    };
+    const invalidEvidence = {
+      id: "ev-beta",
+      source_file: "docs/e2e.pdf",
+      page: 99,
+      quote: "Unknown page",
+    };
     const responsePayload = {
       nodes: [
         {
@@ -1371,15 +1387,8 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
           node_type: "Alpha",
           status: "candidate",
           confidence: "EXTRACTED",
+          evidence_refs: [validEvidence.id],
           citations: [
-            {
-              // (a) cites page 2 with wrong docSha and wrong source_file
-              source_file: "wrong/file.pdf",
-              docSha: "f".repeat(64),
-              page: 2,
-              quoteSpan: [0, 10],
-              excerpt: "Page two a",
-            },
             {
               // (c) quoteSpan exceeds page 2 text length -> dropped
               source_file: "docs/e2e.pdf",
@@ -1399,14 +1408,7 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
           node_type: "Beta",
           status: "candidate",
           confidence: "EXTRACTED",
-          citations: [
-            {
-              source_file: "docs/e2e.pdf",
-              docSha: DOC_SHA_1,
-              page: 99,
-              excerpt: "Unknown page",
-            },
-          ],
+          evidence_refs: [invalidEvidence.id],
         },
       ],
       edges: [
@@ -1458,6 +1460,7 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
           relation: "same_as",
         },
       ],
+      evidence: [validEvidence, invalidEvidence],
       input_tokens: 100,
       output_tokens: 50,
     };
@@ -1527,6 +1530,12 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
     expect(res1.extraction?.nodes[0]?.citations).toHaveLength(1);
     expect(res1.extraction?.nodes[0]?.citations?.[0]?.docSha).toBe(DOC_SHA_1);
     expect(res1.extraction?.nodes[0]?.citations?.[0]?.source_file).toBe("docs/e2e.pdf");
+    expect(res1.extraction?.evidence).toEqual([
+      { ...validEvidence, source_file: "docs/e2e.pdf", docSha: DOC_SHA_1, page: 2, citation_count: 1, citations: [{
+        source_file: "docs/e2e.pdf", docSha: DOC_SHA_1, page: 2, quote: "Page two a", quoteSpan: [0, 10],
+      }] },
+      { id: invalidEvidence.id, quote: invalidEvidence.quote, citations: [] },
+    ]);
     expect(res1.extraction?.edges).toEqual([]);
     expect(res1.extraction?.hyperedges ?? []).toEqual([]);
     expect(res1.extraction?.mentions).toHaveLength(1);
@@ -2156,6 +2165,63 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
       expect(bNullNode.results[0]?.receipt.status).toBe("ok");
       expect(bNullNode.results[0]?.receipt.fromCache).toBe(true);
     }
+  });
+
+  it("attests supplied registry records and requires citations for unsupplied registries", async () => {
+    const yaml = SYNTHETIC_PROFILE_YAML
+      .replace("    definition: Beta entity", "    definition: Beta entity\n    registry: reg_beta")
+      .replace("citation_policy:", `  reg_beta:
+    source: beta_src
+    id_column: id
+    label_column: label
+    node_type: Beta
+citation_policy:`);
+    const registries = { reg_alpha: DEFAULT_RECORDS };
+    const bundled = bundleProfile(yaml, { ...registries, reg_beta: [] });
+    if (!bundled.ok) throw new Error(JSON.stringify(bundled.errors));
+
+    const source_file = "docs/registry.pdf";
+    const makeNode = (id: string, node_type: "Alpha" | "Beta", registry_record_id: string) => ({
+      id, label: id, node_type, registry_record_id, source_file,
+      file_type: "document", status: "candidate",
+      registry_id: node_type === "Alpha" ? "reg_alpha" : "reg_beta",
+    });
+    const cited = { citations: [{ source_file, page: 1 }] };
+    const result = await batchSubpath.extractDocumentBatch({
+      document: { docSha: DOC_SHA_1, sourceFile: source_file, pages: [{ page: 1, text: "Evidence" }] },
+      profileBundle: bundled.bundle,
+      registries,
+      modelPolicy: DEFAULT_MODEL_POLICY,
+      promptVersion: "prompt/v1",
+      bounds: { timeoutMs: 5000, maxDocumentBytes: 100_000, maxAttempts: 2 },
+      clock: createManualClock().clock,
+      client: {
+        provider: "openai",
+        model: "gpt-4o-mini",
+        async generate() {
+          return {
+            status: "ok",
+            model: "gpt-4o-mini",
+            provider: "openai",
+            text: JSON.stringify({
+              nodes: [
+                makeNode("alpha:known", "Alpha", "rec-1"),
+                { ...makeNode("alpha:unknown", "Alpha", "unknown"), ...cited },
+                { ...makeNode("beta:cited", "Beta", "unknown"), ...cited },
+                makeNode("beta:uncited", "Beta", "unknown"),
+              ],
+              edges: [],
+            }),
+            tokensIn: null,
+            tokensOut: null,
+          };
+        },
+      },
+    });
+    expect(result.receipt.status).toBe("ok");
+    expect(result.extraction?.nodes.map(node => node.id)).toEqual(["alpha:known", "beta:cited"]);
+    expect(result.receipt.diagnostics).toContain("pruned_node:alpha:unknown:unknown_registry_record_ref");
+    expect(result.receipt.diagnostics).toContain("pruned_node:beta:uncited:missing_citation_page");
   });
 
   it("F-EN3-T7: identity and input validation, bundle re-derivation, key-sorted profile prompts, registry sorting, and sourceFile rename", async () => {
@@ -2837,7 +2903,7 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
     // 3. semanticsVersion move without golden update -> "re-record the golden"
     expect(() =>
       verifySemanticsGolden(
-        { ...actualPin, semanticsVersion: "engram-extraction-semantics/2" },
+        { ...actualPin, semanticsVersion: "engram-extraction-semantics/3" },
         T9_SEMANTICS_GOLDEN,
       ),
     ).toThrow(/re-record the golden/);

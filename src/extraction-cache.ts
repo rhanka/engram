@@ -29,7 +29,7 @@ export const EXTRACTION_CACHE_ENTRY_SCHEMA_V2 = "engram.extraction-cache-entry/v
  * directly in the key preimage below, so changing either constant changes
  * every key by construction. This is the default for engramVersion (§1(d)).
  */
-export const EXTRACTION_SEMANTICS_VERSION = "engram-extraction-semantics/1" as const;
+export const EXTRACTION_SEMANTICS_VERSION = "engram-extraction-semantics/2" as const;
 
 const COVERAGE_RECORD_SCHEMA_V1 = "engram.coverage-record/v1" as const;
 

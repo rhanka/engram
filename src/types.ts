@@ -620,17 +620,9 @@ export interface OntologyCitation {
   confidence?: CitationConfidence;
 }
 
-export interface OntologyEvidenceRecord {
+export interface OntologyEvidenceRecord extends Partial<Omit<OntologyCitation, "confidence">> {
   id: string;
-  source_file?: string;
-  source_url?: string;
   citations?: OntologyCitation[];
-  quote?: string;
-  page?: number | string;
-  section?: string;
-  paragraph_id?: string;
-  figure_id?: string;
-  bbox?: [number, number, number, number];
   confidence?: number;
   provenance_handle?: string;
   [key: string]: unknown;
