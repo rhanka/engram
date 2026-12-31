@@ -1,4 +1,5 @@
 import { citationHasNumberedPages, isSinglePageImageCitation, normalizedCitationPage } from "./cited-source-refs.js";
+import { resolvePdfArtifactOrigin } from "./converted-provenance.js";
 import { attributeDeclarations, checkAttributes } from "./communication/attributes.js";
 import { withEvidenceCitations } from "./evidence-citations.js";
 import { validateExtraction } from "./validate.js";
@@ -112,20 +113,49 @@ function validateCitations(
   const entityCitations = citations(entity);
   const requiresPage = required && profile.citation_policy.minimum_granularity === "page";
   let missingImagePage = false;
+  let hasPage = false;
   entityCitations.forEach((citation, index) => {
-    if (!citationHasNumberedPages(citation) || normalizedCitationPage(citation) !== undefined) return;
+    const source = stringValue(citation.source_file);
+    const origin = resolvePdfArtifactOrigin(source);
+    const locator = origin ? { ...citation, modality: "pdf", source_file: origin.original } : citation;
+    if (!citationHasNumberedPages(locator)) {
+      hasPage ||= typeof citation.page === "number" || Boolean(stringValue(citation.page));
+      return;
+    }
+    const page = normalizedCitationPage(locator);
+    if (page !== undefined && (origin?.page === undefined || page === origin.page)) {
+      hasPage = true;
+      return;
+    }
     const pageMissing = citation.page === undefined;
-    if (pageMissing && (!requiresPage || !isSinglePageImageCitation(citation))) return;
-    missingImagePage ||= pageMissing;
     const path = `${where.path}.citations[${index}].page`;
+    const pdf = origin?.original ?? [source, citation.rawRef, citation.sourceUrl, citation.source_url]
+      .find((value) => typeof value === "string" && /\.pdf(?:[?#]|$)/i.test(value));
+    if (pageMissing && pdf) {
+      addIssue(issues, { ...where, path, severity: "warning", code: "missing_citation_page",
+        message: `${path} is missing the original PDF page (${pdf})` });
+      return;
+    }
+    const singleImage = isSinglePageImageCitation(locator);
+    if (pageMissing && (!requiresPage || !singleImage)) return;
+    missingImagePage ||= pageMissing;
     addIssue(issues, {
       ...where,
       path,
       severity: "error",
       code: pageMissing ? "missing_citation_page" : "invalid_citation_page",
-      message: `${path} must be a positive integer (1 for a single-page image)`,
+      message: origin?.page ? `${path} must be ${origin.page} for this PDF page image`
+        : `${path} must be a positive integer (1 for a single-page image)`,
     });
   });
+  if (entityCitations.length === 0 && required) {
+    const source = stringValue(entity.source_file);
+    const pdf = resolvePdfArtifactOrigin(source)?.original ?? (/\.pdf$/i.test(source) ? source : undefined);
+    if (pdf) {
+      addIssue(issues, { ...where, severity: "warning", code: "missing_citation_page",
+        message: `${where.path} is missing the original PDF page (${pdf})` });
+    }
+  }
   if (!required) return;
   if (profile.citation_policy.require_source_file) {
     if (entityCitations.length === 0 || !entityCitations.some((citation) => stringValue(citation.source_file))) {
@@ -138,18 +168,13 @@ function validateCitations(
     }
   }
 
-  if (requiresPage) {
-    const hasPage = entityCitations.some(citation => citationHasNumberedPages(citation)
-      ? normalizedCitationPage(citation) !== undefined
-      : typeof citation.page === "number" || Boolean(stringValue(citation.page)));
-    if (!hasPage && !missingImagePage) {
-      addIssue(issues, {
-        severity: "error",
-        code: "missing_citation_page",
-        message: `${where.path} must include a page-level citation`,
-        ...where,
-      });
-    }
+  if (requiresPage && !hasPage && !missingImagePage) {
+    addIssue(issues, {
+      severity: "error",
+      code: "missing_citation_page",
+      message: `${where.path} must include a page-level citation`,
+      ...where,
+    });
   }
 }
 

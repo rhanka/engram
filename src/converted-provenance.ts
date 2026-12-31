@@ -52,6 +52,8 @@ export interface ConvertedOrigin {
   original: string;
   /** How it was converted (`engram_conversion`), when known. */
   conversion?: string;
+  /** Original PDF page for a full-page rasterization. */
+  page?: number;
   /** Which carrier answered: "prep-json" | "ocr-json" | "frontmatter". */
   via: ConvertedOriginCarrier;
 }
@@ -297,9 +299,21 @@ function resolveDocumentOrigin(documentPath: string): ConvertedOrigin | null {
     const found = safeString(sidecar.source_file);
     if (!found) continue;
     const conversion = safeString(sidecar.provider) ?? safeString(sidecar.conversion);
-    return { original: found, ...(conversion ? { conversion } : {}), via: carrier };
+    const page = sidecar.page;
+    return {
+      original: found,
+      ...(conversion ? { conversion } : {}),
+      ...(conversion === "pdftoppm" && typeof page === "number" && Number.isSafeInteger(page) && page > 0 ? { page } : {}),
+      via: carrier,
+    };
   }
   return null;
+}
+
+export function resolvePdfArtifactOrigin(path: string): ConvertedOrigin | null {
+  if (!/\.(?:md|png)$/i.test(path) || isUrl(path)) return null;
+  const origin = resolveDocumentOrigin(path);
+  return origin && /\.pdf$/i.test(origin.original) ? origin : null;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,5 @@
-import { relative } from "node:path";
+import { basename, extname, relative } from "node:path";
+import { resolvePdfArtifactOrigin } from "./converted-provenance.js";
 import { attributeDeclarations } from "./communication/attributes.js";
 import { registrySeedNodeId } from "./registry-node-id.js";
 import { normalizeForMatch } from "./source-grounding.js";
@@ -261,12 +262,24 @@ export function buildProfileChunkPrompt(
   chunk: ProfilePromptChunk,
   options: ProfilePromptOptions = {},
 ): string {
+  const origin = resolvePdfArtifactOrigin(chunk.filePath);
+  const pdf = origin?.original ?? (chunk.fileType === "paper" && /\.pdf$/i.test(chunk.filePath) ? chunk.filePath : undefined);
+  const stem = pdf && basename(pdf, extname(pdf)).normalize("NFKC").toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "");
   return [
     buildProfileExtractionPrompt(state, options, chunk.text),
     ``,
     `# Current Chunk`,
     `File: ${chunk.filePath}`,
     `Chunk type: ${chunk.fileType}`,
+    ...(pdf ? [
+      `Original PDF: ${pdf}`,
+      `PDF node ID prefix: ${JSON.stringify((stem || "pdf") + "_")}`,
+      "Use this prefix and the same normalized entity label for non-registry IDs in the text and drawings.",
+      "Keep the artifact path in source_file on facts and citations to preserve each piece of evidence and allow per-file caching.",
+      origin?.page ? `Cite original PDF page ${origin.page} (modality: pdf) for the drawing.`
+        : "For citations, cite the numbered page shown by the engram-page marker when available, otherwise cite the section when available.",
+    ] : []),
     ``,
     chunkGuidance(chunk.fileType),
     ``,

@@ -270,6 +270,7 @@ Rules:
 - INFERRED: reasonable inference (shared data structure, implied dependency)
 - AMBIGUOUS: uncertain - flag for review, do not omit
 - Node IDs must stay stable across chunks and reruns. Base them on the entity label or file-relative identity only. Never append chunk counters like `_c1`, `_c2`, `_chunk3`, or similar suffixes.
+- For PDFs and their text or image artifacts, build non-registry node IDs from the original PDF stem and normalized entity label. Keep each artifact path as `source_file` for caching and citations. Cite the original page from the `engram-page` marker or image preparation record, or the section when the text has no page marker.
 
 Code files: focus on semantic edges AST cannot find (call relationships, shared data, arch patterns).
   Do not re-extract imports - AST already has those.
@@ -1458,7 +1459,7 @@ Configured profile workflow:
 1. Keep the TypeScript runtime proof in `.engram/.engram_runtime.json`; it must contain `"runtime": "typescript"`.
 2. Run `project-config` to normalize config/profile artifacts.
 3. Run the `configured-dataprep` runtime command to produce `.engram/profile/profile-state.json`, semantic detection, and registry extraction.
-4. Run the `profile-prompt` runtime command with `--chunk <text-file>` for each text chunk so that large registries show the records mentioned in that chunk.
+4. Use only the semantic inputs from dataprep and check their extraction cache before dispatch. Run `profile-prompt --chunk <text-file>` for each uncached text chunk and pass `--source <artifact-path>` when the chunk is stored in a separate file. For PDF page images, run `profile-prompt --chunk <image-path> --file-type image` and use the configured vision route. The prompt reads the original PDF and page from the image's preparation record. When `full_page_screenshot_vision` is enabled, dataprep supplies images for visual pages of converted PDFs and all pages of unconverted PDFs.
 5. Run the `profile-validate-extraction` runtime command. It checks the base schema using the registry endpoints from dataprep.
 6. Merge `.engram/profile/registry-extraction.json` with AST and semantic extraction, then finalize through the existing build/report/export runtime commands.
 7. Run the `profile-report` runtime command to write `.engram/profile/profile-report.md`.

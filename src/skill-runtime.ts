@@ -769,12 +769,15 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .description("Write a profile-aware extraction prompt for assistant skills")
     .requiredOption("--profile-state <path>", "Path to .engram/profile/profile-state.json")
     .requiredOption("--out <path>", "Prompt markdown output path")
-    .option("--chunk <path>", "Text of the current chunk for registry matching")
+    .option("--chunk <path>", "Current text or image artifact")
+    .option("--source <path>", "Source artifact when the text chunk is a separate file")
     .option("--file-type <type>", "Chunk file type", "document")
     .action((opts) => {
       const context = loadProfileRuntimeContext(opts.profileState);
       const prompt = opts.chunk ? buildProfileChunkPrompt(context, {
-        filePath: opts.chunk, fileType: opts.fileType, text: readFileSync(resolve(opts.chunk), "utf-8"),
+        filePath: opts.source ?? opts.chunk,
+        fileType: opts.fileType,
+        text: opts.fileType === "image" ? undefined : readFileSync(resolve(opts.chunk), "utf-8"),
       }) : buildProfileExtractionPrompt(context);
       writeFileSync(resolve(opts.out), prompt, "utf-8");
       console.log(`Profile prompt written to ${resolve(opts.out)}`);
