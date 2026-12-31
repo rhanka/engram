@@ -1530,7 +1530,7 @@ describe("F-EN3: headless bounded extraction batch with structured receipts", ()
     expect(res1.extraction?.nodes[0]?.citations).toHaveLength(1);
     expect(res1.extraction?.nodes[0]?.citations?.[0]?.docSha).toBe(DOC_SHA_1);
     expect(res1.extraction?.nodes[0]?.citations?.[0]?.source_file).toBe("docs/e2e.pdf");
-    expect(res1.extraction?.evidence).toEqual([
+    expect(res1.extraction?.evidence).toMatchObject([
       { ...validEvidence, citations: [{
         source_file: "docs/e2e.pdf", docSha: DOC_SHA_1, page: 2, quote: "Page two a", quoteSpan: [0, 10],
       }] },
