@@ -149,9 +149,9 @@ function resolvePortableCheckDir(inputPath?: string): string {
   const resolved = resolve(inputPath ?? ".");
   if (existsSync(resolved) && statSync(resolved).isDirectory()) {
     if (basename(resolved) === DEFAULT_ENGRAM_STATE_DIR) return resolved;
-    const nested = join(resolved, DEFAULT_ENGRAM_STATE_DIR);
+    const nested = resolveEngramPaths({ root: resolved }).stateDir;
     if (existsSync(nested) && statSync(nested).isDirectory()) return nested;
-    if (inputPath === undefined) return join(resolved, DEFAULT_ENGRAM_STATE_DIR);
+    if (inputPath === undefined) return nested;
     return resolved;
   }
   if (existsSync(resolved) && statSync(resolved).isFile()) return dirname(resolved);
@@ -3132,7 +3132,7 @@ export async function main(): Promise<void> {
       "Never runs semantic extraction (LLM-backed); prints the exact next command to run for that step.",
     )
     .option("--config <path>", "Explicit Engram project configuration path")
-    .option("--out-dir <path>", "State output directory relative to root or absolute")
+    .option("--out-dir <path>", "State output directory relative to the current working directory or absolute")
     .option("--extraction <path>", "Override extraction JSON path used by the ontology-output step")
     .option("--scope <mode>", scopeOptionDescription())
     .option("--all", "Alias for --scope all")
@@ -3166,7 +3166,7 @@ export async function main(): Promise<void> {
       const scopeSelection = resolveConfiguredInputScopeSelection(projectConfig, opts);
       const dataprepResult = await runConfiguredDataprep(root, {
         ...(opts.config ? { configPath: resolve(opts.config) } : {}),
-        ...(opts.outDir ? { stateDir: opts.outDir } : {}),
+        ...(opts.outDir ? { stateDir: resolve(opts.outDir) } : {}),
         scope: scopeSelection.mode,
         scopeSource: scopeSelection.source,
       });
@@ -3558,11 +3558,12 @@ export async function main(): Promise<void> {
   program
     .command("merge-graphs <graphs...>")
     .description("Merge two or more graph.json files into one cross-repo graph")
-    .option("--out <path>", "Merged graph output path", ".engram/merged-graph.json")
+    .option("--out <path>", "Merged graph output path, defaulting to merged-graph.json in the state directory")
     .action(async (graphs: string[], opts) => {
       try {
         const { mergeGraphsFromFiles } = await import("./merge-graphs.js");
-        const result = mergeGraphsFromFiles({ inputs: graphs, out: opts.out });
+        const out = opts.out ?? join(resolveEngramPaths().stateDir, "merged-graph.json");
+        const result = mergeGraphsFromFiles({ inputs: graphs, out });
         console.log(`Merged ${result.graphCount} graphs -> ${result.nodeCount} nodes, ${result.edgeCount} edges`);
         console.log(`Written to: ${result.out}`);
       } catch (err) {
@@ -5212,7 +5213,7 @@ export async function main(): Promise<void> {
     .description(
       "Bundle the prebuilt studio SPA + data artifacts into <out> as a self-contained static studio (openable via any static server)",
     )
-    .option("--state <dir>", "engram state dir (must contain graph.json)", DEFAULT_ENGRAM_STATE_DIR)
+    .option("--state <dir>", "engram state dir (must contain graph.json)")
     .option("--profile <path>", "Optional ontology profile YAML; emits class-hierarchies.json when the profile carries a class_hierarchies block")
     .option("--no-single-file", "Skip the self-contained studio.html; emit only the multi-file bundle")
     .option("--full-offline", "Inline graph.json + entities.json into studio.html too (not just the scene) so the offline studio needs zero network")
@@ -5221,7 +5222,7 @@ export async function main(): Promise<void> {
     .option("--sources-root <dir>", "Root the relative source_file locators resolve against (default: the parent of --state)")
     .action(async (out, opts) => {
       try {
-        const stateDir = resolve(opts.state ?? DEFAULT_ENGRAM_STATE_DIR);
+        const stateDir = opts.state ? resolve(opts.state) : resolveEngramPaths().stateDir;
         const outDir = resolve(out);
         const { buildStaticStudio, StudioSpaNotBuiltError } = await import("./studio-export.js");
         try {

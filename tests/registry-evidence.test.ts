@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { build, buildFromJson, buildMerge } from "../src/build.js";
 import { citationToCitedSourceRef, validateCitedSourceRef } from "../src/cited-source-refs.js";
+import { main as runCli } from "../src/cli.js";
 import { buildRegistryIndex, resolveEntityCandidate } from "../src/entity-linking.js";
 import { toJson } from "../src/export.js";
 import { normalizeOntologyProfile } from "../src/ontology-profile.js";
@@ -11,6 +13,7 @@ import { resolveEngramPaths } from "../src/paths.js";
 import { normalizeProjectConfig } from "../src/project-config.js";
 import { loadProfileRegistries, registryRecordsToExtraction } from "../src/profile-registry.js";
 import { validateProfileExtraction } from "../src/profile-validate.js";
+import { main as runSkillRuntime } from "../src/skill-runtime.js";
 import type { Extraction } from "../src/types.js";
 
 const registryPath = resolve("tests/fixtures/registry-evidence/parts.csv");
@@ -20,7 +23,7 @@ function profile() {
   const normalized = normalizeOntologyProfile({
     id: "pump-guide",
     version: 1,
-    node_types: { Part: { registry: "parts", linking: { preset: "gazetteer-exact" } } },
+    node_types: { Part: { registry: "parts", linking: { preset: "gazetteer-exact" } }, Procedure: {} },
     relation_types: {},
     registries: {
       parts: {
@@ -113,13 +116,60 @@ describe("registry and citation regressions", () => {
     const documentary = { ...node!, registry_id: undefined, registry_record_id: undefined };
     expect(validateProfileExtraction({ ...registryExtraction, nodes: [documentary] }, context).issues)
       .toContainEqual(expect.objectContaining({ code: "missing_evidence_ref" }));
-    const unknown = { ...node!, registry_record_id: "missing" };
-    expect(validateProfileExtraction({ ...registryExtraction, nodes: [unknown] }, context).issues)
-      .toContainEqual(expect.objectContaining({ code: "unknown_registry_record_ref" }));
+    const cases = [
+      { candidate: { ...node!, node_type: "Procedure" }, context, registryIssue: "incompatible_registry_ref" },
+      { candidate: { ...node!, registry_record_id: "missing" }, context, registryIssue: "unknown_registry_record_ref" },
+      { candidate: node!, context: { profile: normalized }, registryIssue: undefined },
+    ];
+    for (const { candidate, context, registryIssue } of cases) {
+      const result = validateProfileExtraction({ ...registryExtraction, nodes: [candidate] }, context);
+      expect(result.valid).toBe(false);
+      expect(result.issues.map(issue => issue.code)).toEqual(expect.arrayContaining([
+        "missing_evidence_ref", "missing_citation_source_file", "missing_citation_page",
+        ...(registryIssue ? [registryIssue] : []),
+      ]));
+    }
+  });
+
+  it.each(["cli", "skill-runtime"])("checks registry attestations through %s", async (command) => {
+    const dir = mkdtempSync(join(tmpdir(), "registry-validation-"));
+    const normalized = profile();
+    const registryExtraction = registryRecordsToExtraction(loadProfileRegistries(normalized), normalized);
+    const profileState = join(dir, "profile-state.json");
+    const input = join(dir, "input.json");
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const exit = vi.spyOn(process, "exit").mockImplementation((code) => { throw new Error(`exit ${code}`); });
+    const argv = process.argv;
+    const options = ["--profile-state", profileState, "--input", input, "--json"];
+    const validate = () => {
+      if (command === "skill-runtime") return runSkillRuntime(["node", "engram", "profile-validate-extraction", ...options]);
+      process.argv = ["node", "engram", "profile", "validate-extraction", ...options];
+      return runCli();
+    };
+    try {
+      writeFileSync(profileState, "{}");
+      writeFileSync(join(dir, "ontology-profile.normalized.json"), JSON.stringify(normalized));
+      writeFileSync(join(dir, "registry-extraction.json"), JSON.stringify(registryExtraction));
+      writeFileSync(input, JSON.stringify(registryExtraction));
+      await validate();
+      expect(JSON.parse(log.mock.lastCall![0]).valid).toBe(true);
+
+      registryExtraction.nodes[0]!.registry_record_id = "missing";
+      writeFileSync(input, JSON.stringify(registryExtraction));
+      await expect(validate()).rejects.toThrow("exit 1");
+      expect(JSON.parse(log.mock.lastCall![0]).issues).toContainEqual(
+        expect.objectContaining({ code: "unknown_registry_record_ref" }),
+      );
+    } finally {
+      process.argv = argv;
+      log.mockRestore();
+      exit.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("writes referenced citations and quotes on nodes and edges in graph.json", () => {
-    const dir = mkdtempSync(resolve("tests/fixtures/registry-evidence/.graph-"));
+    const dir = mkdtempSync(join(tmpdir(), "registry-graph-"));
     const graphPath = join(dir, "graph.json");
     try {
       const extraction = documentaryExtraction();
@@ -158,13 +208,16 @@ describe("registry and citation regressions", () => {
     }
   });
 
-  it("normalizes a standalone image to page one and validates PDF page numbers", () => {
-    const image = { source_file: "pump.PNG", sourceUrl: "https://example.test/pump.PNG", quote: "Intake" };
+  it("requires explicit page one on standalone images and normalizes numbered pages", () => {
+    const image = { source_file: "pump.WebP", sourceUrl: "https://example.test/pump.WebP", quote: "Intake" };
     const pdf = { ...image, source_file: sourceFile, sourceUrl: "https://example.test/pump.pdf" };
-    expect(citationToCitedSourceRef(image).page).toBe(1);
+    expect(citationToCitedSourceRef(image).page).toBeUndefined();
+    expect(validateCitedSourceRef(citationToCitedSourceRef(image)).ok).toBe(false);
+    expect(validateCitedSourceRef(citationToCitedSourceRef({ ...image, page: "01" })).ok).toBe(true);
     expect(citationToCitedSourceRef({ ...pdf, page: "02" }).page).toBe(2);
     expect(citationToCitedSourceRef({ ...pdf, page: "2oops" }).page).toBeUndefined();
     expect(validateCitedSourceRef(citationToCitedSourceRef({ ...image, page: 2 })).ok).toBe(false);
+    expect(validateCitedSourceRef(citationToCitedSourceRef({ ...image, modality: "pdf", page: 2 })).ok).toBe(true);
     expect(validateCitedSourceRef(citationToCitedSourceRef({ ...pdf, page: 2 })).ok).toBe(true);
 
     const extraction = documentaryExtraction();
@@ -173,5 +226,10 @@ describe("registry and citation regressions", () => {
     extraction.edges = [];
     expect(validateProfileExtraction(extraction, { profile: profile() }).issues)
       .toContainEqual(expect.objectContaining({ code: "invalid_citation_page" }));
+    extraction.evidence = [];
+    extraction.nodes[0]!.citations = [{ ...image, page: "01" }, { ...pdf, page: "02" }];
+    expect(buildFromJson(extraction).getNodeAttribute("pump", "citations")).toEqual([
+      { ...image, page: 1 }, { ...pdf, page: 2 },
+    ]);
   });
 });

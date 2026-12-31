@@ -1,4 +1,4 @@
-import { citationHasNumberedPages, normalizedCitationPage } from "./cited-source-refs.js";
+import { citationHasNumberedPages, isSinglePageImageCitation, normalizedCitationPage } from "./cited-source-refs.js";
 import { withEvidenceCitations } from "./evidence-citations.js";
 import { validateExtraction } from "./validate.js";
 import type { MetamodelTemplateDocument, StateMachineDecl } from "./metamodel/types.js";
@@ -104,14 +104,18 @@ function validateCitations(
   required = true,
 ): void {
   const entityCitations = citations(entity);
+  let missingImagePage = false;
   entityCitations.forEach((citation, index) => {
-    if (citation.page === undefined || !citationHasNumberedPages(citation) || normalizedCitationPage(citation) !== undefined) return;
+    if (!citationHasNumberedPages(citation) || normalizedCitationPage(citation) !== undefined) return;
+    const pageMissing = citation.page === undefined;
+    if (pageMissing && !isSinglePageImageCitation(citation)) return;
+    missingImagePage ||= pageMissing;
     const path = `${where.path}.citations[${index}].page`;
     addIssue(issues, {
       ...where,
       path,
       severity: "error",
-      code: "invalid_citation_page",
+      code: pageMissing ? "missing_citation_page" : "invalid_citation_page",
       message: `${path} must be a positive integer (1 for a single-page image)`,
     });
   });
@@ -131,7 +135,7 @@ function validateCitations(
     const hasPage = entityCitations.some(citation => citationHasNumberedPages(citation)
       ? normalizedCitationPage(citation) !== undefined
       : typeof citation.page === "number" || Boolean(stringValue(citation.page)));
-    if (!hasPage) {
+    if (!hasPage && !missingImagePage) {
       addIssue(issues, {
         severity: "error",
         code: "missing_citation_page",
@@ -187,8 +191,8 @@ function validateStatus(
 
 function buildEvidenceIds(extraction: Extraction): Set<string> {
   const ids = new Set<string>();
-  for (const evidence of extraction.evidence ?? []) {
-    if (typeof evidence.id === "string" && evidence.id.trim()) ids.add(evidence.id.trim());
+  for (const evidence of Array.isArray(extraction.evidence) ? extraction.evidence : []) {
+    if (typeof evidence?.id === "string" && evidence.id.trim()) ids.add(evidence.id.trim());
   }
   return ids;
 }
@@ -242,14 +246,15 @@ function validateEvidenceRefs(
 
 function validateRegistryRefs(
   node: GraphNode,
+  nodeType: string,
   profile: NormalizedOntologyProfile,
   registryRecords: Map<string, Set<string>> | undefined,
   issues: ProfileValidationIssue[],
   index: number,
-): void {
+): boolean {
   const registryId = stringValue(node.registry_id);
   const recordId = stringValue(node.registry_record_id);
-  if (!registryId && !recordId) return;
+  if (!registryId && !recordId) return false;
   const nodePath = `nodes[${index}]`;
   if (!Object.hasOwn(profile.registries, registryId)) {
     addIssue(issues, {
@@ -259,9 +264,19 @@ function validateRegistryRefs(
       path: nodePath,
       nodeId: node.id,
     });
-    return;
+    return false;
   }
-  if (!registryRecords || !recordId) return;
+  if (profile.node_types[nodeType]?.registry !== registryId || profile.registries[registryId]?.node_type !== nodeType) {
+    addIssue(issues, {
+      severity: "error",
+      code: "incompatible_registry_ref",
+      message: `${nodePath} node_type ${nodeType} is not bound to registry ${registryId}`,
+      path: nodePath,
+      nodeId: node.id,
+    });
+    return false;
+  }
+  if (!registryRecords || !recordId) return false;
   if (!registryRecords.get(registryId)?.has(recordId)) {
     addIssue(issues, {
       severity: "error",
@@ -270,7 +285,9 @@ function validateRegistryRefs(
       path: nodePath,
       nodeId: node.id,
     });
+    return false;
   }
+  return true;
 }
 
 function isStateMachineDecl(value: unknown): value is StateMachineDecl {
@@ -498,7 +515,7 @@ function validateNode(
     issues,
     { nodeId: node.id, path: nodePath },
   );
-  validateRegistryRefs(node, profile, registryRecords, issues, index);
+  const registryAttested = validateRegistryRefs(node, nodeType, profile, registryRecords, issues, index);
   const evidencePolicy = profile.evidence_policy ?? {
     require_evidence_refs: false,
     min_refs: 0,
@@ -507,8 +524,6 @@ function validateNode(
   };
   const registryId = stringValue(node.registry_id);
   const recordId = stringValue(node.registry_record_id);
-  const registryAttested = Boolean(recordId && Object.hasOwn(profile.registries, registryId)
-    && (!registryRecords || registryRecords.get(registryId)?.has(recordId)));
   const evidenceRequired = !registryAttested && evidencePolicy.require_evidence_refs
     && (evidencePolicy.node_types.length === 0 || evidencePolicy.node_types.includes(nodeType));
   validateEvidenceRefs(node, profile, evidenceIds, issues, { nodeId: node.id, path: nodePath }, {

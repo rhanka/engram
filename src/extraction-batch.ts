@@ -42,7 +42,8 @@ import {
   extractionCitationKey,
   unionExtractionCitations,
 } from "./citations.js";
-import { withEvidenceCitations } from "./evidence-citations.js";
+import { evidenceCitations, withEvidenceCitations, withNumericPage } from "./evidence-citations.js";
+import { registryRecordsToExtraction } from "./profile-registry.js";
 import { mergeExtractionsWithCitations, mergeExtractionsWithCitationsPrepared } from "./extract-git.js";
 import type {
   ExtractionMergeConflict,
@@ -1308,10 +1309,11 @@ function processCitationsForItem(
   if (!Array.isArray(citations)) return undefined;
   const kept: OntologyCitation[] = [];
 
-  for (const cit of citations) {
-    if (!isPlainObject(cit)) continue;
-    const pageLoc = locatorPart(cit.page as string | number | null | undefined);
-    const pageText = pageTextByLocator.get(pageLoc);
+  for (const citation of citations) {
+    if (!isPlainObject(citation)) continue;
+    const cit = withNumericPage(citation);
+    const pageText = pageTextByLocator.get(locatorPart(citation.page))
+      ?? pageTextByLocator.get(locatorPart(cit.page));
     if (pageText === undefined) {
       stats.unknownPage = true;
       continue;
@@ -1356,6 +1358,7 @@ function processCitationsForItem(
 function validateAndPruneChunkExtraction(params: {
   rawParsed: unknown;
   sortedProfile: NormalizedOntologyProfile;
+  registryExtraction?: Extraction;
   pageTextByLocator: ReadonlyMap<string, string>;
   normalizedDocSha: Digest;
   sourceFile: string;
@@ -1384,12 +1387,7 @@ function validateAndPruneChunkExtraction(params: {
     return { ok: false, row: 17, reason: "fragment must be a plain object" };
   }
 
-  const fragment = withEvidenceCitations(structuredClone(params.rawParsed) as unknown as Extraction);
-  // Citation locators now pass through the batch checks below. Keep the IDs
-  // for profile validation without letting it rehydrate an unchecked locator.
-  if (Array.isArray(fragment.evidence)) {
-    fragment.evidence = fragment.evidence.filter(record => typeof record?.id === "string").map(({ id }) => ({ id }));
-  }
+  const fragment = structuredClone(params.rawParsed) as unknown as Extraction;
   const initialItemCount =
     (Array.isArray(fragment.nodes) ? fragment.nodes.length : 0) +
     (Array.isArray(fragment.edges) ? fragment.edges.length : 0);
@@ -1400,6 +1398,21 @@ function validateAndPruneChunkExtraction(params: {
     unknownPage: false,
     outOfBounds: false,
   };
+
+  if (Array.isArray(fragment.evidence)) {
+    for (const record of fragment.evidence) {
+      if (!isPlainObject(record)) continue;
+      const citations = evidenceCitations(record);
+      if (citations.length === 0) continue;
+      record.citations = processCitationsForItem(
+        citations,
+        params.pageTextByLocator,
+        params.normalizedDocSha,
+        params.sourceFile,
+        citStats,
+      );
+    }
+  }
 
   if (Array.isArray(fragment.nodes)) {
     for (const node of fragment.nodes) {
@@ -1441,9 +1454,10 @@ function validateAndPruneChunkExtraction(params: {
   }
 
   // 3. Profile validation & per-item pruning + cascade (§3(d).3)
+  const validationContext = { profile: params.sortedProfile, registryExtraction: params.registryExtraction };
   let val1;
   try {
-    val1 = validateProfileExtraction(fragment, { profile: params.sortedProfile });
+    val1 = validateProfileExtraction(fragment, validationContext);
   } catch (err) {
     return {
       ok: false,
@@ -1601,7 +1615,7 @@ function validateAndPruneChunkExtraction(params: {
     // Re-validate once after pruning
     let val2;
     try {
-      val2 = validateProfileExtraction(fragment, { profile: params.sortedProfile });
+      val2 = validateProfileExtraction(fragment, validationContext);
     } catch (err) {
       return {
         ok: false,
@@ -1625,7 +1639,7 @@ function validateAndPruneChunkExtraction(params: {
 
   return {
     ok: true,
-    extraction: fragment,
+    extraction: withEvidenceCitations(fragment),
     diagnostics: chunkDiagnostics,
   };
 }
@@ -2071,6 +2085,10 @@ async function extractDocumentBatchInternal(
       defineOwnProp(promptRegistriesIdentityMap, regId, "absent");
     }
   }
+
+  const registryExtraction = Object.keys(sortedPromptRegistries).length > 0
+    ? registryRecordsToExtraction(sortedPromptRegistries, bundleCheck.sortedProfile)
+    : undefined;
 
   // Build ExtractionIdentityInput (§3(d).6) and normalize/compute key (Row 2)
   const identityInput: ExtractionIdentityInput = {
@@ -2690,6 +2708,7 @@ async function extractDocumentBatchInternal(
             const chunkCheck = validateAndPruneChunkExtraction({
               rawParsed: parsedJson,
               sortedProfile: bundleCheck.sortedProfile,
+              registryExtraction,
               pageTextByLocator,
               normalizedDocSha: normId.docSha,
               sourceFile,
