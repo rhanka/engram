@@ -1,13 +1,13 @@
 # SPEC — Unique, repository-qualified graph ids and a graph header
 
 Status: **DRAFT — design only, no implementation. Owner decisions: section 6.** The credentials fix (lot 0a)
-needs none of them. D3 comes before lot 0b, D2 before lot 1, D1, D5 and D6 before lot 2, D8 before lot 3, D4
+needs none of them. D3 comes before lot 0b, D2 and D9 before lot 1, D1, D5 and D6 before lot 2, D8 before lot 3, D4
 before lot 6, D7 before lot 10. Sections 1 to 5 describe the recommended options; another answer changes the
 parts named in its row.
 
-Date: 2026-12-30, round 3
+Date: 2026-12-30, round 3. D9 was added on 2027-01-01, after the last review.
 
-Baseline: `main` at `c1eb50222` (package 0.38.0). Every `file:line` below is at this commit.
+Baseline: `main` at `7bd269b28` (package 0.38.0). Every `file:line` below is at this commit.
 
 Origin: request E1 of the Sentropic session, for the owner's ontology indexing. Related:
 `spec/SPEC_ID_DIFF_REPUBLISH_GUARD.md`, which blocks a publication when ids move; section 4.1 gives it
@@ -285,6 +285,11 @@ The nine other prefixes of that map take the forms above when it is wired: `file
 
     `given:` is for records that come from no file. Planning records are the known case: they arrive by
     `engram build --fragment plan.json` with their own keys, such as `lot-1` (`docs/plan-graph.md:3`).
+19. **The field `key`**, with D9(a). A `given:` record can also hold `key`: the text that people, documents and
+    saved views cite, such as `sample-repo/payments`. It is not the `<key>` of the id, which is the `id` that the
+    program wrote. Engram keeps it in the graph as it was written, character for character, and never makes one. One
+    repository and one owner hold a `key` on one record only (section 3); two repositories can hold the same one. On
+    any other record, `key` is an ordinary field, and no lookup reads it.
 
 ### 1.3 Names that are shared
 
@@ -322,7 +327,8 @@ replaces `inferCommonRoot`, `remapFileNodeIds`, `buildCodeFileNodeIdMap` and the
 - A rebuild of one file uses the table of all files, so its ids do not change (F3). It also drops the records of a
   file that is no longer in the table, and those that a changed file does not give any more (section 3). Today only
   the records of deleted code files go (`src/semantic-cleanup.ts:85-94`): the record of a deleted document would
-  stay, and the count of the second criterion would be wrong.
+  stay, and the count of the second criterion would be wrong. With D9(a), a `given:` record stays, whatever its
+  `source_file`.
 - An import is resolved in the table. Today `./x.js` becomes `x.ts` without a look at the disk
   (`src/extract-core.ts:934-941`), and other languages keep only a module name (1.3), which meets a file or a
   stub by chance. Edges that existed by chance go away: lot 3 gives the counts before and after.
@@ -504,6 +510,7 @@ The table is about the records of one run, and of graphs that are merged.
 | Same id, same anchor | One thing. The records are joined field by field. A value read by code wins over any other; then the one of the first source file by code unit; then the first by canonical JSON. The other value is recorded. The label and the `place` of a prose record count as one field: taken from two records, they could lead the resolver to another id |
 | Same id, other anchor, id made from code | **Error `graph-id-collision`.** Both records are named. Nothing is written; the old graph stays |
 | Same `registry_` id, other `registry_id`, `registry_record_id` or `registry_partition` | Same error. The id folds the keys `A-1` and `A_1` into one, and the second row is skipped without a message (`src/profile-registry.ts:160-161`). It also leaves out the partition (`src/profile-registry.ts:171`), which other code counts as a part of the identity (`src/build.ts:210-212`, `src/entity-linking.ts:808-809`). A partition that is missing on one side is not another one |
+| With D9(a): the same `key` on two `given:` ids of one repository and one owner, or two `key`s on one `given:` id | Same error. When a fragment updates a graph, the check is made on the result: a new `key` on one id is a later reading |
 | Two prose records at one place, not kept apart by a term | One record. The other label becomes an alias. The diagnostic `prose-same-place` is recorded |
 | An id outside the forms and the table of 1.1 | It is resolved by its door (1.2, item 18), or the record is refused with a diagnostic |
 | An edge or a hyperedge that names a record that is not there | Dropped, with the diagnostic `edge-end-missing`. Today there is no message (`src/graph.ts:337`, `src/relation-replay.ts:42`) |
@@ -557,6 +564,10 @@ The skills call the function instead of their own `seen` sets. The optional pass
    model, community labels, reconciliation decisions. A prose record gets its place from the quote of its
    citation, else from its label when the file holds it word for word, else a `legacy:` id and the status
    `unresolved`, until a model reads its file again. The share of the last case is `unknown`: the dry run gives it.
+   With D9(a), a record that a program wrote is not prose: the converter takes its fragment again, with
+   `--fragment <file> --owner <name>` once for each owner, and gives each record the id of that door (1.2, item
+   18). All its fields stay. The converter stops when a record holds a `key` and is in no fragment, and names it:
+   the user gives the fragment, or accepts the rules for prose.
 5. **`split`.** What the old record held goes to the new record that has its `source_file`. An edge that ends on
    the old id is decided by its own `source_file`. If that is not enough, it is listed, not guessed.
 6. **Reading a `split` entry later.** An erasure goes to **all** the targets: an erased record must never come back.
@@ -577,6 +588,10 @@ The last column is the lot that does the work.
 **Lookup order**, for every program that takes an id: exact id; id without its repository; old id, in the table;
 key of a `given:` record; label. The first step that finds something decides. Several matches in that step, or
 a `split` entry: the answer is a list, never the first one.
+
+With D9(a), the key of a `given:` record is the end of its id without the escapes, or its field `key`. A caller can
+ask for this field only, so that an old id with the same text does not answer first, and can name a repository and
+an owner.
 
 #### Files and formats
 
@@ -615,7 +630,7 @@ file is about 7.9 MB. The digest is part of the new format.
 | Consumer | What breaks | Answer | Lot |
 | --- | --- | --- | --- |
 | Wiki | Old ids in the analysis file are dropped with a count, and the export throws when none is left (`src/wiki.ts:404-427`) | The converter translates the analysis file | 7 |
-| Sheets | An older graph is refused (`src/sheets-projection.ts:66`). Two rows of one id are joined (`src/sheets-projection.ts:80`). `resolveEntityReference` already takes a list of moves and refuses an ambiguous one (`src/sheets-projection.ts:124-137`) | Section 3 for the rows. The table gives that list | 8 |
+| Sheets | An older graph is refused (`src/sheets-projection.ts:66`). Two rows of one id are joined (`src/sheets-projection.ts:80`). `resolveEntityReference` already takes a list of moves and refuses an ambiguous one (`src/sheets-projection.ts:124-137`) | Section 3 for the rows. The table gives that list. With D9(a), `key` joins the kept fields (`src/sheets-projection.ts:19`) | 8 |
 | Cypher, Spanner, GraphML, SVG, canvas | They write ids and no header (`src/export.ts:453`, `src/export.ts:604`, `src/export.ts:735`, `src/export.ts:795`, `src/export.ts:903`). Cypher and Spanner add to what the database holds (`src/export.ts:462`, `src/export.ts:636`), so old rows stay beside new ones | The headers are written where the format has a place for them (comment, metadata). The Cypher and Spanner files say in their first lines that the old graph must be removed first | 8 |
 | Push to Neo4j | The mode is fixed to `merge` (`src/export.ts:724`): old rows stay | The options take a mode; `replace` after a migration | 8 |
 | PostgreSQL, SQLite, Neo4j and Spanner mirrors | The default mode is `merge` (`src/storage/postgres.ts:1082`, `src/storage/sqlite.ts:764`, `src/storage/neo4j.ts:410`, `src/storage/spanner.ts:528`): old rows stay. Their row about the graph has no place for a header (`src/storage/postgres.ts:991-996`, `src/storage/neo4j.ts:336-340`) | Push in `replace` mode after a migration. That row also holds the headers | 8 |
@@ -633,7 +648,7 @@ file is about 7.9 MB. The digest is part of the new format.
 | Ids in MCP answers | Cut at 256 characters (`src/serve.ts:228-230`, `src/security.ts:377-389`): a cut id cannot be used in the next call | Not cut | 8 |
 | CLI `path`, `explain`, `tree` | Only labels and sources are compared (`src/cli.ts:569-585`) | Lookup order | 8 |
 | Studio, old links | `?node=` (`src/ontology-studio.ts:646-650`) and `/api/ontology/entity/<id>` (`src/ontology-studio.ts:661-666`) find nothing. Exported pages hold old ids (`src/studio-export.ts:631-640`) | Lookup order. Pages are exported again | 8 |
-| Studio, new ids | They hold `/`, `#` and `%`, and can end in `.ts`. Today the studio reads the prefix `class:` in an id (`studio/src/lib/classNodes.js:181`) and shows the id in its panel (`studio/src/components/EntityPanel.svelte:138`) | The studio takes every id as an opaque string: it reads nothing in it, builds none from another, and shows it only in its technical part (studio contract agreed with the design system, `CONTRAT.md`, section 16, point 2). What it shows comes from fields such as `label`, `source_file` and `repo`. The client encodes an id once and the server decodes it once, as today (`studio/src/lib/api.js:217`, `src/ontology-studio.ts:663`). An id never goes into a client route, where a last part with an extension is taken for a file (`src/studio-assets.ts:118-122`): it goes into the query, like `?node=` | 8 |
+| Studio, new ids | They hold `/`, `#` and `%`, and can end in `.ts`. Today the studio reads the prefix `class:` in an id (`studio/src/lib/classNodes.js:181`) and shows the id in its panel (`studio/src/components/EntityPanel.svelte:138`) | The studio takes every id as an opaque string: it reads nothing in it, builds none from another, and shows it only in its technical part (studio contract agreed with the design system, `CONTRAT.md`, section 16, point 2). What it shows comes from fields such as `label`, `source_file` and `repo`. With D9(a), the scene also carries `key` (`src/studio-scene.ts:257-299`, `studio/src/lib/graphAdapter.js:83`). The client encodes an id once and the server decodes it once, as today (`studio/src/lib/api.js:217`, `src/ontology-studio.ts:663`). An id never goes into a client route, where a last part with an extension is taken for a file (`src/studio-assets.ts:118-122`): it goes into the query, like `?node=` | 8 |
 
 #### Producers and packages
 
@@ -702,6 +717,7 @@ another answer changes.
 | **D6** | Git history by default | **(a)** Commits that the read commit reaches, no branch record: criterion 4 holds between two clones. By default the Git-flow view then draws the longest line as trunk (`spec/SPEC_GITFLOW_VIEW.md:53-57`), without branch names or unmerged branches, and `ON_BRANCH` (`src/extract-git.ts:1325-1336`), `FROM_BRANCH` and `INTO_BRANCH` edges are gone. An option brings branches back and lists them in `refs`. **(b)** Active branches, as today: the view and these edges stay, but criterion 4 fails when a local branch moves or 30 days pass | **(a)** | 2.1, 4.2, 5 |
 | **D7** | Release | **(a)** 0.39.0, with the converter in the same release. **(b)** 1.0.0: a clearer sign, but it also promises the stability of every other contract. In both cases the table stays readable for as long as annotation entries hold old ids; only the converter can retire | **(a)** | 4.3 |
 | **D8** | API | **(a)** Calls keep their form. `extract(paths)` finds the top level and the key itself, and options can set them. `extract` makes the header and `buildFromJson` carries it; `toJson` refuses a graph that has none, so a program that makes a graph by hand fails when it runs, with a message that names the function to call. `codeFileNodeId` and `buildCodeFileNodeIdMap` are removed for the table of 1.4. **(b)** The key, for `extract`, and the header, for `toJson`, become mandatory arguments: each caller must change, the script of E1 included, and TypeScript shows where | **(a)** | 2.1, 4.2 |
+| **D9** | Graph written by hand, where each element has its own `id` and `key` | **(a)** The id changes and the field `key` is guaranteed: kept as it was written, held by one record only for one repository and one owner, and found by a lookup, as the own id is. Only a tool outside Engram that compares ids as text must change: it reads `key`, or translates once with the table. With D5(a), one `key` on two ids stops the build or the merge, also when an element gets a new own id and keeps its `key`. **(b)** The id also stays as written, in a graph declared as hand-written: a tool that compares ids keeps working, but 1.1 needs a form without a prefix, known by a field and not by its text, and two graphs that hold one own id can no longer be merged. The changes for `key` are still needed. **(c)** The field `key` becomes the end of the id: one name for each element, but the own id then counts in its fragment only. A view that cites the own id of an element added after the migration finds nothing, and an edge to an element that is not in the fragment is dropped | **(a)** | 1.1, 1.2, 1.4, 2.2, 3, 4 |
 
 Not open, because E1 or the brief settles them: the repository is in the id of each file, of each symbol and of
 each thing read in prose; the model never gives an id; nothing is overwritten in silence; each graph has a header.
@@ -815,6 +831,19 @@ each thing read in prose; the model never gives an id; nothing is overwritten in
   context) gives only ids that the table or a form knows. A symbol of `registry.ts` is not taken for a registry row.
 - T26 Planning records: `plan.json` with an owner gives `given:` ids; `engram plan blocked-by lot-1` and the MCP tool
   find them by key; without an owner the file is refused with a clear message.
+- T27 Keys written by hand, with D9(a). A fragment with an owner holds `el-1` and `el-2`, both labelled `Payments`,
+  with the keys `sample-repo/payments` and `other-repo/payments`, an edge between them, and a `source_file` that is
+  not in the table of 1.4.
+  - After the build, a hook rebuild, a Git merge, `merge-graphs` and the converter, each is there once, with its own
+    `key`. The scene and the rows of Sheets hold it.
+  - `el-1`, `sample-repo/payments` and the new id find the same record in the CLI, in each MCP tool of 4.2 and in the
+    Studio. In a graph without the table of 4.1, an own id equal to the `key` of another record gives a list of two.
+  - Two repositories with one `key`, merged: two records. The `key` gives a list; with a repository, one record.
+  - `graph-id-collision`, old graph intact: one `key` on two ids, in one fragment or between a fragment and the
+    graph; two keys on one id, in two versions of a graph. In a later fragment, a new `key` on one id replaces the
+    old one.
+  - The converter stops on a record that holds a `key` and is in no fragment. A `key` that a model writes on a prose
+    record changes no answer.
 
 These tests pin the old form and change with it: `tests/extract-file-node-id-spec.test.ts:33`,
 `tests/extract-root-symbol-ids.test.ts:28`, `tests/extract-dart-stem-ids.test.ts:29`.
@@ -828,13 +857,13 @@ Each lot starts with its failing tests. One subject for each commit.
 | 0a | Credentials in the repository key. **The only part that can ship before the rest** | T18 (secrets) |
 | 0b | Rest of the key: `insteadOf`, `%XX`, first commit, optional key | T17, T18 |
 | 1 | Module of forms: make, read, escape, table of the other prefixes. No caller | T4, T25 |
-| 2 | Header: type, strict reader, order, commit at the start, one version helper. Admission function. No caller | T6, T12 (units) |
+| 2 | Header: type, strict reader, order, commit at the start, one version helper. Admission function. No caller | T6, T12, T27 (units) |
 | 3 | Table of file ids; paths from Git; AST, Git and corpus code on it; names of 1.3; imports; Git history; counts of edges before and after | T1, T2, T3, T7, T8, T9 |
 | 4 | Build, load and write: admission, header, format `/3`, one marker, `topo/3` in the six places, time slice. **Ships with lot 3**, never alone | T1, T3, T6, T13, T23 (signature, slice) |
 | 5 | `merge-graphs`, merge driver and its hook, hyperedges, communities | T11, T12, T13, T14, T15 |
-| 6 | Prose: handles, one resolver at every door, quotes, places, terms, doors, fragment validator, description prompts, skills, caches | T5, T7 (records of a model), T22, T26 |
-| 7 | Converter and table; descriptions, citations, labels, analysis, flows, reconciliation | T19, T20 |
-| 8 | Consumers: MCP, CLI, Studio, memory, annotations, exports, mirrors, erasures, vectors, file names | T20, T21, T23, T24 |
+| 6 | Prose: handles, one resolver at every door, quotes, places, terms, doors, the field `key` (D9), fragment validator, description prompts, skills, caches | T5, T7 (records of a model), T22, T26, T27 |
+| 7 | Converter and table; descriptions, citations, labels, analysis, flows, reconciliation | T19, T20, T27 |
+| 8 | Consumers: MCP, CLI, Studio, memory, annotations, exports, mirrors, erasures, vectors, file names | T20, T21, T23, T24, T27 |
 | 9 | Determinism | T16, T17 |
 | 10 | Documentation, changelog, graphs of this repository, `engram-live` prerelease, release | T10 |
 
@@ -847,7 +876,8 @@ Lots 0b and 3 to 9 are one release: a graph between two of them would hold both 
 - `unverified`: the consequences marked *(by reading)*. T3, T7, T8 and T22 settle them.
 - `unknown`: uses of exact ids in other repositories; the share of prose records that end as `unresolved` or
   `quote-ambiguous`; the extra output tokens of the quotes and of `block`; the number of edges that existed only
-  by a collision; whether a graph that was already published holds a token.
+  by a collision; whether a graph that was already published holds a token; whether the programs that write a `key`
+  give the same own ids at each run (D9).
 - Not covered: ids inside the ontology output (mentions, evidence, canonical entities, and relation ids that hash
   them, `src/ontology-output.ts:396-404`); what the batch path does after its chunks are joined; `source_file` of PDF,
   OCR and transcript texts; terms in a language written without spaces, which are never found; the ids that the corpus
@@ -860,4 +890,7 @@ Lots 0b and 3 to 9 are one release: a graph between two of them would hold both 
 - Not covered: a `registry_` id holds no repository. In a merged graph, two repositories with one registry name and
   one row key share a record: right for a shared registry, wrong for two different ones. The values that differ are
   recorded (section 3).
+- Not covered by D9(a): a `key` on an edge or a hyperedge; the Cypher and GraphML files, which write a closed list of
+  fields (`src/export.ts:462`, `src/export.ts:771-774`); the removal of a `given:` record that its program no longer
+  gives. It stays in the graph with its `key`, as today (`src/build.ts:514-536`).
 - Out of scope: request E2.
