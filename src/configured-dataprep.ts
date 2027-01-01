@@ -1,11 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { detect } from "./detect.js";
-import { inspectInputScope } from "./input-scope.js";
-import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
-import { loadOntologyProfile } from "./ontology-profile.js";
-import { loadProfileRegistries, registryRecordsToExtraction } from "./profile-registry.js";
+import { inspectInputScope, resolveConfiguredInputScopeSelection } from "./input-scope.js";
+import { discoverProjectConfig } from "./project-config.js";
+import { preflightConfiguredProfile } from "./profile-preflight.js";
 import { resolveEngramPaths, type EngramPaths } from "./paths.js";
 import { prepareSemanticDetection } from "./semantic-prepare.js";
 import type {
@@ -57,6 +56,7 @@ export interface ConfiguredDataprepOptions {
   incremental?: boolean;
   scope?: EngramInputScopeMode;
   scopeSource?: InputScopeSource;
+  scopeOptions?: { scope?: string; all?: boolean };
   semanticPrepare?: (
     detection: DetectionResult,
     options: SemanticPreparationOptions,
@@ -270,6 +270,14 @@ function dataprepReport(result: ConfiguredDataprepResult): string {
   const registryLines = Object.entries(result.profileState.registry_counts)
     .map(([registryId, count]) => `- ${registryId}: ${count} records`)
     .join("\n");
+  const pdfNotes = result.semanticPreparation.pdfArtifacts.flatMap((artifact) => {
+    const source = relative(result.root, artifact.sourceFile);
+    return [
+      ...(artifact.warning ? [`- ${source}: ${artifact.warning}`] : []),
+      ...(artifact.pagesWithoutImages ?? []).map(({ page, reason }) =>
+        `- ${source}${page === undefined ? "" : ` page ${page}`} without an image: ${reason.replace(/\s+/g, " ")}`),
+    ];
+  });
   return [
     `# Engram Profile Dataprep Report`,
     ``,
@@ -292,6 +300,7 @@ function dataprepReport(result: ConfiguredDataprepResult): string {
     `## Local Preparation`,
     `- Transcripts: ${result.semanticPreparation.transcriptPaths.length}`,
     `- PDF artifacts: ${result.semanticPreparation.pdfArtifacts.length}`,
+    ...pdfNotes,
     ``,
   ].join("\n");
 }
@@ -310,7 +319,9 @@ export async function runConfiguredDataprep(
   options: ConfiguredDataprepOptions = {},
 ): Promise<ConfiguredDataprepResult> {
   const resolvedRoot = resolve(root);
-  const loadedProjectConfig = loadProjectConfig(resolveConfigPath(resolvedRoot, options));
+  const { projectConfig: loadedProjectConfig, profile, registries, registryExtraction } = await preflightConfiguredProfile(
+    resolveConfigPath(resolvedRoot, options), resolvedRoot, options.profilePath,
+  );
   const projectConfig = options.stateDir
     ? {
       ...loadedProjectConfig,
@@ -320,43 +331,34 @@ export async function runConfiguredDataprep(
       },
     }
     : loadedProjectConfig;
-  const profile = loadOntologyProfile(options.profilePath ?? projectConfig.profile.resolvedPath, {
-    projectConfig,
-  });
-  const authorityRegistries = profile.annotation_authority
-    ? loadProfileRegistries(profile, (await import("./annotation-authority/identities.js"))
-      .collisionDecider(profile, resolvedRoot, projectConfig.inputs.registrySources))
-    : undefined;
   const paths = resolveEngramPaths({ root: resolvedRoot, stateDir: projectConfig.outputs.state_dir });
   const inputs = buildConfiguredDetectionInputs(projectConfig);
-  const scopeMode = options.scope ?? projectConfig.inputs.scope;
+  const scopeSelection = resolveConfiguredInputScopeSelection(projectConfig, options.scopeOptions ?? {});
+  const scopeMode = options.scope ?? scopeSelection.mode;
   const scopeSource = options.scope
     ? (options.scopeSource ?? "cli")
-    : (options.scopeSource ?? projectConfig.inputs.scope_source);
-  const rootDetections = inputs.detectRoots
-    .filter((detectRoot) => existsSync(detectRoot))
-    .map((detectRoot) => {
-      const inventory = inspectInputScope(detectRoot, {
-        mode: scopeMode,
-        source: scopeSource,
-      });
-      return detect(detectRoot, {
-        followSymlinks: options.followSymlinks,
-        candidateFiles: inventory.candidateFiles,
-        candidateRoot: inventory.scope.git_root ?? detectRoot,
-        scope: inventory.scope,
-      });
+    : (options.scopeSource ?? scopeSelection.source);
+  const rootDetections = inputs.detectRoots.map((detectRoot) => {
+    const inventory = inspectInputScope(detectRoot, {
+      mode: scopeMode,
+      source: scopeSource,
     });
+    return detect(detectRoot, {
+      followSymlinks: options.followSymlinks,
+      candidateFiles: inventory.candidateFiles,
+      candidateRoot: inventory.scope.git_root ?? detectRoot,
+      scope: inventory.scope,
+    });
+  });
   const detection = applyConfiguredExcludes(mergeDetections(rootDetections, resolvedRoot), projectConfig);
   const semanticPrepare = options.semanticPrepare ?? prepareSemanticDetection;
   const semanticPreparation = await semanticPrepare(detection, {
     transcriptOutputDir: paths.transcriptsDir,
     pdfOutputDir: join(paths.convertedDir, "pdf"),
     pdfOcrMode: projectConfig.dataprep.pdf_ocr as PdfOcrMode,
+    fullPageScreenshotVision: projectConfig.dataprep.full_page_screenshot_vision,
     incremental: options.incremental,
   });
-  const registries = authorityRegistries ?? loadProfileRegistries(profile);
-  const registryExtraction = registryRecordsToExtraction(registries, profile);
   const baseResult: Omit<ConfiguredDataprepResult, "profileState"> = {
     root: resolvedRoot,
     paths,

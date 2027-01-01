@@ -102,6 +102,8 @@ function relationEndpoints(relation: OntologyRelationType, field: "source" | "ta
 
 function normalizeRelation(relation: OntologyRelationType): NormalizedOntologyRelationType {
   return {
+    ...(typeof relation.description === "string" ? { description: relation.description } : {}),
+    ...(isRecord(relation.attributes) ? { attributes: structuredClone(relation.attributes) } : {}),
     source_types: relationEndpoints(relation, "source"),
     target_types: relationEndpoints(relation, "target"),
     requires_evidence: relation.requires_evidence === true,
@@ -375,11 +377,12 @@ export function validateOntologyProfile(profile: OntologyProfile): string[] {
     const enums = Object.assign(Object.create(null), model.enums);
     errors.push(...validateModelEnums(model.enums, "data_model.enums"));
     const start = errors.length;
-    for (const [nodeTypeId, nodeType] of Object.entries(nodeTypes)) {
+    const modelNodes = nodeTypes as Record<string, ModelNode>;
+    for (const [nodeTypeId, nodeType] of Object.entries(modelNodes)) {
       const attrErrors = validateModelAttributes(nodeType.attributes, enums, `node_types.${nodeTypeId}.attributes`);
       errors.push(...attrErrors, ...(attrErrors.length === 0 ? validateModelKeys({ attributes: nodeType.attributes!, key: nodeType.key, unique: nodeType.unique }, `node_types.${nodeTypeId}`) : []));
     }
-    if (errors.length === start) errors.push(...validateModelFkEdges(nodeTypes, relationTypes, relationEndpoints, enums), ...validateModelRegistries(nodeTypes as Record<string, ModelNode>, registries));
+    if (errors.length === start) errors.push(...validateModelFkEdges(modelNodes, relationTypes, relationEndpoints, enums), ...validateModelRegistries(modelNodes, registries));
   }
 
   if (typeof profile.id !== "string" || profile.id.trim().length === 0) {
@@ -625,7 +628,17 @@ export function hashOntologyProfile(
     return resolveAuthoredProfile(profile)?.digest ?? semanticProfileDigest(profile);
   }
   const h = createHash("sha256");
-  h.update(JSON.stringify(stableForHash(profile)));
+  // Legacy normalization historically omitted relation descriptions. Keep that
+  // hash preimage while exposing the descriptions to extraction prompts.
+  const relationTypes = profile.relation_types;
+  const hashProfile = relationTypes === undefined ? profile : {
+    ...profile,
+    relation_types: Object.fromEntries(Object.entries(relationTypes).map(([id, relation]) => {
+      const { description: _description, ...semantic } = relation;
+      return [id, semantic];
+    })),
+  };
+  h.update(JSON.stringify(stableForHash(hashProfile)));
   return h.digest("hex");
 }
 

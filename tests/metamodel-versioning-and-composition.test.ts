@@ -4149,13 +4149,15 @@ describe("metamodel versioning and composition (Lot 0.3)", () => {
         expect(outcome(validateCrossLineageComposition(tooDeep))).toEqual(refusedAt(beyond));
       });
 
-      it("exports no function that takes a raw document besides its entries: the Lot 0.2 helpers are imported, never re-exported", async () => {
+      it("exports no alternate gate entry that bypasses document admission", async () => {
         const functionsOf = (module: Record<string, unknown>) => Object.keys(module).filter((name) => typeof module[name] === "function").sort();
         const gate = await import("../src/metamodel/semver-gate.js");
         // `checkDocument` and `classifyProjectedDocuments` take branded documents only (the compile-time proof above),
         // `unfailing` takes none; the five others are entries. Lot 0.2's `validateVersionProgression` and
         // `diffMetamodelDocuments` throw on the round-4 M-1 parent: exported from here, either would be a way around.
-        expect(functionsOf(gate)).toEqual(["admitContext", "checkDocument", "classifyProjectedDocuments", "classifyV1Compatibility", "diffSemVerDocuments", "evaluateSemVerGate", "projectDocument", "unfailing"]);
+        // Profile preflight shares the schema via a diagnostic-only key walker.
+        // It cannot admit, brand, or classify a document.
+        expect(functionsOf(gate)).toEqual(["admitContext", "checkDocument", "classifyProjectedDocuments", "classifyV1Compatibility", "diffSemVerDocuments", "evaluateSemVerGate", "projectDocument", "unfailing", "unknownOntologyProfileKeys"]);
         expect(functionsOf(await import("../src/metamodel/composition.js"))).toEqual(["validateCrossLineageComposition"]);
         // The two entry steps the composition check shares are total on their own. A record's document stays opaque
         // to `admitContext`: only `projectDocument` reads one.

@@ -1,4 +1,7 @@
+import { dirname } from "node:path";
 import { citationHasNumberedPages, isSinglePageImageCitation, normalizedCitationPage } from "./cited-source-refs.js";
+import { resolvePdfArtifactOrigin } from "./converted-provenance.js";
+import { attributeDeclarations, checkAttributes } from "./communication/attributes.js";
 import { withEvidenceCitations } from "./evidence-citations.js";
 import { validateExtraction } from "./validate.js";
 import type { MetamodelTemplateDocument, StateMachineDecl } from "./metamodel/types.js";
@@ -7,7 +10,9 @@ import type {
   GraphEdge,
   GraphNode,
   NormalizedOntologyProfile,
+  NormalizedProjectConfig,
   OntologyRelationCardinality,
+  OntologyAttributes,
 } from "./types.js";
 
 export const INVALID_RELATION_CARDINALITY = "MM_REL_INVALID_CARDINALITY";
@@ -58,10 +63,13 @@ export interface ProfileValidationIssue {
 
 export interface ProfileValidationContext {
   profile: NormalizedOntologyProfile;
+  projectConfig?: Pick<NormalizedProjectConfig, "configDir">;
   registryExtraction?: Extraction;
   /** When supplied, only these registries are complete enough to check for missing records. */
   loadedRegistryIds?: readonly string[];
   metamodelTemplate?: MetamodelTemplateDocument;
+  /** Set to false when a caller applies its own attribute rules. */
+  validateAttributes?: boolean;
 }
 
 export interface ProfileValidationResult {
@@ -101,6 +109,7 @@ function addIssue(
 function validateCitations(
   entity: Record<string, unknown>,
   profile: NormalizedOntologyProfile,
+  root: string | undefined,
   issues: ProfileValidationIssue[],
   where: { nodeId?: string; edgeIndex?: number; path: string },
   required = true,
@@ -108,20 +117,49 @@ function validateCitations(
   const entityCitations = citations(entity);
   const requiresPage = required && profile.citation_policy.minimum_granularity === "page";
   let missingImagePage = false;
+  let hasPage = false;
   entityCitations.forEach((citation, index) => {
-    if (!citationHasNumberedPages(citation) || normalizedCitationPage(citation) !== undefined) return;
+    const source = stringValue(citation.source_file);
+    const origin = resolvePdfArtifactOrigin(source, root);
+    const locator = origin ? { ...citation, modality: "pdf", source_file: origin.original } : citation;
+    if (!citationHasNumberedPages(locator)) {
+      hasPage ||= typeof citation.page === "number" || Boolean(stringValue(citation.page));
+      return;
+    }
+    const page = normalizedCitationPage(locator);
+    if (page !== undefined && (origin?.page === undefined || page === origin.page)) {
+      hasPage = true;
+      return;
+    }
     const pageMissing = citation.page === undefined;
-    if (pageMissing && (!requiresPage || !isSinglePageImageCitation(citation))) return;
-    missingImagePage ||= pageMissing;
     const path = `${where.path}.citations[${index}].page`;
+    const pdf = origin?.original ?? [source, citation.rawRef, citation.sourceUrl, citation.source_url]
+      .find((value) => typeof value === "string" && /\.pdf(?:[?#]|$)/i.test(value));
+    if (pageMissing && pdf) {
+      addIssue(issues, { ...where, path, severity: "warning", code: "missing_citation_page",
+        message: `${path} is missing the original PDF page (${pdf})` });
+      return;
+    }
+    const singleImage = isSinglePageImageCitation(locator);
+    if (pageMissing && (!requiresPage || !singleImage)) return;
+    missingImagePage ||= pageMissing;
     addIssue(issues, {
       ...where,
       path,
       severity: "error",
       code: pageMissing ? "missing_citation_page" : "invalid_citation_page",
-      message: `${path} must be a positive integer (1 for a single-page image)`,
+      message: origin?.page ? `${path} must be ${origin.page} for this PDF page image`
+        : `${path} must be a positive integer (1 for a single-page image)`,
     });
   });
+  if (entityCitations.length === 0 && required) {
+    const source = stringValue(entity.source_file);
+    const pdf = resolvePdfArtifactOrigin(source, root)?.original ?? (/\.pdf$/i.test(source) ? source : undefined);
+    if (pdf) {
+      addIssue(issues, { ...where, severity: "warning", code: "missing_citation_page",
+        message: `${where.path} is missing the original PDF page (${pdf})` });
+    }
+  }
   if (!required) return;
   if (profile.citation_policy.require_source_file) {
     if (entityCitations.length === 0 || !entityCitations.some((citation) => stringValue(citation.source_file))) {
@@ -134,18 +172,13 @@ function validateCitations(
     }
   }
 
-  if (requiresPage) {
-    const hasPage = entityCitations.some(citation => citationHasNumberedPages(citation)
-      ? normalizedCitationPage(citation) !== undefined
-      : typeof citation.page === "number" || Boolean(stringValue(citation.page)));
-    if (!hasPage && !missingImagePage) {
-      addIssue(issues, {
-        severity: "error",
-        code: "missing_citation_page",
-        message: `${where.path} must include a page-level citation`,
-        ...where,
-      });
-    }
+  if (requiresPage && !hasPage && !missingImagePage) {
+    addIssue(issues, {
+      severity: "error",
+      code: "missing_citation_page",
+      message: `${where.path} must include a page-level citation`,
+      ...where,
+    });
   }
 }
 
@@ -489,6 +522,7 @@ function validateNodeStateMachines(
 function validateNode(
   node: GraphNode,
   profile: NormalizedOntologyProfile,
+  root: string | undefined,
   evidenceIds: Set<string>,
   registryRecords: Map<string, Set<string>> | undefined,
   loadedRegistryIds: ReadonlySet<string> | undefined,
@@ -536,7 +570,7 @@ function validateNode(
     required: evidenceRequired,
     minRefs: evidenceRequired ? evidencePolicy.min_refs : 0,
   });
-  validateCitations(node, profile, issues, { nodeId: node.id, path: nodePath }, !registryAttested);
+  validateCitations(node, profile, root, issues, { nodeId: node.id, path: nodePath }, !registryAttested);
 
   if (profileNodeType.registry && (!registryId || !recordId)) {
     addIssue(issues, {
@@ -568,6 +602,7 @@ function isProfileEdge(
 function validateEdge(
   edge: GraphEdge,
   profile: NormalizedOntologyProfile,
+  root: string | undefined,
   nodesById: Map<string, GraphNode>,
   evidenceIds: Set<string>,
   issues: ProfileValidationIssue[],
@@ -579,7 +614,7 @@ function validateEdge(
   if (!isProfileEdge(edge, profile, sourceNode, targetNode)) return;
 
   validateStatus(edge, profile, issues, { edgeIndex: index, path: edgePath });
-  validateCitations(edge, profile, issues, { edgeIndex: index, path: edgePath });
+  validateCitations(edge, profile, root, issues, { edgeIndex: index, path: edgePath });
 
   const relation = stringValue(edge.relation);
   const relationSpec = Object.hasOwn(profile.relation_types, relation) ? profile.relation_types[relation] : undefined;
@@ -721,12 +756,26 @@ function validateRelationCardinalities(
   }
 }
 
+function validateItemAttributes(
+  item: GraphNode | GraphEdge,
+  attributes: OntologyAttributes | undefined,
+  nodeType: (id: string) => string | undefined,
+  issues: ProfileValidationIssue[],
+  where: { path: string; nodeId?: string; edgeIndex?: number },
+): void {
+  for (const message of checkAttributes(item.attributes, attributeDeclarations(attributes), nodeType)) {
+    addIssue(issues, { ...where, severity: "error", code: "invalid_attribute", message: `${where.path}: ${message}` });
+  }
+}
+
 export function validateProfileExtraction(
   extraction: unknown,
   profileState: ProfileValidationContext,
 ): ProfileValidationResult {
   const profile = profileState.profile;
-  const baseErrors = validateExtraction(extraction);
+  const root = profileState.projectConfig?.configDir ?? (profile.sourcePath ? dirname(profile.sourcePath) : undefined);
+  const registryNodes = profileState.registryExtraction?.nodes;
+  const baseErrors = validateExtraction(extraction, registryNodes && new Set(registryNodes.map(({ id }) => id)));
   const issues: ProfileValidationIssue[] = baseErrors.map((message) => ({
     severity: "error",
     code: "base_schema",
@@ -735,16 +784,26 @@ export function validateProfileExtraction(
 
   if (baseErrors.length === 0) {
     const typed = withEvidenceCitations(extraction as Extraction);
-    const nodesById = new Map<string, GraphNode>();
+    const nodesById = new Map(registryNodes?.map((node) => [node.id, node]));
+    for (const node of typed.nodes) nodesById.set(node.id, node);
+    const nodeType = (id: string) => nodesById.get(id)?.node_type;
     const evidenceIds = buildEvidenceIds(typed);
     const registryRecords = buildRegistryRecords(profileState.registryExtraction);
     const loadedRegistryIds = profileState.loadedRegistryIds && new Set(profileState.loadedRegistryIds);
+    const validateAttributes = !profile.data_model && profileState.validateAttributes !== false;
     typed.nodes.forEach((node, index) => {
-      nodesById.set(node.id, node);
-      validateNode(node, profile, evidenceIds, registryRecords, loadedRegistryIds, issues, index, profileState.metamodelTemplate);
+      validateNode(node, profile, root, evidenceIds, registryRecords, loadedRegistryIds, issues, index, profileState.metamodelTemplate);
+      if (validateAttributes && node.node_type && Object.hasOwn(profile.node_types, node.node_type)) {
+        validateItemAttributes(node, profile.node_types[node.node_type]?.attributes, nodeType, issues,
+          { path: `nodes[${index}].attributes`, nodeId: node.id });
+      }
     });
     typed.edges.forEach((edge, index) => {
-      validateEdge(edge, profile, nodesById, evidenceIds, issues, index);
+      validateEdge(edge, profile, root, nodesById, evidenceIds, issues, index);
+      if (validateAttributes && Object.hasOwn(profile.relation_types, edge.relation)) {
+        validateItemAttributes(edge, profile.relation_types[edge.relation]?.attributes, nodeType, issues,
+          { path: `edges[${index}].attributes`, edgeIndex: index });
+      }
     });
     validateRelationCardinalities(typed, profile, issues, profileState.metamodelTemplate);
   }

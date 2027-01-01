@@ -24,7 +24,9 @@ function promptState() {
 
 describe("profile prompt builder", () => {
   it("builds a deterministic extraction prompt with profile constraints", () => {
-    const prompt = buildProfileExtractionPrompt(promptState(), {
+    const prompt = buildProfileChunkPrompt(promptState(), {
+      filePath: "manual.md", fileType: "document", text: "Replace the Demo Filter Cartridge.",
+    }, {
       maxRegistrySamplesPerRegistry: 1,
     });
 

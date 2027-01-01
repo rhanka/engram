@@ -5,7 +5,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import type { PdfPreparationArtifact } from "./pdf-ocr.js";
 import type { DetectionResult, NormalizedProjectConfig } from "./types.js";
 
-export type ImageDataprepSourceKind = "direct_image" | "ocr_crop";
+export type ImageDataprepSourceKind = "direct_image" | "ocr_crop" | "pdf_page";
 
 export interface ImageDataprepArtifact {
   id: string;
@@ -86,6 +86,7 @@ function pdfArtifactByImage(pdfArtifacts: PdfPreparationArtifact[]): Map<string,
     for (const imagePath of artifact.imagePaths ?? []) {
       map.set(resolve(imagePath), artifact);
     }
+    for (const { path } of artifact.pageImages ?? []) map.set(resolve(path), artifact);
   }
   return map;
 }
@@ -111,13 +112,14 @@ export function buildImageDataprepManifest(options: BuildImageDataprepManifestOp
   const artifacts: ImageDataprepArtifact[] = [];
 
   for (const imagePath of images) {
-    const pdfArtifact = byImage.get(resolve(imagePath));
-    const sourceKind: ImageDataprepSourceKind = pdfArtifact ? "ocr_crop" : "direct_image";
+    const pdfArtifact = byImage.get(imagePath);
+    const pdfPage = pdfArtifact?.pageImages?.find(({ path }) => resolve(path) === imagePath);
+    const sourceKind: ImageDataprepSourceKind = pdfPage ? "pdf_page" : pdfArtifact ? "ocr_crop" : "direct_image";
     artifacts.push({
       id: artifactId(imagePath, sourceKind),
       path: imagePath,
       source_file: pdfArtifact?.sourceFile ?? imagePath,
-      source_page: pdfArtifact ? sourcePage(imagePath, pdfArtifact.preflight.pageCount) : 1,
+      source_page: pdfPage?.page ?? (pdfArtifact ? sourcePage(imagePath, pdfArtifact.preflight.pageCount) : 1),
       source_sidecar: pdfArtifact?.markdownPath ?? null,
       source_kind: sourceKind,
       mime_type: mimeType(imagePath),
@@ -134,6 +136,7 @@ export function buildImageDataprepManifest(options: BuildImageDataprepManifestOp
         sourceFile: artifact.sourceFile,
         markdownPath: artifact.markdownPath,
         imagePaths: artifact.imagePaths,
+        pageImages: artifact.pageImages,
         status: artifact.status,
       })),
     })),

@@ -1,0 +1,15 @@
+version: 1
+ontology: {name: applications, label: Applications}
+profile: {path: ontology.yaml}
+inputs:
+  corpus: [documents]
+  registries:
+    - ../references/applications.csv
+    - ../references/roles.csv
+    - ../references/business-objects.csv
+    - ../references/data-objects.csv
+    - ../references/application-objects.csv
+    - ../references/document-dates.csv
+  links:
+    - {source: application-objects, relation: access, from: {registry: applications, column: application_id}, to: {registry: data-objects, column: object_id}}
+dataprep: {pdf_ocr: dry-run, full_page_screenshot_vision: true}

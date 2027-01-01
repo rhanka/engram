@@ -23,7 +23,14 @@ declare module "unpdf" {
     text: string | string[];
     totalPages: number;
   }
-  export function getDocumentProxy(data: Uint8Array): Promise<unknown>;
+  export function getDocumentProxy(data: Uint8Array): Promise<{
+    numPages: number;
+    getPage(page: number): Promise<{
+      getOperatorList(): Promise<{ fnArray: number[]; argsArray: unknown[][] }>;
+    }>;
+    destroy(): Promise<void>;
+  }>;
+  export function getResolvedPDFJS(): Promise<{ OPS: Readonly<Record<string, number>> }>;
   export function extractText(
     doc: unknown,
     options?: { mergePages?: boolean },

@@ -1,0 +1,8 @@
+version: 1
+ontology: {name: organisation, label: Organisation}
+profile: {path: ontology.yaml}
+inputs:
+  corpus: [documents]
+  registries:
+    - ../references/roles.csv
+dataprep: {pdf_ocr: dry-run, full_page_screenshot_vision: true}

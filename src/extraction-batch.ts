@@ -1369,7 +1369,8 @@ function validateAndPruneChunkExtraction(params: {
     } {
   // 1. Base & semantic fragment validation (Row 17)
   const semanticErrors = validateSemanticFragment(params.rawParsed);
-  const baseErrors = validateExtraction(params.rawParsed);
+  const registryNodes = params.validationContext.registryExtraction?.nodes;
+  const baseErrors = validateExtraction(params.rawParsed, registryNodes && new Set(registryNodes.map(({ id }) => id)));
   if (semanticErrors.length > 0 || baseErrors.length > 0) {
     const first = semanticErrors[0] ?? baseErrors[0] ?? "schema_validation_failed";
     return { ok: false, row: 17, reason: first };

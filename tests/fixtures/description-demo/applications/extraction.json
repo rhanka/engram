@@ -1,0 +1,120 @@
+{
+  "nodes": [
+    {
+      "id": "registry_applications_APP_01",
+      "label": "Order Desk",
+      "node_type": "application-component",
+      "file_type": "document",
+      "source_file": "documents/applications.md",
+      "citations": [
+        {
+          "source_file": "documents/applications.md"
+        }
+      ],
+      "registry_id": "applications",
+      "registry_record_id": "APP-01",
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026",
+        "hosting": "on-site"
+      }
+    },
+    {
+      "id": "applications_order_capture",
+      "label": "Order Capture",
+      "node_type": "application-service",
+      "file_type": "document",
+      "source_file": "documents/applications.md",
+      "citations": [
+        {
+          "source_file": "documents/applications.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "id": "registry_roles_ROLE_01",
+      "label": "Counter Clerk",
+      "node_type": "business-role",
+      "file_type": "document",
+      "source_file": "documents/applications.md",
+      "citations": [
+        {
+          "source_file": "documents/applications.md"
+        }
+      ],
+      "registry_id": "roles",
+      "registry_record_id": "ROLE-01"
+    },
+    {
+      "id": "registry_data_objects_DO_01",
+      "label": "Order Form",
+      "node_type": "data-object",
+      "file_type": "document",
+      "source_file": "documents/applications.md",
+      "citations": [
+        {
+          "source_file": "documents/applications.md"
+        }
+      ],
+      "registry_id": "data-objects",
+      "registry_record_id": "DO-01"
+    }
+  ],
+  "edges": [
+    {
+      "source": "registry_applications_APP_01",
+      "relation": "realization",
+      "target": "applications_order_capture",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/applications.md",
+      "citations": [
+        {
+          "source_file": "documents/applications.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "source": "registry_applications_APP_01",
+      "relation": "serving",
+      "target": "registry_roles_ROLE_01",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/applications.md",
+      "citations": [
+        {
+          "source_file": "documents/applications.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "source": "registry_applications_APP_01",
+      "relation": "access",
+      "target": "registry_data_objects_DO_01",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/applications.md",
+      "citations": [
+        {
+          "source_file": "documents/applications.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

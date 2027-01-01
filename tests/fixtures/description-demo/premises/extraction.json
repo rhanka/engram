@@ -1,0 +1,91 @@
+{
+  "nodes": [
+    {
+      "id": "registry_sites_SITE_01",
+      "label": "Maple Street Bakery",
+      "node_type": "location",
+      "file_type": "document",
+      "source_file": "documents/premises.md",
+      "citations": [
+        {
+          "source_file": "documents/premises.md"
+        }
+      ],
+      "registry_id": "sites",
+      "registry_record_id": "SITE-01",
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "id": "registry_sites_SITE_02",
+      "label": "Front Counter",
+      "node_type": "location",
+      "file_type": "document",
+      "source_file": "documents/premises.md",
+      "citations": [
+        {
+          "source_file": "documents/premises.md"
+        }
+      ],
+      "registry_id": "sites",
+      "registry_record_id": "SITE-02",
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "id": "registry_roles_ROLE_01",
+      "label": "Counter Clerk",
+      "node_type": "business-role",
+      "file_type": "document",
+      "source_file": "documents/premises.md",
+      "citations": [
+        {
+          "source_file": "documents/premises.md"
+        }
+      ],
+      "registry_id": "roles",
+      "registry_record_id": "ROLE-01"
+    }
+  ],
+  "edges": [
+    {
+      "source": "registry_sites_SITE_01",
+      "relation": "composition",
+      "target": "registry_sites_SITE_02",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/premises.md",
+      "citations": [
+        {
+          "source_file": "documents/premises.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    },
+    {
+      "source": "registry_sites_SITE_02",
+      "relation": "assignment",
+      "target": "registry_roles_ROLE_01",
+      "confidence": "EXTRACTED",
+      "source_file": "documents/premises.md",
+      "citations": [
+        {
+          "source_file": "documents/premises.md"
+        }
+      ],
+      "attributes": {
+        "reality": "existing",
+        "period": "January 2026"
+      }
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 
 import { compileNormalizerByNodeType } from "./entity-normalizer.js";
 import { distinctIdentityPairs } from "./annotation-authority/refusals.js";
+import { deepSortKeys } from "./graph-json-serialization.js";
+import { toProjectRelativePath } from "./portable-artifacts.js";
 import type { NormalizerByNodeType } from "./entity-normalizer.js";
 import type {
   Extraction,
@@ -31,6 +33,8 @@ export interface OntologyOutputConfig {
 export interface CompileOntologyOutputsOptions {
   outputDir: string;
   authorityRoot?: string;
+  /** Folder that contains engram.yaml. */
+  projectRoot?: string;
   /** Workspace-relative state directory used by exported references. */
   statePath?: string;
   extraction: Extraction;
@@ -123,6 +127,38 @@ function confidenceScore(value: GraphNode | GraphEdge): number | null {
 function sourceRef(file: string | undefined, location: string | undefined): string[] {
   if (!file) return [];
   return [location ? `${file}#${location}` : file];
+}
+
+const PATH_REFERENCE_FIELDS = new Set(["source_refs", "registry_refs", "evidence_refs"]);
+
+/** Project the output copy, including locators in verbatim observations and citations. */
+function projectPaths<T>(value: T, root: string): T {
+  if (Array.isArray(value)) return value.map((item) => projectPaths(item, root)) as T;
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => {
+    if (key === "source_file" && typeof item === "string") return [key, toProjectRelativePath(root, item)];
+    if (PATH_REFERENCE_FIELDS.has(key) && Array.isArray(item)) {
+      return [key, item.map((ref) => {
+        if (typeof ref !== "string" || (/^[\w+.-]+:/.test(ref) && !/^[A-Za-z]:[\\/]/.test(ref))) return ref;
+        const [file, ...location] = ref.split("#");
+        return [toProjectRelativePath(root, file!), ...location].join("#");
+      })];
+    }
+    return [key, key === "attributes" ? item : projectPaths(item, root)];
+  })) as T;
+}
+
+function hashExtraction(extraction: Extraction): string {
+  const { input_tokens: _input, output_tokens: _output, ...content } = extraction;
+  const canonical = deepSortKeys({ ...content, hyperedges: content.hyperedges ?? [] });
+  const sortRows = <T>(rows: T[]): T[] => rows
+    .map((row) => ({ row, key: JSON.stringify(row) }))
+    .sort((left, right) => compareText(left.key, right.key))
+    .map(({ row }) => row);
+  canonical.nodes = sortRows(canonical.nodes);
+  canonical.edges = sortRows(canonical.edges);
+  canonical.hyperedges = sortRows(canonical.hyperedges);
+  return sha256(JSON.stringify(canonical));
 }
 
 /** Separator `sourceRef` writes between a source file and its in-document location. */
@@ -357,6 +393,7 @@ function compileOccurrences(
   occurrences: TypedEntityOccurrenceV1[] | undefined,
   config: OntologyOutputConfig,
   outputDir: string,
+  root: string,
 ): { occurrences: TypedEntityOccurrenceV1[]; validationIssues: LinkValidationIssue[] } {
   // A standalone `engram link` run owns the canonical mention list. A later
   // ontology compile without an explicit occurrences input must not replace
@@ -368,7 +405,7 @@ function compileOccurrences(
       const existing = JSON.parse(readFileSync(existingPath, "utf-8")) as unknown;
       if (Array.isArray(existing)) {
         return {
-          occurrences: (existing as TypedEntityOccurrenceV1[]).slice().sort(compareOccurrences),
+          occurrences: projectPaths(existing as TypedEntityOccurrenceV1[], root).sort(compareOccurrences),
           validationIssues: [],
         };
       }
@@ -382,7 +419,7 @@ function compileOccurrences(
   const validationIssues: LinkValidationIssue[] = [];
   const validOccurrences: TypedEntityOccurrenceV1[] = [];
 
-  for (const occurrence of occurrences) {
+  for (const occurrence of projectPaths(occurrences, root)) {
     const issues = validateOccurrence(occurrence);
     validationIssues.push(...issues);
     if (issues.length === 0 && allowedTypes.has(occurrence.node_type)) {
@@ -461,13 +498,16 @@ export function compileOntologyOutputs(options: CompileOntologyOutputsOptions): 
     return { enabled: false, nodeCount: 0, relationCount: 0, wikiPageCount: 0, validationIssues: [], hierarchyArcCount: 0 };
   }
 
+  const root = options.projectRoot ?? options.authorityRoot ??
+    (options.profile.sourcePath ? dirname(options.profile.sourcePath) : process.cwd());
+  const extraction = projectPaths(options.extraction, root);
   const normalizers = compileNormalizerByNodeType(options.profile);
   const distinct = options.profile.annotation_authority && options.authorityRoot
     ? new Set(distinctIdentityPairs(options.profile, options.authorityRoot).map(pair => JSON.stringify([...pair].sort())))
     : undefined;
-  const { nodes, aliasIssues } = compileNodes(options.extraction, options.profile, options.config, normalizers, distinct);
-  const compiledOccurrences = compileOccurrences(options.occurrences, options.config, options.outputDir);
-  const relations = compileRelations(options.extraction, nodes, options.config);
+  const { nodes, aliasIssues } = compileNodes(extraction, options.profile, options.config, normalizers, distinct);
+  const compiledOccurrences = compileOccurrences(options.occurrences, options.config, options.outputDir, root);
+  const relations = compileRelations(extraction, nodes, options.config);
   const validationIssues = [...aliasIssues, ...compiledOccurrences.validationIssues];
   const wikiPageCount = writeWiki(options.outputDir, nodes, relations, options.config, options.descriptions);
 
@@ -492,7 +532,7 @@ export function compileOntologyOutputs(options: CompileOntologyOutputsOptions): 
   const statePath = options.statePath ?? ".engram";
   const manifest: Record<string, unknown> = {
     schema: "engram_ontology_outputs_v1",
-    graph_hash: sha256(JSON.stringify(options.extraction)),
+    graph_hash: hashExtraction(extraction),
     profile_hash: options.profile.profile_hash,
     generated_at: new Date().toISOString(),
     node_count: nodes.length,
@@ -503,8 +543,8 @@ export function compileOntologyOutputs(options: CompileOntologyOutputsOptions): 
   };
 
   if (hasHierarchies) {
-    manifest.hierarchies_path = hierarchiesPath;
-    manifest.hierarchy_index_path = hierarchyIndexPath;
+    manifest.hierarchies_path = toProjectRelativePath(root, hierarchiesPath);
+    manifest.hierarchy_index_path = toProjectRelativePath(root, hierarchyIndexPath);
   }
 
   writeJson(join(options.outputDir, "manifest.json"), manifest);

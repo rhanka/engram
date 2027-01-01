@@ -30,7 +30,8 @@ const legacyValid = (row: Record<string, unknown>) => !("legacy" in row) || type
 
 function nodeShape(n: GraphNode, profile: NormalizedOntologyProfile) {
   if (!isRecord(n) || !text(n.node_type) || !Object.hasOwn(profile.node_types, n.node_type)) return false;
-  const fields = profile.node_types[n.node_type]!.attributes!;
+  const fields = profile.node_types[n.node_type]?.attributes;
+  if (!Array.isArray(fields)) return false;
   return legacyValid(n) && Object.keys(n).every(k => nodeKeys.has(k) || fields.some(f => f.name === k))
     && fields.every(({ name, nullable, type }) => {
       const value = n[name];

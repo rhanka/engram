@@ -1,0 +1,3 @@
+id,name,alias,described_by,parent_id
+BO-01,Order,sale,data,
+BO-02,Order Line,line item,data,BO-01

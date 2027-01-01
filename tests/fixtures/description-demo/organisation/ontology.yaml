@@ -1,0 +1,24 @@
+metamodel_version: engram.metamodel/v1
+id: bakery.organisation
+version: "1.0.0"
+citation_policy: {minimum_granularity: file, require_source_file: true}
+node_types:
+  business-actor:
+    definition: Team or person that performs work.
+    attributes: &facts
+      reality: &reality {kind: enum, values: [existing, planned, proposed]}
+      period: &period {kind: string, description: The dates as the passage gives them.}
+  business-role:
+    definition: Responsibility assigned to an actor.
+    registry: roles
+    attributes: *facts
+relation_types:
+  assignment: {source_types: [business-actor], target_types: [business-role], attributes: *facts}
+  composition: {source_types: [business-actor], target_types: [business-actor], attributes: *facts}
+registries:
+  roles: {source: roles, id_column: id, label_column: name, alias_columns: [alias], node_type: business-role}
+outputs:
+  ontology:
+    enabled: true
+    relation_exports: [assignment, composition]
+    canonical_node_types: [business-actor, business-role]

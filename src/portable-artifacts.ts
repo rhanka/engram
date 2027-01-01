@@ -1,9 +1,10 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import type Graph from "graphology";
 
 import type { DetectionResult, Extraction } from "./types.js";
 import { prepareFreshExtraction } from "./graph.js";
+import { safeGitRevParse } from "./git.js";
 
 export type PortablePathIssueKind =
   | "absolute_path"
@@ -243,16 +244,40 @@ function isLikelyLocalAbsolutePath(value: string): boolean {
 
 function pathIssueKind(
   value: string,
+  escapesRoot: (path: string) => boolean,
   options: { embeddedText?: boolean } = {},
 ): PortablePathIssueKind | null {
-  if (value.startsWith("../") || value === "..") return "escaped_root_path";
   if (isAbsolute(value) || isWindowsAbsolutePath(value)) {
     if (options.embeddedText && !isWindowsAbsolutePath(value) && !isLikelyLocalAbsolutePath(value)) {
       return null;
     }
     return "absolute_path";
   }
+  const file = portablePath(value).split("#", 1)[0]!;
+  if (!/^[\w+.-]+:/.test(file) && file.split("/").includes("..") && escapesRoot(file)) {
+    return "escaped_root_path";
+  }
   return null;
+}
+
+function insideRoot(root: string, path: string): boolean {
+  const tail = relative(root, path);
+  return tail !== ".." && !tail.startsWith(`..${sep}`) && !isAbsolute(tail);
+}
+
+function escapedRepositoryPath(projectRoot: string, gitRoot: string | null, path: string): boolean {
+  const limit = gitRoot ?? projectRoot;
+  const target = resolve(projectRoot, path);
+  if (!insideRoot(limit, target)) return true;
+  // Check existing prefixes too, so a symlink cannot make a shared path point outside.
+  for (let prefix = target; insideRoot(limit, prefix); prefix = dirname(prefix)) {
+    try {
+      return !insideRoot(limit, realpathSync(prefix));
+    } catch {
+      if (prefix === limit) break;
+    }
+  }
+  return true;
 }
 
 function collectStringIssues(
@@ -260,10 +285,11 @@ function collectStringIssues(
   path: string,
   jsonPath: string | undefined,
   issues: PortablePathIssue[],
+  escapesRoot: (path: string) => boolean,
   options: { direct?: boolean; embeddedText?: boolean } = {},
 ): void {
   if (options.direct !== false) {
-    const directKind = pathIssueKind(value);
+    const directKind = pathIssueKind(value, escapesRoot);
     if (directKind) {
       issues.push({ path, jsonPath, value, kind: directKind });
       return;
@@ -273,7 +299,7 @@ function collectStringIssues(
   for (const match of value.matchAll(EMBEDDED_PATH_PATTERN)) {
     const candidate = match[2] ?? "";
     if (!candidate || hasSchemePrefix(value, match.index + (match[1]?.length ?? 0))) continue;
-    const kind = pathIssueKind(candidate, { embeddedText: options.embeddedText });
+    const kind = pathIssueKind(candidate, escapesRoot, { embeddedText: options.embeddedText });
     if (kind) {
       issues.push({ path, jsonPath, value: candidate, kind });
     }
@@ -285,27 +311,28 @@ function collectJsonIssues(
   path: string,
   jsonPath: string,
   issues: PortablePathIssue[],
+  escapesRoot: (path: string) => boolean,
 ): void {
   if (typeof value === "string") {
-    collectStringIssues(value, path, jsonPath, issues);
+    collectStringIssues(value, path, jsonPath, issues, escapesRoot);
     return;
   }
   if (Array.isArray(value)) {
-    value.forEach((item, index) => collectJsonIssues(item, path, `${jsonPath}[${index}]`, issues));
+    value.forEach((item, index) => collectJsonIssues(item, path, `${jsonPath}[${index}]`, issues, escapesRoot));
     return;
   }
   if (value && typeof value === "object") {
     for (const [key, item] of Object.entries(value)) {
-      collectStringIssues(key, path, jsonPath === "$" ? "$.<key>" : `${jsonPath}.<key>`, issues);
-      collectJsonIssues(item, path, jsonPath === "$" ? `$.${key}` : `${jsonPath}.${key}`, issues);
+      collectStringIssues(key, path, jsonPath === "$" ? "$.<key>" : `${jsonPath}.<key>`, issues, escapesRoot);
+      collectJsonIssues(item, path, jsonPath === "$" ? `$.${key}` : `${jsonPath}.${key}`, issues, escapesRoot);
     }
   }
 }
 
-function collectTextIssues(content: string, path: string, issues: PortablePathIssue[]): void {
+function collectTextIssues(content: string, path: string, issues: PortablePathIssue[], escapesRoot: (path: string) => boolean): void {
   const lines = content.split(/\r?\n/);
   for (let index = 0; index < lines.length; index += 1) {
-    collectStringIssues(lines[index] ?? "", path, `line:${index + 1}`, issues, {
+    collectStringIssues(lines[index] ?? "", path, `line:${index + 1}`, issues, escapesRoot, {
       direct: false,
       embeddedText: true,
     });
@@ -340,6 +367,10 @@ export function scanPortableEngramArtifacts(stateDir: string = ".engram"): Porta
   }
 
   const files: string[] = [];
+  const projectRoot = realpathSync(dirname(root));
+  const reportedGitRoot = safeGitRevParse(projectRoot, ["--show-toplevel"]);
+  const gitRoot = reportedGitRoot ? realpathSync(reportedGitRoot) : null;
+  const escapesRoot = (path: string) => escapedRepositoryPath(projectRoot, gitRoot, path);
   walkFiles(root, root, files);
   for (const relativePath of files.sort()) {
     if (isIgnoredLocalArtifact(relativePath)) {
@@ -355,13 +386,13 @@ export function scanPortableEngramArtifacts(stateDir: string = ".engram"): Porta
         const parsed = JSON.parse(content);
         // V2 retains verbatim edge provenance; inspect a copy of its locators.
         const inspected = relativePath === "graph.json" && parsed?.graph_format === "engram-graph/2"
-          ? projectGraphForPortableInspection(parsed, dirname(root)) : parsed;
-        collectJsonIssues(inspected, relativePath, "$", issues);
+          ? projectGraphForPortableInspection(parsed, projectRoot) : parsed;
+        collectJsonIssues(inspected, relativePath, "$", issues, escapesRoot);
       } catch {
-        collectTextIssues(content, relativePath, issues);
+        collectTextIssues(content, relativePath, issues, escapesRoot);
       }
     } else {
-      collectTextIssues(content, relativePath, issues);
+      collectTextIssues(content, relativePath, issues, escapesRoot);
     }
   }
 

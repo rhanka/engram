@@ -1,0 +1,46 @@
+metamodel_version: engram.metamodel/v1
+id: bakery.applications
+version: "1.0.0"
+citation_policy: {minimum_granularity: file, require_source_file: true}
+node_types:
+  application-service:
+    definition: Function that an application offers.
+    attributes: &facts
+      reality: &reality {kind: enum, values: [existing, planned, proposed]}
+      period: &period {kind: string, description: The dates as the passage gives them.}
+  application-component:
+    definition: Application used by people or by other applications.
+    registry: applications
+    attributes:
+      hosting: {kind: enum, values: [on-site, online]}
+      reality: *reality
+      period: *period
+  business-role:
+    definition: Defined in bakery.organisation.
+    registry: roles
+  business-object:
+    definition: Defined in bakery.data.
+    registry: business-objects
+  data-object:
+    definition: Defined in bakery.data.
+    registry: data-objects
+relation_types:
+  realization: {source_types: [application-component], target_types: [application-service], attributes: *facts}
+  serving: {source_types: [application-component, application-service], target_types: [business-role], attributes: *facts}
+  access: {source_types: [application-component, application-service], target_types: [business-object, data-object], attributes: *facts}
+registries:
+  applications: {source: applications, id_column: id, label_column: name, alias_columns: [alias], node_type: application-component}
+  roles: {source: roles, id_column: id, label_column: name, alias_columns: [alias], node_type: business-role}
+  business-objects: {source: business-objects, id_column: id, label_column: name, alias_columns: [alias], node_type: business-object}
+  data-objects: {source: data-objects, id_column: id, label_column: name, alias_columns: [alias], node_type: data-object}
+annotation_authority:
+  requires: {id: annotation-trust-feedback, version: 0.2.3}
+  root: {area: bakery, function: head-office}
+  tables: {sources: document-dates}
+  claim_kinds:
+    hosting: {on: application-component, value: hosting, compare: exact, qualifiers: [reality], area_from: everywhere, period_from: document-date}
+outputs:
+  ontology:
+    enabled: true
+    relation_exports: [realization, serving, access]
+    canonical_node_types: [application-service, application-component, business-role, business-object, data-object]
