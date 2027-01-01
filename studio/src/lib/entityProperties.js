@@ -1,7 +1,9 @@
+import { nodeType } from "./graphAdapter.js";
+
 // Top-level fields already consumed by the panel, canvas, or Studio controls.
 const studioFields = new Set([
   "attributes",
-  "id", "label", "title", "name", "node_type", "type", "kind", "file_type",
+  "id", "label", "title", "name", "node_type", "type", "file_type",
   "community", "community_name", "status", "confidence", "source_file", "source_location",
   "description", "rationale", "citations", "citation_count",
   "x", "y", "fx", "fy", "fixed", "weight", "shape", "group", "fill", "border", "forceBoxLabel",
@@ -24,31 +26,35 @@ function inlineValue(value) {
   if (Array.isArray(value)) return value.length ? "…" : null;
   if (isRecord(value)) return Object.keys(value).length ? "…" : null;
   if (typeof value === "string") return value.trim() ? value : null;
-  if (typeof value === "number" || typeof value === "boolean") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
   return null;
 }
 
-function propertyLines(value) {
-  if (Array.isArray(value)) {
-    const items = value.map(inlineValue).filter((item) => item !== null);
-    return items.length ? [items.join(", ")] : [];
-  }
-  if (isRecord(value)) {
-    return Object.entries(value).flatMap(([key, child]) => {
-      const inline = inlineValue(child);
-      return inline === null ? [] : [`${propertyLabel(key)}: ${inline}`];
-    });
-  }
-  const inline = inlineValue(value);
-  return inline === null ? [] : [inline];
+function listValue(values) {
+  return values.map(inlineValue).filter((item) => item !== null).join(", ") || null;
 }
 
-export function entityProperties(node) {
+function propertyValue(value) {
+  if (Array.isArray(value)) return listValue(value);
+  if (isRecord(value)) {
+    const lines = Object.entries(value).flatMap(([key, child]) => {
+      const inline = Array.isArray(child) ? listValue(child) : inlineValue(child);
+      return inline === null ? [] : [`${propertyLabel(key)}: ${inline}`];
+    });
+    return lines.join("\n") || null;
+  }
+  return inlineValue(value);
+}
+
+export function entityProperties(node, displayedType = nodeType(node)) {
   if (!isRecord(node)) return [];
   const attributes = isRecord(node.attributes) ? Object.entries(node.attributes) : [];
-  const fields = Object.entries(node).filter(([key]) => !studioFields.has(key));
+  const fields = Object.entries(node).filter(([key, value]) => {
+    if (key === "kind" && typeof value === "string" && value.trim() === displayedType) return false;
+    return !studioFields.has(key);
+  });
   return [...attributes, ...fields].flatMap(([key, value]) => {
-    const lines = propertyLines(value);
-    return lines.length ? [{ label: propertyLabel(key), lines }] : [];
+    const formatted = propertyValue(value);
+    return formatted === null ? [] : [{ label: propertyLabel(key), value: formatted }];
   });
 }

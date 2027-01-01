@@ -35,7 +35,8 @@
   } = $props();
 
   const node = $derived(focusId ? (indexNodes(graph).get(focusId) ?? null) : null);
-  const properties = $derived(entityProperties(propertyNode));
+  const type = $derived(nodeType(node));
+  const properties = $derived(entityProperties(propertyNode, type));
   const relations = $derived(focusId ? relationRowsFor(focusId, graph) : []);
   // SVELTE-2 + exhaustive-citations: the inline node.citations (K-bounded set)
   // renders INSTANTLY off the already-loaded graph. When the lazy entity sidecar
@@ -135,7 +136,7 @@
     </div>
   {:else}
     <header class="entity-head">
-      <p class="entity-kicker">{nodeType(node) ?? "Entity"}</p>
+      <p class="entity-kicker">{type ?? "Entity"}</p>
       {#if !hideTitle}
         <h2 class="entity-title">{nodeLabel(node)}</h2>
         <p class="entity-id">{node.id}</p>
@@ -182,11 +183,7 @@
             {#each properties as property}
               <div>
                 <dt>{property.label}</dt>
-                <dd>
-                  {#each property.lines as line}
-                    <span>{line}</span>
-                  {/each}
-                </dd>
+                <dd>{property.value}</dd>
               </div>
             {/each}
           </dl>
@@ -466,9 +463,7 @@
   .entity-properties dd {
     margin: 0;
     color: var(--st-semantic-text-primary, #0f172a);
-  }
-  .entity-properties dd span {
-    display: block;
+    white-space: pre-line;
   }
   .entity-cite-files,
   .entity-cite-passages {

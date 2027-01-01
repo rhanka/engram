@@ -37,20 +37,26 @@ function findTrigger(panel, title) {
 
 describe("EntityPanel Properties", () => {
   it("renders the selected record as text in an open section between Description and Relations", () => {
-    const graph = { nodes: [{
-      ...sceneNode,
-      attributes: { release_role: literal, enabled: false, options: { count: 0, nested: { secret: "hidden" } } },
+    const rawGraph = { nodes: [{
+      id: focusId,
+      kind: "worker",
+      attributes: {
+        release_role: literal,
+        enabled: false,
+        stages: { build: ["run-1", "run-2"], test: "unknown", nested: { secret: "hidden" } },
+      },
       path: longPath,
     }] };
-    const panel = renderPanel(graph, graph);
+    const panel = renderPanel({ nodes: [sceneNode] }, rawGraph);
+    expect(panel.querySelector(".entity-kicker").textContent).toBe("Component");
     const trigger = findTrigger(panel, "Properties");
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     const region = document.getElementById(trigger.getAttribute("aria-controls"));
     expect([...region.querySelectorAll("dt")].map((label) => label.textContent)).toEqual([
-      "release role", "enabled", "options", "path",
+      "release role", "enabled", "stages", "kind", "path",
     ]);
-    expect([...region.querySelectorAll("dd > span")].map((line) => line.textContent)).toEqual([
-      literal, "false", "count: 0", "nested: …", longPath,
+    expect([...region.querySelectorAll("dd")].map((value) => value.textContent)).toEqual([
+      literal, "false", "build: run-1, run-2\ntest: unknown\nnested: …", "worker", longPath,
     ]);
     expect(region.querySelector("strong")).toBeNull();
 
@@ -61,6 +67,12 @@ describe("EntityPanel Properties", () => {
     trigger.click();
     flushSync();
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("omits kind when it matches the type displayed by the panel", () => {
+    const rawGraph = { nodes: [{ id: focusId, type: "worker", kind: " Component " }] };
+    const panel = renderPanel({ nodes: [sceneNode] }, rawGraph);
+    expect(findTrigger(panel, "Properties")).toBeUndefined();
   });
 
   it("keeps the entity detail available when only the scene has the selected node", () => {
