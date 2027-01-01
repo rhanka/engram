@@ -4403,10 +4403,6 @@ export async function main(): Promise<void> {
         instructionDir: join(paths.stateDir, "label-instructions"),
       });
 
-      if (source === "llm" || source === "assistant") {
-        persistCommunityLabels(labels, paths.scratch.labels);
-      }
-
       const questions = suggestQuestions(G, communities, labels);
       const detection = {
         files: { code: [], document: [], paper: [], image: [], video: [] },
@@ -4433,6 +4429,9 @@ export async function main(): Promise<void> {
         },
       );
       assertGraphWritten(toJson(G, communities, paths.graph, { communityLabels: labels }), paths.graph);
+      if (source === "llm" || source === "assistant") {
+        persistCommunityLabels(labels, paths.scratch.labels);
+      }
       writeFileSync(paths.report, report, "utf-8");
       // Visual output: refresh the static Ontology Studio bundle (best-effort).
       await emitDefaultStaticStudio(paths.stateDir);
