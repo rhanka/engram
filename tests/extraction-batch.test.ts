@@ -359,7 +359,7 @@ function createManualClock(initialMs = 1_700_000_000_000) {
 const T9_SEMANTICS_GOLDEN = {
   semanticsVersion: "engram-extraction-semantics/3",
   schema: "engram_extraction_v1",
-  promptSha256: "dbb00967f7824a6d6bae83bb2a89fa9babbe7db1579ce53a12246fa9d7f53fa9",
+  promptSha256: "d994727c037eb284a1696fd6b6636d13fde134cbc0205ca9d512dc33888cd44c",
   splitterSha256: "70314067b7d76e961c8bdccaef3d9414a8e5c829c76082b457bdeae56d6d0b93",
 } as const;
 
