@@ -1,6 +1,5 @@
-import type { MetamodelVersion, Sha256Digest } from "./metamodel-contracts.js";
+import type { AttributeDecl, MetamodelVersion, Sha256Digest } from "./metamodel-contracts.js";
 import type { ModelAttribute, ModelEndpoints, ModelHeader, Names, Reference } from "./model-schemas.js";
-import type { AttributeDecl } from "./metamodel/types.js";
 
 /** File type classification for corpus files. */
 export enum FileType {
