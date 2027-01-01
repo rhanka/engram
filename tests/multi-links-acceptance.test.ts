@@ -144,6 +144,15 @@ describe("L0 writer inventory", () => {
     const source = readFileSync(new URL("./fixtures/multi-links/unsafe-raw-writer.ts.txt", import.meta.url), "utf8");
     expect(inventory("src/new-writer.ts", source).filter(s => !s.reason).map(s => s.kind)).toContain("raw-graph-writer");
   });
+  it("still rejects a raw graph write beside an inventoried report write", () => {
+    const source = `
+      fs.writeFileSync('.engram/GRAPH_REPORT.md', report);
+      fs.writeFileSync('.engram/GRAPH_REPORT.md', JSON.stringify(graph));
+    `;
+    const sites = applyAllowlist(inventory("src/skills/skill.md#script-3.js", source), allowances);
+    expect(sites).toMatchObject([{ reason: expect.any(String) }, { kind: "raw-graph-writer" }]);
+    expect(sites.filter(s => !s.reason).map(s => s.line)).toEqual([3]);
+  });
   const probes = [
     ["arbitrary document alias", "function saveSnapshot(raw, destination) { writeFileSync(destination, JSON.stringify(raw)); }", "raw-graph-writer"],
     ["arbitrary link alias", 'function change(raw) { for (const row of raw.links) row.confidence = "EXTRACTED"; }', "raw-edge-rewrite"],

@@ -3033,6 +3033,60 @@
     "count": 1
   },
   {
+    "file": "src/pdf-ocr.ts",
+    "line": 186,
+    "owner": "preparePdf",
+    "kind": "raw-graph-writer",
+    "fingerprint": "8faa168f61f62cf43c1870fc588d6a1d45e669274da520a68f3e2bbedca1c94b",
+    "reason": "Write converted PDF text as Markdown for extraction.",
+    "count": 1
+  },
+  {
+    "file": "src/pdf-ocr.ts",
+    "line": 253,
+    "owner": "preparePdf",
+    "kind": "raw-graph-writer",
+    "fingerprint": "31186a990ce38dca7423e2f83979fcbbb975af7db2f45fc72a75973acb9fdc4c",
+    "reason": "Write OCR text as Markdown for extraction.",
+    "count": 1
+  },
+  {
+    "file": "src/pdf-page-images.ts",
+    "line": 89,
+    "owner": "renderPage",
+    "kind": "raw-graph-writer",
+    "fingerprint": "a9272070f3dcd26a76916bb29a1a7752b01f0289ac3339810b68333978add394",
+    "reason": "Write PDF page image provenance metadata.",
+    "count": 1
+  },
+  {
+    "file": "src/profile-preflight.ts",
+    "line": 160,
+    "owner": "compileRegistryLinks",
+    "kind": "edge-row-constructor",
+    "fingerprint": "ed849856781df0732c097661554fed570ff0e10162cec4b870fc79a45693c8c9",
+    "reason": "Create registry extraction rows upstream of buildFromJson and its edge merger.",
+    "count": 1
+  },
+  {
+    "file": "src/profile-registry-remap.ts",
+    "line": 43,
+    "owner": "remapRegistryIds",
+    "kind": "edge-row-constructor",
+    "fingerprint": "89b9164158839d3afdaf157394d95678699f0ad3ac1a13c49dc018335cbfa36d",
+    "reason": "Remap endpoints of extraction rows before mergeSemanticArtifacts groups and merges their evidence.",
+    "count": 1
+  },
+  {
+    "file": "src/skill-runtime.ts",
+    "line": 807,
+    "owner": "main",
+    "kind": "raw-graph-writer",
+    "fingerprint": "256abdce6e61789c604ff525302c5f6ee319c6e1d28b29a8d82155b47a7b81c3",
+    "reason": "Write the Markdown extraction prompt.",
+    "count": 1
+  },
+  {
     "file": "src/skills/skill.md#script-0.js",
     "line": 16,
     "owner": "<module>",
@@ -3079,24 +3133,6 @@
   },
   {
     "file": "src/skills/skill.md#script-3.js",
-    "line": 31,
-    "owner": "<module>",
-    "kind": "raw-graph-writer",
-    "fingerprint": "bbcb59ca240c741050b49962eaa67fd7436283fb8dfc5ee67b93dacac001b8bd",
-    "reason": "Write fresh semantic producer extraction upstream of graph assembly/capture",
-    "count": 1
-  },
-  {
-    "file": "src/skills/skill.md#script-4.js",
-    "line": 20,
-    "owner": "<module>",
-    "kind": "raw-graph-writer",
-    "fingerprint": "94c860ba2b41026aad7138d4281078f5b2f91893fa2b810c7a78868d4a8693af",
-    "reason": "Write fresh combined producer extraction upstream of graph assembly/capture",
-    "count": 1
-  },
-  {
-    "file": "src/skills/skill.md#script-5.js",
     "line": 21,
     "owner": "<module>",
     "kind": "raw-graph-writer",
@@ -3105,7 +3141,7 @@
     "count": 1
   },
   {
-    "file": "src/skills/skill.md#script-5.js",
+    "file": "src/skills/skill.md#script-3.js",
     "line": 31,
     "owner": "<module>",
     "kind": "raw-graph-writer",
@@ -3114,7 +3150,7 @@
     "count": 1
   },
   {
-    "file": "src/skills/skill.md#script-6.js",
+    "file": "src/skills/skill.md#script-4.js",
     "line": 22,
     "owner": "<module>",
     "kind": "raw-graph-writer",
@@ -3123,7 +3159,7 @@
     "count": 1
   },
   {
-    "file": "src/skills/skill.md#script-6.js",
+    "file": "src/skills/skill.md#script-4.js",
     "line": 23,
     "owner": "<module>",
     "kind": "raw-graph-writer",
@@ -3132,7 +3168,7 @@
     "count": 1
   },
   {
-    "file": "src/skills/skill.md#script-13.js",
+    "file": "src/skills/skill.md#script-11.js",
     "line": 22,
     "owner": "<module>",
     "kind": "raw-graph-writer",
@@ -3141,8 +3177,8 @@
     "count": 1
   },
   {
-    "file": "src/skills/skill.md#script-14.js",
-    "line": 7,
+    "file": "src/skills/skill.md#script-12.js",
+    "line": 10,
     "owner": "<module>",
     "kind": "raw-graph-writer",
     "fingerprint": "6e14144a2ea8979de54f81839bebafe386433f78434c8410bed4a86d868de553",
@@ -3150,7 +3186,7 @@
     "count": 1
   },
   {
-    "file": "src/skills/skill.md#script-16.js",
+    "file": "src/skills/skill.md#script-14.js",
     "line": 17,
     "owner": "<module>",
     "kind": "raw-graph-writer",
@@ -3159,7 +3195,7 @@
     "count": 1
   },
   {
-    "file": "src/skills/skill.md#script-16.js",
+    "file": "src/skills/skill.md#script-14.js",
     "line": 18,
     "owner": "<module>",
     "kind": "raw-graph-writer",
@@ -3168,7 +3204,7 @@
     "count": 1
   },
   {
-    "file": "src/skills/skill.md#script-16.js",
+    "file": "src/skills/skill.md#script-14.js",
     "line": 19,
     "owner": "<module>",
     "kind": "raw-graph-writer",
@@ -3177,8 +3213,8 @@
     "count": 1
   },
   {
-    "file": "src/skills/skill.md#script-19.js",
-    "line": 24,
+    "file": "src/skills/skill.md#script-17.js",
+    "line": 22,
     "owner": "<module>",
     "kind": "raw-graph-writer",
     "fingerprint": "6762c3499fcfc011f2b63b3523bc9ef32f2f43f7b4ade4d81b6671802f139734",
@@ -3186,8 +3222,8 @@
     "count": 1
   },
   {
-    "file": "src/skills/skill.md#script-19.js",
-    "line": 33,
+    "file": "src/skills/skill.md#script-17.js",
+    "line": 31,
     "owner": "<module>",
     "kind": "raw-graph-writer",
     "fingerprint": "3ca247bd315e9bc9ecf03bd35767fa29539eedc0ccd9c157f787dbd75af95f12",
@@ -3195,7 +3231,7 @@
     "count": 1
   },
   {
-    "file": "src/skills/skill.md#script-21.js",
+    "file": "src/skills/skill.md#script-19.js",
     "line": 11,
     "owner": "<module>",
     "kind": "raw-graph-writer",
