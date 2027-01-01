@@ -84,9 +84,12 @@ export function inspectGitRemote(remoteUrl: string): { remote?: GitRemote; ident
   const trimmed = remoteUrl.trim();
   const unwrapped = trimmed.replace(helperPrefix, "");
   let [location = ""] = unwrapped.split(/[?#]/, 1);
-  // Without a scheme, an "@" after "?" or "#" can end a password that holds this
-  // mark: what stands before the mark is then a piece of the password.
-  const cutPassword = !schemePrefix.test(unwrapped) && userinfoEnd.test(unwrapped.slice(location.length));
+  // An "@" after "?" or "#" can end a password that holds this mark: what stands before
+  // the mark is then a piece of the password. In a URL, the first "/" ends the host, so
+  // this is possible only before it.
+  const urlScheme = schemePrefix.exec(unwrapped)?.[0];
+  const hostIsComplete = urlScheme !== undefined && location.slice(urlScheme.length).includes("/");
+  const cutPassword = !hostIsComplete && userinfoEnd.test(unwrapped.slice(location.length));
   if (cutPassword) location = unwrapped;
   const remote = cutPassword ? undefined : parseRemote(location, unwrapped !== trimmed);
   if (remote) {
@@ -100,7 +103,7 @@ export function inspectGitRemote(remoteUrl: string): { remote?: GitRemote; ident
 
   const scheme = schemePrefix.exec(location)?.[0];
   const address = scheme ? location.slice(scheme.length) : location;
-  const withoutUserinfo = address.replace(/^.*(?:@|%(?:25)*40)/is, "");
+  const withoutUserinfo = address.replace(/^.*(?:@|%(?:25)*40)/is, "").replace(/[?#].*$/s, "");
   const normalized = remote?.safeUrl ?? (scheme?.toLowerCase() ?? "") + withoutUserinfo;
   const hash = createHash("sha256").update(normalized).digest("hex");
   return { remote, identity: `remote/${hash}` };

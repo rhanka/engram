@@ -1,5 +1,6 @@
 /** SPEC_EVOL_UNIQUE_GRAPH_IDS, T18 (secrets): no credential in the repository key. */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -72,10 +73,33 @@ describe("remotes that carry a secret", () => {
     `bot:${SECRET}?x@git.example.com:acme/r.git`,
     `bot:${SECRET}#x%40git.example.com:acme/r.git`,
     `alice@corp.example:${SECRET}?x@git.example.com:acme/r.git`,
+    // With "://", the authority ends at "?" or "#": a password that holds one is cut there.
+    `https://${SECRET}#x@github.com/acme/r.git`,
+    `https://${SECRET}?x@github.com/acme/r.git`,
+    `https://${SECRET}#x%40github.com/acme/r.git`,
+    `https://bot:p@${SECRET}#x@github.com/acme/r.git`,
+    `https://bot:8080#${SECRET}@github.com/acme/r.git`,
+    `https://bot:p#${SECRET}@github.com/acme/r.git`,
+    `ssh://${SECRET}#x@github.com/acme/r.git`,
+    `my_helper::https://${SECRET}#x@github.com/acme/r.git`,
   ])("takes no part of the unusable remote %s", (remote) => {
     const { remote: parsed, identity } = inspectGitRemote(remote);
     expect(parsed).toBeUndefined();
     expect(identity).toMatch(/^remote\/[a-f0-9]{64}$/);
+  });
+
+  it("hashes an unusable remote without its user part, query and fragment", () => {
+    const hash = (text: string) => `remote/${createHash("sha256").update(text).digest("hex")}`;
+    for (const user of [`${SECRET}#x`, `${SECRET}?x`, `bot:p@${SECRET}#x`, `bot:p#${SECRET}`]) {
+      expect(inspectGitRemote(`https://${user}@github.com/acme/r.git`).identity).toBe(hash("https://github.com/acme/r.git"));
+    }
+    expect(inspectGitRemote(`bot:${SECRET}#x@git.example.com:acme/r.git?token=${SECRET}`).identity)
+      .toBe(hash("git.example.com:acme/r.git"));
+  });
+
+  it("keeps an @ after ? or # in a URL whose host is complete", () => {
+    expect(inspectGitRemote("https://git.example.com/acme/r.git?user=a@b").identity).toBe("git.example.com/acme/r");
+    expect(inspectGitRemote("https://git.example.com/acme/r.git#a@b").identity).toBe("git.example.com/acme/r");
   });
 
   it("cleans the URL after Git has rewritten it (insteadOf)", () => {
