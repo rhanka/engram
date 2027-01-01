@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft. The owner took decisions D1 to D12 on 2026-12-30 (§11); no decision remains open. Round 4 answers what a tenant found while it wrote the files of §5: four transverse ontologies instead of one, links carried by a list, page images, and checks that refuse a wrong file. Round 6 records four precisions after the tenant realigned its files. Lots 0 and 1 are built on branch `feat/description-profiles-lot1`; lots 2 to 9 are not built. |
 | Date | 2026-12-30 |
-| Base | `main` at commit `8a77afb1d`. It contains PR #1103, which the released package `@sentropic/engram` 0.38.0 does not have. The code was read, not run. Lot 0 is the first time engram loads the examples of §5. One branch that is not merged was also read: `docs/unique-graph-ids` at `4f796a6ab`. |
+| Base | `main` at commit `32c62b6ea`. It contains PR #1103, which the released package `@sentropic/engram` 0.38.0 does not have. The code was read, not run. Lot 0 is the first time engram loads the examples of §5. One branch that is not merged was also read: `docs/unique-graph-ids` at `4f796a6ab`. |
 | Owner request, 30/12 | « d'abord les ontologies de description sur nos bases standard ArchiMate et BPMN (des transverses : organisation, applications, données ; et potentiellement une par processus majeur), puis réindexation complète, puis le studio ». Added the same day: correct facts, keep versions, build the truth and hypothetical scenarios, link two repositories of processes, and write four transverse ontologies linked by shared lists. |
 | Examples | Invented: a bakery, its ordering process and its delivery process. The fourth transverse ontology, `premises`, is invented too. |
 
@@ -60,7 +60,7 @@ Both can be built after the full reindexing without a new extraction, on two con
 
 **Gap 5, drawings: confirmed.** Nothing in engram makes an image of a page. `full_page_screenshot_vision` only stops excluding a folder of images that were made elsewhere (`src/configured-dataprep.ts:83-88`). `image_analysis` has no effect on dataprep, because no command calls its function (`src/image-dataprep.ts:167`). A PDF that has text gives text and no image (`src/pdf-ocr.ts:156-175`), and so does a Word document (`src/detect.ts:448`). One way may exist today. With `pdf_ocr: off`, a PDF is not converted and the assistant opens it (`src/pdf-ocr.ts:307`, `src/skills/skill.md:131`), so it sees the drawings if it can show the pages. This was not tried.
 
-**Correction on third-party registration.** Lots TP-0 to TP-8 are merged (`39a6d659d` to `cc48c3e17`). They are not usable yet: no other module imports them and the package does not export them (`src/lineage-registry/third-party/index.ts:3`).
+**Correction on third-party registration.** Lots TP-0 to TP-8 are merged (`c7e99aae0` to `faf3aa1a3`). They are not usable yet: no other module imports them and the package does not export them (`src/lineage-registry/third-party/index.ts:3`).
 
 Other facts that shape the design:
 
@@ -371,6 +371,8 @@ The truth is the facts quoted from the documents, plus the decisions that people
 - *Can wait:* the first case, yes. The two attributes, no: they change `profile_hash`, so §5 already holds them (decision D7).
 
 ## 10. Lots
+
+**Paths are for a local run only.** Engram opens the files named in `engram.yaml` only when it runs on the machine that holds them. A remote caller never supplies a file path.
 
 Lots 0 and 1 are already built on branch `feat/description-profiles-lot1`, including the 1a and 1d tests for every wrong configuration that 0.38.0 accepted (missing list, wrong `partition_column`, wrong `hierarchies` column, wrong `inputs.links`, wrong `dataprep` key) and for links emitted from `inputs.links` and `hierarchies`.
 
