@@ -18,6 +18,7 @@
 
   let {
     graph,
+    rawGraph,
     selection = { types: [], communities: [], entities: [] },
     focusId = null,
     entityCache = {},
@@ -39,6 +40,7 @@
     selection.types.length + selection.communities.length + selection.entities.length,
   );
   const nodeIndex = $derived(indexNodes(graph));
+  const propertyNode = $derived(focusId ? rawGraph?.nodes?.find((node) => node.id === focusId) : null);
   const directEntities = $derived(
     selection.entities
       .map((id) => ({ id, label: nodeLabel(nodeIndex.get(id) ?? { id }) }))
@@ -88,6 +90,7 @@
       <div class="sel-entity-detail">
         <EntityPanel
           {graph}
+          {propertyNode}
           focusId={e.id}
           entity={entityCache[e.id] ?? null}
           hideTitle

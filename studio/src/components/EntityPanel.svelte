@@ -1,6 +1,6 @@
 <script>
   /**
-   * Right column entity panel: wiki description + relations + meta.
+   * Right column entity panel: wiki description, properties, relations and metadata.
    * Mirrors the server `renderEntityPanel` shaping (graphAdapter.relationRowsFor
    * + the description sidecar). Clicking a relation target opens that entity
    * (highlight, NO graph reload) via onOpenEntity.
@@ -16,10 +16,12 @@
     citationsByFile,
     citationsByFileFrom,
   } from "../lib/graphAdapter.js";
+  import { entityProperties } from "../lib/entityProperties.js";
   import { renderInlineMarkdown } from "../lib/markdown.js";
 
   let {
     graph,
+    propertyNode = null,
     focusId = null,
     entity = null,
     onOpenEntity,
@@ -33,6 +35,7 @@
   } = $props();
 
   const node = $derived(focusId ? (indexNodes(graph).get(focusId) ?? null) : null);
+  const properties = $derived(entityProperties(propertyNode));
   const relations = $derived(focusId ? relationRowsFor(focusId, graph) : []);
   // SVELTE-2 + exhaustive-citations: the inline node.citations (K-bounded set)
   // renders INSTANTLY off the already-loaded graph. When the lazy entity sidecar
@@ -170,6 +173,25 @@
         <h3 class="entity-section-heading">Description</h3>
         <p class="entity-empty-inline">No generated description for this entity.</p>
       </section>
+    {/if}
+
+    {#if properties.length}
+      <div class="entity-acc">
+        <Collapsible title="Properties" open={true}>
+          <dl class="entity-properties">
+            {#each properties as property}
+              <div>
+                <dt>{property.label}</dt>
+                <dd>
+                  {#each property.lines as line}
+                    <span>{line}</span>
+                  {/each}
+                </dd>
+              </div>
+            {/each}
+          </dl>
+        </Collapsible>
+      </div>
     {/if}
 
     <!-- SVELTE-1: relations in an accordion, collapsed by default (like citations). -->
@@ -425,6 +447,28 @@
   .entity-acc {
     margin-top: 1rem;
     border-top: 1px solid var(--st-semantic-border-subtle, #e2e8f0);
+  }
+  .entity-properties {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0;
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+  }
+  .entity-properties > div {
+    display: grid;
+    grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .entity-properties dt {
+    color: var(--st-semantic-text-muted, #64748b);
+  }
+  .entity-properties dd {
+    margin: 0;
+    color: var(--st-semantic-text-primary, #0f172a);
+  }
+  .entity-properties dd span {
+    display: block;
   }
   .entity-cite-files,
   .entity-cite-passages {

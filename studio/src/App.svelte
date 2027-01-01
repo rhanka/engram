@@ -1029,6 +1029,7 @@
         <div class="col col-right">
           <SelectionPanel
             graph={facetGraph}
+            rawGraph={graph}
             selection={viewerState.selection}
             focusId={viewerState.focusId}
             {entityCache}
