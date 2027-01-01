@@ -328,20 +328,41 @@ describe("hook rebuild guards", () => {
   });
 
   it("tells a worker that wrote no graph from a skipped rebuild", async () => {
+    const refusal = "Refusing to overwrite graph.json because the new graph is smaller. If expected, run engram update --force.";
     const launch = vi.fn(() => {
       const child = Object.assign(new EventEmitter(), {
         stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn(() => true),
       });
-      setImmediate(() => child.emit("close", 1));
+      setImmediate(() => {
+        child.stderr.write(`semantic_cleanup: dropped 1 stale node\n${refusal}\n\n`);
+        child.emit("close", 1, null);
+      });
       return child;
     });
     const report = vi.fn();
     expect(await runHookRebuild(root, true, launch, { freeMb: () => 4096, report })).toBe(false);
     expect(launch).toHaveBeenCalledOnce();
+    expect(report).toHaveBeenCalledExactlyOnceWith(`[engram hook] Rebuild failed: ${refusal}`);
     expect(readFileSync(join(state, "graph.json"), "utf8")).toBe("previous graph");
     expect(existsSync(join(state, "needs_update"))).toBe(true);
     expect(await runHookRebuild(root, true, launch, { freeMb: () => 1, report })).toBe(true);
     expect(launch).toHaveBeenCalledOnce();
+  });
+
+  it("skips a worker killed by a signal before the memory poll", async () => {
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn(),
+    });
+    const report = vi.fn();
+    const pending = runHookRebuild(root, true, (stage) => {
+      writeFileSync(join(stage, "graph.json"), "staged graph");
+      return child;
+    }, { freeMb: () => 4096, report });
+    child.emit("close", null, "SIGKILL");
+    expect(await pending).toBe(true);
+    expect(report).toHaveBeenCalledExactlyOnceWith("[engram hook] Rebuild skipped: worker terminated by signal SIGKILL");
+    expect(readFileSync(join(state, "graph.json"), "utf8")).toBe("previous graph");
+    expect(existsSync(join(state, "needs_update"))).toBe(true);
   });
 
   it.each(["memory reading failed", "timed out"])("aborts a worker when %s", async (reason) => {

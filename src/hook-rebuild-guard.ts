@@ -69,6 +69,7 @@ export function skipAutomaticRebuild(
   caller: "hook" | "watch",
   reason: unknown,
   report = console.log,
+  status: "skipped" | "failed" = "skipped",
 ): void {
   let markerError = "";
   try {
@@ -78,7 +79,7 @@ export function skipAutomaticRebuild(
     markerError = " (could not write needs_update)";
   }
   const message = reason instanceof Error ? reason.message : String(reason);
-  report(`[engram ${caller}] Rebuild skipped: ${message.split(/[\r\n]/)[0] || "guard failed"}${markerError}`);
+  report(`[engram ${caller}] Rebuild ${status}: ${message.split(/[\r\n]/)[0] || "guard failed"}${markerError}`);
 }
 
 export function hookRebuildHeapArg(env = process.env): string {
@@ -245,16 +246,16 @@ export async function runHookRebuild(
         stop(error);
       }
     }, 1000);
-    let code: number | null;
+    let workerExit: { code: number | null; signal: NodeJS.Signals | null };
     let drain: ReturnType<typeof setTimeout> | undefined;
     try {
-      code = await new Promise<number | null>((resolve, reject) => {
+      workerExit = await new Promise<typeof workerExit>((resolve, reject) => {
         child.once("error", reject);
-        child.once("close", resolve);
+        child.once("close", (code, signal) => resolve({ code, signal }));
         // Drain diagnostics, but a grandchild retaining a pipe cannot keep
         // the operation waiting after the worker itself has exited.
-        child.once("exit", (exitCode) => {
-          drain = setTimeout(() => resolve(exitCode), 100);
+        child.once("exit", (code, signal) => {
+          drain = setTimeout(() => resolve({ code, signal }), 100);
         });
       });
     } finally {
@@ -268,10 +269,12 @@ export async function runHookRebuild(
     }
 
     if (stopped) return skip(stopped);
+    const { code, signal } = workerExit;
     if (code !== 0) {
       if (/heap out of memory|reached heap limit/i.test(stderr)) return skip("heap limit exceeded");
+      if (code === null) return skip(signal ? `worker terminated by signal ${signal}` : "worker terminated by signal");
       refused = true;
-      return skip(stderr.trim().split(/\r?\n/)[0] || output.trim().split(/\r?\n/).at(-1) || "worker failed");
+      return skip(stderr.trim().split(/\r?\n/).at(-1) || output.trim().split(/\r?\n/).at(-1) || "worker failed");
     }
     const memoryDescription = checkMemory();
     if (safeGitRevParse(root, ["HEAD"]) !== head) return skip("HEAD changed during rebuild");
@@ -301,7 +304,7 @@ export async function runHookRebuild(
     } catch (error) {
       skip(error);
     }
-    if (failure) skipAutomaticRebuild(paths.stateDir, "hook", failure, report);
+    if (failure) skipAutomaticRebuild(paths.stateDir, "hook", failure, report, refused ? "failed" : "skipped");
   }
   return true;
 }
