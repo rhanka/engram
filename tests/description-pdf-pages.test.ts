@@ -1,4 +1,4 @@
-import type * as childProcess from "node:child_process";
+import * as childProcess from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -13,8 +13,8 @@ import { validateProfileExtraction } from "../src/profile-validate.js";
 import { mergeSemanticArtifacts } from "../src/skill-runtime.js";
 import type { DetectionResult, Extraction } from "../src/types.js";
 
-const { convertPdf, rejectUnpdf, rendererError } = vi.hoisted(() => ({
-  convertPdf: vi.fn(), rejectUnpdf: vi.fn(), rendererError: vi.fn(),
+const { convertPdf, rejectUnpdf, renderPdfPage, readPdfText } = vi.hoisted(() => ({
+  convertPdf: vi.fn(), rejectUnpdf: vi.fn(), renderPdfPage: vi.fn(), readPdfText: vi.fn(),
 }));
 vi.mock("mistral-ocr", () => ({ convertPdf }));
 vi.mock("node:child_process", async (importOriginal) => {
@@ -22,7 +22,8 @@ vi.mock("node:child_process", async (importOriginal) => {
   return {
     ...actual,
     spawnSync: (command: string, args: string[], options: childProcess.SpawnSyncOptions) =>
-      (command === "pdftoppm" && rendererError(args)) || actual.spawnSync(command, args, options),
+      (command === "pdftoppm" && renderPdfPage(args)) ||
+      (command === "pdftotext" && readPdfText(args)) || actual.spawnSync(command, args, options),
   };
 });
 vi.mock("unpdf", async (importOriginal) => {
@@ -35,7 +36,15 @@ vi.mock("unpdf", async (importOriginal) => {
 });
 
 const fixture = resolve("tests/fixtures/description-demo");
+const firstPageText = "The bakery starts the counter process when a customer requests bread.";
 const statement = "In the Counter lane, Take the Order used Order Desk to write the Order Form.";
+const popplerAvailable = childProcess.spawnSync("pdftoppm", ["-v"]).status === 0;
+const pngSignature = Buffer.from("89504e470d0a1a0a", "hex");
+
+function fakeRenderer(args: string[]) {
+  if (args.includes("-png")) writeFileSync(`${args.at(-1)}.png`, pngSignature);
+  return { status: 0 };
+}
 
 function twoPagePdf(drawing: "vector" | "raster" = "vector"): Buffer {
   const text = (line: string) => Array.from({ length: 7 }, (_, i) =>
@@ -54,7 +63,7 @@ function twoPagePdf(drawing: "vector" | "raster" = "vector"): Buffer {
     "<< /Type /Page /Parent 2 0 R /Contents 6 0 R >>",
     "<< /Type /Page /Parent 2 0 R /Contents 7 0 R >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    stream(text("The bakery starts the counter process when a customer requests bread.")),
+    stream(text(firstPageText)),
     stream(text(statement) + "\n" + graphics),
   ];
   const parts = [Buffer.from("%PDF-1.4\n")];
@@ -86,7 +95,8 @@ describe("description profile PDF pages", () => {
     vi.stubEnv("MISTRAL_API_KEY", "");
     convertPdf.mockReset();
     rejectUnpdf.mockReturnValue(false);
-    rendererError.mockReset();
+    renderPdfPage.mockImplementation(fakeRenderer);
+    readPdfText.mockReturnValue({ status: 0, stdout: `${(firstPageText + "\n").repeat(7)}\f${(statement + "\n").repeat(7)}\f` });
   });
 
   afterEach(() => {
@@ -152,13 +162,12 @@ describe("description profile PDF pages", () => {
     });
   });
 
-  it.each(["vector", "raster"] as const)("renders only the %s drawing page of a converted PDF", async (drawing) => {
+  it.each(["vector", "raster"] as const)("queues only the %s drawing page of a converted PDF", async (drawing) => {
     writeFileSync(pdf, twoPagePdf(drawing));
     const state = await prepare();
     const artifact = state.semanticPreparation.pdfArtifacts[0]!;
     const [image] = state.semanticDetection.files.image!;
     expect(state.semanticDetection.files.image).toEqual([expect.stringMatching(/page-2\.png$/)]);
-    expect(readFileSync(image!).subarray(0, 8)).toEqual(Buffer.from("89504e470d0a1a0a", "hex"));
     const manifest = buildImageDataprepManifest({
       root, mode: "assistant", detection: state.semanticDetection, pdfArtifacts: [artifact], includeFullPageScreenshots: true,
     });
@@ -167,6 +176,18 @@ describe("description profile PDF pages", () => {
     })]);
     expect(readFileSync(state.paths.profile.dataprepReport, "utf8")).toMatch(/ordering\.pdf.*page 1.*text only/i);
   });
+
+  it.skipIf(!popplerAvailable).each(["vector", "raster"] as const)(
+    "renders a real PNG for the %s drawing page (requires pdftoppm from Poppler)", async (drawing) => {
+      renderPdfPage.mockReset();
+      writeFileSync(pdf, twoPagePdf(drawing));
+      const state = await prepare();
+      expect(state.semanticDetection.files.image).toEqual([expect.stringMatching(/page-2\.png$/)]);
+      const image = readFileSync(state.semanticDetection.files.image![0]!);
+      expect(image.subarray(0, pngSignature.length)).toEqual(pngSignature);
+      expect(image.length).toBeGreaterThan(pngSignature.length);
+    },
+  );
 
   it("uses all pages of an unconverted PDF without queuing the raw PDF", async () => {
     writeFileSync(join(root, "engram.yaml"), config.replace("dry-run", "off"));
@@ -205,14 +226,14 @@ describe("description profile PDF pages", () => {
   });
 
   it("stops dataprep when pdftoppm is missing", async () => {
-    rendererError.mockReturnValue({ status: null, error: Object.assign(new Error("missing renderer"), { code: "ENOENT" }) });
-    await expect(prepare()).rejects.toThrow(/pdftoppm/);
+    renderPdfPage.mockReturnValue({ status: null, error: Object.assign(new Error("missing renderer"), { code: "ENOENT" }) });
+    await expect(prepare()).rejects.toThrow(/PDF page images require pdftoppm \(Poppler\)/);
   });
 
   it("reports a page whose renderer failed and keeps the pages that succeeded", async () => {
     writeFileSync(join(root, "engram.yaml"), config.replace("dry-run", "off"));
-    rendererError.mockImplementation((args: string[]) =>
-      args[args.indexOf("-f") + 1] === "2" ? { status: 1, stderr: "broken page" } : undefined);
+    renderPdfPage.mockImplementation((args: string[]) =>
+      args[args.indexOf("-f") + 1] === "2" ? { status: 1, stderr: "broken page" } : fakeRenderer(args));
     const state = await prepare();
     expect(state.semanticDetection.files.image).toEqual([expect.stringMatching(/page-1\.png$/)]);
     expect(readFileSync(state.paths.profile.dataprepReport, "utf8")).toMatch(/ordering\.pdf.*page 2.*broken page/i);
