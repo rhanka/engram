@@ -1,6 +1,6 @@
 import type { ConfidentialityDenyListV1 } from "../../engram-memory/dist/privacy/deny-list.js";
+import type { AttributeDecl } from "./attribute-declarations.js";
 import type {
-  AttributeDecl,
   CrossLineageCompositionPin,
   H2AMandateEnvelope,
   LineageId,
@@ -17,9 +17,8 @@ import type {
 } from "../types.js";
 import type { MetamodelDiagnostic } from "./diagnostics.js";
 
+export type { AttributeDecl, AttributeScalarKind } from "./attribute-declarations.js";
 export type {
-  AttributeDecl,
-  AttributeScalarKind,
   CrossLineageCompositionPin,
   H2AMandateEnvelope,
   LineageId,
