@@ -40,7 +40,8 @@
     selection.types.length + selection.communities.length + selection.entities.length,
   );
   const nodeIndex = $derived(indexNodes(graph));
-  const propertyNode = $derived(focusId ? rawGraph?.nodes?.find((node) => node.id === focusId) : null);
+  const rawNodeIndex = $derived(rawGraph === graph ? nodeIndex : indexNodes(rawGraph));
+  const propertyNode = $derived(focusId ? (rawNodeIndex.get(focusId) ?? null) : null);
   const directEntities = $derived(
     selection.entities
       .map((id) => ({ id, label: nodeLabel(nodeIndex.get(id) ?? { id }) }))

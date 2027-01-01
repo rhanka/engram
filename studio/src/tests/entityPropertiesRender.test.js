@@ -70,9 +70,20 @@ describe("EntityPanel Properties", () => {
   });
 
   it("omits kind when it matches the type displayed by the panel", () => {
-    const rawGraph = { nodes: [{ id: focusId, type: "worker", kind: " Component " }] };
+    const rawGraph = { nodes: [{ id: focusId, type: "worker", kind: " Component ", role: "worker" }] };
     const panel = renderPanel({ nodes: [sceneNode] }, rawGraph);
-    expect(findTrigger(panel, "Properties")).toBeUndefined();
+    const trigger = findTrigger(panel, "Properties");
+    expect(trigger).toBeDefined();
+    const region = document.getElementById(trigger.getAttribute("aria-controls"));
+    expect([...region.querySelectorAll("dt")].map((label) => label.textContent)).toEqual(["role"]);
+    expect(region.querySelector("dd").textContent).toBe("worker");
+  });
+
+  it("renders properties when selection and raw graph share the same record", () => {
+    const graph = { nodes: [{ ...sceneNode, role: "worker" }] };
+    const panel = renderPanel(graph, graph);
+    expect(findTrigger(panel, "Properties")).toBeDefined();
+    expect(panel.querySelector(".entity-properties dd").textContent).toBe("worker");
   });
 
   it("keeps the entity detail available when only the scene has the selected node", () => {

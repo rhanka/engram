@@ -16,6 +16,19 @@ const panelSource = readFileSync(
   "utf8",
 );
 
+describe("EntityPanel properties", () => {
+  it("passes the raw graph from App to SelectionPanel", () => {
+    const appSource = readFileSync(resolve(process.cwd(), "src/App.svelte"), "utf8");
+    expect(appSource).toMatch(/<SelectionPanel\b[^>]*\brawGraph=\{graph\}/);
+  });
+
+  it("preserves property line breaks and wraps long text in narrow panels", () => {
+    expect(panelSource).toMatch(/\.entity-properties\s*{[^}]*overflow-wrap:\s*anywhere;/);
+    expect(panelSource).toMatch(/\.entity-properties\s*>\s*div\s*{[^}]*grid-template-columns:[^;}]*minmax\(0,\s*1fr\);/);
+    expect(panelSource).toMatch(/\.entity-properties\s+dd\s*{[^}]*white-space:\s*pre-line;/);
+  });
+});
+
 describe("EntityPanel description", () => {
   it("derives the description from the entity sidecar (entity.description)", () => {
     // Reads the sidecar produced by buildEntitySidecar, which surfaces
