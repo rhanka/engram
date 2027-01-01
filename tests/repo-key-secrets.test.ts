@@ -118,6 +118,7 @@ describe("repoKeyCanHoldSecret", () => {
     `repo:git.example.com/acme/r#${SECRET}`,
     `repo:corp.example/${SECRET}@git.example.com/acme/r`,
     `repo:corp.example/${SECRET}%40git.example.com/acme/r`,
+    `repo:corp.example/@${SECRET}@git.example.com/acme/r`,
   ])("flags %s", (key) => {
     expect(repoKeyCanHoldSecret(key)).toBe(true);
     expect(repoKeyCanHoldSecret(key, key)).toBe(false);
@@ -129,6 +130,8 @@ describe("repoKeyCanHoldSecret", () => {
     "repo:[2001:db8::1]:22/acme/r",
     `repo:remote/${"a".repeat(64)}`,
     "repo:local/odd#name?@0a1b2c3d",
+    "repo:git.example.com/@scope/r",
+    "repo:git.example.com/%40scope/r",
   ])("keeps %s", (key) => {
     expect(repoKeyCanHoldSecret(key)).toBe(false);
   });
@@ -208,6 +211,22 @@ describe("old records whose key holds a secret", () => {
     }
     expect(readFileSync(at("graph.json"), "utf8")).toContain(`commit:${clean}@${sha}`);
     expect(warn.mock.calls.flat().join("\n").match(/3 record\(s\)/g)).toHaveLength(1);
+  });
+
+  it("keeps the records of this repository when Git gives no history", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const root = repository("https://git.example.com/a@b/r.git");
+    const current = repoKey(root);
+    expect(repoKeyCanHoldSecret(current)).toBe(true);
+    git(root, "checkout", "-q", "--orphan", "unborn");
+    mkdirSync(join(root, ".engram"));
+    const path = resolveEngramPaths({ root }).graph;
+    writeFileSync(path, JSON.stringify({ directed: false, multigraph: false, graph: {}, links: [], nodes: [...records(current), ...records(places.user)] }));
+    expect(await rebuildCode(root)).toBe(true);
+    const text = readFileSync(path, "utf8");
+    for (const { id } of records(current)) expect(text).toContain(JSON.stringify(id));
+    expect(text).not.toContain(SECRET);
   });
 
   it("still refuses a rebuild that loses another record, and fails hook-rebuild", async () => {

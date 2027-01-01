@@ -68,6 +68,8 @@ const KEY_HOST = /^(?:[^/?#@%:[\]\s\p{Cc}]+|\[[\da-f:.]+\])(?::\d+)?$/iu;
  */
 export function repoKeyCanHoldSecret(key: string, currentKey?: string): boolean {
   if (key === currentKey || !key.startsWith("repo:") || key.startsWith("repo:local/")) return false;
+  // An "@" that opens the first folder, as in `@scope`, has no user part before it.
+  key = key.replace(/^(repo:[^/]*\/)(?:@|%(?:25)*40)/i, "$1");
   const [host = "", firstFolder = ""] = key.slice("repo:".length).split("/", 2);
   return /[?#]/.test(key) || !KEY_HOST.test(host) || /@|%(?:25)*40/i.test(firstFolder);
 }
