@@ -10,6 +10,8 @@ export interface GitRemote {
 
 const helperPrefix = /^(?:[a-z\d_.+-]+::)+/i;
 const schemePrefix = /^[a-z][a-z\d+.-]*:\/\//i;
+/** An `@`, also percent-encoded any number of times. */
+const userinfoEnd = /@|%(?:25)*40/i;
 const hostPort = /^(\[[\da-f:.]+\]|[a-z\d_.-]+)(?::(\d+))?$/i;
 
 function decodeAuthority(authority: string): string {
@@ -70,6 +72,9 @@ function parseRemote(remote: string, wrapped: boolean): GitRemote | undefined {
     }
   }
 
+  // Without a scheme, an "@" in the first folder can belong to a password.
+  if (explicit && userinfoEnd.test(explicit.pathname.split("/", 1)[0] ?? "")) return undefined;
+
   // An opaque helper payload or schemeless credential string can resemble bare SCP.
   return explicit ?? (wrapped || authorityStart > 0 ? undefined : bare);
 }
@@ -78,8 +83,12 @@ function parseRemote(remote: string, wrapped: boolean): GitRemote | undefined {
 export function inspectGitRemote(remoteUrl: string): { remote?: GitRemote; identity: string } {
   const trimmed = remoteUrl.trim();
   const unwrapped = trimmed.replace(helperPrefix, "");
-  const [location = ""] = unwrapped.split(/[?#]/, 1);
-  const remote = parseRemote(location, unwrapped !== trimmed);
+  let [location = ""] = unwrapped.split(/[?#]/, 1);
+  // Without a scheme, an "@" after "?" or "#" can end a password that holds this
+  // mark: what stands before the mark is then a piece of the password.
+  const cutPassword = !schemePrefix.test(unwrapped) && userinfoEnd.test(unwrapped.slice(location.length));
+  if (cutPassword) location = unwrapped;
+  const remote = cutPassword ? undefined : parseRemote(location, unwrapped !== trimmed);
   if (remote) {
     const github = githubRepoFromGitRemote(remote);
     if (github) return { remote, identity: `github.com/${github}` };
