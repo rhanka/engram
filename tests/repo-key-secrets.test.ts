@@ -1,10 +1,11 @@
 /** SPEC_EVOL_UNIQUE_GRAPH_IDS, T18 (secrets): no credential in the repository key. */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Graph from "graphology";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { main as cliMain } from "../src/cli.js";
 import { inspectGitRemote } from "../src/git-remote.js";
 import { resolveEngramPaths } from "../src/paths.js";
 import { repoKey, repoKeyCanHoldSecret } from "../src/repo-key.js";
@@ -145,7 +146,7 @@ describe("old records whose key holds a secret", () => {
     delete graph.topology_signature;
     writeFileSync(path, JSON.stringify(graph));
 
-    expect(await rebuildCode(root, false, { force: true })).toBe(true);
+    expect(await rebuildCode(root)).toBe(true);
     const text = readFileSync(path, "utf8");
     expect(text).not.toContain(SECRET);
     const ids = JSON.parse(text).nodes.map((node: { id: string }) => node.id);
@@ -183,6 +184,86 @@ describe("old records whose key holds a secret", () => {
     }
     expect(readFileSync(at("graph.json"), "utf8")).toContain(`commit:${clean}@${sha}`);
     expect(warn.mock.calls.flat().join("\n").match(/3 record\(s\)/g)).toHaveLength(1);
+  });
+
+  it("still refuses a rebuild that loses another record, and fails hook-rebuild", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const root = repository("https://git.example.com/acme/r.git");
+    expect(await rebuildCode(root)).toBe(true);
+    const path = resolveEngramPaths({ root }).graph;
+    const graph = JSON.parse(readFileSync(path, "utf8"));
+    graph.nodes.push(...records(places.user), { id: "gone_alpha", label: "alpha()", file_type: "code", source_file: "gone.ts" });
+    delete graph.topology_signature;
+    writeFileSync(path, JSON.stringify(graph));
+    const before = readFileSync(path);
+
+    expect(await rebuildCode(root)).toBe(false);
+    expect(readFileSync(path).equals(before)).toBe(true);
+    expect(warn.mock.calls.flat().join("\n")).toContain("Refusing to overwrite");
+
+    const { argv, exitCode } = process;
+    const cwd = process.cwd();
+    try {
+      process.chdir(root);
+      process.argv = ["node", "engram", "hook-rebuild"];
+      await cliMain();
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = exitCode;
+      process.argv = argv;
+      process.chdir(cwd);
+    }
+    expect(readFileSync(path).equals(before)).toBe(true);
+  });
+
+  // The skills update graph.json in place, or from a copy of it.
+  describe.each([
+    ["merge-update", ["--extract"], []],
+    ["finalize-update", ["--ast"], ["--cost-out"]],
+  ] as const)("%s over an existing graph.json", (command, [input], outputs) => {
+    const node = { id: "mod_alpha", label: "alpha()", file_type: "code", source_file: "mod.ts" };
+    const other = { id: "mod_beta", label: "beta()", file_type: "code", source_file: "mod.ts" };
+    const graphOf = (nodes: object[]) => JSON.stringify({ directed: false, multigraph: false, graph: {}, links: [], nodes });
+
+    async function update(existing: string, graph: object[], old?: object[]) {
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const root = repository("https://git.example.com/acme/r.git");
+      const at = (name: string) => join(root, ".engram", name);
+      mkdirSync(at("."));
+      writeFileSync(at("graph.json"), graphOf(graph));
+      if (old) writeFileSync(at("old.json"), graphOf(old));
+      writeFileSync(at("new.json"), JSON.stringify({ nodes: [node], edges: [] }));
+      writeFileSync(at("detect.json"), JSON.stringify({ files: { code: ["mod.ts"], document: [], paper: [], image: [], video: [] }, total_files: 1, total_words: 1, skipped_sensitive: [] }));
+      const run = skillRuntimeMain(["node", "skill-runtime", command, "--existing-graph", at(existing), input, at("new.json"),
+        "--detect", at("detect.json"), "--root", root, "--graph-out", at("graph.json"), "--report-out", at("report.md"),
+        "--analysis-out", at("analysis.json"), ...outputs.flatMap((name) => [name, at("cost.json")])]);
+      return { at, run };
+    }
+
+    it.each(["graph.json", "old.json"])("removes the records, starting from %s", async (existing) => {
+      const nodes = [node, other, ...records(places.user), ...records(clean)];
+      const { at, run } = await update(existing, nodes, nodes);
+      await run;
+      const ids = JSON.parse(readFileSync(at("graph.json"), "utf8")).nodes.map(({ id }: { id: string }) => id).sort();
+      expect(ids).toEqual([node, other, ...records(clean)].map(({ id }) => id).sort());
+      expect(readFileSync(at("report.md"), "utf8")).not.toContain(SECRET);
+    });
+
+    it("fails and writes nothing when another record would be lost", async () => {
+      const { at, run } = await update("old.json", [node, other, ...records(places.user)], [node, ...records(places.user)]);
+      const before = readFileSync(at("graph.json"));
+      await expect(run).rejects.toThrow(/graph\.json was not written/);
+      expect(readFileSync(at("graph.json")).equals(before)).toBe(true);
+      expect(existsSync(at("report.md"))).toBe(false);
+      expect(existsSync(at("analysis.json"))).toBe(false);
+    });
+
+    it("allows no loss for dropped records that graph.json does not hold", async () => {
+      const { run } = await update("old.json", [node, other], [node, ...records(places.user)]);
+      await expect(run).rejects.toThrow(/graph\.json was not written/);
+    });
   });
 
   it("keeps code, other records and the two keys that always pass", () => {

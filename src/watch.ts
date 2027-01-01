@@ -330,6 +330,7 @@ export async function rebuildCode(
     };
 
     const G = buildFromJson(relativeResult);
+    let droppedNodeIds: string[] = [];
     if (existsSync(paths.graph)) {
       try {
         assertGraphJsonFileSize(paths.graph, "read");
@@ -337,7 +338,7 @@ export async function rebuildCode(
           loadGraphFromData(JSON.parse(readFileSync(paths.graph, "utf-8")) as Record<string, unknown>),
           root,
         );
-        dropUnsafeRepoRecords(existing, provenance?.source_id);
+        droppedNodeIds = dropUnsafeRepoRecords(existing, provenance?.source_id);
         const newAstIds = new Set(G.nodes());
         existing.forEachNode((nodeId, attrs) => {
           if (newAstIds.has(nodeId)) {
@@ -556,6 +557,7 @@ export async function rebuildCode(
     const jsonWritten = persistGraphWithCitations(G, communities, paths.graph, {
       communityLabels: labels,
       force: options.force,
+      droppedNodeIds,
       ...(options.stagedStateDir ? { freshnessRoot: watchPath } : {}),
       ...(options.citationsTopK !== undefined ? { citations: { topK: options.citationsTopK } } : {}),
     });

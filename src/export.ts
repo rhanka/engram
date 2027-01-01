@@ -161,6 +161,11 @@ type JsonOptions = CommunityLabelOptions & {
    * (`PROJECTION_STALE`) instead of being written as a current view.
    */
   memoryHighWaterCursor?: string;
+  /**
+   * Ids of the nodes that the caller removed on purpose (`dropUnsafeRepoRecords`).
+   * The shrink guard leaves them out of the count of the old graph, and no other node.
+   */
+  droppedNodeIds?: readonly string[];
 };
 type SvgOptions = CommunityLabelOptions & { figsize?: [number, number] };
 type CanvasOptions = CommunityLabelOptions & { nodeFilenames?: StringMapLike<string> };
@@ -381,12 +386,14 @@ export function toJson(
   if (!forceWrite) {
     try {
       assertGraphJsonFileSize(outputPath, "read");
-      const existing = JSON.parse(readFileSync(outputPath, "utf-8")) as { nodes?: Array<{ file_type?: unknown }> };
+      const existing = JSON.parse(readFileSync(outputPath, "utf-8")) as { nodes?: Array<{ id?: unknown; file_type?: unknown }> };
       assertSupportedGraphFormat(existing as Record<string, unknown>, outputPath);
       // MCP-L3 (M10 l.1368): memory nodes reconcile separately, so the
       // shrink guard compares code nodes only; a memory-only shrinkage that
       // carries a revocation to disk never trips it.
-      const existingCodeNodeCount = (existing.nodes ?? []).filter((node) => node?.file_type !== "memory").length;
+      const dropped = new Set<unknown>(options?.droppedNodeIds?.filter((id) => !G.hasNode(id)));
+      const existingCodeNodeCount = (existing.nodes ?? [])
+        .filter((node) => node?.file_type !== "memory" && !dropped.has(node?.id)).length;
       const newCodeNodeCount = nodes.filter((node) => (node as { file_type?: unknown })?.file_type !== "memory").length;
       if (existingCodeNodeCount > newCodeNodeCount) {
         console.warn(
@@ -405,6 +412,13 @@ export function toJson(
   assertGraphJsonSize(Buffer.byteLength(serialized, "utf-8"), "write", outputPath);
   writeFileSync(outputPath, serialized, "utf-8");
   return true;
+}
+
+/** Stop a command whose graph the shrink guard of {@link toJson} refused to write. */
+export function assertGraphWritten(written: boolean, outputPath: string): void {
+  if (!written) {
+    throw new Error(`${outputPath} was not written: the new graph has fewer nodes than the existing one. The existing graph is unchanged.`);
+  }
 }
 
 /**
@@ -436,6 +450,7 @@ export function persistGraphWithCitations(
       ...(options.force ? { force: true } : {}),
       ...(options.freshnessRoot ? { freshnessRoot: options.freshnessRoot } : {}),
       ...(typeof options.memoryHighWaterCursor === "string" ? { memoryHighWaterCursor: options.memoryHighWaterCursor } : {}),
+      ...(options.droppedNodeIds ? { droppedNodeIds: options.droppedNodeIds } : {}),
     }
     : undefined;
   const written = toJson(G, communities, outputPath, jsonOptions);

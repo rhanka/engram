@@ -156,6 +156,12 @@ export function launchHookRebuild(
   });
 }
 
+/**
+ * Run a rebuild in a worker and publish its files. A rebuild that a guard skips (memory,
+ * lock, time) only marks the graph as stale.
+ *
+ * @returns `false` when the worker ran to its end and wrote no graph.
+ */
 export async function runHookRebuild(
   root: string,
   clearStale: boolean,
@@ -170,15 +176,17 @@ export async function runHookRebuild(
     lockStateDir?: string;
     timeoutMs?: number;
   } = {},
-): Promise<void> {
+): Promise<boolean> {
   const paths = resolveEngramPaths({ root });
   const checkMemory = () => checkAutomaticRebuildMemory(env, freeMb && (() => {
     const mb = freeMb();
     return mb === undefined ? undefined : { mb, source: "provided memory reading" };
   }));
   let failure: Error | undefined;
-  const skip = (reason: unknown) => {
+  let refused = false;
+  const skip = (reason: unknown): boolean => {
     failure ??= reason instanceof Error ? reason : new Error(String(reason));
+    return !refused;
   };
 
   let stage: string | undefined;
@@ -262,6 +270,7 @@ export async function runHookRebuild(
     if (stopped) return skip(stopped);
     if (code !== 0) {
       if (/heap out of memory|reached heap limit/i.test(stderr)) return skip("heap limit exceeded");
+      refused = true;
       return skip(stderr.trim().split(/\r?\n/)[0] || output.trim().split(/\r?\n/).at(-1) || "worker failed");
     }
     const memoryDescription = checkMemory();
@@ -294,4 +303,5 @@ export async function runHookRebuild(
     }
     if (failure) skipAutomaticRebuild(paths.stateDir, "hook", failure, report);
   }
+  return true;
 }

@@ -4253,7 +4253,7 @@ export async function main(): Promise<void> {
       const { cluster, scoreAll, remapCommunitiesToPrevious } = await import("./cluster.js");
       const { godNodes, surprisingConnections, suggestQuestions } = await import("./analyze.js");
       const { generate } = await import("./report.js");
-      const { toJson } = await import("./export.js");
+      const { assertGraphWritten, toJson } = await import("./export.js");
 
       let communities = cluster(G);
       // As in watch/update, map new cids to prior ones
@@ -4304,8 +4304,8 @@ export async function main(): Promise<void> {
           freshness: { builtFromCommit: safeGitRevParse(root, ["HEAD"]) },
         },
       );
+      assertGraphWritten(toJson(G, communities, paths.graph, { communityLabels: labels }), paths.graph);
       writeFileSync(paths.report, report, "utf-8");
-      toJson(G, communities, paths.graph, { communityLabels: labels });
       // Visual output: refresh the static Ontology Studio bundle (best-effort).
       await emitDefaultStaticStudio(paths.stateDir);
       persistCommunityLabels(labels, paths.scratch.labels);
@@ -4359,7 +4359,7 @@ export async function main(): Promise<void> {
       const { cluster, scoreAll, remapCommunitiesToPrevious } = await import("./cluster.js");
       const { godNodes, surprisingConnections, suggestQuestions } = await import("./analyze.js");
       const { generate } = await import("./report.js");
-      const { toJson } = await import("./export.js");
+      const { assertGraphWritten, toJson } = await import("./export.js");
       const { generateCommunityLabels } = await import("./community-labeling.js");
 
       let communities = cluster(G);
@@ -4431,8 +4431,8 @@ export async function main(): Promise<void> {
           freshness: { builtFromCommit: safeGitRevParse(root, ["HEAD"]) },
         },
       );
+      assertGraphWritten(toJson(G, communities, paths.graph, { communityLabels: labels }), paths.graph);
       writeFileSync(paths.report, report, "utf-8");
-      toJson(G, communities, paths.graph, { communityLabels: labels });
       // Visual output: refresh the static Ontology Studio bundle (best-effort).
       await emitDefaultStaticStudio(paths.stateDir);
       const analysis = {
@@ -6202,16 +6202,17 @@ export async function main(): Promise<void> {
         const lock = acquireSharedRebuildLock(lockStateDir);
         if (!lock) return;
         try {
-          await rebuildHookGraph(root, scopeSelection, clearStale);
+          if (!await rebuildHookGraph(root, scopeSelection, clearStale)) process.exitCode = 1;
         } finally {
           lock.release();
         }
         return;
       }
       const { launchHookRebuild, runHookRebuild } = await import("./hook-rebuild-guard.js");
-      await runHookRebuild(root, clearStale, (stage, heapArg, lock) =>
+      const written = await runHookRebuild(root, clearStale, (stage, heapArg, lock) =>
         launchHookRebuild(pathToFileURL(__filename).href, root, scopeSelection, stage, heapArg, lock),
       { lockStateDir });
+      if (!written) process.exitCode = 1;
     }));
 
   program

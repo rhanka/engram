@@ -327,6 +327,23 @@ describe("hook rebuild guards", () => {
     expect(launch).not.toHaveBeenCalled();
   });
 
+  it("tells a worker that wrote no graph from a skipped rebuild", async () => {
+    const launch = vi.fn(() => {
+      const child = Object.assign(new EventEmitter(), {
+        stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn(() => true),
+      });
+      setImmediate(() => child.emit("close", 1));
+      return child;
+    });
+    const report = vi.fn();
+    expect(await runHookRebuild(root, true, launch, { freeMb: () => 4096, report })).toBe(false);
+    expect(launch).toHaveBeenCalledOnce();
+    expect(readFileSync(join(state, "graph.json"), "utf8")).toBe("previous graph");
+    expect(existsSync(join(state, "needs_update"))).toBe(true);
+    expect(await runHookRebuild(root, true, launch, { freeMb: () => 1, report })).toBe(true);
+    expect(launch).toHaveBeenCalledOnce();
+  });
+
   it.each(["memory reading failed", "timed out"])("aborts a worker when %s", async (reason) => {
     vi.useFakeTimers();
     const child = Object.assign(new EventEmitter(), {
