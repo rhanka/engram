@@ -403,13 +403,13 @@ describe("bakery description profiles", () => {
     }
     const before = normalizeOntologyProfile(profile);
     const relation = profile.relation_types!.realization;
-    relation.attributes = { ...relation.attributes, observed: { kind: "timestamp" } };
     relation.description = "Provides a service.";
     const after = normalizeOntologyProfile(profile);
     expect(after.relation_types.realization.description).toBe("Provides a service.");
-    expect(after.profile_hash).not.toBe(before.profile_hash);
-    delete relation.description;
-    expect(normalizeOntologyProfile(profile).profile_hash).not.toBe(before.profile_hash);
+    if (v1) expect(after.profile_hash).not.toBe(before.profile_hash);
+    else expect(after.profile_hash).toBe(before.profile_hash);
+    relation.attributes = { ...relation.attributes, observed: { kind: "timestamp" } };
+    expect(normalizeOntologyProfile(profile).profile_hash).not.toBe(after.profile_hash);
   });
 
   it("accepts omitted registry endpoints and rejects unknown IDs and invalid attributes", async () => {

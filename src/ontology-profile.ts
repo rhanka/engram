@@ -628,7 +628,17 @@ export function hashOntologyProfile(
     return resolveAuthoredProfile(profile)?.digest ?? semanticProfileDigest(profile);
   }
   const h = createHash("sha256");
-  h.update(JSON.stringify(stableForHash(profile)));
+  // Legacy normalization historically omitted relation descriptions. Keep that
+  // hash preimage while exposing the descriptions to extraction prompts.
+  const relationTypes = profile.relation_types;
+  const hashProfile = relationTypes === undefined ? profile : {
+    ...profile,
+    relation_types: Object.fromEntries(Object.entries(relationTypes).map(([id, relation]) => {
+      const { description: _description, ...semantic } = relation;
+      return [id, semantic];
+    })),
+  };
+  h.update(JSON.stringify(stableForHash(hashProfile)));
   return h.digest("hex");
 }
 
