@@ -145,6 +145,8 @@
   let camera = { x: 0, y: 0, zoom: 1 };
   let pixelRatio = 1;
   let mounted = false;
+  let fallbackPending = false;
+  let fitAfterFallback = false;
 
   // Dual-render switch (Ctrl+Shift+X). Mode A = canvas2d, Mode B = WebGL2.
   // P6 FLIP: the studio now BOOTS on WebGL2 (instancedShapes). `ensureRenderer`
@@ -426,11 +428,8 @@
   //   Mode A = createGraphRenderer(canvas, { backend: "canvas2d", pixelRatio }).
   //   Mode B = { backend: "webgl", instancedShapes: true, pixelRatio }  ← the
   //            BOOT DEFAULT after the P6 flip.
-  // `createBackendRenderer` degrades gracefully: when mode B (the default) is
-  // requested but no WebGL2 context is available, it reverts to canvas2d and we
-  // flag `backendUnavailable` (which reveals the badge in its unavailable state).
   function ensureRenderer(force = false) {
-    if (!canvas) return false;
+    if (!canvas || fallbackPending) return false;
 
     const nextPixelRatio = readPixelRatio();
     if (renderer && !force && nextPixelRatio === pixelRatio) return false;
@@ -440,14 +439,39 @@
     const result = createBackendRenderer(createGraphRenderer, canvas, activeBackend, pixelRatio);
     renderer = result.renderer;
     if (result.fellBack) {
-      // mode B requested but no WebGL2 here → reverted to canvas2d (mode A).
-      activeBackend = CANVAS2D_BACKEND;
-      backendUnavailable = true;
-    } else {
-      backendUnavailable = false;
+      fallBackToCanvas2D();
+      return false;
     }
     ensureOverlayCtx();
     return true;
+  }
+
+  async function fallBackToCanvas2D() {
+    renderer?.destroy();
+    renderer = null;
+    fallbackPending = true;
+    backendUnavailable = true;
+    activeBackend = CANVAS2D_BACKEND;
+    // Changing the key replaces the canvas. The old element may already be
+    // bound to WebGL, and any drawing on it would disappear on remount.
+    await tick();
+    fallbackPending = false;
+    if (!mounted) return;
+
+    ensureRenderer();
+    resizeCanvas();
+    if (fitAfterFallback) {
+      fitAfterFallback = false;
+      applyPayload();
+    } else {
+      applyPayloadNoFit();
+    }
+  }
+
+  function handleContextLost(event) {
+    if (event.currentTarget === canvas && activeBackend === WEBGL2_BACKEND) {
+      fallBackToCanvas2D();
+    }
   }
 
   function ensureOverlayCtx() {
@@ -489,7 +513,9 @@
   }
 
   async function toggleRenderBackend() {
+    if (fallbackPending) return;
     activeBackend = toggleBackend(activeBackend);
+    backendUnavailable = false;
     // A <canvas> is permanently bound to the FIRST context type it hands out:
     // once mode A called getContext("2d"), the same element can never return a
     // WebGL2 context (and vice-versa), so rebuilding the renderer on the same
@@ -498,8 +524,8 @@
     // remounts a FRESH canvas element; await the DOM flush before rebuilding so
     // `bind:this={canvas}` points at the new (context-free) node.
     await tick();
-    // Force a destroy + recreate on the new backend (ensureRenderer reverts to
-    // canvas2d + flags `backendUnavailable` when mode B finds no WebGL2 context).
+    if (!mounted) return;
+    // Force a destroy + recreate on the new backend.
     ensureRenderer(true);
     resizeCanvas();
     // Re-apply graph + style + dragged positions and PRESERVE the current camera
@@ -785,6 +811,10 @@
 
   // "Fit" path: rebuild graph + style and auto-fit the view (mount / new scene / resize).
   function applyPayload() {
+    if (fallbackPending) {
+      fitAfterFallback = true;
+      return;
+    }
     if (!renderer || !payload) return;
 
     renderer.setGraph(payload.renderGraph);
@@ -2625,6 +2655,7 @@
       class="canvas-element"
       bind:this={canvas}
       aria-label="Ontology knowledge graph"
+      onwebglcontextlost={handleContextLost}
       onclick={handleClick}
       ondblclick={handleDoubleClick}
       onpointermove={handlePointerMove}

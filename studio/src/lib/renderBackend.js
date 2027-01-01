@@ -73,21 +73,24 @@ export function isToggleShortcut(event) {
 }
 
 /**
- * Create the renderer for `requestedBackend` with a GRACEFUL WebGL2 fallback:
- * when mode B is requested but the renderer comes back on canvas2d/none (no
- * WebGL2 in this environment), the webgl renderer is destroyed and a canvas2d
- * renderer is created instead, so the studio always renders something.
+ * Create the requested renderer. If WebGL acquisition or initialization fails,
+ * the caller must mount a fresh canvas before creating the Canvas2D renderer.
  *
  * @param create  the `createGraphRenderer` factory (injected so it is mockable).
- * @returns { renderer, backend, fellBack } — `backend` is the ACTIVE backend
- *          and `fellBack` is true when mode B degraded to canvas2d.
+ * @returns { renderer, backend, fellBack } — on fallback, renderer is null and
+ *          backend is the mode the caller should mount.
  */
 export function createBackendRenderer(create, canvas, requestedBackend, pixelRatio) {
-  const renderer = create(canvas, rendererOptionsFor(requestedBackend, pixelRatio));
+  let renderer;
+  try {
+    renderer = create(canvas, rendererOptionsFor(requestedBackend, pixelRatio));
+  } catch (error) {
+    if (requestedBackend !== WEBGL2_BACKEND) throw error;
+    return { renderer: null, backend: CANVAS2D_BACKEND, fellBack: true };
+  }
   if (requestedBackend === WEBGL2_BACKEND && !isWebglActive(renderer)) {
     renderer?.destroy?.();
-    const canvas2d = create(canvas, rendererOptionsFor(CANVAS2D_BACKEND, pixelRatio));
-    return { renderer: canvas2d, backend: CANVAS2D_BACKEND, fellBack: true };
+    return { renderer: null, backend: CANVAS2D_BACKEND, fellBack: true };
   }
   return {
     renderer,

@@ -93,29 +93,18 @@ describe("dual-render backend lib", () => {
     expect(isWebglActive(out.renderer)).toBe(true);
   });
 
-  it("mode B falls back to canvas2d (destroy + recreate) when WebGL2 is unavailable", () => {
-    // First creation reports canvas2d/none (no WebGL2): the helper must destroy
-    // it and recreate on canvas2d.
-    const webglAttempt = makeRenderer(CANVAS2D_BACKEND);
-    const canvas2dRenderer = makeRenderer(CANVAS2D_BACKEND);
-    const create = vi
-      .fn()
-      .mockReturnValueOnce(webglAttempt)
-      .mockReturnValueOnce(canvas2dRenderer);
+  it("disposes the unsuccessful WebGL renderer and requests a fresh canvas for fallback", () => {
+    const webglAttempt = makeRenderer("none");
+    const create = vi.fn(() => webglAttempt);
 
     const out = createBackendRenderer(create, {}, WEBGL2_BACKEND, 1);
 
     expect(out.backend).toBe(CANVAS2D_BACKEND);
     expect(out.fellBack).toBe(true);
-    expect(out.renderer).toBe(canvas2dRenderer);
+    expect(out.renderer).toBeNull();
     expect(webglAttempt.destroy).toHaveBeenCalledTimes(1);
-    expect(create).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0][1]).toMatchObject({ backend: "webgl", instancedShapes: true });
-    expect(create.mock.calls[1][1]).toEqual({
-      backend: "canvas2d",
-      scaleBordersWithZoom: true,
-      pixelRatio: 1,
-    });
   });
 
   it("mode B overlay paint clears then draws boxTextDraws()", () => {
