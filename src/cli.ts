@@ -46,6 +46,7 @@ import {
   type ResolvedCitationPolicy,
 } from "./citation-policy.js";
 import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromData } from "./graph.js";
+import { GraphWriteRefusedError } from "./export.js";
 import { registerFragranceAdmissionCommands } from "./fragrance/proposal-admission-cli.js";
 import { registerPlanCommands } from "./plan-graph/cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
@@ -6371,7 +6372,9 @@ function isDirectCliExecution(): boolean {
 
 if (isDirectCliExecution()) {
   main().catch((err) => {
-    console.error(err instanceof Error ? err.message : String(err));
+    if (!(err instanceof GraphWriteRefusedError)) {
+      console.error(err instanceof Error ? err.message : String(err));
+    }
     process.exit(1);
   });
 }

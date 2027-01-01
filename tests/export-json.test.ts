@@ -51,7 +51,10 @@ describe("toJson shrink guard", () => {
 
     const persisted = JSON.parse(readFileSync(graphPath, "utf-8")) as { nodes: Array<{ id: string }> };
     expect(persisted.nodes).toHaveLength(2);
-    expect(warnings.join("\n")).toContain("Refusing to overwrite");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("Refusing to overwrite");
+    expect(warnings[0]).toContain("engram update --force");
+    expect(warnings[0]).toContain("force: true");
   });
 
   it("overwrites when force=true is supplied", () => {

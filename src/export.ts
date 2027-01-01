@@ -293,6 +293,10 @@ export function computeTopologySignature(G: Graph): string {
   return computeTopologySignatureFromLinks(nodes, links);
 }
 
+const SHRINK_RECOVERY =
+  "Inspect why nodes were dropped. If the smaller graph is expected, run engram update --force for a code rebuild. " +
+  "For a full rebuild, back up the existing graph.json before removing it and rebuilding.";
+
 export function toJson(
   G: Graph,
   communities: NumericMapLike<string[]>,
@@ -397,8 +401,8 @@ export function toJson(
       const newCodeNodeCount = nodes.filter((node) => (node as { file_type?: unknown })?.file_type !== "memory").length;
       if (existingCodeNodeCount > newCodeNodeCount) {
         console.warn(
-          `[engram] WARNING: new graph has ${newCodeNodeCount} code nodes but existing graph.json has ` +
-          `${existingCodeNodeCount}. Refusing to overwrite; pass force=true to override.`,
+          `[engram] Refusing to overwrite graph.json: the new graph has ${newCodeNodeCount} code nodes, ` +
+          `and the existing graph has ${existingCodeNodeCount}. ${SHRINK_RECOVERY} In the JS API, use force: true.`,
         );
         return false;
       }
@@ -414,10 +418,15 @@ export function toJson(
   return true;
 }
 
+/** The writer already emitted the diagnostic for this refusal. */
+export class GraphWriteRefusedError extends Error {}
+
 /** Stop a command whose graph the shrink guard of {@link toJson} refused to write. */
 export function assertGraphWritten(written: boolean, outputPath: string): void {
   if (!written) {
-    throw new Error(`${outputPath} was not written: the new graph has fewer nodes than the existing one. The existing graph is unchanged.`);
+    throw new GraphWriteRefusedError(
+      `${outputPath} was not written: the new graph has fewer nodes than the existing one. ${SHRINK_RECOVERY}`,
+    );
   }
 }
 

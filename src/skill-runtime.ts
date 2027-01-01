@@ -36,7 +36,7 @@ import {
   inspectInputScope,
   resolveCliInputScopeSelection,
 } from "./input-scope.js";
-import { assertGraphWritten, persistGraphWithCitations, toCypher, toGraphml, toJson, toSvg, pushToNeo4j } from "./export.js";
+import { assertGraphWritten, GraphWriteRefusedError, persistGraphWithCitations, toCypher, toGraphml, toJson, toSvg, pushToNeo4j } from "./export.js";
 import { extractWithDiagnostics } from "./extract.js";
 import { prepareRelationGraphReplay, replayPreparedRelationEdges, type RelationContribution } from "./relation-replay.js";
 import { assertionIdentityOf, assertSupportedGraphFormat, mergeEdgeEvidenceAll, readerDegree, forEachTraversalNeighbor,
@@ -2211,8 +2211,9 @@ function isDirectRuntimeExecution(): boolean {
 
 if (isDirectRuntimeExecution()) {
   main().catch((error) => {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(message);
+    if (!(error instanceof GraphWriteRefusedError)) {
+      console.error(error instanceof Error ? error.message : String(error));
+    }
     process.exit(1);
   });
 }

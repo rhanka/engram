@@ -297,7 +297,7 @@ describe("old records whose key holds a secret", () => {
     it("fails and writes nothing when another record would be lost", async () => {
       const { at, run } = await update("old.json", [node, other, ...records(places.user)], [node, ...records(places.user)]);
       const before = readFileSync(at("graph.json"));
-      await expect(run).rejects.toThrow(/graph\.json was not written/);
+      await expect(run).rejects.toThrow(/graph\.json was not written.*Inspect why nodes were dropped.*engram update --force.*back up.*before removing/);
       expect(readFileSync(at("graph.json")).equals(before)).toBe(true);
       expect(existsSync(at("report.md"))).toBe(false);
       expect(existsSync(at("analysis.json"))).toBe(false);
