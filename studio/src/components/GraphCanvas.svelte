@@ -146,6 +146,7 @@
   let pixelRatio = 1;
   let mounted = false;
   let fallbackPending = false;
+  let switchPending = false;
   let fitAfterFallback = false;
 
   // Dual-render switch (Ctrl+Shift+X). Mode A = canvas2d, Mode B = WebGL2.
@@ -429,12 +430,13 @@
   //   Mode B = { backend: "webgl", instancedShapes: true, pixelRatio }  ← the
   //            BOOT DEFAULT after the P6 flip.
   function ensureRenderer(force = false) {
-    if (!canvas || fallbackPending) return false;
+    if (!canvas || fallbackPending || switchPending) return false;
 
     const nextPixelRatio = readPixelRatio();
     if (renderer && !force && nextPixelRatio === pixelRatio) return false;
 
     renderer?.destroy();
+    renderer = null;
     pixelRatio = nextPixelRatio;
     const result = createBackendRenderer(createGraphRenderer, canvas, activeBackend, pixelRatio);
     renderer = result.renderer;
@@ -446,30 +448,48 @@
     return true;
   }
 
-  async function fallBackToCanvas2D() {
-    renderer?.destroy();
-    renderer = null;
-    fallbackPending = true;
-    backendUnavailable = true;
-    activeBackend = CANVAS2D_BACKEND;
-    // Changing the key replaces the canvas. The old element may already be
-    // bound to WebGL, and any drawing on it would disappear on remount.
-    await tick();
-    fallbackPending = false;
-    if (!mounted) return;
+  function resetPointerInteraction() {
+    isPanning = false;
+    draggingNodeId = null;
+    dragNodeIndex = -1;
+    dragMoved = false;
+    labelsHidden = false;
+  }
 
-    ensureRenderer();
-    resizeCanvas();
-    if (fitAfterFallback) {
-      fitAfterFallback = false;
-      applyPayload();
-    } else {
-      applyPayloadNoFit();
+  async function fallBackToCanvas2D() {
+    fallbackPending = true;
+    let shouldFit;
+    try {
+      try {
+        renderer?.destroy();
+        renderer = null;
+        resetPointerInteraction();
+        backendUnavailable = true;
+        activeBackend = CANVAS2D_BACKEND;
+        // Wait for the keyed canvas to be replaced before creating Canvas2D.
+        await tick();
+      } finally {
+        fallbackPending = false;
+        shouldFit = fitAfterFallback;
+        fitAfterFallback = false;
+      }
+      if (!mounted || !ensureRenderer()) return;
+
+      resizeCanvas();
+      if (shouldFit) {
+        applyPayload();
+      } else {
+        applyPayloadNoFit();
+      }
+    } catch (error) {
+      console.error("Failed to fall back to Canvas2D", error);
+      if (mounted && !renderer && overlayCtx) paintBoxTextOverlay();
     }
   }
 
   function handleContextLost(event) {
-    if (event.currentTarget === canvas && activeBackend === WEBGL2_BACKEND) {
+    if (mounted && !fallbackPending && !switchPending &&
+        event.currentTarget === canvas && activeBackend === WEBGL2_BACKEND) {
       fallBackToCanvas2D();
     }
   }
@@ -513,26 +533,29 @@
   }
 
   async function toggleRenderBackend() {
-    if (fallbackPending) return;
-    activeBackend = toggleBackend(activeBackend);
-    backendUnavailable = false;
-    // A <canvas> is permanently bound to the FIRST context type it hands out:
-    // once mode A called getContext("2d"), the same element can never return a
-    // WebGL2 context (and vice-versa), so rebuilding the renderer on the same
-    // node would always fall back to canvas2d ("WebGL2 unavailable"). The main
-    // canvas is wrapped in `{#key activeBackend}`, so flipping the backend
-    // remounts a FRESH canvas element; await the DOM flush before rebuilding so
-    // `bind:this={canvas}` points at the new (context-free) node.
-    await tick();
-    if (!mounted) return;
-    // Force a destroy + recreate on the new backend.
-    ensureRenderer(true);
-    resizeCanvas();
-    // Re-apply graph + style + dragged positions and PRESERVE the current camera
-    // (no refit) so toggling the backend doesn't jump the view.
-    applyPayloadNoFit();
-    switchActivated = true;
-    pulseIndicator();
+    if (!mounted || fallbackPending || switchPending) return;
+    switchPending = true;
+    try {
+      try {
+        resetPointerInteraction();
+        switchActivated = true;
+        backendUnavailable = false;
+        activeBackend = toggleBackend(activeBackend);
+        // The keyed canvas must remount before it can acquire a different context type.
+        await tick();
+      } finally {
+        switchPending = false;
+      }
+      if (!mounted) return;
+      if (ensureRenderer(true)) {
+        resizeCanvas();
+        applyPayloadNoFit();
+      }
+      pulseIndicator();
+    } catch (error) {
+      console.error("Failed to switch render backend", error);
+      if (mounted && !renderer && overlayCtx) paintBoxTextOverlay();
+    }
   }
 
   // Briefly pulse the (always-visible) backend badge right after a switch so the

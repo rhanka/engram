@@ -107,6 +107,23 @@ describe("dual-render backend lib", () => {
     expect(create.mock.calls[0][1]).toMatchObject({ backend: "webgl", instancedShapes: true });
   });
 
+  it("requests a fresh Canvas2D surface when the WebGL factory throws", () => {
+    const create = vi.fn(() => { throw new Error("Invented WebGL failure"); });
+    expect(createBackendRenderer(create, {}, WEBGL2_BACKEND, 1)).toEqual({
+      renderer: null,
+      backend: CANVAS2D_BACKEND,
+      fellBack: true,
+    });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("propagates a Canvas2D factory error", () => {
+    const error = new Error("Invented Canvas2D failure");
+    const create = vi.fn(() => { throw error; });
+    expect(() => createBackendRenderer(create, {}, CANVAS2D_BACKEND, 1)).toThrow(error);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it("mode B overlay paint clears then draws boxTextDraws()", () => {
     const draws = [{ nodeIndex: 0, centerX: 10, centerY: 20, height: 8, label: "Work", borderWidth: 2, borderColor: "rgba(0,0,0,1)", alpha: 1 }];
     const renderer = makeRenderer(WEBGL2_BACKEND, draws);
