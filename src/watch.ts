@@ -20,6 +20,7 @@ import { inspectInputScope } from "./input-scope.js";
 import { markLifecycleAnalyzed, markLifecycleStale, readLifecycleMetadata } from "./lifecycle.js";
 import { engramEnv } from "./env.js";
 import { safeGitRevParse } from "./git.js";
+import { dropUnsafeRepoRecords } from "./semantic-cleanup.js";
 import { checkAutomaticRebuildMemory, skipAutomaticRebuild } from "./hook-rebuild-guard.js";
 import { acquireSharedRebuildLock, rebuildLockStateDir, type RebuildLock } from "./rebuild-lock.js";
 import {
@@ -336,6 +337,7 @@ export async function rebuildCode(
           loadGraphFromData(JSON.parse(readFileSync(paths.graph, "utf-8")) as Record<string, unknown>),
           root,
         );
+        dropUnsafeRepoRecords(existing, provenance?.source_id);
         const newAstIds = new Set(G.nodes());
         existing.forEachNode((nodeId, attrs) => {
           if (newAstIds.has(nodeId)) {

@@ -56,6 +56,8 @@ import { buildMinimalContext, minimalContextToText } from "./minimal-context.js"
 import { buildCommitRecommendation, commitRecommendationToText } from "./recommend.js";
 import { createReviewGraphStore } from "./review-store.js";
 import { safeGitRevParse } from "./git.js";
+import { repoKey } from "./repo-key.js";
+import { dropUnsafeRepoRecords } from "./semantic-cleanup.js";
 import {
   makeDetectionPortable,
   makeExtractionPortable,
@@ -341,6 +343,13 @@ function assertValidSemanticFragment(value: unknown, label: string): void {
 function loadGraph(graphPath: string): Graph {
   const raw = readJson<SerializedGraphData>(graphPath);
   return loadGraphFromData(raw);
+}
+
+/** Load the graph that an update starts from, without the records of an unsafe repository key. */
+function loadGraphToUpdate(graphPath: string, root: string, options: { silent?: boolean } = {}): Graph {
+  const graph = makeGraphPortable(loadGraph(graphPath), root);
+  dropUnsafeRepoRecords(graph, repoKey(root), options);
+  return graph;
 }
 
 function shouldBuildDirected(
@@ -1432,8 +1441,8 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const extraction = makeExtractionPortable(mergeAstAndSemantic(ast, semantic, registryExtraction), root);
       const portableDetection = makeDetectionPortable(detection, root);
 
-      const oldGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
-      const mergedGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
+      const oldGraph = loadGraphToUpdate(opts.existingGraph, root);
+      const mergedGraph = loadGraphToUpdate(opts.existingGraph, root, { silent: true });
       const newGraph = buildFromJson(extraction, {
         directed: shouldBuildDirected(opts, oldGraph),
       });
@@ -1727,8 +1736,8 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("--directed", "Build a directed graph (preserves source->target)")
     .action(async (opts) => {
       const root = resolve(opts.root);
-      const oldGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
-      const mergedGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
+      const oldGraph = loadGraphToUpdate(opts.existingGraph, root);
+      const mergedGraph = loadGraphToUpdate(opts.existingGraph, root, { silent: true });
       const extraction = makeExtractionPortable(ensureExtractionShape(readJson<Partial<Extraction>>(opts.extract)), root);
       const detection = makeDetectionPortable(readDetection(opts.detect), root);
       const newGraph = buildFromJson(extraction, {
