@@ -44,3 +44,13 @@ it("names the active profile, explains citations and ends with validation", asyn
   expect(instructions()).toContain("page");
   expect(instructions().trim().split("\n").at(-1)).toMatch(/^\x60engram profile validate-extraction --profile-state .+ --input .+\x60$/);
 });
+
+it("writes the active profile prompt before handing instructions to the session", async () => {
+  await runCli("extract", project, "--backend", "claude-cli");
+  const promptPath = join(project, ".engram/profile/profile-prompt.md");
+  const prompt = readFileSync(promptPath, "utf8");
+  expect(prompt).toContain("equipment-maintenance-demo");
+  expect(prompt).toContain("MaintenanceProcess");
+  expect(prompt).toContain("requires_tool");
+  expect(instructions()).toContain(promptPath);
+});
