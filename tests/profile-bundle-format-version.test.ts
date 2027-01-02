@@ -23,6 +23,19 @@ const historicalDigest = "25df3e725a69ad444805b91c2469167e1423c4f2294aaaec8c06c5
 const wrongDigest = "f".repeat(64);
 const exactProfile = profile.replace('"2"', '"0.1.7"');
 
+function openerpInputs(version: string | number) {
+  const scalar = JSON.stringify(version);
+  const body = "node_types:\n  Item: {}\nrelation_types: {}";
+  return {
+    object: { ...buildOpenerpSuccessorV2(), version },
+    yaml: `id: openerp\nversion: ${scalar}\n${body}`,
+    aliasedIdKey: `key: &key id\n? *key\n: openerp\nversion: ${scalar}\n${body}`,
+    aliasedVersionKey: `key: &key version\nid: openerp\n? *key\n: ${scalar}\n${body}`,
+    aliasedValues: `label: &label openerp\nrevision: &revision ${scalar}\nid: *label\nversion: *revision\n${body}`,
+    merged: `%YAML 1.1\n---\nbase: &base\n  id: openerp\n  version: ${scalar}\n<<: *base\n${body}`,
+  };
+}
+
 function requireBundle<T>(result: { ok: true; bundle: T } | { ok: false }): T {
   if (!result.ok) throw new Error(JSON.stringify(result));
   return result.bundle;
@@ -40,17 +53,23 @@ describe("profile bundle format version", () => {
     })).toBe(false);
   });
 
-  it.each(["2", "2.0.0", "0.2.0"])("refuses new issuance of reserved OpenERP version %s", (version) => {
-    const authored = { ...buildOpenerpSuccessorV2(), version };
-    const yaml = profile.replace("f4-probe", "openerp").replace('"2"', JSON.stringify(version));
-    const anchored = `label_version: &retired ${JSON.stringify(version)}\n${yaml.replace(`version: ${JSON.stringify(version)}`, "version: *retired")}`;
+  it.each([2, "2", "2.0.0", "0.2.0"])("refuses new issuance of reserved OpenERP version %j", (version) => {
     for (const write of [bundleProfile, bundleProfileCanonical]) {
-      for (const input of [authored, yaml, anchored]) {
-        expect(write(input)).toMatchObject({
+      for (const [form, input] of Object.entries(openerpInputs(version))) {
+        expect(write(input), form).toMatchObject({
           ok: false, status: "refused", refusalCode: "unsupported_profile_version",
           errors: [{ path: "version", message: expect.stringContaining("Use the working openerp@0.1.0") }],
         });
       }
+    }
+  });
+
+  it("preserves syntax diagnostics for a duplicate OpenERP version key", () => {
+    const yaml = `${openerpInputs("0.2.0").yaml}\nversion: "0.1.0"`;
+    for (const write of [bundleProfile, bundleProfileCanonical]) {
+      expect(write(yaml)).toMatchObject({
+        ok: false, refusalCode: "invalid_profile_syntax", errors: [{ path: "version" }],
+      });
     }
   });
 
