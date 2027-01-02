@@ -2729,9 +2729,7 @@ export async function main(): Promise<void> {
     .action(async (path: string, options: { check?: boolean; out?: string; mapping?: string }) => {
       try {
         const { migrateVersions } = await import("./versions-migrate/index.js");
-        if (Boolean(options.check) === Boolean(options.out)) throw new Error("Choose exactly one of --check or --out <unused-sibling>");
-        const mode = options.check ? { check: true as const } : { out: options.out! };
-        console.log(JSON.stringify(await migrateVersions(path, { ...mode, mappingFile: options.mapping }), null, 2));
+        console.log(JSON.stringify(await migrateVersions(path, { check: options.check, out: options.out, mappingFile: options.mapping }), null, 2));
       } catch (error) {
         console.error(error instanceof Error ? error.message : String(error));
         process.exitCode = 1;

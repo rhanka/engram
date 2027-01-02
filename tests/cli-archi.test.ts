@@ -217,3 +217,16 @@ describe("engram archi fmt", () => {
     expect(crlfFmt.stderr).toContain(`${crlf}:1 mermaid-strict-invalid `);
   });
 });
+
+it("runs versions migrate through the CLI", async () => {
+  const cwd = tempDir();
+  const input = join(cwd, "source.mmd"), output = join(cwd, "converted.mmd");
+  writeFileSync(input, fixtureText());
+  const checked = await runCli(["versions", "migrate", input, "--check"], cwd);
+  expect(checked.stderr).toBe("");
+  expect(JSON.parse(checked.stdout)).toMatchObject({ changes: [{ to: "engram.archi-mermaid/0.1.0" }] });
+  const copied = await runCli(["versions", "migrate", input, "--out", output], cwd);
+  expect(copied.stderr).toBe("");
+  expect(readFileSync(output, "utf8")).toContain("%% @dl format engram.archi-mermaid/0.1.0");
+  expect(readFileSync(input, "utf8")).toBe(fixtureText());
+});
