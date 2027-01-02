@@ -1,4 +1,6 @@
 import type { OntologyProfile } from "../../../src/types.js";
+import { normalizeOntologyProfile } from "../../../src/ontology-profile.js";
+import { stableForHash } from "../../../src/ontology-guardian/digests.js";
 import type { OntologyRecord, Pin } from "../../../src/ontology-guardian/types.js";
 import archived from "./p1-7-baseline.json";
 
@@ -28,6 +30,23 @@ export const SUCCESSOR_V2_PIN: Pin = {
   version: "2",
   contentDigest: SUCCESSOR_V2_DIGESTS.contentDigest,
 };
+
+export function buildFrozenF4Bundle() {
+  const document = buildOpenerpSuccessorV2();
+  const profile = normalizeOntologyProfile(document);
+  return {
+    schema: "engram.profile-bundle/0.1.0",
+    digest: "9b75b7248cdcbf76c3479ff238201c543e44a10e96be8d254cce15489e1a5c1b",
+    profileId: SUCCESSOR_V2_PIN.id,
+    profileVersion: SUCCESSOR_V2_PIN.version,
+    profileHash: SUCCESSOR_V2_PIN.contentDigest,
+    profile: { ...stableForHash(profile) as object, profile_hash: profile.profile_hash },
+    documentProjection: stableForHash(document),
+    extensions: {}, registries: {}, registriesMode: "bindings-only",
+    profilePin: { ...SUCCESSOR_V2_PIN, version: "0.2.0" },
+    predecessor: { schema: "engram.profile-bundle/v1", digest: "f46c89554b3ed0daf51689bbec7bd70fa8333e26039ed127b63f455b4adea750" },
+  };
+}
 
 /** Draft record for the tier-N successor (admission path §1.5, corpus still absent). */
 export const RECORD_OPENERP_V2_SUCCESSOR: OntologyRecord = {

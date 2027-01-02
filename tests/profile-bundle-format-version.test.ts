@@ -5,9 +5,8 @@ import { verifyRetiredDiagram } from "../src/internal/verify-retired-diagram.js"
 import { normalizeOntologyProfile } from "../src/ontology-profile.js";
 import { OPENERP_PROFILE_V1 } from "../src/ontology-guardian/openerp-profile.js";
 import frozenReplay from "./fixtures/openerp/p1-7-baseline.json";
-import frozenF4 from "./fixtures/openerp/f4-bundle.json";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
-import { buildOpenerpSuccessorV2, SUCCESSOR_V2_PIN } from "./fixtures/openerp/fx-op-09.js";
+import { buildFrozenF4Bundle, buildOpenerpSuccessorV2, SUCCESSOR_V2_PIN } from "./fixtures/openerp/fx-op-09.js";
 import { bundleProfile, bundleProfileCanonical, verifyProfileBundle } from "../src/profile-bundle.js";
 
 const profile = `id: f4-probe
@@ -22,6 +21,7 @@ const canonicalSchema = "engram.profile-bundle/0.1.0";
 const historicalDigest = "25df3e725a69ad444805b91c2469167e1423c4f2294aaaec8c06c5b6c2ef366f";
 const wrongDigest = "f".repeat(64);
 const exactProfile = profile.replace('"2"', '"0.1.7"');
+const frozenF4 = buildFrozenF4Bundle();
 const openerpRefusal = {
   ok: false, status: "refused", refusalCode: "unsupported_profile_version",
   errors: [{ path: "version",
@@ -113,6 +113,7 @@ describe("profile bundle format version", () => {
   it("verifies the frozen F4 pin and predecessor at their original digests", () => {
     const { profilePin, predecessor, ...rest } = frozenF4;
     expect(profilePin).toEqual({ ...SUCCESSOR_V2_PIN, version: "0.2.0" });
+    expect(profilePin.contentDigest).toBe("da41330ae7318fc723982e7a0e855376cef742a2431259d00b9ec0b8c3b81837");
     expect(rest.profileVersion).toBe("2");
     expect(rest.digest).toBe("9b75b7248cdcbf76c3479ff238201c543e44a10e96be8d254cce15489e1a5c1b");
     expect(predecessor.digest).toBe("f46c89554b3ed0daf51689bbec7bd70fa8333e26039ed127b63f455b4adea750");
