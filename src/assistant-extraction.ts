@@ -20,16 +20,30 @@ function quoteArgument(path: string): string {
     : "'" + path.replaceAll("'", "'\\''") + "'";
 }
 
+function markdownPages(file: string): string[] {
+  try {
+    return [...readFileSync(file, "utf8").matchAll(/^<!-- engram-page: (\d+) -->\s*$/gm)].map((match) => match[1]);
+  } catch {
+    return [];
+  }
+}
+
+async function pdfPages(file: string): Promise<number> {
+  try {
+    return readPdfPageCount(file) ?? (await extractPdfTextLayer(file)).pageCount;
+  } catch {
+    return 0;
+  }
+}
+
 async function sourceAssignments(root: string, files: DetectionResult["files"]): Promise<string[]> {
   const assignments: string[] = [];
   for (const file of files.document ?? []) {
-    const pages = /\.md$/i.test(file)
-      ? [...readFileSync(file, "utf8").matchAll(/^<!-- engram-page: (\d+) -->\s*$/gm)].map((match) => match[1])
-      : [];
+    const pages = /\.md$/i.test(file) ? markdownPages(file) : [];
     assignments.push(`- ${file} (text${pages.length ? `, pages ${pages.join(", ")}` : ", whole file"})`);
   }
   for (const file of files.paper ?? []) {
-    const pageCount = readPdfPageCount(file) ?? (await extractPdfTextLayer(file)).pageCount;
+    const pageCount = await pdfPages(file);
     const pages = pageCount === 1 ? "page 1" : pageCount > 1 ? `pages 1–${pageCount}` : "all pages (page count unavailable)";
     assignments.push(`- ${file} (PDF, ${pages})`);
   }

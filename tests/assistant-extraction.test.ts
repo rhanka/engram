@@ -130,3 +130,15 @@ it("uses the prepared profile JSON contract in the skill and documents the citat
   expect(instructions()).toContain('"citations": [{"source_file": "manual.pdf", "page": 2}]');
   expect(prompt).not.toContain('"citations": [{"source_file": "manual.pdf", "page": 2}]');
 });
+
+it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("keeps unreadable sources in the handoff with fallback assignments", async () => {
+  const { chmodSync } = await import("node:fs");
+  for (const file of ["closed.md", "closed.pdf"]) {
+    const path = join(project, "raw/manuals", file);
+    writeFileSync(path, "Placeholder");
+    chmodSync(path, 0o000);
+  }
+  await runCli("extract", project, "--backend", "claude-cli");
+  expect(instructions()).toMatch(/closed\.md.*whole file/);
+  expect(instructions()).toMatch(/closed\.pdf.*page count unavailable/);
+});
