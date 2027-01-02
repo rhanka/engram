@@ -1,5 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { detect } from "./detect.js";
 import { inspectInputScope, resolveConfiguredInputScopeSelection } from "./input-scope.js";
@@ -94,7 +94,7 @@ export function buildConfiguredDetectionInputs(config: NormalizedProjectConfig):
   const excludeRoots = uniqueResolved([
     ...config.inputs.exclude,
     ...fullPageScreenshotExcludes(config),
-  ]);
+  ].filter(Boolean));
   return {
     corpusRoots,
     generatedRoots,
@@ -201,11 +201,17 @@ function mergeDetections(detections: DetectionResult[], root: string): Detection
   });
 }
 
+function canonicalPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
 function isInside(path: string, root: string): boolean {
-  const resolvedPath = resolve(path);
-  const resolvedRoot = resolve(root);
-  const rel = relative(resolvedRoot, resolvedPath);
-  return rel === "" || (!rel.startsWith("..") && !rel.startsWith(sep) && rel !== "..");
+  const rel = relative(root, path);
+  return !isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`);
 }
 
 export function applyConfiguredExcludes(
@@ -214,19 +220,22 @@ export function applyConfiguredExcludes(
   profilePath = config.profile.resolvedPath,
 ): DetectionResult {
   const { excludeRoots } = buildConfiguredDetectionInputs(config);
-  excludeRoots.push(config.sourcePath, config.profile.resolvedPath, profilePath);
+  const canonicalRoots = [...excludeRoots, config.sourcePath, config.profile.resolvedPath, profilePath]
+    .filter(Boolean).map(canonicalPath);
+  const included = (filePath: string) => {
+    const path = canonicalPath(filePath);
+    return !canonicalRoots.some((root) => isInside(path, root));
+  };
   const files = Object.fromEntries(
     Object.entries(detection.files).map(([fileType, filePaths]) => [
       fileType,
-      filePaths.filter((filePath) => !excludeRoots.some((excludeRoot) => isInside(filePath, excludeRoot))),
+      filePaths.filter(included),
     ]),
   ) as Record<string, string[]>;
   return recomputeDetection({
     ...detection,
     files,
-    skipped_sensitive: detection.skipped_sensitive.filter(
-      (filePath) => !excludeRoots.some((excludeRoot) => isInside(filePath, excludeRoot)),
-    ),
+    skipped_sensitive: detection.skipped_sensitive.filter(included),
   });
 }
 

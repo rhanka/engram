@@ -142,3 +142,17 @@ it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("keeps unrea
   expect(instructions()).toMatch(/closed\.md.*whole file/);
   expect(instructions()).toMatch(/closed\.pdf.*page count unavailable/);
 });
+
+it("excludes config and ontology detected through a folder symlink", async () => {
+  const { symlinkSync } = await import("node:fs");
+  const target = join(project, "fixture");
+  cpSync("tests/fixtures/profile-demo", target, { recursive: true });
+  const link = join(project, "linked");
+  symlinkSync(target, link, "junction");
+  const config = join(link, "engram.yaml");
+  writeFileSync(config, readFileSync(config, "utf8").replace("- raw/manuals", "- ."));
+  await runCli("extract", link, "--backend", "claude-cli");
+  const detection = readFileSync(join(link, ".engram/profile/semantic-detection.json"), "utf8");
+  expect(detection).toContain("manual.md");
+  expect(detection).not.toMatch(/(?:engram|ontology-profile)\.yaml/);
+});
