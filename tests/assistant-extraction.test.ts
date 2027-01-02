@@ -275,3 +275,10 @@ it("compresses page ranges and points large handoffs to the full source list", a
   expect(instructions().match(/^- .*extra-\d+\.md/gm)?.length ?? 0).toBeLessThanOrEqual(200);
   expect(JSON.parse(readFileSync(fullList, "utf8")).files.document).toContain(join(dir, "extra-200.md"));
 });
+
+it("tells the assistant how to generate a transcript when direct media reading is unavailable", async () => {
+  writeFileSync(join(project, "raw/manuals/recording.mp4"), "Placeholder");
+  await runCli("extract", project, "--backend", "claude-cli");
+  expect(instructions()).toContain("No transcript was prepared");
+  expect(instructions()).toContain("engram profile dataprep");
+});

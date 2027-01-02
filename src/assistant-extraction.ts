@@ -102,7 +102,7 @@ async function sourceAssignments(root: string, files: DetectionResult["files"], 
     assignments.push(`- ${displayPath(file)} (image, ${page})`);
   }
   for (const file of nextFiles("video")) {
-    assignments.push(`- ${displayPath(file)} (media, use the transcript if direct reading is unavailable)`);
+    assignments.push(`- ${displayPath(file)} (media, read directly when available)`);
   }
   const total = SOURCE_TYPES.reduce((sum, type) => sum + (files[type]?.length ?? 0), 0);
   if (total > INLINE_SOURCE_LIMIT) {
@@ -127,6 +127,11 @@ export async function prepareProfileAssistantExtraction(
   const assignments = await sourceAssignments(root, semanticDetection.files, paths.profile.semanticDetection);
   const validationCommand = "engram profile validate-extraction" +
     ` --profile-state ${quoteArgument(paths.profile.state)} --input ${quoteArgument(paths.scratch.semantic)}`;
+  const transcriptNote = (semanticDetection.files.video?.length ?? 0) > 0
+    ? [`No transcript was prepared. If you cannot read media directly, ask the caller to run ${inlineCode(
+      `engram profile dataprep ${quoteArgument(root)} --out-dir ${quoteArgument(paths.stateDir)}`,
+    )} to generate transcripts.`]
+    : [];
   const instructions = [
     "# Engram assistant extraction instructions",
     "",
@@ -143,6 +148,7 @@ export async function prepareProfileAssistantExtraction(
     "Paths are shown as JSON strings. Decode escaped characters when opening a file.",
     "Read images and PDF pages directly when your session can view them.",
     "Use OCR only when direct reading is unavailable and you need a text fallback.",
+    ...transcriptNote,
     "",
     ...assignments,
     "",
