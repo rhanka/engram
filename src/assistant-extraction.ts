@@ -1,8 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runConfiguredDataprep, type ConfiguredDataprepOptions } from "./configured-dataprep.js";
+import { resolvePdfArtifactOrigin } from "./converted-provenance.js";
+import { extractPdfTextLayer, readPdfPageCount } from "./pdf-preflight.js";
 import { buildProfileExtractionPrompt } from "./profile-prompts.js";
 import { discoverProjectConfig, parseProjectConfig } from "./project-config.js";
+import type { DetectionResult } from "./types.js";
 
 export function discoverAssistantProfileConfig(root: string): string | undefined {
   const { path } = discoverProjectConfig(root);
@@ -15,6 +18,30 @@ function quoteArgument(path: string): string {
   return process.platform === "win32"
     ? "'" + path.replaceAll("'", "''") + "'"
     : "'" + path.replaceAll("'", "'\\''") + "'";
+}
+
+async function sourceAssignments(root: string, files: DetectionResult["files"]): Promise<string[]> {
+  const assignments: string[] = [];
+  for (const file of files.document ?? []) {
+    const pages = /\.md$/i.test(file)
+      ? [...readFileSync(file, "utf8").matchAll(/^<!-- engram-page: (\d+) -->\s*$/gm)].map((match) => match[1])
+      : [];
+    assignments.push(`- ${file} (text${pages.length ? `, pages ${pages.join(", ")}` : ", whole file"})`);
+  }
+  for (const file of files.paper ?? []) {
+    const pageCount = readPdfPageCount(file) ?? (await extractPdfTextLayer(file)).pageCount;
+    const pages = pageCount === 1 ? "page 1" : pageCount > 1 ? `pages 1–${pageCount}` : "all pages (page count unavailable)";
+    assignments.push(`- ${file} (PDF, ${pages})`);
+  }
+  for (const file of files.image ?? []) {
+    const origin = resolvePdfArtifactOrigin(file, root);
+    const page = origin?.page ? `page ${origin.page} of ${origin.original}` : "page 1";
+    assignments.push(`- ${file} (image, ${page})`);
+  }
+  for (const file of files.video ?? []) {
+    assignments.push(`- ${file} (media, use the transcript if direct reading is unavailable)`);
+  }
+  return assignments;
 }
 
 export async function prepareProfileAssistantExtraction(
@@ -30,7 +57,7 @@ export async function prepareProfileAssistantExtraction(
   const instructionsPath = join(instructionsDir, "assistant-extract-instructions.md");
   const promptPath = join(paths.profile.dir, "profile-prompt.md");
   writeFileSync(promptPath, buildProfileExtractionPrompt({ profile, projectConfig, registries }), "utf8");
-  const sourceFiles = ["document", "paper", "image", "video"].flatMap((type) => semanticDetection.files[type] ?? []);
+  const assignments = await sourceAssignments(root, semanticDetection.files);
   const validationCommand = "engram profile validate-extraction" +
     ` --profile-state ${quoteArgument(paths.profile.state)} --input ${quoteArgument(paths.scratch.semantic)}`;
   writeFileSync(instructionsPath, [
@@ -43,8 +70,11 @@ export async function prepareProfileAssistantExtraction(
     "For each node and edge, cite the evidence in citations[].source_file and give its page when the source is paginated.",
     "Use the most precise available source location for unpaginated evidence.",
     "",
-    "## Source files",
-    ...sourceFiles.map((file) => `- ${file}`),
+    "## Source fragments and pages",
+    "Read images and PDF pages directly when your session can view them.",
+    "Use OCR only when direct reading is unavailable and you need a text fallback.",
+    "",
+    ...assignments,
     "",
     `Save the JSON to \`${paths.scratch.semantic}\`. If you cannot write a file, return the JSON for the caller to save.`,
     "Validate the saved JSON with:",

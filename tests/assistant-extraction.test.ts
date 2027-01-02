@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { main } from "../src/cli.js";
@@ -53,4 +53,14 @@ it("writes the active profile prompt before handing instructions to the session"
   expect(prompt).toContain("MaintenanceProcess");
   expect(prompt).toContain("requires_tool");
   expect(instructions()).toContain(promptPath);
+});
+
+it("assigns page-marked fragments and routes images to the assistant first", async () => {
+  writeFileSync(join(project, "raw/manuals/fragment.md"), "<!-- engram-page: 2 -->\nOpen the valve.\n\n<!-- engram-page: 5 -->\nClose the valve.\n");
+  cpSync(join(project, "derived/full-page-screenshots/page-001.png"), join(project, "raw/manuals/diagram.png"));
+  await runCli("extract", project, "--backend", "claude-cli");
+  expect(instructions()).toMatch(/fragment\.md.*pages 2, 5/);
+  expect(instructions()).toMatch(/diagram\.png.*page 1/);
+  expect(instructions()).toContain("Read images and PDF pages directly");
+  expect(instructions()).toContain("Use OCR only");
 });
