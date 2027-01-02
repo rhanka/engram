@@ -13,10 +13,10 @@
 // `createSheetOntologyBrowser`, whose every call carries the validated port; re-exporting the raw twin as
 // well would hand a caller the copy that skips that validation. The module-level surface is the hash-free
 // half of the codec. tests/sheet-ontology-browser.test.ts derives the list instead of naming it.
-import { validateSheetTabsV2, importSheetTabsV2, exportSheetTabsV2, type ImportSheetTabsV2Result, type ExportSheetTabsV2Result } from "./sheet-ontology/sheet-export-v2.js";
+import { validateSheetTabsV2, importSheetTabsV2, exportSheetTabsV2, importSheetTabs0xy, exportSheetTabs0xy, type ImportSheetTabs0xyResult, type ImportSheetTabsV2Result, type ExportSheetTabsV2Result } from "./sheet-ontology/sheet-export-v2.js";
 import { exportDiagramToSheetRows } from "./sheet-ontology/diagram-export.js";
 import { importSheetRowsToDiagram } from "./sheet-ontology/diagram-import.js";
-import { buildNativeMetamodelRows, exportMetamodelRows } from "./sheet-ontology/metamodel-export.js";
+import { buildNativeMetamodelRows, buildNativeMetamodelRows0xy, exportMetamodelRows } from "./sheet-ontology/metamodel-export.js";
 import { NATIVE_DIAGRAM_PROFILE_PINS } from "./sheet-ontology/metamodel-pins.js";
 import { resolveNativeExactPin0xy, type NativePinClaim, type NativePinBytes, type NativeExactPinResolution } from "./sheet-ontology/native-exact-pins.js";
 import { createMetamodelResolver } from "./sheet-ontology/metamodel-rows.js";
@@ -29,7 +29,7 @@ import type { ValidateWorkbookOptions, WorkbookValidationResult } from "./sheet-
 import type { MetamodelResolver, NativeProfilePin, PortableDiagramBundle, SheetCryptoPort, SheetTab } from "./sheet-ontology/types.js";
 import { exportSemanticSheet, importSemanticSheet, SemanticSheetRefusal, type SemanticSheetOptions } from "./bpmn-profile/semantic-sheet.js";
 import { BpmnExchangeRefusal, exchangeBpmnSheet, exportBpmnSheet, importBpmnSheet, projectBpmnXml, type BpmnExchangeOptions, type BpmnSheetExportInput } from "./bpmn-profile/index.js";
-import type { NativeSemanticDocument } from "./ontology-guardian/diagram-native-types.js";
+import type { NativeSemanticDocument, NativeSemanticDocument0xy } from "./ontology-guardian/diagram-native-types.js";
 
 export { MAX_ROWS_PER_TAB, MAX_PARTS_PER_KEY, SHEET_DIAGNOSTIC_CODES } from "./sheet-ontology/types.js";
 export { EXPORT_MAX_CELL_CHARS, EXPORT_MAX_CELL_LFS, parseYamlCell, canonicalJsonBytes, splitCellParts, joinCellParts } from "./sheet-ontology/yaml-cell.js";
@@ -56,6 +56,8 @@ export interface SheetOntologyBrowser {
   validateSheetTabsV2(tabs: readonly SheetTab[]): ReturnType<typeof validateSheetTabsV2>;
   importSheetTabsV2(tabs: readonly SheetTab[]): ImportSheetTabsV2Result;
   exportSheetTabsV2(tabs: readonly SheetTab[]): ExportSheetTabsV2Result;
+  importSheetTabs0xy(tabs: readonly SheetTab[]): ImportSheetTabs0xyResult;
+  exportSheetTabs0xy(tabs: readonly SheetTab[]): ExportSheetTabsV2Result;
   readonly crypto: SheetCryptoPort;
   readonly nativeProfilePins: readonly NativeProfilePin[];
   resolveNativeExactPin0xy(claim: NativePinClaim & { readonly namespace: string }, bytes?: NativePinBytes): NativeExactPinResolution;
@@ -64,9 +66,10 @@ export interface SheetOntologyBrowser {
   validateWorkbookTabs(tabs: readonly SheetTab[], resolver: MetamodelResolver, options?: ValidateWorkbookOptions): WorkbookValidationResult;
   exportDiagramToSheetRows(bundle: PortableDiagramBundle, resolver: MetamodelResolver, options?: ExportDiagramOptions): ExportDiagramResult;
   exportMetamodelRows(declarations: readonly SheetMetamodelDeclaration[], options?: ExportMetamodelOptions): ExportMetamodelResult;
+  buildNativeMetamodelRows0xy(options?: ExportMetamodelOptions): ExportMetamodelResult;
   buildNativeMetamodelRows(options?: ExportMetamodelOptions): ExportMetamodelResult;
   importSemanticSheet(bytes: Uint8Array, options?: BrowserSemanticSheetOptions): ReturnType<typeof importSemanticSheet>;
-  exportSemanticSheet(document: NativeSemanticDocument, options?: BrowserSemanticSheetOptions): ReturnType<typeof exportSemanticSheet>;
+  exportSemanticSheet(document: NativeSemanticDocument | NativeSemanticDocument0xy, options?: BrowserSemanticSheetOptions): ReturnType<typeof exportSemanticSheet>;
   projectBpmnXml(bytes: Uint8Array, options?: Pick<BrowserBpmnExchangeOptions, "completeDefaults">): ReturnType<typeof projectBpmnXml>;
   importBpmnSheet(bytes: Uint8Array, options?: BrowserBpmnExchangeOptions): ReturnType<typeof importBpmnSheet>;
   exportBpmnSheet(input: BpmnSheetExportInput, options?: BrowserBpmnExchangeOptions): ReturnType<typeof exportBpmnSheet>;
@@ -123,6 +126,8 @@ export function createSheetOntologyBrowser(crypto: SheetCryptoPort): SheetOntolo
     validateSheetTabsV2: (tabs: readonly SheetTab[]) => validateSheetTabsV2(tabs, port),
     importSheetTabsV2: (tabs: readonly SheetTab[]) => importSheetTabsV2(tabs, port),
     exportSheetTabsV2: (tabs: readonly SheetTab[]) => exportSheetTabsV2(tabs, port),
+    importSheetTabs0xy: (tabs: readonly SheetTab[]) => importSheetTabs0xy(tabs, port),
+    exportSheetTabs0xy: (tabs: readonly SheetTab[]) => exportSheetTabs0xy(tabs, port),
     crypto: port,
     nativeProfilePins: NATIVE_DIAGRAM_PROFILE_PINS,
     resolveNativeExactPin0xy: (claim: NativePinClaim & { readonly namespace: string }, bytes?: NativePinBytes) =>
@@ -137,9 +142,10 @@ export function createSheetOntologyBrowser(crypto: SheetCryptoPort): SheetOntolo
       exportDiagramToSheetRows(bundle, resolver, { ...options, crypto: port }),
     exportMetamodelRows: (declarations: readonly SheetMetamodelDeclaration[], options?: ExportMetamodelOptions) =>
       exportMetamodelRows(declarations, { ...options, crypto: port }),
+    buildNativeMetamodelRows0xy: (options?: ExportMetamodelOptions) => buildNativeMetamodelRows0xy({ ...options, crypto: port }),
     buildNativeMetamodelRows: (options?: ExportMetamodelOptions) => buildNativeMetamodelRows({ ...options, crypto: port }),
     importSemanticSheet: (bytes: Uint8Array, options?: BrowserSemanticSheetOptions) => semantic(() => importSemanticSheet(bytes, { ...options, crypto: port })),
-    exportSemanticSheet: (document: NativeSemanticDocument, options?: BrowserSemanticSheetOptions) =>
+    exportSemanticSheet: (document: NativeSemanticDocument | NativeSemanticDocument0xy, options?: BrowserSemanticSheetOptions) =>
       semantic(() => exportSemanticSheet(document, { ...options, crypto: port })),
     projectBpmnXml: (bytes: Uint8Array, options?: Pick<BrowserBpmnExchangeOptions, "completeDefaults">) => projectBpmnXml(bytes, options),
     importBpmnSheet: (bytes: Uint8Array, options?: BrowserBpmnExchangeOptions) => exchange(() => importBpmnSheet(bytes, { ...options, crypto: port })),

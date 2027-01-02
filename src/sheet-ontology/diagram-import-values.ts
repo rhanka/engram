@@ -2,6 +2,7 @@
 // marker validation, primary and secondary resolution, the recomputed `nativeStatus` that drives the
 // `metamodelPolicy` gate, and one typed record through the S5 codecs with the RFC 6901 cell path
 // threaded. Imports the merged S1–S6 helpers; never the reverse.
+import { isEngram0xyVersion } from "./format-version.js";
 import type { NativeAttributeSchema } from "../ontology-guardian/diagram-native-types.js";
 import type { DiagramProfileProjection } from "../ontology-guardian/digests.js";
 import { isRecord } from "./metamodel-rows.js";
@@ -47,24 +48,24 @@ export const MARKER_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /** §4 Stage 5 step 1: the marker mapping, every malformed §1.2 field refused (`#3`, `#18`). */
-export function readMarker(row: DecodedRow, mk: Mk): StageResult<DiagramTabMeta> {
+export function readMarker(row: DecodedRow, mk: Mk, format = "engram.sheet-diagram/1", current = false): StageResult<DiagramTabMeta> {
   const raw = row.value, found: (readonly [string, string])[] = [];
   const field = (path: string, subject: string): SheetDiagnostic => mk("sheet-meta-field-invalid", subject, `marker ${path} leaves the §1.2 contract (#18)`, path, row.row);
   const fmt = raw["format"];
-  if (fmt !== "engram.sheet-diagram/1") return { ok: false, diagnostics: [mk("sheet-format-unsupported", String(fmt), `unknown diagram format ${String(fmt)} (#3)`, "/format", row.row)] };
+  if (fmt !== format) return { ok: false, diagnostics: [mk("sheet-format-unsupported", String(fmt), `unknown diagram format ${String(fmt)} (#3)`, "/format", row.row)] };
   const docId = String(raw["documentId"]), mm = String(raw["metamodel"]), ref = String(raw["ref"]), pair = `${mm}|${ref}`;
   const need = (bad: boolean, path: string, subject = docId): void => { if (bad) found.push([path, subject] as const); };
   const strings = (k: string): boolean => raw[k] === undefined || typeof raw[k] === "string", arrays = (k: string): boolean => raw[k] === undefined || (Array.isArray(raw[k]) && (raw[k] as readonly unknown[]).every((x) => typeof x === "string"));
   const sv = raw["schemaVersion"], pin = raw["ruleSheetPin"], extra = raw["extraMetamodels"], kind = raw["viewKind"], lang = raw["language"], refs = raw["profileRefs"] as readonly string[] | undefined;
   need(typeof raw["documentId"] !== "string" || !DOC_ID.test(docId) || docId.length > 200, "/documentId");
-  need(!isRecord(sv) || !semanticSelectorOk(sv), "/schemaVersion");
+  need(current ? sv !== "0.2.0" : !isRecord(sv) || !semanticSelectorOk(sv), "/schemaVersion");
   need(!Number.isInteger(raw["revision"]) || (raw["revision"] as number) < 0, "/revision");
   need(typeof raw["metamodel"] !== "string" || !MM.test(mm), "/metamodel", pair);
   need(typeof raw["ref"] !== "string" || ref === "", "/ref", pair);
   need(raw["contentDigest"] !== undefined && (typeof raw["contentDigest"] !== "string" || !HEX.test(raw["contentDigest"])), "/contentDigest", pair);
   need(kind !== undefined && (typeof kind !== "string" || !VIEW_KINDS.has(kind)), "/viewKind");
   need(lang !== undefined && (typeof lang !== "string" || !LANGS.has(lang)), "/language");
-  need(refs !== undefined && (!arrays("profileRefs") || !refs!.every((p) => PROF_REF.test(p))), "/profileRefs");
+  need(refs !== undefined && (!arrays("profileRefs") || !refs!.every((p) => current ? isEngram0xyVersion(p.split("@")[1]) && MM.test(p.split("@")[0]!) && p.split("@").length === 2 : PROF_REF.test(p))), "/profileRefs");
   need(raw["subjectRepos"] !== undefined && !arrays("subjectRepos"), "/subjectRepos");
   for (const k of ["title", "shortTitle", "description", "semanticSourceTab"]) need(!strings(k), `/${k}`);
   need(pin !== undefined && (!isRecord(pin) || typeof pin["id"] !== "string" || pin["id"] === "" || typeof pin["version"] !== "string" || pin["version"] === ""

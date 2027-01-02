@@ -1,4 +1,5 @@
 // E5a: emits canonical 0.2.0 view rows for validated E2 BPMN DI views and appends them to semantic rows.
+import { DIAGRAM_VIEW_SCHEMA_0_3_0 } from "../ontology-guardian/diagram-schemas.js";
 import type { NativeSemanticDocument } from "../ontology-guardian/diagram-native-types.js";
 import { cmp } from "../sheet-ontology/diagram-export-guards.js";
 import { encodeViewKey, VIEW_KEY_MAX_UNITS } from "../sheet-ontology/view-key.js";
@@ -13,13 +14,13 @@ export type AppendDiRowsResult =
 interface Entry { readonly rank: number; readonly key: string; readonly value: Record<string, unknown> }
 
 /** Appends sorted 0.2.0 view/occ/rocc rows for DI planes, widening to a `part` column when any view row splits. */
-export function appendDiViewRows(baseRows: string[][], views: readonly EdgeView[], document: NativeSemanticDocument, maxParts?: number): AppendDiRowsResult {
+export function appendDiViewRows(baseRows: string[][], views: readonly EdgeView[], document: NativeSemanticDocument, maxParts?: number, current = false): AppendDiRowsResult {
   if (views.length === 0) return { ok: true, rows: baseRows };
   const entries: Entry[] = [];
   for (const view of views) {
     const viewKey = `view:${view.viewId}`;
     if (viewKey.length > VIEW_KEY_MAX_UNITS) return { ok: false, reason: "sheet-invalid-key" };
-    entries.push({ rank: 9, key: viewKey, value: { presentation: { camera: { x: 0, y: 0, zoom: 1 }, layoutMode: "manual", bpmnDi: view.bpmnDi } } });
+    entries.push({ rank: 9, key: viewKey, value: { ...(current ? { viewSchemaPin: DIAGRAM_VIEW_SCHEMA_0_3_0.pin } : {}), presentation: { camera: { x: 0, y: 0, zoom: 1 }, layoutMode: "manual", bpmnDi: view.bpmnDi } } });
     const occByEntity = new Map<string, string>();
     for (const shape of view.shapes) {
       const key = encodeViewKey({ bucket: "occ", viewId: view.viewId, id: shape.bpmnDi.id });

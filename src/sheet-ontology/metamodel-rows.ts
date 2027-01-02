@@ -12,6 +12,8 @@ export interface ParsedMetamodelRow { readonly metamodel: string; readonly ref: 
 export interface ParseMetamodelResult { readonly ok: boolean; readonly entries: readonly ParsedMetamodelRow[]; readonly diagnostics: readonly SheetDiagnostic[]; }
 interface Group { readonly metamodel: string; readonly ref: string; readonly firstRow: number; readonly cells: { readonly text: string; readonly part: string; readonly row: number; readonly native: string }[]; }
 const MM_RE = /^[a-z][a-z0-9-]{0,39}$/, HEX_RE = /^[0-9a-f]{64}$/, PART_RE = /^[1-9][0-9]*$/;
+import { isEngram0xyVersion } from "./format-version.js";
+
 export const FORMAT = "engram.sheet-metamodel/1";
 /** §4: the same stem at the canonical `/0.1.0` spelling; a reader admits either and the writer keeps `FORMAT`. */
 export const FORMAT_ALIAS = "engram.sheet-metamodel/0.1.0";
@@ -35,7 +37,7 @@ function isMappingEntry(m: unknown): m is MappingEntry {
   if (k === "severity") return typeof m["ruleId"] === "string" && typeof m["phase"] === "string" && typeof m["readinessPolicy"] === "string" && typeof m["chosenSeverity"] === "string";
   return false;
 }
-export function parseMetamodelRows(rows: readonly (readonly string[])[], options?: { readonly maxRows?: number; readonly maxParts?: number }): ParseMetamodelResult {
+export function parseMetamodelRows(rows: readonly (readonly string[])[], options?: { readonly maxRows?: number; readonly maxParts?: number; readonly current?: boolean }): ParseMetamodelResult {
   const maxRows = Number.isFinite(options?.maxRows) ? Math.min(options!.maxRows!, MAX_ROWS_PER_TAB) : MAX_ROWS_PER_TAB;
   if (rows.length > maxRows) return { ok: false, entries: [], diagnostics: [err("sheet-cell-limit-exceeded", `tab holds ${rows.length} rows, max ${maxRows}`)] };
   const names = (rows[0] ?? []).map(normHeader);
@@ -71,16 +73,16 @@ export function parseMetamodelRows(rows: readonly (readonly string[])[], options
     if (ordered.some((c, i) => i > 0 && c.native !== "")) { failAt(ordered[0]!.row, "sheet-column-value-conflict", "/native_status", `continuation-native-status: non-blank native_status on continuation part for ${g.metamodel} | ${g.ref}`); continue; }
     const parsed = parseYamlCell(joinCellParts(ordered.map((c) => c.text)));
     if (!parsed.ok) { failAt(ordered[0]!.row, parsed.code, "/value", parsed.message, parsed.nativeCode); continue; }
-    const checked = checkValue(g.metamodel, g.ref, parsed.value, ordered[0]!.row, mi);
+    const checked = checkValue(g.metamodel, g.ref, parsed.value, ordered[0]!.row, mi, options?.current);
     entries.push(checked);
     diagnostics.push(...checked.diagnostics);
   }
   return { ok: !diagnostics.some((d) => d.severity === "error"), entries, diagnostics };
 }
-function expandConstraint(c: unknown): unknown {
+function expandConstraint(c: unknown, current: boolean): unknown {
   if (!isRecord(c) || !isRecord(c["matrixEncoding"])) return c;
   const m = c["matrixEncoding"];
-  if (m["format"] !== "archimate-compact-v1") throw new Error("unknown matrixEncoding format");
+  if (m["format"] !== (current ? "0.1.0" : "archimate-compact-v1")) throw new Error("unknown matrixEncoding format");
   const tuples = expandMatrixEncoding({ relationKey: m["relationKey"] as Readonly<Record<string, string>>, conceptNames: m["conceptNames"] as readonly string[], rows: m["rows"] as readonly string[] });
   if (c["tuples"] !== undefined && canonicalJsonBytes(tuples) !== canonicalJsonBytes(c["tuples"])) throw new Error("matrixEncoding and declared tuples disagree");
   return { ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== "matrixEncoding")), tuples };
@@ -95,17 +97,20 @@ function checkColumns(value: Record<string, unknown>): SheetColumn[] {
     return { header: sc["header"], appliesTo: sc["appliesTo"] as SheetColumn["appliesTo"], yamlPath: sc["yamlPath"], mode: sc["mode"] };
   });
 }
-export function checkValue(metamodel: string, ref: string, value: Record<string, unknown>, first: number, mi: number): ParsedMetamodelRow {
+export function checkValue(metamodel: string, ref: string, value: Record<string, unknown>, first: number, mi: number, current = false): ParsedMetamodelRow {
   const sub = `${metamodel}|${ref}`;
   const fail = (code: SheetDiagnosticCode, path: string, message: string): ParsedMetamodelRow => stub(metamodel, ref, [err(code, message, first, path, sub, undefined, mi + 1)], value);
   if (!MM_RE.test(metamodel)) return fail("sheet-meta-field-invalid", "/metamodel", `malformed metamodel ${metamodel}`);
   if (ref === "") return fail("sheet-meta-field-invalid", "/ref", "ref must be a non-empty string");
   const format = value["format"];
-  if (typeof format !== "string" || !FORMATS.has(format)) return fail("sheet-format-unsupported", "/format", `unknown metamodel format ${typeof format === "string" ? format : typeof format}`);
+  if (typeof format !== "string" || (current ? format !== FORMAT_ALIAS : !FORMATS.has(format))) return fail("sheet-format-unsupported", "/format", `unknown metamodel format ${typeof format === "string" ? format : typeof format}`);
   if (value["name"] !== metamodel) return fail("sheet-meta-field-invalid", "/name", "value name must equal the metamodel column");
   if (value["version"] !== ref) return fail("sheet-meta-field-invalid", "/version", "value version must equal the ref column");
-  const id = value["id"], major = deriveMajor(ref) ?? undefined;
-  if (typeof id !== "string" || !new RegExp(`^${metamodel}@(0|[1-9][0-9]*)$`).test(id) || (major !== undefined && id !== `${metamodel}@${major}`)) return fail("sheet-meta-field-invalid", "/id", "value id must read <metamodel>@<major>");
+  const id = value["id"], major = current ? undefined : deriveMajor(ref) ?? undefined;
+  const validId = current
+    ? isEngram0xyVersion(ref) && id === `${metamodel}@${ref}`
+    : typeof id === "string" && new RegExp(`^${metamodel}@(0|[1-9][0-9]*)$`).test(id) && (major === undefined || id === `${metamodel}@${major}`);
+  if (typeof id !== "string" || !validId) return fail("sheet-meta-field-invalid", "/id", current ? "value id must read <metamodel>@<exact version>" : "value id must read <metamodel>@<major>");
   const completeness = value["completeness"];
   if (completeness !== "complete" && completeness !== "skeleton") return fail("sheet-meta-field-invalid", "/completeness", "value completeness must be complete or skeleton");
   if (typeof value["contentDigest"] !== "string" || !HEX_RE.test(value["contentDigest"])) return fail("sheet-meta-field-invalid", "/contentDigest", "value contentDigest must be 64 lowercase hex");
@@ -119,7 +124,7 @@ export function checkValue(metamodel: string, ref: string, value: Record<string,
   for (const k of ["maxEntities", "maxRelations", "maxEndpointsPerRelation"] as const) { const v = (limitsRaw as Record<string, unknown>)[k]; if (v === undefined || v === null) continue; if (typeof v !== "number" || !Number.isFinite(v)) return fail("sheet-meta-field-invalid", `/limits/${k}`, `limits.${k} must be a finite number`); limits[k] = v; }
   let constraints: unknown[]; let sheetColumns: SheetColumn[];
   try {
-    constraints = (lists[3] as readonly unknown[]).map(expandConstraint);
+    constraints = (lists[3] as readonly unknown[]).map(c => expandConstraint(c, current));
     sheetColumns = checkColumns(value);
   } catch (e) { const m = (e as Error).message; return fail("sheet-meta-field-invalid", m.indexOf("sheetColumns") >= 0 ? "/sheetColumns" : "/constraints", m); }
   const rawMapping = value["mapping"] === undefined ? [] : value["mapping"];
@@ -155,6 +160,7 @@ function toResolved(row: ParsedMetamodelRow, c: ClassifyMetamodelResult, profile
     sheetColumns: row.projection === null ? [] : row.sheetColumns, mapping: row.projection === null ? [] : row.mapping, baseRef: row.baseRef, nativeStatus: c.nativeStatus, pin: c.pin };
 }
 function profileIdOf(row: ParsedMetamodelRow): string {
+  if (row.projection) return row.projection.profile;
   const id = row.value["id"], mm = row.metamodel, major = deriveMajor(row.ref) ?? undefined;
   if (typeof id === "string" && new RegExp("^" + mm + "@(0|[1-9][0-9]*)$").test(id)) return id;
   return major === undefined ? "" : mm + "@" + major;
