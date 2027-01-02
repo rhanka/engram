@@ -2,7 +2,16 @@
 
 ## Unreleased
 
-- **Rebuild ontology outputs and rewrite pending ontology corrections.** Existing `graph_hash` values change once. The new digest uses project-relative evidence paths and stays stable across relocation, cache replay, and node or link reordering. Pending corrections must use the rebuilt digest.
+## 0.39.0 (2027-01-02)
+
+- **Rebuild ontology outputs and rewrite pending ontology corrections.** Existing `graph_hash` values change once. The new digest uses project-relative evidence paths and stays stable across relocation, cache replay, and node or link reordering. Use the rebuilt digest in pending corrections.
+- **Revoke any Git credential that may already be in a graph.** On update, Engram removes old commit, branch and pull request records whose repository names could contain credentials. Older graph copies can still hold them. If other records would disappear too, Engram keeps the saved graph and explains how to inspect or accept the loss.
+- **Use `document-long/0.1.0` in long document sources.** Replace `document-long/1` before checking an older source.
+- **Check a book or other long document before rendering.** Run `engram document check volume.json` to find broken references, duplicate IDs, incorrect reading paths, passages that differ from their cited source, and unresolved questions outside the format's limits. The check is read-only.
+- **Build graphs with description profiles.** Organisation, application and process profiles can check their configured inputs before conversion, preserve links and their attributes, cite PDF pages, and resolve registry records. Registry records, their evidence and evidence citations survive graph updates.
+- **Review conflicting annotations in the repository.** The `engram annotation-authority` commands can list questions, show coverage and evidence trails, inspect identity collisions, and record scoped decisions. A profile can rank sources and distinguish different entities that share a name.
+- **Use the project profile in assistant extraction.** `engram extract --backend claude-cli` prepares instructions that name the profile, list the source files and pages, ask for source evidence, and give the validation command. The assistant can read images and PDF pages directly and fall back to text recognition. Configuration and ontology files are excluded from extraction inputs. `engram extract --semantic` checks the supplied extraction against the active profile. Projects without a profile continue to receive the generic instructions.
+- **Keep working while the graph updates.** Hook rebuilds run in the background with a memory limit. A stopped rebuild reports that it was skipped, and a refused write preserves the saved community labels.
 
 ## 0.38.0 (2026-12-28)
 
