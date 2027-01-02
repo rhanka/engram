@@ -1,7 +1,13 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as childProcess from "node:child_process";
+import * as unpdf from "unpdf";
+import { formatAssistantPath, quoteArgument } from "../src/assistant-extraction.js";
 import { main } from "../src/cli.js";
+
+vi.mock("node:child_process", { spy: true });
+vi.mock("unpdf", { spy: true });
 
 let project: string;
 beforeEach(() => {
@@ -42,17 +48,22 @@ it("names the active profile, explains citations and ends with validation", asyn
   expect(instructions()).toContain(`Profile: ${state.profile_id} ${state.profile_version}`);
   expect(instructions()).toContain("source_file");
   expect(instructions()).toContain("page");
-  expect(instructions().trim().split("\n").at(-1)).toMatch(/^\x60engram profile validate-extraction --profile-state .+ --input .+\x60$/);
+  const shell = process.platform === "win32" ? "PowerShell" : "Bash";
+  expect(instructions()).toContain(`Validate the saved JSON in ${shell}.`);
+  expect(instructions().trim()).toMatch(/\n~~~\nengram profile validate-extraction --profile-state .+ --input .+\n~~~$/);
 });
 
 it("writes the active profile prompt before handing instructions to the session", async () => {
-  await runCli("extract", project, "--backend", "claude-cli");
+  const { logs } = await runCli("extract", project, "--backend", "claude-cli");
   const promptPath = join(project, ".engram/profile/profile-prompt.md");
   const prompt = readFileSync(promptPath, "utf8");
   expect(prompt).toContain("equipment-maintenance-demo");
   expect(prompt).toContain("MaintenanceProcess");
   expect(prompt).toContain("requires_tool");
-  expect(instructions()).toContain(JSON.stringify(promptPath));
+  expect(instructions()).toContain("`" + promptPath + "`");
+  expect(instructions()).not.toContain("JSON-encoded path");
+  expect(logs.trimEnd().split("\n").at(-1)).toMatch(/wrote assistant instructions to /);
+  expect(logs.trimEnd().endsWith(join(project, ".engram/scratch/assistant-extract-instructions.md"))).toBe(true);
 });
 
 it("assigns page-marked fragments and routes images to the assistant first", async () => {
@@ -69,7 +80,7 @@ it("omits the project config and ontology even when the corpus includes them", a
   const configPath = join(project, "engram.yaml");
   writeFileSync(configPath, readFileSync(configPath, "utf8").replace("- raw/manuals", "- ."));
   await runCli("extract", project, "--backend", "claude-cli");
-  expect(instructions()).toContain("raw/manuals/manual.md");
+  expect(instructions()).toContain(join("raw", "manuals", "manual.md"));
   expect(instructions()).not.toContain("engram.yaml");
   expect(instructions()).not.toContain("ontology-profile.yaml");
   const detection = JSON.parse(readFileSync(join(project, ".engram/profile/semantic-detection.json"), "utf8"));
@@ -244,23 +255,93 @@ it.skipIf(process.platform === "win32")("keeps special source paths and the vali
   const out = join(project, "output \x60's\nfolder");
   const result = await runCli("extract", project, "--backend", "claude-cli", "--out", out);
   const handoff = readFileSync(join(out, ".engram/scratch/assistant-extract-instructions.md"), "utf8");
-  expect(handoff.split("\n").find((line) => line.startsWith("- ") && line.includes("new-line.md"))).toContain(JSON.stringify(source));
+  const assignment = handoff.split("\n").find((line) => line.startsWith("- ") && line.includes("new-line.md"));
+  expect(assignment).toContain(JSON.stringify(source));
+  expect(assignment).toContain("(JSON-encoded path)");
   expect(handoff).not.toContain(name);
-  const command = handoff.trim().split("\n").at(-1);
-  expect(command).toMatch(/^\x60{2}engram profile validate-extraction .*\\u000a.* --input .*\x60{2}$/);
+  const command = handoff.trim().split("\n").at(-2);
+  expect(command).toMatch(/^engram profile validate-extraction .*\\n.* --input /);
+  const argumentsReceived = childProcess.execFileSync("bash", ["-c", 'engram() { printf "%s\\0" "$@"; }; ' + command], { encoding: "utf8" });
+  expect(argumentsReceived.split("\0")).toEqual([
+    "profile", "validate-extraction", "--profile-state", join(out, ".engram/profile/profile-state.json"),
+    "--input", join(out, ".engram/.engram_semantic.json"), "",
+  ]);
   expect(result.logs).not.toContain("output \x60's\nfolder");
+  expect(result.logs).toContain("(JSON-encoded path)");
+});
+
+it("shows ordinary paths verbatim and labels only paths that need JSON decoding", () => {
+  for (const path of [String.raw`C:\Drafts\$spec.md`, String.raw`\\server\share\manual.md`, "a 'quoted' `file`.md"]) {
+    expect(formatAssistantPath(path)).toBe(path);
+  }
+  expect(formatAssistantPath("`spec` ", true)).toBe("`` `spec`  ``");
+  expect(formatAssistantPath("spec\u007f\u2028.md", true)).toBe('`"spec\\u007f\\u2028.md"` (JSON-encoded path)');
+});
+
+it("quotes arguments for Bash and PowerShell on any host", () => {
+  const quote = quoteArgument;
+  expect(quote("a'b $`c", "Bash")).toBe("'a'\\''b $`c'");
+  expect(quote("a'b\\c\n\r\u0085\u2028\u2029", "Bash")).toBe(String.raw`$'a\'b\\c\n\r\xc2\x85\xe2\x80\xa8\xe2\x80\xa9'`);
+  expect(quote("a'b‘c’d‚e‛f\n\r\u0085\u2028\u2029", "PowerShell")).toBe("('a''b‘‘c’’d‚‚e‛‛f'+[char]10+''+[char]13+''+[char]133+''+[char]8232+''+[char]8233+'')");
+  expect(quote(String.raw`C:\O’Brien\$` + "`draft", "PowerShell")).toBe("'C:\\O’’Brien\\$`draft'");
+});
+
+it("counts PDF pages without reading the text layer or running pdftotext", async () => {
+  writeFileSync(join(project, "raw/manuals/two-pages.pdf"), "%PDF-1.4\n");
+  const spawn = vi.mocked(childProcess.spawnSync);
+  const { spawnSync: spawnOriginal } = await vi.importActual<typeof childProcess>("node:child_process");
+  const getDocument = vi.mocked(unpdf.getDocumentProxy);
+  const extractText = vi.mocked(unpdf.extractText);
+  const destroy = vi.fn();
+  spawn.mockClear();
+  spawn.mockImplementation((command, ...args) => command === "pdfinfo"
+    ? { pid: 0, output: [], stdout: "", stderr: "", status: 1, signal: null }
+    : spawnOriginal(command, ...args));
+  getDocument.mockResolvedValue({ numPages: 2, destroy } as unknown as Awaited<ReturnType<typeof unpdf.getDocumentProxy>>);
+  extractText.mockClear();
+  try {
+    await runCli("extract", project, "--backend", "claude-cli");
+    expect(instructions()).toMatch(/two-pages\.pdf.*pages 1–2/);
+    expect(getDocument).toHaveBeenCalled();
+    expect(destroy).toHaveBeenCalled();
+    expect(extractText).not.toHaveBeenCalled();
+    expect(spawn.mock.calls.map(([command]) => command)).not.toContain("pdftotext");
+  } finally {
+    spawn.mockRestore();
+    getDocument.mockRestore();
+  }
 });
 
 it("short-circuits prepared profile handoffs in every skill variant", async () => {
   const { readdirSync } = await import("node:fs");
   const handoff = "If the prepared assistant-extract-instructions.md exists, follow it and run nothing else. The generic extraction JSON is for projects without a profile.";
+  const inlineJsonSkills = new Set(["skill.md", "skill-codex.md", "skill-droid.md", "skill-opencode.md", "skill-windows.md"]);
   for (const file of readdirSync("src/skills").filter((file) => /^skill.*\.(md|toml)$/.test(file))) {
     const skill = readFileSync(join("src/skills", file), "utf8");
     if (!skill.includes("## Configured Project Profiles")) continue;
     const [invocation, profiles] = skill.split("## Configured Project Profiles");
     expect(invocation, file).toContain(handoff);
     expect(profiles, file).toContain(handoff);
+    if (inlineJsonSkills.has(file)) {
+      expect(invocation, file).toContain("For projects without a profile, output exactly this JSON");
+    } else if (file === "skill-gemini.toml") {
+      expect(invocation, file).toContain("using the schema below for projects without a profile");
+    }
   }
+});
+
+it("prioritizes the prepared handoff in Aider and limits the inline schema to projects without a profile", async () => {
+  const cwd = process.cwd();
+  try {
+    process.chdir(project);
+    await runCli("install", "--platform", "aider", "--project");
+  } finally {
+    process.chdir(cwd);
+  }
+  const skill = readFileSync(join(project, ".aider/engram/SKILL.md"), "utf8");
+  const section = skill.split("#### Part B - Semantic extraction (sequential extraction on Aider)")[1];
+  expect(section).toMatch(/^\s*If the prepared assistant-extract-instructions\.md exists, follow it and run nothing else\./);
+  expect(section).toContain("using this exact schema for projects without a profile:");
 });
 
 it("compresses page ranges and points large handoffs to the full source list", async () => {
@@ -280,5 +361,5 @@ it("tells the assistant how to generate a transcript when direct media reading i
   writeFileSync(join(project, "raw/manuals/recording.mp4"), "Placeholder");
   await runCli("extract", project, "--backend", "claude-cli");
   expect(instructions()).toContain("No transcript was prepared");
-  expect(instructions()).toContain("engram profile dataprep");
+  expect(instructions()).toMatch(/generate transcripts in (Bash|PowerShell):\n\n~~~\nengram profile dataprep .+\n~~~/);
 });
