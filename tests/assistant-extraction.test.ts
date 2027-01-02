@@ -176,3 +176,12 @@ it("keeps the ordinary extract artifacts for a mixed project with a profile", as
   expect(readFileSync(join(state, ".engram_detect.json"), "utf8")).toContain("valve.ts");
   expect(readFileSync(join(state, "manifest.json"), "utf8")).toContain("valve.ts");
 });
+
+it("uses the normal extract paths when project configuration is malformed", async () => {
+  writeFileSync(join(project, "engram.yaml"), "{broken");
+  await runCli("extract", project, "--backend", "claude-cli");
+  expect(instructions()).not.toContain("prepared profile prompt");
+  const input = join(project, "answer.json");
+  writeFileSync(input, '{"nodes":[],"edges":[]}');
+  expect((await runCli("extract", project, "--semantic", input, "--no-cluster")).logs).toContain("no clustering");
+});
