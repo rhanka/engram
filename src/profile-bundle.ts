@@ -253,6 +253,7 @@ interface InternalBundleOutcome {
 function bundleProfileInternal(
   profileInput: string | OntologyProfile,
   registriesInput?: Readonly<Record<string, readonly RegistryRecord[]>>,
+  openerpFormat?: "legacy" | "canonical",
 ): InternalBundleOutcome {
   let parsed: unknown;
   if (typeof profileInput === "string") {
@@ -328,7 +329,17 @@ function bundleProfileInternal(
     };
   }
 
-  const parsedDoc = proj.value as Record<string, JsonValue>;
+  const parsedDoc = deepFreeze(proj.value as Record<string, JsonValue>);
+  if (openerpFormat && openerpVersionUse(parsedDoc, openerpFormat) === "refused") {
+    const code = "unsupported_profile_version";
+    return {
+      result: deepFreeze({
+        ok: false, status: "refused", refusalCode: code, warnings: [],
+        errors: [{ severity: "error", code, path: "version",
+          message: "This OpenERP version is reserved for historical verification. Use the working openerp@0.1.0 declaration to issue a new bundle." }],
+      }),
+    };
+  }
   const v1 = parsedDoc.data_model === undefined && parsedDoc.metamodel_version === "engram.metamodel/v1";
   const { presentation_hash: _presentationHash, ...withoutPresentationHash } = parsedDoc;
   const docProj = toJsonValue(stableForHash(v1 ? withoutPresentationHash : parsedDoc));
@@ -602,7 +613,9 @@ function openerpVersionUse(
   format: "legacy" | "canonical",
   proof?: { readonly contentDigest: Digest; readonly predecessor: unknown; readonly schema?: string; readonly profilePin?: unknown },
 ): "ordinary" | "frozen" | "refused" {
-  const { id, version } = asRec(profile);
+  const rec = asRec(profile);
+  const id = Object.hasOwn(rec, "id") ? rec.id : undefined;
+  const version = Object.hasOwn(rec, "version") ? rec.version : undefined;
   if (id !== "openerp" || (isEngram0xyVersion(version) && version !== "0.2.0")) return "ordinary";
   // Until B1b, P1–7 replays the exact legacy marker through the v1 writer.
   if (format === "legacy" && (version === "1" || version === 1)) return "ordinary";
@@ -615,29 +628,11 @@ function openerpVersionUse(
   return "refused";
 }
 
-function retiredOpenerpRefusal(
-  profile: string | OntologyProfile,
-  format: "legacy" | "canonical",
-): Extract<BundleProfileResult, { ok: false }> | undefined {
-  try {
-    const parsed = typeof profile === "string" ? parseOntologyProfile(profile) : profile;
-    if (openerpVersionUse(parsed, format) !== "refused") return;
-  } catch {
-    return; // The builder reports the input diagnostic.
-  }
-  const code = "unsupported_profile_version";
-  return deepFreeze({
-    ok: false, status: "refused", refusalCode: code, warnings: [],
-    errors: [{ severity: "error", code, path: "version",
-      message: "This OpenERP version is reserved for historical verification. Use the working openerp@0.1.0 declaration to issue a new bundle." }],
-  });
-}
-
 export function bundleProfile(
   profileInput: string | OntologyProfile,
   registriesInput?: Readonly<Record<string, readonly RegistryRecord[]>>,
 ): BundleProfileResult {
-  return retiredOpenerpRefusal(profileInput, "legacy") ?? bundleProfileInternal(profileInput, registriesInput).result;
+  return bundleProfileInternal(profileInput, registriesInput, "legacy").result;
 }
 
 function renderCanon(v: unknown): string | null {
@@ -908,9 +903,7 @@ function canonicalBundleMetadata(bundle: ProfileBundleV1) {
 }
 
 export function bundleProfileCanonical(...args: Parameters<typeof bundleProfile>): BundleProfileCanonicalResult {
-  const refusal = retiredOpenerpRefusal(args[0], "canonical");
-  if (refusal) return refusal;
-  const result = bundleProfileInternal(...args).result;
+  const result = bundleProfileInternal(args[0], args[1], "canonical").result;
   if (!result.ok) return result;
   const metadata = canonicalBundleMetadata(result.bundle);
   if (!metadata) {

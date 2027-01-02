@@ -89,6 +89,81 @@ describe("profile bundle format version", () => {
     }
   });
 
+  it.each(["id", "version"] as const)("rejects a self-replacing %s getter without invoking it", (key) => {
+    for (const write of [bundleProfile, bundleProfileCanonical]) {
+      for (const throws of [false, true]) {
+        const input = openerpInputs("0.2.0").object;
+        const original = input[key];
+        let reads = 0;
+        Object.defineProperty(input, key, {
+          get() {
+            reads++;
+            Object.defineProperty(input, key, { value: original, enumerable: true, configurable: true });
+            if (throws) throw new Error("unexpected getter read");
+            return "0.1.0";
+          },
+          enumerable: true,
+          configurable: true,
+        });
+        expect.soft(write(input)).toMatchObject({ ok: false, refusalCode: "invalid_profile_schema" });
+        expect.soft(reads).toBe(0);
+      }
+    }
+  });
+
+  it("uses the version from the projected properties even when a proxy get trap disagrees", () => {
+    const input = openerpInputs("0.2.0").object;
+    let reads = 0;
+    const wrapped = new Proxy(input, {
+      get(target, key, receiver) {
+        if (key === "version") {
+          reads++;
+          return "0.1.0";
+        }
+        return Reflect.get(target, key, receiver);
+      },
+      getOwnPropertyDescriptor: Reflect.getOwnPropertyDescriptor,
+    });
+    for (const write of [bundleProfile, bundleProfileCanonical]) {
+      expect.soft(write(wrapped)).toMatchObject(openerpRefusal);
+    }
+    expect(reads).toBe(0);
+  });
+
+  it("rejects non-OpenERP accessors without invoking them", () => {
+    let reads = 0;
+    const input = {
+      get id() { reads++; return "f4-probe"; },
+      get version() { reads++; return "0.1.0"; },
+      node_types: { Item: {} },
+      relation_types: {},
+    };
+    for (const write of [bundleProfile, bundleProfileCanonical]) {
+      expect(write(input)).toMatchObject({ ok: false, refusalCode: "invalid_profile_schema" });
+    }
+    expect(reads).toBe(0);
+  });
+
+  it.each([[["0.1.0"]], [[1]]])("refuses the authored runtime profile version %j", (version) => {
+    const runtime = normalizeOntologyProfile({
+      metamodel_version: "engram.metamodel/v1",
+      id: "openerp",
+      version: version as unknown as string,
+      node_types: { Item: {} },
+      relation_types: {},
+    });
+    for (const write of [bundleProfile, bundleProfileCanonical]) {
+      expect.soft(write(runtime)).toMatchObject(openerpRefusal);
+    }
+  });
+
+  it.each(["2.0", '" 0.2.0 "', '" 1 "'])("refuses raw OpenERP YAML version %s", (version) => {
+    const yaml = openerpInputs("0.2.0").yaml.replace('version: "0.2.0"', `version: ${version}`);
+    for (const write of [bundleProfile, bundleProfileCanonical]) {
+      expect(write(yaml)).toMatchObject(openerpRefusal);
+    }
+  });
+
   it("verifies a serialized v1 bundle with its original digest", () => {
     const legacy = requireBundle(bundleProfile(profile));
     expect(legacy.schema).toBe(historicalSchema);
