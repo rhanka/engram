@@ -64,3 +64,14 @@ it("assigns page-marked fragments and routes images to the assistant first", asy
   expect(instructions()).toContain("Read images and PDF pages directly");
   expect(instructions()).toContain("Use OCR only");
 });
+
+it("omits the project config and ontology even when the corpus includes them", async () => {
+  const configPath = join(project, "engram.yaml");
+  writeFileSync(configPath, readFileSync(configPath, "utf8").replace("- raw/manuals", "- ."));
+  await runCli("extract", project, "--backend", "claude-cli");
+  expect(instructions()).toContain("raw/manuals/manual.md");
+  expect(instructions()).not.toContain("engram.yaml");
+  expect(instructions()).not.toContain("ontology-profile.yaml");
+  const detection = JSON.parse(readFileSync(join(project, ".engram/profile/semantic-detection.json"), "utf8"));
+  expect(detection.files.document).not.toContainEqual(expect.stringMatching(/(?:engram|ontology-profile)\.yaml$/));
+});

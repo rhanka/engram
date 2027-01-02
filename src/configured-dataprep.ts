@@ -57,6 +57,7 @@ export interface ConfiguredDataprepOptions {
   scope?: EngramInputScopeMode;
   scopeSource?: InputScopeSource;
   scopeOptions?: { scope?: string; all?: boolean };
+  extraExcludes?: string[];
   semanticPrepare?: (
     detection: DetectionResult,
     options: SemanticPreparationOptions,
@@ -210,8 +211,10 @@ function isInside(path: string, root: string): boolean {
 export function applyConfiguredExcludes(
   detection: DetectionResult,
   config: NormalizedProjectConfig,
+  profilePath = config.profile.resolvedPath,
 ): DetectionResult {
   const { excludeRoots } = buildConfiguredDetectionInputs(config);
+  excludeRoots.push(config.sourcePath, config.profile.resolvedPath, profilePath);
   const files = Object.fromEntries(
     Object.entries(detection.files).map(([fileType, filePaths]) => [
       fileType,
@@ -348,9 +351,11 @@ export async function runConfiguredDataprep(
       candidateFiles: inventory.candidateFiles,
       candidateRoot: inventory.scope.git_root ?? detectRoot,
       scope: inventory.scope,
+      extraExcludes: options.extraExcludes,
+      extraExcludeRoot: resolvedRoot,
     });
   });
-  const detection = applyConfiguredExcludes(mergeDetections(rootDetections, resolvedRoot), projectConfig);
+  const detection = applyConfiguredExcludes(mergeDetections(rootDetections, resolvedRoot), projectConfig, profile.sourcePath);
   const semanticPrepare = options.semanticPrepare ?? prepareSemanticDetection;
   const semanticPreparation = await semanticPrepare(detection, {
     transcriptOutputDir: paths.transcriptsDir,

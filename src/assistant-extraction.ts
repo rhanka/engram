@@ -46,7 +46,7 @@ async function sourceAssignments(root: string, files: DetectionResult["files"]):
 
 export async function prepareProfileAssistantExtraction(
   root: string,
-  options: Pick<ConfiguredDataprepOptions, "configPath" | "stateDir" | "scopeOptions">,
+  options: Pick<ConfiguredDataprepOptions, "configPath" | "stateDir" | "scopeOptions" | "extraExcludes">,
 ): Promise<string> {
   const { paths, profile, projectConfig, registries, semanticDetection } = await runConfiguredDataprep(root, {
     ...options,
