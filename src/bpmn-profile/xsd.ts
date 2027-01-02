@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { SCALAR_TYPES, flattenTypeSlots, createSubtypeLookup,
   type BpmnDescriptor, type ExcludedSlotsTable, type TiersTable } from "./descriptor.js";
 import { OMG_BPMN_VENDOR_DIR } from "./pins.js";
+import { BPMN_PROFILE_ID, type BpmnProfileIdentity } from "./pins-constants.js";
 type Dict = Record<string, string>;
 export interface XsdNode { tag: string; attrs: Dict; loc: string; children: XsdNode[]; }
 export interface OmgSchema { elements: Map<string, XsdNode>; subGroups: Map<string, Set<string>>;
@@ -49,7 +50,9 @@ function flattenXsd(s: OmgSchema, n: string): { attrs: Dict[]; elems: Dict[]; mi
     elems: [...b.elems, ...ct.particles.flatMap(col)], mixed: b.mixed || ct.mixed };
 }
 /** Derives the 50 required slots and 2 exclusive choice groups from the OMG schema (§4.2). */
-export function deriveRequiredAndChoices(schema: OmgSchema, desc: BpmnDescriptor, tiers: TiersTable) {
+export function deriveRequiredAndChoices(
+  schema: OmgSchema, desc: BpmnDescriptor, tiers: TiersTable, profileId: BpmnProfileIdentity = BPMN_PROFILE_ID,
+) {
   const isSubtype = createSubtypeLookup(desc);
   const coreSet = new Set(tiers.core), usable = [...tiers.core, ...tiers.extended], els = schema.elements;
   const match = (dn: string, xn: string) => (desc.types.find((t) => t.name === dn)?.properties ?? []).find((p) =>
@@ -73,12 +76,12 @@ export function deriveRequiredAndChoices(schema: OmgSchema, desc: BpmnDescriptor
     ct.particles.forEach((p) => walk(p, false));
   }
   const cnt = (g: string) => reqs.filter((r) => r.tierGroup === g).length, core = cnt("core"), ext = cnt("extended");
-  return { profileId: "bpmn@2", counts: { total: reqs.length, usable: core + ext, core, extended: ext,
+  return { profileId, counts: { total: reqs.length, usable: core + ext, core, extended: ext,
     out: reqs.length - core - ext, exclusiveGroups: groups.length }, requiredSlots: reqs, exclusiveGroups: groups };
 }
 /** Derives W-2 slot-named slots, W-4 child order, and X-6 schema carriers in one pass. */
 export function deriveSchemaTables(schema: OmgSchema, desc: BpmnDescriptor,
-  tiers: TiersTable, excluded: ExcludedSlotsTable) {
+  tiers: TiersTable, excluded: ExcludedSlotsTable, profileId: BpmnProfileIdentity = BPMN_PROFILE_ID) {
   const isSubtype = createSubtypeLookup(desc);
   type C = "attribute" | "containment" | "element" | "body" | "none";
   const outSet = new Set(tiers.out), enums = new Set(desc.enumerations.map((e) => e.name)),
@@ -129,7 +132,7 @@ export function deriveSchemaTables(schema: OmgSchema, desc: BpmnDescriptor,
   const tally = (rows: typeof cells, k: "raw" | "active") => rows.reduce(
     (a, c) => (a[c[k]]++, a), { attribute: 0, containment: 0, element: 0, body: 0, none: 0 });
   const useC = tally(cells.filter((c) => c.status === "usable"), "active"),
-    f = sn.filter((x) => x.rule.startsWith("flagged:")).length, pid = "bpmn@2";
+    f = sn.filter((x) => x.rule.startsWith("flagged:")).length, pid = profileId;
   return { slotNamed: { profileId: pid, counts: { usableContainment: sn.length + tn.length, slotNamed: sn.length,
     flagged: f, localSchema: sn.length - f, typeNamed: tn.length, typeMatchesSlotName: tn.filter(
       (x) => x.matchesSlotName).length, mixed: [...cont.values()].filter((r) => !r.ser && r.m === 3).length },

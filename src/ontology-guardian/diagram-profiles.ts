@@ -12,6 +12,7 @@ import {
   RELATION_KEY,
 } from "./diagram-matrix-data.js";
 import { ARCHI_V1 } from "./archi-profile.js";
+import { deepFreeze } from "../bpmn-profile/freeze.js";
 
 // ---------------------------------------------------------------------------
 // Shared native declaration helpers (spec Appendix A.4 recipe, transcribed)
@@ -200,6 +201,7 @@ export function expandArchimateTuples(): { relationType: string; sourceType: str
 }
 
 function archimate2Declaration(): Record<string, Json> {
+  const matrixId = "archimate-3.2";
   const tuples = expandArchimateTuples();
   return {
     id: "archimate@2", name: "archimate", version: 2, completeness: "complete",
@@ -233,8 +235,8 @@ function archimate2Declaration(): Record<string, Json> {
     ],
     constraints: [
       { kind: "acyclic-hierarchy", hierarchyId: "archimate-grouping" },
-      { kind: "relationship-matrix", matrixId: "archimate-3.2", sourceRole: "source", targetRole: "target", tuples },
-      { kind: "incident-type-uniformity", matrixId: "archimate-3.2", entityType: "junction", relationTypes: [...ARCHIMATE_RELATIONSHIP_IDS] },
+      { kind: "relationship-matrix", matrixId, sourceRole: "source", targetRole: "target", tuples },
+      { kind: "incident-type-uniformity", matrixId, entityType: "junction", relationTypes: [...ARCHIMATE_RELATIONSHIP_IDS] },
     ],
     limits: { maxEndpointsPerRelation: 2 },
     notes: [],
@@ -313,12 +315,25 @@ function uml2Declaration(): Record<string, Json> {
 export const ARCHIMATE_V2: GovernedProfile = govern("archimate@2", archimate2Declaration(), toProjection(archimate2Declaration(), "archimate@2"));
 export const UML_V2: GovernedProfile = govern("uml@2", uml2Declaration(), toProjection(uml2Declaration(), "uml@2"));
 
+function diagramProfile030<Name extends "generic" | "archimate" | "uml">(name: Name, declaration: Record<string, Json>) {
+  const version = "0.3.0";
+  const id = `${name}@${version}` as const;
+  const current = { ...structuredClone(declaration), id, name, version } as const;
+  return deepFreeze({ ...govern(id, current, toProjection(current, id)), declaration: current });
+}
+
+export const GENERIC_0_3_0 = diagramProfile030("generic", generic2Declaration());
+export const ARCHIMATE_0_3_0 = diagramProfile030("archimate", archimate2Declaration());
+export const UML_0_3_0 = diagramProfile030("uml", uml2Declaration());
+
 // ---------------------------------------------------------------------------
 // diagram-presentation@1 — G0 contract artifact (spec §3.2.1, mechanism-descriptor)
 // ---------------------------------------------------------------------------
 
 export const DIAGRAM_PRESENTATION_ID = "diagram-presentation@1" as const;
 export const DIAGRAM_PRESENTATION_COMPATIBILITY = "1" as const;
+export const DIAGRAM_PRESENTATION_COMPATIBILITY_0_1_0 = "0.1.0" as const;
+export const DIAGRAM_PRESENTATION_ID_0_1_0 = "diagram-presentation@0.1.0" as const;
 
 /** Contract schema digest: SHA-256 over the RFC 8785 bytes of the contract schema. */
 export function contractSchemaDigest(schema: unknown): Digest {

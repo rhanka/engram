@@ -2,10 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { canonicalBytes } from "../src/ontology-guardian/canonical.js";
 import { GENERIC_V1_DECLARATION } from "../src/ontology-guardian/diagram-skeletons.js";
+import { ARCHIMATE_0_3_0, GENERIC_0_3_0, UML_0_3_0 } from "../src/ontology-guardian/diagram-profiles.js";
+import { ARCHIMATE_ENTRY_0_3_0 } from "../src/ontology-guardian/diagram-registry.js";
+import { BPMN_BUNDLE_0_3_0 } from "../src/bpmn-profile/bundle.js";
 import { contentDiagramPreimage, type DiagramProfileProjection } from "../src/ontology-guardian/digests.js";
 import { policyRefuses } from "../src/sheet-ontology/diagram-import-values.js";
 import { NATIVE_EXACT_PINS } from "../src/sheet-ontology/metamodel-pins.js";
-import { resolveNativeExactPin, type NativePinClaim } from "../src/sheet-ontology/native-exact-pins.js";
+import { assertUniqueVersionCoordinates } from "../src/sheet-ontology/exact-version-ledger.js";
+import { resolveNativeExactPin, resolveNativeExactPin0xy, type NativePinClaim } from "../src/sheet-ontology/native-exact-pins.js";
 import { NODE_SHEET_CRYPTO_PORT as SYNC } from "../src/sheet-ontology/node-crypto.js";
 
 // SHA-256 of the pre-fix historical content projection and declaration, respectively.
@@ -112,4 +116,61 @@ describe("native exact pins", () => {
     const throwing = { sha256Hex: () => { throw new Error("no hash port"); } };
     expect(resolveNativeExactPin(generic, throwing, { content, declaration })).toEqual(mismatch);
   });
+});
+
+it.each([
+  ["generic", GENERIC_0_3_0, "dcc8541be424f3286f0be3294fc20dedffcf6c8decefa4492a676f5cd63207f4", "6e8831e259c15875a70519af6c0051f1d85e8f6b220b27477b0172493ad9863c"],
+  ["archimate", ARCHIMATE_0_3_0, "a8464c59558f7003042cdc7b8be83d938c0b35f5ef2df82d177fefad86b8a6bc", "80a5617c0fdc73f18b924f5bd4a26a2e155c30484bdc5494a0fd9bc9f0a4ea9f"],
+  ["uml", UML_0_3_0, "d1f57a9d01605497bb65b073d491b4521d862d785a2ec018abaeeeebad1f5bf4", "b0fdc5d7ceb5867acc8c057a18d7ecd70d2a3ab42a158265481f60ec8520ebb2"],
+  ["bpmn", BPMN_BUNDLE_0_3_0.profile, "8d69535e7898089d72f32fedf00fdbec94cddc300a088c66240fa6cbfc0c09fc", "f0e3eb0e98d6b3c24d3a7a532b53d2c659efdb8b83cfb0a2e3cb58123782ec25"],
+] as const)("verifies the explicit %s@0.3.0 declaration", (metamodel, profile, contentDigest, artifactDigest) => {
+  const profileId = `${metamodel}@0.3.0`;
+  const identity = { metamodel, namespace: "engram", ref: "0.3.0" };
+  const claim = { ...identity, contentDigest, artifactDigest };
+  const bytes = {
+    content: canonicalBytes(contentDiagramPreimage({ ...profile.declaration, profile: profileId } as DiagramProfileProjection)),
+    declaration: canonicalBytes(profile.declaration),
+  };
+  expect(profile.declaration).toMatchObject({ id: profileId, version: "0.3.0", completeness: "complete" });
+  expect(profile).toMatchObject({ contentDigest, artifactDigest });
+  expect(resolveNativeExactPin0xy(claim, SYNC, bytes)).toMatchObject({
+    ok: true, kind: "verified", pin: { profileId, ref: "0.3.0", contentDigest, artifactDigest },
+  });
+  expect(resolveNativeExactPin0xy(identity, SYNC)).toMatchObject({
+    ok: true, kind: "registry", pin: { profileId, contentDigest, artifactDigest },
+  });
+  expect(resolveNativeExactPin0xy(claim, SYNC)).toEqual(mismatch);
+  expect(resolveNativeExactPin0xy({ ...claim, contentDigest: "0".repeat(64) }, SYNC, bytes)).toEqual(mismatch);
+  expect(resolveNativeExactPin0xy({ ...claim, artifactDigest: "0".repeat(64) }, SYNC, bytes)).toEqual(mismatch);
+  const forged = bytes.content + " ";
+  expect(resolveNativeExactPin0xy({ ...claim, contentDigest: SYNC.sha256Hex(forged) }, SYNC, { ...bytes, content: forged })).toEqual(mismatch);
+  expect(resolveNativeExactPin0xy(claim, SYNC, { ...bytes, declaration: bytes.declaration + " " })).toEqual(mismatch);
+  expect(resolveNativeExactPin0xy(claim, SYNC, { ...bytes, content: bytes.content + " " })).toEqual(mismatch);
+  for (const namespace of ["ds", undefined, 23]) {
+    expect(resolveNativeExactPin0xy({ ...claim, namespace: namespace as string }, SYNC, bytes)).toEqual({ ok: false, code: "namespace-mismatch" });
+  }
+  expect(resolveNativeExactPin0xy({ ...claim, ref: "0.3.1" }, SYNC, bytes)).toEqual({ ok: false, code: "patch-mismatch" });
+  for (const ref of ["0.2.0", "2.0.0", "0.3.0\n", "0.03.0", { major: 0, minor: 3 }]) {
+    expect(resolveNativeExactPin0xy({ ...claim, ref: ref as string }, SYNC, bytes)).toEqual({ ok: false, code: "unknown-native-pin" });
+  }
+  expect(resolveNativeExactPin(claim, SYNC, bytes)).toEqual({ ok: false, code: "unknown-native-pin" });
+});
+
+it("preserves the external ArchiMate edition in both matrix constraints", () => {
+  expect(ARCHIMATE_0_3_0.declaration.constraints).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: "relationship-matrix", matrixId: "archimate-3.2" }),
+    expect.objectContaining({ kind: "incident-type-uniformity", matrixId: "archimate-3.2" }),
+  ]));
+  expect(ARCHIMATE_ENTRY_0_3_0.record.digests.pinsDigest).toBe("bb7ae01a31a58c9ce33ac5b9d7a2f071441f9becd4faca814b9e82350708b235");
+});
+
+it("refuses to bind different bytes to a reserved coordinate", () => {
+  const reserved = { owner: "engram", family: "generic", namespace: "engram", version: "0.2.0", artifactDigest };
+  const replacement = { ...reserved, artifactDigest: GENERIC_0_3_0.artifactDigest };
+  expect(() => assertUniqueVersionCoordinates([reserved, replacement])).toThrow(/Different digests/);
+  expect(() => assertUniqueVersionCoordinates([reserved, { ...reserved, contentDigest: "0".repeat(64) }])).toThrow(/Different digests/);
+  expect(() => assertUniqueVersionCoordinates([reserved, { ...reserved, schemaDigest: "0".repeat(64) }])).toThrow(/Different digests/);
+  expect(() => assertUniqueVersionCoordinates([reserved, reserved])).toThrow(/Duplicate version coordinate/);
+  expect(() => assertUniqueVersionCoordinates([reserved, { ...replacement, family: "uml" }])).not.toThrow();
+  expect(() => assertUniqueVersionCoordinates([{ ...reserved, version: "1.0.0" }])).toThrow(/Invalid version coordinate/);
 });

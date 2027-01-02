@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DIAGRAM_SEMANTIC_SCHEMA, DIAGRAM_VIEW_SCHEMA, DIAGRAM_VIEW_SCHEMA_V2 } from "../src/ontology-guardian/diagram-schemas.js";
 import { readMarker } from "../src/sheet-ontology/diagram-import-values.js";
 import type { DecodedRow, Mk } from "../src/sheet-ontology/diagram-import-rows.js";
-import { resolveSheetSelector, SHEET_SCHEMA_ALIASES, SHEET_SCHEMA_FAMILY, SHEET_SCHEMA_PORTS, type SheetSelector } from "../src/sheet-ontology/sheet-schema-aliases.js";
+import { resolveSheetSchema0xy, resolveSheetSelector, SHEET_SCHEMA_ALIASES, SHEET_SCHEMA_FAMILY, SHEET_SCHEMA_PORTS, type SheetSelector } from "../src/sheet-ontology/sheet-schema-aliases.js";
 
 const admit = (selector: SheetSelector) => {
   const res = resolveSheetSelector(selector);
@@ -16,6 +16,22 @@ const markerOf = (schemaVersion: unknown): DecodedRow => ({ cells: [], row: 2, t
   value: { format: "engram.sheet-diagram/1", documentId: "document:demo", metamodel: "graph", ref: "1", revision: 1, schemaVersion } });
 
 describe("sheet-schema-aliases selector resolution (P3)", () => {
+  it.each([null, 42, { family: "view", spelling: "0.3.0", digest: 123 }])("refuses malformed selectors: %j", (selector) => {
+    expect(resolveSheetSchema0xy(selector as never)).toBeUndefined();
+  });
+
+  it("only resolves the exact current selector in its own family", () => {
+    const view = resolveSheetSchema0xy({ family: "view", spelling: "0.3.0" });
+    const semantic = resolveSheetSchema0xy({ family: "semantic", spelling: "0.2.0" });
+    expect(view?.schema.$id).toBe("engram:diagram-view-schema/0.3.0");
+    expect(semantic?.schema.$id).toBe("engram:diagram-semantic-schema/0.2.0");
+    expect(resolveSheetSchema0xy({ family: "view", spelling: "0.3.0", digest: `sha256:${view!.digest}` })).toBe(view);
+    expect(resolveSheetSchema0xy({ family: "view", spelling: "0.3.0", digest: semantic!.digest })).toBeUndefined();
+    expect(resolveSheetSchema0xy({ family: "semantic", spelling: "0.3.0" })).toBeUndefined();
+    expect(resolveSheetSchema0xy({ family: "view", spelling: "0.2.0" })).toBeUndefined();
+    expect(resolveSheetSchema0xy({ family: "view", spelling: "0.3.1" })).toBeUndefined();
+    expect(resolveSheetSchema0xy({ family: "view", spelling: "0.3.0", canonical: "0.2.0" })).toBeUndefined();
+  });
   it("resolves the baseline semantic pair and both view selectors from the selector alone, with no format input", () => {
     // No format marker is ever an input: `resolveSheetSelector` reads the selector and nothing else.
     expect([admit({ family: "semantic", spelling: "1.1" }), okView("2")].map((b) => [b.spelling, b.coordinate])).toEqual([["1.1", "0.1.0"], ["2", "0.2.0"]]);

@@ -7,6 +7,9 @@ import { deepFreeze } from "./freeze.js";
 
 /** Recorded BPMN profile identity per owner ruling (spec E-1). */
 export const BPMN_PROFILE_ID = "bpmn@2" as const;
+export const BPMN_PROFILE_VERSION_0_3_0 = "0.3.0" as const;
+export const BPMN_PROFILE_ID_0_3_0 = `bpmn@${BPMN_PROFILE_VERSION_0_3_0}` as const;
+export type BpmnProfileIdentity = typeof BPMN_PROFILE_ID | typeof BPMN_PROFILE_ID_0_3_0;
 export const BPMN_MODDLE_VERSION = "10.3.1" as const;
 export const OMG_BPMN_PINS_SHA256 = "5c416ff8517768ed041832378b0ecd8b61a9276b5bf8c5e265b13d35f51fd712" as const;
 

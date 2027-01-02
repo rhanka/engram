@@ -6,6 +6,7 @@ import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import { indexSemanticTree, type SemanticIndex } from "../sheet-ontology/bpmn-comparison/semantic-index.js";
 import { readDiEdges, type DiEdgeRefusal, type EdgeView } from "./di-edges.js"; import { nestedPath, type DiAt } from "./di-shapes.js";
 import { BPMN_DI_ROOT_XMLNS, BPMN_XML_NAMESPACE, XSI_XML_NAMESPACE } from "./nx.js";
+import { getTreeIndex } from "./tree-index.js";
 import { readBpmnXmlElement, type BpmnXmlReadOptions, type BpmnXmlRefusalCode } from "./xml-read.js";
 import { assignRefusalDetail, type BpmnRefusalDetail } from "./xml-refusal.js";
 
@@ -136,9 +137,11 @@ export function readBpmnDiXml(bytes: Uint8Array, options?: BpmnXmlReadOptions): 
     const diDecl = (a: XmlAttribute) => a.name.startsWith("xmlns:") && DI_URIS.includes(a.value);
     const points = new Set(parsed.root.attributes.filter(a => diDecl(a) && a.value === DC_NS).map(a => `${a.name.slice(6)}:Point`));
     const semanticRoot = { ...parsed.root, attributes: parsed.root.attributes.filter(a => !diDecl(a)), children: semanticChildren };
-    const sem = readBpmnXmlElement(diagrams.length === 0 ? parsed.root : semanticRoot, options);
+    const profileId = options?.profileId;
+    const selected = profileId === undefined ? options : { ...options, profileId };
+    const sem = readBpmnXmlElement(diagrams.length === 0 ? parsed.root : semanticRoot, selected);
     if (!sem.ok) return new DiXmlRefusal(sem.code, sem);
-    const model = indexSemanticTree(sem.tree);
+    const model = indexSemanticTree(sem.tree, { index: getTreeIndex(profileId === undefined ? undefined : { profileId }) });
     if (diagrams.length === 0) return { ok: true, tree: sem.tree, model, views: [] };
     const paths: Paths[] = diagrams.map(() => ({ shapes: [], edges: [] }));
     const di = readDiEdges(model, diagrams.map((d, i) => readDiagram(d, `$.diagrams[${i}]`, model, points, paths[i]!)));

@@ -34,7 +34,9 @@ export function checkDocumentGates(bundle: { readonly document: NativeSemanticDo
   if (shape !== null) return [mk("sheet-semantic-shape-invalid", "", `document fails checkSemanticShape at ${shape}`, toPointer(shape))];
   if (!DOC_ID.test(D.documentId) || D.documentId.length > 200) return [mk("sheet-semantic-shape-invalid", D.documentId, "documentId must match ^document:[A-Za-z0-9._:/-]+$ within 200 chars", "/documentId")];
   const declared = bundle.viewSchemaVersion, marker = bundle.meta?.viewSchemaVersion;
-  if ((marker !== undefined && marker !== "1" && marker !== "2") || (declared !== undefined && marker !== undefined && declared !== marker)) return [mk("sheet-meta-field-invalid", D.documentId, "viewSchemaVersion must be \"1\" or \"2\" and agree with the marker (#18)", "/viewSchemaVersion")];
+  if ((marker !== undefined && marker !== "1" && marker !== "2") ||
+      (declared !== undefined && declared !== "1" && declared !== "2") ||
+      (declared !== undefined && marker !== undefined && declared !== marker)) return [mk("sheet-meta-field-invalid", D.documentId, "viewSchemaVersion must be \"1\" or \"2\" and agree with the marker (#18)", "/viewSchemaVersion")];
   if (V === undefined) return [];
   const subject = isRecord(V) && typeof V["viewId"] === "string" ? V["viewId"] : "";
   const shaped = isRecord(V) && has(V, "summaryLabels") && V["summaryLabels"] === undefined ? Object.fromEntries(Object.entries(V).filter(([k]) => k !== "summaryLabels")) : V;

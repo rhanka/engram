@@ -18,6 +18,10 @@ import { getTreeIndex } from "../src/bpmn-profile/tree-index.js";
 import type { TreeFinding } from "../src/bpmn-profile/tree-types.js";
 import { canonicalBytes, sha256Hex } from "../src/ontology-guardian/canonical.js";
 
+it("refuses an unknown BPMN profile when selecting lowering tables", () => {
+  expect(() => getLowerTables({ profileId: "bpmn@0.3.1" as never })).toThrow(/INVALID_PROFILE_ID/);
+});
+
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) deepFreeze(child);

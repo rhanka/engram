@@ -8,6 +8,7 @@ import { NATIVE_BOOLEAN_SCHEMA, NATIVE_DATE_SCHEMA, NATIVE_TEXT_SCHEMA } from ".
 import type { Digest, Pin } from "./types.js";
 import type { MigrationRefusalReason } from "./diagram-migrations.js";
 import { fwdSlash } from "../comment-safe.js";
+import { pinProblem0xy } from "./pin-0xy.js";
 
 /** H3: the draft-2020-12 `$schema` URI, both slashes taken from `fwdSlash()` (see comment-safe.ts). */
 const JSON_SCHEMA_2020_12 = "https:" + fwdSlash() + fwdSlash() + "json-schema.org/draft/2020-12/schema";
@@ -253,8 +254,60 @@ export const DIAGRAM_VIEW_SCHEMA_V2: GovernedSchema = govern(
   "diagram-view-schema", "2", applyViewSchemaV2Patch(structuredClone(DIAGRAM_VIEW_SCHEMA_V1_VALUE)),
 );
 
+const diagramProperties010 = {
+  ...DIAGRAM_VALUE_PROPERTIES,
+  contractPin: {
+    ...DIAGRAM_VALUE_PROPERTIES.contractPin,
+    properties: { ...DIAGRAM_VALUE_PROPERTIES.contractPin.properties, version: { const: "0.1.0" } },
+  },
+};
+
+export const DIAGRAM_PRESENTATION_CONTRACT_SCHEMA_0_1_0 = govern("diagram-presentation-schema", "0.1.0", {
+  ...DIAGRAM_PRESENTATION_CONTRACT_SCHEMA.schema,
+  $id: "engram:diagram-presentation-schema/0.1.0",
+  title: "diagram-presentation@0.1.0 contract",
+  properties: diagramProperties010,
+});
+
+export const DIAGRAM_PRESENTATION_DESCRIPTOR_0_1_0 = Object.freeze({
+  id: "diagram-presentation@0.1.0", artifactKind: "contract",
+  schemaPin: DIAGRAM_PRESENTATION_CONTRACT_SCHEMA_0_1_0.pin, compatibilityMatrixVersion: "0.1.0",
+} as const);
+export const DIAGRAM_PRESENTATION_PIN_0_1_0 = Object.freeze({
+  id: "diagram-presentation", version: "0.1.0",
+  contentDigest: constantDigest("content:diagram-presentation@0.1.0", DIAGRAM_PRESENTATION_DESCRIPTOR_0_1_0),
+} as const satisfies Pin);
+
+export const DIAGRAM_SEMANTIC_SCHEMA_0_2_0 = govern("diagram-semantic-schema", "0.2.0", {
+  ...DIAGRAM_SEMANTIC_SCHEMA.schema,
+  $id: "engram:diagram-semantic-schema/0.2.0",
+  properties: { ...DIAGRAM_SEMANTIC_SCHEMA.schema["properties"] as Shape, schemaVersion: { const: "0.2.0" } },
+});
+
+const view030 = structuredClone(DIAGRAM_VIEW_SCHEMA_V2.schema);
+view030["$id"] = "engram:diagram-view-schema/0.3.0";
+const viewProperties030 = view030["properties"] as { presentation: { properties: Shape } };
+viewProperties030.presentation.properties.diagram = object({
+  ...diagramProperties010,
+  contractPin: {
+    ...diagramProperties010.contractPin,
+    properties: {
+      ...diagramProperties010.contractPin.properties,
+      contentDigest: { const: DIAGRAM_PRESENTATION_PIN_0_1_0.contentDigest },
+    },
+  },
+}, DIAGRAM_VALUE_REQUIRED);
+export const DIAGRAM_VIEW_SCHEMA_0_3_0 = govern("diagram-view-schema", "0.3.0", view030);
+
+export const DIAGRAM_SCHEMAS_0XY = Object.freeze([
+  DIAGRAM_SEMANTIC_SCHEMA_0_2_0, DIAGRAM_VIEW_SCHEMA_0_3_0, DIAGRAM_PRESENTATION_CONTRACT_SCHEMA_0_1_0,
+]);
+
 // The governed wrapper/pin identities are immutable once constructed.
-for (const governed of [DIAGRAM_PRESENTATION_CONTRACT_SCHEMA, DIAGRAM_SEMANTIC_SCHEMA, DIAGRAM_VIEW_SCHEMA, DIAGRAM_VIEW_SCHEMA_V2]) {
+for (const governed of [
+  DIAGRAM_PRESENTATION_CONTRACT_SCHEMA, DIAGRAM_SEMANTIC_SCHEMA, DIAGRAM_VIEW_SCHEMA, DIAGRAM_VIEW_SCHEMA_V2,
+  ...DIAGRAM_SCHEMAS_0XY,
+]) {
   deepFreeze(governed.schema);
   Object.freeze(governed.pin);
   Object.freeze(governed);
@@ -331,4 +384,14 @@ export function resolveViewSchemaPin(pin: Pin): GovernedSchema | undefined {
   const schema = resolveViewSchemaVersion(pin.version);
   if (schema === undefined || schema.digest !== pin.contentDigest) return undefined;
   return schema;
+}
+
+/** Opt-in lookup for the current view schema. */
+export function resolveViewSchemaVersion0xy(version: string): GovernedSchema | undefined {
+  return version === DIAGRAM_VIEW_SCHEMA_0_3_0.pin.version ? DIAGRAM_VIEW_SCHEMA_0_3_0 : undefined;
+}
+
+export function resolveViewSchemaPin0xy(pin: unknown): GovernedSchema | undefined {
+  const schema = DIAGRAM_VIEW_SCHEMA_0_3_0;
+  return pinProblem0xy(pin, schema.pin) === null ? schema : undefined;
 }

@@ -3,7 +3,12 @@
 // version and bound to the exact digest `diagram-schemas.ts` declares — never a recomputed preimage,
 // only rendered in the §1 alias grammar (`sha256:` + the bare 64-hex `Digest` the guardian holds).
 // Resolution takes the selector alone, so the Sheet `format` marker never selects the row grammar.
-import { DIAGRAM_SEMANTIC_SCHEMA, DIAGRAM_VIEW_SCHEMA, DIAGRAM_VIEW_SCHEMA_V2, type GovernedSchema } from "../ontology-guardian/diagram-schemas.js";
+import {
+  DIAGRAM_PRESENTATION_PIN_0_1_0, DIAGRAM_SCHEMAS_0XY, DIAGRAM_SEMANTIC_SCHEMA, DIAGRAM_SEMANTIC_SCHEMA_0_2_0,
+  DIAGRAM_VIEW_SCHEMA, DIAGRAM_VIEW_SCHEMA_V2, DIAGRAM_VIEW_SCHEMA_0_3_0, resolveViewSchemaVersion0xy, type GovernedSchema,
+} from "../ontology-guardian/diagram-schemas.js";
+import { isEngram0xyVersion } from "./format-version.js";
+import { assertUniqueVersionCoordinates } from "./exact-version-ledger.js";
 import { buildAliases, type AliasBinding, type AliasCandidate, type AliasEntry, type AliasIdentity, type AliasPorts, type AliasRegistry, type AliasResolution } from "./version-aliases.js";
 
 export const SHEET_SCHEMA_FAMILY = "engram.sheet-diagram";
@@ -22,7 +27,8 @@ const digestPayload = (digest: string): string => (digest.startsWith(SHA256_PREF
 /** §1 identity: the exact `$id`, digest and validator of one governed source schema. */
 const identityOf = (schema: GovernedSchema): AliasIdentity => ({ original: String((schema.schema as { $id?: unknown }).$id), digest: registryDigest(schema.digest), validatorId: `${schema.pin.id}/${schema.pin.version}` });
 /** An absent digest has nothing to mismatch; a present one must name the binding's own source schema, in either spelling. */
-const digestAgrees = (candidate: string | undefined, binding: string | undefined): boolean => candidate === undefined || binding === undefined || digestPayload(candidate) === digestPayload(binding);
+const digestAgrees = (candidate: unknown, binding: string | undefined): boolean =>
+  candidate === undefined || (typeof candidate === "string" && (binding === undefined || digestPayload(candidate) === digestPayload(binding)));
 const ENTRIES: readonly AliasEntry[] = Object.freeze([
   { family: SHEET_SCHEMA_FAMILY, namespace: "semantic", tuple: [1, 1], target: "0.1.0", identity: identityOf(DIAGRAM_SEMANTIC_SCHEMA) },
   { family: SHEET_SCHEMA_FAMILY, namespace: "view", legacy: "1", target: "0.1.0", identity: identityOf(DIAGRAM_VIEW_SCHEMA) },
@@ -39,6 +45,21 @@ const NO_ALIASES: AliasRegistry = { bindings: Object.freeze([]), resolve: () => 
 const registryOf = (entries: readonly AliasEntry[]): AliasRegistry => { const built = buildAliases(entries); return built.ok ? built.registry : NO_ALIASES; };
 /** The immutable published instance (§1); a canonical coordinate is its own key, never a shadowing entry. */
 export const SHEET_SCHEMA_ALIASES: AliasRegistry = registryOf(ENTRIES);
+assertUniqueVersionCoordinates([
+  ...ENTRIES.map((entry) => ({
+    namespace: entry.namespace!, family: SHEET_SCHEMA_FAMILY, version: entry.target, schemaDigest: entry.identity!.digest,
+  })),
+  ...([["semantic", DIAGRAM_SEMANTIC_SCHEMA_0_2_0], ["view", DIAGRAM_VIEW_SCHEMA_0_3_0]] as const).map(([namespace, schema]) => ({
+    namespace, family: SHEET_SCHEMA_FAMILY, version: schema.pin.version, schemaDigest: registryDigest(schema.digest),
+  })),
+  ...DIAGRAM_SCHEMAS_0XY.map(({ pin, digest }) => ({
+    namespace: "engram", family: pin.id, version: pin.version, schemaDigest: digest,
+  })),
+  {
+    namespace: "engram", family: DIAGRAM_PRESENTATION_PIN_0_1_0.id,
+    version: DIAGRAM_PRESENTATION_PIN_0_1_0.version, contentDigest: DIAGRAM_PRESENTATION_PIN_0_1_0.contentDigest,
+  },
+].map((row) => ({ ...row, owner: "engram" })));
 
 /**
  * §1 order: family slot, historical grammar, embedded digest. The candidate carries the legacy spelling
@@ -54,4 +75,18 @@ export function resolveSheetSelector(selector: SheetSelector): SheetSelectorReso
     ? SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: selector.family, legacy: selector.spelling, ...(selector.digest === undefined ? {} : { digest: selector.digest }) }, SHEET_SCHEMA_PORTS)
     : digestAgrees(selector.digest, own.digest) ? { ...own, ok: true, spelling: selector.spelling } : { ok: false, code: "pin-mismatch" };
   return resolved.ok && selector.canonical !== undefined && selector.canonical !== resolved.coordinate ? { ok: false, code: "conflicting-fields" } : resolved;
+}
+
+/** Exact selection of a current schema within its Sheet role. */
+export function resolveSheetSchema0xy(selector: SheetSelector): GovernedSchema | undefined {
+  if (selector === null || typeof selector !== "object") return undefined;
+  try {
+    const { family, spelling, canonical, digest } = selector;
+    if (!isEngram0xyVersion(spelling) || (canonical !== undefined && canonical !== spelling)) return undefined;
+    const schema = family === "semantic" ? DIAGRAM_SEMANTIC_SCHEMA_0_2_0
+      : family === "view" ? resolveViewSchemaVersion0xy(spelling) : undefined;
+    return schema?.pin.version === spelling && digestAgrees(digest, schema.digest) ? schema : undefined;
+  } catch {
+    return undefined;
+  }
 }

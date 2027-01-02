@@ -1,5 +1,6 @@
 import type { ExcludedSlotsTable, TiersTable, TypeClass } from "./descriptor-core.js";
-import { BPMN_PROFILE_ID } from "./pins-constants.js";
+import { BPMN_PROFILE_ID, BPMN_PROFILE_ID_0_3_0, BPMN_PROFILE_VERSION_0_3_0 } from "./pins-constants.js";
+import { isEngram0xyVersion } from "../sheet-ontology/format-version.js";
 
 /** `<name>@<major>` profile identity matching diagram-core ProfileId. */
 export type ProfileId = `${string}@${number}`;
@@ -69,10 +70,10 @@ export interface RelationTypeDeclaration {
 export type ProfileConstraint = { readonly kind: "acyclic-hierarchy"; readonly hierarchyId: string };
 export interface ProfileLimits { readonly maxEndpointsPerRelation?: number; }
 
-export interface Profile {
-  readonly id: ProfileId;
+export interface Profile<Id extends string = ProfileId, Version extends string | number = number> {
+  readonly id: Id;
   readonly name: string;
-  readonly version: number;
+  readonly version: Version;
   readonly completeness: "complete" | "skeleton";
   readonly entityTypes: readonly EntityTypeDeclaration[];
   readonly portTypes: readonly PortTypeDeclaration[];
@@ -81,6 +82,8 @@ export interface Profile {
   readonly limits: ProfileLimits;
   readonly notes: readonly string[];
 }
+
+export type Profile0xy = Profile<typeof BPMN_PROFILE_ID_0_3_0, typeof BPMN_PROFILE_VERSION_0_3_0>;
 
 export type ClassesTable = { readonly classes: Readonly<Record<TypeClass, readonly string[]>> };
 export type RequiredSlotsTable = {
@@ -134,4 +137,14 @@ export function parseProfileId(
     : null;
   if (!match) failProfile("INVALID_PROFILE_ID", `invalid profile id: ${String(raw)}`);
   return { id: raw as ProfileId, name: match![1]!, version: Number(match![2]!) };
+}
+
+export function parseProfileId0xy(raw: unknown): Pick<Profile0xy, "id" | "name" | "version"> {
+  if (typeof raw === "string") {
+    const [name, version] = raw.split("@");
+    if (name === "bpmn" && isEngram0xyVersion(version) && raw === BPMN_PROFILE_ID_0_3_0) {
+      return { id: raw, name, version: BPMN_PROFILE_VERSION_0_3_0 };
+    }
+  }
+  return failProfile("INVALID_PROFILE_ID", "expected bpmn@0.3.0");
 }

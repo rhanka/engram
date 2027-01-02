@@ -9,6 +9,10 @@ import * as nodeEntry from "../src/sheet-ontology/index.js";
 import type { MetamodelResolver, PortableDiagramBundle, ResolvedMetamodel, SheetTab } from "../src/sheet-ontology/types.js";
 import type * as browserModule from "../src/sheet-ontology-browser.js";
 import { browserEntrySurface } from "./helpers/sheet-ontology-browser-surface.js";
+import { canonicalBytes } from "../src/ontology-guardian/canonical.js";
+import { contentDiagramPreimage } from "../src/ontology-guardian/digests.js";
+import { ARCHIMATE_0_3_0, GENERIC_0_3_0, UML_0_3_0 } from "../src/ontology-guardian/diagram-profiles.js";
+import { BPMN_BUNDLE_0_3_0 } from "../src/bpmn-profile/bundle.js";
 
 // S9b: the browser entry must be the Node entry, minus `node:crypto` and minus the XSD surface.
 // Parity is asserted on every public operation that consumes the port — the metamodel path
@@ -109,6 +113,27 @@ describe("sheet-ontology browser entry", () => {
     expect(sample?.nativeStatus.startsWith("native")).toBe(true);
     expect(sample).toEqual(nodeResolver.resolver.resolve(probe.metamodel, probe.ref));
     expect(browserResolver.resolver.resolveByProfileId(probe.profileId)).toEqual(nodeResolver.resolver.resolveByProfileId(probe.profileId));
+  });
+
+  it("verifies the same canonical bytes through the browser and Node exact readers", () => {
+    const hashed: string[] = [];
+    const bound = entry.createSheetOntologyBrowser({
+      sha256Hex: (text) => { hashed.push(text); return PORT.sha256Hex(text); },
+    });
+    hashed.length = 0;
+    for (const [metamodel, profile] of [
+      ["generic", GENERIC_0_3_0], ["archimate", ARCHIMATE_0_3_0], ["uml", UML_0_3_0], ["bpmn", BPMN_BUNDLE_0_3_0.profile],
+    ] as const) {
+      const claim = { metamodel, namespace: "engram", ref: "0.3.0" };
+      const content = canonicalBytes(contentDiagramPreimage({
+        ...profile.declaration, profile: `${metamodel}@0.3.0`,
+      } as DiagramProfileProjection));
+      const declaration = canonicalBytes(profile.declaration);
+      const expected = nodeEntry.resolveNativeExactPin0xy(claim, NODE, { content, declaration });
+      expect(expected).toMatchObject({ ok: true, kind: "verified" });
+      expect(bound.resolveNativeExactPin0xy(claim, { content, declaration })).toEqual(expected);
+      expect(hashed.splice(0)).toEqual([content, declaration]);
+    }
   });
 
   it("validates the same workbook tabs", () => {

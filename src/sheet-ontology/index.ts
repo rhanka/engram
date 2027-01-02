@@ -11,6 +11,8 @@ export { stringifyYamlCell } from "./yaml-emit.js";
 export { NODE_SHEET_CRYPTO_PORT } from "./node-crypto.js";
 export { deriveMajor, NATIVE_DIAGRAM_PROFILE_PINS, expandMatrixEncoding } from "./metamodel-pins.js";
 export type { MatrixEncodingInput, MatrixTuple } from "./metamodel-pins.js";
+export { resolveNativeExactPin0xy } from "./native-exact-pins.js";
+export type { NativePinClaim, NativePinBytes, NativeExactPinResolution } from "./native-exact-pins.js";
 export { FORMAT, isRecord, asArray, contentPreimage, parseMetamodelRows, checkValue, classifyMetamodelRow, createMetamodelResolver } from "./metamodel-rows.js";
 export type { ParsedMetamodelRow, ParseMetamodelResult, ClassifyMetamodelResult, CreateMetamodelResolverResult } from "./metamodel-rows.js";
 export { exportMetamodelRows, buildNativeMetamodelRows } from "./metamodel-export.js";

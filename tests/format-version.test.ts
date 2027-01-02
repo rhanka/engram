@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareVersions, MAX_VERSION_COMPONENT, parseFormatVersion } from "../src/sheet-ontology/format-version.js";
+import { compareVersions, isEngram0xyVersion, MAX_VERSION_COMPONENT, parseFormatVersion } from "../src/sheet-ontology/format-version.js";
 
 const parseOk = (v: string) => {
   const res = parseFormatVersion(v);
@@ -36,5 +36,23 @@ describe("format-version restricted SemVer (P1)", () => {
     const max = parseOk("9007199254740991.9007199254740991.9007199254740991");
     const prev = parseOk("9007199254740991.9007199254740991.9007199254740990");
     expect([compareVersions(max, prev), compareVersions(prev, max), compareVersions(max, max)]).toEqual([1, -1, 0]);
+  });
+});
+
+describe("Engram-owned versions", () => {
+  it("accepts exactly spelled major-zero triples with safe components", () => {
+    for (const value of ["0.0.0", "0.1.0", "0.9007199254740991.9007199254740991"]) {
+      expect(isEngram0xyVersion(value), value).toBe(true);
+    }
+  });
+
+  it("rejects nonzero majors and invalid triples", () => {
+    for (const value of [
+      "1.0.0", "0.9007199254740992.0", "0.0.9007199254740992", "00.1.0", "0.01.0", "0.1.00",
+      "0.1.0\n", " 0.1.0", "0.1.0 ", "0.1", "^0.1.0", "v0.1.0", "0.1.0-rc.1", "0.1.0+build",
+      0, null, undefined, { version: "0.1.0" },
+    ]) {
+      expect(isEngram0xyVersion(value), String(value)).toBe(false);
+    }
   });
 });

@@ -10,6 +10,7 @@ import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { deepFreeze, isRecord, join } from "./check-internal.js";
 import { admitErd, denseLength, erdDiag, nonBlank, refuseErd } from "./erd-admit.js";
 export const ERD_PROFILE_ID = "erd-ie@1" as const;
+export const ERD_PROFILE_ID_0_1_0 = "erd-ie@0.1.0" as const;
 export const ERD_FORMAT = "engram.erd-profile/0.1.0" as const;
 /** The closed refusal reasons of the profile, in table order. */
 export const ERD_CODES = Object.freeze([

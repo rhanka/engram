@@ -22,6 +22,13 @@ export function parseFormatVersion(raw: string): FormatVersionResult {
   return { ok: true, tuple: Object.freeze([Number(majorStr), Number(minorStr), Number(patchStr)] as const) };
 }
 
+/** Check the exact version syntax for Engram-owned contracts. */
+export function isEngram0xyVersion(raw: unknown): raw is string {
+  if (typeof raw !== "string") return false;
+  const parsed = parseFormatVersion(raw);
+  return parsed.ok && parsed.tuple[0] === 0 && raw === parsed.tuple.join(".");
+}
+
 /** Total order on tuples produced by `parseFormatVersion` (precondition: each component a safe integer in range). */
 export function compareVersions(a: FormatVersionTuple, b: FormatVersionTuple): -1 | 0 | 1 {
   if (a[0] !== b[0]) return a[0] < b[0] ? -1 : 1;

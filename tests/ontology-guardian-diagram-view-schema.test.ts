@@ -11,6 +11,7 @@ import {
   DIAGRAM_SEMANTIC_SCHEMA,
   DIAGRAM_VIEW_SCHEMA,
   DIAGRAM_VIEW_SCHEMA_V2,
+  DIAGRAM_VIEW_SCHEMA_0_3_0,
   GOVERNED_SCHEMAS,
   VIEW_SCHEMA_VERSIONS,
   resolveViewSchemaPin,
@@ -322,6 +323,8 @@ describe("§6.1 composition preflight rows (G1, separate-list F2-a)", () => {
     const rows: { association: Record<string, unknown>; detail: string }[] = [
       { association: {}, detail: "view-schema association absent for retained view views.view:a" },
       { association: { "view:a": { id: "diagram-view", version: "9", contentDigest: "0".repeat(64) } }, detail: "unresolved/unsupported view-schema association" },
+      { association: { "view:a": DIAGRAM_VIEW_SCHEMA_0_3_0.pin }, detail: "unresolved/unsupported view-schema association" },
+      { association: { "view:a": { ...DIAGRAM_VIEW_SCHEMA_0_3_0.pin, contentDigest: "0".repeat(64) } }, detail: "unresolved/unsupported view-schema association" },
       { association: { "view:a": { ...V2, contentDigest: "0".repeat(64) } }, detail: "view-schema association digest mismatch for retained view views.view:a" },
       { association: { "view:a": V1 }, detail: "view conversion required before strict profile preflight for retained view views.view:a" },
     ];

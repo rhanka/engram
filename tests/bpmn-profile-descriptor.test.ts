@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { BPMN_PROFILE_ID_0_3_0 } from "../src/bpmn-profile/pins-constants.js";
 import {
   computeDescriptorStats,
   deriveClasses,
@@ -17,6 +18,10 @@ const TABLES_DIR = resolve(
   fileURLToPath(new URL("../src/bpmn-profile/tables", import.meta.url)),
 );
 
+it("keeps one on-disk source for both BPMN profiles", () => {
+  expect(existsSync(join(TABLES_DIR, "0.3.0"))).toBe(false);
+});
+
 function readJson<T>(fileName: string): T {
   return JSON.parse(readFileSync(join(TABLES_DIR, fileName), "utf8")) as T;
 }
@@ -29,6 +34,15 @@ describe("bpmn@2 descriptor reader and descriptor-only tables (L1b-1)", () => {
   >("excluded-slots.json");
   const classesTable = readJson<ReturnType<typeof deriveClasses>>("classes.json");
   const carriersTable = readJson<ReturnType<typeof deriveSlotCarriers>>("slot-carriers.json");
+
+  it("derives the 0.3.0 descriptor tables from the unchanged external descriptor", () => {
+    const currentTiers = { ...tiers, profileId: BPMN_PROFILE_ID_0_3_0 };
+    const currentExcluded = { ...excluded, profileId: BPMN_PROFILE_ID_0_3_0 };
+    const currentClasses = deriveClasses(descriptor, currentTiers, BPMN_PROFILE_ID_0_3_0);
+    expect(currentClasses).toEqual({ ...classesTable, profileId: BPMN_PROFILE_ID_0_3_0 });
+    expect(deriveSlotCarriers(descriptor, currentTiers, currentExcluded, currentClasses))
+      .toEqual({ ...carriersTable, profileId: BPMN_PROFILE_ID_0_3_0 });
+  });
 
   it("matches literal §3.1 descriptor counts, replaces, and flagged slot lists", () => {
     const stats = computeDescriptorStats(descriptor);

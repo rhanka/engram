@@ -12,15 +12,20 @@ import { validateBpmnTree } from "./tree-normal-form.js";
 import { buildBpmnTree } from "./xml-build.js";
 import { PINNED_DESCRIPTOR_SHA256, hasPinnedIdentity, isPinnedBytesImage } from "./xml-pinned.js";
 import { referenceTypeMismatch } from "./xml-refs.js";
+import { BPMN_PROFILE_ID, BPMN_PROFILE_ID_0_3_0 } from "./pins-constants.js";
 import { Refusal, stop, type BpmnXmlReadOptions, type BpmnXmlReadResult } from "./xml-refusal.js";
 
 export type { BpmnXmlReadOptions, BpmnXmlReadResult, BpmnXmlRefusalCode } from "./xml-refusal.js";
 
 function readBpmnCore(load: () => XmlElement, options?: BpmnXmlReadOptions): BpmnXmlReadResult {
   try {
+    const profileId = options?.profileId === undefined ? BPMN_PROFILE_ID : options.profileId;
+    if (profileId !== BPMN_PROFILE_ID && profileId !== BPMN_PROFILE_ID_0_3_0) {
+      stop("descriptor-mismatch", "$", "unknown BPMN profile");
+    }
     const suppliedDescriptor = options?.descriptor, descriptorBytes = options?.descriptorBytes, sha256Hex = options?.sha256Hex;
     const descriptor = suppliedDescriptor ?? loadBpmnDescriptor();
-    if (!hasPinnedIdentity(descriptor)) stop("descriptor-mismatch", "$", "the reader admits the pinned bpmn@2 descriptor only");
+    if (!hasPinnedIdentity(descriptor)) stop("descriptor-mismatch", "$", `the reader admits the pinned ${profileId} descriptor only`);
     const supplied = suppliedDescriptor !== undefined || descriptorBytes !== undefined;
     if (supplied && sha256Hex?.(descriptorBytes ?? "") !== PINNED_DESCRIPTOR_SHA256) {
       stop("descriptor-digest-mismatch", "$", "a supplied descriptor must carry its pinned bytes");
@@ -28,7 +33,7 @@ function readBpmnCore(load: () => XmlElement, options?: BpmnXmlReadOptions): Bpm
     if (supplied && !isPinnedBytesImage(descriptor, descriptorBytes ?? "")) {
       stop("descriptor-mismatch", "$", "a supplied descriptor must be the image of its pinned bytes");
     }
-    const index = getTreeIndex(), tree = normalizeXmlTree(buildBpmnTree(load(), descriptor.uri, index)) as Record<string, unknown>;
+    const index = getTreeIndex({ profileId }), tree = normalizeXmlTree(buildBpmnTree(load(), descriptor.uri, index)) as Record<string, unknown>;
     if (options?.completeDefaults === true) completeDescriptorDefaults(tree, index);
     const mismatch = referenceTypeMismatch(tree, index);
     if (mismatch !== undefined) stop("reference-type-mismatch", mismatch.path, mismatch.message);
