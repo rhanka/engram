@@ -1,11 +1,11 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { main } from "../src/cli.js";
 
 let project: string;
 beforeEach(() => {
-  project = mkdtempSync(".tmp/assistant-extraction-");
+  project = resolve(mkdtempSync(".tmp/assistant-extraction-"));
   cpSync("tests/fixtures/profile-demo", project, { recursive: true });
 });
 
@@ -91,4 +91,30 @@ it("warns on invalid profile imports and accepts valid imports without a warning
   const valid = await runCli("extract", project, "--semantic", semanticPath, "--no-cluster");
   expect(valid.warnings).not.toContain("profile validation findings");
   expect(valid.logs).toContain("no clustering");
+});
+
+it("points a project Antigravity workflow to its installed skill and keeps the default global", async () => {
+  const home = join(project, "home");
+  mkdirSync(home);
+  vi.stubEnv("HOME", home);
+  vi.stubEnv("USERPROFILE", home);
+  const cwd = process.cwd();
+  const workflowPath = join(project, ".agents/workflows/engram.md");
+  const globalSkill = ".gemini/config/skills/engram/SKILL.md";
+  try {
+    process.chdir(project);
+    await runCli("install", "--platform", "antigravity", "--project");
+    const workflow = readFileSync(workflowPath, "utf8");
+    const projectSkill = workflow.match(/installed at (\S+)/)?.[1];
+    expect(projectSkill).toBe(".agents/skills/engram/SKILL.md");
+    expect(existsSync(join(project, projectSkill!))).toBe(true);
+    expect(existsSync(join(home, globalSkill))).toBe(false);
+
+    await runCli("install", "--platform", "antigravity");
+    expect(readFileSync(workflowPath, "utf8")).toBe(workflow);
+    expect(existsSync(join(home, globalSkill))).toBe(true);
+  } finally {
+    process.chdir(cwd);
+    vi.unstubAllEnvs();
+  }
 });

@@ -15,7 +15,7 @@ import {
   rmdirSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
-import { join, resolve, dirname, extname, basename } from "node:path";
+import { join, resolve, dirname, extname, basename, relative, sep } from "node:path";
 import { homedir, platform } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Command } from "commander";
@@ -1054,7 +1054,8 @@ Rules:
 ${HOOK_REBUILD_RULE}
 `;
 
-const ANTIGRAVITY_WORKFLOW = `---
+function antigravityWorkflow(skillPath: string): string {
+  return `---
 command: /engram
 description: Turn any folder of files into a navigable knowledge graph
 ---
@@ -1062,10 +1063,11 @@ description: Turn any folder of files into a navigable knowledge graph
 # Workflow: engram
 
 ## Steps
-Follow the engram skill installed at ~/.gemini/config/skills/engram/SKILL.md to run the full TypeScript-backed pipeline.
+Follow the engram skill installed at ${skillPath} to run the full TypeScript-backed pipeline.
 
 If no path argument is given, use \`.\` (current directory).
 `;
+}
 
 const KIRO_STEERING = `---
 inclusion: always
@@ -1441,7 +1443,10 @@ export function cursorUninstall(projectDir: string = "."): void {
  * Extracted from antigravityInstall so the project-scoped install path can
  * call it too.
  */
-function _antigravityWriteRulesWorkflows(projectDir: string): void {
+function _antigravityWriteRulesWorkflows(
+  projectDir: string,
+  skillPath = "~/.gemini/config/skills/engram/SKILL.md",
+): void {
   const rulePath = join(projectDir, ANTIGRAVITY_RULE_PATH);
   mkdirSync(dirname(rulePath), { recursive: true });
   if (existsSync(rulePath)) {
@@ -1458,17 +1463,18 @@ function _antigravityWriteRulesWorkflows(projectDir: string): void {
   }
 
   const workflowPath = join(projectDir, ANTIGRAVITY_WORKFLOW_PATH);
+  const workflow = antigravityWorkflow(skillPath);
   mkdirSync(dirname(workflowPath), { recursive: true });
   if (existsSync(workflowPath)) {
     const content = readFileSync(workflowPath, "utf-8");
-    if (content === ANTIGRAVITY_WORKFLOW) {
+    if (content === workflow) {
       console.log(`engram Antigravity workflow already current at ${resolve(workflowPath)} (no change)`);
     } else {
-      writeFileSync(workflowPath, ANTIGRAVITY_WORKFLOW, "utf-8");
+      writeFileSync(workflowPath, workflow, "utf-8");
       console.log(`engram Antigravity workflow refreshed at ${resolve(workflowPath)}`);
     }
   } else {
-    writeFileSync(workflowPath, ANTIGRAVITY_WORKFLOW, "utf-8");
+    writeFileSync(workflowPath, workflow, "utf-8");
     console.log(`engram Antigravity workflow written to ${resolve(workflowPath)}`);
   }
 }
@@ -1930,7 +1936,7 @@ export function projectInstall(platformName: string, projectDir: string = "."): 
     // Project-scoped Antigravity install: write project SKILL.md + rules +
     // workflows.
     const skillDst = writeProjectSkill(canonical, projectDir);
-    _antigravityWriteRulesWorkflows(projectDir);
+    _antigravityWriteRulesWorkflows(projectDir, relative(projectDir, skillDst).split(sep).join("/"));
     printProjectGitAddHint([
       projectScopeRoot(skillDst, projectDir),
       join(projectDir, ".agents"),
