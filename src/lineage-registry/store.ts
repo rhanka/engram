@@ -38,6 +38,7 @@ import { fromInternalDigest, pinsDigestOf, stableForHash, toInternalDigest } fro
 import { isDigest, type MappingFile, type Pin } from "../ontology-guardian/types.js";
 import { deepFreeze } from "../ontology-profile.js";
 import { bundleProfile, PROFILE_BUNDLE_SCHEMA_V1 } from "../profile-bundle.js";
+import { archiBootstrapColumns } from "./archi-bootstrap.js";
 import {
   ARCHI_V1_BOOTSTRAP_KEY,
   LINEAGE_REGISTRATION_RIGHTS,
@@ -1239,54 +1240,10 @@ function derive(source: Source, accepted: Accepted, path: string, code: Code): D
  * byte, and no other row may be legacy or locked.
  */
 const BOOTSTRAP_TEXT = canonicalBytes(ARCHI1_DECLARATION);
-const BOOTSTRAP_COLUMNS: Columns = (() => {
-  const presentationDigest = fromInternalDigest(
-    digestOfPreimage({
-      node_visual_encoding: Object.fromEntries(ARCHI1_DECLARATION.entityTypes.map((entity) => [entity.id, null])),
-      presentation: null,
-    }),
-  );
-  const bundleDigest = digestOfPreimage({
-    schema: PROFILE_BUNDLE_SCHEMA_V1,
-    document: ARCHI1_DECLARATION,
-    registries: {},
-    registriesMode: "bindings-only",
-  });
-  return deepFreeze({
-    ...ARCHI_V1_BOOTSTRAP_KEY,
-    metamodelVersion: "engram.metamodel/legacy-v0" as const,
-    templateDigestSha256: fromInternalDigest(ARCHI_V1_PIN.contentDigest),
-    presentationDigest,
-    rawSha256: fromInternalDigest(ARCHI_V1.artifactDigest),
-    pinsDigest: fromInternalDigest(RECORD_ARCHI_V1.digests!.pinsDigest),
-    bundleDigest: fromInternalDigest(bundleDigest),
-    mappingDigestSha256: null,
-    parentPin: null,
-    mappingPin: null,
-    composedLineagePins: [],
-    nodeTypeIds: ARCHI1_DECLARATION.entityTypes.map((entity) => entity.id),
-    locked: true,
-    pinnedBundleJson: canonicalBytes({
-      schema: PROFILE_BUNDLE_SCHEMA_V1,
-      digest: bundleDigest,
-      profileId: ARCHI_V1_PIN.id,
-      profileVersion: ARCHI_V1_PIN.version,
-      profileHash: ARCHI_V1_PIN.contentDigest,
-      presentationHash: toInternalDigest(presentationDigest),
-      documentProjection: ARCHI1_DECLARATION,
-      registries: {},
-      registriesMode: "bindings-only",
-    }),
-    provenance: {
-      sourceRepo: "engram",
-      sourcePath: "src/ontology-guardian/archi-profile.ts",
-      sourceRevision: "builtin:archi@1",
-    },
-    writerMandate: null,
-    registeredAtIso: "1970-01-01T00:00:00.000Z",
-    originTxId: "bootstrap:archi@1",
-  });
-})();
+const BOOTSTRAP_COLUMNS = archiBootstrapColumns(
+  ARCHI_V1_BOOTSTRAP_KEY, ARCHI1_DECLARATION, ARCHI_V1_PIN, ARCHI_V1.artifactDigest,
+  RECORD_ARCHI_V1.digests!.pinsDigest, ARCHI1_DECLARATION.id,
+);
 
 /** A fresh archi@1 row: the frozen built-in columns and a copy of the bytes, which no caller can share. */
 const bootstrapRow = (): LineageRegistryStoredRow =>

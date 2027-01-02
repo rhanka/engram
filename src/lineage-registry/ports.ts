@@ -25,6 +25,13 @@ export const ARCHI_V1_BOOTSTRAP_KEY: LineageRegistryKey = Object.freeze({
   templateVersion: "1.0.0",
 });
 
+/** Prepared key for the reissued Archi declaration. */
+export const ARCHI_BOOTSTRAP_KEY_0_2_0: LineageRegistryKey = Object.freeze({
+  lineage: "archi",
+  templateId: "archi",
+  templateVersion: "0.2.0",
+});
+
 /** The one provider that may write each lineage: the attribution a registration must carry (Spec 0 §2.1-2.2). */
 export const LINEAGE_SOLE_AUTHOR_PROVIDER: Readonly<Record<LineageId, string>> = Object.freeze({
   track: "sentropic.track",
