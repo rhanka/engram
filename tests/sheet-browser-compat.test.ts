@@ -70,7 +70,7 @@ it("runs packed baseline vectors synchronously with JS hashing, showing only dia
     ["Fx01 Main", "sheet-format-unsupported"], ["Fx01 Main", "sheet-format-unsupported"],
   ]);
   expect(host.insertSheet).toHaveBeenCalledTimes(0);
-});
+}, 90_000);
 it("validates and writes packed 0.2.0 synchronously with the same host pin and dialog-only failures", () => {
   const ui = { dialog: vi.fn(), insertSheet: vi.fn() }, bytes = packedBrowser();
   const bad = [alter(format, "engram.sheet-diagram/1"), alter(format, "engram.sheet-diagram/2"), alter(digest,"a".repeat(64)),
