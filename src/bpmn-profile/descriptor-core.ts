@@ -1,4 +1,5 @@
 import { deepFreeze } from "./freeze.js";
+import { BPMN_PROFILE_ID, type BpmnProfileIdentity } from "./pins-constants.js";
 
 export interface DescriptorProperty {
   name: string; type: string; isAttr?: boolean; isMany?: boolean; isReference?: boolean; isVirtual?: boolean;
@@ -80,7 +81,7 @@ export function computeDescriptorStats(desc: BpmnDescriptor) {
     typesWithoutId: desc.types.filter((t) => !hasId(t)).map((t) => t.name) };
 }
 /** Classifies the 120 concrete types into K-1..K-4 per §3.11 predicates. */
-export function deriveClasses(desc: BpmnDescriptor, tiers: TiersTable) {
+export function deriveClasses(desc: BpmnDescriptor, tiers: TiersTable, profileId: BpmnProfileIdentity = BPMN_PROFILE_ID) {
   const outSet = new Set(tiers.out), usable = { "K-1": 0, "K-2": 0, "K-3": 0, "K-4": 0, total: 0 };
   const classes: Record<TypeClass, string[]> = { "K-1": [], "K-2": [], "K-3": [], "K-4": [] };
   for (const type of desc.types.filter((e) => !e.isAbstract)) {
@@ -92,7 +93,7 @@ export function deriveClasses(desc: BpmnDescriptor, tiers: TiersTable) {
   }
   const concrete = { "K-1": classes["K-1"].length, "K-2": classes["K-2"].length,
     "K-3": classes["K-3"].length, "K-4": classes["K-4"].length, total: usable.total + tiers.out.length };
-  return { profileId: "bpmn@2", counts: { concrete, usable }, classes };
+  return { profileId, counts: { concrete, usable }, classes };
 }
 /** Derives §3.11 carriers over all 318 own properties. */
 export function deriveSlotCarriers(desc: BpmnDescriptor, tiers: TiersTable,
@@ -129,6 +130,6 @@ export function deriveSlotCarriers(desc: BpmnDescriptor, tiers: TiersTable,
   const slots = desc.types.flatMap((t) => (t.properties ?? []).map((p) => {
     const e = classify(t, p); counts[e.carrier] = (counts[e.carrier] ?? 0) + 1; counts["total"]!++; return e;
   }));
-  return { profileId: "bpmn@2", counts, referenceAttributeKinds: refKinds,
+  return { profileId: ct.profileId, counts, referenceAttributeKinds: refKinds,
     containmentCounts: cont, referenceRelationCounts: refRel, slots };
 }

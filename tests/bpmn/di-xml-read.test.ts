@@ -1,6 +1,8 @@
 import { assert, expect, it } from "vitest";
 import { DiXmlRefusal, readBpmnDiXml } from "../../src/bpmn-profile/di-xml-read.js";
 import { readBpmnXml } from "../../src/bpmn-profile/xml-read.js";
+import { BPMN_PROFILE_ID_0_3_0 } from "../../src/bpmn-profile/pins-constants.js";
+import { getTreeIndex } from "../../src/bpmn-profile/tree-index.js";
 import { LinkedRefusal } from "../../src/retrieval/linked/refusal.js";
 import { DI_MINIMAL_XML, DI_PROCESS_XML, DI_TWO_DIAGRAMS_XML } from "./di-xml-fixture.js";
 import { bytes, XML } from "./xml-fixture.js";
@@ -9,6 +11,16 @@ function refused(result: unknown, reason: DiXmlRefusal["reason"]) {
   expect(result).toBeInstanceOf(DiXmlRefusal); expect(result).toBeInstanceOf(LinkedRefusal);
   expect(result).toMatchObject({ ok: false, code: "invalid_input", reason });
 }
+
+it("preserves the DI projection under the explicitly selected BPMN profile", () => {
+  const input = bytes(DI_PROCESS_XML);
+  const legacy = readBpmnDiXml(input);
+  const options = { profileId: BPMN_PROFILE_ID_0_3_0 };
+  const current = readBpmnDiXml(input, options);
+  assert(legacy.ok && current.ok);
+  expect(current.model.treeIndex).toBe(getTreeIndex(options));
+  expect(current).toEqual({ ...legacy, model: { ...legacy.model, treeIndex: getTreeIndex(options) } });
+});
 
 it("splits BPMN DI XML into normalized semantic definitions and validated E2 view projections", () => {
   const result = readBpmnDiXml(bytes(DI_PROCESS_XML)); assert(result.ok);

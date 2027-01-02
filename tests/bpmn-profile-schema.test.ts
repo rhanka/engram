@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { BPMN_PROFILE_ID_0_3_0 } from "../src/bpmn-profile/pins-constants.js";
 import {
   loadBpmnDescriptor,
   type ExcludedSlotsTable,
@@ -32,6 +33,17 @@ describe("bpmn@2 OMG schema reader and schema-derived tables (L1b-2)", () => {
   const slotNamedTable = readJson<typeof tables.slotNamed>("slot-named-slots.json");
   const childOrderTable = readJson<typeof tables.childOrder>("child-order.json");
   const carriersTable = readJson<typeof tables.schemaCarriers>("schema-carriers.json");
+
+  it("derives the 0.3.0 schema tables from the same OMG sources", () => {
+    const currentTiers = { ...tiers, profileId: BPMN_PROFILE_ID_0_3_0 };
+    const currentExcluded = { ...excluded, profileId: BPMN_PROFILE_ID_0_3_0 };
+    expect(deriveRequiredAndChoices(schema, descriptor, currentTiers, BPMN_PROFILE_ID_0_3_0))
+      .toEqual({ ...reqTable, profileId: BPMN_PROFILE_ID_0_3_0 });
+    const current = deriveSchemaTables(schema, descriptor, currentTiers, currentExcluded, BPMN_PROFILE_ID_0_3_0);
+    expect(current.slotNamed).toEqual({ ...slotNamedTable, profileId: BPMN_PROFILE_ID_0_3_0 });
+    expect(current.childOrder).toEqual({ ...childOrderTable, profileId: BPMN_PROFILE_ID_0_3_0 });
+    expect(current.schemaCarriers).toEqual({ ...carriersTable, profileId: BPMN_PROFILE_ID_0_3_0 });
+  });
 
   it("parses BPMN20.xsd and Semantic.xsd into 135 elements and 135 complexTypes", () => {
     expect(schema.elements.size).toBe(135);

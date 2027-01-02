@@ -33,6 +33,9 @@ export interface NativeSemanticDocument {
     readonly validation: "validated" | "preserved-unvalidated" | "unsupported"; readonly contentHash: string; readonly source?: string }[];
 }
 export interface NativeGeometry { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+export type NativeSemanticDocument0xy = Omit<NativeSemanticDocument, "schemaVersion"> & {
+  readonly schemaVersion: "0.2.0";
+};
 export interface NativeEntityOccurrence {
   readonly id: string; readonly entity: string; readonly geometry: NativeGeometry;
   readonly group?: string; readonly z?: number;
@@ -78,3 +81,10 @@ export interface NativeViewDocument {
   readonly presentation: NativePresentationState;
   readonly summaryLabels?: Readonly<Record<string, { readonly id: string; readonly sourceOccurrence: string; readonly targetOccurrence: string; readonly label: string; readonly relationIds: readonly string[]; readonly strokeStyle?: "solid" | "dashed"; readonly relationOccurrences?: readonly string[] }>>;
 }
+
+export type NativeDiagramPresentation0xy = Omit<NativeDiagramPresentation, "contractPin"> & {
+  readonly contractPin: typeof import("./diagram-schemas.js").DIAGRAM_PRESENTATION_PIN_0_1_0;
+};
+export type NativeViewDocument0xy = Omit<NativeViewDocument, "presentation"> & {
+  readonly presentation: Omit<NativePresentationState, "diagram"> & { readonly diagram?: NativeDiagramPresentation0xy };
+};

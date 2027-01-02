@@ -1,6 +1,7 @@
 import {
   SCALAR_TYPES, type BpmnDescriptor, type ExcludedSlotsTable, type FlattenedSlot, type TiersTable,
 } from "./descriptor.js";
+import type { BpmnProfileIdentity } from "./pins-constants.js";
 
 export const BPMN_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{0,255}$/;
 export const MAX_ARRAY_ITEMS = 10_000;
@@ -42,6 +43,7 @@ export interface TreeSchemaInputs {
 }
 
 export interface TreeValidationOptions {
+  readonly profileId?: BpmnProfileIdentity;
   readonly inputs?: TreeSchemaInputs;
   readonly index?: BpmnTreeIndex;
 }

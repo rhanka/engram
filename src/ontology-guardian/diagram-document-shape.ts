@@ -46,14 +46,21 @@ const scope: Check = (value, path) => {
 };
 const extension = record({ namespace: text, schemaVersion: text, scope,
   validation: enumeration("validated", "preserved-unvalidated", "unsupported"), contentHash: text }, { source: text });
-const document = record({
-  documentId: text, schemaVersion: record({ major: number, minor: number }),
+const documentShape = (schemaVersion: Check): Check => record({
+  documentId: text, schemaVersion,
   revision: (value, path) => Number.isInteger(value) && (value as number) >= 0 ? null : path,
   profileRefs: strings, typeDefinitions: map(definition), entities: map(entity), relations: map(relation),
   ports: map(port), resources: map(resource), extensions: list(extension),
 });
+const document = documentShape(record({ major: number, minor: number }));
+const document020 = documentShape(enumeration("0.2.0"));
 
 export function checkSemanticShape(value: unknown): string | null {
   const failure = document(value, "");
+  return failure === null ? null : failure.replace(/^\./, "");
+}
+
+export function checkSemanticShape0xy(value: unknown): string | null {
+  const failure = document020(value, "");
   return failure === null ? null : failure.replace(/^\./, "");
 }

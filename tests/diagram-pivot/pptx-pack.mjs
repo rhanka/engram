@@ -43,7 +43,8 @@ function audit(build, installed) {
     "src/comment-safe.ts", "src/json-value.ts", "src/model-schemas.ts", "src/ontology-guardian/archi-archimate.ts",
     "src/ontology-guardian/archi-profile.ts", "src/ontology-guardian/canonical-core.ts", "src/ontology-guardian/canonical.ts",
     "src/ontology-guardian/diagram-matrix-data.ts", "src/ontology-guardian/diagram-schemas.ts",
-    "src/ontology-guardian/digests.ts", "src/ontology-guardian/types.ts", "src/sheet-ontology/format-version.ts",
+    "src/ontology-guardian/digests.ts", "src/ontology-guardian/pin-0xy.ts",
+    "src/ontology-guardian/types.ts", "src/sheet-ontology/format-version.ts",
     "src/sheet-ontology/version-aliases.ts",
   ]);
 }

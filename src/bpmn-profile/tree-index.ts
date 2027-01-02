@@ -3,6 +3,8 @@ import { deepFreeze } from "./freeze.js";
 import excludedJson from "./tables/excluded-slots.json" with { type: "json" };
 import requiredJson from "./tables/required-slots.json" with { type: "json" };
 import tiersJson from "./tables/tiers.json" with { type: "json" };
+import { BPMN_PROFILE_ID, BPMN_PROFILE_ID_0_3_0 } from "./pins-constants.js";
+import { failProfile } from "./profile-types.js";
 import {
   MAX_CONTAINMENT_DEPTH,
   MAX_DOCUMENT_NODES,
@@ -16,6 +18,7 @@ import {
 } from "./tree-types.js";
 
 let cachedDefaultIndex: BpmnTreeIndex | undefined;
+let cachedIndex030: BpmnTreeIndex | undefined;
 
 /** Builds a read-only tree validation index from a BPMN descriptor and L1b tables. */
 export function createTreeIndex(inputs?: TreeSchemaInputs): BpmnTreeIndex {
@@ -64,6 +67,13 @@ export function createTreeIndex(inputs?: TreeSchemaInputs): BpmnTreeIndex {
 
 /** Returns the caller-supplied index or the lazily cached default BPMN index. */
 export function getTreeIndex(options?: TreeValidationOptions): BpmnTreeIndex {
+  if (options?.profileId === BPMN_PROFILE_ID_0_3_0) {
+    if (options.index || options.inputs) failProfile("INVALID_TABLES", "explicit BPMN profile requires its pinned tree tables");
+    return (cachedIndex030 ??= createTreeIndex());
+  }
+  if (options?.profileId !== undefined && options.profileId !== BPMN_PROFILE_ID) {
+    failProfile("INVALID_PROFILE_ID", "unknown BPMN profile");
+  }
   if (options?.index) return options.index;
   if (options?.inputs) return createTreeIndex(options.inputs);
   return (cachedDefaultIndex ??= createTreeIndex());

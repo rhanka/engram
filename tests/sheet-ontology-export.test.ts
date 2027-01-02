@@ -252,6 +252,17 @@ describe("S6 §3.1/§3.3 relation roles and §3.2 S5 value encoding", () => {
 });
 
 describe("S6 §3.2/§4 governed view gate and view-side bijections", () => {
+  it("refuses an explicit 0.3.0 selector in the legacy Sheet even without a marker", () => {
+    const candidate = view({ presentation: { camera: CAMERA } });
+    for (const retainedView of [candidate, undefined]) {
+      const result = exportDiagramToSheetRows({
+        document: document_(), view: retainedView, viewSchemaVersion: "0.3.0" as never,
+      }, stubResolver());
+      expect(result).toMatchObject({ ok: false, diagnostics: [
+        expect.objectContaining({ code: "sheet-meta-field-invalid", path: "/viewSchemaVersion" }),
+      ] });
+    }
+  });
   it("gates checkGovernedViewShape before any V dereference and refuses a foreign semanticDocumentId", () => {
     for (const bad of [null as never, 7 as never]) {
       const res = exportDiagramToSheetRows({ document: document_(), view: bad }, stubResolver());

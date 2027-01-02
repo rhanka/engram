@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { PIVOT_FORMAT, validatePivotDocument } from "../../src/diagram-pivot/contract.js";
-import { ERD_CODES, ERD_FORMAT, ERD_PROFILE_ID, erdKeyId, readErdProfile } from "../../src/diagram-pivot/erd-profile.js";
+import { ERD_CODES, ERD_FORMAT, ERD_PROFILE_ID, ERD_PROFILE_ID_0_1_0, erdKeyId, readErdProfile } from "../../src/diagram-pivot/erd-profile.js";
 import { erdToPivot } from "../../src/diagram-pivot/erd-pivot.js";
 import type { ErdProjection } from "../../src/diagram-pivot/erd-pivot.js";
+
+it("exposes the explicit ERD-IE identity for the existing document format", () => {
+  expect(ERD_PROFILE_ID_0_1_0).toBe("erd-ie@0.1.0");
+  expect(ERD_FORMAT).toBe("engram.erd-profile/0.1.0");
+  expect(ERD_PROFILE_ID).toBe("erd-ie@1");
+});
 
 // Neutral fixtures only. The customer key is composite and declared in an order that
 // is neither alphabetical nor the column declaration order, so any sort shows up.

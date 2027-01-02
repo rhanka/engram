@@ -2,6 +2,9 @@
 // (f6f3ba37; corpus ds:view.ts), plus M3 §§3.2.2/4.4.2/4.5.1.
 // This checks persistable input/output data only. No semantic executor,
 // projection, layout, rendering or registry/admission logic lives here.
+import { DIAGRAM_PRESENTATION_PIN_0_1_0 } from "./diagram-schemas.js";
+import { pinProblem0xy } from "./pin-0xy.js";
+
 export type Check = (value: unknown, path: string) => string | null;
 export const text: Check = (v, p) => typeof v === "string" ? null : p;
 export const number: Check = (v, p) => typeof v === "number" && Number.isFinite(v) ? null : p;
@@ -68,11 +71,13 @@ const presentationEntity: Check = (v, p) => {
       detail: bounded(400), subtitle: bounded(600), footer: bounded(120) }) },
   { icon: key, categoryRef: nonempty })(v, p);
 };
-const diagram = record({
-  contractPin: record({ id: enumeration("diagram-presentation"), version: enumeration("1"), contentDigest: digest }),
+const diagramShape = (contractPin: Check): Check => record({
+  contractPin,
   entities: map(presentationEntity), legends: map(record({ order: uniqueStrings })),
   categoryTokens: list(record({ legendRef: nonempty, category: key, token })),
 });
+const diagram = diagramShape(record({ id: enumeration("diagram-presentation"), version: enumeration("1"), contentDigest: digest }));
+const diagram030 = diagramShape((value, path) => pinProblem0xy(value, DIAGRAM_PRESENTATION_PIN_0_1_0) === null ? null : path);
 const summary: Check = (v, p) => {
   const failure = record({ id: text, sourceOccurrence: text, targetOccurrence: text, label: text, relationIds: list(text) },
     { strokeStyle: enumeration("solid", "dashed"), relationOccurrences: list(text) })(v, p);
@@ -97,7 +102,7 @@ export function checkSummaryShapeV1(value: unknown, path: string): string | null
 export function checkSummaryShapeV2(value: unknown, path: string): string | null {
   return summary(value, path);
 }
-const viewRecord = (summaries: Check): Check => record({
+const viewRecord = (summaries: Check, presentationDiagram: Check = diagram): Check => record({
   viewId: text, semanticDocumentId: text,
   revision: (v, p) => Number.isInteger(v) && (v as number) >= 0 ? null : p,
   entityOccurrences: map(record({ id: text, entity: text, geometry }, { group: text, z: number })),
@@ -108,11 +113,12 @@ const viewRecord = (summaries: Check): Check => record({
   groups: map(record({ id: text }, { label: text, collapsed: boolean, occurrence: text })),
   filters: list(filter),
   presentation: record({ camera: record({ x: number, y: number, zoom: number }) },
-    { grid: record({ size: number, snap: boolean }), theme: text, diagram }),
+    { grid: record({ size: number, snap: boolean }), theme: text, diagram: presentationDiagram }),
 }, { summaryLabels: map(summaries) });
 
 const view = viewRecord(summary);
 const viewV1 = viewRecord(summaryV1);
+const view030 = viewRecord(summary, diagram030);
 
 /** Returns the offending path; a missing native field is never defaulted. */
 export function checkViewShape(value: unknown): string | null {
@@ -133,6 +139,11 @@ export function checkViewShapeV1(value: unknown): string | null {
 /** Pinned hand-written check against the exact governed @2 view-schema value. */
 export function checkViewShapeV2(value: unknown): string | null {
   return checkViewShape(value);
+}
+
+export function checkViewShape0xy(value: unknown): string | null {
+  const failure = view030(value, "");
+  return failure === null ? null : failure.replace(/^\./, "");
 }
 
 /**

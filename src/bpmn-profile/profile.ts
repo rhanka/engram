@@ -3,15 +3,15 @@ import {
 } from "./descriptor-core.js";
 import { BPMN_MODDLE_VERSION, OMG_BPMN_PINS_SHA256, RESOURCES_DIGEST } from "./pins-constants.js";
 import {
-  failProfile, parseProfileId, type AttributeSchema, type BpmnProfileTables, type EndpointTargetKind,
-  type EntityTypeDeclaration, type PortDirection, type PortTypeDeclaration, type Profile, type ProfileId,
+  failProfile, parseProfileId, parseProfileId0xy, type AttributeSchema, type BpmnProfileTables, type EndpointTargetKind,
+  type EntityTypeDeclaration, type PortDirection, type PortTypeDeclaration, type Profile, type Profile0xy, type ProfileId,
   type RelationRoleDeclaration, type RelationTypeDeclaration,
 } from "./profile-types.js";
 import { prepareProfileInputs } from "./profile-validate.js";
 
 export {
-  BpmnProfileGenerationError, parseProfileId, type BpmnProfileErrorCode, type BpmnProfileTables,
-  type ClassesTable, type Profile, type ProfileId, type RequiredSlotsTable,
+  BpmnProfileGenerationError, parseProfileId, parseProfileId0xy, type BpmnProfileErrorCode, type BpmnProfileTables,
+  type ClassesTable, type Profile, type Profile0xy, type ProfileId, type RequiredSlotsTable,
 } from "./profile-types.js";
 
 const COLLECTION_MAX_ITEMS = 10_000;
@@ -24,7 +24,23 @@ const INDEX_ATTR: AttributeSchema = {
 
 /** Generates the §3.11 diagram-core Profile declaration from the BPMN descriptor and L1b tables. */
 export function generateProfile(desc: BpmnDescriptor, tables: BpmnProfileTables, profileId?: ProfileId): Profile {
-  const { id, name, version } = parseProfileId(profileId);
+  return generateDeclaration(desc, tables, parseProfileId(profileId), "1");
+}
+
+export function generateProfile0xy(desc: BpmnDescriptor, tables: BpmnProfileTables, profileId: Profile0xy["id"]): Profile0xy {
+  const identity = parseProfileId0xy(profileId);
+  for (const table of [tables.classes, tables.excluded, tables.requiredSlots, tables.tiers]) {
+    if (!("profileId" in table) || table.profileId !== identity.id) {
+      failProfile("INVALID_TABLES", `expected tables for ${identity.id}`);
+    }
+  }
+  return generateDeclaration(desc, tables, identity, "0.1.0");
+}
+
+function generateDeclaration<Id extends string, Version extends string | number>(
+  desc: BpmnDescriptor, tables: BpmnProfileTables, identity: { id: Id; name: string; version: Version }, ruleVersion: string,
+): Profile<Id, Version> {
+  const { id, name, version } = identity;
   const { enumMap, exclGlobal, exclPer, outSet, reqSet, classOf, usable } = prepareProfileInputs(desc, tables);
   const qname = (local: string): string => `${desc.prefix}:${local}`;
   const containmentId = qname("containment");
@@ -141,7 +157,7 @@ export function generateProfile(desc: BpmnDescriptor, tables: BpmnProfileTables,
       `schema:omg-bpmn@2010-05-01:${OMG_BPMN_PINS_SHA256}`,
       `tiers:core=${tables.tiers.core.length},extended=${tables.tiers.extended.length},out=${tables.tiers.out.length}`,
       `excluded:global=${tables.excluded.global.length},perType=${tables.excluded.perType.length}`,
-      `ruleSheet:${id}/rules/1`,
+      `ruleSheet:${id}/rules/${ruleVersion}`,
     ],
   };
 }

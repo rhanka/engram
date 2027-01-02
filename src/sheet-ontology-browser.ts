@@ -18,6 +18,7 @@ import { exportDiagramToSheetRows } from "./sheet-ontology/diagram-export.js";
 import { importSheetRowsToDiagram } from "./sheet-ontology/diagram-import.js";
 import { buildNativeMetamodelRows, exportMetamodelRows } from "./sheet-ontology/metamodel-export.js";
 import { NATIVE_DIAGRAM_PROFILE_PINS } from "./sheet-ontology/metamodel-pins.js";
+import { resolveNativeExactPin0xy, type NativePinClaim, type NativePinBytes, type NativeExactPinResolution } from "./sheet-ontology/native-exact-pins.js";
 import { createMetamodelResolver } from "./sheet-ontology/metamodel-rows.js";
 import { validateWorkbookTabs } from "./sheet-ontology/workbook-validate.js";
 import type { ExportDiagramOptions, ExportDiagramResult } from "./sheet-ontology/diagram-export.js";
@@ -57,6 +58,7 @@ export interface SheetOntologyBrowser {
   exportSheetTabsV2(tabs: readonly SheetTab[]): ExportSheetTabsV2Result;
   readonly crypto: SheetCryptoPort;
   readonly nativeProfilePins: readonly NativeProfilePin[];
+  resolveNativeExactPin0xy(claim: NativePinClaim & { readonly namespace: string }, bytes?: NativePinBytes): NativeExactPinResolution;
   createMetamodelResolver(rows: readonly (readonly string[])[], pins?: readonly NativeProfilePin[]): CreateMetamodelResolverResult;
   importSheetRowsToDiagram(rawRows: readonly (readonly unknown[])[], resolver: MetamodelResolver, options?: ImportDiagramOptions): ImportDiagramResult;
   validateWorkbookTabs(tabs: readonly SheetTab[], resolver: MetamodelResolver, options?: ValidateWorkbookOptions): WorkbookValidationResult;
@@ -123,6 +125,8 @@ export function createSheetOntologyBrowser(crypto: SheetCryptoPort): SheetOntolo
     exportSheetTabsV2: (tabs: readonly SheetTab[]) => exportSheetTabsV2(tabs, port),
     crypto: port,
     nativeProfilePins: NATIVE_DIAGRAM_PROFILE_PINS,
+    resolveNativeExactPin0xy: (claim: NativePinClaim & { readonly namespace: string }, bytes?: NativePinBytes) =>
+      resolveNativeExactPin0xy(claim, port, bytes),
     createMetamodelResolver: (rows: readonly (readonly string[])[], pins: readonly NativeProfilePin[] = NATIVE_DIAGRAM_PROFILE_PINS) =>
       createMetamodelResolver(rows, pins, port),
     importSheetRowsToDiagram: (rawRows: readonly (readonly unknown[])[], resolver: MetamodelResolver, options?: ImportDiagramOptions) =>

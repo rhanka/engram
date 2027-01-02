@@ -11,7 +11,7 @@ import type { OntologyPayload, RegistryEnvelope } from "./catalog.js";
 import {
   findRegistryEntry, writeCanonicalRegistryEntry, type RegistryEntryIdentity,
 } from "./registry-entry-version.js";
-import { ARCHIMATE_V2, GENERIC_V2, UML_V2, diagramPresentationBinding } from "./diagram-profiles.js";
+import { ARCHIMATE_V2, GENERIC_V2, UML_V2, ARCHIMATE_0_3_0, GENERIC_0_3_0, UML_0_3_0, diagramPresentationBinding } from "./diagram-profiles.js";
 import type { GovernedProfile } from "./diagram-profiles.js";
 import {
   ARCHIMATE_V1_CONTENT,
@@ -26,7 +26,11 @@ import {
   GENERIC_MIGRATION_ID,
   UML_MIGRATION_ID,
 } from "./diagram-migrations.js";
-import { DIAGRAM_PRESENTATION_CONTRACT_SCHEMA, DIAGRAM_SEMANTIC_SCHEMA } from "./diagram-schemas.js";
+import {
+  DIAGRAM_PRESENTATION_CONTRACT_SCHEMA, DIAGRAM_SEMANTIC_SCHEMA, DIAGRAM_PRESENTATION_DESCRIPTOR_0_1_0,
+  DIAGRAM_PRESENTATION_PIN_0_1_0, DIAGRAM_SEMANTIC_SCHEMA_0_2_0, DIAGRAM_PRESENTATION_CONTRACT_SCHEMA_0_1_0,
+} from "./diagram-schemas.js";
+import { deepFreeze } from "../bpmn-profile/freeze.js";
 import {
   PRESENTATION_PIN_MISMATCH,
   QUALIFIED_COMPATIBILITY,
@@ -74,6 +78,21 @@ export const LOT_CORPUS_DIGEST: Digest = constantDigest(`corpus:${LOT_CORPUS_REF
   corpus: LOT_CORPUS_REF,
   fixtures: LOT_CORPUS_FIXTURES.map((f) => ({ path: f.path, sha256: f.sha256 })),
 });
+const lotCorpusRef010 = "engram:diagram-lot-corpus/0.1.0";
+const lotCorpus010 = Object.freeze({
+  ref: lotCorpusRef010,
+  digest: constantDigest(`corpus:${lotCorpusRef010}`, {
+    corpus: lotCorpusRef010, fixtures: LOT_CORPUS_FIXTURES.map(({ path, sha256 }) => ({ path, sha256 })),
+  }),
+});
+
+function profilePin030(id: string, profile: GovernedProfile): Pin {
+  return Object.freeze({ id, version: "0.3.0", contentDigest: profile.contentDigest });
+}
+
+export const GENERIC_0_3_0_PIN = profilePin030("generic", GENERIC_0_3_0);
+export const ARCHIMATE_0_3_0_PIN = profilePin030("archimate", ARCHIMATE_0_3_0);
+export const UML_0_3_0_PIN = profilePin030("uml", UML_0_3_0);
 
 // @1 skeleton corpora: the pinned source-document bytes themselves.
 export const GENERIC_V1_CORPUS = { ref: "engram:generic-1-minimal-corpus", digest: "76bbe5b8f1323c85a141830156a6e47cce5aa3b9198988ad5c172b1f23fbbd16" as Digest };
@@ -88,6 +107,8 @@ export const UML_V1_CORPUS = {
 
 function baseRecord(
   id: string, pin: Pin, governed: GovernedProfile, canonicalRef: string,
+  corpusRef: NonNullable<OntologyRecord["corpusRef"]> = { ref: LOT_CORPUS_REF, digest: LOT_CORPUS_DIGEST },
+  migrations: readonly string[] = [migrationOf(id)],
 ): OntologyRecord {
   return {
     namespace: DIAGRAM_NAMESPACE,
@@ -100,13 +121,13 @@ function baseRecord(
     profileShape: "diagram-profile",
     artifactKind: "base",
     profileRef: { canonicalRef, contentDigest: governed.contentDigest },
-    corpusRef: { ref: LOT_CORPUS_REF, digest: LOT_CORPUS_DIGEST },
+    corpusRef,
     digests: {
       contentDigest: governed.contentDigest,
       pinsDigest: pinsDigestOf({ layers: [pin] }),
       resultEvidence: { evidenceState: "unresolved" },
     },
-    lineage: { parents: [], mappings: [], migrations: [migrationOf(id)] },
+    lineage: { parents: [], mappings: [], migrations },
     consumers: [],
   };
 }
@@ -216,6 +237,7 @@ export const SUPERSESSION: readonly SupersessionRow[] = [
 
 function profilePayload(
   record: OntologyRecord, pin: Pin, governed: GovernedProfile, canonicalRef: string,
+  conflictPolicy = "engram:g0-conflicts@1",
 ): OntologyPayload {
   if (record.lifecycle === "superseded" || record.artifactKind !== "base") throw new Error("profile-payload-requires-draft-base");
   return {
@@ -234,12 +256,12 @@ function profilePayload(
     ruleSheets: [],
     lifecycle: "draft",
     provenance: { ...DIAGRAM_PROVENANCE },
-    lineage: { parents: [], mappings: [], migrations: [migrationOf(record.id)] },
-    conflictPolicy: "engram:g0-conflicts@1",
+    lineage: { parents: [], mappings: [], migrations: [...record.lineage.migrations] },
+    conflictPolicy,
     completeness: "complete",
-    corpusRef: { ref: LOT_CORPUS_REF, digest: LOT_CORPUS_DIGEST },
+    corpusRef: { ...record.corpusRef! },
     receipts: [],
-    migrations: [migrationOf(record.id)],
+    migrations: [...record.lineage.migrations],
     consumers: [],
     compatibility: { ...TRANSITIONAL_COMPATIBILITY },
     visibility: "public",
@@ -255,6 +277,7 @@ function profilePayload(
 function envelopeOf(
   id: string, name: string, description: string, schema: { pin: Pin; digest: Digest; schema: Record<string, unknown> },
   assetPath: string, assetDigest: Digest, payload: OntologyPayload, entryVersion = "1",
+  binding = { ref: `engram:${schema.pin.id}`, contract: `engram:diagram-profile/1#sha256=${DIAGRAM_SEMANTIC_SCHEMA.digest}` },
 ): RegistryEnvelope {
   return {
     format: "sentropic.registry-entry/v1",
@@ -274,11 +297,11 @@ function envelopeOf(
     },
     parameters: {
       schemaVersion: schema.pin.version,
-      schema: { $ref: `engram:${schema.pin.id}` },
+      schema: { $ref: binding.ref },
       defaults: {},
     },
     bindings: [
-      { key: "profile", contract: `engram:diagram-profile/1#sha256=${DIAGRAM_SEMANTIC_SCHEMA.digest}`, required: true },
+      { key: "profile", contract: binding.contract, required: true },
     ],
     assets: [{ role: "profile-data", path: assetPath, mediaType: "application/json", sha256: assetDigest }],
     ontology: payload,
@@ -321,6 +344,46 @@ export const PAYLOAD_CONTRACT: OntologyPayload = {
     compatibilityMatrixVersion: "1",
   },
 };
+
+function entry0xy(
+  pin: Pin, profile: GovernedProfile,
+) {
+  const profileId = `${pin.id}@${pin.version}`;
+  const canonicalRef = `engram:${profileId}`;
+  const record = baseRecord(pin.id, pin, profile, canonicalRef, lotCorpus010, []);
+  const payload = profilePayload(record, pin, profile, canonicalRef, "engram:g0-conflicts@0.1.0");
+  const schema = DIAGRAM_SEMANTIC_SCHEMA_0_2_0;
+  const envelope = envelopeOf(
+    `engram-${pin.id}-${pin.version}`, profileId, `Governed ${pin.id} diagram profile (draft).`,
+    schema, `profiles/${pin.id}-${pin.version}.json`, profile.artifactDigest, payload, "0.1.0",
+    { ref: "engram:diagram-semantic-schema/0.2.0", contract: `engram:diagram-profile/0.1.0#sha256=${schema.digest}` },
+  );
+  return deepFreeze({ record, payload, envelope });
+}
+
+export const GENERIC_ENTRY_0_3_0 = entry0xy(GENERIC_0_3_0_PIN, GENERIC_0_3_0);
+export const ARCHIMATE_ENTRY_0_3_0 = entry0xy(ARCHIMATE_0_3_0_PIN, ARCHIMATE_0_3_0);
+export const UML_ENTRY_0_3_0 = entry0xy(UML_0_3_0_PIN, UML_0_3_0);
+
+const presentationPin010 = DIAGRAM_PRESENTATION_PIN_0_1_0;
+export const PAYLOAD_CONTRACT_0_1_0 = deepFreeze({
+  ...structuredClone(PAYLOAD_CONTRACT),
+  canonicalRef: `engram:${DIAGRAM_PRESENTATION_DESCRIPTOR_0_1_0.id}`,
+  profilePin: presentationPin010,
+  stack: [presentationPin010],
+  corpusRef: lotCorpus010,
+  digests: {
+    contentDigest: presentationPin010.contentDigest,
+    pinsDigest: pinsDigestOf({ layers: [presentationPin010] }),
+    resultEvidence: { evidenceState: "unresolved" },
+  },
+  conflictPolicy: "engram:g0-conflicts@0.1.0",
+  artifactBinding: {
+    artifactKind: "contract",
+    schemaPin: DIAGRAM_PRESENTATION_CONTRACT_SCHEMA_0_1_0.pin,
+    compatibilityMatrixVersion: DIAGRAM_PRESENTATION_DESCRIPTOR_0_1_0.compatibilityMatrixVersion,
+  },
+} as const satisfies OntologyPayload);
 
 export const ENVELOPE_GENERIC_V2 = envelopeOf(
   "engram-generic-2", "generic@2", "Governed generic diagram profile (S1 draft).",

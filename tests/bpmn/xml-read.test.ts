@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { BPMN_XML_NAMESPACE } from "../../src/bpmn-profile/nx.js";
 import { readBpmnXml } from "../../src/bpmn-profile/xml-read.js";
+import { lowerToSemanticXml } from "../../src/bpmn-profile/lower.js";
+import { BPMN_PROFILE_ID_0_3_0 } from "../../src/bpmn-profile/pins-constants.js";
 import { sha256Hex } from "../../src/ontology-guardian/canonical.js";
 import { DI, XML, bytes, descriptor, descriptorText as text, outcome } from "./xml-fixture.js";
 const EXPECTED = {
@@ -14,6 +16,14 @@ it("reads a namespace-aware conditional flow into the normalized semantic tree",
   const result = readBpmnXml(bytes(XML));
   expect(result.ok && result.tree).toEqual(EXPECTED);
   expect(result.ok && Object.hasOwn(result.tree, "$attrs")).toBe(false);
+});
+it("reads and lowers with the explicit BPMN 0.3.0 tables", () => {
+  const options = { profileId: BPMN_PROFILE_ID_0_3_0 };
+  const current = readBpmnXml(bytes(XML), options);
+  expect(current).toEqual({ ok: true, tree: EXPECTED });
+  const { xml } = lowerToSemanticXml(EXPECTED, options);
+  expect(readBpmnXml(bytes(xml), options)).toEqual(current);
+  expect(readBpmnXml(bytes(XML), { profileId: "bpmn@0.3.1" as never })).toMatchObject({ ok: false, code: "descriptor-mismatch" });
 });
 it.each([
   ["an alias declaration", XML.replaceAll("bpmn:", "b:").replace("xmlns:bpmn=", "xmlns:b="), "invalid-tree:S-3"],

@@ -15,13 +15,14 @@ import { describe, expect, it, vi } from "vitest";
 // after the constant its row names is re-serialized and found exactly equal to the supplied preimage.
 vi.mock("../src/ontology-guardian/canonical.js", () => import("../src/ontology-guardian/canonical-browser.js"));
 
-import { BPMN_V2 } from "../src/bpmn-profile/bundle.js";
+import { BPMN_V2, BPMN_BUNDLE_0_3_0 } from "../src/bpmn-profile/bundle.js";
 import { ARCHI_V1 } from "../src/ontology-guardian/archi-profile.js";
 import { BROWSER_CONSTANT_DIGESTS } from "../src/ontology-guardian/constant-digests.generated.js";
 import { constantFingerprint } from "../src/ontology-guardian/constant-fingerprint.js";
 import { canonicalBytes, constantDigest, plantConstantDigestRow, sha256Hex as browserSha256Hex } from "../src/ontology-guardian/canonical-browser.js";
 import { GENERIC_V1_DECLARATION, ARCHIMATE_V1_DECLARATION, UML_V1_DECLARATION } from "../src/ontology-guardian/diagram-skeletons.js";
-import { ARCHIMATE_V2, GENERIC_V2, UML_V2 } from "../src/ontology-guardian/diagram-profiles.js";
+import { ARCHIMATE_V2, GENERIC_V2, UML_V2, ARCHIMATE_0_3_0, GENERIC_0_3_0, UML_0_3_0 } from "../src/ontology-guardian/diagram-profiles.js";
+import { DIAGRAM_SCHEMAS_0XY } from "../src/ontology-guardian/diagram-schemas.js";
 import { NATIVE_DIAGRAM_PROFILE_PINS } from "../src/sheet-ontology/metamodel-pins.js";
 import { createSheetOntologyBrowser } from "../src/sheet-ontology-browser.js";
 
@@ -38,6 +39,11 @@ const CONSTANTS: readonly (readonly [string, unknown])[] = [
   ["uml@2", UML_V2.declaration],
   ["archi@1", ARCHI_V1.declaration],
   ["bpmn@2", BPMN_V2.declaration],
+  ["generic@0.3.0", GENERIC_0_3_0.declaration],
+  ["archimate@0.3.0", ARCHIMATE_0_3_0.declaration],
+  ["uml@0.3.0", UML_0_3_0.declaration],
+  ["bpmn@0.3.0", BPMN_BUNDLE_0_3_0.profile.declaration],
+  ...DIAGRAM_SCHEMAS_0XY.map(({ pin, schema }) => [`${pin.id}@${pin.version}`, schema] as const),
 ];
 
 describe("browser constant digests (B2)", () => {

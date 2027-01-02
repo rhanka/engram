@@ -2,6 +2,8 @@ import { loadBpmnDescriptor, type BpmnDescriptor, type FlattenedSlot } from "./d
 import { deepFreeze } from "./freeze.js";
 import childOrderJson from "./tables/child-order.json" with { type: "json" };
 import slotNamedJson from "./tables/slot-named-slots.json" with { type: "json" };
+import { BPMN_PROFILE_ID, BPMN_PROFILE_ID_0_3_0 } from "./pins-constants.js";
+import { failProfile } from "./profile-types.js";
 import type { NormalFormValidationOptions } from "./tree-normal-form.js";
 import type { BpmnTreeIndex, BpmnTreeRuleCode, TreeFinding } from "./tree-types.js";
 
@@ -65,6 +67,7 @@ export interface LowerToSemanticXmlResult {
 }
 
 let cachedDefaultTables: BpmnLowerTables | undefined;
+let cachedTables030: BpmnLowerTables | undefined;
 
 /** Builds frozen W-2 and W-4 lowering tables from descriptor and L1b JSON tables. */
 export function createLowerTables(inputs?: LowerTablesInputs): BpmnLowerTables {
@@ -88,6 +91,13 @@ export function createLowerTables(inputs?: LowerTablesInputs): BpmnLowerTables {
 
 /** Returns caller-supplied lowering tables or the lazily cached default BPMN tables. */
 export function getLowerTables(options?: LowerToSemanticXmlOptions): BpmnLowerTables {
+  if (options?.profileId === BPMN_PROFILE_ID_0_3_0) {
+    if (options.lowerTables || options.lowerInputs) failProfile("INVALID_TABLES", "explicit BPMN profile requires its pinned lowering tables");
+    return (cachedTables030 ??= createLowerTables());
+  }
+  if (options?.profileId !== undefined && options.profileId !== BPMN_PROFILE_ID) {
+    failProfile("INVALID_PROFILE_ID", "unknown BPMN profile");
+  }
   if (options?.lowerTables) return options.lowerTables;
   if (options?.lowerInputs || options?.inputs?.descriptor) {
     return createLowerTables({

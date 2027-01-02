@@ -8,6 +8,7 @@ import {
   BpmnProfileGenerationError,
   failProfile,
   parseProfileId,
+  parseProfileId0xy,
   type AttributeSchema,
   type BpmnProfileErrorCode,
   type Profile,
@@ -73,6 +74,13 @@ describe("bpmn@2 structural Profile types and profileId parser (L1c-1)", () => {
       version: 9,
     });
     expect(parseProfileId("A@10")).toEqual({ id: "A@10", name: "A", version: 10 });
+  });
+
+  it("parses only the registered exact BPMN 0.x.y identity on the explicit path", () => {
+    expect(parseProfileId0xy("bpmn@0.3.0")).toEqual({ id: "bpmn@0.3.0", name: "bpmn", version: "0.3.0" });
+    for (const bad of [undefined, null, "bpmn@2", "bpmn@0.3.1", "bpmn@0.03.0", "bpmn@0.3.0\n", "bpmn@0.3.0+build", "uml@0.3.0"]) {
+      expectCode(() => parseProfileId0xy(bad), "INVALID_PROFILE_ID");
+    }
   });
 
   it("refuses malformed, null, unknown, and object-coercible profileIds", () => {

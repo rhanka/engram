@@ -8,8 +8,14 @@ import Ajv2020 from "ajv/dist/2020.js";
 import type tsTypes from "typescript";
 import { corpusBytes, corpusJson, testsDir } from "./diagram-corpus-support.js";
 import { DIAGRAM_PRESENTATION_CONTRACT_SCHEMA, DIAGRAM_SEMANTIC_SCHEMA, DIAGRAM_VIEW_SCHEMA, DIAGRAM_VIEW_SCHEMA_V2 } from "../src/ontology-guardian/diagram-schemas.js";
-import { checkGovernedViewShape, checkViewShape, checkViewShapeV1, checkViewShapeV2 } from "../src/ontology-guardian/diagram-view-shape.js";
+import { checkGovernedViewShape, checkViewShape, checkViewShapeV1, checkViewShapeV2, checkViewShape0xy } from "../src/ontology-guardian/diagram-view-shape.js";
 import { checkSemanticShape } from "../src/ontology-guardian/diagram-document-shape.js";
+import { checkSemanticShape0xy } from "../src/ontology-guardian/diagram-document-shape.js";
+import {
+  DIAGRAM_PRESENTATION_CONTRACT_SCHEMA_0_1_0, DIAGRAM_PRESENTATION_PIN_0_1_0,
+  DIAGRAM_SEMANTIC_SCHEMA_0_2_0, DIAGRAM_VIEW_SCHEMA_0_3_0,
+  resolveViewSchemaVersion, resolveViewSchemaPin, resolveViewSchemaVersion0xy, resolveViewSchemaPin0xy,
+} from "../src/ontology-guardian/diagram-schemas.js";
 
 const ts = createRequire(join(testsDir, "native-shapes.cjs"))("typescript") as typeof tsTypes;
 const nativeRequired = new Map<string, string[]>();
@@ -37,6 +43,39 @@ const view = { viewId: "view:shapes", semanticDocumentId: semantic.documentId, r
   relationOccurrences: {}, portOccurrences: {}, groups: {}, filters: [], presentation: { camera: { x: 0, y: 0, zoom: 1 } } };
 const presentation = { contractPin: { id: "diagram-presentation", version: "1", contentDigest: "a".repeat(64) },
   entities: {}, legends: {}, categoryTokens: [] };
+
+it("selects the exact string semantic, presentation and view schemas", () => {
+  expect(DIAGRAM_SEMANTIC_SCHEMA_0_2_0.digest).toBe("b26917578593f4977626da3e1ed223b7866df29b1f270fb873d6b2d8fa23b8a5");
+  expect(DIAGRAM_VIEW_SCHEMA_0_3_0.digest).toBe("1e3fe563fd68a278e011c9ce40efac61222b8b231b223321a548b03794422c36");
+  expect(DIAGRAM_PRESENTATION_CONTRACT_SCHEMA_0_1_0.digest).toBe("42cb9e09ec6cbd8866051630be32b2917e67af942ca86eb72f662f876d87b2e0");
+  expect(DIAGRAM_PRESENTATION_PIN_0_1_0.contentDigest).toBe("93cb767cab15653bfefd99eb3673fb02378394344bd3cc56bff64ce1a365158f");
+  const validateSemantic = ajv.compile(DIAGRAM_SEMANTIC_SCHEMA_0_2_0.schema);
+  const validateView = ajv.compile(DIAGRAM_VIEW_SCHEMA_0_3_0.schema);
+  const validatePresentation = ajv.compile(DIAGRAM_PRESENTATION_CONTRACT_SCHEMA_0_1_0.schema);
+  const currentSemantic = { ...semantic, schemaVersion: "0.2.0" };
+  expect(validateSemantic(currentSemantic)).toBe(true);
+  expect(checkSemanticShape0xy(currentSemantic)).toBeNull();
+  expect(validateSemantic(semantic)).toBe(false);
+  expect(checkSemanticShape0xy(semantic)).toBe("schemaVersion");
+  expect(checkSemanticShape(currentSemantic)).toBe("schemaVersion");
+  const currentPresentation = { ...presentation, contractPin: DIAGRAM_PRESENTATION_PIN_0_1_0 };
+  expect(validatePresentation(currentPresentation)).toBe(true);
+  expect(validatePresentation(presentation)).toBe(false);
+  const wrongDigest = { ...DIAGRAM_PRESENTATION_PIN_0_1_0, contentDigest: "a".repeat(64) };
+  for (const [contractPin, accepts] of [[currentPresentation.contractPin, true], [presentation.contractPin, false], [wrongDigest, false]] as const) {
+    const candidate = { ...view, presentation: { ...view.presentation, diagram: { ...presentation, contractPin } } };
+    expect(validateView(candidate)).toBe(accepts);
+    expect(checkViewShape0xy(candidate) === null).toBe(accepts);
+    expect(checkGovernedViewShape("0.3.0", candidate)).toBe("");
+  }
+  expect(resolveViewSchemaVersion("0.3.0")).toBeUndefined();
+  expect(resolveViewSchemaPin(DIAGRAM_VIEW_SCHEMA_0_3_0.pin)).toBeUndefined();
+  expect(resolveViewSchemaVersion0xy("0.3.0")).toBe(DIAGRAM_VIEW_SCHEMA_0_3_0);
+  expect(resolveViewSchemaVersion0xy("0.3.1")).toBeUndefined();
+  expect(resolveViewSchemaVersion0xy("2")).toBeUndefined();
+  expect(resolveViewSchemaPin0xy(DIAGRAM_VIEW_SCHEMA_0_3_0.pin)).toBe(DIAGRAM_VIEW_SCHEMA_0_3_0);
+  expect(resolveViewSchemaPin0xy({ ...DIAGRAM_VIEW_SCHEMA_0_3_0.pin, contentDigest: wrongDigest.contentDigest })).toBeUndefined();
+});
 const directPresentation = validators.presentation;
 validators.presentation = ((input: unknown): boolean => {
   const result = directPresentation(input);
