@@ -68,6 +68,8 @@ export async function prepareProfileAssistantExtraction(
     `Read the prepared profile prompt at \`${promptPath}\` and follow its extraction contract.`,
     "",
     "For each node and edge, cite the evidence in citations[].source_file and give its page when the source is paginated.",
+    "Use the exact node_type and relation names from the profile and match each relation's source and target types.",
+    '- Citation example: `"citations": [{"source_file": "manual.pdf", "page": 2}]`. Use the actual source and page.',
     "Use the most precise available source location for unpaginated evidence.",
     "",
     "## Source fragments and pages",

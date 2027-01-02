@@ -127,5 +127,6 @@ it("uses the prepared profile JSON contract in the skill and documents the citat
   expect(handoff).toBeGreaterThan(0);
   expect(handoff).toBeLessThan(skill.indexOf("### Step 2 - Detect files"));
   expect(skill).toContain("node_type, relation, and citations");
-  expect(prompt).toContain('"citations": [{"source_file": "manual.pdf", "page": 2}]');
+  expect(instructions()).toContain('"citations": [{"source_file": "manual.pdf", "page": 2}]');
+  expect(prompt).not.toContain('"citations": [{"source_file": "manual.pdf", "page": 2}]');
 });
