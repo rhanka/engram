@@ -441,6 +441,8 @@ it("pins the reissued cards to the working Archi declaration", () => {
     schemaPin: ARCHI_CARDS_SCHEMA_0_1_0.pin, profilePin: ARCHI_0_2_0_PIN,
   });
   expect(ARCHI_CARDS_SCHEMA_0_1_0.schema.$id).toBe("engram:archi-cards-schema/0.1.0");
+  expect(ARCHI_CARDS_SCHEMA_0_1_0.digest).toBe("ae9af3f063d161f95dbc72d38c3b071e3ff27c5a6b576454cdf55392b88965e7");
+  expect(ARCHI_CARDS_PIN_0_1_0.contentDigest).toBe("3d0c2c5be768dd3387b6048a44dbd1f2094b41d0613f3b6061abf24f0d00b4b9");
   expect(ARCHI_CARDS_PIN_0_1_0.contentDigest).toBe(sha256Hex(canonicalBytes(ARCHI_CARDS_CONTENT_0_1_0)));
   expect(ENVELOPE_ARCHI_CARDS_0_1_0).toMatchObject({
     entryVersion: "0.1.0", bindings: [{ contract: expect.stringMatching(/^engram:archi-cards\/0\.1\.0#sha256=/) }],

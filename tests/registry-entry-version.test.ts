@@ -120,6 +120,10 @@ it("resolves the ten explicit draft entries and checks fresh presentation predec
   expect(presentation.map((entry) => registry.resolveDiagramCatalogEntry0xy(identity(entry), "qualification")))
     .toEqual([undefined, undefined, presentation[2]]);
   expect(presentation.map((entry) => entry.ontology?.profilePin.version)).toEqual(["0.1.0", "0.1.0", "0.1.0"]);
+  expect(links.map((link) => link.predecessor.entryDigest)).toEqual([
+    "c9e80cddcfd33859c6dd7075b5ae3df26e52ec50156aa257716ae75d4df14041",
+    "7dd76b2d244baa645c88174f5886733b308a10837e144e5d400c90a5009656bf",
+  ]);
   for (const [index, link] of links.entries()) {
     expect(registry.checkContractCatalogRevision(presentation[index + 1]!, presentation[index]!, link)).toEqual({ outcome: "ok" });
     const changedPredecessor = { ...presentation[index]!, description: "Changed" };
