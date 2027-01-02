@@ -250,3 +250,15 @@ it.skipIf(process.platform === "win32")("keeps special source paths and the vali
   expect(command).toMatch(/^\x60{2}engram profile validate-extraction .*\\u000a.* --input .*\x60{2}$/);
   expect(result.logs).not.toContain("output \x60's\nfolder");
 });
+
+it("short-circuits prepared profile handoffs in every skill variant", async () => {
+  const { readdirSync } = await import("node:fs");
+  const handoff = "If the prepared assistant-extract-instructions.md exists, follow it and run nothing else. The generic extraction JSON is for projects without a profile.";
+  for (const file of readdirSync("src/skills").filter((file) => /^skill.*\.(md|toml)$/.test(file))) {
+    const skill = readFileSync(join("src/skills", file), "utf8");
+    if (!skill.includes("## Configured Project Profiles")) continue;
+    const [invocation, profiles] = skill.split("## Configured Project Profiles");
+    expect(invocation, file).toContain(handoff);
+    expect(profiles, file).toContain(handoff);
+  }
+});

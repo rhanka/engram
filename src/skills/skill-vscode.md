@@ -10,6 +10,8 @@ Use Engram from VS Code Copilot Chat to build, update, and query the project kno
 
 ## Usage
 
+If the prepared assistant-extract-instructions.md exists, follow it and run nothing else. The generic extraction JSON is for projects without a profile.
+
 ```bash
 /engram .
 /engram . --update
@@ -43,17 +45,16 @@ engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/de
 
 ## Configured Project Profiles
 
-For a prepared assistant extraction with an active profile, open the `assistant-extract-instructions.md` file reported by `engram extract --backend claude-cli`. Follow its source assignments and use the JSON contract in the linked profile prompt. If your session cannot write files, return the JSON for the caller to save and validate.
-
 For profile extraction, use the active profile prompt as the JSON contract for node_type, relation, and citations on nodes and edges. Use the declared node types and relation endpoints, and preserve the cited source file and page where available.
 
 The profile activation rule is explicit: use this branch when Engram discovers a project configuration (such as `engram.yaml` or `.engram/config.yaml`), or the invocation includes `--config` or `--profile`. If none is active, fallback to the existing non-profile workflow.
 
 Configured profile workflow:
+0. If the prepared assistant-extract-instructions.md exists, follow it and run nothing else. The generic extraction JSON is for projects without a profile.
 1. Keep the TypeScript runtime proof in `.engram/.engram_runtime.json`; it must contain `"runtime": "typescript"`.
 2. Run `project-config` to normalize config/profile artifacts.
 3. Run the `configured-dataprep` runtime command to produce `.engram/profile/profile-state.json`, semantic detection, and registry extraction.
-4. Run the `profile-prompt` runtime command and use that prompt for assistant semantic extraction.
+4. Use only the semantic inputs from dataprep and check their extraction cache before dispatch. Run `profile-prompt --chunk <text-file>` for each uncached text chunk and pass `--source <artifact-path>` when the chunk is stored in a separate file. For PDF page images, run `profile-prompt --chunk <image-path> --file-type image` and use the configured vision route. The prompt reads the original PDF and page from the image's preparation record. When `full_page_screenshot_vision` is enabled, dataprep supplies images for visual pages of converted PDFs and all pages of unconverted PDFs.
 5. Run base extraction validation, then the `profile-validate-extraction` runtime command.
 6. Merge `.engram/profile/registry-extraction.json` with AST and semantic extraction, then finalize through the existing build/report/export runtime commands.
 7. Run the `profile-report` runtime command to write `.engram/profile/profile-report.md`.
