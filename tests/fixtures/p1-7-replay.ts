@@ -6,6 +6,8 @@ import { join } from "node:path";
 import manifest from "../../registry/entries.v1.json";
 import { isExactVersion } from "../../src/ontology-guardian/admission.js";
 import * as diagrams from "../../src/ontology-guardian/diagram-registry.js";
+import frozenOpenerp from "./openerp/p1-7-baseline.json";
+import { verifyRetiredDiagram } from "../../src/internal/verify-retired-diagram.js";
 import { OPENERP_PROFILE_V1 } from "../../src/ontology-guardian/openerp-profile.js";
 import * as openerp from "../../src/ontology-guardian/openerp-registry.js";
 import type { OntologyRecord } from "../../src/ontology-guardian/types.js";
@@ -18,9 +20,13 @@ import { bundleProfile } from "../../src/profile-bundle.js";
 import type { NormalizedProjectConfig } from "../../src/types.js";
 
 const [scratch, side] = process.argv.slice(2) as [string, string];
+const archivedCheckout = process.cwd() === join(scratch, "baseline");
+if (!archivedCheckout) assert(verifyRetiredDiagram("p1-7-openerp", frozenOpenerp), "OpenERP replay evidence differs from the frozen baseline");
+const openerpProfile = archivedCheckout ? OPENERP_PROFILE_V1 : frozenOpenerp.profile;
+const openerpRecords = archivedCheckout ? openerp : { RECORD_OPENERP_V1: frozenOpenerp.record };
 const openerpPath = join(scratch, "openerp.json");
-if (side === "baseline") writeFileSync(openerpPath, JSON.stringify(OPENERP_PROFILE_V1));
-else assert.deepEqual(OPENERP_PROFILE_V1, JSON.parse(readFileSync(openerpPath, "utf8")));
+if (side === "baseline") writeFileSync(openerpPath, JSON.stringify(openerpProfile));
+else assert.deepEqual(openerpProfile, JSON.parse(readFileSync(openerpPath, "utf8")));
 // Record the bytes consumed by SHA-256 without reproducing profile canonicalization.
 const captured: Buffer[][] = [];
 const createHash = crypto.createHash;
@@ -51,12 +57,12 @@ const receipts = Object.fromEntries(inputs.map(([namespace, path]) => {
   const bundleOutcome = { bundleDigest, extensions, warnings: bundled.warnings };
   return [`${namespace}/${loaded.id}@${loaded.version}`, { bytes, profileHash: loaded.profile_hash, boundHash: bound.profile_hash, bundleHashes: [profileHash, profile_hash], bundleOutcome }] as const;
 }));
-const withModule = structuredClone(OPENERP_PROFILE_V1);
+const withModule = structuredClone(openerpProfile);
 withModule.node_types!.organizations = { linking: { normalize: { fn: "./normalizer.mjs#normalize" } } };
 const refusal = bundleProfile(withModule);
 // Keep loader receipts available when app-context rejects a changed digest at import time.
 const [appContext] = await Promise.allSettled([import("../../src/ontology-guardian/app-context-registry.js")]);
-const records = [appContext.status === "fulfilled" ? appContext.value : {}, diagrams, openerp]
+const records = [appContext.status === "fulfilled" ? appContext.value : {}, diagrams, openerpRecords]
   .flatMap(Object.entries).filter(([name]) => name.startsWith("RECORD_")).map(([, record]) => record as OntologyRecord);
 const entries = manifest.entries.filter(({ kind }) => kind === "ontology").map(({ id, ontology }) => {
   assert(ontology?.profilePin, `Missing profile pin for ${id}`);
@@ -91,13 +97,13 @@ const nativeReceipts = Object.fromEntries(nativeInputs.map(([key, declaration, p
   assert.equal(digest, pin.contentDigest, `Native digest for ${key}`);
   return [key, { bytes: Buffer.concat(captured[0]!).toString("base64"), digest }] as const;
 }));
-const injected = structuredClone(OPENERP_PROFILE_V1);
+const injected = structuredClone(openerpProfile);
 for (const node of Object.values(injected.node_types ?? {})) (node as Record<string, unknown>)["attributes"] = [];
 const rev = <T>(v: T): T => (Array.isArray(v) ? v.map(rev) : (v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, rev(x)])) : v)) as T;
-const reordered = rev(structuredClone(OPENERP_PROFILE_V1));
-const renumbered = { ...structuredClone(OPENERP_PROFILE_V1), version: 1 };
-const once = normalizeOntologyProfile(OPENERP_PROFILE_V1);
-const control = { ...structuredClone(OPENERP_PROFILE_V1), version: "1", node_types: { ControlNode: { registry: "control_reg", linking: { normalize: { builtin: ["case_fold"] } }, description: "historical opaque field" } }, relation_types: {}, registries: { control_reg: { source: "control_src", id_column: "id", label_column: "label", alias_columns: [], node_type: "ControlNode" } } };
+const reordered = rev(structuredClone(openerpProfile));
+const renumbered = { ...structuredClone(openerpProfile), version: 1 };
+const once = normalizeOntologyProfile(openerpProfile);
+const control = { ...structuredClone(openerpProfile), version: "1", node_types: { ControlNode: { registry: "control_reg", linking: { normalize: { builtin: ["case_fold"] } }, description: "historical opaque field" } }, relation_types: {}, registries: { control_reg: { source: "control_src", id_column: "id", label_column: "label", alias_columns: [], node_type: "ControlNode" } } };
 const controlOnce = normalizeOntologyProfile(control);
 const controlBound = bindOntologyProfile(controlOnce, { inputs: { registrySources: { control_src: openerpPath } } } as unknown as NormalizedProjectConfig);
 const bundleBound = bundleProfile(JSON.parse(JSON.stringify(controlBound)));

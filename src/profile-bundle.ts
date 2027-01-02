@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Sha256Digest } from "./metamodel-contracts.js";
 import { canonicalBytes, digestOfPreimage, sha256Hex } from "./ontology-guardian/canonical.js";
 import { stableForHash, toInternalDigest } from "./ontology-guardian/digests.js";
-import { SUCCESSOR_V2_PIN } from "./ontology-guardian/openerp-registry.js";
+import { verifyRetiredDiagram } from "./internal/verify-retired-diagram.js";
 import { isDigest, type Digest, type Pin } from "./ontology-guardian/types.js";
 import { deepFreeze, getAuthoredOntologyProfile, normalizeOntologyProfile, parseOntologyProfile, validateOntologyProfile } from "./ontology-profile.js";
 import { INVALID_RELATION_CARDINALITY, isRecord as isPlainObj } from "./profile-validate.js";
@@ -20,8 +20,8 @@ import { hashOntologyProfile } from "./ontology-profile.js";
 import { classifyRowDomainDelta } from "./ontology-guardian/row-domain-compat.js";
 import { validateModelGovernance, type ModelGovernance, type QualifiedPin } from "./model-governance.js";
 import { classifyV1Compatibility } from "./metamodel/semver-gate.js";
-import { parseFormatVersion } from "./sheet-ontology/format-version.js";
-import { buildAliases, type AliasPin } from "./sheet-ontology/version-aliases.js";
+import { isEngram0xyVersion, parseFormatVersion } from "./sheet-ontology/format-version.js";
+import { buildAliases } from "./sheet-ontology/version-aliases.js";
 export type { Digest, Pin } from "./ontology-guardian/types.js";
 export type { Cardinality, EnumDomain, FieldPair, LogicalType, ModelAttribute, ModelEdge, ModelEndpoints, ModelHeader, ModelNode, ModelRow, Names, Reference, TextDomain } from "./model-schemas.js";
 export type { ChangeCapture, ColumnGovernance, ModelGovernance, PiiCategory, QualifiedPin, Retention, SealedModelGovernance, StorageNeeds, TenantScope } from "./model-governance.js";
@@ -69,7 +69,8 @@ export type BundleProfileResult =
         | "invalid_profile_syntax"
         | "invalid_profile_schema"
         | "invalid_registry_data"
-        | "unsupported_linking_fn";
+        | "unsupported_linking_fn"
+        | "unsupported_profile_version";
       readonly errors: readonly ProfileBundleIssue[];
       readonly warnings: readonly ProfileBundleIssue[];
     };
@@ -252,6 +253,7 @@ interface InternalBundleOutcome {
 function bundleProfileInternal(
   profileInput: string | OntologyProfile,
   registriesInput?: Readonly<Record<string, readonly RegistryRecord[]>>,
+  openerpFormat?: "legacy" | "canonical",
 ): InternalBundleOutcome {
   let parsed: unknown;
   if (typeof profileInput === "string") {
@@ -327,7 +329,17 @@ function bundleProfileInternal(
     };
   }
 
-  const parsedDoc = proj.value as Record<string, JsonValue>;
+  const parsedDoc = deepFreeze(proj.value as Record<string, JsonValue>);
+  if (openerpFormat && openerpVersionUse(parsedDoc, openerpFormat) === "refused") {
+    const code = "unsupported_profile_version";
+    return {
+      result: deepFreeze({
+        ok: false, status: "refused", refusalCode: code, warnings: [],
+        errors: [{ severity: "error", code, path: "version",
+          message: "This OpenERP version is reserved for historical verification. Use the working openerp@0.1.0 declaration to issue a new bundle." }],
+      }),
+    };
+  }
   const v1 = parsedDoc.data_model === undefined && parsedDoc.metamodel_version === "engram.metamodel/v1";
   const { presentation_hash: _presentationHash, ...withoutPresentationHash } = parsedDoc;
   const docProj = toJsonValue(stableForHash(v1 ? withoutPresentationHash : parsedDoc));
@@ -596,11 +608,31 @@ function bundleProfileInternal(
   };
 }
 
+function openerpVersionUse(
+  profile: unknown,
+  format: "legacy" | "canonical",
+  proof?: { readonly contentDigest: Digest; readonly predecessor: unknown; readonly schema?: string; readonly profilePin?: unknown },
+): "ordinary" | "frozen" | "refused" {
+  const rec = asRec(profile);
+  const id = Object.hasOwn(rec, "id") ? rec.id : undefined;
+  const version = Object.hasOwn(rec, "version") ? rec.version : undefined;
+  if (id !== "openerp" || (isEngram0xyVersion(version) && version !== "0.2.0")) return "ordinary";
+  // Until B1b, P1–7 replays the exact legacy marker through the v1 writer.
+  if (format === "legacy" && (version === "1" || version === 1)) return "ordinary";
+  if (version === "2" && proof && verifyRetiredDiagram("f4-profile-bundle", {
+    pin: { id, version, contentDigest: proof.contentDigest },
+    predecessor: proof.predecessor,
+    schema: proof.schema,
+    profilePin: proof.profilePin,
+  })) return "frozen";
+  return "refused";
+}
+
 export function bundleProfile(
   profileInput: string | OntologyProfile,
   registriesInput?: Readonly<Record<string, readonly RegistryRecord[]>>,
 ): BundleProfileResult {
-  return bundleProfileInternal(profileInput, registriesInput).result;
+  return bundleProfileInternal(profileInput, registriesInput, "legacy").result;
 }
 
 function renderCanon(v: unknown): string | null {
@@ -785,7 +817,8 @@ function resolveComparableSide(input: ProfileComparableInput): {
           recordsDigest: snap.recordsDigest,
         });
       }
-      if (regsOk && computeBundleDigest(docProj.value, projectedRegistries, b.registriesMode) === b.digest) {
+      const computedDigest = regsOk ? computeBundleDigest(docProj.value, projectedRegistries, b.registriesMode) : null;
+      if (computedDigest !== null && computedDigest === b.digest) {
         const rederived = bundleProfileInternal(docProj.value as unknown as OntologyProfile);
         if (rederived.result.ok) {
           const rb = rederived.result.bundle;
@@ -808,7 +841,7 @@ function resolveComparableSide(input: ProfileComparableInput): {
           ) {
             const resolvedBundle: ProfileBundleV1 = {
               schema: PROFILE_BUNDLE_SCHEMA_V1,
-              digest: b.digest,
+              digest: computedDigest,
               profileId: rb.profileId,
               profileVersion: rb.profileVersion,
               profileHash: rb.profileHash,
@@ -838,15 +871,10 @@ function resolveComparableSide(input: ProfileComparableInput): {
 
 const PROFILE_BUNDLE_FAMILY = "engram.profile-bundle";
 const PROFILE_BUNDLE_FORMAT_VERSION = "0.1.0";
-const PROFILE_FAMILY = "engram.profile";
 export const PROFILE_BUNDLE_SCHEMA_0_1_0 = `${PROFILE_BUNDLE_FAMILY}/${PROFILE_BUNDLE_FORMAT_VERSION}` as const;
-// A registry pin carries the repository digest notation; the bundle's own pin keeps the internal hex.
-const aliasPinOf = (artifactId: string, version: string, digest: Digest): AliasPin => ({ artifactId, version, digest: `sha256:${digest}` });
 const bundleAliases = (() => {
-  const { id, version, contentDigest } = SUCCESSOR_V2_PIN;
   const built = buildAliases([
     { family: PROFILE_BUNDLE_FAMILY, legacy: PROFILE_BUNDLE_SCHEMA_V1, target: PROFILE_BUNDLE_FORMAT_VERSION, separator: `${PROFILE_BUNDLE_FAMILY}/` },
-    { family: PROFILE_FAMILY, legacy: `${id}@${version}`, target: "0.2.0", pin: aliasPinOf(id, version, contentDigest) },
   ]);
   if (!built.ok) throw new Error(built.code);
   return built.registry;
@@ -859,28 +887,15 @@ export interface CanonicalProfileBundle extends Omit<ProfileBundleV1, "schema"> 
 }
 export type BundleProfileCanonicalResult =
   | (Omit<Extract<BundleProfileResult, { ok: true }>, "bundle"> & { readonly bundle: CanonicalProfileBundle })
-  | Extract<BundleProfileResult, { ok: false }>
-  | (Omit<Extract<BundleProfileResult, { ok: false }>, "refusalCode"> & { readonly refusalCode: "unsupported_profile_version" });
+  | Extract<BundleProfileResult, { ok: false }>;
 export type ProfileBundleVerification =
   | { readonly ok: true; readonly schema: ProfileBundleV1["schema"] | CanonicalProfileBundle["schema"]; readonly digest: Digest }
   | { readonly ok: false; readonly code: "invalid-bundle" | "unsupported-bundle-format" | "digest-mismatch" | "pin-mismatch" };
 
 function canonicalBundleMetadata(bundle: ProfileBundleV1) {
-  const { profileId: id, profileVersion, profileHash: contentDigest, documentProjection } = bundle;
-  const parsed = parseFormatVersion(profileVersion);
-  let version = profileVersion;
-  // Legacy major-2 profiles require an exact registered binding, including full historical spellings.
-  if (!parsed.ok || parsed.tuple[0] === 2) {
-    const resolved = bundleAliases.resolve({
-      family: PROFILE_FAMILY, legacy: `${id}@${profileVersion}`,
-      pin: aliasPinOf(id, profileVersion, contentDigest),
-    }, {
-      checkGrammar: () => isPlainObj(documentProjection) && documentProjection.version === profileVersion && MODEL_V2_RE.test(profileVersion),
-      verifyPin: (candidate, binding) => candidate.pin?.digest === binding.pin?.digest,
-    });
-    if (!resolved.ok) return null;
-    version = resolved.version;
-  }
+  const { profileId: id, profileVersion: version, profileHash: contentDigest } = bundle;
+  const parsed = parseFormatVersion(version);
+  if (!parsed.ok || parsed.tuple[0] === 2) return null;
   return {
     schema: PROFILE_BUNDLE_SCHEMA_0_1_0,
     profilePin: { id, version, contentDigest },
@@ -889,7 +904,7 @@ function canonicalBundleMetadata(bundle: ProfileBundleV1) {
 }
 
 export function bundleProfileCanonical(...args: Parameters<typeof bundleProfile>): BundleProfileCanonicalResult {
-  const result = bundleProfile(...args);
+  const result = bundleProfileInternal(args[0], args[1], "canonical").result;
   if (!result.ok) return result;
   const metadata = canonicalBundleMetadata(result.bundle);
   if (!metadata) {
@@ -905,8 +920,12 @@ export function bundleProfileCanonical(...args: Parameters<typeof bundleProfile>
 
 export function verifyProfileBundle(input: unknown): ProfileBundleVerification {
   try {
-    if (!isPlainObj(input) || !Object.hasOwn(input, "schema")) return { ok: false, code: "invalid-bundle" };
-    const { schema, digest, profilePin, predecessor } = input;
+    const projected = toJsonValue(input);
+    if (!projected.ok || !isPlainObj(projected.value) || !Object.hasOwn(projected.value, "schema")) {
+      return { ok: false, code: "invalid-bundle" };
+    }
+    const bundle = deepFreeze(projected.value);
+    const { schema, digest, profilePin, predecessor } = bundle;
     if (typeof schema !== "string") return { ok: false, code: "invalid-bundle" };
     if (schema === PROFILE_BUNDLE_SCHEMA_0_1_0) {
       if (!isDigest(digest) ||
@@ -917,9 +936,17 @@ export function verifyProfileBundle(input: unknown): ProfileBundleVerification {
       }
       if (!parseFormatVersion(profilePin.version).ok) return { ok: false, code: "pin-mismatch" };
       const historical = resolveComparableSide({
-        ...input, schema: PROFILE_BUNDLE_SCHEMA_V1, digest: predecessor.digest,
+        ...bundle, schema: PROFILE_BUNDLE_SCHEMA_V1, digest: predecessor.digest,
       } as ProfileBundleV1).bundle;
       if (!historical) return { ok: false, code: "digest-mismatch" };
+      const use = openerpVersionUse(historical.documentProjection, "canonical", {
+        contentDigest: historical.profileHash, predecessor, schema, profilePin,
+      });
+      if (use === "refused") return { ok: false, code: "pin-mismatch" };
+      if (use === "frozen") {
+        return digest === digestOfPreimage({ schema, profilePin, predecessor })
+          ? { ok: true, schema, digest } : { ok: false, code: "digest-mismatch" };
+      }
       const metadata = canonicalBundleMetadata(historical);
       if (!metadata || tryCanonicalBytes(profilePin) !== canonicalBytes(metadata.profilePin) ||
           tryCanonicalBytes(predecessor) !== canonicalBytes(metadata.predecessor)) return { ok: false, code: "pin-mismatch" };
@@ -928,8 +955,13 @@ export function verifyProfileBundle(input: unknown): ProfileBundleVerification {
     const alias = bundleAliases.resolve({
       family: PROFILE_BUNDLE_FAMILY, legacy: schema,
     }, {
-      checkGrammar: () => !Object.hasOwn(input, "profilePin") && !Object.hasOwn(input, "predecessor") &&
-        resolveComparableSide(input as unknown as ProfileBundleV1).bundle !== null,
+      checkGrammar: () => {
+        if (Object.hasOwn(bundle, "profilePin") || Object.hasOwn(bundle, "predecessor")) return false;
+        const historical = resolveComparableSide(bundle as unknown as ProfileBundleV1).bundle;
+        return historical !== null && historical.digest === digest && openerpVersionUse(historical.documentProjection, "legacy", {
+          contentDigest: historical.profileHash, predecessor: { schema, digest: historical.digest },
+        }) !== "refused";
+      },
       verifyPin: () => true,
     });
     if (!alias.ok) return { ok: false, code: alias.code === "unknown-alias" ? "unsupported-bundle-format" : "digest-mismatch" };

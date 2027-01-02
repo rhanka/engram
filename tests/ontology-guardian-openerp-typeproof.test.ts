@@ -30,7 +30,7 @@ describe("openerp lot type-level proof", () => {
     expect(carried).toBe("unverified");
     expect(FIELD_LEVEL_BLOCKED_BY).toBe("OQ-OP-15");
     const pin: Pin = OPENERP_PIN;
-    expect(pin.version).toBe("1");
+    expect(pin.version).toBe("0.1.0");
     const task: AdmissionTask = { field: "corpusRef { ref, digest }", owner: "engram", question: "OQ-OP-08" };
     expect(task.question).toBe("OQ-OP-08");
     const column: OpenerpColumnRow = { entity: "users", name: "email", type: "text", notNull: true };

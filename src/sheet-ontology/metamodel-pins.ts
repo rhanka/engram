@@ -8,7 +8,8 @@
 import pkg from "../../package.json";
 import { BPMN_V2, BPMN_V2_PIN, RECORD_BPMN_V2, BPMN_BUNDLE_0_3_0 } from "../bpmn-profile/bundle.js";
 import { ERD_PROFILE_ID_0_1_0 } from "../diagram-pivot/erd-profile.js";
-import { ARCHI_V1, ARCHI_V1_PIN, RECORD_ARCHI_V1 } from "../ontology-guardian/archi-profile.js";
+import { ARCHI_0_2_0, ARCHI_0_2_0_PIN, ARCHI_V1, ARCHI_V1_PIN, RECORD_ARCHI_V1 } from "../ontology-guardian/archi-profile.js";
+import { ARCHI_0_3_0, ARCHI_0_3_0_PIN } from "../ontology-guardian/archi2-profile.js";
 import { ARCHIMATE_V2, GENERIC_V2, UML_V2, ARCHIMATE_0_3_0, GENERIC_0_3_0, UML_0_3_0 } from "../ontology-guardian/diagram-profiles.js";
 import {
   ARCHIMATE_V2_PIN,
@@ -124,6 +125,8 @@ export const NATIVE_EXACT_PINS_0XY = Object.freeze([
   exactPin0xy(ARCHIMATE_0_3_0_PIN, ARCHIMATE_0_3_0.artifactDigest),
   exactPin0xy(UML_0_3_0_PIN, UML_0_3_0.artifactDigest),
   exactPin0xy(BPMN_BUNDLE_0_3_0.pin, BPMN_BUNDLE_0_3_0.profile.artifactDigest),
+  exactPin0xy(ARCHI_0_2_0_PIN, ARCHI_0_2_0.artifactDigest),
+  exactPin0xy(ARCHI_0_3_0_PIN, ARCHI_0_3_0.artifactDigest),
 ]);
 
 const [erdFamily, erdVersion] = ERD_PROFILE_ID_0_1_0.split("@");

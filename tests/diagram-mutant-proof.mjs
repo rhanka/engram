@@ -39,7 +39,7 @@ const TEST_FILES = [
 ];
 function edit(contents, mutation) {
   if (mutation.kind === "schema") {
-    const anchor = "const digest = sha256Hex(canonicalBytes(schema));";
+    const anchor = 'const digest = constantDigest(`schema:${id}@${version}`, schema);';
     const inject = `if (id === ${JSON.stringify(mutation.schemaId)} && version === ${JSON.stringify(mutation.schemaVersion)}) {
       schema = structuredClone(schema);
       const route = ${JSON.stringify(mutation.path)};
@@ -319,9 +319,10 @@ const compilerMutations = [
 ];
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "diagram-type-proof-"));
 try {
-  fs.mkdirSync(path.join(scratch, "src"), { recursive: true });
-  fs.cpSync(source, path.join(scratch, "src/ontology-guardian"), { recursive: true });
+  fs.cpSync(path.join(root, "src"), path.join(scratch, "src"), { recursive: true });
   fs.mkdirSync(path.join(scratch, "tests"));
+  const archimateManifest = path.join("tests", "fixtures", "pinned-sources", "archimate-m1", "manifest.json");
+  fs.cpSync(path.join(root, archimateManifest), path.join(scratch, archimateManifest));
   fs.copyFileSync(path.join(root, "tests/ontology-guardian-diagram-typeproof.test.ts"), path.join(scratch, "tests/ontology-guardian-diagram-typeproof.test.ts"));
   for (const file of ["tsconfig.json", "tsconfig.diagram-types.json"]) fs.copyFileSync(path.join(root, file), path.join(scratch, file));
   fs.symlinkSync(path.join(root, "node_modules"), path.join(scratch, "node_modules"));

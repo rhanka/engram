@@ -62,11 +62,10 @@ import {
   OPENERP_FIXTURE_COVERAGE,
   OPENERP_G0_CONTRACT_GAPS,
   RECORD_OPENERP_V1,
-  SUCCESSOR_V2_DIGESTS,
-  SUCCESSOR_V2_PIN,
   checkOpenerpLicenceClosure,
   resolveOpenerpVersion,
 } from "../src/ontology-guardian/openerp-registry.js";
+import { SUCCESSOR_V2_DIGESTS } from "./fixtures/openerp/fx-op-09.js";
 
 const here = process.env.OPENERP_TESTS_DIR ?? dirname(fileURLToPath(import.meta.url));
 const ont = JSON.parse(readFileSync(join(here, "fixtures", "openerp", "openerp-ontology.json"), "utf8"));
@@ -203,9 +202,9 @@ describe("FX-OP-08 mapping integrity (§4, §6c)", () => {
       entries: [{ kind: "type", from: "invoices", to: "ubl:Invoice" }],
     });
     expect(v2).not.toBe(MAPPING_OPEN_STANDARDS.contentDigest);
-    expect(OPENERP_CONTENT_DIGEST).toBe("8c00c51d1132d48dbe7a223f0fb0fb7b7d79fc6894d403b4731ffa265b081e65");
-    expect(OPENERP_PINS_DIGEST).toBe("cda06dc8e8895fa8e940b11092f7b720c08053caf7871ad63818b879a3914e6a");
-    expect(OPENERP_RESULT_DIGEST).toBe("8e71a6769cfd313bb44a6943369e5aa4de513802607ea8a4f13ae8b3f98a910f");
+    expect(OPENERP_CONTENT_DIGEST).toBe("9d29234d7162581d5844a23682195a9f59ef6a9edaf39201759d43ffb2c85264");
+    expect(OPENERP_PINS_DIGEST).toBe("c84e0a836d181584d09735aa6083d5e5d26c0e40ff04c396de3872026f3b3f87");
+    expect(OPENERP_RESULT_DIGEST).toBe("e84962689f1ff893c34c79748b7ff478310b9c188dadfbdd299ff19810a9fb4c");
     for (const artifact of [MAPPING_OPEN_STANDARDS, MAPPING_ODOO, MAPPING_SAP]) {
       expect(artifact.entries).toEqual([]);
     }
@@ -278,7 +277,7 @@ describe("FX-OP-10 lifecycle stability (§§1.5, 6a)", () => {
       };
     };
     const payload = {
-      canonicalRef: "openerp@1",
+      canonicalRef: "openerp@0.1.0",
       namespace: "openerp",
       owner: "openerp",
       profileShape: "engram-profile",
@@ -288,7 +287,7 @@ describe("FX-OP-10 lifecycle stability (§§1.5, 6a)", () => {
       artifactBinding: { artifactKind: "profile", profilePin: OPENERP_PIN, stack: [OPENERP_PIN] },
       digests: recomputeTriple(),
       provenance: { sourceRef: "synthetic", sourceRevision: "synthetic" },
-      lineage: { parents: [], mappings: ["openerp-open-standards@1", "openerp-odoo@1", "openerp-sap@1"], migrations: [] },
+      lineage: { parents: [], mappings: ["openerp-open-standards@0.1.0", "openerp-odoo@0.1.0", "openerp-sap@0.1.0"], migrations: [] },
       licenceClosure: { licences: ["MIT"], closureDigest: sha256Hex(canonicalBytes({ licences: ["MIT"] })) },
       coverage: { declaredLimits: designation, coverageDigest: sha256Hex(designation) },
       conflictPolicy: "synthetic",
@@ -355,15 +354,17 @@ describe("FX-OP-10 lifecycle stability (§§1.5, 6a)", () => {
 
 describe("OpenERP constant version lookup (unit check, no catalog/lifecycle observation)", () => {
   it("resolves pinned versions only and never falls back to latest", () => {
-    const one = resolveOpenerpVersion("1");
+    const one = resolveOpenerpVersion("0.1.0");
     expect(one.resolved).toBe(true);
     if (one.resolved !== true) throw new Error("resolve");
     expect(one.pin).toEqual(OPENERP_PIN);
     expect(one.pin.contentDigest).toBe(OPENERP_CONTENT_DIGEST);
-    const two = resolveOpenerpVersion("2");
-    expect(two.resolved).toBe(true);
-    if (two.resolved !== true) throw new Error("resolve");
-    expect(two.pin).toEqual(SUCCESSOR_V2_PIN);
+    for (const retired of ["1", "2", "0.2.0"]) {
+      expect(resolveOpenerpVersion(retired)).toEqual({
+        resolved: false, code: "incompatible_version",
+        reason: `OpenERP version ${retired} is unavailable. Use openerp@0.1.0.`,
+      });
+    }
     const unknown = resolveOpenerpVersion("99");
     expect(unknown.resolved).toBe(false);
     if (unknown.resolved !== false) throw new Error("resolve");
@@ -378,8 +379,8 @@ describe("OpenERP constant version lookup (unit check, no catalog/lifecycle obse
 describe("FX-OP-11 optional-pattern isolation (§5)", () => {
   it("removing §5 changes no §1.6 digest and no §4 entry", () => {
     for (const bytes of [
-      canonicalBytes({ contentDigest: OPENERP_CONTENT_DIGEST, id: "openerp", version: "1" }),
-      canonicalBytes({ entries: [], mappingId: "openerp-open-standards", version: "1" }),
+      canonicalBytes({ contentDigest: OPENERP_CONTENT_DIGEST, id: "openerp", version: "0.1.0" }),
+      canonicalBytes({ entries: [], mappingId: "openerp-open-standards", version: "0.1.0" }),
     ]) {
       expect(bytes.includes("outbox")).toBe(false);
       expect(bytes.includes("consumed_at")).toBe(false);

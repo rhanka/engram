@@ -1,5 +1,6 @@
 // archi@2 dossier rule-sheet descriptor + pin (ENGRAM D1/D3-D6, DEC-E5).
-import { digestOfPreimage } from "./canonical.js";
+import { constantDigest } from "./canonical.js";
+import { ARCHI2_PROFILE_REF_0_3_0 } from "./archi2-kinds.js";
 import type { Pin } from "./types.js";
 export const ARCHI2_DOSSIER_DESCRIPTOR = Object.freeze({
   id: "archi2-dossier-rules",
@@ -45,4 +46,25 @@ export const ARCHI2_DOSSIER_DESCRIPTOR = Object.freeze({
   }),
 });
 /** proposed: exact Pin for engram:archi2-dossier-rules@1 1.0.0 (closed preimage above). */
-export const ARCHI2_DOSSIER_RULES_PIN: Pin = Object.freeze({ id: "archi2-dossier-rules", version: "1.0.0", contentDigest: digestOfPreimage(ARCHI2_DOSSIER_DESCRIPTOR) });
+export const ARCHI2_DOSSIER_RULES_PIN: Pin = Object.freeze({ id: "archi2-dossier-rules", version: "1.0.0", contentDigest: constantDigest("rules:archi2-dossier-rules@1", ARCHI2_DOSSIER_DESCRIPTOR) });
+
+
+const admissions = ARCHI2_DOSSIER_DESCRIPTOR.viewAdmissions;
+export const ARCHI_DOSSIER_DESCRIPTOR_0_1_0 = Object.freeze({
+  ...ARCHI2_DOSSIER_DESCRIPTOR,
+  id: "archi-dossier-rules",
+  version: "0.1.0",
+  viewAdmissions: Object.freeze({
+    component: Object.freeze({
+      ...admissions.component, requiredProfile: ARCHI2_PROFILE_REF_0_3_0,
+      allowedForeignProfiles: Object.freeze({ "generic@0.3.0": admissions.component.allowedForeignProfiles["generic@2"] }),
+    }),
+    logical: Object.freeze({ ...admissions.logical, requiredProfile: ARCHI2_PROFILE_REF_0_3_0 }),
+    deployment: Object.freeze({ ...admissions.deployment, requiredProfile: ARCHI2_PROFILE_REF_0_3_0 }),
+  }),
+});
+export const ARCHI_DOSSIER_RULES_PIN_0_1_0 = Object.freeze({
+  id: ARCHI_DOSSIER_DESCRIPTOR_0_1_0.id,
+  version: ARCHI_DOSSIER_DESCRIPTOR_0_1_0.version,
+  contentDigest: constantDigest("rules:archi-dossier-rules@0.1.0", ARCHI_DOSSIER_DESCRIPTOR_0_1_0),
+});

@@ -108,3 +108,13 @@ export const ARCHI2_KINDS = RAW.map((k) => ({ ...k, attributes: k.attributes.map
 // D3/D4 scope (ownership, granularity, path) applies solely to the 8 managed kinds (ENGRAM §2.1 D3).
 export const ARCHI2_CONTAINER_KINDS = ["system", "repo", "package"] as const;
 export const ARCHI2_COMPONENT_SCOPE_KINDS = ["component", "runtime", "service", "api", "store", "system", "repo", "package"] as const;
+
+
+export const ARCHI2_PROFILE_REF_0_3_0 = "archi@0.3.0";
+export const ARCHI2_KINDS_0_3_0 = ARCHI2_KINDS.map((kind) => ({
+  ...kind,
+  attributes: kind.attributes.map((attribute) => attribute.name === "referenceModel" ? {
+    ...REF_MODEL,
+    item: { ...REF_MODEL.item, pattern: "^[a-z][a-z0-9-]*(?:@0\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*))?$" },
+  } : attribute),
+}));

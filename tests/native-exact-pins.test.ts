@@ -1,3 +1,5 @@
+import { ARCHI_0_2_0 } from "../src/ontology-guardian/archi-profile.js";
+import { ARCHI_0_3_0 } from "../src/ontology-guardian/archi2-profile.js";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { canonicalBytes } from "../src/ontology-guardian/canonical.js";
@@ -173,4 +175,30 @@ it("refuses to bind different bytes to a reserved coordinate", () => {
   expect(() => assertUniqueVersionCoordinates([reserved, reserved])).toThrow(/Duplicate version coordinate/);
   expect(() => assertUniqueVersionCoordinates([reserved, { ...replacement, family: "uml" }])).not.toThrow();
   expect(() => assertUniqueVersionCoordinates([{ ...reserved, version: "1.0.0" }])).toThrow(/Invalid version coordinate/);
+});
+
+it.each([
+  ["0.2.0", ARCHI_0_2_0, "cc9a011c5a3f9186137ee7c838f2592b9131e8c98aef86fdbe4a0cc1f4104587", "2d8ccba9402d5656a581abd9179b023a9a6b2dad393230ed01573e0ddd84a35a"],
+  ["0.3.0", ARCHI_0_3_0, "23d5cef90d2ba94067f0a0a31b14284f3b6dc24fa8d5c62025270b0e358e177c", "781e8575455347509898333ac920f626e8d292e74e523b12d1c2d6948a554021"],
+] as const)("checks both exact preimages for archi@%s", (ref, profile, contentDigest, artifactDigest) => {
+  const claim = { namespace: "engram", metamodel: "archi", ref, contentDigest, artifactDigest };
+  const d = profile.declaration;
+  const projection = (doc: typeof d) => canonicalBytes(contentDiagramPreimage({ ...doc, profile: doc.id }));
+  const bytes = { content: projection(d), declaration: canonicalBytes(d) };
+  expect(d).toMatchObject({ id: "archi@" + ref, version: ref, completeness: "complete" });
+  expect(profile).toMatchObject({ contentDigest, artifactDigest });
+  expect(resolveNativeExactPin0xy(claim, SYNC, bytes)).toMatchObject({ ok: true, kind: "verified", pin: { contentDigest, artifactDigest } });
+  for (const ref of ["0.1.0", "1.0.0", "2", "2.0.0"]) {
+    expect(resolveNativeExactPin0xy({ ...claim, ref }, SYNC, bytes)).toEqual({ ok: false, code: "unknown-native-pin" });
+  }
+  expect(resolveNativeExactPin0xy(claim, SYNC, { ...bytes, declaration: canonicalBytes({ ...d, version: "0.9.0" }) })).toEqual(mismatch);
+  expect(resolveNativeExactPin0xy(claim, SYNC, { ...bytes, content: projection({ ...d, id: "archi@0.9.0" }) })).toEqual(mismatch);
+  expect(d.constraints).toContainEqual(expect.objectContaining({ kind: "relationship-matrix", matrixId: "archi-" + ref }));
+  const constraints = d.constraints.map(c => c.kind === "relationship-matrix" ? { ...c, matrixId: "archi-0.9.0" } : c);
+  expect(resolveNativeExactPin0xy(claim, SYNC, { ...bytes, content: projection({ ...d, constraints }) })).toEqual(mismatch);
+  for (const kind of d.entityTypes) expect(kind.attributes).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: "lifecycle", required: true }),
+    expect.objectContaining({ name: "evidence", required: true }),
+  ]));
+  if (ref === "0.2.0") expect(d.entityTypes).toHaveLength(11);
 });

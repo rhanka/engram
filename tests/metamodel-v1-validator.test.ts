@@ -1875,7 +1875,7 @@ describe("metamodel contract non-duplication guard", () => {
     }
   });
 
-  it("refuses locked archi@1.0.0 modification, raw YAML __proto__, and accepts presentation-only PATCH bump", () => {
+  it("checks the Archi default lock, rejects raw YAML __proto__, and accepts a presentation-only PATCH bump", () => {
     const lockedArchi = deepFreeze({
       metamodel_version: "engram.metamodel/v1" as const,
       lineage: "archi" as const,
@@ -1890,6 +1890,12 @@ describe("metamodel contract non-duplication guard", () => {
     if (archiResult.status === "refused-metamodel-invalid") {
       expect(archiResult.diagnostics.some((d) => d.code === "MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION")).toBe(true);
     }
+    const workingArchi = validateTemplateAgainstMetamodel({ ...lockedArchi, version: "0.2.0" }, {
+      auth: { callerProvider: "engram" },
+    });
+    expect(workingArchi.diagnostics).not.toContainEqual(expect.objectContaining({
+      code: "MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION",
+    }));
 
     const yamlProto = [
       "metamodel_version: engram.metamodel/v1",

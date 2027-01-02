@@ -2,14 +2,15 @@
 import type { ArchiLanguage } from "./archi-check.js";
 import type { Archi2DiagnosticCode } from "./archi2-codes.js";
 import { ARCHI2_COMPONENT_SCOPE_KINDS } from "./archi2-kinds.js";
-import { effectiveRepoKey, footerDerivable, resolveRepoKey } from "./archi2-ownership.js";
+import { NATIVE_EXACT_PINS_0XY } from "../sheet-ontology/metamodel-pins.js";
+import { archi2ProfileRef, effectiveRepoKey, footerDerivable, resolveRepoKey } from "./archi2-ownership.js";
 import { ARCHI2_DOSSIER_DESCRIPTOR } from "./archi2-rules.js";
 import type { Archi2VerbCards } from "./archi2-verbs.js";
-import { checkSemanticShape } from "./diagram-document-shape.js";
-import type { NativeSemanticDocument } from "./diagram-native-types.js";
+import { checkSemanticShape, checkSemanticShape0xy } from "./diagram-document-shape.js";
+import type { NativeSemanticDocument, NativeSemanticDocument0xy } from "./diagram-native-types.js";
 import { sortDiagnostics, type EngramDiagnostic } from "./diagnostics.js";
-type Relation = NativeSemanticDocument["relations"][string];
-const PROFILE = "archi@2";
+type Document = NativeSemanticDocument | NativeSemanticDocument0xy;
+type Relation = Document["relations"][string];
 const SCOPE: readonly string[] = ARCHI2_COMPONENT_SCOPE_KINDS;
 const WRITERS = ["write", "append", "read-write"];
 export interface Archi2CheckOptions {
@@ -21,13 +22,14 @@ const textOf = (attrs: Readonly<Record<string, unknown>>, name: string): string 
   typeof (attrs[name] as { readonly value?: unknown } | undefined)?.value === "string" ? (attrs[name] as { readonly value: string }).value : undefined;
 const endsOf = (rel: Relation): readonly (string | undefined)[] => ["source", "target"].map((role) => rel.endpoints.find((e) => e.role === role)?.target);
 const texts = (values: readonly (string | undefined)[]): readonly string[] => values.filter((value): value is string => value !== undefined);
-const kindOf = (doc: NativeSemanticDocument, id: string): string | undefined => doc.entities[id]?.profile === PROFILE ? doc.entities[id]?.type : undefined;
+const kindOf = (doc: Document, id: string): string | undefined => doc.entities[id]?.profile === archi2ProfileRef(doc) ? doc.entities[id]?.type : undefined;
 const envelope = (code: Archi2DiagnosticCode, path: string, id: string, message: string): EngramDiagnostic =>
   ({ origin: "engram", severity: "error", code, nativeCode: code, message, path, nodeId: id, subjectRef: id });
 /** proposed: A1-ext, A2 (O2b, every non-`actor`), A3, A4, the A8 subset; foreign records ignored (G1 Stage 1), one `archi-input-invalid` on unusable input. */
-export function checkArchi2(document: NativeSemanticDocument, options: Archi2CheckOptions): readonly EngramDiagnostic[] {
+export function checkArchi2(document: Document, options: Archi2CheckOptions): readonly EngramDiagnostic[] {
   const subjectRef = typeof document?.documentId === "string" && document.documentId !== "" ? document.documentId : "document";
-  if (checkSemanticShape(document) !== null) {
+  const current = document?.schemaVersion === "0.2.0";
+  if ((current ? checkSemanticShape0xy(document) : checkSemanticShape(document)) !== null) {
     return [envelope("archi-input-invalid", "", subjectRef, "Invalid semantic document shape.")];
   }
   const language = options?.language;
@@ -43,8 +45,8 @@ export function checkArchi2(document: NativeSemanticDocument, options: Archi2Che
     return [envelope("archi-input-invalid", "", subjectRef, "Missing rules preset.")];
   }
   const relaxed = preset.startsWith("Relaxed");
-  const entities = Object.values(document.entities).filter((entity) => entity.profile === PROFILE);
-  const relations = Object.values(document.relations).filter((rel) => rel.profile === PROFILE && Array.isArray(rel.endpoints));
+  const entities = Object.values(document.entities).filter((entity) => entity.profile === archi2ProfileRef(document));
+  const relations = Object.values(document.relations).filter((rel) => rel.profile === archi2ProfileRef(document) && Array.isArray(rel.endpoints));
   const out = (id: string, type: string): readonly string[] => texts(relations.filter((r) => r.type === type && endsOf(r)[0] === id).map((r) => endsOf(r)[1]));
   const sources = (id: string, type: string, keep: (rel: Relation) => boolean = () => true): readonly string[] =>
     texts(relations.filter((r) => r.type === type && endsOf(r)[1] === id && keep(r)).map((r) => endsOf(r)[0]));
@@ -71,6 +73,15 @@ export function checkArchi2(document: NativeSemanticDocument, options: Archi2Che
     const direct = out(entity.id, "managedIn").map((id) => resolveRepoKey(document, id).repoKey);
     const inherited = entity.type === "system" || entity.type === "repo" ? [] : out(entity.id, "partOf").map((id) => effectiveRepoKey(document, id));
     const arms = [...new Set(texts([...direct, ...inherited, textOf(entity.attributes, "managingRepo")]))];
+    const referenceModel = entity.attributes["referenceModel"];
+    if (current && referenceModel?.kind === "collection") {
+      for (const [index, item] of referenceModel.items.entries()) {
+        if (item.kind !== "text" || (!/^[a-z][a-z0-9-]*$/.test(item.value) &&
+            !NATIVE_EXACT_PINS_0XY.some((pin) => pin.profileId === item.value))) {
+          add("archi2-ref-unresolved", `${at}/attributes/referenceModel/items/${index}`, entity.id, "Use a model name or an exact registered native profile.");
+        }
+      }
+    }
     const single = entity.type === "store" && textOf(entity.attributes, "writerPolicy") === "single-writer";
     const writes = sources(entity.id, "accesses", (r) => WRITERS.includes(textOf(r.attributes, "mode") ?? ""));
     const into = (type: string): number => relations.filter((r) => r.type === type && endsOf(r)[1] === entity.id).length;

@@ -10,7 +10,7 @@ import { fwdSlash } from "../comment-safe.js";
 
 /** H3: the draft-2020-12 `$schema` URI, both slashes taken from `fwdSlash()` (see comment-safe.ts). */
 const JSON_SCHEMA_2020_12 = "https:" + fwdSlash() + fwdSlash() + "json-schema.org/draft/2020-12/schema";
-import { ARCHI_CORPUS_DIGEST, ARCHI_CORPUS_REF } from "./archi-profile.js";
+import { ARCHI_CORPUS_DIGEST, ARCHI_CORPUS_REF, ARCHI_CORPUS_0_1_0, ARCHI_0_2_0_PIN } from "./archi-profile.js";
 import {
   ARCHI_FONT_METRICS,
   ARCHI_FONT_METRICS_SHA256,
@@ -512,4 +512,58 @@ export const ENVELOPE_ARCHI_CARDS_V1: RegistryEnvelope = deepFreeze({
     },
   ],
   ontology: PAYLOAD_ARCHI_CARDS_V1,
+});
+
+const cardsSchema010 = { ...ARCHI_CARDS_SCHEMA_OBJECT, $id: "engram:archi-cards-schema/0.1.0", title: "archi-cards@0.1.0 contract" };
+const cardsSchemaDigest010 = constantDigest("schema:archi-cards@0.1.0", cardsSchema010);
+export const ARCHI_CARDS_SCHEMA_0_1_0: GovernedSchema = deepFreeze({
+  schema: cardsSchema010,
+  digest: cardsSchemaDigest010,
+  pin: { id: "archi-cards-schema", version: "0.1.0", contentDigest: cardsSchemaDigest010 },
+});
+export const ARCHI_CARDS_DESCRIPTOR_0_1_0 = deepFreeze({
+  id: "archi-cards@0.1.0",
+  artifactKind: "contract",
+  schemaPin: ARCHI_CARDS_SCHEMA_0_1_0.pin,
+  compatibilityMatrixVersion: "0.1.0",
+  profilePin: ARCHI_0_2_0_PIN,
+} as const);
+export const ARCHI_CARDS_CONTENT_0_1_0 = deepFreeze({ ...ARCHI_CARDS_CONTENT, descriptor: ARCHI_CARDS_DESCRIPTOR_0_1_0 });
+export const ARCHI_CARDS_PIN_0_1_0 = deepFreeze({
+  id: "archi-cards", version: "0.1.0", contentDigest: constantDigest("content:archi-cards@0.1.0", ARCHI_CARDS_CONTENT_0_1_0),
+});
+const cardDigests010 = {
+  contentDigest: ARCHI_CARDS_PIN_0_1_0.contentDigest,
+  pinsDigest: pinsDigestOf({ layers: [ARCHI_CARDS_PIN_0_1_0] }),
+  resultEvidence: { evidenceState: "unresolved" as const },
+};
+export const RECORD_ARCHI_CARDS_0_1_0: OntologyRecord = deepFreeze({
+  ...RECORD_ARCHI_CARDS_V1,
+  version: "0.1.0",
+  profileRef: { canonicalRef: "engram:archi-cards@0.1.0", contentDigest: cardDigests010.contentDigest },
+  corpusRef: ARCHI_CORPUS_0_1_0,
+  digests: cardDigests010,
+});
+export const PAYLOAD_ARCHI_CARDS_0_1_0: OntologyPayload = deepFreeze({
+  ...PAYLOAD_ARCHI_CARDS_V1,
+  artifactKind: "contract",
+  canonicalRef: "engram:archi-cards@0.1.0",
+  profilePin: ARCHI_CARDS_PIN_0_1_0,
+  stack: [ARCHI_CARDS_PIN_0_1_0],
+  digests: cardDigests010,
+  corpusRef: ARCHI_CORPUS_0_1_0,
+  conflictPolicy: "engram:g0-conflicts@0.1.0",
+  artifactBinding: { artifactKind: "contract", schemaPin: ARCHI_CARDS_SCHEMA_0_1_0.pin, compatibilityMatrixVersion: "0.1.0" },
+});
+export const ENVELOPE_ARCHI_CARDS_0_1_0: RegistryEnvelope = deepFreeze({
+  ...ENVELOPE_ARCHI_CARDS_V1,
+  id: "engram-archi-cards-0.1.0",
+  name: ARCHI_CARDS_DESCRIPTOR_0_1_0.id,
+  description: "Governed archi-cards@0.1.0 presentation contract (draft).",
+  entryVersion: "0.1.0",
+  compatibility: { ...ENVELOPE_ARCHI_CARDS_V1.compatibility, schemaProfiles: ["archi-cards-schema/0.1.0"] },
+  parameters: { schemaVersion: "0.1.0", schema: { $ref: "engram:archi-cards-schema/0.1.0" }, defaults: {} },
+  bindings: [{ key: "contract", contract: "engram:archi-cards/0.1.0#sha256=" + cardsSchemaDigest010, required: true }],
+  assets: [{ role: "contract-data", path: "contracts/archi-cards-0.1.0.json", mediaType: "application/json", sha256: cardDigests010.contentDigest }],
+  ontology: PAYLOAD_ARCHI_CARDS_0_1_0,
 });

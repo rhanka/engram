@@ -1,10 +1,12 @@
 // archi@2 ownership core D3 (ENGRAM r3 D3): RepoKey, effectiveRepoKey, ownershipDefects.
-import { ARCHI2_COMPONENT_SCOPE_KINDS } from "./archi2-kinds.js";
+import { ARCHI2_COMPONENT_SCOPE_KINDS, ARCHI2_PROFILE_REF_0_3_0 } from "./archi2-kinds.js";
 import { ARCHI2_DOSSIER_DESCRIPTOR } from "./archi2-rules.js";
-import type { NativeSemanticDocument } from "./diagram-native-types.js";
+import type { NativeSemanticDocument, NativeSemanticDocument0xy } from "./diagram-native-types.js";
 import type { EngramDiagnostic } from "./diagnostics.js";
 
-type Document = NativeSemanticDocument;
+type Document = NativeSemanticDocument | NativeSemanticDocument0xy;
+export const archi2ProfileRef = (document: Document): string =>
+  document.schemaVersion === "0.2.0" ? ARCHI2_PROFILE_REF_0_3_0 : "archi@2";
 type Entity = Document["entities"][string];
 export type RepoKey = string;
 export type Archi2ResolvedRepoKey = { readonly repoKey: RepoKey | undefined; readonly via: "self" | "inherited" | "inline" | undefined };
@@ -21,7 +23,7 @@ const text = (entity: Entity | undefined, name: string): string | undefined => {
 };
 const endOf = (relation: Document["relations"][string], role: string): string | undefined => relation.endpoints.find((endpoint) => endpoint.role === role)?.target;
 const archi2 = (document: Document, type: string): Document["relations"][string][] =>
-  Object.values(document.relations).filter((relation) => relation.profile === "archi@2" && relation.type === type);
+  Object.values(document.relations).filter((relation) => relation.profile === archi2ProfileRef(document) && relation.type === type);
 const parentOf = (document: Document, id: string, type: string): string | undefined =>
   archi2(document, type).map((relation) => [endOf(relation, "source"), endOf(relation, "target")]).find(([source]) => source === id)?.[1];
 const SELF_MANAGED = "repo";
@@ -40,7 +42,7 @@ const declaredKey = (entity: Entity): Archi2ResolvedRepoKey | undefined =>
 export function resolveRepoKey(document: Document, id: string, seen: readonly string[] = []): Archi2ResolvedRepoKey {
   const entity = document.entities[id];
   if (!entity) return { repoKey: undefined, via: undefined };
-  if (entity.profile !== "archi@2") return { repoKey: undefined, via: undefined };
+  if (entity.profile !== archi2ProfileRef(document)) return { repoKey: undefined, via: undefined };
   if (entity.type === SELF_MANAGED) return notIn(text(entity, "repoKey"), isRepoKey);
   if (entity.type === MULTI_REPO && text(entity, "ownershipScope") === "multi-repo") return { repoKey: undefined, via: undefined };
   const declared = declaredKey(entity);
@@ -64,7 +66,7 @@ const carriesSource = (document: Document, id: string): boolean =>
 export function ownershipDefects(document: Document, options: { readonly subjectRepos: readonly string[] }): readonly EngramDiagnostic[] {
   const defects: EngramDiagnostic[] = [];
   for (const [id, entity] of Object.entries(document.entities)) {
-    if (entity.profile !== "archi@2" || !KU.has(entity.type)) continue;
+    if (entity.profile !== archi2ProfileRef(document) || !KU.has(entity.type)) continue;
     const scope = text(entity, "ownershipScope");
     const resolved = resolveRepoKey(document, id);
     const source = carriesSource(document, id);
@@ -108,7 +110,7 @@ const selectedEdge = (document: Document, id: string): { readonly type: string; 
   if (rels.length > 1) return "invalid"; if (rels.length === 1) { const eps = rels[0]!.endpoints, tgt = eps.filter((e) => e.role === "target"); return eps.length === 2 && eps.filter((e) => e.role === "source").length === 1 && tgt.length === 1 ? { type, target: tgt[0]!.target } : "invalid"; } } return "absent"; };
 /** D4 path state by full-chain inspection: authored wins, derivation is read-only, cycles and invalid ancestors propagate. */
 const inspect = (document: Document, id: string, active: readonly string[]): Inspect => { if (active.includes(id)) return { state: "invalid", reason: "CYCLE" }; const entity = document.entities[id];
-  if (entity === undefined || entity.profile !== "archi@2") return { state: "invalid", reason: "TARGET" }; const hasRaw = Object.hasOwn(entity.attributes, "qualifiedPath"), qp = entity.attributes["qualifiedPath"], raw = qp !== undefined && qp.kind === "text" && typeof qp.value === "string" ? qp.value : undefined, rank = rankOf(granularityOf(document, id)), head = resolveRepoKey(document, id).repoKey, edge = selectedEdge(document, id);
+  if (entity === undefined || entity.profile !== archi2ProfileRef(document)) return { state: "invalid", reason: "TARGET" }; const hasRaw = Object.hasOwn(entity.attributes, "qualifiedPath"), qp = entity.attributes["qualifiedPath"], raw = qp !== undefined && qp.kind === "text" && typeof qp.value === "string" ? qp.value : undefined, rank = rankOf(granularityOf(document, id)), head = resolveRepoKey(document, id).repoKey, edge = selectedEdge(document, id);
   if (edge === "invalid") return { state: "invalid", reason: "RELATION" }; let leaves: readonly string[] = [];
   if (edge !== "absent") { const p = inspect(document, edge.target, [...active, id]); if (p.state === "invalid") return { state: "invalid", reason: p.reason === "CYCLE" ? "CYCLE" : "HOST" }; if (p.state !== "valid" && !p.anchor) return { state: "invalid", reason: "HOST" }; if (head === undefined || p.head !== head) return { state: "invalid", reason: "OWNERSHIP" };
     if (edge.type === "partOf") { const leaf = (p.state === "valid" ? p.segments.at(-1) : text(document.entities[edge.target], "name")?.normalize("NFC")) ?? ""; if (!new RegExp(SEG).test(leaf)) return { state: "invalid", reason: "LEAF" }; leaves = [...p.leaves, leaf]; } }
@@ -117,12 +119,12 @@ const inspect = (document: Document, id: string, active: readonly string[]): Ins
   if (![head, ...leaves].every((x, i) => s[i] === x)) return { state: "invalid", reason: "PREFIX" }; if (s.length < 3 && (rank === 5 || rank === undefined)) return { state: "invalid", reason: rank === 5 ? "LENGTH" : "UNKNOWN_RANK" }; return { state: "valid", segments: s, head, leaves }; };
 /** Code 6: a `partOf`/`managedIn` cycle at any rank, a known `rank > 1` without a VALID path, or an invalid authored path (unproved unknown-rank minimum excepted). */
 export function qualifiedPathDefects(document: Document): readonly EngramDiagnostic[] { const defects: EngramDiagnostic[] = [];
-  for (const [id, entity] of Object.entries(document.entities)) { if (entity.profile !== "archi@2" || !KU.has(entity.type)) continue; const x = inspect(document, id, []), rank = rankOf(granularityOf(document, id)), authored = Object.hasOwn(entity.attributes, "qualifiedPath");
+  for (const [id, entity] of Object.entries(document.entities)) { if (entity.profile !== archi2ProfileRef(document) || !KU.has(entity.type)) continue; const x = inspect(document, id, []), rank = rankOf(granularityOf(document, id)), authored = Object.hasOwn(entity.attributes, "qualifiedPath");
     if ((x.state === "invalid" && x.reason === "CYCLE") || (rank !== undefined && rank > 1 && x.state !== "valid") || (authored && x.state === "invalid" && x.reason !== "UNKNOWN_RANK")) defects.push(defect("archi2-qualified-path-missing", id, "qualifiedPath is absent and non-derivable, malformed, or conflicts with ownership or its ancestor chain.")); }
   return defects; }
 /** Code 5: authored `granularity` outside the pinned matrix, or a `partOf` child below its parent or equal-rank across kinds (D4); ordering needs both ranks known. */
 export function granularityDefects(document: Document): readonly EngramDiagnostic[] { const defects: EngramDiagnostic[] = [];
-  for (const [id, entity] of Object.entries(document.entities)) { if (entity.profile !== "archi@2" || !KU.has(entity.type)) continue; const authored = text(entity, "granularity"), contradicts = authored !== undefined && (AUTHORED.includes(entity.type) ? !permitted(entity).has(authored) : authored !== derivedGranularity(entity));
+  for (const [id, entity] of Object.entries(document.entities)) { if (entity.profile !== archi2ProfileRef(document) || !KU.has(entity.type)) continue; const authored = text(entity, "granularity"), contradicts = authored !== undefined && (AUTHORED.includes(entity.type) ? !permitted(entity).has(authored) : authored !== derivedGranularity(entity));
     if (contradicts) defects.push(defect("archi2-granularity-mismatch", id, `Authored granularity ${authored} contradicts ${entity.type}.`)); const parent = parentOf(document, id, "partOf"), childRank = rankOf(granularityOf(document, id)), parentRank = parent === undefined ? undefined : rankOf(granularityOf(document, parent));
     if (parent !== undefined && childRank !== undefined && parentRank !== undefined && (childRank < parentRank || (childRank === parentRank && document.entities[parent]?.type !== entity.type))) defects.push(defect("archi2-granularity-mismatch", id, `partOf child rank ${childRank} must exceed parent ${parent} across kinds.`)); }
   return defects; }
@@ -139,7 +141,7 @@ const relText = (relation: Document["relations"][string], name: string): string 
 /** A11 identity (D5): scope|key|kind|granularity|path or repoKey or name|environment or *, on the O2a path state. */
 export function canonicalKey(document: Document, id: string): string | undefined {
   const entity = document.entities[id];
-  if (entity === undefined || entity.profile !== "archi@2" || !KU.has(entity.type)) return undefined;
+  if (entity === undefined || entity.profile !== archi2ProfileRef(document) || !KU.has(entity.type)) return undefined;
   const scope = text(entity, "ownershipScope");
   const multiRepo = entity.type === MULTI_REPO && scope === "multi-repo";
   if (!multiRepo && !SCOPES.includes(scope ?? "")) return undefined;
@@ -161,7 +163,7 @@ export function canonicalKey(document: Document, id: string): string | undefined
 /** A2 footer derivability (boolean only): actor exempt, third-party, multi-repo, ownedBy, writer, repo, component path, deployed, exposes, effective repo. */
 export function footerDerivable(document: Document, id: string): boolean {
   const entity = document.entities[id];
-  if (entity === undefined || entity.profile !== "archi@2") return false;
+  if (entity === undefined || entity.profile !== archi2ProfileRef(document)) return false;
   if (entity.type === "actor") return true;
   if (text(entity, "ownershipScope") === "third-party") return true;
   if (entity.type === MULTI_REPO && text(entity, "ownershipScope") === "multi-repo") return true;

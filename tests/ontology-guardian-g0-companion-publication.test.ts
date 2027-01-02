@@ -2489,3 +2489,10 @@ it("enforces cross-tenant deny-as-missing and G-only revision rules in the trust
     indexEntry: { companion: { id: "engram.users-governance" } },
   });
 });
+
+it("does not admit a legacy native pin under the reissued conflict policy", () => {
+  const input = mutOnt((ontology) => { ontology.conflictPolicy = "engram:g0-conflicts@0.1.0"; })();
+  expect(validateCompanionPublication(input)).toMatchObject({
+    ok: false, code: "pin-mismatch", path: "ontology.profilePin",
+  });
+});

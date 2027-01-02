@@ -9,6 +9,7 @@ import { contentDiagramDigest, pinsDigestOf } from "../src/ontology-guardian/dig
 import { GOVERNED_PROFILES } from "../src/ontology-guardian/diagram-profiles.js";
 import {
   ARCHI1_DECLARATION,
+  ARCHI_0_2_0_PIN,
   ARCHI1_TUPLES,
   ARCHI_CORPUS_DIGEST,
   ARCHI_CORPUS_FIXTURES,
@@ -21,6 +22,10 @@ import {
 } from "../src/ontology-guardian/archi-profile.js";
 import {
   ARCHI_CARDS_CONTENT,
+  ARCHI_CARDS_CONTENT_0_1_0,
+  ARCHI_CARDS_PIN_0_1_0,
+  ARCHI_CARDS_SCHEMA_0_1_0,
+  ENVELOPE_ARCHI_CARDS_0_1_0,
   ARCHI_CARDS_CONTENT_DIGEST,
   ARCHI_CARDS_PIN,
   ARCHI_CARDS_SCHEMA_V1,
@@ -426,5 +431,21 @@ describe.skipIf(!dsCloneAvailable())(`archi@1 DS executor qualification (tier DS
     const registry = ds.createProfileRegistry([ARCHI_V1.declaration]);
     const bindings = { schemaVersion: "1", rows: [ds.bindingRowFor(ARCHI_V1.declaration, "scoped-constraints@1")] };
     expect(ds.verifyExecutorBindings(bindings, registry)).toEqual([]);
+  });
+});
+
+it("pins the reissued cards to the working Archi declaration", () => {
+  const { descriptor } = ARCHI_CARDS_CONTENT_0_1_0;
+  expect(descriptor).toEqual({
+    id: "archi-cards@0.1.0", artifactKind: "contract", compatibilityMatrixVersion: "0.1.0",
+    schemaPin: ARCHI_CARDS_SCHEMA_0_1_0.pin, profilePin: ARCHI_0_2_0_PIN,
+  });
+  expect(ARCHI_CARDS_SCHEMA_0_1_0.schema.$id).toBe("engram:archi-cards-schema/0.1.0");
+  expect(ARCHI_CARDS_SCHEMA_0_1_0.digest).toBe("ae9af3f063d161f95dbc72d38c3b071e3ff27c5a6b576454cdf55392b88965e7");
+  expect(ARCHI_CARDS_PIN_0_1_0.contentDigest).toBe("3d0c2c5be768dd3387b6048a44dbd1f2094b41d0613f3b6061abf24f0d00b4b9");
+  expect(ARCHI_CARDS_PIN_0_1_0.contentDigest).toBe(sha256Hex(canonicalBytes(ARCHI_CARDS_CONTENT_0_1_0)));
+  expect(ENVELOPE_ARCHI_CARDS_0_1_0).toMatchObject({
+    entryVersion: "0.1.0", bindings: [{ contract: expect.stringMatching(/^engram:archi-cards\/0\.1\.0#sha256=/) }],
+    ontology: { lifecycle: "draft", receipts: [] },
   });
 });

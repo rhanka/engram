@@ -9,7 +9,9 @@ const DEFAULT_LOCKED_TEMPLATES: ReadonlyArray<{
   readonly lineage: LineageId;
   readonly templateId: string;
   readonly templateVersion: string;
-}> = [{ lineage: "archi", templateId: "archi", templateVersion: "1.0.0" }];
+}> = [
+  { lineage: "archi", templateId: "archi", templateVersion: "1.0.0" },
+];
 
 function checkLockedTemplate(
   lineage: LineageId | null,

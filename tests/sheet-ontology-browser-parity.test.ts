@@ -1,3 +1,5 @@
+import { ARCHI_0_2_0 } from "../src/ontology-guardian/archi-profile.js";
+import { ARCHI_0_3_0 } from "../src/ontology-guardian/archi2-profile.js";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -123,10 +125,11 @@ describe("sheet-ontology browser entry", () => {
     hashed.length = 0;
     for (const [metamodel, profile] of [
       ["generic", GENERIC_0_3_0], ["archimate", ARCHIMATE_0_3_0], ["uml", UML_0_3_0], ["bpmn", BPMN_BUNDLE_0_3_0.profile],
+      ["archi", ARCHI_0_2_0], ["archi", ARCHI_0_3_0],
     ] as const) {
-      const claim = { metamodel, namespace: "engram", ref: "0.3.0" };
+      const claim = { metamodel, namespace: "engram", ref: String(profile.declaration.version) };
       const content = canonicalBytes(contentDiagramPreimage({
-        ...profile.declaration, profile: `${metamodel}@0.3.0`,
+        ...profile.declaration, profile: String(profile.declaration.id),
       } as DiagramProfileProjection));
       const declaration = canonicalBytes(profile.declaration);
       const expected = nodeEntry.resolveNativeExactPin0xy(claim, NODE, { content, declaration });

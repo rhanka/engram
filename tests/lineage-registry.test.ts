@@ -1,3 +1,5 @@
+import frozenArchiRow from "./fixtures/archi-1.0.0-locked-row.json";
+import { archiBootstrapRecord0xy } from "../src/lineage-registry/archi-bootstrap.js";
 import { createHash, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -2377,4 +2379,22 @@ describe("lineage registry (Lot 0.4)", () => {
       }
     },
   );
+});
+
+it("captures every column and byte of the offline Archi predecessor and prepares the next lock", () => {
+  const { pinnedRawBytes, ...columns } = ARCHI_V1_BOOTSTRAP_RECORD;
+  expect({ ...columns, pinnedRawBytes: textOf(pinnedRawBytes) }).toEqual(frozenArchiRow);
+  const next = archiBootstrapRecord0xy();
+  expect(next).toMatchObject({
+    lineage: "archi", templateId: "archi", templateVersion: "0.2.0", locked: true,
+    metamodelVersion: "engram.metamodel/legacy-v0",
+    rawSha256: "sha256:2d8ccba9402d5656a581abd9179b023a9a6b2dad393230ed01573e0ddd84a35a",
+    templateDigestSha256: "sha256:cc9a011c5a3f9186137ee7c838f2592b9131e8c98aef86fdbe4a0cc1f4104587",
+    provenance: { sourceRevision: "builtin:archi@0.2.0" }, originTxId: "bootstrap:archi@0.2.0",
+  });
+  expect(sha256(next.pinnedRawBytes)).toBe(next.rawSha256);
+  const bundle = JSON.parse(next.pinnedBundleJson);
+  expect(bundle.schema).toBe("engram.profile-bundle/v1");
+  expect(jcs(bundle.documentProjection)).toBe(textOf(next.pinnedRawBytes));
+  expect(sha256(jcs({ schema: bundle.schema, document: bundle.documentProjection, registries: {}, registriesMode: "bindings-only" }))).toBe(next.bundleDigest);
 });

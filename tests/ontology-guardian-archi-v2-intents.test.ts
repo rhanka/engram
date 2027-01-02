@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DIAGRAM_INTENTS_1, DIAGRAM_INTENTS_1_PIN } from "../src/ontology-guardian/archi2-intents.js";
+import { DIAGRAM_INTENTS_1, DIAGRAM_INTENTS_1_PIN, DIAGRAM_INTENTS_0_1_0, DIAGRAM_INTENTS_PIN_0_1_0 } from "../src/ontology-guardian/archi2-intents.js";
 import { canonicalBytes } from "../src/ontology-guardian/canonical.js";
 import { GOVERNED_PROFILES } from "../src/ontology-guardian/diagram-profiles.js";
 
@@ -83,4 +83,14 @@ describe("intent catalog registry entry (E2)", () => {
     for (const p of allowedProfiles) expect(p in GOVERNED_PROFILES).toBe(false);
     expect(entry.compatibility).toMatchObject({ entryContract: "1.1.4", packages: [], optionalHostFeatures: [] });
   });
+});
+
+it("keeps the 0.1.0 intent asset private and pins the draft Archi generation independently", () => {
+  const bytes = readFileSync(new URL("../contracts/diagram-intents-0.1.0.json", import.meta.url), "utf8");
+  expect(bytes).toBe(canonicalBytes(DIAGRAM_INTENTS_0_1_0));
+  expect(sha256Hex(bytes)).toBe("2990969edfd6d1b6213f83af7423d7b6abb216319d5af16081bb7f25c18bb276");
+  expect(DIAGRAM_INTENTS_PIN_0_1_0.contentDigest).toBe(sha256Hex(bytes));
+  expect(DIAGRAM_INTENTS_0_1_0.profilePin).toMatchObject({ id: "archi", version: "0.3.0" });
+  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  expect(manifest.files).not.toContain("contracts/diagram-intents-0.1.0.json");
 });

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import * as digests from "../src/ontology-guardian/digests.js";
-import { buildOpenerpSuccessorV2, SUCCESSOR_V2_DIGESTS } from "../src/ontology-guardian/openerp-registry.js";
+import { buildOpenerpSuccessorV2, SUCCESSOR_V2_DIGESTS } from "./fixtures/openerp/fx-op-09.js";
 import { normalizeOntologyProfile, parseOntologyProfile, validateOntologyProfile } from "../src/ontology-profile.js";
 import { bundleProfile, checkProfileCompatibility } from "../src/profile-bundle.js";
 import example from "./fixtures/g0-openerp-users-model.json";
@@ -69,5 +69,5 @@ it.each([
 it("preserves the pinned digest of the untagged OpenERP successor at version 2", () => {
   const successor = buildOpenerpSuccessorV2();
   expect(normalizeOntologyProfile(successor).profile_hash).toBe(SUCCESSOR_V2_DIGESTS.contentDigest);
-  expect(bundleProfile(successor)).toMatchObject({ ok: true, bundle: { profileHash: SUCCESSOR_V2_DIGESTS.contentDigest } });
+  expect(bundleProfile(successor)).toMatchObject({ ok: false, refusalCode: "unsupported_profile_version" });
 });

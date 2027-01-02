@@ -7,6 +7,7 @@ import {
   type OwnerSelectionBinding, type QualificationScope,
 } from "./admission.js";
 import { parseCanonicalJsonObject, sha256Hex, tryCanonicalBytes } from "./canonical.js";
+import { pinProblem0xy } from "./pin-0xy.js";
 import type { OntologyPayload, PublicRuleSheetRef, RegistryAsset, RegistryEnvelope, RuleSheetRef } from "./catalog.js";
 import { entryDigestOf, pinsDigestOf } from "./digests.js";
 import {
@@ -378,7 +379,7 @@ function validateRuleSheets(
         ont as unknown as Extract<OntologyPayload, { readonly artifactKind: "profile" }>,
         {
           family: "ENG",
-          qualificationScope: { libraries: [{ id: "rule-sheet-check", version: "1" }], proofSets: [], selections },
+          qualificationScope: { libraries: [{ id: "rule-sheet-check", version: ont.conflictPolicy === "engram:g0-conflicts@0.1.0" ? "0.1.0" : "1" }], proofSets: [], selections },
         },
       );
       const problem = checkEntrySelections(projected);
@@ -575,12 +576,14 @@ function validateCompanionPublicationImpl(input: CompanionPublishInput): Compani
   );
   if (!nLineage.ok) return nLineage;
   const profilePin = ont.profilePin as Pin;
+  const currentPolicy = ont.conflictPolicy === "engram:g0-conflicts@0.1.0";
   const nRef = nRec.profileRef as { readonly contentDigest: Digest };
   if (
     ont.namespace !== nRec.namespace ||
     profilePin.id !== nRec.id ||
     profilePin.version !== nRec.version ||
-    profilePin.contentDigest !== nRef.contentDigest
+    profilePin.contentDigest !== nRef.contentDigest ||
+    (currentPolicy && pinProblem0xy(profilePin, { id: nRec.id as string, version: nRec.version as string, contentDigest: nRef.contentDigest }) !== null)
   ) {
     return fail("pin-mismatch", "ontology.profilePin", "companion N pin disagrees with N publication record");
   }

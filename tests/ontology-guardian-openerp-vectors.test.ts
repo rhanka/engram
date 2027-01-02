@@ -1,6 +1,7 @@
 // OpenERP spec vectors (SPEC-openerp-ontology-FROZEN-4ab37c53, §§1.6/2.9/4/6b).
 // Spec digests recompute through src/ontology-guardian and must match the
 // spec byte for byte; expected values are never adjusted to fit code.
+import archived from "./fixtures/openerp/p1-7-baseline.json";
 import { describe, expect, it } from "vitest";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -61,11 +62,7 @@ import {
   SAP_REGISTER,
   recomputeMappingDigest,
 } from "../src/ontology-guardian/openerp-mappings.js";
-import {
-  SUCCESSOR_V2_DIGESTS,
-  VERSION_ONLY_V2_DIGESTS,
-  buildOpenerpSuccessorV2,
-} from "../src/ontology-guardian/openerp-registry.js";
+import { SUCCESSOR_V2_DIGESTS, VERSION_ONLY_V2_DIGESTS, buildOpenerpSuccessorV2 } from "./fixtures/openerp/fx-op-09.js";
 
 const here = process.env.OPENERP_TESTS_DIR ?? dirname(fileURLToPath(import.meta.url));
 const fixtureDir = join(here, "fixtures", "openerp");
@@ -190,7 +187,19 @@ describe("§2.9 native profile N1–N4", () => {
     expect(Object.keys(normalized.node_types).length).toBe(67);
     expect(Object.keys(normalized.relation_types).length).toBe(146);
     expect(normalized.profile_hash).toBe(OPENERP_CONTENT_DIGEST);
+    expect(OPENERP_PROFILE_V1.outputs).toEqual({ ontology: { artifact_schema: "engram_ontology_outputs_0.1.0" } });
+    expect(normalized.outputs.ontology.artifact_schema).toBe("engram_ontology_outputs_0.1.0");
     expect(auditOpenerpProfileFields(OPENERP_PROFILE_V1 as unknown as Record<string, unknown>)).toEqual([]);
+  });
+
+  it("refuses any extra, missing or differently versioned outputs fields", () => {
+    for (const outputs of [
+      undefined, [], { ontology: { artifact_schema: "engram_ontology_outputs_v1" } },
+      { ontology: { artifact_schema: "engram_ontology_outputs_0.1.0", extra: true } },
+      { ontology: { artifact_schema: "engram_ontology_outputs_0.1.0" }, extra: true },
+    ]) {
+      expect(auditOpenerpProfileFields({ ...OPENERP_PROFILE_V1, outputs })).not.toEqual([]);
+    }
   });
 
   it("reports non-native keys on a widened value (N4 audit)", () => {
@@ -224,58 +233,58 @@ describe("§2.9 native profile N1–N4", () => {
 });
 
 describe("§1.6 digest vectors, exact bytes", () => {
-  it("reproduces contentDigest 8c00c51d… via hashOntologyProfile", () => {
+  it("reproduces contentDigest 9d29234d… via hashOntologyProfile", () => {
     const normalized = normalizeOntologyProfile(OPENERP_PROFILE_V1);
     expect(hashOntologyProfile(normalized)).toBe(OPENERP_CONTENT_DIGEST);
     expect(OPENERP_CONTENT_DIGEST).toBe(
-      "8c00c51d1132d48dbe7a223f0fb0fb7b7d79fc6894d403b4731ffa265b081e65",
+      "9d29234d7162581d5844a23682195a9f59ef6a9edaf39201759d43ffb2c85264",
     );
   });
 
-  it("reproduces the P-PINS preimage bytes and pinsDigest cda06dc8…", () => {
+  it("reproduces the P-PINS preimage bytes and pinsDigest c84e0a83…", () => {
     expect(
       canonicalBytes({
         deltaDigest: null,
-        layers: [{ contentDigest: OPENERP_CONTENT_DIGEST, id: "openerp", version: "1" }],
+        layers: [{ contentDigest: OPENERP_CONTENT_DIGEST, id: "openerp", version: "0.1.0" }],
         mappingDigest: null,
         ruleSheets: [],
       }),
     ).toBe(
-      `{"deltaDigest":null,"layers":[{"contentDigest":"${OPENERP_CONTENT_DIGEST}","id":"openerp","version":"1"}],"mappingDigest":null,"ruleSheets":[]}`,
+      `{"deltaDigest":null,"layers":[{"contentDigest":"${OPENERP_CONTENT_DIGEST}","id":"openerp","version":"0.1.0"}],"mappingDigest":null,"ruleSheets":[]}`,
     );
     expect(pinsDigestOf({ layers: [OPENERP_PIN] })).toBe(OPENERP_PINS_DIGEST);
-    expect(openerpPinsDigestOf()).toBe("cda06dc8e8895fa8e940b11092f7b720c08053caf7871ad63818b879a3914e6a");
+    expect(openerpPinsDigestOf()).toBe("c84e0a836d181584d09735aa6083d5e5d26c0e40ff04c396de3872026f3b3f87");
   });
 
-  it("reproduces resultDigest 8e71a676… via P-RESULT engram scope", () => {
+  it("reproduces resultDigest e8496268… via P-RESULT engram scope", () => {
     const normalized = normalizeOntologyProfile(OPENERP_PROFILE_V1);
     expect(
       resultDigestOf({ effectiveDeclarations: stableForHash(normalized), effectiveRuleSet: [], severityPolicyDigest: null }),
     ).toBe(OPENERP_RESULT_DIGEST);
     expect(openerpResultDigestOf(normalized)).toBe(
-      "8e71a6769cfd313bb44a6943369e5aa4de513802607ea8a4f13ae8b3f98a910f",
+      "e84962689f1ff893c34c79748b7ff478310b9c188dadfbdd299ff19810a9fb4c",
     );
   });
 });
 
 describe("§4 mapping artifact vectors, exact bytes", () => {
   const cases = [
-    { artifact: MAPPING_OPEN_STANDARDS, digest: "0916d8fc11ece323cfaecf2e58d1dbbb483ecbb46fdb645ad7f212172ae02de3" },
-    { artifact: MAPPING_ODOO, digest: "b4eea21d5984a6b968b3d0cde2c21d482615b35ab416eb74e4d2997a7df283e7" },
-    { artifact: MAPPING_SAP, digest: "48e2cd9eb8ab05d309ea9713430bc65e18f8d2898d293bfab3299cfdfcbcc5fe" },
+    { artifact: MAPPING_OPEN_STANDARDS, digest: "28aaa6ba1db57dd0210fdfde34b7efc8047136fb4062016caa836a0df7c7bc54" },
+    { artifact: MAPPING_ODOO, digest: "af1922e253f67f4c3bbfffa7315135d9eebac6a9fee5577e63a202f08fab77a9" },
+    { artifact: MAPPING_SAP, digest: "25420b324683a71664ed583ea8fc06f7257aee11689514fbadba903d53a460d8" },
   ] as const;
 
   it("asserts empty entries and recomputes every P-MAPPING digest", () => {
     for (const { artifact, digest } of cases) {
-      expect(artifact.version).toBe("1");
+      expect(artifact.version).toBe("0.1.0");
       expect(artifact.entries).toEqual([]);
       expect(recomputeMappingDigest(artifact)).toBe(digest);
       expect(artifact.contentDigest).toBe(digest);
       expect(
-        mappingDigestOf({ mappingId: artifact.mappingId, version: "1", entries: [] }),
+        mappingDigestOf({ mappingId: artifact.mappingId, version: "0.1.0", entries: [] }),
       ).toBe(digest);
-      expect(canonicalBytes({ entries: [], mappingId: artifact.mappingId, version: "1" })).toBe(
-        `{"entries":[],"mappingId":${JSON.stringify(artifact.mappingId)},"version":"1"}`,
+      expect(canonicalBytes({ entries: [], mappingId: artifact.mappingId, version: "0.1.0" })).toBe(
+        `{"entries":[],"mappingId":${JSON.stringify(artifact.mappingId)},"version":"0.1.0"}`,
       );
     }
   });
@@ -314,7 +323,7 @@ describe("§6(b) FX-OP-09 digest vectors", () => {
   });
 
   it("version-only control at 2 reproduces its three changed digests", () => {
-    const control = { ...OPENERP_PROFILE_V1, version: "2" } as typeof OPENERP_PROFILE_V1;
+    const control = { ...archived.profile, version: "2" } as typeof OPENERP_PROFILE_V1;
     const normalized = normalizeOntologyProfile(control);
     expect(normalized.profile_hash).toBe(VERSION_ONLY_V2_DIGESTS.contentDigest);
     expect(pinsDigestOf({ layers: [{ id: "openerp", version: "2", contentDigest: normalized.profile_hash }] })).toBe(
@@ -329,7 +338,7 @@ describe("§6(b) FX-OP-09 digest vectors", () => {
     expect(
       timingSafeEqual(Buffer.from(OPENERP_CONTENT_DIGEST, "utf8"), Buffer.from(OPENERP_CONTENT_DIGEST, "utf8")),
     ).toBe(true);
-    expect(sha256Hex("openerp@1") === OPENERP_CONTENT_DIGEST).toBe(false);
+    expect(sha256Hex("openerp@0.1.0") === OPENERP_CONTENT_DIGEST).toBe(false);
   });
 });
 
