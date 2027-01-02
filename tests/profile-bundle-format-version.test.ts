@@ -40,8 +40,10 @@ describe("profile bundle format version", () => {
 
   it.each(["2", "2.0.0", "0.2.0"])("refuses new issuance of reserved OpenERP version %s", (version) => {
     const authored = { ...buildOpenerpSuccessorV2(), version };
+    const yaml = profile.replace("f4-probe", "openerp").replace('"2"', JSON.stringify(version));
+    const anchored = `label_version: &retired ${JSON.stringify(version)}\n${yaml.replace(`version: ${JSON.stringify(version)}`, "version: *retired")}`;
     for (const write of [bundleProfile, bundleProfileCanonical]) {
-      for (const input of [authored, profile.replace("f4-probe", "openerp").replace('"2"', JSON.stringify(version))]) {
+      for (const input of [authored, yaml, anchored]) {
         expect(write(input)).toMatchObject({
           ok: false, status: "refused", refusalCode: "unsupported_profile_version",
           errors: [{ path: "version", message: expect.stringContaining("Use the working openerp@0.1.0") }],

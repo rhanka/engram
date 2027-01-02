@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Sha256Digest } from "./metamodel-contracts.js";
 import { canonicalBytes, digestOfPreimage, sha256Hex } from "./ontology-guardian/canonical.js";
 import { stableForHash, toInternalDigest } from "./ontology-guardian/digests.js";
-import { parseDocument } from "yaml";
+import { isAlias, isScalar, parseDocument } from "yaml";
 import { verifyRetiredDiagram } from "./internal/verify-retired-diagram.js";
 import { isDigest, type Digest, type Pin } from "./ontology-guardian/types.js";
 import { deepFreeze, getAuthoredOntologyProfile, normalizeOntologyProfile, parseOntologyProfile, validateOntologyProfile } from "./ontology-profile.js";
@@ -604,8 +604,13 @@ function retiredOpenerpRefusal(profile: string | OntologyProfile): Extract<Bundl
   if (typeof profile === "string") {
     const header = parseDocument(profile);
     if (header.errors.length) return;
-    id = header.get("id");
-    version = header.get("version");
+    const scalar = (key: string): unknown => {
+      const node = header.get(key, true);
+      const resolved = isAlias(node) ? node.resolve(header) : node;
+      return isScalar(resolved) ? resolved.value : undefined;
+    };
+    id = scalar("id");
+    version = scalar("version");
   } else {
     id = profile?.id;
     version = profile?.version;

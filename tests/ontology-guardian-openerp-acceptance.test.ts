@@ -359,8 +359,12 @@ describe("OpenERP constant version lookup (unit check, no catalog/lifecycle obse
     if (one.resolved !== true) throw new Error("resolve");
     expect(one.pin).toEqual(OPENERP_PIN);
     expect(one.pin.contentDigest).toBe(OPENERP_CONTENT_DIGEST);
-    const two = resolveOpenerpVersion("2");
-    expect(two).toMatchObject({ resolved: false, code: "incompatible_version" });
+    for (const retired of ["1", "2", "0.2.0"]) {
+      expect(resolveOpenerpVersion(retired)).toEqual({
+        resolved: false, code: "incompatible_version",
+        reason: `OpenERP version ${retired} is unavailable. Use openerp@0.1.0.`,
+      });
+    }
     const unknown = resolveOpenerpVersion("99");
     expect(unknown.resolved).toBe(false);
     if (unknown.resolved !== false) throw new Error("resolve");
