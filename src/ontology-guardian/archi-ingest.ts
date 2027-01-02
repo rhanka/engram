@@ -8,7 +8,7 @@ import { canonicalBytes, digestOfPreimage } from "./canonical.js";
 import { sortDiagnostics, type ArchiDsDiagnostic, type DsDiagnosticSeverity, type EngramDiagnostic } from "./diagnostics.js";
 import type {
   NativeDiagramPresentation,
-  NativeSemanticDocument,
+  NativeSemanticDocument, NativeSemanticDocument0xy,
   NativeViewDocument,
 } from "./diagram-native-types.js";
 import {
@@ -16,24 +16,27 @@ import {
   DS_COMMIT,
   DS_RENDERER_SHA256,
 } from "./diagram-presentation-pins.js";
-import { GENERIC_V2 } from "./diagram-profiles.js";
-import { ARCHI_CARDS_PIN, ARCHI_V1_PIN, CONTRACT_PIN, GENERIC_V2_PIN } from "./diagram-registry.js";
-import { DIAGRAM_VIEW_SCHEMA_V2 } from "./diagram-schemas.js";
-import { checkGovernedViewShape } from "./diagram-view-shape.js";
+import { GENERIC_0_3_0, GENERIC_V2 } from "./diagram-profiles.js";
+import { ARCHI_CARDS_PIN, ARCHI_V1_PIN, CONTRACT_PIN, GENERIC_0_3_0_PIN, GENERIC_V2_PIN } from "./diagram-registry.js";
+import { DIAGRAM_VIEW_SCHEMA_V2, DIAGRAM_VIEW_SCHEMA_0_3_0, DIAGRAM_PRESENTATION_PIN_0_1_0 } from "./diagram-schemas.js";
+import { checkGovernedViewShape, checkViewShape0xy } from "./diagram-view-shape.js";
+import { pinProblem0xy } from "./pin-0xy.js";
 import type { Pin } from "./types.js";
-import { checkArchi, type ArchiManifest } from "./archi-check.js";
-import { ARCHI_V1 } from "./archi-profile.js";
-import { ARCHI_CARDS_CONTENT, type ArchiCardsContent } from "./archi-cards-data.js";
-import { ARCHI_CONTAINER_KINDS, projectArchiCards, type ArchiProjectionBinding } from "./archi-cards.js";
+import { checkArchi, checkArchi0xy, type ArchiManifest } from "./archi-check.js";
+import { ARCHI_0_2_0, ARCHI_0_2_0_PIN, ARCHI_V1 } from "./archi-profile.js";
+import { ARCHI_CARDS_CONTENT, ARCHI_CARDS_CONTENT_0_1_0, ARCHI_CARDS_PIN_0_1_0, type ArchiCardsContent } from "./archi-cards-data.js";
+import { ARCHI_CONTAINER_KINDS, projectArchiCards, projectArchiCards0xy, type ArchiProjectionBinding } from "./archi-cards.js";
 import {
   archiOccurrenceRef,
   archiSummaries,
+  archiSummaries0xy,
   buildArchiSourceView,
+  buildArchiSourceView0xy,
   checkArchiView,
   type ArchiDsPort,
   type ArchiViewSpec,
 } from "./archi-view.js";
-import { parseArchiMermaid } from "../archi-mermaid/index.js";
+import { parseArchiMermaid, parseArchiMermaid0xy, type ArchiSourceTriple } from "../archi-mermaid/index.js";
 import {
   ARCHI_MANIFEST_PATH,
   ARCHI_MMD_PATH,
@@ -49,12 +52,14 @@ import {
   parseStrictIJson,
   toArchiDsDiagnostic,
   type ArchiAcceptance,
+  type ArchiAcceptance0xy,
   type ArchiAcceptanceFileEntry,
   type ArchiAcceptanceSource,
   type ArchiRefusal,
   type ArchiRefusalScope,
   type ArchiStage,
   type ArchiViewBinding,
+  type ArchiViewBinding0xy,
 } from "./archi-shapes.js";
 
 const COMMIT_HEX_RE = /^[0-9a-f]{40}$/;
@@ -69,7 +74,7 @@ interface RawDsDiagnostic {
 }
 
 /** proposed: DS executor port required by ingestArchitecture (§5.3 stages 3, 5, 6). */
-export interface ArchiIngestDsPort extends ArchiDsPort {
+export interface ArchiIngestDsPort<Document = NativeSemanticDocument> extends ArchiDsPort<Document> {
   readonly commit?: string;
   readonly adapterSha256?: string;
   readonly rendererSha256?: string;
@@ -78,20 +83,60 @@ export interface ArchiIngestDsPort extends ArchiDsPort {
   validateProfile(profile: unknown, mechanismId?: string): readonly RawDsDiagnostic[];
   verifyExecutorBindings(bindings: unknown, registry: unknown): readonly RawDsDiagnostic[];
   validateDocument(
-    document: NativeSemanticDocument,
+    document: Document,
     options?: { readonly registry?: unknown; readonly bindings?: unknown },
   ): readonly RawDsDiagnostic[];
   validateView(
     view: NativeViewDocument,
-    document: NativeSemanticDocument,
+    document: Document,
     options?: { readonly registry?: unknown; readonly bindings?: unknown },
   ): readonly RawDsDiagnostic[];
   validateDiagramPresentation(
-    document: NativeSemanticDocument,
+    document: Document,
     view: NativeViewDocument,
     options?: { readonly registry?: unknown; readonly bindings?: unknown },
   ): readonly RawDsDiagnostic[];
   bindingRowFor(profile: unknown, mechanismId: string): unknown;
+}
+
+/** Check native source pins before asking the selected DS executor to admit the same declarations. */
+export function checkArchiExecutor0xy(
+  document: NativeSemanticDocument0xy,
+  manifest: Pick<ArchiManifest, "language" | "profilePins" | "cardsPin" | "viewSchemaPin">,
+  ds: Pick<ArchiIngestDsPort, "validateProfile">,
+): readonly (EngramDiagnostic | ArchiDsDiagnostic)[] {
+  const authored = structuredClone({ document, manifest });
+  const native = checkArchi0xy(authored.document, ARCHI_CARDS_CONTENT_0_1_0, authored.manifest.language);
+  if (native.some(diagnostic => diagnostic.severity === "error")) return native;
+  const refusals = currentPinDiagnostics(authored.document, authored.manifest);
+  if (refusals.length) return refusals;
+  return [...native, ...currentArchiProfiles.filter(item => authored.document.profileRefs.includes(item.declaration.id))
+    .flatMap(item => ds.validateProfile(item.declaration, "scoped-constraints@1").map(toArchiDsDiagnostic))];
+}
+
+const currentArchiProfiles = [
+  { declaration: ARCHI_0_2_0.declaration, pin: ARCHI_0_2_0_PIN },
+  { declaration: GENERIC_0_3_0.declaration, pin: GENERIC_0_3_0_PIN },
+];
+
+function currentPinDiagnostics(document: { documentId: string; profileRefs: readonly string[] },
+  manifest: Pick<ArchiManifest, "profilePins" | "cardsPin" | "viewSchemaPin">) {
+  const pins = manifest.profilePins, refs = document.profileRefs;
+  const refuse = (path: string, message: string, code: Parameters<typeof makeArchiDiagnostic>[0] = "archi-pin-mismatch") =>
+    makeArchiDiagnostic(code, path, document.documentId, message);
+  if (!Array.isArray(pins) || pins.length !== refs.length || refs[0] !== ARCHI_0_2_0.declaration.id ||
+      new Set(refs).size !== refs.length)
+    return [refuse("/profilePins", "Expected one governed pin per profile reference, with Archi first.")];
+  const pairs: readonly (readonly [string, unknown, Pin | undefined])[] = [
+    ...refs.map((ref, index) => [`/profilePins/${index}`, pins[index], currentArchiProfiles.find(item => item.declaration.id === ref)?.pin] as const),
+    ["/cardsPin", manifest.cardsPin, ARCHI_CARDS_PIN_0_1_0],
+    ["/viewSchemaPin", manifest.viewSchemaPin, DIAGRAM_VIEW_SCHEMA_0_3_0.pin],
+  ];
+  return pairs.flatMap(([path, pin, expected]) => {
+    const issue = expected ? pinProblem0xy(pin, expected) : "pin version mismatch";
+    return issue ? [refuse(path, issue, issue.includes("version") ? "incompatible_version"
+      : issue.includes("digest") ? "digest-mismatch" : "archi-pin-mismatch")] : [];
+  });
 }
 
 /** proposed: pure readAt port reading committed bytes at (commit, path) (§5.1, §5.3 stage 1). */
@@ -126,9 +171,9 @@ export interface ArchiIngestInput {
  * proposed: injected ports for ingestArchitecture (§5.3).
  * Production callers must pass only {readAt, ds, write}.
  */
-export interface ArchiIngestPorts {
+export interface ArchiIngestPorts<Document = NativeSemanticDocument> {
   readonly readAt: ArchiReadAtPort;
-  readonly ds: ArchiIngestDsPort;
+  readonly ds: ArchiIngestDsPort<Document>;
   readonly write: ArchiWriterPort;
 }
 
@@ -138,10 +183,10 @@ interface InternalArchiIngestSeamPorts extends ArchiIngestPorts {
 }
 
 /** proposed: acceptance arm returned by ingestArchitecture (§5.3, §5.4). */
-export interface ArchiAccepted {
+export interface ArchiAccepted<Acceptance = ArchiAcceptance> {
   readonly outcome: "accepted";
   readonly directory: string;
-  readonly acceptance: ArchiAcceptance;
+  readonly acceptance: Acceptance;
   readonly acceptanceDigest: string;
   readonly idempotent: boolean;
   readonly files: Readonly<Record<string, string>>;
@@ -277,6 +322,17 @@ export function ingestArchitecture(
   input: ArchiIngestInput,
   ports: ArchiIngestPorts,
 ): ArchiIngestionResult {
+  return ingestVersionedArchitecture(input, ports, false) as ArchiIngestionResult;
+}
+
+export type ArchiIngestionResult0xy = ArchiAccepted<ArchiAcceptance0xy> | ArchiRefusal;
+
+export function ingestArchitecture0xy(input: ArchiIngestInput, ports: ArchiIngestPorts<NativeSemanticDocument0xy>): ArchiIngestionResult0xy {
+  return ingestVersionedArchitecture(input, ports as unknown as ArchiIngestPorts, true) as ArchiIngestionResult0xy;
+}
+
+function ingestVersionedArchitecture(input: ArchiIngestInput, ports: ArchiIngestPorts, current: boolean): ArchiAccepted<ArchiAcceptance | ArchiAcceptance0xy> | ArchiRefusal {
+  const contractPin = current ? DIAGRAM_PRESENTATION_PIN_0_1_0 : CONTRACT_PIN;
   const manifestScope = `file:${ARCHI_MANIFEST_PATH}`;
   const mmdScope = `file:${ARCHI_MMD_PATH}`;
 
@@ -399,26 +455,25 @@ export function ingestArchitecture(
     }
 
     // Step 1(b): Strict Mermaid parse and canonical check
-    const parsed = parseArchiMermaid(text, { checkCanonical: true, subjectRef: ARCHI_MMD_PATH });
+    const parsed = (current ? parseArchiMermaid0xy : parseArchiMermaid)(text, { checkCanonical: true, subjectRef: ARCHI_MMD_PATH });
     if (!parsed.ok) {
       addDiagToScope(stage1Scopes, mmdScope, ...parsed.diagnostics);
       return makeRefusal("source", stage1Scopes);
     }
 
     // Step 1(c): Stage-1 triple invariants on parsed.value without secondary ports.readAt calls
-    manifest = parsed.value.manifest;
-    const parsedDocument = parsed.value.document;
-    const parsedViews = parsed.value.views;
+    const { document: parsedDocument, views: parsedViews } = parsed.value as ArchiSourceTriple;
+    manifest = parsed.value.manifest as ArchiManifest;
 
-    const manifestDiags = checkArchiManifestShape(manifest, ARCHI_MMD_PATH);
+    const manifestDiags = checkArchiManifestShape(manifest, ARCHI_MMD_PATH, current);
     addDiagToScope(stage1Scopes, mmdScope, ...manifestDiags);
 
-    const docDiags = checkArchiDocumentInvariants(parsedDocument, ARCHI_MMD_PATH);
+    const docDiags = checkArchiDocumentInvariants(parsedDocument, ARCHI_MMD_PATH, current);
     addDiagToScope(stage1Scopes, mmdScope, ...docDiags);
 
     const checkedSpecs: ArchiViewSpec[] = [];
     for (const spec of parsedViews) {
-      const vDiags = checkArchiViewSpecShape(spec, spec.viewId);
+      const vDiags = checkArchiViewSpecShape(spec, spec.viewId, current);
       if (vDiags.length > 0) {
         addDiagToScope(stage1Scopes, spec.viewId, ...vDiags);
       } else {
@@ -427,7 +482,7 @@ export function ingestArchitecture(
     }
 
     if (stage1Scopes.size === 0) {
-      const cross = checkArchiStage1CrossRefs(manifest, parsedDocument, checkedSpecs);
+      const cross = checkArchiStage1CrossRefs(manifest, parsedDocument, checkedSpecs, current);
       addDiagToScope(stage1Scopes, mmdScope, ...cross.manifestDiagnostics);
       for (const [viewId, diags] of cross.viewDiagnostics.entries()) {
         addDiagToScope(stage1Scopes, viewId, ...diags);
@@ -487,7 +542,7 @@ export function ingestArchitecture(
       return makeRefusal("source", stage1Scopes);
     }
 
-    const manifestDiags = checkArchiManifestShape(parsedManifest.value, ARCHI_MANIFEST_PATH);
+    const manifestDiags = checkArchiManifestShape(parsedManifest.value, ARCHI_MANIFEST_PATH, current);
     if (manifestDiags.length > 0) {
       addDiagToScope(stage1Scopes, manifestScope, ...manifestDiags);
       return makeRefusal("source", stage1Scopes);
@@ -560,7 +615,7 @@ export function ingestArchitecture(
         makeArchiDiagnostic("archi-input-invalid", parsedDoc.pointer, docResolved!.resolvedPath, parsedDoc.reason),
       );
     } else {
-      const docDiags = checkArchiDocumentInvariants(parsedDoc.value, docResolved!.resolvedPath);
+      const docDiags = checkArchiDocumentInvariants(parsedDoc.value, docResolved!.resolvedPath, current);
       if (docDiags.length > 0) {
         addDiagToScope(stage1Scopes, docScope, ...docDiags);
       } else {
@@ -581,7 +636,7 @@ export function ingestArchitecture(
         );
         continue;
       }
-      const vDiags = checkArchiViewSpecShape(parsedView.value, vEntry.resolvedPath);
+      const vDiags = checkArchiViewSpecShape(parsedView.value, vEntry.resolvedPath, current);
       if (vDiags.length > 0) {
         addDiagToScope(stage1Scopes, vScope, ...vDiags);
         continue;
@@ -592,7 +647,7 @@ export function ingestArchitecture(
     }
 
     if (document && parsedViewSpecs.length === manifest.views.length && stage1Scopes.size === 0) {
-      const cross = checkArchiStage1CrossRefs(manifest, document, parsedViewSpecs);
+      const cross = checkArchiStage1CrossRefs(manifest, document, parsedViewSpecs, current);
       addDiagToScope(stage1Scopes, manifestScope, ...cross.manifestDiagnostics);
       for (const [viewId, diags] of cross.viewDiagnostics.entries()) {
         const scope = viewScopeByViewId.get(viewId) ?? viewId;
@@ -609,7 +664,9 @@ export function ingestArchitecture(
   }
 
   // --- Stage 2: pins ---
-  const stage2Diags: EngramDiagnostic[] = [];
+  const stage2Diags: EngramDiagnostic[] = current ? currentPinDiagnostics(doc, manifest) : [];
+  const hasGenericPin = manifest.profilePins.some(p => p.id === "generic");
+  if (!current) {
   const governedProfilePins = new Map<string, Pin>([
     [ARCHI_V1_PIN.id, ARCHI_V1_PIN],
     [GENERIC_V2_PIN.id, GENERIC_V2_PIN],
@@ -685,7 +742,6 @@ export function ingestArchitecture(
     Object.values(doc.entities).some((e) => e.profile === "generic@2") ||
     Object.values(doc.relations).some((r) => r.profile === "generic@2") ||
     viewSpecs.some((v) => v.legend !== undefined);
-  const hasGenericPin = manifest.profilePins.some((p) => p.id === "generic");
   if (usesGeneric && (!hasGenericPin || !doc.profileRefs.includes("generic@2"))) {
     stage2Diags.push(
       makeArchiDiagnostic(
@@ -695,6 +751,14 @@ export function ingestArchitecture(
         "Document or view uses generic@2 records without generic@2 pinned in manifest.profilePins and document.profileRefs.",
       ),
     );
+  }
+
+  } else if (!hasGenericPin && (
+    Object.values(doc.entities).some(entity => entity.profile === "generic@0.3.0") ||
+    Object.values(doc.relations).some(relation => relation.profile === "generic@0.3.0") ||
+    viewSpecs.some(spec => spec.legend !== undefined)
+  )) {
+    stage2Diags.push(makeArchiDiagnostic("archi-pin-mismatch", "/profilePins", doc.documentId, "Generic records and Archi legends require the current generic profile pin."));
   }
 
   if (stage2Diags.length > 0) {
@@ -710,7 +774,10 @@ export function ingestArchitecture(
   }
 
   const ds = ports.ds;
-  const activeDeclarations = hasGenericPin
+  const doc0xy = doc as unknown as NativeSemanticDocument0xy;
+  const currentDs = ds as unknown as ArchiIngestDsPort<NativeSemanticDocument0xy>;
+  const activeDeclarations = current ? currentArchiProfiles.filter(item => doc.profileRefs.includes(item.declaration.id)).map(item => item.declaration)
+    : hasGenericPin
     ? [ARCHI_V1.declaration, GENERIC_V2.declaration]
     : [ARCHI_V1.declaration];
   for (const decl of activeDeclarations) {
@@ -738,7 +805,7 @@ export function ingestArchitecture(
   // --- Stage 4: document ---
   const seamPorts = ports as InternalArchiIngestSeamPorts;
   const cardsContent = seamPorts.cardsContent ?? ARCHI_CARDS_CONTENT;
-  const docCheckDiags = checkArchi(doc, cardsContent, manifest.language);
+  const docCheckDiags = current ? checkArchi0xy(doc0xy, ARCHI_CARDS_CONTENT_0_1_0, manifest.language) : checkArchi(doc, cardsContent, manifest.language);
   if (docCheckDiags.length > 0) {
     return makeRefusal("document", new Map([["document", docCheckDiags]]));
   }
@@ -752,12 +819,13 @@ export function ingestArchitecture(
     const projBinding: ArchiProjectionBinding = {
       activeHierarchy: spec.activeHierarchy,
       language: manifest.language,
-      contractPin: CONTRACT_PIN,
+      contractPin,
       cardsPin: manifest.cardsPin!,
       ...(spec.legend ? { legendRef: spec.legend.legendRef } : {}),
     };
-    const rawSourceView = buildArchiSourceView(doc, spec, CONTRACT_PIN);
-    const proj = projectArchiCards(doc, rawSourceView, projBinding, cardsContent);
+    const rawSourceView = current ? buildArchiSourceView0xy(doc0xy, spec as unknown as Parameters<typeof buildArchiSourceView0xy>[1])
+      : buildArchiSourceView(doc, spec, contractPin);
+    const proj = current ? projectArchiCards0xy(doc0xy, rawSourceView, projBinding) : projectArchiCards(doc, rawSourceView, projBinding, cardsContent);
     if (proj.outcome === "refused") {
       addDiagToScope(stage5Scopes, viewScope, ...proj.diagnostics);
       continue;
@@ -773,7 +841,7 @@ export function ingestArchitecture(
       sourceView = seamPorts.transformProjectedView(sourceView, spec);
     }
 
-    const viewShapeErr = checkGovernedViewShape("2", sourceView);
+    const viewShapeErr = current ? checkViewShape0xy(sourceView) : checkGovernedViewShape("2", sourceView);
     if (viewShapeErr !== null) {
       addDiagToScope(
         stage5Scopes,
@@ -790,7 +858,7 @@ export function ingestArchitecture(
 
     const dsViewDiags = ds.validateView(sourceView, doc, dsOpts).map(toArchiDsDiagnostic);
     const dsPresDiags = ds.validateDiagramPresentation(doc, sourceView, dsOpts).map(toArchiDsDiagnostic);
-    const archiViewDiags = checkArchiView(doc, sourceView, projBinding, ds);
+    const archiViewDiags = checkArchiView(doc, sourceView, projBinding, ds, current);
     addDiagToScope(stage5Scopes, viewScope, ...dsViewDiags, ...dsPresDiags, ...archiViewDiags);
 
     projectedViews.push({ spec, sourceView, binding: projBinding });
@@ -824,7 +892,8 @@ export function ingestArchitecture(
 
     for (const st of states) {
       const foldScope = `${spec.viewId}/${st.key}`;
-      const summaryLabels = archiSummaries(doc, sourceView, st.collapsedIds, ds, manifest.language, cardsContent);
+      const summaryLabels = current ? archiSummaries0xy(doc0xy, sourceView, st.collapsedIds, currentDs, manifest.language)
+        : archiSummaries(doc, sourceView, st.collapsedIds, ds, manifest.language, cardsContent);
       const { summaryLabels: _old, ...bare } = sourceView;
       void _old;
       const withSummaries = Object.keys(summaryLabels).length > 0 ? { ...bare, summaryLabels } : bare;
@@ -832,7 +901,7 @@ export function ingestArchitecture(
 
       const dsFoldViewDiags = ds.validateView(displayed, doc, dsOpts).map(toArchiDsDiagnostic);
       const dsFoldPresDiags = ds.validateDiagramPresentation(doc, displayed, dsOpts).map(toArchiDsDiagnostic);
-      const archiFoldViewDiags = checkArchiView(doc, displayed, binding, ds);
+      const archiFoldViewDiags = checkArchiView(doc, displayed, binding, ds, current);
       addDiagToScope(stage6Scopes, foldScope, ...dsFoldViewDiags, ...dsFoldPresDiags, ...archiFoldViewDiags);
     }
   }
@@ -845,9 +914,10 @@ export function ingestArchitecture(
   const docLocal = doc.documentId.slice("document:".length);
   const revision = doc.revision;
   const directory = `architecture/${docLocal}/r${revision}`;
-  const documentPin: Pin = {
+  const version = (rev: number, triple: string) => current ? { version: triple, revision: rev } : { version: String(rev) };
+  const documentPin = {
     id: doc.documentId,
-    version: String(revision),
+    ...version(revision, "0.2.0"),
     contentDigest: digestOfPreimage(doc),
   };
   const semanticCategoryPins: readonly Pin[] = manifest.profilePins.filter((p) => p.id === "generic");
@@ -856,16 +926,16 @@ export function ingestArchitecture(
     "manifest.json": manifest,
     "document.json": doc,
   };
-  const bindingPins: Pin[] = [];
+  const bindingPins: (Pin | ArchiAcceptance0xy["bindings"][number])[] = [];
 
   for (const { spec, sourceView } of projectedViews) {
     const viewLocal = spec.viewId.slice("view:".length);
-    const viewPin: Pin = {
+    const viewPin = {
       id: spec.viewId,
-      version: String(revision),
+      ...version(current ? sourceView.revision : revision, DIAGRAM_VIEW_SCHEMA_0_3_0.pin.version),
       contentDigest: digestOfPreimage(sourceView),
     };
-    const viewBinding: ArchiViewBinding = {
+    const viewBinding = {
       viewId: spec.viewId,
       activeHierarchy: spec.activeHierarchy,
       language: manifest.language,
@@ -876,12 +946,12 @@ export function ingestArchitecture(
       ...(spec.legend ? { legendRef: spec.legend.legendRef } : {}),
       viewSchemaPin: manifest.viewSchemaPin,
       cardsPin: manifest.cardsPin!,
-      presentationContractPin: CONTRACT_PIN,
+      presentationContractPin: contractPin,
       dsCommit: DS_COMMIT,
     };
-    const bindingPin: Pin = {
+    const bindingPin = {
       id: `binding:${viewLocal}`,
-      version: String(revision),
+      ...version(revision, "0.1.0"),
       contentDigest: digestOfPreimage(viewBinding),
     };
     bindingPins.push(bindingPin);
@@ -912,8 +982,8 @@ export function ingestArchitecture(
 
     if (sameBytes && typeof existingAccRaw === "string") {
       const parsedAcc = parseStrictIJson(existingAccRaw);
-      if (parsedAcc.ok && checkArchiAcceptanceShape(parsedAcc.value) === null) {
-        const storedAcc = parsedAcc.value as ArchiAcceptance;
+      if (parsedAcc.ok && checkArchiAcceptanceShape(parsedAcc.value, current) === null) {
+        const storedAcc = parsedAcc.value as ArchiAcceptance | ArchiAcceptance0xy;
         const sameTextDigest =
           storedAcc.textDigest === undefined ||
           textDigest === undefined ||
@@ -968,8 +1038,8 @@ export function ingestArchitecture(
     }));
   const sortedBindingPins = [...bindingPins].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-  const acceptance: ArchiAcceptance = {
-    format: "engram.archi-acceptance/1",
+  const acceptance = {
+    format: current ? "engram.archi-acceptance/0.1.0" : "engram.archi-acceptance/1",
     source: {
       repository: input.repository,
       commit: input.commit,
@@ -984,7 +1054,7 @@ export function ingestArchitecture(
     viewSchemaPin: manifest.viewSchemaPin,
     bindings: sortedBindingPins,
     files: sortedFileEntries,
-  };
+  } as ArchiAcceptance | ArchiAcceptance0xy;
 
   const allFiles: Record<string, string> = {
     ...recomputedNonAcceptanceBytes,
@@ -1022,14 +1092,32 @@ export interface ArchiVerifyBindingInput {
 export function verifyArchiBinding(
   input: ArchiVerifyBindingInput,
 ): { readonly outcome: "ok" } | ArchiRefusal {
+  return verifyVersionedBinding(input, false);
+}
+
+export function verifyArchiBinding0xy(input: Omit<ArchiVerifyBindingInput, "document" | "binding" | "ds"> & {
+  readonly document: NativeSemanticDocument0xy;
+  readonly binding: ArchiViewBinding0xy;
+  readonly ds?: ArchiDsPort<NativeSemanticDocument0xy>;
+}) {
+  return verifyVersionedBinding(input as unknown as ArchiVerifyBindingInput, true);
+}
+
+function verifyVersionedBinding(input: ArchiVerifyBindingInput, current: boolean): { readonly outcome: "ok" } | ArchiRefusal {
   const { document, view, binding } = input;
+  const revisionMatches = (pin: Pin, revision: number, triple: string) => current
+    ? pin.version === triple && (pin as ArchiViewBinding0xy["documentPin"]).revision === revision
+    : pin.version === String(revision);
+  const cardsPin = ARCHI_CARDS_PIN;
+  const viewSchemaPin = DIAGRAM_VIEW_SCHEMA_V2.pin;
+  const contractPin = current ? DIAGRAM_PRESENTATION_PIN_0_1_0 : CONTRACT_PIN;
   const rawViewId = typeof binding?.viewId === "string" && binding.viewId.length > 0 ? binding.viewId : "view:unknown";
   const viewLocal = rawViewId.startsWith("view:")
     ? rawViewId.slice("view:".length)
     : rawViewId;
   const scope = `binding:${viewLocal}`;
 
-  const shapeErr = checkArchiViewBindingShape(binding);
+  const shapeErr = checkArchiViewBindingShape(binding, current);
   if (shapeErr !== null) {
     return makeRefusal(
       "pins",
@@ -1049,11 +1137,11 @@ export function verifyArchiBinding(
     );
   }
 
-  const pinDiags: EngramDiagnostic[] = [];
+  const pinDiags: EngramDiagnostic[] = current ? currentPinDiagnostics(document, binding) : [];
 
   if (
     binding.documentPin.id !== document.documentId ||
-    binding.documentPin.version !== String(document.revision) ||
+    !revisionMatches(binding.documentPin, document.revision, "0.2.0") ||
     binding.documentPin.contentDigest !== digestOfPreimage(document)
   ) {
     pinDiags.push(
@@ -1068,7 +1156,7 @@ export function verifyArchiBinding(
 
   if (
     binding.viewPin.id !== view.viewId ||
-    binding.viewPin.version !== String(view.revision) ||
+    !revisionMatches(binding.viewPin, view.revision, DIAGRAM_VIEW_SCHEMA_0_3_0.pin.version) ||
     binding.viewPin.contentDigest !== digestOfPreimage(view)
   ) {
     pinDiags.push(
@@ -1081,11 +1169,11 @@ export function verifyArchiBinding(
     );
   }
 
-  if (
-    binding.cardsPin.id !== ARCHI_CARDS_PIN.id ||
-    binding.cardsPin.version !== ARCHI_CARDS_PIN.version ||
-    binding.cardsPin.contentDigest !== ARCHI_CARDS_PIN.contentDigest
-  ) {
+  if (!current && (
+    binding.cardsPin.id !== cardsPin.id ||
+    binding.cardsPin.version !== cardsPin.version ||
+    binding.cardsPin.contentDigest !== cardsPin.contentDigest
+  )) {
     pinDiags.push(
       makeArchiDiagnostic(
         "archi-pin-mismatch",
@@ -1096,11 +1184,11 @@ export function verifyArchiBinding(
     );
   }
 
-  if (
-    binding.viewSchemaPin.id !== DIAGRAM_VIEW_SCHEMA_V2.pin.id ||
-    binding.viewSchemaPin.version !== DIAGRAM_VIEW_SCHEMA_V2.pin.version ||
-    binding.viewSchemaPin.contentDigest !== DIAGRAM_VIEW_SCHEMA_V2.pin.contentDigest
-  ) {
+  if (!current && (
+    binding.viewSchemaPin.id !== viewSchemaPin.id ||
+    binding.viewSchemaPin.version !== viewSchemaPin.version ||
+    binding.viewSchemaPin.contentDigest !== viewSchemaPin.contentDigest
+  )) {
     pinDiags.push(
       makeArchiDiagnostic(
         "archi-pin-mismatch",
@@ -1112,9 +1200,9 @@ export function verifyArchiBinding(
   }
 
   if (
-    binding.presentationContractPin.id !== CONTRACT_PIN.id ||
-    binding.presentationContractPin.version !== CONTRACT_PIN.version ||
-    binding.presentationContractPin.contentDigest !== CONTRACT_PIN.contentDigest
+    binding.presentationContractPin.id !== contractPin.id ||
+    binding.presentationContractPin.version !== contractPin.version ||
+    binding.presentationContractPin.contentDigest !== contractPin.contentDigest
   ) {
     pinDiags.push(
       makeArchiDiagnostic(
@@ -1150,7 +1238,8 @@ export function verifyArchiBinding(
     cardsPin: binding.cardsPin,
     ...(binding.legendRef ? { legendRef: binding.legendRef } : {}),
   };
-  const recomputedProj = projectArchiCards(document, view, projBinding, cards);
+  const doc0xy = document as unknown as NativeSemanticDocument0xy;
+  const recomputedProj = current ? projectArchiCards0xy(doc0xy, view, projBinding) : projectArchiCards(document, view, projBinding, cards);
   const driftDiags: EngramDiagnostic[] = [];
 
   if (
@@ -1169,7 +1258,9 @@ export function verifyArchiBinding(
   }
 
   if (input.ds && input.collapsedIds !== undefined) {
-    const recomputedSummaries = archiSummaries(
+    const recomputedSummaries = current
+      ? archiSummaries0xy(doc0xy, view, input.collapsedIds, input.ds as unknown as ArchiDsPort<NativeSemanticDocument0xy>, binding.language)
+      : archiSummaries(
       document,
       view,
       input.collapsedIds,

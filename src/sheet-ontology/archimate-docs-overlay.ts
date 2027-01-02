@@ -13,8 +13,8 @@
 // This module therefore calls it inside buildArchimateDocs() only, and S9 must either
 // import profile-docs here as `import type` and let buildProfileDocs("archimate@2")
 // assemble the block, or resolve OVERLAYS lazily in profile-docs.ts.
-import { markerCell, markerSchema } from "./docs-marker.js";
-import { NATIVE_DIAGRAM_PROFILE_PINS } from "./metamodel-pins.js";
+import { currentExampleRows, markerCell, markerSchema, markerSchema0xy } from "./docs-marker.js";
+import { NATIVE_DIAGRAM_PROFILE_PINS, NATIVE_EXACT_PINS_0XY } from "./metamodel-pins.js";
 import { buildProfileDocs, type ProfileDocsExample, type ProfileDocsOverlay } from "./profile-docs.js";
 
 type Json = Record<string, unknown>;
@@ -141,19 +141,28 @@ export const ARCHIMATE_V2_DOCS_OVERLAY: ProfileDocsOverlay = freezeDeep({
  * builder stays the single producer of the generated prose (D-09).
  */
 export function buildArchimateDocs(): Readonly<Record<string, unknown>> {
+  return archimateDocs(false);
+}
+
+export function buildArchimateDocs0xy(): Readonly<Record<string, unknown>> {
+  return archimateDocs(true);
+}
+
+function archimateDocs(current: boolean): Readonly<Record<string, unknown>> {
+  const selected = current ? NATIVE_EXACT_PINS_0XY.find(profile => profile.metamodel === "archimate")! : pin();
   const generated = buildProfileDocs("generic@2");
   if (generated === null) throw new Error("generic@2 has no generated docs skeleton");
   const template = generated["tabTemplate"] as Json;
   return freezeDeep({
-    summary: SUMMARY,
+    summary: current ? SUMMARY.replace(PROFILE_ID, selected.profileId) : SUMMARY,
     valueCodec: generated["valueCodec"],
-    tabTemplate: sortDeep({ ...template, marker: markerSchema(pin()) }) as Json,
+    tabTemplate: sortDeep({ ...template, marker: current ? markerSchema0xy(selected) : markerSchema(selected) }) as Json,
     rowRules: generated["rowRules"],
     entityTypes: sortDeep(ENTITY_TYPES),
     relationTypes: sortDeep(RELATION_TYPES),
     commonPatterns: COMMON_PATTERNS.map(sortDeep),
     constraints: sortDeep(CONSTRAINTS),
-    examples: EXAMPLES.map((e) => sortDeep(e) as ProfileDocsExample),
+    examples: EXAMPLES.map(e => sortDeep(current ? { ...e, rows: currentExampleRows(e.rows, selected) } : e) as ProfileDocsExample),
     antiPatterns: ANTI_PATTERNS.map(sortDeep),
   });
 }

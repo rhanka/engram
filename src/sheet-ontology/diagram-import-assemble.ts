@@ -2,7 +2,7 @@
 // reassembly, the `occ.presentation` bijection and the shape gates. The exact inverse of the
 // merged S6 `collectCandidateRows` + `viewHeader`; never imports the export entry.
 import type { NativeSemanticDocument, NativeViewDocument } from "../ontology-guardian/diagram-native-types.js";
-import { checkSemanticShape } from "../ontology-guardian/diagram-document-shape.js";
+import { checkSemanticShape, checkSemanticShape0xy } from "../ontology-guardian/diagram-document-shape.js";
 import { checkGovernedViewShape } from "../ontology-guardian/diagram-view-shape.js";
 import { isRecord } from "./metamodel-rows.js";
 import { toPointer } from "./diagram-export-guards.js";
@@ -121,8 +121,8 @@ export function buildView(rows: readonly DecodedRow[], mk: Mk): StageResult<{ re
 }
 
 /** §3.1 stage 7: `checkSemanticShape`, `semanticDocumentId`, then `checkGovernedViewShape` at the declared version. */
-export function shapeGuard(document: NativeSemanticDocument, view: NativeViewDocument | undefined, version: string, mk: Mk): readonly SheetDiagnostic[] {
-  const bad = checkSemanticShape(document);
+export function shapeGuard(document: NativeSemanticDocument, view: NativeViewDocument | undefined, version: string, mk: Mk, current = false): readonly SheetDiagnostic[] {
+  const bad = current ? checkSemanticShape0xy(document) : checkSemanticShape(document);
   if (bad !== null) return [mk("sheet-semantic-shape-invalid", "", `document fails checkSemanticShape at ${bad}`, toPointer(bad))];
   if (view === undefined) return [];
   const failed = checkGovernedViewShape(version, view);

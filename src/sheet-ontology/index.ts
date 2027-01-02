@@ -15,12 +15,12 @@ export { resolveNativeExactPin0xy } from "./native-exact-pins.js";
 export type { NativePinClaim, NativePinBytes, NativeExactPinResolution } from "./native-exact-pins.js";
 export { FORMAT, isRecord, asArray, contentPreimage, parseMetamodelRows, checkValue, classifyMetamodelRow, createMetamodelResolver } from "./metamodel-rows.js";
 export type { ParsedMetamodelRow, ParseMetamodelResult, ClassifyMetamodelResult, CreateMetamodelResolverResult } from "./metamodel-rows.js";
-export { exportMetamodelRows, buildNativeMetamodelRows } from "./metamodel-export.js";
+export { exportMetamodelRows, buildNativeMetamodelRows, buildNativeMetamodelRows0xy } from "./metamodel-export.js";
 export type { SheetMetamodelDeclaration, ExportMetamodelOptions, ExportMetamodelResult } from "./metamodel-export.js";
 export { diffMetamodelCore } from "./metamodel-diff-core.js";
 export type { GapKind as CoreGapKind, GapEntry as CoreGapEntry } from "./metamodel-diff-core.js";
-export { diffMetamodelAgainstNative } from "./metamodel-diff.js";
-export type { GapKind, GapEntry, RenameSuggestion, MetamodelGapReport, DiffOptions } from "./metamodel-diff.js";
+export { diffMetamodelAgainstNative, diffMetamodelAgainstNative0xy } from "./metamodel-diff.js";
+export type { GapKind, GapEntry, RenameSuggestion, MetamodelGapReport, MetamodelGapReport0xy, DiffOptions } from "./metamodel-diff.js";
 export { attributeSchemasOf, roleSchemasOf, forbiddenNumericSpelling, decodeAttributes, encodeAttributes, decodeEndpoints,
   encodeEndpoints } from "./value-codec.js";
 export type { RoleSchema, StructResolver, CodecResult } from "./value-codec.js";
@@ -39,6 +39,6 @@ export { MARKER_FORMAT, MARKER_DOCUMENT_ID, markerSchema, markerCell } from "./d
 export type { MarkerPin, MarkerSchema } from "./docs-marker.js";
 export { validateSheetTabsV2, type ValidateSheetTabsV2Result } from "./sheet-validate-v2.js";
 export { exportBaselineTab } from "./diagram-export.js";
-export { importSheetTabsV2, exportSheetTabsV2 } from "./sheet-export-v2.js";
-export type { ImportSheetTabsV2Result, ExportSheetTabsV2Result } from "./sheet-export-v2.js";
+export { importSheetTabsV2, exportSheetTabsV2, importSheetTabs0xy, exportSheetTabs0xy } from "./sheet-export-v2.js";
+export type { ImportSheetTabsV2Result, ExportSheetTabsV2Result, ImportSheetTabs0xyResult, SheetImport0xyBundle } from "./sheet-export-v2.js";
 export type { SheetImportV2Bundle, SheetImportV2View, SheetImportV2Layout } from "./sheet-import-v2.js";

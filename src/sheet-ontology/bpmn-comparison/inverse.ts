@@ -42,7 +42,7 @@ function isManySlot(owner: TreeNode, slot: string, treeIndex: BpmnTreeIndex): bo
 
 /** Rebuilds a tree from a native semantic document; the document must satisfy M-A9. */
 export function reconstructSemanticTree(
-  document: NativeSemanticDocument,
+  document: Omit<NativeSemanticDocument, "schemaVersion">,
   options?: { readonly index?: BpmnTreeIndex },
 ): TreeNode {
   const treeIndex = options?.index ?? getTreeIndex();

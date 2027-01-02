@@ -7,9 +7,10 @@ import {
   type DsDiagnosticSeverity,
   type EngramDiagnostic,
 } from "./diagnostics.js";
-import { checkSemanticShape } from "./diagram-document-shape.js";
+import { isEngram0xyVersion } from "../sheet-ontology/format-version.js";
+import { checkSemanticShape, checkSemanticShape0xy } from "./diagram-document-shape.js";
 import type { NativeSemanticDocument } from "./diagram-native-types.js";
-import { GENERIC_V2 } from "./diagram-profiles.js";
+import { GENERIC_0_3_0, GENERIC_V2 } from "./diagram-profiles.js";
 import type { Pin } from "./types.js";
 import {
   ARCHI_DIAGNOSTIC_CODES,
@@ -17,7 +18,7 @@ import {
   type ArchiLanguage,
   type ArchiManifest,
 } from "./archi-check.js";
-import { ARCHI_V1 } from "./archi-profile.js";
+import { ARCHI_0_2_0, ARCHI_V1 } from "./archi-profile.js";
 import { ARCHI_CONTAINER_KINDS, type ArchiActiveHierarchy } from "./archi-cards.js";
 import type { ArchiViewSpec } from "./archi-view.js";
 
@@ -61,9 +62,11 @@ function buildRoleOrderMap(profiles: readonly DeclaredProfile[]): ReadonlyMap<st
   return map;
 }
 
-const ROLE_ORDER_BY_PROFILE_TYPE = buildRoleOrderMap([
+export const ROLE_ORDER_BY_ARCHI_PROFILE_TYPE = buildRoleOrderMap([
   ARCHI_V1.declaration as unknown as DeclaredProfile,
   GENERIC_V2.declaration as unknown as DeclaredProfile,
+  ARCHI_0_2_0.declaration as unknown as DeclaredProfile,
+  GENERIC_0_3_0.declaration as unknown as DeclaredProfile,
 ]);
 
 /** proposed: stages of the atomic ingestion pipeline (§5.3). */
@@ -116,6 +119,12 @@ export interface ArchiAcceptanceSource {
 }
 
 /** proposed: file digest entry in ArchiAcceptance.files (§5.4). */
+export type ArchiRevisionPin = Pin & { readonly revision: number };
+export type ArchiViewBinding0xy = Omit<ArchiViewBinding, "documentPin" | "viewPin"> & {
+  readonly documentPin: ArchiRevisionPin;
+  readonly viewPin: ArchiRevisionPin;
+};
+
 export interface ArchiAcceptanceFileEntry {
   readonly path: string;
   readonly contentDigest: string;
@@ -135,6 +144,12 @@ export interface ArchiAcceptance {
   readonly bindings: readonly Pin[];
   readonly files: readonly ArchiAcceptanceFileEntry[];
 }
+
+export type ArchiAcceptance0xy = Omit<ArchiAcceptance, "format" | "documentPin" | "bindings"> & {
+  readonly format: "engram.archi-acceptance/0.1.0";
+  readonly documentPin: ArchiRevisionPin;
+  readonly bindings: readonly ArchiRevisionPin[];
+};
 
 /** proposed: authored triple S = (manifest, document, views) (§5.6.1). */
 export interface ArchiSourceTripleInput {
@@ -497,14 +512,16 @@ function isValidRepoRelativePath(value: unknown): value is string {
   return value.endsWith(".json");
 }
 
-function checkPinClosedShape(value: unknown, pointer: string): string | null {
+function checkPinClosedShape(value: unknown, pointer: string, revision = false): string | null {
   if (!isPlainRecord(value)) return pointer;
   const keys = Object.keys(value);
   for (const k of keys) {
-    if (k !== "id" && k !== "version" && k !== "contentDigest") {
+    if (k !== "id" && k !== "version" && k !== "contentDigest" && !(revision && k === "revision")) {
       return `${pointer}/${esc(k)}`;
     }
   }
+  if (revision && (!Number.isSafeInteger(value.revision) || Number(value.revision) < 0)) return `${pointer}/revision`;
+  if (revision && !isEngram0xyVersion(value.version)) return `${pointer}/version`;
   if (typeof value["id"] !== "string" || value["id"].length === 0) return `${pointer}/id`;
   if (typeof value["version"] !== "string" || value["version"].length === 0) return `${pointer}/version`;
   if (typeof value["contentDigest"] !== "string" || !DIGEST_HEX_RE.test(value["contentDigest"])) {
@@ -583,6 +600,7 @@ const MANIFEST_ALLOWED_KEYS = new Set([
 export function checkArchiManifestShape(
   value: unknown,
   subjectRef: string = ARCHI_MANIFEST_PATH,
+  current = false,
 ): readonly EngramDiagnostic[] {
   if (!isPlainRecord(value)) {
     return [makeArchiDiagnostic("archi-manifest-invalid", "", subjectRef, "Manifest must be a JSON object.")];
@@ -605,7 +623,7 @@ export function checkArchiManifestShape(
   }
   if (diagnostics.length > 0) return sortDiagnostics(diagnostics);
 
-  if (value["format"] !== "engram.archi-manifest/1") {
+  if (value["format"] !== (current ? "engram.archi-manifest/0.1.0" : "engram.archi-manifest/1")) {
     diagnostics.push(
       makeArchiDiagnostic("archi-manifest-invalid", "/format", subjectRef, 'Manifest format must be "engram.archi-manifest/1".'),
     );
@@ -719,6 +737,7 @@ const LAYOUT_GROUP_ALLOWED_KEYS = new Set(["id", "direction", "stretch", "gapAft
 export function checkArchiViewSpecShape(
   value: unknown,
   fallbackSubjectRef = "view",
+  current = false,
 ): readonly EngramDiagnostic[] {
   if (!isPlainRecord(value)) {
     return [makeArchiDiagnostic("archi-input-invalid", "", fallbackSubjectRef, "ArchiViewSpec must be a JSON object.")];
@@ -743,7 +762,7 @@ export function checkArchiViewSpecShape(
   }
   if (diagnostics.length > 0) return sortDiagnostics(diagnostics);
 
-  if (value["format"] !== "engram.archi-view/1") {
+  if (value["format"] !== (current ? "engram.archi-view/0.1.0" : "engram.archi-view/1")) {
     diagnostics.push(
       makeArchiDiagnostic("archi-input-invalid", "/format", subjectRef, 'ArchiViewSpec format must be "engram.archi-view/1".'),
     );
@@ -1051,12 +1070,13 @@ export function dottedPathToPointer(dotted: string): string {
 export function checkArchiDocumentInvariants(
   document: unknown,
   fallbackSubjectRef = "document",
+  current = false,
 ): readonly EngramDiagnostic[] {
   const docId =
     isPlainRecord(document) && typeof document["documentId"] === "string" && document["documentId"].length > 0
       ? document["documentId"]
       : fallbackSubjectRef;
-  const shapeErr = checkSemanticShape(document);
+  const shapeErr = current ? checkSemanticShape0xy(document) : checkSemanticShape(document);
   if (shapeErr !== null) {
     return [
       makeArchiDiagnostic(
@@ -1119,7 +1139,7 @@ export function checkArchiDocumentInvariants(
         );
       }
     }
-    const expectedRoles = ROLE_ORDER_BY_PROFILE_TYPE.get(`${rel.profile}::${rel.type}`);
+    const expectedRoles = ROLE_ORDER_BY_ARCHI_PROFILE_TYPE.get(`${rel.profile}::${rel.type}`);
     if (
       expectedRoles &&
       rel.endpoints.length === 2 &&
@@ -1151,19 +1171,21 @@ export function checkArchiStage1CrossRefs(
   manifest: ArchiManifest,
   document: NativeSemanticDocument,
   views: readonly ArchiViewSpec[],
+  current = false,
 ): {
   readonly manifestDiagnostics: readonly EngramDiagnostic[];
   readonly viewDiagnostics: ReadonlyMap<string, readonly EngramDiagnostic[]>;
 } {
   const manifestDiags: EngramDiagnostic[] = [];
+  const profile = current ? "archi@0.2.0" : "archi@1";
   const owning = document.entities[manifest.owningRepo];
-  if (!owning || owning.profile !== "archi@1" || owning.type !== "repo") {
+  if (!owning || owning.profile !== profile || owning.type !== "repo") {
     manifestDiags.push(
       makeArchiDiagnostic(
         "archi-input-invalid",
         "/owningRepo",
         manifest.owningRepo,
-        `Manifest owningRepo "${manifest.owningRepo}" does not resolve to an archi@1 repo entity in document.`,
+        `Manifest owningRepo "${manifest.owningRepo}" does not resolve to an ${profile} repo entity in document.`,
         manifest.owningRepo,
       ),
     );
@@ -1189,13 +1211,13 @@ export function checkArchiStage1CrossRefs(
     for (let i = 0; i < spec.draw.length; i++) {
       const entityId = spec.draw[i]!;
       const ent = document.entities[entityId];
-      if (!ent || ent.profile !== "archi@1") {
+      if (!ent || ent.profile !== profile) {
         diags.push(
           makeArchiDiagnostic(
             "archi-input-invalid",
             `/draw/${i}`,
             entityId,
-            `View ${spec.viewId} draw[${i}] ("${entityId}") does not resolve to an archi@1 entity in document.`,
+            `View ${spec.viewId} draw[${i}] ("${entityId}") does not resolve to an ${profile} entity in document.`,
             entityId,
           ),
         );
@@ -1204,7 +1226,7 @@ export function checkArchiStage1CrossRefs(
     for (let i = 0; i < spec.collapsed.length; i++) {
       const entityId = spec.collapsed[i]!;
       const ent = document.entities[entityId];
-      if (!drawSet.has(entityId) || !ent || ent.profile !== "archi@1" || !ARCHI_CONTAINER_KINDS.has(ent.type)) {
+      if (!drawSet.has(entityId) || !ent || ent.profile !== profile || !ARCHI_CONTAINER_KINDS.has(ent.type)) {
         diags.push(
           makeArchiDiagnostic(
             "archi-input-invalid",
@@ -1265,7 +1287,7 @@ const VIEW_BINDING_ALLOWED_KEYS = new Set([
 /**
  * Hand-written closed shape guard for ArchiViewBinding (§5.4). Returns null when valid, or the offending RFC 6901 pointer.
  */
-export function checkArchiViewBindingShape(value: unknown): string | null {
+export function checkArchiViewBindingShape(value: unknown, current = false): string | null {
   if (!isPlainRecord(value)) return "";
   for (const k of Object.keys(value)) {
     if (!VIEW_BINDING_ALLOWED_KEYS.has(k)) return `/${esc(k)}`;
@@ -1279,9 +1301,9 @@ export function checkArchiViewBindingShape(value: unknown): string | null {
     return "/activeHierarchy";
   }
   if (value["language"] !== "fr" && value["language"] !== "en") return "/language";
-  const dPin = checkPinClosedShape(value["documentPin"], "/documentPin");
+  const dPin = checkPinClosedShape(value["documentPin"], "/documentPin", current);
   if (dPin !== null) return dPin;
-  const vPin = checkPinClosedShape(value["viewPin"], "/viewPin");
+  const vPin = checkPinClosedShape(value["viewPin"], "/viewPin", current);
   if (vPin !== null) return vPin;
   if (!Array.isArray(value["profilePins"]) || value["profilePins"].length === 0) return "/profilePins";
   for (let i = 0; i < value["profilePins"].length; i++) {
@@ -1329,7 +1351,7 @@ const ACCEPTANCE_FILE_KEYS = new Set(["path", "contentDigest"]);
  * Hand-written closed shape guard for ArchiAcceptance (`engram.archi-acceptance/1`, §5.4).
  * Returns null when valid, or the offending RFC 6901 pointer.
  */
-export function checkArchiAcceptanceShape(value: unknown): string | null {
+export function checkArchiAcceptanceShape(value: unknown, current = false): string | null {
   if (!isPlainRecord(value)) return "";
   for (const k of Object.keys(value)) {
     if (!ACCEPTANCE_ALLOWED_KEYS.has(k)) return `/${esc(k)}`;
@@ -1337,7 +1359,7 @@ export function checkArchiAcceptanceShape(value: unknown): string | null {
   for (const req of REQUIRED_ACCEPTANCE_KEYS) {
     if (!(req in value)) return `/${esc(req)}`;
   }
-  if (value["format"] !== "engram.archi-acceptance/1") return "/format";
+  if (value["format"] !== (current ? "engram.archi-acceptance/0.1.0" : "engram.archi-acceptance/1")) return "/format";
   if (!isPlainRecord(value["source"])) return "/source";
   for (const k of Object.keys(value["source"])) {
     if (!ACCEPTANCE_SOURCE_KEYS.has(k)) return `/source/${esc(k)}`;
@@ -1363,7 +1385,7 @@ export function checkArchiAcceptanceShape(value: unknown): string | null {
   }
   if (value["language"] !== "fr" && value["language"] !== "en") return "/language";
   if (!isValidPrefixedRef(value["owningRepo"], "entity")) return "/owningRepo";
-  const dPin = checkPinClosedShape(value["documentPin"], "/documentPin");
+  const dPin = checkPinClosedShape(value["documentPin"], "/documentPin", current);
   if (dPin !== null) return dPin;
   if (!Array.isArray(value["profilePins"]) || value["profilePins"].length === 0) return "/profilePins";
   for (let i = 0; i < value["profilePins"].length; i++) {
@@ -1376,7 +1398,7 @@ export function checkArchiAcceptanceShape(value: unknown): string | null {
   if (vsPin !== null) return vsPin;
   if (!Array.isArray(value["bindings"]) || value["bindings"].length === 0) return "/bindings";
   for (let i = 0; i < value["bindings"].length; i++) {
-    const bErr = checkPinClosedShape(value["bindings"][i], `/bindings/${i}`);
+    const bErr = checkPinClosedShape(value["bindings"][i], `/bindings/${i}`, current);
     if (bErr !== null) return bErr;
     const bId = (value["bindings"][i] as Pin).id;
     if (!isValidPrefixedRef(bId, "binding")) return `/bindings/${i}/id`;

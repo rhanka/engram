@@ -1,6 +1,8 @@
 // §6. Batch by Definitions, including linked tabs. Only the paint plan supplies omitted flags and label placements.
 import { canonicalBytes, tryCanonicalBytes } from "../ontology-guardian/canonical.js"; import type { NativeSemanticDocument } from "../ontology-guardian/diagram-native-types.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js"; import type { ViewScope } from "../sheet-ontology/view-buckets.js";
+import { BPMN_PROFILE_ID_0_3_0 } from "./pins-constants.js";
+import { getTreeIndex } from "./tree-index.js";
 import { comparisonProfile, deriveComparisonDocument, indexSemanticTree, reconstructSemanticTree, type SemanticIndex } from "../sheet-ontology/bpmn-comparison/index.js";
 import type { SheetImportV2Tab } from "../sheet-ontology/sheet-import-v2.js"; import { validateBpmnTree } from "./tree-normal-form.js";
 import type { LayoutGuardianRefusal } from "../sheet-ontology/layout-guardian.js"; import { localIdOf } from "../sheet-ontology/bpmn-comparison/record-keys.js";
@@ -37,11 +39,12 @@ export function readDiPaint(sources: readonly Source[]): { ok: true; planes: Map
   let tab = "", subject = "", row = 0;
   const fail = (reason: DiPaintRefusal["reason"]) => new DiPaintRefusal(reason, tab, subject, row);
   try {
-    const planes = new Map<ViewScope, DiPaint>(), groups = new Map<string, { owner: string; document: NativeSemanticDocument; scopes: ViewScope[]; tabs: string[]; input: unknown[] }>(), expected = comparisonProfile();
+    const planes = new Map<ViewScope, DiPaint>(), groups = new Map<string, { owner: string; document: NativeSemanticDocument; scopes: ViewScope[]; tabs: string[]; input: unknown[]; current: boolean }>();
     for (const src of sources) for (const scope of src.views) {
       const { buckets: { occ, rocc, group, pocc, summary }, viewId, header } = scope, pres = header.value.presentation as Record<string, unknown>;
       if (Object.hasOwn(header.value, "bpmnDi")) return new DiPaintRefusal("layout-conflict", src.tab.tab, viewId, header.row); if (!Object.hasOwn(pres ?? {}, "bpmnDi") && !Object.values(scope.buckets).flat().some(s => Object.hasOwn(s.row.value, "bpmnDi"))) continue;
       tab = src.tab.tab; subject = viewId; row = header.row; const { pin, documentId } = src.tab, { document } = src;
+      const current = src.tab.current === true, expected = comparisonProfile(current);
       if (pin.metamodel !== expected.metamodel || pin.ref !== expected.ref || pin.contentDigest !== expected.contentDigest) return fail("invalid-model");
       if (group.length || pocc.length || summary.length || src.tab.rows.some(r => r.type === "constraint" && ["layout.hints", "layout.folds"].some(k => r.key === k || r.key === k + ":" + viewId))) return fail("layout-conflict");
       const extra = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).some(k => !["id", "viewId", "bpmnDi", ...keys].includes(k));
@@ -53,11 +56,15 @@ export function readDiPaint(sources: readonly Source[]): { ok: true; planes: Map
         const ends = document.relations[relation]?.endpoints.map(e => ({ role: e.role, occurrence: ids.get(e.target) ?? null }));
         if (!ends || tryCanonicalBytes(v.endpoints) !== canonicalBytes(ends)) return fail("invalid-binding");
         edges.push({ relation, waypoints: v.waypoints, bpmnDi: v.bpmnDi }); }
-      const batch = groups.get(documentId) ?? { owner: tab, document, scopes: [], tabs: [], input: [] }; batch.owner = tab; groups.set(documentId, batch);
+      const batch = groups.get(documentId) ?? { owner: tab, document, scopes: [], tabs: [], input: [], current }; batch.owner = tab; groups.set(documentId, batch);
       batch.scopes.push(scope); batch.tabs.push(tab); batch.input.push({ viewId, layoutMode: pres?.layoutMode, bpmnDi: pres?.bpmnDi, shapes, edges }); }
-    for (const [id, { owner, document, scopes, tabs, input }] of groups) { tab = owner; subject = scopes.at(-1)!.viewId; row = scopes.at(-1)!.header.row;
-      const tree = reconstructSemanticTree(document), model = indexSemanticTree(tree);
-      if (!validateBpmnTree(tree).valid || canonicalBytes(deriveComparisonDocument(model, id)) !== canonicalBytes(document)) return fail("invalid-model");
+    for (const [id, { owner, document, scopes, tabs, input, current }] of groups) { tab = owner; subject = scopes.at(-1)!.viewId; row = scopes.at(-1)!.header.row;
+      const opts = current ? { profileId: BPMN_PROFILE_ID_0_3_0 } : undefined;
+      const index = getTreeIndex(opts);
+      const tree = reconstructSemanticTree(document, { index }), model = indexSemanticTree(tree, { index });
+      const derived = deriveComparisonDocument(model, id, comparisonProfile(current).profileId);
+      const expected = current ? { ...derived, schemaVersion: "0.2.0" } : derived;
+      if (!validateBpmnTree(tree, opts).valid || canonicalBytes(expected) !== canonicalBytes(document)) return fail("invalid-model");
       const result = readDiEdges(model, input), there = !result.ok && atRow(result.at, tabs, scopes) || undefined; // the view's own tab, row and path
       if (!result.ok) return new DiPaintRefusal(result.reason, there?.tab ?? tab, there?.subject ?? subject, there?.row ?? row, there?.path, result.message === result.code ? undefined : result.message);
       result.views.forEach((view, i) => planes.set(scopes[i]!, paint(view, scopes[i]!, model))); }

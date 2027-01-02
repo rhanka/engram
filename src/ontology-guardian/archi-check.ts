@@ -1,8 +1,10 @@
 // Proposed archi@1 semantic consistency checks (spec/SPEC_EVOL_ARCHI_CARDS.md §2.3–§2.4, §3.4, §3.10, §5.5).
 import { sortDiagnostics } from "./diagnostics.js";
 import type { EngramDiagnostic } from "./diagnostics.js";
-import { checkSemanticShape } from "./diagram-document-shape.js";
-import type { NativeSemanticDocument } from "./diagram-native-types.js";
+import { GENERIC_0_3_0 } from "./diagram-profiles.js";
+import { ARCHI_0_2_0 } from "./archi-profile.js";
+import { checkSemanticShape, checkSemanticShape0xy } from "./diagram-document-shape.js";
+import type { NativeSemanticDocument, NativeSemanticDocument0xy } from "./diagram-native-types.js";
 import type { Pin } from "./types.js";
 import { fwdSlash } from "../comment-safe.js";
 
@@ -121,7 +123,7 @@ const makeRecordDiag = (code: ArchiCheckCode, bucket: "entities" | "relations", 
   origin: "engram", severity: "error", code, nativeCode: code, message, path: `/${bucket}/${esc(id)}`, nodeId: id, subjectRef: id,
 });
 
-function archiRelationEncoding(document: NativeSemanticDocument, relation: NativeRelation): ArchiRelationEncoding {
+function archiRelationEncoding(document: Pick<NativeSemanticDocument, "entities">, relation: NativeRelation): ArchiRelationEncoding {
   const t = relation.type;
   if (t === "partOf" || t === "managedIn" || t === "runsOn") return "tree";
   if (t === "ownedBy" || t === "operatedBy") return "owner";
@@ -150,8 +152,16 @@ export function checkArchi(
   cards: ArchiVerbCards,
   language: ArchiLanguage,
 ): readonly EngramDiagnostic[] {
+  return checkArchiDocument(document, cards, language, false);
+}
+
+export function checkArchi0xy(document: NativeSemanticDocument0xy, cards: ArchiVerbCards, language: ArchiLanguage): readonly EngramDiagnostic[] {
+  return checkArchiDocument(document, cards, language, true);
+}
+
+function checkArchiDocument(document: NativeSemanticDocument | NativeSemanticDocument0xy, cards: ArchiVerbCards, language: ArchiLanguage, current: boolean): readonly EngramDiagnostic[] {
   const subjectRef = docSubjectRef(document);
-  const shape = checkSemanticShape(document);
+  const shape = current ? checkSemanticShape0xy(document) : checkSemanticShape(document);
   if (shape !== null) {
     return [makeInputDiag(subjectRef, `Invalid semantic document shape at ${shape || "<root>"}.`)];
   }
@@ -163,9 +173,12 @@ export function checkArchi(
     return [makeInputDiag(subjectRef, `Missing archi verb table for language "${language}".`)];
   }
 
-  const entities = Object.values(document.entities).filter((e): e is NativeEntity => e.profile === "archi@1");
+  const family = current ? ARCHI_0_2_0.declaration.id : "archi@1";
+  if (current && (document.profileRefs[0] !== family || document.profileRefs.some(ref => ref !== family && ref !== GENERIC_0_3_0.declaration.id)))
+    return [{ ...makeInputDiag(subjectRef, `Expected a working ${family} document`), code: "incompatible_version", nativeCode: "incompatible_version" }];
+  const entities = Object.values(document.entities).filter((e): e is NativeEntity => e.profile === family);
   const entityMap = new Map(entities.map((e) => [e.id, e]));
-  const relations = Object.values(document.relations).filter((r): r is NativeRelation => r.profile === "archi@1");
+  const relations = Object.values(document.relations).filter((r): r is NativeRelation => r.profile === family);
   const out = (id: string, type: string): string[] =>
     relations.filter((r) => r.type === type && endOf(r, "source") === id).map((r) => endOf(r, "target")).filter((x): x is string => Boolean(x));
   const parent = (id: string): string | undefined => out(id, "partOf")[0];

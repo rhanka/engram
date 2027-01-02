@@ -4,15 +4,17 @@ import { sortDiagnostics, type EngramDiagnostic } from "./diagnostics.js";
 import type {
   NativeDiagramPresentation,
   NativeEntityOccurrence,
-  NativeSemanticDocument,
+  NativeSemanticDocument, NativeSemanticDocument0xy,
   NativeViewDocument,
 } from "./diagram-native-types.js";
-import { GENERIC_V2 } from "./diagram-profiles.js";
+import { GENERIC_0_3_0, GENERIC_V2 } from "./diagram-profiles.js";
+import { DIAGRAM_PRESENTATION_PIN_0_1_0 } from "./diagram-schemas.js";
 import { CONTRACT_PIN } from "./diagram-registry.js";
+import { ROLE_ORDER_BY_ARCHI_PROFILE_TYPE } from "./archi-shapes.js";
 import type { Pin } from "./types.js";
 import type { ArchiLanguage, ArchiVerbKey } from "./archi-check.js";
-import { ARCHI_V1 } from "./archi-profile.js";
-import { ARCHI_CARDS_CONTENT, type ArchiCardsContent } from "./archi-cards-data.js";
+import { ARCHI_0_2_0, ARCHI_V1 } from "./archi-profile.js";
+import { ARCHI_CARDS_CONTENT, ARCHI_CARDS_CONTENT_0_1_0, type ArchiCardsContent } from "./archi-cards-data.js";
 import {
   ARCHI_CONTAINER_KINDS,
   archiPlacement,
@@ -28,39 +30,14 @@ type NativeRelationOccurrence = NativeViewDocument["relationOccurrences"][string
 const FAMILY = "archi@1";
 const esc = (t: string): string => t.replace(/~/g, "~0").replace(/\//g, "~1");
 
-interface DeclaredRelationType {
-  readonly id: string;
-  readonly roles: readonly { readonly role: string }[];
-}
-
-interface DeclaredProfile {
-  readonly id: string;
-  readonly relationTypes: readonly DeclaredRelationType[];
-}
-
-function buildRoleOrderMap(profiles: readonly DeclaredProfile[]): ReadonlyMap<string, readonly [string, string]> {
-  const map = new Map<string, readonly [string, string]>();
-  for (const p of profiles) {
-    for (const rt of p.relationTypes) {
-      if (rt.roles[0]?.role && rt.roles[1]?.role) {
-        map.set(`${p.id}::${rt.id}`, [rt.roles[0].role, rt.roles[1].role]);
-      }
-    }
-  }
-  return map;
-}
-
-const ROLE_ORDER_BY_PROFILE_TYPE: ReadonlyMap<string, readonly [string, string]> = buildRoleOrderMap([
-  ARCHI_V1.declaration as unknown as DeclaredProfile,
-  GENERIC_V2.declaration as unknown as DeclaredProfile,
-]);
-
 const REGISTRY_CACHE = new WeakMap<object, unknown>();
-function registryForDs(ds: ArchiDsPort): unknown {
-  let cached = REGISTRY_CACHE.get(ds);
+const CURRENT_REGISTRY_CACHE = new WeakMap<object, unknown>();
+function registryForDs(ds: ArchiDsPort, current: boolean): unknown {
+  const cache = current ? CURRENT_REGISTRY_CACHE : REGISTRY_CACHE;
+  let cached = cache.get(ds);
   if (cached === undefined) {
-    cached = ds.createProfileRegistry([ARCHI_V1.declaration, GENERIC_V2.declaration]);
-    REGISTRY_CACHE.set(ds, cached);
+    cached = ds.createProfileRegistry(current ? [ARCHI_0_2_0.declaration, GENERIC_0_3_0.declaration] : [ARCHI_V1.declaration, GENERIC_V2.declaration]);
+    cache.set(ds, cached);
   }
   return cached;
 }
@@ -115,20 +92,20 @@ export interface ArchiViewSpec {
 }
 
 /** proposed: injected DS port for fold projection and summary analysis (§3.8, §6). */
-export interface ArchiDsPort {
+export interface ArchiDsPort<Document = NativeSemanticDocument> {
   projectView(
-    document: NativeSemanticDocument,
+    document: Document,
     view: NativeViewDocument,
     collapsedIds: readonly string[],
   ): NativeViewDocument;
   classifyInternalRelations(
     view: NativeViewDocument,
-    document: NativeSemanticDocument,
+    document: Document,
     collapsedSet: ReadonlySet<string>,
   ): ReadonlySet<string>;
   analyzeSummaries(
     view: NativeViewDocument,
-    document: NativeSemanticDocument,
+    document: Document,
     options?: { readonly registry?: unknown },
   ): {
     readonly actives: ReadonlyMap<string, unknown>;
@@ -155,7 +132,23 @@ export function buildArchiSourceView(
   spec: ArchiViewSpec,
   contractPin: Pin = CONTRACT_PIN,
 ): NativeViewDocument {
-  const m = buildArchiSemanticModel(document);
+  return buildSourceView(document, spec, contractPin, false);
+}
+
+export function buildArchiSourceView0xy(
+  document: NativeSemanticDocument0xy,
+  spec: Omit<ArchiViewSpec, "format"> & { readonly format: "engram.archi-view/0.1.0" },
+): NativeViewDocument {
+  return buildSourceView(document, spec, DIAGRAM_PRESENTATION_PIN_0_1_0, true);
+}
+
+function buildSourceView(
+  document: NativeSemanticDocument | NativeSemanticDocument0xy,
+  spec: Omit<ArchiViewSpec, "format">,
+  contractPin: Pin,
+  current: boolean,
+): NativeViewDocument {
+  const m = buildArchiSemanticModel(document, current);
   const drawnSet = new Set(spec.draw.filter(m.isArchi));
   const entityOccurrences: Record<string, NativeEntityOccurrence> = {};
   const groups: Record<string, NativeViewDocument["groups"][string]> = {};
@@ -283,10 +276,10 @@ function projectedAggregates(
     if (internal.has(ro.id)) continue;
     const r = document.relations[ro.relation];
     if (!r || ro.endpoints.length !== 2) continue;
-    const roles = ROLE_ORDER_BY_PROFILE_TYPE.get(`${r.profile}::${r.type}`);
+    const roles = ROLE_ORDER_BY_ARCHI_PROFILE_TYPE.get(`${r.profile}::${r.type}`);
     if (!roles) {
       throw new Error(
-        `projectedAggregates: unknown relation profile/type "${r.profile}::${r.type}" (not declared in ARCHI_V1 or GENERIC_V2).`,
+        `projectedAggregates: unknown relation profile/type "${r.profile}::${r.type}".`,
       );
     }
     const first = ro.endpoints.find((e) => e.role === roles[0]);
@@ -399,13 +392,25 @@ export function archiSummaries(
 }
 
 /** proposed: check an archi view for V1–V5 over the four active trees (§2.4, §3.8, §5.5; PROTO:311-331, :420-426). */
+export function archiSummaries0xy(document: NativeSemanticDocument0xy, view: NativeViewDocument, collapsed: readonly string[],
+  ds: ArchiDsPort<NativeSemanticDocument0xy>, language: ArchiLanguage) {
+  return archiSummaries(document as unknown as NativeSemanticDocument, view, collapsed, ds as unknown as ArchiDsPort,
+    language, ARCHI_CARDS_CONTENT_0_1_0 as unknown as ArchiCardsContent);
+}
+
+export function checkArchiView0xy(document: NativeSemanticDocument0xy, view: NativeViewDocument,
+  binding: ArchiProjectionBinding, ds: ArchiDsPort<NativeSemanticDocument0xy>) {
+  return checkArchiView(document as unknown as NativeSemanticDocument, view, binding, ds as unknown as ArchiDsPort, true);
+}
+
 export function checkArchiView(
   document: NativeSemanticDocument,
   view: NativeViewDocument,
   binding: ArchiProjectionBinding,
   ds: ArchiDsPort,
+  current = false,
 ): readonly EngramDiagnostic[] {
-  const m = buildArchiSemanticModel(document);
+  const m = buildArchiSemanticModel(document, current);
   const diagnostics: EngramDiagnostic[] = [];
   if (binding.language !== "fr" && binding.language !== "en") {
     diagnostics.push({
@@ -462,7 +467,7 @@ export function checkArchiView(
   // V3 & V4: arrow encoding policy and strokeStyle <-> lifecycle
   for (const ro of Object.values(view.relationOccurrences)) {
     const r = document.relations[ro.relation];
-    if (!r || r.profile !== FAMILY) continue;
+    if (!r || r.profile !== (current ? ARCHI_0_2_0.declaration.id : FAMILY)) continue;
     if (archiRelationEncoding(m, r) !== "arrow") {
       diagnostics.push({
         origin: "engram",
@@ -511,7 +516,7 @@ export function checkArchiView(
     const collapsedIds = Object.values(view.groups)
       .filter((g) => g.collapsed && g.occurrence)
       .map((g) => g.occurrence!);
-    const registry = registryForDs(ds);
+    const registry = registryForDs(ds, current);
     const activeKeys = new Set(ds.analyzeSummaries(view, document, { registry }).actives.keys());
     for (const x of projectedAggregates(view, document, collapsedIds, ds)) {
       if (!activeKeys.has(x.key)) {

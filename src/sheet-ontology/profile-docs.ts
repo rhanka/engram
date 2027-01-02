@@ -9,8 +9,8 @@
 // archimate@2's commonPatterns-led sparse overlay is lot S8b. The marker schema
 // and its YAML cell come from docs-marker.ts, their single source. Zero node:*.
 import type { NativeAttributeValue } from "../ontology-guardian/diagram-native-types.js";
-import { markerCell, markerSchema, type MarkerPin } from "./docs-marker.js";
-import { NATIVE_DIAGRAM_PROFILE_PINS } from "./metamodel-pins.js";
+import { currentExampleRows, markerCell, markerSchema, markerSchema0xy, type MarkerPin } from "./docs-marker.js";
+import { NATIVE_DIAGRAM_PROFILE_PINS, NATIVE_EXACT_PINS_0XY } from "./metamodel-pins.js";
 import { fwdSlash } from "../comment-safe.js";
 
 export interface ProfileDocsExample { readonly rows: readonly (readonly string[])[]; readonly title: string; }
@@ -154,12 +154,22 @@ const OVERLAYS: Readonly<Record<string, ProfileDocsOverlay>> = { "generic@2": GE
  * (archimate@2 is lot S8b; bpmn@2 and the @1 skeletons have none).
  */
 export function buildProfileDocs(profileId: string): Readonly<Record<string, unknown>> | null {
-  const overlay = OVERLAYS[profileId];
-  const pin = overlay === undefined ? undefined : NATIVE_DIAGRAM_PROFILE_PINS.find((p) => p.profileId === profileId);
-  if (overlay === undefined || pin === undefined) return null;
-  const tabTemplate = { header: ["type", "key", "value"], marker: sortDeep(markerSchema(pin)) };
+  return profileDocs(profileId, false);
+}
+
+export function buildProfileDocs0xy(profileId: string): Readonly<Record<string, unknown>> | null {
+  return profileDocs(profileId, true);
+}
+
+function profileDocs(profileId: string, current: boolean): Readonly<Record<string, unknown>> | null {
+  const pin = (current ? NATIVE_EXACT_PINS_0XY : NATIVE_DIAGRAM_PROFILE_PINS).find(p => p.profileId === profileId);
+  if (!pin || (current && pin.metamodel === "archi" && pin.ref !== "0.2.0")) return null;
+  const sourceId = current ? Object.keys(OVERLAYS).find(id => id.startsWith(pin.metamodel + "@")) ?? "" : profileId;
+  const overlay = OVERLAYS[sourceId];
+  if (overlay === undefined) return null;
+  const tabTemplate = { header: ["type", "key", "value"], marker: sortDeep(current ? markerSchema0xy(pin) : markerSchema(pin)) };
   return {
-    summary: overlay.summary,
+    summary: current ? overlay.summary.replace(sourceId, pin.profileId) : overlay.summary,
     valueCodec: VALUE_CODEC,
     tabTemplate,
     rowRules: ROW_RULES,
@@ -167,7 +177,7 @@ export function buildProfileDocs(profileId: string): Readonly<Record<string, unk
     relationTypes: sortDeep(overlay.relationTypes),
     ...(overlay.commonPatterns === undefined ? {} : { commonPatterns: overlay.commonPatterns.map(sortDeep) }),
     ...(overlay.constraints === undefined ? {} : { constraints: sortDeep(overlay.constraints) }),
-    examples: overlay.examples.map((e) => sortDeep(e) as ProfileDocsExample),
+    examples: overlay.examples.map(e => sortDeep(current ? { ...e, rows: currentExampleRows(e.rows, pin) } : e) as ProfileDocsExample),
     antiPatterns: overlay.antiPatterns.map(sortDeep),
   };
 }

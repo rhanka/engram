@@ -2720,6 +2720,22 @@ export async function main(): Promise<void> {
   }
 
 
+  program.command("versions").description("Check or migrate editable versioned sources")
+    .command("migrate")
+    .argument("<path>", "Editable source file or directory")
+    .option("--check", "Report conversions without writing files")
+    .option("--out <path>", "Install a verified copy at an unused sibling path")
+    .option("--mapping <file>", "Explicit ArchiMate or UML migration mappings")
+    .action(async (path: string, options: { check?: boolean; out?: string; mapping?: string }) => {
+      try {
+        const { migrateVersions } = await import("./versions-migrate/index.js");
+        console.log(JSON.stringify(await migrateVersions(path, { check: options.check, out: options.out, mappingFile: options.mapping }), null, 2));
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
+    });
+
   // engram.archi-mermaid/1 gate: strict by default.
   const archiExit = (err: { exitCode: number }) => { process.exit(err.exitCode === 0 ? 0 : 2); };
   const archi = program.command("archi").description("Validate and format engram.archi-mermaid/1 files").exitOverride(archiExit);

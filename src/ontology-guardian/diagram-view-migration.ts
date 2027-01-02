@@ -9,6 +9,7 @@ import type { Digest, Pin } from "./types.js";
 import type { MigrationOperation } from "./diagram-migrations.js";
 
 export const VIEW_SCHEMA_MIGRATION_ID = "engram:migration-view-schema-1-2" as const;
+export const VIEW_SCHEMA_MIGRATION_ID_0XY = "engram:migration-view-schema@0.1.0" as const;
 
 /**
  * Closed view-schema refusal vocabulary (separate-list choice F2-a). Each

@@ -60,24 +60,24 @@ function endpointsOf(node: IndexedNode, semantic: SemanticIndex) {
 }
 
 /** Builds the native semantic document of M-A; the tree must already be admitted. */
-export function deriveComparisonDocument(semantic: SemanticIndex, documentId: string): NativeSemanticDocument {
+export function deriveComparisonDocument(semantic: SemanticIndex, documentId: string, profile: string = PROFILE_REF): NativeSemanticDocument {
   type Entities = Record<string, NativeSemanticDocument["entities"][string]>;
   type Relations = Record<string, NativeSemanticDocument["relations"][string]>;
   type Ports = Record<string, NativeSemanticDocument["ports"][string]>;
   const entities: Entities = {}, relations: Relations = {}, ports: Ports = {};
   for (const node of semantic.nodes) {
     const id = node.recordId, type = `bpmn:${node.localType}`, attributes = attributesOf(node, semantic);
-    if (node.kind === "entity") entities[id] = { id, profile: PROFILE_REF, type, attributes };
+    if (node.kind === "entity") entities[id] = { id, profile, type, attributes };
     else if (node.kind === "port") {
-      ports[id] = { id, profile: PROFILE_REF, type, owner: node.parent?.recordId ?? "", name: node.id,
+      ports[id] = { id, profile, type, owner: node.parent?.recordId ?? "", name: node.id,
         direction: node.localType === "DataInput" ? "in" : "out", attributes };
-    } else relations[id] = { id, profile: PROFILE_REF, type, endpoints: endpointsOf(node, semantic), attributes };
+    } else relations[id] = { id, profile, type, endpoints: endpointsOf(node, semantic), attributes };
   }
   for (const node of semantic.nodes) {
     if (node.parent === undefined || node.slot === undefined) continue;
     const key = containmentKey(node.localId);
     relations[key] = {
-      id: key, profile: PROFILE_REF, type: `bpmn:${node.slot.declaringType}.${node.slot.name}`,
+      id: key, profile, type: `bpmn:${node.slot.declaringType}.${node.slot.name}`,
       endpoints: [{ role: "parent", target: node.parent.recordId }, { role: "child", target: node.recordId }],
       attributes: { index: indexAttribute(node.indexInSlot) },
     };
@@ -87,14 +87,14 @@ export function deriveComparisonDocument(semantic: SemanticIndex, documentId: st
     if (slotKinds(reference.slot.type, semantic.treeIndex).size < 2) continue;
     const key = referenceKey(reference.from.localId, reference.slot.name, reference.indexInSlot);
     relations[key] = {
-      id: key, profile: PROFILE_REF, type: `bpmn:${reference.slot.declaringType}.${reference.slot.name}`,
+      id: key, profile, type: `bpmn:${reference.slot.declaringType}.${reference.slot.name}`,
       endpoints: [{ role: "holder", target: reference.from.recordId },
         { role: "referent", target: reference.target.recordId }],
       attributes: { index: indexAttribute(reference.indexInSlot) },
     };
   }
   return {
-    documentId, schemaVersion: { ...DERIVED_SCHEMA_VERSION }, revision: 0, profileRefs: [PROFILE_REF],
+    documentId, schemaVersion: { ...DERIVED_SCHEMA_VERSION }, revision: 0, profileRefs: [profile],
     typeDefinitions: {}, entities, relations, ports, resources: {}, extensions: [],
   };
 }

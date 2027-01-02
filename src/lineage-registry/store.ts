@@ -32,13 +32,13 @@ import {
 } from "../metamodel/validate-common.js";
 import { validateIdentity } from "../metamodel/validate-syntax.js";
 import { isExactVersion } from "../ontology-guardian/admission.js";
-import { ARCHI1_DECLARATION, ARCHI_V1, ARCHI_V1_PIN, RECORD_ARCHI_V1 } from "../ontology-guardian/archi-profile.js";
+import { ARCHI1_DECLARATION } from "../ontology-guardian/archi-profile.js";
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { fromInternalDigest, pinsDigestOf, stableForHash, toInternalDigest } from "../ontology-guardian/digests.js";
 import { isDigest, type MappingFile, type Pin } from "../ontology-guardian/types.js";
 import { deepFreeze } from "../ontology-profile.js";
 import { bundleProfile, PROFILE_BUNDLE_SCHEMA_V1 } from "../profile-bundle.js";
-import { archiBootstrapColumns } from "./archi-bootstrap.js";
+import { archiBootstrapMismatch, legacyArchiBootstrapColumns } from "./archi-bootstrap.js";
 import {
   ARCHI_V1_BOOTSTRAP_KEY,
   LINEAGE_REGISTRATION_RIGHTS,
@@ -1240,10 +1240,7 @@ function derive(source: Source, accepted: Accepted, path: string, code: Code): D
  * byte, and no other row may be legacy or locked.
  */
 const BOOTSTRAP_TEXT = canonicalBytes(ARCHI1_DECLARATION);
-const BOOTSTRAP_COLUMNS = archiBootstrapColumns(
-  ARCHI_V1_BOOTSTRAP_KEY, ARCHI1_DECLARATION, ARCHI_V1_PIN, ARCHI_V1.artifactDigest,
-  RECORD_ARCHI_V1.digests!.pinsDigest, ARCHI1_DECLARATION.id,
-);
+const BOOTSTRAP_COLUMNS = legacyArchiBootstrapColumns();
 
 /** A fresh archi@1 row: the frozen built-in columns and a copy of the bytes, which no caller can share. */
 const bootstrapRow = (): LineageRegistryStoredRow =>
@@ -1296,10 +1293,9 @@ function hydrate(row: Row, root: string): Hydrated {
   const { columns, bytes } = row;
   const text = orNull(() => DECODER.decode(bytes));
   if (keyTextOf(columns) === BOOTSTRAP) {
-    for (const name of COLUMN_NAMES) {
-      if (!same(columns[name], BOOTSTRAP_COLUMNS[name])) refuse(INTEGRITY, `${root}.${name}`, "be the one of archi@1");
-    }
-    if (text !== BOOTSTRAP_TEXT) refuse(INTEGRITY, `${root}.pinnedRawBytes`, "be the declaration of archi@1");
+    const difference = archiBootstrapMismatch({ ...columns, pinnedRawBytes: bytes }, bootstrapRow());
+    if (difference !== undefined) refuse(INTEGRITY, `${root}.${difference}`,
+      difference === "pinnedRawBytes" ? "be the declaration of archi@1" : "be the one of archi@1");
     return recordOf(row, null);
   }
   if (sha256(bytes) !== columns.rawSha256) refuse(INTEGRITY, `${root}.rawSha256`, "be the SHA-256 of pinnedRawBytes");

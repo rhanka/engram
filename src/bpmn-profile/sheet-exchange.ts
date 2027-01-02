@@ -4,7 +4,7 @@
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import { cmp } from "../sheet-ontology/diagram-export-guards.js";
-import { importSheetTabsV2 } from "../sheet-ontology/sheet-export-v2.js";
+import { importSheetTabsV2, importSheetTabs0xy, type ImportSheetTabsV2Result } from "../sheet-ontology/sheet-export-v2.js";
 import type { SheetImportV2Bundle, SheetImportV2View } from "../sheet-ontology/sheet-import-v2.js";
 import { SheetV2Refusal } from "../sheet-ontology/sheet-rows-v2.js";
 import { SHEET_DIAGNOSTIC_CODES, type SheetCryptoPort, type SheetDiagnosticCode, type SheetTab } from "../sheet-ontology/types.js";
@@ -57,9 +57,9 @@ function readOptions(options: BpmnExchangeOptions): { readonly ok: true; readonl
   return { ok: true, crypto, opts: { ...options, crypto } };
 }
 
-function liftTabs(tabs: readonly SheetTab[], crypto: SheetCryptoPort): { readonly ok: true; readonly bundle: SheetImportV2Bundle } | BpmnExchangeRefusal {
+function liftTabs(tabs: readonly SheetTab[], crypto: SheetCryptoPort, current: boolean): { readonly ok: true; readonly bundle: SheetImportV2Bundle } | BpmnExchangeRefusal {
   if (tabs.length === 0) return fail("invalid-sheet-import-v2");
-  const lifted = importSheetTabsV2(tabs, crypto);
+  const lifted = current ? importSheetTabs0xy(tabs, crypto) as unknown as ImportSheetTabsV2Result : importSheetTabsV2(tabs, crypto);
   if (lifted instanceof LinkedRefusal) {
     return lifted instanceof DiPaintRefusal ? fail(lifted.reason, lifted) : fail(lifted instanceof SheetV2Refusal ? lifted.reason : undefined);
   }
@@ -85,12 +85,12 @@ function liftTabs(tabs: readonly SheetTab[], crypto: SheetCryptoPort): { readonl
   };
 }
 
-function resolveBundle(input: BpmnSheetExportInput, crypto: SheetCryptoPort): { readonly ok: true; readonly bundle: SheetImportV2Bundle } | BpmnExchangeRefusal {
+function resolveBundle(input: BpmnSheetExportInput, crypto: SheetCryptoPort, current: boolean): { readonly ok: true; readonly bundle: SheetImportV2Bundle } | BpmnExchangeRefusal {
   if (input === null || typeof input !== "object") return fail("invalid-sheet-import-v2");
-  if (Array.isArray(input)) return liftTabs(input, crypto);
+  if (Array.isArray(input)) return liftTabs(input, crypto, current);
   const hasRows = "rows" in input, hasDoc = "document" in input;
   if (hasRows && hasDoc) return fail("invalid-sheet-import-v2");
-  if (hasRows) return liftTabs([input as SheetTab], crypto);
+  if (hasRows) return liftTabs([input as SheetTab], crypto, current);
   if (hasDoc && "views" in input) return { ok: true, bundle: input as SheetImportV2Bundle };
   return fail("invalid-sheet-import-v2");
 }
@@ -120,7 +120,7 @@ export function exportBpmnSheet(input: BpmnSheetExportInput, options: BpmnExchan
   try {
     const cfg = readOptions(options);
     if (!cfg.ok) return cfg;
-    const resolved = resolveBundle(input, cfg.crypto);
+    const resolved = resolveBundle(input, cfg.crypto, cfg.opts.current === true);
     if (!resolved.ok) return resolved;
     const out = writeBpmnDiXml(resolved.bundle, cfg.opts);
     return out.ok ? out : fail(out.reason, out);
@@ -147,7 +147,7 @@ export function exchangeBpmnSheet(input: Uint8Array | BpmnSheetExportInput, opti
       if (out2.xml !== out1.xml) return fail("missing-inverse");
       return { ok: true, xml: out1.xml, bundle: first.bundle, rows: first.rows, projection: p0.projection };
     }
-    const resolved = resolveBundle(input, cfg.crypto); if (!resolved.ok) return resolved;
+    const resolved = resolveBundle(input, cfg.crypto, cfg.opts.current === true); if (!resolved.ok) return resolved;
     const out1 = writeBpmnDiXml(resolved.bundle, cfg.opts); if (!out1.ok) return fail(out1.reason, out1);
     const bytes1 = encode(out1.xml);
     const p1 = projectBpmnXml(bytes1, cfg.opts); if (!p1.ok) return p1;

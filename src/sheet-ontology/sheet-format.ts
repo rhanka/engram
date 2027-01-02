@@ -1,5 +1,5 @@
 // A1 (NOTE §6 row A1, §5): the Sheet `format` marker registry. The historical
-// `engram.sheet-diagram/1` spelling is PERMANENTLY accepted and IS canonical `0.1.0`; the draft
+// `engram.sheet-diagram/1` spelling remains available through the A6 default switch and maps to `0.1.0`; the draft
 // `/2` stays closed. C4 opens the explicit `0.2.0` codec. The legacy
 // envelope is one `info` event per tab (`nativeCode: "sheet-format-deprecated"`) carried inside the
 // closed `sheet-meta-field-invalid` union member, so no diagnostic code is added.

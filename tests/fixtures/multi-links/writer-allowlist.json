@@ -4462,5 +4462,23 @@
     "fingerprint": "77591d2b43ed8caf6043b31d27b1ec529edd2da8c9e4918fbfe1200fbf12551d",
     "reason": "Writes only the annotation-authority JSONL journal of questions and decisions",
     "count": 1
+  },
+  {
+    "file": "src/versions-migrate/index.ts",
+    "line": 167,
+    "owner": "writeCopy",
+    "kind": "raw-graph-writer",
+    "fingerprint": "fedb749a644ef451fdafe0283276c0eb3adaa4d492754118f587de349e3db751",
+    "reason": "Creates a file inside an isolated version-migration stage from verified editable bytes or a byte-for-byte copy.",
+    "count": 1
+  },
+  {
+    "file": "src/versions-migrate/index.ts",
+    "line": 209,
+    "owner": "migrateVersions",
+    "kind": "raw-graph-writer",
+    "fingerprint": "2305ad7f0cc67409add0123a325a988623e14082d5a55236cf576509aad82868",
+    "reason": "Creates the private rollback manifest beside the staged editable copy.",
+    "count": 1
   }
 ]

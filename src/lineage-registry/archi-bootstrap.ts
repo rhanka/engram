@@ -1,10 +1,10 @@
-import { ARCHI_0_2_0, ARCHI_0_2_0_PIN, ARCHI_ENTRY_0_2_0, type ARCHI1_DECLARATION } from "../ontology-guardian/archi-profile.js";
+import { ARCHI_0_2_0, ARCHI_0_2_0_PIN, ARCHI_ENTRY_0_2_0, ARCHI1_DECLARATION, ARCHI_V1, ARCHI_V1_PIN, RECORD_ARCHI_V1 } from "../ontology-guardian/archi-profile.js";
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { fromInternalDigest, toInternalDigest } from "../ontology-guardian/digests.js";
 import type { Digest, Pin } from "../ontology-guardian/types.js";
 import { deepFreeze } from "../ontology-profile.js";
 import { PROFILE_BUNDLE_SCHEMA_V1 } from "../profile-bundle.js";
-import { ARCHI_BOOTSTRAP_KEY_0_2_0, type LineageRegistryKey, type LineageRegistryStoredRow } from "./ports.js";
+import { ARCHI_BOOTSTRAP_KEY_0_2_0, ARCHI_V1_BOOTSTRAP_KEY, type LineageRegistryKey, type LineageRegistryStoredRow } from "./ports.js";
 
 export function archiBootstrapColumns(
   key: LineageRegistryKey,
@@ -62,6 +62,13 @@ export function archiBootstrapColumns(
   });
 }
 
+export function legacyArchiBootstrapColumns() {
+  return archiBootstrapColumns(
+    ARCHI_V1_BOOTSTRAP_KEY, ARCHI1_DECLARATION, ARCHI_V1_PIN, ARCHI_V1.artifactDigest,
+    RECORD_ARCHI_V1.digests!.pinsDigest, ARCHI1_DECLARATION.id,
+  );
+}
+
 /** Prepared row for the explicit Archi coordinate and the independent B1 envelope. */
 export function archiBootstrapRecord0xy(): LineageRegistryStoredRow {
   const declaration = ARCHI_0_2_0.declaration;
@@ -70,4 +77,15 @@ export function archiBootstrapRecord0xy(): LineageRegistryStoredRow {
     ARCHI_ENTRY_0_2_0.record.digests!.pinsDigest, declaration.id,
   );
   return Object.freeze({ ...columns, pinnedRawBytes: new TextEncoder().encode(canonicalBytes(declaration)) });
+}
+
+/** Compare the complete detached bytes and every column of a governed lock. */
+export function archiBootstrapMismatch(row: Record<string, unknown>, expected: LineageRegistryStoredRow): string | undefined {
+  const { pinnedRawBytes, ...columns } = expected;
+  for (const [name, value] of Object.entries(columns)) {
+    if (!Object.hasOwn(row, name) || canonicalBytes(row[name]) !== canonicalBytes(value)) return name;
+  }
+  const supplied = row.pinnedRawBytes;
+  if (!(supplied instanceof Uint8Array) || !Buffer.from(supplied).equals(pinnedRawBytes)) return "pinnedRawBytes";
+  return Object.keys(row).find(name => !Object.hasOwn(expected, name));
 }

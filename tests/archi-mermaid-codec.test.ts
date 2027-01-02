@@ -1703,3 +1703,31 @@ describe("engram.archi-mermaid/1 — Round 2 review regression suite (B1, M1, M2
     }
   });
 });
+
+it("reports retired Mermaid formats as unsupported in the current codec", async () => {
+  const { parseArchiMermaid0xy, formatArchiMermaid0xy } = await import("../src/archi-mermaid/index.js");
+  const text = unwrapPrint(JOINT_R2);
+  const expected = { ok: false, diagnostics: [{ code: "mermaid-strict-unsupported" }] };
+  expect(parseArchiMermaid0xy(text)).toMatchObject(expected);
+  expect(formatArchiMermaid0xy(text)).toMatchObject(expected);
+});
+
+it("reopens a migrated Archi Mermaid source and seals the current carrier", async () => {
+  const { migrateArchiMermaid } = await import("../src/versions-migrate/archi.js");
+  const { parseArchiMermaid0xy, printArchiMermaid0xy, encodeArchiCarrier0xy, decodeArchiCarrier0xy } = await import("../src/archi-mermaid/index.js");
+  const text = migrateArchiMermaid(unwrapPrint(JOINT_R2))!;
+  const parsed = parseArchiMermaid0xy(text);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+  const triple = parsed.value;
+  expect(triple.document).toMatchObject({ profileRefs: ["archi@0.2.0"], schemaVersion: "0.2.0" });
+  expect(printArchiMermaid0xy(triple)).toEqual({ ok: true, value: text });
+  const view = triple.views[0]!.viewId.slice("view:".length);
+  const encoded = encodeArchiCarrier0xy({ text, view, collapsed: [] });
+  if (!encoded.ok) throw new Error(JSON.stringify(encoded.diagnostics));
+  const frame = encoded.value;
+  expect(decodeArchiCarrier0xy(frame)).toMatchObject({ ok: true, value: { text, view } });
+  const normalized = "\r\n" + frame.trimEnd().split("\n").map(line => "  " + line + "  ").join("\r\n") + "\r\n\r\n";
+  expect(decodeArchiCarrier0xy(normalized)).toMatchObject({ ok: true, value: { text, view } });
+  expect(decodeArchiCarrier0xy(frame.replace("flowchart", "graph"))).toMatchObject({ ok: false, diagnostics: [{ code: "mermaid-strict-unsupported" }] });
+  expect(decodeArchiCarrier0xy(frame.replace(/sha256=[a-f0-9]{64}/, "sha256=" + "0".repeat(64)))).toMatchObject({ ok: false, diagnostics: [{ code: "carrier-digest-mismatch" }] });
+});

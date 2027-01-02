@@ -18,7 +18,7 @@
 // id. Record insertion order never changes report bytes: every map iteration
 // below walks UTF-16-sorted keys, including attribute maps.
 import { canonicalBytes, sha256Hex } from "./canonical.js";
-import { checkViewShape } from "./diagram-view-shape.js";
+import { checkViewShape, checkViewShape0xy } from "./diagram-view-shape.js";
 import { resolveViewSchemaVersion } from "./diagram-schemas.js";
 import {
   boundaryPreflightRefusal,
@@ -199,7 +199,7 @@ function orderedOperations(operations: readonly MigrationOperation[], migrationI
   const groups = ["profileRefs", "typeDefinitions", "entities", "relations", "ports", "views"];
   const rank = (path: string): number => { const index = groups.indexOf(path.split(".")[0]!); return index < 0 ? groups.length : index; };
   const compare = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
-  return operations.map(operation => ({ ...operation, specRef: operation.specRef ?? (migrationId === GENERIC_MIGRATION_ID ? "§3.13.1" : "§3.13.2 + §3.13.1 common contract") }))
+  return operations.map(operation => ({ ...operation, specRef: operation.specRef ?? ((migrationId === GENERIC_MIGRATION_ID || migrationId === GENERIC_MIGRATION_ID_0XY) ? "§3.13.1" : "§3.13.2 + §3.13.1 common contract") }))
     .sort((a, b) => rank(a.path) - rank(b.path) || compare(a.path, b.path) || compare(a.action, b.action) || compare(a.detail ?? "", b.detail ?? ""));
 }
 
@@ -609,9 +609,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Structural validation of one committed retained view. Returns the first
  * offending path, or null when the view holds the pinned shape.
  */
-export function checkRetainedView(view: MigView, entities: Readonly<Record<string, MigEntity>>): string | null {
+export function checkRetainedView(view: MigView, entities: Readonly<Record<string, MigEntity>>, current = false): string | null {
   if (!isRecord(view)) return "views.<record>";
-  const shape = checkViewShape(view);
+  const shape = current ? checkViewShape0xy(view) : checkViewShape(view);
   if (shape !== null) return `views.${view.viewId}.${shape}`;
   const top = closedKeys(view as unknown as Record<string, unknown>, VIEW_TOP_FIELDS);
   if (top !== null) return `views.${view.viewId}.${top}`;
@@ -741,6 +741,7 @@ function checkSourceViews(source: MigDocument): string | null {
  * no retained view supplies an explicit empty set.
  */
 export interface ProfileViewOptions {
+  readonly currentReport?: boolean;
   readonly viewSchemas: Readonly<Record<string, Pin>>;
 }
 
@@ -874,6 +875,7 @@ export function multiplicityStruct(lower: number, upper: number): MigAttribute {
 // ---------------------------------------------------------------------------
 
 export const GENERIC_MIGRATION_ID = "engram:migration-generic-1-2" as const;
+export const GENERIC_MIGRATION_ID_0XY = "engram:migration-generic@0.1.0" as const;
 
 /** Explicitly authorized presentation slots and their view bounds (§3.2.2). */
 const TEXT_SLOT_BOUNDS: Readonly<Record<string, number>> = {
@@ -924,15 +926,16 @@ export function migrateGenericV1ToV2(source: MigDocument, options: GenericMigrat
   source = transactionSnapshot(source, options.views);
   const from: Pin = { id: "generic", version: "1.0.0", contentDigest: GENERIC_V1_CONTENT };
   const to: Pin = { id: "generic", version: "2.0.0", contentDigest: GENERIC_V2.contentDigest };
+  const migrationId = options.currentReport ? GENERIC_MIGRATION_ID_0XY : GENERIC_MIGRATION_ID;
   const ops: MigrationOperation[] = [];
   const declared = new Set<string>();
   const fail = (path: string, reason: MigrationRefusalReason, detail?: string): MigrationRefusal =>
-    refuse(GENERIC_MIGRATION_ID, from, to, source, ops,
+    refuse(migrationId, from, to, source, ops,
       detail === undefined ? [{ path, reason }] : [{ path, reason, detail }]);
 
   const viewGate = checkViewSchemaGates(source, options.viewSchemas);
   if (viewGate.length > 0) {
-    return refuse(GENERIC_MIGRATION_ID, from, to, source, ops,
+    return refuse(migrationId, from, to, source, ops,
       viewGate as [UnmigratedItem, ...UnmigratedItem[]]);
   }
   const sourceViewFailure = checkSourceViews(source);
@@ -1260,10 +1263,10 @@ export function migrateGenericV1ToV2(source: MigDocument, options: GenericMigrat
   const stray = checkTargetClean(target, "generic@1", "generic@2");
   if (stray !== null) return fail(stray, "incompatible-attribute-schema");
   return commitMigration({
-    migrationId: GENERIC_MIGRATION_ID, from, to,
+    migrationId, from, to,
     originalSha256: sha256Hex(canonicalBytes(source)),
     originalCanonical: structuredClone(source),
-    operations: orderedOperations(ops, GENERIC_MIGRATION_ID), unmigrated: [],
+    operations: orderedOperations(ops, migrationId), unmigrated: [],
     ...(Object.keys(presentationMoves).length > 0 ? { presentationMoves } : {}),
     ...(foldSeeds.length > 0 ? { foldSeeds: [...foldSeeds].sort() } : {}),
     ...(source.typeDefinitions !== undefined ? { residuals: nextDefinitions } : {}),
@@ -1298,6 +1301,7 @@ function stripMigratedSlots(
 // ---------------------------------------------------------------------------
 
 export const ARCHIMATE_MIGRATION_ID = "engram:migration-archimate-1-2" as const;
+export const ARCHIMATE_MIGRATION_ID_0XY = "engram:migration-archimate@0.1.0" as const;
 
 /** Closed §3.13.2 input: one entity reference → catalogue type map. */
 export interface ArchimateMigrationMapping {
@@ -1312,10 +1316,11 @@ export function migrateArchimateV1ToV2(
   if (boundary !== null) return boundary;
   const from: Pin = { id: "archimate", version: "1.0.0", contentDigest: ARCHIMATE_V1_CONTENT };
   const to: Pin = { id: "archimate", version: "2.0.0", contentDigest: ARCHIMATE_V2.contentDigest };
+  const migrationId = options.currentReport ? ARCHIMATE_MIGRATION_ID_0XY : ARCHIMATE_MIGRATION_ID;
   const ops: MigrationOperation[] = [];
   const declared = new Set<string>();
   const fail = (path: string, reason: MigrationRefusalReason, detail?: string): MigrationRefusal =>
-    refuse(ARCHIMATE_MIGRATION_ID, from, to, source, ops,
+    refuse(migrationId, from, to, source, ops,
       detail === undefined ? [{ path, reason }] : [{ path, reason, detail }]);
 
   if (!isRecord(mapping) || Object.keys(mapping).length !== 1 || !Object.hasOwn(mapping, "entityTypes") ||
@@ -1325,7 +1330,7 @@ export function migrateArchimateV1ToV2(
   const entityTypes = mapping.entityTypes;
   const viewGate = checkViewSchemaGates(source, options.viewSchemas);
   if (viewGate.length > 0) {
-    return refuse(ARCHIMATE_MIGRATION_ID, from, to, source, ops,
+    return refuse(migrationId, from, to, source, ops,
       viewGate as [UnmigratedItem, ...UnmigratedItem[]]);
   }
   const sourceViewFailure = checkSourceViews(source);
@@ -1547,10 +1552,10 @@ export function migrateArchimateV1ToV2(
   const stray = checkTargetClean(target, "archimate@1", "archimate@2");
   if (stray !== null) return fail(stray, "incompatible-attribute-schema");
   return commitMigration({
-    migrationId: ARCHIMATE_MIGRATION_ID, from, to,
+    migrationId, from, to,
     originalSha256: sha256Hex(canonicalBytes(source)),
     originalCanonical: structuredClone(source),
-    operations: orderedOperations(ops, ARCHIMATE_MIGRATION_ID), unmigrated: [],
+    operations: orderedOperations(ops, migrationId), unmigrated: [],
     ...(source.typeDefinitions !== undefined ? { residuals: nextDefinitions } : {}),
     outcome: "ok", target,
   }, declared);
@@ -1561,6 +1566,7 @@ export function migrateArchimateV1ToV2(
 // ---------------------------------------------------------------------------
 
 export const UML_MIGRATION_ID = "engram:migration-uml-1-2" as const;
+export const UML_MIGRATION_ID_0XY = "engram:migration-uml@0.1.0" as const;
 
 export interface UmlMigrationInput {
   readonly stereotypes: Readonly<Record<string, string>>;
@@ -1610,15 +1616,16 @@ export function migrateUmlV1ToV2(source: MigDocument, input: UmlMigrationInput, 
   if (boundary !== null) return boundary;
   const from: Pin = { id: "uml", version: "1.0.0", contentDigest: UML_V1_CONTENT };
   const to: Pin = { id: "uml", version: "2.0.0", contentDigest: UML_V2.contentDigest };
+  const migrationId = options.currentReport ? UML_MIGRATION_ID_0XY : UML_MIGRATION_ID;
   const ops: MigrationOperation[] = [];
   const declared = new Set<string>();
   const fail = (path: string, reason: MigrationRefusalReason, detail?: string): MigrationRefusal =>
-    refuse(UML_MIGRATION_ID, from, to, source, ops,
+    refuse(migrationId, from, to, source, ops,
       detail === undefined ? [{ path, reason }] : [{ path, reason, detail }]);
 
   const viewGate = checkViewSchemaGates(source, options.viewSchemas);
   if (viewGate.length > 0) {
-    return refuse(UML_MIGRATION_ID, from, to, source, ops,
+    return refuse(migrationId, from, to, source, ops,
       viewGate as [UnmigratedItem, ...UnmigratedItem[]]);
   }
   const sourceViewFailure = checkSourceViews(source);
@@ -1805,10 +1812,10 @@ export function migrateUmlV1ToV2(source: MigDocument, input: UmlMigrationInput, 
   const stray = checkTargetClean(target, "uml@1", "uml@2");
   if (stray !== null) return fail(stray, "incompatible-attribute-schema");
   return commitMigration({
-    migrationId: UML_MIGRATION_ID, from, to,
+    migrationId, from, to,
     originalSha256: sha256Hex(canonicalBytes(source)),
     originalCanonical: structuredClone(source),
-    operations: orderedOperations(ops, UML_MIGRATION_ID), unmigrated: [],
+    operations: orderedOperations(ops, migrationId), unmigrated: [],
     ...(source.typeDefinitions !== undefined ? { residuals: nextDefinitions } : {}),
     outcome: "ok", target,
   }, declared);

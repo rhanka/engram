@@ -1306,3 +1306,88 @@ describe("archi@1 strict Mermaid (.mmd) ingestion M2 & M3 (tier E)", () => {
     }
   });
 });
+
+it("issues and verifies current Archi bindings with the local executor fixture", async () => {
+  const { ingestArchitecture0xy, verifyArchiBinding0xy, checkArchiExecutor0xy } = await import("../src/ontology-guardian/archi-ingest.js");
+  const { migrateArchiMermaid } = await import("../src/versions-migrate/archi.js");
+  const text = migrateArchiMermaid(readText("joint-r2/architecture.mmd"))!;
+  const profiles: string[] = [];
+  const ds = createFakeDsPort({ validateProfile: profile => {
+    profiles.push((profile as { id: string }).id);
+    return [];
+  } });
+  const result = ingestArchitecture0xy({ repository: "fixture", commit: "0".repeat(40) }, {
+    readAt: (_commit, path) => path === ARCHI_MMD_PATH ? text : null,
+    ds,
+    write: createMemoryArchiWriter(),
+  });
+  if (result.outcome !== "accepted") throw new Error(JSON.stringify(result));
+  expect(profiles).toEqual(["archi@0.2.0"]);
+  expect(result.acceptance).toMatchObject({
+    format: "engram.archi-acceptance/0.1.0",
+    documentPin: { version: "0.2.0", revision: FIX_DOC.revision },
+    bindings: [expect.objectContaining({ version: "0.1.0", revision: FIX_DOC.revision }),
+      expect.anything(), expect.anything(), expect.anything()],
+  });
+  expect(checkArchiAcceptanceShape(result.acceptance, true)).toBeNull();
+  const document = JSON.parse(result.files["document.json"]!);
+  const manifest = JSON.parse(result.files["manifest.json"]!);
+  const view = JSON.parse(result.files["views/roles.json"]!);
+  const binding = JSON.parse(result.files["bindings/roles.json"]!);
+  expect(binding.viewPin).toMatchObject({ version: "0.3.0", revision: view.revision });
+  expect(verifyArchiBinding0xy({ document, view, binding })).toEqual({ outcome: "ok" });
+  for (const pin of ["documentPin", "viewPin"]) {
+    expect(verifyArchiBinding0xy({ document, view, binding: { ...binding, [pin]: { ...binding[pin], version: "0.1.0" } } }))
+      .toMatchObject({ outcome: "refused", stage: "pins" });
+  }
+  expect(verifyArchiBinding0xy({ document, view, binding: { ...binding, viewPin: { ...binding.viewPin, revision: view.revision + 1 } } }))
+    .toMatchObject({ outcome: "refused", stage: "pins" });
+  expect(checkArchiExecutor0xy(document, { ...manifest, profilePins: null }, ds)[0]?.code).toBe("archi-pin-mismatch");
+  expect(checkArchiExecutor0xy(document, { ...manifest, profilePins: FIX_MANIFEST.profilePins }, ds)[0]?.code).toBe("incompatible_version");
+  expect(checkArchiExecutor0xy(document, {
+    ...manifest, profilePins: [{ ...manifest.profilePins[0], contentDigest: "0".repeat(64) }],
+  }, ds)[0]?.code).toBe("digest-mismatch");
+});
+
+it("reports each bad current binding pin once", async () => {
+  const { ingestArchitecture0xy, verifyArchiBinding0xy } = await import("../src/ontology-guardian/archi-ingest.js");
+  const { migrateArchiMermaid } = await import("../src/versions-migrate/archi.js");
+  const text = migrateArchiMermaid(readText("joint-r2/architecture.mmd"))!;
+  const result = ingestArchitecture0xy({ repository: "fixture", commit: COMMIT_A }, {
+    readAt: (_commit, path) => path === ARCHI_MMD_PATH ? text : null,
+    ds: createFakeDsPort(),
+    write: createMemoryArchiWriter(),
+  });
+  if (result.outcome !== "accepted") throw new Error(JSON.stringify(result));
+  const document = JSON.parse(result.files["document.json"]!);
+  const view = JSON.parse(result.files["views/roles.json"]!);
+  const binding = JSON.parse(result.files["bindings/roles.json"]!);
+  binding.cardsPin.contentDigest = "0".repeat(64);
+  binding.viewSchemaPin.contentDigest = "0".repeat(64);
+  const refused = verifyArchiBinding0xy({ document, view, binding });
+  if (refused.outcome !== "refused") throw new Error("Expected a binding refusal");
+  expect(refused.scopes.flatMap(scope => scope.diagnostics.map(d => d.path)).sort())
+    .toEqual(["/cardsPin", "/viewSchemaPin"]);
+});
+
+it("refuses current generic records at the pins stage even without a legend view", async () => {
+  const { ingestArchitecture0xy } = await import("../src/ontology-guardian/archi-ingest.js");
+  const { parseArchiMermaid0xy } = await import("../src/archi-mermaid/index.js");
+  const { migrateArchiMermaid } = await import("../src/versions-migrate/archi.js");
+  const parsed = parseArchiMermaid0xy(migrateArchiMermaid(readText("joint-r2/architecture.mmd"))!);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+  const { document, manifest, views } = parsed.value;
+  const generic = { id: "entity:unbound-legend", profile: "generic@0.3.0", type: "legend", attributes: {} };
+  const files = new Map([
+    [ARCHI_MANIFEST_PATH, JSON.stringify(toRepoRelativeManifest(manifest as unknown as ArchiManifest))],
+    [".engram/architecture/document.json", JSON.stringify({ ...document, entities: { ...document.entities, [generic.id]: generic } })],
+    ...views.map(view => [`.engram/architecture/view-specs/${view.viewId.slice(5)}.json`, JSON.stringify(view)] as const),
+  ]);
+  expect(ingestArchitecture0xy({ repository: "fixture", commit: COMMIT_A }, {
+    readAt: (_commit, path) => files.get(path),
+    ds: createFakeDsPort(),
+    write: createMemoryArchiWriter(),
+  })).toMatchObject({ outcome: "refused", stage: "pins", scopes: [{
+    diagnostics: [expect.objectContaining({ code: "archi-pin-mismatch", path: "/profilePins" })],
+  }] });
+});

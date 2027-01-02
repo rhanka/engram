@@ -2,7 +2,8 @@
 // §4 stage order, §6): document gates, metamodel resolution, candidate keys,
 // per-bucket value encoding, then the row half in ./diagram-export-rows.js.
 // Zero `node:*` imports. `value-codec.js` keeps its untouched Lot S5 state.
-import type { NativeSemanticDocument, NativeViewDocument } from "../ontology-guardian/diagram-native-types.js";
+import { checkSemanticShape0xy } from "../ontology-guardian/diagram-document-shape.js";
+import type { NativeSemanticDocument, NativeSemanticDocument0xy, NativeViewDocument } from "../ontology-guardian/diagram-native-types.js";
 import type { DiagramProfileProjection } from "../ontology-guardian/digests.js";
 import { attributeSchemasOf, encodeAttributes, encodeEndpoints, roleSchemasOf } from "./value-codec.js";
 import { isRecord } from "./metamodel-rows.js";
@@ -44,9 +45,9 @@ function projectionOf(value: unknown): DiagramProfileProjection | null {
 }
 
 /** §1.2/§3.1: the `meta | engram.diagram` mapping, table order, sorted pin list, `viewSchemaVersion` stripped. */
-function markerFor(D: NativeSemanticDocument, meta: DiagramTabMeta | undefined, primary: ResolvedMetamodel, extra: readonly { metamodel: string; ref: string; contentDigest?: string }[], selfContained: boolean): Record<string, unknown> {
+function markerFor(D: NativeSemanticDocument, meta: DiagramTabMeta | undefined, primary: ResolvedMetamodel, extra: readonly { metamodel: string; ref: string; contentDigest?: string }[], selfContained: boolean, current: boolean): Record<string, unknown> {
   const rest = Object.entries(meta ?? {}).filter(([k]) => !OWN_FIELDS.has(k) && !(k === "semanticSourceTab" && selfContained));
-  const raw: Record<string, unknown> = { format: "engram.sheet-diagram/1", documentId: D.documentId, schemaVersion: D.schemaVersion, revision: D.revision,
+  const raw: Record<string, unknown> = { format: current ? "engram.sheet-diagram/0.2.0" : "engram.sheet-diagram/1", documentId: D.documentId, schemaVersion: D.schemaVersion, revision: D.revision,
     metamodel: primary.metamodel, ref: primary.ref, contentDigest: meta?.contentDigest ?? primary.contentDigest,
     profileRefs: D.profileRefs.length > 0 ? [...D.profileRefs] : [primary.profileId], ...(meta?.semanticSourceTab !== undefined && !selfContained ? { semanticSourceTab: meta.semanticSourceTab } : {}),
     ...Object.fromEntries(rest), ...(extra.length > 0 ? { extraMetamodels: extra } : {}) };
@@ -62,10 +63,23 @@ function viewHeader(source: NativeViewDocument, version: string, presentation: R
 }
 
 export function exportDiagramToSheetRows(bundle: PortableDiagramBundle, resolver: MetamodelResolver, options?: ExportDiagramOptions): ExportDiagramResult {
+  return exportDiagramRows(bundle, resolver, options, false);
+}
+
+/** Writer for current self-contained semantic rows. View rows are assembled by the C4 writer. */
+export function exportSemanticRows0xy(document: NativeSemanticDocument0xy, resolver: MetamodelResolver, options?: ExportDiagramOptions): ExportDiagramResult {
+  return exportDiagramRows({ document } as unknown as PortableDiagramBundle, resolver, options, true);
+}
+
+function exportDiagramRows(bundle: PortableDiagramBundle, resolver: MetamodelResolver, options: ExportDiagramOptions | undefined, current: boolean): ExportDiagramResult {
   const tab = options?.tabName;
   const mkErr: Mk = (code: SheetDiagnosticCode, subjectRef: string, message: string, path = "", row = 2): SheetDiagnostic => ({ origin: "engram", severity: "error", code, nativeCode: code, path, subjectRef, message, row, column: 2, ...(tab === undefined ? {} : { tab }) });
   const stop = (ds: readonly SheetDiagnostic[]): ExportDiagramResult => ({ ok: false, diagnostics: sortDiagnostics(ds) });
-  const level1 = checkDocumentGates(bundle, mkErr);
+  const level1 = current ? [] : checkDocumentGates(bundle, mkErr);
+  if (current) {
+    const issue = checkSemanticShape0xy(bundle.document);
+    if (issue !== null) return stop([mkErr("sheet-semantic-shape-invalid", "", issue, toPointer(issue))]);
+  }
   if (level1.length > 0) return stop(level1);
   const { document: D, view: V } = bundle;
   if ("views" in bundle) return stop([mkErr("sheet-format-unsupported", D.documentId, "use the explicit multi-view writer")]);
@@ -76,7 +90,7 @@ export function exportDiagramToSheetRows(bundle: PortableDiagramBundle, resolver
   if (!collected.ok) return stop(collected.diagnostics);
   const bijection = diagramBijection(V, mkErr);
   if (!bijection.ok) return stop(bijection.diagnostics);
-  const marker = markerFor(D, bundle.meta, primary, extra, options?.selfContained === true);
+  const marker = markerFor(D, bundle.meta, primary, extra, options?.selfContained === true, current);
   // §3.4: the link only survives a self-contained export that does not set `selfContained`.
   const linked = marker["semanticSourceTab"] !== undefined && options?.selfContained !== true;
   const presentation = V === undefined ? undefined : ordered({ ...(V.presentation as unknown as Record<string, unknown>), ...(bijection.kept === null ? {} : { diagram: bijection.kept }) }) as Record<string, unknown>;
