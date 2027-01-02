@@ -1,5 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import { detect } from "./detect.js";
 import { inspectInputScope, resolveConfiguredInputScopeSelection } from "./input-scope.js";
@@ -57,6 +57,7 @@ export interface ConfiguredDataprepOptions {
   scope?: EngramInputScopeMode;
   scopeSource?: InputScopeSource;
   scopeOptions?: { scope?: string; all?: boolean };
+  extraExcludes?: string[];
   semanticPrepare?: (
     detection: DetectionResult,
     options: SemanticPreparationOptions,
@@ -200,30 +201,36 @@ function mergeDetections(detections: DetectionResult[], root: string): Detection
   });
 }
 
-function isInside(path: string, root: string): boolean {
-  const resolvedPath = resolve(path);
-  const resolvedRoot = resolve(root);
-  const rel = relative(resolvedRoot, resolvedPath);
-  return rel === "" || (!rel.startsWith("..") && !rel.startsWith(sep) && rel !== "..");
+function canonicalPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
 }
 
 export function applyConfiguredExcludes(
   detection: DetectionResult,
   config: NormalizedProjectConfig,
+  profilePath = config.profile.resolvedPath,
 ): DetectionResult {
   const { excludeRoots } = buildConfiguredDetectionInputs(config);
+  const metadataPaths = new Set([...new Set([config.sourcePath, config.profile.resolvedPath, profilePath])]
+    .filter(Boolean).map(canonicalPath));
+  const included = (filePath: string) => !excludeRoots.some((root) => {
+    const rel = relative(root, filePath);
+    return !isAbsolute(rel) && !rel.startsWith("..");
+  }) && !metadataPaths.has(canonicalPath(filePath));
   const files = Object.fromEntries(
     Object.entries(detection.files).map(([fileType, filePaths]) => [
       fileType,
-      filePaths.filter((filePath) => !excludeRoots.some((excludeRoot) => isInside(filePath, excludeRoot))),
+      filePaths.filter(included),
     ]),
   ) as Record<string, string[]>;
   return recomputeDetection({
     ...detection,
     files,
-    skipped_sensitive: detection.skipped_sensitive.filter(
-      (filePath) => !excludeRoots.some((excludeRoot) => isInside(filePath, excludeRoot)),
-    ),
+    skipped_sensitive: detection.skipped_sensitive.filter(included),
   });
 }
 
@@ -348,9 +355,11 @@ export async function runConfiguredDataprep(
       candidateFiles: inventory.candidateFiles,
       candidateRoot: inventory.scope.git_root ?? detectRoot,
       scope: inventory.scope,
+      extraExcludes: options.extraExcludes,
+      extraExcludeRoot: resolvedRoot,
     });
   });
-  const detection = applyConfiguredExcludes(mergeDetections(rootDetections, resolvedRoot), projectConfig);
+  const detection = applyConfiguredExcludes(mergeDetections(rootDetections, resolvedRoot), projectConfig, profile.sourcePath);
   const semanticPrepare = options.semanticPrepare ?? prepareSemanticDetection;
   const semanticPreparation = await semanticPrepare(detection, {
     transcriptOutputDir: paths.transcriptsDir,

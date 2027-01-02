@@ -15,7 +15,7 @@ import {
   rmdirSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
-import { join, resolve, dirname, extname, basename } from "node:path";
+import { join, resolve, dirname, extname, basename, relative, sep } from "node:path";
 import { homedir, platform } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Command } from "commander";
@@ -32,6 +32,7 @@ import type {
   TypedEntityOccurrenceV1,
 } from "./types.js";
 import { runConfiguredDataprep, type ProfileState } from "./configured-dataprep.js";
+import { loadConfiguredValidationContext, loadProfileStateContext, loadProfileValidationContext } from "./profile-validation-context.js";
 import {
   inspectInputScope,
   resolveCliInputScopeSelection,
@@ -498,20 +499,6 @@ function printScopeInspection(
     ...scope.warnings.map((warning) => `- warning: ${warning}`),
     ...(scope.recommendation ? [`- recommendation: ${scope.recommendation}`] : []),
   ].join("\n"));
-}
-
-function loadCliProfileContext(profileStatePath: string): {
-  profileState: ProfileState;
-  profile: NormalizedOntologyProfile;
-  projectConfig?: NormalizedProjectConfig;
-} {
-  const profileDir = dirname(resolve(profileStatePath));
-  const projectConfigPath = join(profileDir, "project-config.normalized.json");
-  return {
-    profileState: readJson<ProfileState>(profileStatePath),
-    profile: readJson<NormalizedOntologyProfile>(join(profileDir, "ontology-profile.normalized.json")),
-    ...(existsSync(projectConfigPath) ? { projectConfig: readJson<NormalizedProjectConfig>(projectConfigPath) } : {}),
-  };
 }
 
 function printOntologyPatchResult(result: {
@@ -1054,7 +1041,8 @@ Rules:
 ${HOOK_REBUILD_RULE}
 `;
 
-const ANTIGRAVITY_WORKFLOW = `---
+function antigravityWorkflow(skillPath: string): string {
+  return `---
 command: /engram
 description: Turn any folder of files into a navigable knowledge graph
 ---
@@ -1062,10 +1050,11 @@ description: Turn any folder of files into a navigable knowledge graph
 # Workflow: engram
 
 ## Steps
-Follow the engram skill installed at ~/.gemini/config/skills/engram/SKILL.md to run the full TypeScript-backed pipeline.
+Follow the engram skill installed at ${skillPath} to run the full TypeScript-backed pipeline.
 
 If no path argument is given, use \`.\` (current directory).
 `;
+}
 
 const KIRO_STEERING = `---
 inclusion: always
@@ -1089,6 +1078,8 @@ const AIDER_WORKING_FILE_FALLBACK = `function workingFile(name) {
 }`;
 
 const AIDER_SEMANTIC_SECTION = `#### Part B - Semantic extraction (sequential extraction on Aider)
+
+If the prepared assistant-extract-instructions.md exists, follow it and run nothing else. The generic extraction JSON is for projects without a profile.
 
 **Fast path:** If detection found zero docs, papers, and images (code-only corpus), skip Part B entirely and go straight to Part C. AST handles code - there is nothing for semantic extraction to do.
 
@@ -1143,7 +1134,7 @@ Process each uncached file one at a time. For each file:
    - \`confidence_score\` is REQUIRED on every edge: EXTRACTED=1.0, INFERRED=0.6-0.9, AMBIGUOUS=0.1-0.3
 3. Accumulate the results across all files.
 
-Write the accumulated result to \`.engram/.engram_semantic_new.json\` using this exact schema:
+Write the accumulated result to \`.engram/.engram_semantic_new.json\` using this exact schema for projects without a profile:
 
 \`\`\`json
 {"nodes":[{"id":"filestem_entityname","label":"Human Readable Name","file_type":"code|document|paper|image","source_file":"relative/path","source_location":null,"source_url":null,"captured_at":null,"author":null,"contributor":null}],"edges":[{"source":"node_id","target":"node_id","relation":"calls|implements|references|cites|conceptually_related_to|shares_data_with|semantically_similar_to|rationale_for","confidence":"EXTRACTED|INFERRED|AMBIGUOUS","confidence_score":1.0,"source_file":"relative/path","source_location":null,"weight":1.0}],"hyperedges":[{"id":"snake_case_id","label":"Human Readable Label","nodes":["node_id1","node_id2","node_id3"],"relation":"participate_in|implement|form","confidence":"EXTRACTED|INFERRED","confidence_score":0.75,"source_file":"relative/path"}],"input_tokens":0,"output_tokens":0}
@@ -1441,7 +1432,10 @@ export function cursorUninstall(projectDir: string = "."): void {
  * Extracted from antigravityInstall so the project-scoped install path can
  * call it too.
  */
-function _antigravityWriteRulesWorkflows(projectDir: string): void {
+function _antigravityWriteRulesWorkflows(
+  projectDir: string,
+  skillPath = "~/.gemini/config/skills/engram/SKILL.md",
+): void {
   const rulePath = join(projectDir, ANTIGRAVITY_RULE_PATH);
   mkdirSync(dirname(rulePath), { recursive: true });
   if (existsSync(rulePath)) {
@@ -1458,17 +1452,18 @@ function _antigravityWriteRulesWorkflows(projectDir: string): void {
   }
 
   const workflowPath = join(projectDir, ANTIGRAVITY_WORKFLOW_PATH);
+  const workflow = antigravityWorkflow(skillPath);
   mkdirSync(dirname(workflowPath), { recursive: true });
   if (existsSync(workflowPath)) {
     const content = readFileSync(workflowPath, "utf-8");
-    if (content === ANTIGRAVITY_WORKFLOW) {
+    if (content === workflow) {
       console.log(`engram Antigravity workflow already current at ${resolve(workflowPath)} (no change)`);
     } else {
-      writeFileSync(workflowPath, ANTIGRAVITY_WORKFLOW, "utf-8");
+      writeFileSync(workflowPath, workflow, "utf-8");
       console.log(`engram Antigravity workflow refreshed at ${resolve(workflowPath)}`);
     }
   } else {
-    writeFileSync(workflowPath, ANTIGRAVITY_WORKFLOW, "utf-8");
+    writeFileSync(workflowPath, workflow, "utf-8");
     console.log(`engram Antigravity workflow written to ${resolve(workflowPath)}`);
   }
 }
@@ -1930,7 +1925,7 @@ export function projectInstall(platformName: string, projectDir: string = "."): 
     // Project-scoped Antigravity install: write project SKILL.md + rules +
     // workflows.
     const skillDst = writeProjectSkill(canonical, projectDir);
-    _antigravityWriteRulesWorkflows(projectDir);
+    _antigravityWriteRulesWorkflows(projectDir, relative(projectDir, skillDst).split(sep).join("/"));
     printProjectGitAddHint([
       projectScopeRoot(skillDst, projectDir),
       join(projectDir, ".agents"),
@@ -2881,11 +2876,7 @@ export async function main(): Promise<void> {
     .option("--json", "Print JSON instead of markdown")
     .action(async (opts) => {
       const { validateProfileExtraction, profileValidationResultToMarkdown } = await import("./profile-validate.js");
-      const context = loadCliProfileContext(opts.profileState);
-      const extraction = readJson<unknown>(opts.input);
-      const registryPath = join(dirname(resolve(opts.profileState)), "registry-extraction.json");
-      const registryExtraction = existsSync(registryPath) ? readJson<Extraction>(registryPath) : undefined;
-      const result = validateProfileExtraction(extraction, { ...context, registryExtraction });
+      const result = validateProfileExtraction(readJson<unknown>(opts.input), loadProfileValidationContext(opts.profileState));
       if (opts.json) {
         console.log(JSON.stringify(result, null, 2));
       } else {
@@ -3068,7 +3059,7 @@ export async function main(): Promise<void> {
     .requiredOption("--out <path>", "Report markdown output path")
     .action(async (opts) => {
       const { buildProfileReport } = await import("./profile-report.js");
-      const context = loadCliProfileContext(opts.profileState);
+      const context = loadProfileStateContext(opts.profileState);
       const report = buildProfileReport({
         profileState: context.profileState,
         profile: context.profile,
@@ -3089,7 +3080,7 @@ export async function main(): Promise<void> {
     .option("--descriptions <path>", "Path to wiki description sidecar index JSON")
     .action(async (opts) => {
       const { compileOntologyOutputs } = await import("./ontology-output.js");
-      const context = loadCliProfileContext(opts.profileState);
+      const context = loadProfileStateContext(opts.profileState);
       const descriptions = loadWikiDescriptionSidecarIndex(opts.descriptions);
       const { authorityProjectRoot } = await import("./annotation-authority/collection.js");
       const { collisionDecider } = await import("./annotation-authority/identities.js");
@@ -3781,7 +3772,25 @@ export async function main(): Promise<void> {
         if (opts.semantic) {
           semanticWasMergedByAssistant = [paths.scratch.semantic, resolveEngramPaths({ root }).scratch.semantic]
             .includes(resolve(opts.semantic));
-          semanticExtraction = makeExtractionPortable(ensureCliExtractionShape(readJson<Partial<Extraction>>(opts.semantic)), root);
+          const input = ensureCliExtractionShape(readJson<Partial<Extraction>>(opts.semantic));
+          const { discoverAssistantProfileConfig } = await import("./assistant-extraction.js");
+          const configPath = discoverAssistantProfileConfig(root);
+          if (configPath) {
+            const { validateProfileExtraction, profileValidationResultToMarkdown } = await import("./profile-validate.js");
+            const context = await loadConfiguredValidationContext(configPath, root, opts.out ? paths.stateDir : undefined).catch((error: unknown) => {
+              console.warn(`[engram extract] Could not validate semantic input against the configured profile: ${String(error)}`);
+              return undefined;
+            });
+            if (context) {
+              const validation = validateProfileExtraction(input, { ...context, semanticImport: true });
+              const issues = validation.issues.filter(({ severity, code }) => severity === "error" || code === "no_profile_items");
+              if (issues.length > 0) {
+                console.warn(`[engram extract] Semantic input has profile validation findings:
+${profileValidationResultToMarkdown({ ...validation, issues })}`);
+              }
+            }
+          }
+          semanticExtraction = makeExtractionPortable(input, root);
           writeJson(paths.scratch.semantic, semanticExtraction);
         } else if (opts.backend) {
           const backend = String(opts.backend).trim().toLowerCase();
@@ -3799,6 +3808,18 @@ export async function main(): Promise<void> {
           // assistant harness) can complete the semantic step without
           // mixing API key paths.
           if (backend === "claude-cli") {
+            const { discoverAssistantProfileConfig, formatAssistantPath, prepareProfileAssistantExtraction } = await import("./assistant-extraction.js");
+            const configPath = discoverAssistantProfileConfig(root);
+            if (configPath) {
+              const instructionsPath = await prepareProfileAssistantExtraction(root, {
+                configPath,
+                stateDir: opts.out ? paths.stateDir : undefined,
+                scopeOptions: { scope: opts.scope, all: opts.all },
+                extraExcludes: opts.exclude,
+              });
+              console.log(`[engram extract] --backend claude-cli: no provider API key read; wrote assistant instructions to ${formatAssistantPath(instructionsPath)}`);
+              return;
+            }
             const { annotationClaimPrompt } = await import("./profile-prompts.js");
             const textSemanticFiles = [
               ...(rawDetection.files.document ?? []),

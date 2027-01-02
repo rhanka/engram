@@ -721,6 +721,7 @@ export interface DetectOptions {
    *
    */
   extraExcludes?: string[] | null;
+  extraExcludeRoot?: string;
 }
 
 interface ManifestEntry {
@@ -773,7 +774,7 @@ export function detect(root: string, options?: DetectOptions): DetectionResult {
     for (const raw of options.extraExcludes) {
       const parsed = parseEngramignoreLine(raw);
       if (!parsed) continue;
-      ignorePatterns.push({ anchor: rootResolved, pattern: parsed.pattern, negated: parsed.negated });
+      ignorePatterns.push({ anchor: options.extraExcludeRoot ?? rootResolved, pattern: parsed.pattern, negated: parsed.negated });
     }
   }
   const convertedDir = paths.convertedDir;

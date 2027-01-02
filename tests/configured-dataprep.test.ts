@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -29,6 +29,10 @@ function makeProject(): string {
 
 function allFiles(detection: DetectionResult): string[] {
   return Object.values(detection.files).flat();
+}
+
+function documentDetection(files: string[], skipped_sensitive: string[] = []): DetectionResult {
+  return { files: { document: files }, total_files: files.length, total_words: 0, needs_graph: false, warning: null, skipped_sensitive };
 }
 
 afterEach(() => {
@@ -89,6 +93,66 @@ describe("configured ontology dataprep", () => {
     expect(allFiles(filtered)).toContain(join(root, "derived", "extracted-images", "diagram.png"));
     expect(allFiles(filtered)).not.toContain(join(root, "derived", "full-page-screenshots", "page-001.png"));
     expect(filtered.total_files).toBe(2);
+  });
+
+  it("preserves main exclusions when an excluded directory is a link", () => {
+    const root = makeProject();
+    const config = loadProjectConfig(join(root, "engram.yaml"));
+    const manuals = join(root, "raw", "manuals");
+    const link = join(root, "manuals-link");
+    symlinkSync(manuals, link, "junction");
+    config.inputs.exclude = [link];
+    const manual = join(manuals, "manual.md");
+    const linked = join(link, "manual.md");
+    expect(allFiles(applyConfiguredExcludes(documentDetection([manual, linked]), config))).toEqual([manual]);
+  });
+
+  it.skipIf(process.platform === "win32")("preserves main exclusions when a corpus link targets an excluded file", () => {
+    const root = makeProject();
+    const config = loadProjectConfig(join(root, "engram.yaml"));
+    mkdirSync(join(root, "tmp"), { recursive: true });
+    const draft = join(root, "tmp", "draft.md");
+    writeFileSync(draft, "Draft");
+    const link = join(root, "raw", "manuals", "approved.md");
+    symlinkSync(draft, link);
+    expect(allFiles(applyConfiguredExcludes(documentDetection([link, draft]), config))).toEqual([link]);
+  });
+
+  it.skipIf(process.platform === "win32")("preserves main exclusions when an excluded link targets a corpus file", () => {
+    const root = makeProject();
+    const config = loadProjectConfig(join(root, "engram.yaml"));
+    mkdirSync(join(root, "tmp"), { recursive: true });
+    const manual = join(root, "raw", "manuals", "manual.md");
+    const link = join(root, "tmp", "reference.md");
+    symlinkSync(manual, link);
+    expect(allFiles(applyConfiguredExcludes(documentDetection([manual, link]), config))).toEqual([manual]);
+  });
+
+  it("preserves main exclusions for annotated skipped paths under a linked workspace", () => {
+    const root = makeProject();
+    mkdirSync(join(root, "tmp"), { recursive: true });
+    const link = join(root, "linked-workspace");
+    symlinkSync(root, link, "junction");
+    const config = loadProjectConfig(join(link, "engram.yaml"));
+    const annotation = " [office conversion requires async - use pipeline]";
+    const excluded = join(link, "tmp", "draft.docx") + annotation;
+    const included = join(link, "raw", "manuals", "manual.docx") + annotation;
+    expect(applyConfiguredExcludes(documentDetection([], [excluded, included]), config).skipped_sensitive).toEqual([included]);
+  });
+
+  it("ignores empty config and ontology paths instead of excluding the working directory", () => {
+    const config = loadProjectConfig(join(makeProject(), "engram.yaml"));
+    config.sourcePath = "";
+    config.profile.resolvedPath = "";
+    const path = process.cwd();
+    expect(applyConfiguredExcludes(documentDetection([], [path]), config, "").skipped_sensitive).toEqual([path]);
+  });
+
+  it.runIf(process.platform === "win32")("keeps files on another drive outside excluded roots", () => {
+    const config = loadProjectConfig(join(makeProject(), "engram.yaml"));
+    config.inputs.exclude = ["C:\\tmp"];
+    const file = "D:\\tmp\\manual.md";
+    expect(allFiles(applyConfiguredExcludes(documentDetection([file]), config))).toEqual([file]);
   });
 
   it("runs dataprep through configured roots and writes profile artifacts", async () => {
