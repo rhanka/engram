@@ -177,6 +177,8 @@ try {
   fs.cpSync(path.join(root, 'engram-memory', 'dist'), path.join(scratch, 'engram-memory', 'dist'), { recursive: true });
   fs.cpSync(path.join(root, 'engram-memory', 'contracts', 'dist'), path.join(scratch, 'engram-memory', 'contracts', 'dist'), { recursive: true });
   fs.mkdirSync(path.join(scratch, 'tests'));
+  const archimateManifest = path.join('tests', 'fixtures', 'pinned-sources', 'archimate-m1', 'manifest.json');
+  fs.cpSync(path.join(root, archimateManifest), path.join(scratch, archimateManifest));
   fs.copyFileSync(path.join(root, 'tests/ontology-guardian-g0-typeproof.test.ts'), path.join(scratch, 'tests/ontology-guardian-g0-typeproof.test.ts'));
   for (const file of ['package.json', 'tsconfig.json', 'tsconfig.g0-types.json']) fs.copyFileSync(path.join(root, file), path.join(scratch, file));
   fs.symlinkSync(path.join(root, 'node_modules'), path.join(scratch, 'node_modules'));

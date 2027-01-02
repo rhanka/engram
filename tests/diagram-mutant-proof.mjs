@@ -321,6 +321,8 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "diagram-type-proof-"));
 try {
   fs.cpSync(path.join(root, "src"), path.join(scratch, "src"), { recursive: true });
   fs.mkdirSync(path.join(scratch, "tests"));
+  const archimateManifest = path.join("tests", "fixtures", "pinned-sources", "archimate-m1", "manifest.json");
+  fs.cpSync(path.join(root, archimateManifest), path.join(scratch, archimateManifest));
   fs.copyFileSync(path.join(root, "tests/ontology-guardian-diagram-typeproof.test.ts"), path.join(scratch, "tests/ontology-guardian-diagram-typeproof.test.ts"));
   for (const file of ["tsconfig.json", "tsconfig.diagram-types.json"]) fs.copyFileSync(path.join(root, file), path.join(scratch, file));
   fs.symlinkSync(path.join(root, "node_modules"), path.join(scratch, "node_modules"));
