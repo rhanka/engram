@@ -1,0 +1,36 @@
+{
+  "id": "bk-bakery-delivery-manual",
+  "format": "document-long/0.1.0",
+  "prefixe": "bk-",
+  "titre": "Bakery delivery manual",
+  "reference": "BAK-01",
+  "version": "1",
+  "date": "2026-01-01",
+  "langue": "en",
+  "statut": "draft",
+  "original": "prior",
+  "diffusion": "interne",
+  "autresVolumes": [
+    {
+      "id": "mix-f87",
+      "numero": "2",
+      "titre": "Mixing manual",
+      "reference": "BAK-02"
+    }
+  ],
+  "parties": [
+    {
+      "id": "bk-a4",
+      "fichier": "chapter.json"
+    }
+  ],
+  "parcours": [
+    {
+      "id": "bk-h9",
+      "titre": "Dispatch",
+      "etapes": [
+        "bk-j5"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,174 @@
+{
+  "id": "bk-a4",
+  "genre": "chapitre",
+  "numero": "1",
+  "titre": "Morning shift",
+  "corps": [
+    {
+      "id": "bk-j5",
+      "type": "titre",
+      "niveau": 2,
+      "numero": "1.1",
+      "texte": "Dispatch"
+    },
+    {
+      "id": "bk-n2",
+      "type": "titre",
+      "niveau": 3,
+      "numero": "1.1.1",
+      "texte": "Loading"
+    },
+    {
+      "id": "bk-x8~origin",
+      "type": "paragraphe",
+      "texte": "Cool the loaves before packing."
+    },
+    {
+      "id": "bk-y7",
+      "type": "tableau",
+      "titre": "Delivery rounds",
+      "nomLigne": [
+        "m8"
+      ],
+      "colonnes": [
+        {
+          "cle": "m8",
+          "titre": "Route"
+        }
+      ],
+      "lignes": [
+        {
+          "id": "bk-w6",
+          "cellules": {
+            "m8": "Early round"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bk-q7",
+      "type": "figure",
+      "numero": "1.1",
+      "legende": "Loading sequence",
+      "question": "How are trays loaded?",
+      "genre": "processus",
+      "lecture": "Load trays before leaving.",
+      "boites": [
+        {
+          "id": "bk-v9",
+          "mots": "Load trays",
+          "forme": "étape",
+          "type": "business-process",
+          "colonne": 0,
+          "ligne": 0,
+          "parent": null
+        }
+      ],
+      "liens": []
+    },
+    {
+      "id": "bk-u1",
+      "type": "titre",
+      "niveau": 2,
+      "numero": "1.2",
+      "texte": "Returns"
+    }
+  ],
+  "trace": [
+    {
+      "bloc": "bk-a4",
+      "etat": "ajouté",
+      "raison": "Written for the dispatch shift.",
+      "sources": [],
+      "valeurs": []
+    },
+    {
+      "bloc": "bk-j5",
+      "etat": "ajouté",
+      "raison": "Written for the dispatch shift.",
+      "sources": [],
+      "valeurs": []
+    },
+    {
+      "bloc": "bk-n2",
+      "etat": "ajouté",
+      "raison": "Written for the dispatch shift.",
+      "sources": [],
+      "valeurs": []
+    },
+    {
+      "bloc": "bk-x8",
+      "etat": "gardé",
+      "sources": [],
+      "valeurs": [],
+      "origine": [
+        {
+          "source_file": "previous.txt",
+          "page": 1,
+          "section": "Packing",
+          "paragraph_id": "packing-a",
+          "quote": "Cool the loaves before packing."
+        }
+      ]
+    },
+    {
+      "bloc": "bk-y7",
+      "etat": "ajouté",
+      "raison": "Written for the dispatch shift.",
+      "sources": [],
+      "valeurs": []
+    },
+    {
+      "bloc": "bk-q7",
+      "etat": "ajouté",
+      "raison": "Written for the dispatch shift.",
+      "sources": [],
+      "valeurs": []
+    },
+    {
+      "bloc": "bk-u1",
+      "etat": "ajouté",
+      "raison": "Written for the dispatch shift.",
+      "sources": [],
+      "valeurs": []
+    }
+  ],
+  "points": [
+    {
+      "id": "bk-k4",
+      "type": "point-ouvert",
+      "bloc": "bk-x8",
+      "texte": "Which crate should we use?",
+      "pourquoi": "Crates differ in capacity.",
+      "hypothese": "Use a deep crate.",
+      "quiRepond": "Dispatcher",
+      "etat": "ouvert",
+      "reponse": null,
+      "portee": {
+        "blocs": [],
+        "objets": []
+      },
+      "reprend": null,
+      "options": [
+        {
+          "id": "bk-c3",
+          "libelle": "Deep crate",
+          "consequence": "Carry larger orders."
+        },
+        {
+          "id": "bk-l2",
+          "libelle": "Shallow crate",
+          "consequence": "Keep loaves in one layer."
+        }
+      ],
+      "recommandee": "bk-c3",
+      "renvois": [
+        {
+          "mots": "crate",
+          "volume": "mix-f87",
+          "vers": "mix-y03"
+        }
+      ]
+    }
+  ]
+}

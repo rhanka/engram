@@ -42,6 +42,18 @@ describe("commands run from another directory", () => {
     expect(result.errors).toEqual([]);
   });
 
+  it("refuses the old document format and tells the author how to update it", async () => {
+    const dir = emptyDirectory();
+    const volume = JSON.parse(readFileSync(resolve("tests/fixtures/long-document/volume.json"), "utf8"));
+    writeFileSync(join(dir, "volume.json"), JSON.stringify({ ...volume, format: "document-long/1" }));
+
+    const result = await runCli(["document", "check", "volume.json"], dir);
+    expect(result.exitCode).toBe(1);
+    expect(result.errors).toEqual([
+      expect.stringContaining('Expected "document-long/0.1.0". Set the manifest\'s "format" field to "document-long/0.1.0"'),
+    ]);
+  });
+
   it("checks and reads an explicit project path", async () => {
     const dir = emptyDirectory();
     const project = join(dir, "project");
