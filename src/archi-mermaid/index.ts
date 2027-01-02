@@ -2064,7 +2064,9 @@ function parseOrRefuse(
         if (kw === "format") {
           if (seenFormat) failParse("mermaid-strict-duplicate", idx, "Duplicate format line.", subjectRef);
           if (rest !== `engram.archi-mermaid/${codec}`) {
-            failParse("mermaid-strict-annotation-unknown", idx, `Unsupported format '${rest}'.`, subjectRef);
+            const code = codec !== "1" && rest.startsWith("engram.archi-mermaid/")
+              ? "mermaid-strict-unsupported" : "mermaid-strict-annotation-unknown";
+            failParse(code, idx, `Unsupported format '${rest}'.`, subjectRef);
           }
           seenFormat = true;
         } else if (kw === "document") {
