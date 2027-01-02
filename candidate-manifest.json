@@ -1,10 +1,10 @@
 {
   "builtAgainstPreCandidateSha256": "1c96bada2a749155f29aae763fa73ea6379c385d619f70614110f59b6b10b730",
-  "engramSourceCommit": "378179d38a7e44cd820976c220c8fa4f64b09bf1",
+  "engramSourceCommit": "6ba724e16b3f9333c704c52173f2753bfff008cf",
   "tarball": {
     "filename": "sentropic-engram-0.39.0.tgz",
-    "sha256": "4ccd2d504fb6ec02c76f6b584b9e70997a34a9ec5a768909736b68b43e4fd6c7",
-    "integrity": "sha512-vNM2WxTuo7NdtPCUhe8Un331nDnL69XME8R1poqjbFXFV38BjS8fIeRVYn+iOnfAtkuEnFvFyE/84ip4efU01g=="
+    "sha256": "991b9674e40b5d78f4fc0940cc94c988dc3f6777e20bc0283edc39508fdae431",
+    "integrity": "sha512-THc6EfbrUn+4Dh1p8wYAFiADj1gBJOiJyVogzdmRIK2dBZJTciTGPqCnG6PYE6FJ0zRQz54HIQKcl5kzKdX7DA=="
   },
   "exports": {
     ".": {
@@ -120,7 +120,7 @@
   "registryArtifacts": {
     "registry/entries.v1.json": "ba2f64d3540815ae8d025251af7956b1e9b96486a1f09b6950e2b1c3cf70ac3c",
     "registryEntryDigest": "b56039a701c441ed752b8cfb1dc4eb3500245cb26fd59a08ae9b475ce17d3cf0",
-    "registry/publisher-assets.v1.json": "a3eb2cb6ecf5cd57a49c448885f70240b3fb4d2b5ce674db54f581e99e1566f4",
+    "registry/publisher-assets.v1.json": "e2ccfcd645591f98baf5d0daf6d48006d2c915a21b6c0ac6be44a2396bdbdd43",
     "dist/registry/manifest.js": "e18dcc9efc2138070a97b11e6e712ced624c2491c4c1440a4f4a6e3a88c8390f",
     "dist/registry/provider-manifest.js": "a88ae7f11e96475422674fb28b05966c64ba1e71b950e3cc78327cebc34c1ade",
     "dist/registry/base-manifest.json": "a0c484fecac059254a33f92c966070d85f690a4835e97cac814510c6124d542b",
