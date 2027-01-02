@@ -22,6 +22,15 @@ const canonicalSchema = "engram.profile-bundle/0.1.0";
 const historicalDigest = "25df3e725a69ad444805b91c2469167e1423c4f2294aaaec8c06c5b6c2ef366f";
 const wrongDigest = "f".repeat(64);
 const exactProfile = profile.replace('"2"', '"0.1.7"');
+const openerpRefusal = {
+  ok: false, status: "refused", refusalCode: "unsupported_profile_version",
+  errors: [{ path: "version",
+    message: "This OpenERP version is reserved for historical verification. Use the working openerp@0.1.0 declaration to issue a new bundle." }],
+};
+const retiredVersions = [
+  2, 3, "2", "3", "1.0", "2.0", "3.0",
+  "1.0.0", "2.0.0", "3.0.0", "1.0.1", "2.0.1", "3.0.1", "0.2.0",
+];
 
 function openerpInputs(version: string | number) {
   const scalar = JSON.stringify(version);
@@ -53,14 +62,21 @@ describe("profile bundle format version", () => {
     })).toBe(false);
   });
 
-  it.each([2, "2", "2.0.0", "0.2.0"])("refuses new issuance of reserved OpenERP version %j", (version) => {
+  it.each(retiredVersions)("refuses new issuance of retired OpenERP version %j", (version) => {
     for (const write of [bundleProfile, bundleProfileCanonical]) {
       for (const [form, input] of Object.entries(openerpInputs(version))) {
-        expect(write(input), form).toMatchObject({
-          ok: false, status: "refused", refusalCode: "unsupported_profile_version",
-          errors: [{ path: "version", message: expect.stringContaining("Use the working openerp@0.1.0") }],
-        });
+        expect(write(input), form).toMatchObject(openerpRefusal);
       }
+    }
+  });
+
+  it.each([1, "1"])("keeps OpenERP %j in the legacy format for P1–7 replay", (version) => {
+    for (const [form, input] of Object.entries(openerpInputs(version))) {
+      const replay = requireBundle(bundleProfile(input));
+      expect(verifyProfileBundle(replay), form).toEqual({
+        ok: true, schema: historicalSchema, digest: replay.digest,
+      });
+      expect(bundleProfileCanonical(input), form).toMatchObject(openerpRefusal);
     }
   });
 
@@ -107,20 +123,22 @@ describe("profile bundle format version", () => {
       .toEqual({ ok: false, code: "digest-mismatch" });
   });
 
-  it("verifies the working OpenERP bundle and refuses a bundle issued at the reserved alias", () => {
+  it("verifies the working OpenERP bundle", () => {
     const current = requireBundle(bundleProfileCanonical(OPENERP_PROFILE_V1));
     expect(current.profilePin).toMatchObject({ id: "openerp", version: "0.1.0" });
     expect(verifyProfileBundle(current)).toEqual({ ok: true, schema: canonicalSchema, digest: current.digest });
+  });
 
+  it.each([...retiredVersions, [[1]], [["0.1.0"]]])("refuses a self-consistent bundle at disallowed OpenERP version %j", (version) => {
     const { schema: _schema, digest: _digest, profilePin: _pin, predecessor: _predecessor, ...old } = frozenF4;
-    const documentProjection = { ...buildOpenerpSuccessorV2(), version: "0.2.0" };
-    const profile = normalizeOntologyProfile(documentProjection);
+    const documentProjection = { ...buildOpenerpSuccessorV2(), version, default_language: "fr" };
+    const profile = normalizeOntologyProfile({ ...documentProjection, version: version as string | number });
     const preimage = { schema: historicalSchema, document: documentProjection, registries: old.registries, registriesMode: old.registriesMode };
     const legacy = {
       ...old, schema: historicalSchema, documentProjection, profile, profileVersion: profile.version,
       profileHash: profile.profile_hash, digest: digestOfPreimage(preimage),
     };
-    expect(verifyProfileBundle(legacy)).toEqual({ ok: false, code: "digest-mismatch" });
+    expect.soft(verifyProfileBundle(legacy)).toEqual({ ok: false, code: "digest-mismatch" });
     const metadata = {
       schema: canonicalSchema,
       profilePin: { id: profile.id, version: profile.version, contentDigest: profile.profile_hash },
