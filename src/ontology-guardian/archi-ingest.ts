@@ -753,8 +753,12 @@ function ingestVersionedArchitecture(input: ArchiIngestInput, ports: ArchiIngest
     );
   }
 
-  } else if (viewSpecs.some(spec => spec.legend) && !hasGenericPin) {
-    stage2Diags.push(makeArchiDiagnostic("archi-pin-mismatch", "/profilePins", doc.documentId, "An Archi legend requires the current generic profile pin."));
+  } else if (!hasGenericPin && (
+    Object.values(doc.entities).some(entity => entity.profile === "generic@0.3.0") ||
+    Object.values(doc.relations).some(relation => relation.profile === "generic@0.3.0") ||
+    viewSpecs.some(spec => spec.legend !== undefined)
+  )) {
+    stage2Diags.push(makeArchiDiagnostic("archi-pin-mismatch", "/profilePins", doc.documentId, "Generic records and Archi legends require the current generic profile pin."));
   }
 
   if (stage2Diags.length > 0) {
@@ -910,10 +914,10 @@ function ingestVersionedArchitecture(input: ArchiIngestInput, ports: ArchiIngest
   const docLocal = doc.documentId.slice("document:".length);
   const revision = doc.revision;
   const directory = `architecture/${docLocal}/r${revision}`;
-  const version = (rev: number) => current ? { version: "0.1.0", revision: rev } : { version: String(rev) };
+  const version = (rev: number, triple: string) => current ? { version: triple, revision: rev } : { version: String(rev) };
   const documentPin = {
     id: doc.documentId,
-    ...version(revision),
+    ...version(revision, "0.2.0"),
     contentDigest: digestOfPreimage(doc),
   };
   const semanticCategoryPins: readonly Pin[] = manifest.profilePins.filter((p) => p.id === "generic");
@@ -928,7 +932,7 @@ function ingestVersionedArchitecture(input: ArchiIngestInput, ports: ArchiIngest
     const viewLocal = spec.viewId.slice("view:".length);
     const viewPin = {
       id: spec.viewId,
-      ...version(current ? sourceView.revision : revision),
+      ...version(current ? sourceView.revision : revision, DIAGRAM_VIEW_SCHEMA_0_3_0.pin.version),
       contentDigest: digestOfPreimage(sourceView),
     };
     const viewBinding = {
@@ -947,7 +951,7 @@ function ingestVersionedArchitecture(input: ArchiIngestInput, ports: ArchiIngest
     };
     const bindingPin = {
       id: `binding:${viewLocal}`,
-      ...version(revision),
+      ...version(revision, "0.1.0"),
       contentDigest: digestOfPreimage(viewBinding),
     };
     bindingPins.push(bindingPin);
@@ -1101,11 +1105,11 @@ export function verifyArchiBinding0xy(input: Omit<ArchiVerifyBindingInput, "docu
 
 function verifyVersionedBinding(input: ArchiVerifyBindingInput, current: boolean): { readonly outcome: "ok" } | ArchiRefusal {
   const { document, view, binding } = input;
-  const revisionMatches = (pin: Pin, revision: number) => current
-    ? pin.version === "0.1.0" && (pin as ArchiViewBinding0xy["documentPin"]).revision === revision
+  const revisionMatches = (pin: Pin, revision: number, triple: string) => current
+    ? pin.version === triple && (pin as ArchiViewBinding0xy["documentPin"]).revision === revision
     : pin.version === String(revision);
-  const cardsPin = current ? ARCHI_CARDS_PIN_0_1_0 : ARCHI_CARDS_PIN;
-  const viewSchemaPin = current ? DIAGRAM_VIEW_SCHEMA_0_3_0.pin : DIAGRAM_VIEW_SCHEMA_V2.pin;
+  const cardsPin = ARCHI_CARDS_PIN;
+  const viewSchemaPin = DIAGRAM_VIEW_SCHEMA_V2.pin;
   const contractPin = current ? DIAGRAM_PRESENTATION_PIN_0_1_0 : CONTRACT_PIN;
   const rawViewId = typeof binding?.viewId === "string" && binding.viewId.length > 0 ? binding.viewId : "view:unknown";
   const viewLocal = rawViewId.startsWith("view:")
@@ -1137,7 +1141,7 @@ function verifyVersionedBinding(input: ArchiVerifyBindingInput, current: boolean
 
   if (
     binding.documentPin.id !== document.documentId ||
-    !revisionMatches(binding.documentPin, document.revision) ||
+    !revisionMatches(binding.documentPin, document.revision, "0.2.0") ||
     binding.documentPin.contentDigest !== digestOfPreimage(document)
   ) {
     pinDiags.push(
@@ -1152,7 +1156,7 @@ function verifyVersionedBinding(input: ArchiVerifyBindingInput, current: boolean
 
   if (
     binding.viewPin.id !== view.viewId ||
-    !revisionMatches(binding.viewPin, view.revision) ||
+    !revisionMatches(binding.viewPin, view.revision, DIAGRAM_VIEW_SCHEMA_0_3_0.pin.version) ||
     binding.viewPin.contentDigest !== digestOfPreimage(view)
   ) {
     pinDiags.push(
@@ -1165,11 +1169,11 @@ function verifyVersionedBinding(input: ArchiVerifyBindingInput, current: boolean
     );
   }
 
-  if (
+  if (!current && (
     binding.cardsPin.id !== cardsPin.id ||
     binding.cardsPin.version !== cardsPin.version ||
     binding.cardsPin.contentDigest !== cardsPin.contentDigest
-  ) {
+  )) {
     pinDiags.push(
       makeArchiDiagnostic(
         "archi-pin-mismatch",
@@ -1180,11 +1184,11 @@ function verifyVersionedBinding(input: ArchiVerifyBindingInput, current: boolean
     );
   }
 
-  if (
+  if (!current && (
     binding.viewSchemaPin.id !== viewSchemaPin.id ||
     binding.viewSchemaPin.version !== viewSchemaPin.version ||
     binding.viewSchemaPin.contentDigest !== viewSchemaPin.contentDigest
-  ) {
+  )) {
     pinDiags.push(
       makeArchiDiagnostic(
         "archi-pin-mismatch",
