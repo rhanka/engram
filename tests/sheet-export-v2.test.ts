@@ -112,8 +112,10 @@ it("reissues baseline cards, typedefs and the full native metamodel tab", async 
   for (const tab of tabs) {
     for (const row of tab.rows) {
       if (row[1]?.startsWith("view:")) row[2] = row[2]!.replace("b".repeat(64), presentationDigest);
+      if (row[1] === "typedef:typedef:fx") row[2] = row[2]!.replace("attributes:\n", "attributes:\n  - kind: text\n    name: type\n");
     }
     tab.rows.push(["entity", "entity:qualified", "type: generic@2:node\nattributes: {}"]);
+    tab.rows.push(["entity", "entity:custom", 'type: typedef:fx\nattributes: { type: "ops@example.com:8080" }']);
   }
   const metamodels = node.buildNativeMetamodelRows();
   if (!metamodels.ok) throw metamodels.diagnostics;
@@ -122,6 +124,7 @@ it("reissues baseline cards, typedefs and the full native metamodel tab", async 
   expect(converted.at(-1)).toEqual(notes);
   expect(JSON.stringify(converted[0])).toContain("profile: generic@0.3.0");
   expect(JSON.stringify(converted[0])).not.toContain("generic@2");
+  expect(JSON.stringify(converted[0])).toContain("ops@example.com:8080");
   expect(JSON.stringify(converted.find(tab => tab.name === "_engram_metamodels"))).toContain("archimate-compact-0.1.0");
   expect(node.importSheetTabs0xy(converted)).toMatchObject({ ok: true });
 });

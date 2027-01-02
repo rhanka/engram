@@ -15,7 +15,7 @@ import type { SheetTab } from "../sheet-ontology/types.js";
 import { splitCellParts } from "../sheet-ontology/yaml-cell.js";
 import { stringifyYamlCell } from "../sheet-ontology/yaml-emit.js";
 
-import { migrateNativeDiagram, migratePresentation, rewriteTypes, targetProfile, type NativeVersionMappings } from "./native.js";
+import { migrateNativeDiagram, migratePresentation, migrateQualifiedType, rewriteTypes, targetProfile, type NativeVersionMappings } from "./native.js";
 import { migrateMetamodelTab } from "./metamodel-tab.js";
 import { isDiagramTab, METAMODELS_TAB } from "../sheet-ontology/workbook-validate.js";
 import { sheetIndexTuples } from "../sheet-ontology/workbook-0xy.js";
@@ -104,7 +104,8 @@ function convertTab(tab: SheetTab, decoded: ReturnType<typeof decodeTab>, baseli
       semantic.delete(row.key);
       next = value;
     } else if (row.type === "entity" || row.type === "relation" || row.key.startsWith("port:") || row.key.startsWith("typedef:")) {
-      const rewritten = rewriteTypes(next) as Record<string, unknown>;
+      const rewritten = row.key.startsWith("typedef:") ? rewriteTypes(next) as Record<string, unknown> : { ...next };
+      if (typeof next.type === "string") rewritten.type = migrateQualifiedType(next.type);
       if (typeof next.profile === "string") rewritten.profile = targetProfile(next.profile).profileId;
       if (JSON.stringify(rewritten) !== JSON.stringify(next)) next = rewritten;
     }
