@@ -45,6 +45,24 @@
     "count": 1
   },
   {
+    "file": "src/assistant-extraction.ts",
+    "line": 59,
+    "owner": "prepareProfileAssistantExtraction",
+    "kind": "raw-graph-writer",
+    "fingerprint": "3260d88881cfc91753fe9f721b581a22b3c5fd15dffe5a51dafe2368a5a91eb6",
+    "reason": "Write the assistant profile prompt markdown",
+    "count": 1
+  },
+  {
+    "file": "src/assistant-extraction.ts",
+    "line": 63,
+    "owner": "prepareProfileAssistantExtraction",
+    "kind": "raw-graph-writer",
+    "fingerprint": "0a545814d5a7b7675e1d3657bac3d3a27ec4f2757eb6b996524eb72f57422935",
+    "reason": "Write the assistant handoff instructions markdown",
+    "count": 1
+  },
+  {
     "file": "src/conversations.ts",
     "line": 407,
     "owner": "buildConversationsExtraction",
@@ -1783,10 +1801,10 @@
   },
   {
     "file": "src/cli.ts",
-    "line": 1486,
+    "line": 1473,
     "owner": "_antigravityWriteRulesWorkflows",
     "kind": "raw-graph-writer",
-    "fingerprint": "a88f9819e9b86bec8d6261e21c934c2d9ba9e7318e512058904361b4efbcf321",
+    "fingerprint": "1b5370fed6509da3732a997f8e91a62456106a206e86b8d2af072bd70ffd62fa",
     "reason": "Install Antigravity workflow markdown, not graph data",
     "count": 2
   },
