@@ -61,11 +61,7 @@ import {
   SAP_REGISTER,
   recomputeMappingDigest,
 } from "../src/ontology-guardian/openerp-mappings.js";
-import {
-  SUCCESSOR_V2_DIGESTS,
-  VERSION_ONLY_V2_DIGESTS,
-  buildOpenerpSuccessorV2,
-} from "../src/ontology-guardian/openerp-registry.js";
+import { SUCCESSOR_V2_DIGESTS, VERSION_ONLY_V2_DIGESTS, buildOpenerpSuccessorV2 } from "./fixtures/openerp/fx-op-09.js";
 
 const here = process.env.OPENERP_TESTS_DIR ?? dirname(fileURLToPath(import.meta.url));
 const fixtureDir = join(here, "fixtures", "openerp");

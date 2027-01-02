@@ -21,9 +21,8 @@ import { columnRows } from "../src/ontology-guardian/openerp-governed.js";
 import {
   OPENERP_CATALOG_STATIC,
   RECORD_OPENERP_V1,
-  SUCCESSOR_V2_DIGESTS,
-  buildOpenerpSuccessorV2,
 } from "../src/ontology-guardian/openerp-registry.js";
+import { SUCCESSOR_V2_DIGESTS, buildOpenerpSuccessorV2 } from "./fixtures/openerp/fx-op-09.js";
 
 const here = process.env.OPENERP_TESTS_DIR ?? dirname(fileURLToPath(import.meta.url));
 const ont = JSON.parse(readFileSync(join(here, "fixtures", "openerp", "openerp-ontology.json"), "utf8"));

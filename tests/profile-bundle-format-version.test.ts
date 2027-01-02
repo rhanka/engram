@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import frozenF4 from "./fixtures/openerp/f4-bundle.json";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
-import { buildOpenerpSuccessorV2, SUCCESSOR_V2_PIN } from "../src/ontology-guardian/openerp-registry.js";
+import { buildOpenerpSuccessorV2, SUCCESSOR_V2_PIN } from "./fixtures/openerp/fx-op-09.js";
 import { bundleProfile, bundleProfileCanonical, verifyProfileBundle } from "../src/profile-bundle.js";
 
 const profile = `id: f4-probe
@@ -22,6 +23,18 @@ function requireBundle<T>(result: { ok: true; bundle: T } | { ok: false }): T {
 }
 
 describe("profile bundle format version", () => {
+  it.each(["2", "2.0.0", "0.2.0"])("refuses new issuance of reserved OpenERP version %s", (version) => {
+    const authored = { ...buildOpenerpSuccessorV2(), version };
+    for (const write of [bundleProfile, bundleProfileCanonical]) {
+      for (const input of [authored, profile.replace("f4-probe", "openerp").replace('"2"', JSON.stringify(version))]) {
+        expect(write(input)).toMatchObject({
+          ok: false, status: "refused", refusalCode: "unsupported_profile_version",
+          errors: [{ path: "version", message: expect.stringContaining("Use the working openerp@0.1.0") }],
+        });
+      }
+    }
+  });
+
   it("verifies a serialized v1 bundle with its original digest", () => {
     const legacy = requireBundle(bundleProfile(profile));
     expect(legacy.schema).toBe(historicalSchema);
@@ -43,29 +56,33 @@ describe("profile bundle format version", () => {
     });
   });
 
-  it("uses an exact registered alias with the original profile hash and predecessor", () => {
-    const authored = buildOpenerpSuccessorV2();
-    const legacy = requireBundle(bundleProfile(authored));
-    const bundle = requireBundle(bundleProfileCanonical(authored));
-    expect(bundle.profilePin).toEqual({ ...SUCCESSOR_V2_PIN, version: "0.2.0" });
-    expect(bundle.profileVersion).toBe("2");
-    expect(bundle.documentProjection).toEqual(legacy.documentProjection);
-    expect(bundle.predecessor).toEqual({ schema: historicalSchema, digest: legacy.digest });
-    expect(verifyProfileBundle(bundle)).toEqual({ ok: true, schema: canonicalSchema, digest: bundle.digest });
+  it("verifies the frozen F4 pin and predecessor at their original digests", () => {
+    const { profilePin, predecessor, ...rest } = frozenF4;
+    expect(profilePin).toEqual({ ...SUCCESSOR_V2_PIN, version: "0.2.0" });
+    expect(rest.profileVersion).toBe("2");
+    expect(rest.digest).toBe("9b75b7248cdcbf76c3479ff238201c543e44a10e96be8d254cce15489e1a5c1b");
+    expect(predecessor.digest).toBe("f46c89554b3ed0daf51689bbec7bd70fa8333e26039ed127b63f455b4adea750");
+    expect(verifyProfileBundle(frozenF4)).toEqual({ ok: true, schema: canonicalSchema, digest: rest.digest });
+    expect(verifyProfileBundle({ ...rest, ...predecessor })).toEqual({ ok: true, ...predecessor });
+    expect(verifyProfileBundle({ ...frozenF4, digest: wrongDigest })).toEqual({ ok: false, code: "digest-mismatch" });
+    expect(verifyProfileBundle({ ...frozenF4, predecessor: { ...predecessor, digest: wrongDigest } }))
+      .toEqual({ ok: false, code: "digest-mismatch" });
   });
 
-  it("refuses a non-canonical pin even with a matching digest", () => {
-    const bundle = requireBundle(bundleProfileCanonical(buildOpenerpSuccessorV2()));
-    const metadata = { schema: bundle.schema, profilePin: SUCCESSOR_V2_PIN, predecessor: bundle.predecessor };
-    expect(verifyProfileBundle({ ...bundle, ...metadata, digest: digestOfPreimage(metadata) }))
-      .toEqual({ ok: false, code: "pin-mismatch" });
-  });
+  it.each([SUCCESSOR_V2_PIN, { ...frozenF4.profilePin, contentDigest: wrongDigest }])(
+    "refuses a tampered F4 pin even with a matching digest", (profilePin) => {
+      const metadata = { schema: frozenF4.schema, profilePin, predecessor: frozenF4.predecessor };
+      expect(verifyProfileBundle({ ...frozenF4, ...metadata, digest: digestOfPreimage(metadata) }))
+        .toEqual({ ok: false, code: "pin-mismatch" });
+    },
+  );
 
-  it.each([profile, profile.replace('"2"', '"2.1.3"'), profile.replace('"2"', '"0.01.7"'),
-    profile.replace("f4-probe", "openerp")])("refuses an unregistered or invalid profile version (%#)", (authored) => {
-    expect(bundleProfile(authored).ok).toBe(true);
-    expect(bundleProfileCanonical(authored)).toMatchObject({ ok: false, status: "refused", refusalCode: "unsupported_profile_version" });
-  });
+  it.each([profile, profile.replace('"2"', '"2.1.3"'), profile.replace('"2"', '"0.01.7"')])(
+    "refuses an unregistered or invalid canonical profile version (%#)", (authored) => {
+      expect(bundleProfile(authored).ok).toBe(true);
+      expect(bundleProfileCanonical(authored)).toMatchObject({ ok: false, status: "refused", refusalCode: "unsupported_profile_version" });
+    },
+  );
 
   it("refuses malformed bundle input, missing schema and malformed metadata", () => {
     const bundle = requireBundle(bundleProfileCanonical(exactProfile));

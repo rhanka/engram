@@ -62,11 +62,10 @@ import {
   OPENERP_FIXTURE_COVERAGE,
   OPENERP_G0_CONTRACT_GAPS,
   RECORD_OPENERP_V1,
-  SUCCESSOR_V2_DIGESTS,
-  SUCCESSOR_V2_PIN,
   checkOpenerpLicenceClosure,
   resolveOpenerpVersion,
 } from "../src/ontology-guardian/openerp-registry.js";
+import { SUCCESSOR_V2_DIGESTS } from "./fixtures/openerp/fx-op-09.js";
 
 const here = process.env.OPENERP_TESTS_DIR ?? dirname(fileURLToPath(import.meta.url));
 const ont = JSON.parse(readFileSync(join(here, "fixtures", "openerp", "openerp-ontology.json"), "utf8"));
@@ -361,9 +360,7 @@ describe("OpenERP constant version lookup (unit check, no catalog/lifecycle obse
     expect(one.pin).toEqual(OPENERP_PIN);
     expect(one.pin.contentDigest).toBe(OPENERP_CONTENT_DIGEST);
     const two = resolveOpenerpVersion("2");
-    expect(two.resolved).toBe(true);
-    if (two.resolved !== true) throw new Error("resolve");
-    expect(two.pin).toEqual(SUCCESSOR_V2_PIN);
+    expect(two).toMatchObject({ resolved: false, code: "incompatible_version" });
     const unknown = resolveOpenerpVersion("99");
     expect(unknown.resolved).toBe(false);
     if (unknown.resolved !== false) throw new Error("resolve");

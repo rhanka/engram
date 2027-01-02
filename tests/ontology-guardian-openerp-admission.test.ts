@@ -28,10 +28,8 @@ import {
   OPENERP_G0_CONTRACT_GAPS,
   OPENERP_LINEAGE_MAPPINGS,
   RECORD_OPENERP_V1,
-  RECORD_OPENERP_V2_SUCCESSOR,
-  SUCCESSOR_V2_DIGESTS,
-  SUCCESSOR_V2_PIN,
 } from "../src/ontology-guardian/openerp-registry.js";
+import { RECORD_OPENERP_V2_SUCCESSOR, SUCCESSOR_V2_DIGESTS, SUCCESSOR_V2_PIN } from "./fixtures/openerp/fx-op-09.js";
 
 const TEST_CORPUS_DIGEST = "c".repeat(64) as Digest;
 
