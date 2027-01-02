@@ -60,7 +60,7 @@ async function callbacks(mutation) {
       build.onLoad({ filter: /.*/, namespace: "openerp" }, () => ({ contents: 'export const { describe, it, expect } = globalThis[Symbol.for("openerp.committed.callbacks")];', loader: "js" }));
       build.onLoad({ filter: /ontology-guardian-openerp-.+\.test\.ts$/ }, args => ({ contents:
         `globalThis[Symbol.for("openerp.committed.callbacks")].file = ${JSON.stringify(path.basename(args.path))};\n` + fs.readFileSync(args.path, "utf8"), loader: "ts" }));
-      build.onLoad({ filter: /ontology-guardian\/.+\.ts$/ }, args => {
+      build.onLoad({ filter: /(?:ontology-guardian\/.+|fixtures\/openerp\/fx-op-09)\.ts$/ }, args => {
         let contents = fs.readFileSync(args.path, "utf8");
         if (mutation && path.basename(args.path) === mutation.file) {
           const count = contents.split(mutation.find).length - 1;
@@ -88,11 +88,11 @@ const mutations = [];
 function mutate(id, file, find, replace) { mutations.push({ id, file, find, replace }); }
 
 mutate("OM1", "openerp-profile.ts",
-  'export const OPENERP_CONTENT_DIGEST: Digest = "8c00c51d1132d48dbe7a223f0fb0fb7b7d79fc6894d403b4731ffa265b081e65";',
-  'export const OPENERP_CONTENT_DIGEST: Digest = "8c00c51d1132d48dbe7a223f0fb0fb7b7d79fc6894d403b4731ffa265b081e66";');
+  'export const OPENERP_CONTENT_DIGEST: Digest = "9d29234d7162581d5844a23682195a9f59ef6a9edaf39201759d43ffb2c85264";',
+  'export const OPENERP_CONTENT_DIGEST: Digest = "9d29234d7162581d5844a23682195a9f59ef6a9edaf39201759d43ffb2c85265";');
 mutate("OM2", "openerp-mappings.ts",
-  '  "0916d8fc11ece323cfaecf2e58d1dbbb483ecbb46fdb645ad7f212172ae02de3",',
-  '  "0916d8fc11ece323cfaecf2e58d1dbbb483ecbb46fdb645ad7f212172ae02de4",');
+  '  "28aaa6ba1db57dd0210fdfde34b7efc8047136fb4062016caa836a0df7c7bc54",',
+  '  "28aaa6ba1db57dd0210fdfde34b7efc8047136fb4062016caa836a0df7c7bc55",');
 mutate("OM3", "openerp-constraints.ts",
   '    constraint: "bank_transactions_account_provider_fk",',
   '    constraint: "bank_transactions_account_provider_fx",');
@@ -109,7 +109,7 @@ mutate("OM7", "openerp-governed.ts",
   "export const EXPECTED_COLUMN_ROWS = 776 as const;",
   "export const EXPECTED_COLUMN_ROWS = 775 as const;");
 mutate("OM8", "openerp-registry.ts",
-  '  profileRef: { canonicalRef: "openerp@1", contentDigest: OPENERP_CONTENT_DIGEST },',
+  '  profileRef: { canonicalRef: "openerp@0.1.0", contentDigest: OPENERP_CONTENT_DIGEST },',
   '  profileRef: { canonicalRef: "openerp@9", contentDigest: OPENERP_CONTENT_DIGEST },');
 mutate("OM9", "openerp-mappings.ts",
   '  if (candidate.level === "field") return { qualified: false, reason: "field-level-blocked" };',
@@ -120,12 +120,12 @@ mutate("OM10", "openerp-constraints.ts",
 mutate("OM11", "openerp-governed.ts",
   "        ...(c.references === undefined ? {} : { references: { entity: c.references.entity, field: c.references.field } }),",
   "        ...(c.references === undefined ? {} : {}),");
-mutate("OM12", "openerp-registry.ts",
+mutate("OM12", "fx-op-09.ts",
   '  contentDigest: "da41330ae7318fc723982e7a0e855376cef742a2431259d00b9ec0b8c3b81837",',
   '  contentDigest: "da41330ae7318fc723982e7a0e855376cef742a2431259d00b9ec0b8c3b81838",');
 mutate("OM13", "openerp-profile.ts",
-  '    if (!["id", "version", "default_language", "node_types", "relation_types"].includes(key)) problems.push("top:" + key);',
-  "    void key;");
+  'Object.keys(outputs.ontology).join(",") !== "artifact_schema" ||',
+  "false ||");
 mutate("OM14", "openerp-profile.ts",
   '    if (keys !== "source,target") problems.push("relation:" + id);',
   "    void id; void keys;");

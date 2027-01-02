@@ -2,6 +2,7 @@
 // Tier G only keeps native identity/version, Pin and the §1.6 triple fixed;
 // tier N requires a successor draft at version 2; tier X assigns no native
 // field and no version. Published openerp@1 bytes never change (G0 R-2).
+import archived from "./fixtures/openerp/p1-7-baseline.json";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -65,7 +66,15 @@ describe("tier G: column metadata change keeps the §1.6 triple fixed", () => {
 
 describe("tier N: native change requires a successor draft, never an edit", () => {
   it("leaves published openerp@1 bytes unchanged (G0 R-2)", () => {
+    expect(tripleOf(archived.profile)).toEqual({
+      content: "8c00c51d1132d48dbe7a223f0fb0fb7b7d79fc6894d403b4731ffa265b081e65",
+      pins: "cda06dc8e8895fa8e940b11092f7b720c08053caf7871ad63818b879a3914e6a",
+      result: "8e71a6769cfd313bb44a6943369e5aa4de513802607ea8a4f13ae8b3f98a910f",
+    });
     expect(canonicalBytes(OPENERP_PROFILE_V1)).toBe(canonicalBytes(buildOpenerpProfileV1(ont)));
+    expect(auditOpenerpProfileFields({
+      ...buildOpenerpProfileV1(ont), outputs: { ontology: { artifact_schema: "engram_ontology_outputs_0.1.0", extra: true } },
+    })).toEqual(["outputs.ontology"]);
     expect(validateOntologyProfile(OPENERP_PROFILE_V1)).toEqual([]);
   });
 
@@ -94,7 +103,7 @@ describe("tier X: gaps assign no native field and no version", () => {
     expect(keys.includes("attribute")).toBe(false);
     expect(keys.includes("constraint")).toBe(false);
     expect(keys.includes(".sql")).toBe(false);
-    expect(OPENERP_PROFILE_V1.version).toBe("1");
+    expect(OPENERP_PROFILE_V1.version).toBe("0.1.0");
     expect(tripleOf(OPENERP_PROFILE_V1)).toEqual({
       content: OPENERP_CONTENT_DIGEST,
       pins: OPENERP_PINS_DIGEST,

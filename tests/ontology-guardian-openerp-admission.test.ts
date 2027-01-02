@@ -107,13 +107,13 @@ describe("§1.3 record closure (FX-OP-03)", () => {
     expect([RECORD_OPENERP_V1.namespace, RECORD_OPENERP_V1.id, RECORD_OPENERP_V1.version]).toEqual([
       "openerp",
       "openerp",
-      "1",
+      "0.1.0",
     ]);
     expect(RECORD_OPENERP_V1.owner).toBe("openerp");
     expect(RECORD_OPENERP_V1.lifecycle).toBe("draft");
     expect(RECORD_OPENERP_V1.completeness).toBe("complete");
     expect(RECORD_OPENERP_V1.profileRef).toEqual({
-      canonicalRef: "openerp@1",
+      canonicalRef: "openerp@0.1.0",
       contentDigest: OPENERP_CONTENT_DIGEST,
     });
     expect(RECORD_OPENERP_V1.digests).toEqual({

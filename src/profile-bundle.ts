@@ -610,7 +610,7 @@ function retiredOpenerpRefusal(profile: string | OntologyProfile): Extract<Bundl
     id = profile?.id;
     version = profile?.version;
   }
-  if (id !== "openerp" || !["2", "2.0.0", "0.2.0"].includes(String(version))) return;
+  if (id !== "openerp" || (version !== 2 && version !== "2" && version !== "2.0.0" && version !== "0.2.0")) return;
   const code = "unsupported_profile_version";
   return deepFreeze({
     ok: false, status: "refused", refusalCode: code, warnings: [],

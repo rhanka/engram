@@ -6,6 +6,7 @@
 // The catalog binding below is the profile variant plus the static payload
 // fields the spec instantiates; entryDigest is computed externally at
 // admission and never self-embedded.
+import { pinProblem0xy } from "./pin-0xy.js";
 import type { Digest, OntologyRecord, Pin } from "./types.js";
 import {
   OPENERP_CONTENT_DIGEST,
@@ -18,14 +19,14 @@ import {
 export const RECORD_OPENERP_V1: OntologyRecord = {
   namespace: "openerp",
   id: "openerp",
-  version: "1",
+  version: OPENERP_PIN.version,
   owner: "openerp",
   lifecycle: "draft",
   completeness: "complete",
   visibility: "public",
   profileShape: "engram-profile",
   artifactKind: "profile",
-  profileRef: { canonicalRef: "openerp@1", contentDigest: OPENERP_CONTENT_DIGEST },
+  profileRef: { canonicalRef: "openerp@0.1.0", contentDigest: OPENERP_CONTENT_DIGEST },
   digests: {
     contentDigest: OPENERP_CONTENT_DIGEST,
     pinsDigest: OPENERP_PINS_DIGEST,
@@ -33,7 +34,7 @@ export const RECORD_OPENERP_V1: OntologyRecord = {
   },
   lineage: {
     parents: [],
-    mappings: ["openerp-open-standards@1", "openerp-odoo@1", "openerp-sap@1"],
+    mappings: ["openerp-open-standards@0.1.0", "openerp-odoo@0.1.0", "openerp-sap@0.1.0"],
     migrations: [],
   },
   consumers: [],
@@ -41,9 +42,9 @@ export const RECORD_OPENERP_V1: OntologyRecord = {
 
 /** §1.3 lineage reference strings (G0 public lineage form, not Pins). */
 export const OPENERP_LINEAGE_MAPPINGS: readonly string[] = [
-  "openerp-open-standards@1",
-  "openerp-odoo@1",
-  "openerp-sap@1",
+  "openerp-open-standards@0.1.0",
+  "openerp-odoo@0.1.0",
+  "openerp-sap@0.1.0",
 ] as const;
 
 /** §1.5 catalog binding: the profile variant (relationMatrixRef absent, public entry). */
@@ -55,7 +56,7 @@ export const OPENERP_ARTIFACT_BINDING = {
 
 /** §1.5 instantiated static payload fields (no value invented). */
 export const OPENERP_CATALOG_STATIC = {
-  canonicalRef: "openerp@1",
+  canonicalRef: "openerp@0.1.0",
   namespace: "openerp",
   owner: "openerp",
   profileShape: "engram-profile",
@@ -80,7 +81,7 @@ export const OPENERP_CATALOG_STATIC = {
     "11 column CHECKs, 27 table invariants (§§2.3–2.7); no instance data, no SAP/Odoo field correspondence",
   lineage: {
     parents: [],
-    mappings: ["openerp-open-standards@1", "openerp-odoo@1", "openerp-sap@1"],
+    mappings: ["openerp-open-standards@0.1.0", "openerp-odoo@0.1.0", "openerp-sap@0.1.0"],
     migrations: [],
   },
   conflictPolicy:
@@ -199,6 +200,6 @@ export type OpenerpVersionResolution =
  * with the exact `incompatible_version` code, never a latest fallback.
  */
 export function resolveOpenerpVersion(version: string): OpenerpVersionResolution {
-  if (version === OPENERP_PIN.version) return { resolved: true, pin: OPENERP_PIN };
-  return { resolved: false, code: "incompatible_version", reason: `unknown openerp version: ${version}` };
+  if (pinProblem0xy({ ...OPENERP_PIN, version }, OPENERP_PIN) === null) return { resolved: true, pin: OPENERP_PIN };
+  return { resolved: false, code: "incompatible_version", reason: `OpenERP version ${version} is unavailable. Use openerp@0.1.0.` };
 }

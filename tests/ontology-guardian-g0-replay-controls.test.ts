@@ -15,7 +15,11 @@ const setup = (tag: string): [string, string] => {
   mkdirSync(join(snapshot, "tests/fixtures"), { recursive: true });
   const archive = execFileSync("git", ["archive", baselineCommit, "src", "profiles/app-context/v1", "registry/entries.v1.json"], { cwd: root, maxBuffer: 16 * 1024 * 1024 });
   execFileSync("tar", ["-xf", "-"], { cwd: snapshot, input: archive });
-  copyFileSync(join(root, runner), join(snapshot, runner));
+  mkdirSync(join(snapshot, "tests/fixtures/openerp"), { recursive: true });
+  mkdirSync(join(snapshot, "src/internal"), { recursive: true });
+  for (const path of [runner, "tests/fixtures/openerp/p1-7-baseline.json", "src/internal/verify-retired-diagram.ts"]) {
+    copyFileSync(join(root, path), join(snapshot, path));
+  }
   symlinkSync(join(root, "node_modules"), join(scratch, "node_modules"), "junction");
   return [scratch, snapshot];
 };

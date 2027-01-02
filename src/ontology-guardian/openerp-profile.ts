@@ -1,8 +1,9 @@
-// OpenERP native profile openerp@1 (frozen SPEC-openerp-ontology-FROZEN-4ab37c53, §2.9).
+// OpenERP native profile openerp@0.1.0 (frozen SPEC-openerp-ontology-FROZEN-4ab37c53, §2.9).
 // Governed data + pure derivation only. Digests and admission run through
 // src/ontology-guardian and src/ontology-profile (never re-implemented).
 // No tier-G or tier-X content enters this module: entity existence and
 // relation endpoints only (rules N1-N4).
+import { isRecord } from "../profile-validate.js";
 import { normalizeOntologyProfile, validateOntologyProfile } from "../ontology-profile.js";
 import { pinsDigestOf, resultDigestOf, stableForHash } from "./digests.js";
 import type { Digest, Pin } from "./types.js";
@@ -15,7 +16,8 @@ export const OPENERP_EXP_SHA256 = "5ddf004260695ef53067083bdf253eb4e8dbaf71cba2c
 export const OPENERP_G0_SHA256 = "e51ccb061531e285621f874017f395df0f2dbff9a951d636ca57156db3b6fe3e" as const;
 export const OPENERP_NAMESPACE = "openerp" as const;
 export const OPENERP_OWNER = "openerp" as const;
-export const OPENERP_VERSION = "1" as const;
+export const OPENERP_VERSION = "0.1.0" as const;
+const OUTPUT_SCHEMA = "engram_ontology_outputs_0.1.0";
 
 /** N2: 67 entity keys verbatim from [ONT], source order. */
 export const OPENERP_NODE_TYPE_IDS: readonly string[] = [
@@ -245,14 +247,15 @@ export function buildOpenerpProfileV1(ont: { readonly entities: readonly { reado
   for (const e of ont.entities) node_types[e.entity] = {};
   const relation_types: Record<string, OntologyRelationType> = {};
   for (const r of ont.relations) relation_types[r.from + "." + r.field] = { source: r.from, target: r.to };
-  return { id: "openerp", version: "1", default_language: "en", node_types, relation_types };
+  return { id: "openerp", version: OPENERP_VERSION, default_language: "en", outputs: { ontology: { artifact_schema: OUTPUT_SCHEMA } }, node_types, relation_types };
 }
 
 /** N1 value pinned from [ONT] dcee5c9d (hardcoded; tests prove it equals the builder output). */
 export const OPENERP_PROFILE_V1: OntologyProfile = {
   id: "openerp",
-  version: "1",
+  version: OPENERP_VERSION,
   default_language: "en",
+  outputs: { ontology: { artifact_schema: OUTPUT_SCHEMA } },
   node_types: {
     "organizations": {},
     "tenant_settings": {},
@@ -476,7 +479,14 @@ export const OPENERP_PROFILE_V1: OntologyProfile = {
 export function auditOpenerpProfileFields(profile: Record<string, unknown>): string[] {
   const problems: string[] = [];
   for (const key of Object.keys(profile)) {
-    if (!["id", "version", "default_language", "node_types", "relation_types"].includes(key)) problems.push("top:" + key);
+    if (!["id", "version", "default_language", "node_types", "relation_types", "outputs"].includes(key)) problems.push("top:" + key);
+  }
+  const outputs = profile["outputs"];
+  if (!isRecord(outputs) || Object.keys(outputs).join(",") !== "ontology") {
+    problems.push("outputs");
+  } else if (!isRecord(outputs.ontology) || Object.keys(outputs.ontology).join(",") !== "artifact_schema" ||
+             outputs.ontology.artifact_schema !== OUTPUT_SCHEMA) {
+    problems.push("outputs.ontology");
   }
   for (const [id, value] of Object.entries((profile["node_types"] as Record<string, unknown>) ?? {})) {
     if (Object.keys((value as Record<string, unknown>) ?? {}).length !== 0) problems.push("node:" + id);
@@ -489,10 +499,10 @@ export function auditOpenerpProfileFields(profile: Record<string, unknown>): str
 }
 
 /** \u00a71.6 spec vectors (recomputed by tests through the guardian module). */
-export const OPENERP_CONTENT_DIGEST: Digest = "8c00c51d1132d48dbe7a223f0fb0fb7b7d79fc6894d403b4731ffa265b081e65";
-export const OPENERP_PINS_DIGEST: Digest = "cda06dc8e8895fa8e940b11092f7b720c08053caf7871ad63818b879a3914e6a";
-export const OPENERP_RESULT_DIGEST: Digest = "8e71a6769cfd313bb44a6943369e5aa4de513802607ea8a4f13ae8b3f98a910f";
-export const OPENERP_PIN: Pin = { id: "openerp", version: "1", contentDigest: OPENERP_CONTENT_DIGEST };
+export const OPENERP_CONTENT_DIGEST: Digest = "9d29234d7162581d5844a23682195a9f59ef6a9edaf39201759d43ffb2c85264";
+export const OPENERP_PINS_DIGEST: Digest = "c84e0a836d181584d09735aa6083d5e5d26c0e40ff04c396de3872026f3b3f87";
+export const OPENERP_RESULT_DIGEST: Digest = "e84962689f1ff893c34c79748b7ff478310b9c188dadfbdd299ff19810a9fb4c";
+export const OPENERP_PIN: Pin = { id: "openerp", version: OPENERP_VERSION, contentDigest: OPENERP_CONTENT_DIGEST };
 
 export function openerpNormalizedV1(): NormalizedOntologyProfile {
   return normalizeOntologyProfile(OPENERP_PROFILE_V1);

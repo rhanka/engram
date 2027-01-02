@@ -1,0 +1,695 @@
+{
+  "profile": {
+    "id": "openerp",
+    "version": "1",
+    "default_language": "en",
+    "node_types": {
+      "organizations": {},
+      "tenant_settings": {},
+      "users": {},
+      "teams": {},
+      "roles": {},
+      "permission_grants": {},
+      "audit_events": {},
+      "file_objects": {},
+      "comments": {},
+      "notifications": {},
+      "domain_events": {},
+      "user_identities": {},
+      "organization_members": {},
+      "fx_rate_snapshots": {},
+      "timeline_entries": {},
+      "approval_requests": {},
+      "idempotency_records": {},
+      "translation_keys": {},
+      "jobs": {},
+      "passkey_credentials": {},
+      "passkey_challenges": {},
+      "agent_definitions": {},
+      "agent_runs": {},
+      "policy_decisions": {},
+      "tool_calls": {},
+      "supervision_requests": {},
+      "companies": {},
+      "contacts": {},
+      "pipeline_stages": {},
+      "opportunities": {},
+      "leads": {},
+      "projects": {},
+      "project_tasks": {},
+      "time_entries": {},
+      "rates": {},
+      "assignments": {},
+      "invoice_proposals": {},
+      "invoice_proposal_lines": {},
+      "invoices": {},
+      "invoice_lines": {},
+      "payments": {},
+      "tax_categories": {},
+      "tax_rate_versions": {},
+      "accounts": {},
+      "journal_entries": {},
+      "journal_entry_lines": {},
+      "quote_handoffs": {},
+      "recurring_billing_schedules": {},
+      "saved_views": {},
+      "report_definitions": {},
+      "report_runs": {},
+      "dashboards": {},
+      "dashboard_widgets": {},
+      "scheduled_deliveries": {},
+      "delivery_runs": {},
+      "workflow_definitions": {},
+      "workflow_runs": {},
+      "webhook_endpoints": {},
+      "webhook_deliveries": {},
+      "openerp_sessions": {},
+      "oidc_state": {},
+      "email_sends": {},
+      "bank_accounts": {},
+      "bank_transactions": {},
+      "reconciliation_links": {},
+      "auth_email_verifications": {},
+      "auth_pending_tenant_selections": {}
+    },
+    "relation_types": {
+      "tenant_settings.organization_id": {
+        "source": "tenant_settings",
+        "target": "organizations"
+      },
+      "users.organization_id": {
+        "source": "users",
+        "target": "organizations"
+      },
+      "teams.organization_id": {
+        "source": "teams",
+        "target": "organizations"
+      },
+      "teams.parent_team_id": {
+        "source": "teams",
+        "target": "teams"
+      },
+      "teams.manager_user_id": {
+        "source": "teams",
+        "target": "users"
+      },
+      "roles.organization_id": {
+        "source": "roles",
+        "target": "organizations"
+      },
+      "permission_grants.organization_id": {
+        "source": "permission_grants",
+        "target": "organizations"
+      },
+      "permission_grants.role_id": {
+        "source": "permission_grants",
+        "target": "roles"
+      },
+      "permission_grants.user_id": {
+        "source": "permission_grants",
+        "target": "users"
+      },
+      "permission_grants.created_by": {
+        "source": "permission_grants",
+        "target": "users"
+      },
+      "audit_events.organization_id": {
+        "source": "audit_events",
+        "target": "organizations"
+      },
+      "audit_events.actor_user_id": {
+        "source": "audit_events",
+        "target": "users"
+      },
+      "audit_events.approval_request_id": {
+        "source": "audit_events",
+        "target": "approval_requests"
+      },
+      "file_objects.organization_id": {
+        "source": "file_objects",
+        "target": "organizations"
+      },
+      "file_objects.created_by": {
+        "source": "file_objects",
+        "target": "users"
+      },
+      "comments.organization_id": {
+        "source": "comments",
+        "target": "organizations"
+      },
+      "comments.created_by": {
+        "source": "comments",
+        "target": "users"
+      },
+      "notifications.organization_id": {
+        "source": "notifications",
+        "target": "organizations"
+      },
+      "notifications.recipient_user_id": {
+        "source": "notifications",
+        "target": "users"
+      },
+      "domain_events.organization_id": {
+        "source": "domain_events",
+        "target": "organizations"
+      },
+      "organization_members.user_identity_id": {
+        "source": "organization_members",
+        "target": "user_identities"
+      },
+      "organization_members.organization_id": {
+        "source": "organization_members",
+        "target": "organizations"
+      },
+      "fx_rate_snapshots.organization_id": {
+        "source": "fx_rate_snapshots",
+        "target": "organizations"
+      },
+      "timeline_entries.organization_id": {
+        "source": "timeline_entries",
+        "target": "organizations"
+      },
+      "timeline_entries.actor_user_identity_id": {
+        "source": "timeline_entries",
+        "target": "user_identities"
+      },
+      "approval_requests.organization_id": {
+        "source": "approval_requests",
+        "target": "organizations"
+      },
+      "approval_requests.requester_user_identity_id": {
+        "source": "approval_requests",
+        "target": "user_identities"
+      },
+      "approval_requests.approver_user_identity_id": {
+        "source": "approval_requests",
+        "target": "user_identities"
+      },
+      "approval_requests.approver_role_id": {
+        "source": "approval_requests",
+        "target": "roles"
+      },
+      "idempotency_records.organization_id": {
+        "source": "idempotency_records",
+        "target": "organizations"
+      },
+      "translation_keys.organization_id": {
+        "source": "translation_keys",
+        "target": "organizations"
+      },
+      "jobs.organization_id": {
+        "source": "jobs",
+        "target": "organizations"
+      },
+      "passkey_credentials.user_identity_id": {
+        "source": "passkey_credentials",
+        "target": "user_identities"
+      },
+      "passkey_challenges.user_identity_id": {
+        "source": "passkey_challenges",
+        "target": "user_identities"
+      },
+      "agent_definitions.organization_id": {
+        "source": "agent_definitions",
+        "target": "organizations"
+      },
+      "agent_runs.organization_id": {
+        "source": "agent_runs",
+        "target": "organizations"
+      },
+      "agent_runs.agent_definition_id": {
+        "source": "agent_runs",
+        "target": "agent_definitions"
+      },
+      "agent_runs.triggered_by_user_id": {
+        "source": "agent_runs",
+        "target": "users"
+      },
+      "agent_runs.approval_request_id": {
+        "source": "agent_runs",
+        "target": "approval_requests"
+      },
+      "agent_runs.policy_decision_id": {
+        "source": "agent_runs",
+        "target": "policy_decisions"
+      },
+      "policy_decisions.organization_id": {
+        "source": "policy_decisions",
+        "target": "organizations"
+      },
+      "policy_decisions.agent_run_id": {
+        "source": "policy_decisions",
+        "target": "agent_runs"
+      },
+      "tool_calls.organization_id": {
+        "source": "tool_calls",
+        "target": "organizations"
+      },
+      "tool_calls.agent_run_id": {
+        "source": "tool_calls",
+        "target": "agent_runs"
+      },
+      "supervision_requests.organization_id": {
+        "source": "supervision_requests",
+        "target": "organizations"
+      },
+      "supervision_requests.agent_run_id": {
+        "source": "supervision_requests",
+        "target": "agent_runs"
+      },
+      "supervision_requests.assigned_to_user_id": {
+        "source": "supervision_requests",
+        "target": "users"
+      },
+      "companies.organization_id": {
+        "source": "companies",
+        "target": "organizations"
+      },
+      "companies.owner_user_id": {
+        "source": "companies",
+        "target": "users"
+      },
+      "companies.team_id": {
+        "source": "companies",
+        "target": "teams"
+      },
+      "contacts.organization_id": {
+        "source": "contacts",
+        "target": "organizations"
+      },
+      "contacts.company_id": {
+        "source": "contacts",
+        "target": "companies"
+      },
+      "contacts.owner_user_id": {
+        "source": "contacts",
+        "target": "users"
+      },
+      "pipeline_stages.organization_id": {
+        "source": "pipeline_stages",
+        "target": "organizations"
+      },
+      "opportunities.organization_id": {
+        "source": "opportunities",
+        "target": "organizations"
+      },
+      "opportunities.company_id": {
+        "source": "opportunities",
+        "target": "companies"
+      },
+      "opportunities.primary_contact_id": {
+        "source": "opportunities",
+        "target": "contacts"
+      },
+      "opportunities.stage_id": {
+        "source": "opportunities",
+        "target": "pipeline_stages"
+      },
+      "opportunities.owner_user_id": {
+        "source": "opportunities",
+        "target": "users"
+      },
+      "opportunities.team_id": {
+        "source": "opportunities",
+        "target": "teams"
+      },
+      "leads.organization_id": {
+        "source": "leads",
+        "target": "organizations"
+      },
+      "leads.owner_user_id": {
+        "source": "leads",
+        "target": "users"
+      },
+      "leads.team_id": {
+        "source": "leads",
+        "target": "teams"
+      },
+      "leads.converted_company_id": {
+        "source": "leads",
+        "target": "companies"
+      },
+      "leads.converted_contact_id": {
+        "source": "leads",
+        "target": "contacts"
+      },
+      "leads.converted_opportunity_id": {
+        "source": "leads",
+        "target": "opportunities"
+      },
+      "projects.organization_id": {
+        "source": "projects",
+        "target": "organizations"
+      },
+      "projects.company_id": {
+        "source": "projects",
+        "target": "companies"
+      },
+      "projects.owner_user_id": {
+        "source": "projects",
+        "target": "users"
+      },
+      "project_tasks.organization_id": {
+        "source": "project_tasks",
+        "target": "organizations"
+      },
+      "project_tasks.project_id": {
+        "source": "project_tasks",
+        "target": "projects"
+      },
+      "project_tasks.assignee_user_id": {
+        "source": "project_tasks",
+        "target": "users"
+      },
+      "project_tasks.parent_task_id": {
+        "source": "project_tasks",
+        "target": "project_tasks"
+      },
+      "time_entries.organization_id": {
+        "source": "time_entries",
+        "target": "organizations"
+      },
+      "time_entries.project_id": {
+        "source": "time_entries",
+        "target": "projects"
+      },
+      "time_entries.project_task_id": {
+        "source": "time_entries",
+        "target": "project_tasks"
+      },
+      "time_entries.user_id": {
+        "source": "time_entries",
+        "target": "users"
+      },
+      "time_entries.approval_request_id": {
+        "source": "time_entries",
+        "target": "approval_requests"
+      },
+      "rates.organization_id": {
+        "source": "rates",
+        "target": "organizations"
+      },
+      "assignments.organization_id": {
+        "source": "assignments",
+        "target": "organizations"
+      },
+      "assignments.project_id": {
+        "source": "assignments",
+        "target": "projects"
+      },
+      "assignments.user_id": {
+        "source": "assignments",
+        "target": "users"
+      },
+      "assignments.billable_rate_id": {
+        "source": "assignments",
+        "target": "rates"
+      },
+      "invoice_proposals.organization_id": {
+        "source": "invoice_proposals",
+        "target": "organizations"
+      },
+      "invoice_proposals.project_id": {
+        "source": "invoice_proposals",
+        "target": "projects"
+      },
+      "invoice_proposals.company_id": {
+        "source": "invoice_proposals",
+        "target": "companies"
+      },
+      "invoice_proposal_lines.organization_id": {
+        "source": "invoice_proposal_lines",
+        "target": "organizations"
+      },
+      "invoice_proposal_lines.invoice_proposal_id": {
+        "source": "invoice_proposal_lines",
+        "target": "invoice_proposals"
+      },
+      "invoices.organization_id": {
+        "source": "invoices",
+        "target": "organizations"
+      },
+      "invoices.company_id": {
+        "source": "invoices",
+        "target": "companies"
+      },
+      "invoices.project_id": {
+        "source": "invoices",
+        "target": "projects"
+      },
+      "invoices.invoice_proposal_id": {
+        "source": "invoices",
+        "target": "invoice_proposals"
+      },
+      "invoices.tax_category_id": {
+        "source": "invoices",
+        "target": "tax_categories"
+      },
+      "invoice_lines.organization_id": {
+        "source": "invoice_lines",
+        "target": "organizations"
+      },
+      "invoice_lines.invoice_id": {
+        "source": "invoice_lines",
+        "target": "invoices"
+      },
+      "payments.organization_id": {
+        "source": "payments",
+        "target": "organizations"
+      },
+      "payments.invoice_id": {
+        "source": "payments",
+        "target": "invoices"
+      },
+      "payments.company_id": {
+        "source": "payments",
+        "target": "companies"
+      },
+      "tax_categories.organization_id": {
+        "source": "tax_categories",
+        "target": "organizations"
+      },
+      "tax_rate_versions.organization_id": {
+        "source": "tax_rate_versions",
+        "target": "organizations"
+      },
+      "tax_rate_versions.tax_category_id": {
+        "source": "tax_rate_versions",
+        "target": "tax_categories"
+      },
+      "accounts.organization_id": {
+        "source": "accounts",
+        "target": "organizations"
+      },
+      "journal_entries.organization_id": {
+        "source": "journal_entries",
+        "target": "organizations"
+      },
+      "journal_entry_lines.organization_id": {
+        "source": "journal_entry_lines",
+        "target": "organizations"
+      },
+      "journal_entry_lines.journal_entry_id": {
+        "source": "journal_entry_lines",
+        "target": "journal_entries"
+      },
+      "journal_entry_lines.account_id": {
+        "source": "journal_entry_lines",
+        "target": "accounts"
+      },
+      "quote_handoffs.organization_id": {
+        "source": "quote_handoffs",
+        "target": "organizations"
+      },
+      "quote_handoffs.opportunity_id": {
+        "source": "quote_handoffs",
+        "target": "opportunities"
+      },
+      "quote_handoffs.requested_by_user_id": {
+        "source": "quote_handoffs",
+        "target": "users"
+      },
+      "recurring_billing_schedules.organization_id": {
+        "source": "recurring_billing_schedules",
+        "target": "organizations"
+      },
+      "recurring_billing_schedules.company_id": {
+        "source": "recurring_billing_schedules",
+        "target": "companies"
+      },
+      "recurring_billing_schedules.last_invoice_id": {
+        "source": "recurring_billing_schedules",
+        "target": "invoices"
+      },
+      "saved_views.organization_id": {
+        "source": "saved_views",
+        "target": "organizations"
+      },
+      "saved_views.owner_user_id": {
+        "source": "saved_views",
+        "target": "users"
+      },
+      "report_definitions.organization_id": {
+        "source": "report_definitions",
+        "target": "organizations"
+      },
+      "report_definitions.owner_user_id": {
+        "source": "report_definitions",
+        "target": "users"
+      },
+      "report_runs.organization_id": {
+        "source": "report_runs",
+        "target": "organizations"
+      },
+      "report_runs.report_definition_id": {
+        "source": "report_runs",
+        "target": "report_definitions"
+      },
+      "report_runs.triggered_by_user_id": {
+        "source": "report_runs",
+        "target": "users"
+      },
+      "dashboards.organization_id": {
+        "source": "dashboards",
+        "target": "organizations"
+      },
+      "dashboards.owner_user_id": {
+        "source": "dashboards",
+        "target": "users"
+      },
+      "dashboard_widgets.organization_id": {
+        "source": "dashboard_widgets",
+        "target": "organizations"
+      },
+      "dashboard_widgets.dashboard_id": {
+        "source": "dashboard_widgets",
+        "target": "dashboards"
+      },
+      "dashboard_widgets.report_definition_id": {
+        "source": "dashboard_widgets",
+        "target": "report_definitions"
+      },
+      "scheduled_deliveries.organization_id": {
+        "source": "scheduled_deliveries",
+        "target": "organizations"
+      },
+      "scheduled_deliveries.owner_user_id": {
+        "source": "scheduled_deliveries",
+        "target": "users"
+      },
+      "delivery_runs.organization_id": {
+        "source": "delivery_runs",
+        "target": "organizations"
+      },
+      "delivery_runs.scheduled_delivery_id": {
+        "source": "delivery_runs",
+        "target": "scheduled_deliveries"
+      },
+      "delivery_runs.report_run_id": {
+        "source": "delivery_runs",
+        "target": "report_runs"
+      },
+      "workflow_definitions.organization_id": {
+        "source": "workflow_definitions",
+        "target": "organizations"
+      },
+      "workflow_definitions.owner_user_id": {
+        "source": "workflow_definitions",
+        "target": "users"
+      },
+      "workflow_runs.organization_id": {
+        "source": "workflow_runs",
+        "target": "organizations"
+      },
+      "workflow_runs.workflow_definition_id": {
+        "source": "workflow_runs",
+        "target": "workflow_definitions"
+      },
+      "webhook_endpoints.organization_id": {
+        "source": "webhook_endpoints",
+        "target": "organizations"
+      },
+      "webhook_endpoints.owner_user_id": {
+        "source": "webhook_endpoints",
+        "target": "users"
+      },
+      "webhook_deliveries.organization_id": {
+        "source": "webhook_deliveries",
+        "target": "organizations"
+      },
+      "webhook_deliveries.webhook_endpoint_id": {
+        "source": "webhook_deliveries",
+        "target": "webhook_endpoints"
+      },
+      "openerp_sessions.user_identity_id": {
+        "source": "openerp_sessions",
+        "target": "user_identities"
+      },
+      "openerp_sessions.organization_id": {
+        "source": "openerp_sessions",
+        "target": "organizations"
+      },
+      "email_sends.organization_id": {
+        "source": "email_sends",
+        "target": "organizations"
+      },
+      "bank_accounts.organization_id": {
+        "source": "bank_accounts",
+        "target": "organizations"
+      },
+      "bank_transactions.organization_id": {
+        "source": "bank_transactions",
+        "target": "organizations"
+      },
+      "reconciliation_links.organization_id": {
+        "source": "reconciliation_links",
+        "target": "organizations"
+      },
+      "auth_email_verifications.organization_id": {
+        "source": "auth_email_verifications",
+        "target": "organizations"
+      },
+      "auth_pending_tenant_selections.organization_id": {
+        "source": "auth_pending_tenant_selections",
+        "target": "organizations"
+      },
+      "auth_pending_tenant_selections.user_identity_id": {
+        "source": "auth_pending_tenant_selections",
+        "target": "user_identities"
+      }
+    }
+  },
+  "record": {
+    "namespace": "openerp",
+    "id": "openerp",
+    "version": "1",
+    "owner": "openerp",
+    "lifecycle": "draft",
+    "completeness": "complete",
+    "visibility": "public",
+    "profileShape": "engram-profile",
+    "artifactKind": "profile",
+    "profileRef": {
+      "canonicalRef": "openerp@1",
+      "contentDigest": "8c00c51d1132d48dbe7a223f0fb0fb7b7d79fc6894d403b4731ffa265b081e65"
+    },
+    "digests": {
+      "contentDigest": "8c00c51d1132d48dbe7a223f0fb0fb7b7d79fc6894d403b4731ffa265b081e65",
+      "pinsDigest": "cda06dc8e8895fa8e940b11092f7b720c08053caf7871ad63818b879a3914e6a",
+      "resultEvidence": {
+        "evidenceState": "resolved",
+        "digest": "8e71a6769cfd313bb44a6943369e5aa4de513802607ea8a4f13ae8b3f98a910f"
+      }
+    },
+    "lineage": {
+      "parents": [],
+      "mappings": [
+        "openerp-open-standards@1",
+        "openerp-odoo@1",
+        "openerp-sap@1"
+      ],
+      "migrations": []
+    },
+    "consumers": []
+  }
+}

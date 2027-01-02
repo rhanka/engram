@@ -1,4 +1,8 @@
+import { buildSync } from "esbuild";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { verifyRetiredDiagram } from "../src/internal/verify-retired-diagram.js";
+import frozenReplay from "./fixtures/openerp/p1-7-baseline.json";
 import frozenF4 from "./fixtures/openerp/f4-bundle.json";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
 import { buildOpenerpSuccessorV2, SUCCESSOR_V2_PIN } from "./fixtures/openerp/fx-op-09.js";
@@ -23,6 +27,17 @@ function requireBundle<T>(result: { ok: true; bundle: T } | { ok: false }): T {
 }
 
 describe("profile bundle format version", () => {
+  it("keeps the retired verifier independent of writers and rejects changed replay inputs", () => {
+    const entry = fileURLToPath(new URL("../src/internal/verify-retired-diagram.ts", import.meta.url));
+    const { metafile } = buildSync({ entryPoints: [entry], bundle: true, platform: "node", metafile: true, write: false });
+    expect(Object.keys(metafile!.inputs)).toEqual(expect.arrayContaining([expect.stringMatching(/verify-retired-diagram\.ts$/)]));
+    expect(Object.keys(metafile!.inputs).filter((path) => !/\/(?:verify-retired-diagram|canonical|canonical-core|json-value)\.ts$/.test(path))).toEqual([]);
+    expect(verifyRetiredDiagram("p1-7-openerp", frozenReplay)).toBe(true);
+    expect(verifyRetiredDiagram("p1-7-openerp", {
+      ...frozenReplay, record: { ...frozenReplay.record, visibility: "private:other" },
+    })).toBe(false);
+  });
+
   it.each(["2", "2.0.0", "0.2.0"])("refuses new issuance of reserved OpenERP version %s", (version) => {
     const authored = { ...buildOpenerpSuccessorV2(), version };
     for (const write of [bundleProfile, bundleProfileCanonical]) {

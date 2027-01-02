@@ -1,5 +1,5 @@
 // OpenERP mapping artifacts (§4, three columns, versioned and digested).
-// Each artifact is a closed G0 §3.3 envelope with entries [] at version 1:
+// Each artifact is a closed G0 §3.3 envelope with entries [] at version 0.1.0:
 // no row meets the §4.1 entry rule from the pinned sources, so every
 // coverage row stays unverified with its owner. No identifier is invented.
 // P-MAPPING digests recompute through src/ontology-guardian (never copied).
@@ -49,7 +49,7 @@ function rows(
   }));
 }
 
-/** §4.2 register: column (a), normative, empty at version 1. */
+/** §4.2 register: column (a), normative, empty at version 0.1.0. */
 export const OPEN_STANDARDS_REGISTER: readonly OpenerpCoverageRow[] = rows(
   {
     opportunities: "OAGIS inter-ERP exchange — exact revision and element to pin",
@@ -76,7 +76,7 @@ export const OPEN_STANDARDS_REGISTER: readonly OpenerpCoverageRow[] = rows(
   (type) => (type === "reconciliation_links" ? "OQ-OP-09" : "OQ-OP-02"),
 );
 
-/** §4.3 register: column (b), non-normative, empty at version 1. */
+/** §4.3 register: column (b), non-normative, empty at version 0.1.0. */
 export const ODOO_REGISTER: readonly OpenerpCoverageRow[] = rows(
   {
     invoices: "Candidate account.move named by the owner decision / [RET] §4 — Odoo public API documentation to pin",
@@ -89,7 +89,7 @@ export const ODOO_REGISTER: readonly OpenerpCoverageRow[] = rows(
   () => "OQ-OP-05",
 );
 
-/** §4.4 register: column (c), non-normative, empty at version 1. */
+/** §4.4 register: column (c), non-normative, empty at version 0.1.0. */
 export const SAP_REGISTER: readonly OpenerpCoverageRow[] = rows(
   {},
   "SAP published OData metadata — exact entity set or property to establish and pin",
@@ -97,38 +97,38 @@ export const SAP_REGISTER: readonly OpenerpCoverageRow[] = rows(
 );
 
 function artifact(mappingId: string, contentDigest: Digest): MappingFile {
-  return { mappingId, version: "1", contentDigest, entries: [] };
+  return { mappingId, version: "0.1.0", contentDigest, entries: [] };
 }
 
 /** §4.2 complete artifact (P-MAPPING over empty entries). */
 export const MAPPING_OPEN_STANDARDS: MappingFile = artifact(
   "openerp-open-standards",
-  "0916d8fc11ece323cfaecf2e58d1dbbb483ecbb46fdb645ad7f212172ae02de3",
+  "28aaa6ba1db57dd0210fdfde34b7efc8047136fb4062016caa836a0df7c7bc54",
 );
 /** §4.3 complete artifact (P-MAPPING over empty entries). */
 export const MAPPING_ODOO: MappingFile = artifact(
   "openerp-odoo",
-  "b4eea21d5984a6b968b3d0cde2c21d482615b35ab416eb74e4d2997a7df283e7",
+  "af1922e253f67f4c3bbfffa7315135d9eebac6a9fee5577e63a202f08fab77a9",
 );
 /** §4.4 complete artifact (P-MAPPING over empty entries). */
 export const MAPPING_SAP: MappingFile = artifact(
   "openerp-sap",
-  "48e2cd9eb8ab05d309ea9713430bc65e18f8d2898d293bfab3299cfdfcbcc5fe",
+  "25420b324683a71664ed583ea8fc06f7257aee11689514fbadba903d53a460d8",
 );
 
 export const PIN_OPEN_STANDARDS: Pin = {
   id: "openerp-open-standards",
-  version: "1",
+  version: "0.1.0",
   contentDigest: MAPPING_OPEN_STANDARDS.contentDigest,
 };
 export const PIN_ODOO: Pin = {
   id: "openerp-odoo",
-  version: "1",
+  version: "0.1.0",
   contentDigest: MAPPING_ODOO.contentDigest,
 };
 export const PIN_SAP: Pin = {
   id: "openerp-sap",
-  version: "1",
+  version: "0.1.0",
   contentDigest: MAPPING_SAP.contentDigest,
 };
 
@@ -144,7 +144,7 @@ export function recomputeMappingDigest(artifact: MappingFile): Digest {
 }
 
 /**
- * Entry qualification at version 1 (FX-OP-08): a correspondence enters
+ * Entry qualification at version 0.1.0 (FX-OP-08): a correspondence enters
  * entries only from a pinned public reference naming the exact revision and
  * element; a grouped source never enters; a field-level (column-to-element)
  * entry never enters while OQ-OP-15 is open, even once sourced.
