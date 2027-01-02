@@ -75,3 +75,20 @@ it("omits the project config and ontology even when the corpus includes them", a
   const detection = JSON.parse(readFileSync(join(project, ".engram/profile/semantic-detection.json"), "utf8"));
   expect(detection.files.document).not.toContainEqual(expect.stringMatching(/(?:engram|ontology-profile)\.yaml$/));
 });
+
+it("warns on invalid profile imports and accepts valid imports without a warning", async () => {
+  const source = "raw/manuals/manual.md";
+  const semanticPath = join(project, "answer.json");
+  const node = { id: "procedure", label: "Valve procedure", file_type: "document", source_file: source, node_type: "Procedure" };
+  const extraction = { nodes: [node], edges: [], hyperedges: [], input_tokens: 0, output_tokens: 0 };
+  writeFileSync(semanticPath, JSON.stringify(extraction));
+
+  const invalid = await runCli("extract", project, "--semantic", semanticPath, "--no-cluster");
+  expect(invalid.warnings).toContain("missing_citation_source_file");
+  expect(invalid.logs).toContain("no clustering");
+
+  writeFileSync(semanticPath, JSON.stringify({ ...extraction, nodes: [{ ...node, citations: [{ source_file: source, page: 2 }] }] }));
+  const valid = await runCli("extract", project, "--semantic", semanticPath, "--no-cluster");
+  expect(valid.warnings).not.toContain("profile validation findings");
+  expect(valid.logs).toContain("no clustering");
+});

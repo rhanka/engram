@@ -3795,7 +3795,24 @@ export async function main(): Promise<void> {
         if (opts.semantic) {
           semanticWasMergedByAssistant = [paths.scratch.semantic, resolveEngramPaths({ root }).scratch.semantic]
             .includes(resolve(opts.semantic));
-          semanticExtraction = makeExtractionPortable(ensureCliExtractionShape(readJson<Partial<Extraction>>(opts.semantic)), root);
+          const input = readJson<Partial<Extraction>>(opts.semantic);
+          const { discoverAssistantProfileConfig } = await import("./assistant-extraction.js");
+          const configPath = discoverAssistantProfileConfig(root);
+          if (configPath) {
+            const { preflightConfiguredProfile } = await import("./profile-preflight.js");
+            const { validateProfileExtraction, profileValidationResultToMarkdown } = await import("./profile-validate.js");
+            const context = await preflightConfiguredProfile(configPath, root).catch((error: unknown) => {
+              console.warn(`[engram extract] Could not validate semantic input against the configured profile: ${String(error)}`);
+              return undefined;
+            });
+            const validation = context && validateProfileExtraction(input, context);
+            if (validation && validation.issues.length > 0) {
+              // Keep semantic imports compatible with the legacy extraction format.
+              // profile validate-extraction remains the strict gate.
+              console.warn(`[engram extract] Semantic input has profile validation findings:\n${profileValidationResultToMarkdown(validation)}`);
+            }
+          }
+          semanticExtraction = makeExtractionPortable(ensureCliExtractionShape(input), root);
           writeJson(paths.scratch.semantic, semanticExtraction);
         } else if (opts.backend) {
           const backend = String(opts.backend).trim().toLowerCase();

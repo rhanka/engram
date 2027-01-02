@@ -11,7 +11,7 @@ export function discoverAssistantProfileConfig(root: string): string | undefined
   const { path } = discoverProjectConfig(root);
   if (!path) return undefined;
   const config = parseProjectConfig(readFileSync(path, "utf8"), path);
-  return config.profile?.path?.trim() ? path : undefined;
+  return typeof config.profile?.path === "string" && config.profile.path.trim() ? path : undefined;
 }
 
 function quoteArgument(path: string): string {
