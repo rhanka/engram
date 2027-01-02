@@ -39,20 +39,19 @@ export function formatAssistantPath(path: string, markdown = false): string {
 
 const displayPath = (path: string) => formatAssistantPath(path, true);
 
-function quoteArgument(path: string): string {
-  const lineBreak = /[\r\n\u0085\u2028\u2029]/g;
-  const multiline = lineBreak.test(path);
-  if (process.platform === "win32") {
-    const escaped = path.replaceAll("'", "''").replace(lineBreak, (char) => "'+[char]" + char.charCodeAt(0) + "+'");
-    return multiline ? "('" + escaped + "')" : "'" + escaped + "'";
+export function quoteArgument(path: string, shell: "Bash" | "PowerShell"): string {
+  const hasControl = PATH_CONTROL.test(path);
+  const controls = new RegExp(PATH_CONTROL, "g");
+  if (shell === "PowerShell") {
+    const quoted = "'" + path.replace(/['\u2018-\u201b]/g, "$&$&")
+      .replace(controls, (char) => "'+[char]" + char.charCodeAt(0) + "+'") + "'";
+    return hasControl ? "(" + quoted + ")" : quoted;
   }
-  if (multiline) {
-    const escaped = path.replace(/[\\']/g, "\\$&").replace(lineBreak, (char) =>
-      "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"),
-    );
-    return "$'" + escaped + "'";
-  }
-  return "'" + path.replaceAll("'", "'\\''") + "'";
+  if (!hasControl) return "'" + path.replaceAll("'", "'\\''") + "'";
+  // Bash 3.2 supports byte escapes in ANSI-C quotes.
+  return "$'" + path.replace(/[\\']/g, "\\$&").replace(controls, (char) =>
+    char === "\n" ? "\\n" : char === "\r" ? "\\r" : Buffer.from(char).toString("hex").replace(/../g, "\\x$&"),
+  ) + "'";
 }
 
 function markdownPages(file: string): string[] {
@@ -128,12 +127,13 @@ export async function prepareProfileAssistantExtraction(
   const promptPath = join(paths.profile.dir, "profile-prompt.md");
   writeFileSync(promptPath, buildProfileExtractionPrompt({ profile, projectConfig, registries }), "utf8");
   const assignments = await sourceAssignments(root, semanticDetection.files, paths.profile.semanticDetection);
-  const validationCommand = "engram profile validate-extraction" +
-    ` --profile-state ${quoteArgument(paths.profile.state)} --input ${quoteArgument(paths.scratch.semantic)}`;
+  const shell = process.platform === "win32" ? "PowerShell" : "Bash";
+  const quote = (path: string) => quoteArgument(path, shell);
   const transcriptNote = (semanticDetection.files.video?.length ?? 0) > 0
-    ? [`No transcript was prepared. If you cannot read media directly, ask the caller to run ${inlineCode(
-      `engram profile dataprep ${quoteArgument(root)} --out-dir ${quoteArgument(paths.stateDir)}`,
-    )} to generate transcripts.`]
+    ? [
+      `No transcript was prepared. If you cannot read media directly, ask the caller to generate transcripts in ${shell}:`,
+      "", "~~~", `engram profile dataprep ${quote(root)} --out-dir ${quote(paths.stateDir)}`, "~~~",
+    ]
     : [];
   const instructions = [
     "# Engram assistant extraction instructions",
@@ -155,9 +155,10 @@ export async function prepareProfileAssistantExtraction(
     ...assignments,
     "",
     `Save the JSON to ${displayPath(paths.scratch.semantic)}. If you cannot write a file, return the JSON for the caller to save.`,
-    `Validate the saved JSON in ${process.platform === "win32" ? "PowerShell" : "Bash"}.`,
-    "",
-    inlineCode(validationCommand),
+    `Validate the saved JSON in ${shell}.`,
+    "", "~~~",
+    `engram profile validate-extraction --profile-state ${quote(paths.profile.state)} --input ${quote(paths.scratch.semantic)}`,
+    "~~~",
     "",
   ].join("\n");
   writeFileSync(instructionsPath, instructions, "utf8");

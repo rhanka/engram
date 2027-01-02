@@ -46,7 +46,7 @@
   },
   {
     "file": "src/assistant-extraction.ts",
-    "line": 129,
+    "line": 128,
     "owner": "prepareProfileAssistantExtraction",
     "kind": "raw-graph-writer",
     "fingerprint": "3260d88881cfc91753fe9f721b581a22b3c5fd15dffe5a51dafe2368a5a91eb6",
@@ -55,7 +55,7 @@
   },
   {
     "file": "src/assistant-extraction.ts",
-    "line": 163,
+    "line": 164,
     "owner": "prepareProfileAssistantExtraction",
     "kind": "raw-graph-writer",
     "fingerprint": "a4a47f7082a1ab68da1f4e0463999072c1aac79296c9b57d73f0c44261f92ba5",
