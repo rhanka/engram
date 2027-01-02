@@ -95,6 +95,7 @@ Keep shared `isExactVersion` and `pinProblem` (G/admission.ts:112,242), `buildAl
 | Added | Read-only consumer and frozen evidence | PR removing the last use |
 |---|---|---|
 | A3 | `verifyProfileBundle` in `src/profile-bundle.ts` checks historical F4 evidence only, including the original `openerp@2` pin, `0.2.0` alias, predecessor and digest | B1b, standalone bundles |
+| A3 | The P1–7 test runner checks the frozen `openerp@1` profile and census record when replaying from the candidate checkout. The archived checkout still reads its own live input. | B1b moves the remaining replay to the offline proof path |
 | A6 | `lineage-registry/store.ts` audit of an A6 row's B1 envelope fields only, over the **new** archi bytes | B1c, registry envelope conversion |
 | A6 | G/app-context-registry.ts:267 and the six main/companion profile entries using `engram:g0-conflicts@1`, verify exact existing entries only | B2a for app-context, B2g for TOGAF, B2h for manufactured, B2i for remaining companion copies |
 | A5 | `communication/validate.ts:87–102` checks the original ArchiMate registry pin (`2.0.0` and `1ffa38c1…`) for the existing communication release | B2f, communication reissue |
