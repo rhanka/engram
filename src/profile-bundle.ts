@@ -598,6 +598,10 @@ function bundleProfileInternal(
   };
 }
 
+function isRetiredOpenerp(id: unknown, version: unknown): boolean {
+  return id === "openerp" && (version === 2 || version === "2" || version === "2.0.0" || version === "0.2.0");
+}
+
 function retiredOpenerpRefusal(profile: string | OntologyProfile): Extract<BundleProfileResult, { ok: false }> | undefined {
   let id: unknown;
   let version: unknown;
@@ -615,7 +619,7 @@ function retiredOpenerpRefusal(profile: string | OntologyProfile): Extract<Bundl
     id = profile?.id;
     version = profile?.version;
   }
-  if (id !== "openerp" || (version !== 2 && version !== "2" && version !== "2.0.0" && version !== "0.2.0")) return;
+  if (!isRetiredOpenerp(id, version)) return;
   const code = "unsupported_profile_version";
   return deepFreeze({
     ok: false, status: "refused", refusalCode: code, warnings: [],
@@ -932,7 +936,7 @@ export function verifyProfileBundle(input: unknown): ProfileBundleVerification {
         ...input, schema: PROFILE_BUNDLE_SCHEMA_V1, digest: predecessor.digest,
       } as ProfileBundleV1).bundle;
       if (!historical) return { ok: false, code: "digest-mismatch" };
-      if (historical.profileId === "openerp" && historical.profileVersion === "2") {
+      if (isRetiredOpenerp(historical.profileId, historical.profileVersion)) {
         const evidence = {
           pin: { id: historical.profileId, version: historical.profileVersion, contentDigest: historical.profileHash },
           predecessor, schema, profilePin,
@@ -954,7 +958,7 @@ export function verifyProfileBundle(input: unknown): ProfileBundleVerification {
       verifyPin: () => true,
     });
     if (!alias.ok) return { ok: false, code: alias.code === "unknown-alias" ? "unsupported-bundle-format" : "digest-mismatch" };
-    if (input.profileId === "openerp" && input.profileVersion === "2" &&
+    if (isRetiredOpenerp(input.profileId, input.profileVersion) &&
         !verifyRetiredDiagram("f4-profile-bundle", {
           pin: { id: input.profileId, version: input.profileVersion, contentDigest: input.profileHash },
           predecessor: { schema, digest },

@@ -1,93 +1,13 @@
 import type { OntologyProfile } from "../../../src/types.js";
 import type { OntologyRecord, Pin } from "../../../src/ontology-guardian/types.js";
-import { OPENERP_RELATION_ENDPOINTS } from "../../../src/ontology-guardian/openerp-profile.js";
+import archived from "./p1-7-baseline.json";
 
-/**
- * §6(b) FX-OP-09 tier-N successor fixture: removes references/onDelete from
- * the quote_handoffs.opportunity_id column and its matching relation (145
- * relations), assigns version 2. Isolated mutation of cloned values, not a
- * change to the pinned source.
- */
+/** §6(b) FX-OP-09 successor removes one relation from the frozen OpenERP predecessor. */
 export function buildOpenerpSuccessorV2(): OntologyProfile {
-  const node_types: Record<string, Record<string, never>> = {};
-  for (const e of OPENERP_SUCCESSOR_NODE_IDS) node_types[e] = {};
-  const relation_types: Record<string, { source: string; target: string }> = {};
-  for (const r of OPENERP_RELATION_ENDPOINTS) {
-    if (r.key === "quote_handoffs.opportunity_id") continue;
-    relation_types[r.key] = { source: r.from, target: r.to };
-  }
-  return { id: "openerp", version: "2", default_language: "en", node_types: node_types as never, relation_types: relation_types as never };
+  const predecessor = structuredClone(archived.profile);
+  const { "quote_handoffs.opportunity_id": _removed, ...relation_types } = predecessor.relation_types;
+  return { ...predecessor, version: "2", relation_types };
 }
-
-const OPENERP_SUCCESSOR_NODE_IDS: readonly string[] = [
-  "organizations",
-  "tenant_settings",
-  "users",
-  "teams",
-  "roles",
-  "permission_grants",
-  "audit_events",
-  "file_objects",
-  "comments",
-  "notifications",
-  "domain_events",
-  "user_identities",
-  "organization_members",
-  "fx_rate_snapshots",
-  "timeline_entries",
-  "approval_requests",
-  "idempotency_records",
-  "translation_keys",
-  "jobs",
-  "passkey_credentials",
-  "passkey_challenges",
-  "agent_definitions",
-  "agent_runs",
-  "policy_decisions",
-  "tool_calls",
-  "supervision_requests",
-  "companies",
-  "contacts",
-  "pipeline_stages",
-  "opportunities",
-  "leads",
-  "projects",
-  "project_tasks",
-  "time_entries",
-  "rates",
-  "assignments",
-  "invoice_proposals",
-  "invoice_proposal_lines",
-  "invoices",
-  "invoice_lines",
-  "payments",
-  "tax_categories",
-  "tax_rate_versions",
-  "accounts",
-  "journal_entries",
-  "journal_entry_lines",
-  "quote_handoffs",
-  "recurring_billing_schedules",
-  "saved_views",
-  "report_definitions",
-  "report_runs",
-  "dashboards",
-  "dashboard_widgets",
-  "scheduled_deliveries",
-  "delivery_runs",
-  "workflow_definitions",
-  "workflow_runs",
-  "webhook_endpoints",
-  "webhook_deliveries",
-  "openerp_sessions",
-  "oidc_state",
-  "email_sends",
-  "bank_accounts",
-  "bank_transactions",
-  "reconciliation_links",
-  "auth_email_verifications",
-  "auth_pending_tenant_selections",
-];
 
 /** §6(b) expected successor triple (Node-computed, never adjusted to fit code). */
 export const SUCCESSOR_V2_DIGESTS = {

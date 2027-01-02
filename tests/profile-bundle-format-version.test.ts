@@ -2,6 +2,8 @@ import { buildSync } from "esbuild";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { verifyRetiredDiagram } from "../src/internal/verify-retired-diagram.js";
+import { normalizeOntologyProfile } from "../src/ontology-profile.js";
+import { OPENERP_PROFILE_V1 } from "../src/ontology-guardian/openerp-profile.js";
 import frozenReplay from "./fixtures/openerp/p1-7-baseline.json";
 import frozenF4 from "./fixtures/openerp/f4-bundle.json";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
@@ -84,6 +86,29 @@ describe("profile bundle format version", () => {
     expect(verifyProfileBundle({ ...frozenF4, digest: wrongDigest })).toEqual({ ok: false, code: "digest-mismatch" });
     expect(verifyProfileBundle({ ...frozenF4, predecessor: { ...predecessor, digest: wrongDigest } }))
       .toEqual({ ok: false, code: "digest-mismatch" });
+  });
+
+  it("verifies the working OpenERP bundle and refuses a bundle issued at the reserved alias", () => {
+    const current = requireBundle(bundleProfileCanonical(OPENERP_PROFILE_V1));
+    expect(current.profilePin).toMatchObject({ id: "openerp", version: "0.1.0" });
+    expect(verifyProfileBundle(current)).toEqual({ ok: true, schema: canonicalSchema, digest: current.digest });
+
+    const { schema: _schema, digest: _digest, profilePin: _pin, predecessor: _predecessor, ...old } = frozenF4;
+    const documentProjection = { ...buildOpenerpSuccessorV2(), version: "0.2.0" };
+    const profile = normalizeOntologyProfile(documentProjection);
+    const preimage = { schema: historicalSchema, document: documentProjection, registries: old.registries, registriesMode: old.registriesMode };
+    const legacy = {
+      ...old, schema: historicalSchema, documentProjection, profile, profileVersion: profile.version,
+      profileHash: profile.profile_hash, digest: digestOfPreimage(preimage),
+    };
+    expect(verifyProfileBundle(legacy)).toEqual({ ok: false, code: "digest-mismatch" });
+    const metadata = {
+      schema: canonicalSchema,
+      profilePin: { id: profile.id, version: profile.version, contentDigest: profile.profile_hash },
+      predecessor: { schema: historicalSchema, digest: legacy.digest },
+    };
+    expect(verifyProfileBundle({ ...legacy, ...metadata, digest: digestOfPreimage(metadata) }))
+      .toEqual({ ok: false, code: "pin-mismatch" });
   });
 
   it.each([SUCCESSOR_V2_PIN, { ...frozenF4.profilePin, contentDigest: wrongDigest }])(
