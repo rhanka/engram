@@ -192,7 +192,7 @@ export async function migrateVersions(source: string, options: VersionsMigration
   const folder = snapshot[0]?.content === undefined;
   const manifestDestination = folder ? join(destination, MANIFEST) : destination + "." + MANIFEST;
   if (!folder && await exists(manifestDestination)) throw new Error(`Manifest already exists: ${manifestDestination}`);
-  const manifest = JSON.stringify({ ...report, output: destination, rollbackSource: input }, null, 2) + "\n";
+  const manifest = JSON.stringify({ format: "engram.versions-migration/0.1.0", ...report, output: destination, rollbackSource: input }, null, 2) + "\n";
   const stage = await mkdtemp(join(parent, ".engram-versions-"));
   const copy = join(stage, "copy"), evidence = join(stage, "manifest");
   let sidecar = false;

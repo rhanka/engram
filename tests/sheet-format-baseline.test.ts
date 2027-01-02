@@ -35,7 +35,7 @@ describe("A1 Sheet baseline format (`sheet-format`)", () => {
       { ok: false, code: "unknown-marker" }]);
   });
 
-  it("accepts `/1` permanently, adding exactly one legacy `info` event per tab without any opt-in", () => {
+  it("accepts `/1` through the default switch, adding exactly one legacy `info` event per tab without any opt-in", () => {
     // §5: the envelope is unconditional — a default import of an accepted legacy tab reports it once.
     const res = importSheetRowsToDiagram(TAB.rows, R, { tabName: TAB.name });
     expect([res.ok, codes(res.diagnostics)]).toEqual([true, ["info:sheet-format-deprecated"]]);
