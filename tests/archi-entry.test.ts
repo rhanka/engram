@@ -98,3 +98,25 @@ describe("Archi public entries", () => {
     expect(archiMermaid["ARCHI_CARRIER_DIAGNOSTIC_CODES"]).toBeDefined();
   });
 });
+
+it("refuses stale native pins before DS and passes the exact current declaration to a matching peer", async () => {
+  const { checkArchiExecutor0xy, ARCHI_0_2_0, ARCHI_0_2_0_PIN, ARCHI_V1_PIN } = await import("../src/archi.js");
+  const { ARCHI_CARDS_PIN_0_1_0 } = await import("../src/ontology-guardian/archi-cards-data.js");
+  const { DIAGRAM_VIEW_SCHEMA_0_3_0 } = await import("../src/ontology-guardian/diagram-schemas.js");
+  const document = {
+    documentId: "document:invented", schemaVersion: "0.2.0", revision: 3, profileRefs: ["archi@0.2.0"],
+    entities: {}, relations: {}, ports: {}, resources: {}, typeDefinitions: {}, extensions: [],
+  } as const;
+  const manifest = { language: "en", profilePins: [ARCHI_0_2_0_PIN],
+    cardsPin: ARCHI_CARDS_PIN_0_1_0, viewSchemaPin: DIAGRAM_VIEW_SCHEMA_0_3_0.pin } as const;
+  const checked: unknown[] = [];
+  const peer = { validateProfile(declaration: unknown) { checked.push(declaration); return []; } };
+  expect(checkArchiExecutor0xy(document, { ...manifest, profilePins: [ARCHI_V1_PIN] }, peer))
+    .toMatchObject([{ code: "archi-pin-mismatch" }]);
+  expect(checked).toHaveLength(0);
+  expect(checkArchiExecutor0xy(document, manifest, peer)).toEqual([]);
+  expect(checked).toEqual([ARCHI_0_2_0.declaration]);
+  expect(checkArchiExecutor0xy(document, manifest, {
+    validateProfile: () => [{ code: "incompatible_version", severity: "error", path: "/version", message: "Unsupported profile" }],
+  })).toMatchObject([{ code: "incompatible_version" }]);
+});

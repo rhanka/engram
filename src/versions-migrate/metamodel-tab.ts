@@ -49,12 +49,13 @@ export function migrateMetamodelTab(tab: SheetTab, expected: readonly (readonly 
   if (index.kind === "read") {
     const sorted = (tuples: readonly (readonly string[])[]) => tuples.map(tuple => JSON.stringify(tuple)).sort().join("\n");
     if (sorted(index.tuples) !== sorted(expected)) throw new Error(`${tab.name}: stale workbook index`);
-    const diagrams = index.tuples.map(([documentId, viewId, tabName, metamodel, ref]) => {
+    const declared = index.value.diagrams as readonly Record<string, unknown>[];
+    const diagrams = index.tuples.map(([, , , metamodel, ref], i) => {
       const pin = NATIVE_EXACT_PINS.find(pin => pin.metamodel === metamodel && pin.ref === ref);
       if (!pin) throw new Error(`Unverified index pin ${metamodel}@${ref}`);
-      return { documentId, ...(viewId ? { viewId } : {}), tabName, metamodel, ref: targetProfile(pin.profileId).ref };
+      return { ...declared[i], ref: targetProfile(pin.profileId).ref };
     });
-    write("_workbook", index.key, "index/0.1.0", { format: INDEX_KEY_FORMATS["index/0.1.0"], diagrams });
+    write("_workbook", index.key, "index/0.1.0", { ...index.value, format: INDEX_KEY_FORMATS["index/0.1.0"], diagrams });
   }
   const rows = tab.rows.flatMap((cells, i) => edits.get(i) ?? [cells]);
   if (oldPart < 0 && rows.some(cells => cells[part])) rows[0] = [...header, "part"];

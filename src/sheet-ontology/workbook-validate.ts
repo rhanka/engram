@@ -114,7 +114,7 @@ function duplicateAdvisories(entries: readonly DiagramEntry[]): readonly TabbedD
 }
 
 type IndexOutcome = { readonly kind: "absent" } | { readonly kind: "unreadable"; readonly row: number }
-  | { readonly kind: "read"; readonly row: number; readonly tuples: readonly (readonly string[])[]; readonly key: string };
+  | { readonly kind: "read"; readonly row: number; readonly tuples: readonly (readonly string[])[]; readonly key: string; readonly value: Record<string, unknown> };
 
 /** §1.6/D-13: identity tuple of one declared index entry, or `null` when it leaves the contract. */
 function indexTuple(entry: unknown): readonly string[] | null {
@@ -149,7 +149,7 @@ export function readIndex(tab: SheetTab): IndexOutcome {
   const parsed = parseYamlCell(ordered.map((cell) => cell.text ?? "").join("\n")), diagrams = parsed.ok ? parsed.value["diagrams"] : null;
   if (!parsed.ok || parsed.value["format"] !== INDEX_KEY_FORMATS[cells[0]?.key ?? ""] || !Array.isArray(diagrams)) return { kind: "unreadable", row };
   const tuples = (diagrams as readonly unknown[]).map(indexTuple);
-  return tuples.some((tuple) => tuple === null) ? { kind: "unreadable", row } : { kind: "read", row, tuples: tuples as readonly (readonly string[])[], key: cells[0]!.key! };
+  return tuples.some((tuple) => tuple === null) ? { kind: "unreadable", row } : { kind: "read", row, tuples: tuples as readonly (readonly string[])[], key: cells[0]!.key!, value: parsed.value };
 }
 
 /** §1.6 `[DECISION D-13]`: `sheet-index-stale` (`info`) when the derived index leaves the workbook truth. */
