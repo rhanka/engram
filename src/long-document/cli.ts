@@ -4,7 +4,7 @@ export function registerDocumentCommands(program: Command): void {
   program.command("document")
     .description("Work with long-document sources")
     .command("check")
-    .description("Validate a document-long/1 volume")
+    .description("Validate a document-long/0.1.0 volume")
     .argument("<volume.json>", "volume manifest")
     .option("--other-volume <volume.json>", "validate targets against an additional volume manifest (repeatable)",
       (value: string, files: string[]) => [...files, value], [])

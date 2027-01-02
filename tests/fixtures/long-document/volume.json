@@ -1,6 +1,6 @@
 {
   "id": "bk-z80",
-  "format": "document-long/1",
+  "format": "document-long/0.1.0",
   "prefixe": "bk-",
   "titre": "Bakery delivery manual",
   "reference": "BAK-01",

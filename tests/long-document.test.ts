@@ -43,7 +43,23 @@ function fixtureWithOptions(count: number) {
   return input;
 }
 
-describe("document-long/1", () => {
+describe("document-long/0.1.0", () => {
+  it("accepts the numbered format with an author-defined document version", () => {
+    const input = fixture();
+    input.volume.format = "document-long/0.1.0";
+    input.volume.version = "Bakery winter edition";
+    expect(checkDocument(input).errors).toEqual([]);
+  });
+
+  it("refuses the old format in a supplied related manifest", () => {
+    withVolumeFiles((folder) => {
+      const related = writeJson(folder, "related.json", { ...fixture().volume, id: "mix-f87", format: "document-long/1" });
+      expect(checkVolumeFile(resolve(directory, "volume.json"), [related]).errors).toEqual([
+        { id: "mix-f87", code: "schema", message: 'format: Expected "document-long/0.1.0". Set the manifest\'s "format" field to "document-long/0.1.0" and rerun document check.' },
+      ]);
+    });
+  });
+
   it("checks a volume on disk and lists titles outside all paths", () => {
     expect(checkVolumeFile(resolve(directory, "volume.json"))).toEqual({
       errors: [],

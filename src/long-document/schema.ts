@@ -101,8 +101,15 @@ export const partSchema = z.strictObject({
   ...identified, ...objects, genre: z.enum(["liminaire", "chapitre", "annexe"]), numero: numberLabel,
   titre: literalText, corps: z.array(block), trace: z.array(trace), points: z.array(point),
 });
+const volumeFormat = "document-long/0.1.0";
 export const volumeSchema = z.strictObject({
-  ...identified, format: z.literal("document-long/1"), prefixe: words, titre: literalText, sousTitre: z.string().optional(),
+  ...identified,
+  format: z.literal(volumeFormat, {
+    error: ({ input }) => input === "document-long/1"
+      ? `Expected "${volumeFormat}". Set the manifest's "format" field to "${volumeFormat}" and rerun document check.`
+      : undefined,
+  }),
+  prefixe: words, titre: literalText, sousTitre: z.string().optional(),
   reference: words, version: words, date: words, langue: words, statut: words,
   original: id.optional(), diffusion: readers,
   autresVolumes: z.array(z.strictObject({ ...identified, numero: page.nullable(), titre: literalText, reference: words })),

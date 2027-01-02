@@ -1,6 +1,6 @@
 # Engram long-document source format
 
-`document-long/1` stores one version of a long document as ordered content, provenance and open questions. Chapter order and subject-based reading paths use the same body. Renderers use the same source for screen, print and object indexing.
+`document-long/0.1.0` stores one version of a long document as ordered content, provenance and open questions. Chapter order and subject-based reading paths use the same body. Renderers use the same source for screen, print and object indexing.
 
 ## Files and identity
 
@@ -14,7 +14,9 @@ All files are UTF-8. The names of the part files carry no meaning.
 | `valeurs.json` | Optional `{ valeurs: [...] }` for values used in the document |
 | Statement files | Original statements in JSON Lines, addressed through a source's `enonces` |
 
-The manifest has `id`, `format: "document-long/1"`, `prefixe`, `titre`, optional `sousTitre`, `reference`, `version`, `date`, `langue`, `statut`, `diffusion` and optional `original`. Each `autresVolumes` entry carries `id`, `numero`, `titre` and `reference`. Each ordered `parties` entry pairs the part's `id` and its relative `fichier`. Part genres are `liminaire`, `chapitre` and `annexe`. Part and heading numbers are display strings or null.
+The manifest has `id`, `format: "document-long/0.1.0"`, `prefixe`, `titre`, optional `sousTitre`, `reference`, `version`, `date`, `langue`, `statut`, `diffusion` and optional `original`. Each `autresVolumes` entry carries `id`, `numero`, `titre` and `reference`. Each ordered `parties` entry pairs the part's `id` and its relative `fichier`. Part genres are `liminaire`, `chapitre` and `annexe`. Part and heading numbers are display strings or null.
+
+The `version` field records the author's own version of the document.
 
 An ID begins with the volume's `prefixe` and contains only unaccented lowercase ASCII letters, digits and hyphens, up to 96 characters including the prefix. Allocate IDs independently of content, number and position. IDs identify volumes, parts, reading paths, blocks, list items, rows, figure elements and links, questions and choices. IDs are unique across these entities and across related volumes, using case-insensitive comparison. Keep the ID on the surviving first fragment of a split or merge. Preserve it when an object moves or its wording changes. Record removal as `retiré` in the trace and reserve the ID permanently. These rules apply to question choices as well.
 
