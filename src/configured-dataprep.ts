@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import { detect } from "./detect.js";
 import { inspectInputScope, resolveConfiguredInputScopeSelection } from "./input-scope.js";
@@ -94,7 +94,7 @@ export function buildConfiguredDetectionInputs(config: NormalizedProjectConfig):
   const excludeRoots = uniqueResolved([
     ...config.inputs.exclude,
     ...fullPageScreenshotExcludes(config),
-  ].filter(Boolean));
+  ]);
   return {
     corpusRoots,
     generatedRoots,
@@ -209,23 +209,18 @@ function canonicalPath(path: string): string {
   }
 }
 
-function isInside(path: string, root: string): boolean {
-  const rel = relative(root, path);
-  return !isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`);
-}
-
 export function applyConfiguredExcludes(
   detection: DetectionResult,
   config: NormalizedProjectConfig,
   profilePath = config.profile.resolvedPath,
 ): DetectionResult {
   const { excludeRoots } = buildConfiguredDetectionInputs(config);
-  const canonicalRoots = [...excludeRoots, config.sourcePath, config.profile.resolvedPath, profilePath]
-    .filter(Boolean).map(canonicalPath);
-  const included = (filePath: string) => {
-    const path = canonicalPath(filePath);
-    return !canonicalRoots.some((root) => isInside(path, root));
-  };
+  const metadataPaths = new Set([...new Set([config.sourcePath, config.profile.resolvedPath, profilePath])]
+    .filter(Boolean).map(canonicalPath));
+  const included = (filePath: string) => !excludeRoots.some((root) => {
+    const rel = relative(root, filePath);
+    return !isAbsolute(rel) && !rel.startsWith("..");
+  }) && !metadataPaths.has(canonicalPath(filePath));
   const files = Object.fromEntries(
     Object.entries(detection.files).map(([fileType, filePaths]) => [
       fileType,
