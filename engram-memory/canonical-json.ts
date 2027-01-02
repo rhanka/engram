@@ -59,8 +59,13 @@ export function normalizeCanonicalJson(value: unknown, seen = new WeakSet<object
   seen.add(value);
 
   if (Array.isArray(value)) {
-    const extraKeys = Object.keys(value).filter((key) => !/^(0|[1-9][0-9]*)$/.test(key));
+    const keys = Object.keys(value);
+    const extraKeys = keys.filter((key) => !/^(0|[1-9][0-9]*)$/.test(key));
     if (extraKeys.length > 0) throw new CanonicalJsonError("array has non-index properties");
+    // A hole has no key, so a sparse array has fewer keys than its length.
+    // Mapping over it would keep the hole and the join would emit invalid
+    // JSON such as [1,,3], which no parser can read back.
+    if (keys.length !== value.length) throw new CanonicalJsonError("array has holes and is not JSON");
     const normalized = value.map((item) => normalizeCanonicalJson(item, seen));
     seen.delete(value);
     return normalized;
