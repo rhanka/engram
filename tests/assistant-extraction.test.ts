@@ -185,3 +185,54 @@ it("uses the normal extract paths when project configuration is malformed", asyn
   writeFileSync(input, '{"nodes":[],"edges":[]}');
   expect((await runCli("extract", project, "--semantic", input, "--no-cluster")).logs).toContain("no clustering");
 });
+
+it("validates partial semantic imports with missing generated directories", async () => {
+  rmSync(join(project, "derived/ocr"), { recursive: true });
+  const input = join(project, "answer.json");
+  const node = { id: "valve", label: "Valve", file_type: "document", source_file: "manual.pdf" };
+  writeFileSync(input, JSON.stringify({ nodes: [{ ...node, node_type: "Procedure" }] }));
+  const args = ["extract", project, "--semantic", input, "--no-cluster"];
+  const invalid = await runCli(...args);
+  expect(invalid.warnings).toContain("missing_citation_source_file");
+  expect(invalid.warnings).not.toMatch(/base_schema|citation_minimum|Could not validate/);
+  writeFileSync(input, JSON.stringify({ nodes: [{ ...node, node_type: "Component", status: "needs_review", citations: [{ source_file: "manual.pdf", page: 2 }] }] }));
+  expect((await runCli(...args)).warnings).not.toMatch(/profile validation findings|citation_minimum/);
+  writeFileSync(input, JSON.stringify({
+    nodes: [node, { ...node, id: "pump" }],
+    edges: [{ source: "valve", target: "pump", relation: "references", confidence: "EXTRACTED", source_file: "manual.pdf", citations: [{ source_file: "manual.pdf" }] }],
+  }));
+  const generic = await runCli(...args);
+  expect(generic.warnings).toContain("no items use the profile");
+  expect(generic.warnings).not.toContain("unknown_relation");
+});
+
+it("validates workspace-relative PDF page images from a config under .engram", async () => {
+  const originalConfig = join(project, "engram.yaml");
+  const stateDir = join(project, ".engram");
+  mkdirSync(stateDir);
+  writeFileSync(join(stateDir, "config.yaml"), readFileSync(originalConfig, "utf8")
+    .replace(/(path: |- )(?=profile\/|raw\/|references\/|derived\/)/g, "$1../")
+    .replace("state_dir: .engram", "state_dir: ."));
+  rmSync(originalConfig);
+  await runCli("extract", project, "--backend", "claude-cli");
+  rmSync(join(project, "derived/ocr"), { recursive: true });
+
+  const image = ".engram/converted/pdf/page-2.png";
+  mkdirSync(join(stateDir, "converted/pdf"), { recursive: true });
+  writeFileSync(join(stateDir, "converted/pdf/page-2.prep.json"), JSON.stringify({
+    source_file: "raw/manuals/manual.pdf", provider: "pdftoppm", page: 2,
+  }));
+  const input = join(project, "answer.json");
+  const save = (page: number) => writeFileSync(input, JSON.stringify({ nodes: [{
+    id: "valve", label: "Valve", file_type: "image", source_file: image,
+    node_type: "Figure", citations: [{ source_file: image, page }],
+  }], edges: [] }));
+  const strictArgs = ["profile", "validate-extraction", "--profile-state", join(stateDir, "profile/profile-state.json"), "--input", input, "--json"];
+  const importArgs = ["extract", project, "--semantic", input, "--no-cluster"];
+  save(2);
+  expect(JSON.parse((await runCli(...strictArgs)).logs).valid).toBe(true);
+  expect((await runCli(...importArgs)).warnings).not.toContain("profile validation findings");
+  save(1);
+  await expect(runCli(...strictArgs)).rejects.toThrow("Unexpected CLI exit 1");
+  expect((await runCli(...importArgs)).warnings).toContain("invalid_citation_page");
+});

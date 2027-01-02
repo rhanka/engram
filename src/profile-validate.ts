@@ -1,4 +1,4 @@
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { citationHasNumberedPages, isSinglePageImageCitation, normalizedCitationPage } from "./cited-source-refs.js";
 import { resolvePdfArtifactOrigin } from "./converted-provenance.js";
 import { attributeDeclarations, checkAttributes } from "./communication/attributes.js";
@@ -70,6 +70,8 @@ export interface ProfileValidationContext {
   metamodelTemplate?: MetamodelTemplateDocument;
   /** Set to false when a caller applies its own attribute rules. */
   validateAttributes?: boolean;
+  /** Legacy semantic imports may include generic graph items alongside profile items. */
+  semanticImport?: boolean;
 }
 
 export interface ProfileValidationResult {
@@ -106,10 +108,12 @@ function addIssue(
   issues.push(issue);
 }
 
+type ResolveCitationOrigin = (source: string) => ReturnType<typeof resolvePdfArtifactOrigin>;
+
 function validateCitations(
   entity: Record<string, unknown>,
   profile: NormalizedOntologyProfile,
-  root: string | undefined,
+  resolveOrigin: ResolveCitationOrigin,
   issues: ProfileValidationIssue[],
   where: { nodeId?: string; edgeIndex?: number; path: string },
   required = true,
@@ -120,7 +124,7 @@ function validateCitations(
   let hasPage = false;
   entityCitations.forEach((citation, index) => {
     const source = stringValue(citation.source_file);
-    const origin = resolvePdfArtifactOrigin(source, root);
+    const origin = resolveOrigin(source);
     const locator = origin ? { ...citation, modality: "pdf", source_file: origin.original } : citation;
     if (!citationHasNumberedPages(locator)) {
       hasPage ||= typeof citation.page === "number" || Boolean(stringValue(citation.page));
@@ -154,7 +158,7 @@ function validateCitations(
   });
   if (entityCitations.length === 0 && required) {
     const source = stringValue(entity.source_file);
-    const pdf = resolvePdfArtifactOrigin(source, root)?.original ?? (/\.pdf$/i.test(source) ? source : undefined);
+    const pdf = resolveOrigin(source)?.original ?? (/\.pdf$/i.test(source) ? source : undefined);
     if (pdf) {
       addIssue(issues, { ...where, severity: "warning", code: "missing_citation_page",
         message: `${where.path} is missing the original PDF page (${pdf})` });
@@ -522,7 +526,7 @@ function validateNodeStateMachines(
 function validateNode(
   node: GraphNode,
   profile: NormalizedOntologyProfile,
-  root: string | undefined,
+  resolveOrigin: ResolveCitationOrigin,
   evidenceIds: Set<string>,
   registryRecords: Map<string, Set<string>> | undefined,
   loadedRegistryIds: ReadonlySet<string> | undefined,
@@ -570,7 +574,7 @@ function validateNode(
     required: evidenceRequired,
     minRefs: evidenceRequired ? evidencePolicy.min_refs : 0,
   });
-  validateCitations(node, profile, root, issues, { nodeId: node.id, path: nodePath }, !registryAttested);
+  validateCitations(node, profile, resolveOrigin, issues, { nodeId: node.id, path: nodePath }, !registryAttested);
 
   if (profileNodeType.registry && (!registryId || !recordId)) {
     addIssue(issues, {
@@ -588,6 +592,7 @@ function isProfileEdge(
   profile: NormalizedOntologyProfile,
   sourceNode?: GraphNode,
   targetNode?: GraphNode,
+  semanticImport?: boolean,
 ): boolean {
   const relation = stringValue(edge.relation);
   return Boolean(
@@ -595,14 +600,14 @@ function isProfileEdge(
     stringValue(sourceNode?.node_type) ||
     stringValue(targetNode?.node_type) ||
     stringValue(edge.status) ||
-    citations(edge).length > 0,
+    (!semanticImport && citations(edge).length > 0),
   );
 }
 
 function validateEdge(
   edge: GraphEdge,
   profile: NormalizedOntologyProfile,
-  root: string | undefined,
+  resolveOrigin: ResolveCitationOrigin,
   nodesById: Map<string, GraphNode>,
   evidenceIds: Set<string>,
   issues: ProfileValidationIssue[],
@@ -611,10 +616,8 @@ function validateEdge(
   const edgePath = `edges[${index}]`;
   const sourceNode = nodesById.get(edge.source);
   const targetNode = nodesById.get(edge.target);
-  if (!isProfileEdge(edge, profile, sourceNode, targetNode)) return;
-
   validateStatus(edge, profile, issues, { edgeIndex: index, path: edgePath });
-  validateCitations(edge, profile, root, issues, { edgeIndex: index, path: edgePath });
+  validateCitations(edge, profile, resolveOrigin, issues, { edgeIndex: index, path: edgePath });
 
   const relation = stringValue(edge.relation);
   const relationSpec = Object.hasOwn(profile.relation_types, relation) ? profile.relation_types[relation] : undefined;
@@ -774,6 +777,9 @@ export function validateProfileExtraction(
 ): ProfileValidationResult {
   const profile = profileState.profile;
   const root = profileState.projectConfig?.configDir ?? (profile.sourcePath ? dirname(profile.sourcePath) : undefined);
+  const workspaceRoot = root && profileState.projectConfig && basename(root) === ".engram" ? dirname(root) : undefined;
+  const resolveOrigin = (source: string) => resolvePdfArtifactOrigin(source, root)
+    ?? (workspaceRoot ? resolvePdfArtifactOrigin(source, workspaceRoot) : null);
   const registryNodes = profileState.registryExtraction?.nodes;
   const baseErrors = validateExtraction(extraction, registryNodes && new Set(registryNodes.map(({ id }) => id)));
   const issues: ProfileValidationIssue[] = baseErrors.map((message) => ({
@@ -791,20 +797,26 @@ export function validateProfileExtraction(
     const registryRecords = buildRegistryRecords(profileState.registryExtraction);
     const loadedRegistryIds = profileState.loadedRegistryIds && new Set(profileState.loadedRegistryIds);
     const validateAttributes = !profile.data_model && profileState.validateAttributes !== false;
+    let usesProfile = typed.nodes.some((node) => Boolean(stringValue(node.node_type)));
     typed.nodes.forEach((node, index) => {
-      validateNode(node, profile, root, evidenceIds, registryRecords, loadedRegistryIds, issues, index, profileState.metamodelTemplate);
+      validateNode(node, profile, resolveOrigin, evidenceIds, registryRecords, loadedRegistryIds, issues, index, profileState.metamodelTemplate);
       if (validateAttributes && node.node_type && Object.hasOwn(profile.node_types, node.node_type)) {
         validateItemAttributes(node, profile.node_types[node.node_type]?.attributes, nodeType, issues,
           { path: `nodes[${index}].attributes`, nodeId: node.id });
       }
     });
     typed.edges.forEach((edge, index) => {
-      validateEdge(edge, profile, root, nodesById, evidenceIds, issues, index);
+      if (!isProfileEdge(edge, profile, nodesById.get(edge.source), nodesById.get(edge.target), profileState.semanticImport)) return;
+      usesProfile = true;
+      validateEdge(edge, profile, resolveOrigin, nodesById, evidenceIds, issues, index);
       if (validateAttributes && Object.hasOwn(profile.relation_types, edge.relation)) {
         validateItemAttributes(edge, profile.relation_types[edge.relation]?.attributes, nodeType, issues,
           { path: `edges[${index}].attributes`, edgeIndex: index });
       }
     });
+    if (profileState.semanticImport && !usesProfile && (typed.nodes.length || typed.edges.length || typed.hyperedges?.length)) {
+      issues.push({ severity: "warning", code: "no_profile_items", message: "A profile is active, but no items use the profile." });
+    }
     validateRelationCardinalities(typed, profile, issues, profileState.metamodelTemplate);
   }
 

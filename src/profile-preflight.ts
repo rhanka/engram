@@ -208,7 +208,12 @@ function validateSeedIds(registries: Record<string, RegistryRecord[]>): void {
   }
 }
 
-export async function preflightConfiguredProfile(configPath: string, root: string, profilePath?: string) {
+export async function preflightConfiguredProfile(
+  configPath: string,
+  root: string,
+  profilePath?: string,
+  { validationOnly = false } = {},
+) {
   const config = parseProjectConfig(readFileSync(configPath, "utf8"), configPath);
   const configuredProfile = profilePath ?? config.profile?.path;
   const sourcePath = typeof configuredProfile === "string" && configuredProfile.trim()
@@ -225,9 +230,11 @@ export async function preflightConfiguredProfile(configPath: string, root: strin
   if (authored?.metamodel_version !== undefined && unknownKeys.length > 0) {
     throw new Error(unknownKeys.join("\n"));
   }
-  for (const warning of unknownKeys) console.warn(`Warning: ${warning}`);
-  if (config.dataprep?.citation_minimum !== undefined) {
-    console.warn(`Warning: ${configPath}: dataprep.citation_minimum has no effect on profile validation. Use citation_policy.minimum_granularity in the ontology profile.`);
+  if (!validationOnly) {
+    for (const warning of unknownKeys) console.warn(`Warning: ${warning}`);
+    if (config.dataprep?.citation_minimum !== undefined) {
+      console.warn(`Warning: ${configPath}: dataprep.citation_minimum has no effect on profile validation. Use citation_policy.minimum_granularity in the ontology profile.`);
+    }
   }
 
   const projectConfig = normalizeProjectConfig(config, configPath);
@@ -237,7 +244,7 @@ export async function preflightConfiguredProfile(configPath: string, root: strin
   for (const kind of ["corpus", "generated", "registries"] as const) {
     for (const [index, path] of (config.inputs?.[kind] ?? []).entries()) requiredName(path, `inputs.${kind}[${index}]`);
   }
-  for (const kind of ["corpus", "generated"] as const) {
+  for (const kind of validationOnly ? [] : ["corpus", "generated"] as const) {
     for (const [index, path] of projectConfig.inputs[kind].entries()) {
       try {
         opendirSync(path).closeSync();

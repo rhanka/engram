@@ -32,6 +32,7 @@ import type {
   TypedEntityOccurrenceV1,
 } from "./types.js";
 import { runConfiguredDataprep, type ProfileState } from "./configured-dataprep.js";
+import { loadConfiguredValidationContext, loadProfileStateContext, loadProfileValidationContext } from "./profile-validation-context.js";
 import {
   inspectInputScope,
   resolveCliInputScopeSelection,
@@ -498,20 +499,6 @@ function printScopeInspection(
     ...scope.warnings.map((warning) => `- warning: ${warning}`),
     ...(scope.recommendation ? [`- recommendation: ${scope.recommendation}`] : []),
   ].join("\n"));
-}
-
-function loadCliProfileContext(profileStatePath: string): {
-  profileState: ProfileState;
-  profile: NormalizedOntologyProfile;
-  projectConfig?: NormalizedProjectConfig;
-} {
-  const profileDir = dirname(resolve(profileStatePath));
-  const projectConfigPath = join(profileDir, "project-config.normalized.json");
-  return {
-    profileState: readJson<ProfileState>(profileStatePath),
-    profile: readJson<NormalizedOntologyProfile>(join(profileDir, "ontology-profile.normalized.json")),
-    ...(existsSync(projectConfigPath) ? { projectConfig: readJson<NormalizedProjectConfig>(projectConfigPath) } : {}),
-  };
 }
 
 function printOntologyPatchResult(result: {
@@ -2887,11 +2874,7 @@ export async function main(): Promise<void> {
     .option("--json", "Print JSON instead of markdown")
     .action(async (opts) => {
       const { validateProfileExtraction, profileValidationResultToMarkdown } = await import("./profile-validate.js");
-      const context = loadCliProfileContext(opts.profileState);
-      const extraction = readJson<unknown>(opts.input);
-      const registryPath = join(dirname(resolve(opts.profileState)), "registry-extraction.json");
-      const registryExtraction = existsSync(registryPath) ? readJson<Extraction>(registryPath) : undefined;
-      const result = validateProfileExtraction(extraction, { ...context, registryExtraction });
+      const result = validateProfileExtraction(readJson<unknown>(opts.input), loadProfileValidationContext(opts.profileState));
       if (opts.json) {
         console.log(JSON.stringify(result, null, 2));
       } else {
@@ -3074,7 +3057,7 @@ export async function main(): Promise<void> {
     .requiredOption("--out <path>", "Report markdown output path")
     .action(async (opts) => {
       const { buildProfileReport } = await import("./profile-report.js");
-      const context = loadCliProfileContext(opts.profileState);
+      const context = loadProfileStateContext(opts.profileState);
       const report = buildProfileReport({
         profileState: context.profileState,
         profile: context.profile,
@@ -3095,7 +3078,7 @@ export async function main(): Promise<void> {
     .option("--descriptions <path>", "Path to wiki description sidecar index JSON")
     .action(async (opts) => {
       const { compileOntologyOutputs } = await import("./ontology-output.js");
-      const context = loadCliProfileContext(opts.profileState);
+      const context = loadProfileStateContext(opts.profileState);
       const descriptions = loadWikiDescriptionSidecarIndex(opts.descriptions);
       const { authorityProjectRoot } = await import("./annotation-authority/collection.js");
       const { collisionDecider } = await import("./annotation-authority/identities.js");
@@ -3787,24 +3770,25 @@ export async function main(): Promise<void> {
         if (opts.semantic) {
           semanticWasMergedByAssistant = [paths.scratch.semantic, resolveEngramPaths({ root }).scratch.semantic]
             .includes(resolve(opts.semantic));
-          const input = readJson<Partial<Extraction>>(opts.semantic);
+          const input = ensureCliExtractionShape(readJson<Partial<Extraction>>(opts.semantic));
           const { discoverAssistantProfileConfig } = await import("./assistant-extraction.js");
           const configPath = discoverAssistantProfileConfig(root);
           if (configPath) {
-            const { preflightConfiguredProfile } = await import("./profile-preflight.js");
             const { validateProfileExtraction, profileValidationResultToMarkdown } = await import("./profile-validate.js");
-            const context = await preflightConfiguredProfile(configPath, root).catch((error: unknown) => {
+            const context = await loadConfiguredValidationContext(configPath, root, opts.out ? paths.stateDir : undefined).catch((error: unknown) => {
               console.warn(`[engram extract] Could not validate semantic input against the configured profile: ${String(error)}`);
               return undefined;
             });
-            const validation = context && validateProfileExtraction(input, context);
-            if (validation && validation.issues.length > 0) {
-              // Keep semantic imports compatible with the legacy extraction format.
-              // profile validate-extraction remains the strict gate.
-              console.warn(`[engram extract] Semantic input has profile validation findings:\n${profileValidationResultToMarkdown(validation)}`);
+            if (context) {
+              const validation = validateProfileExtraction(input, { ...context, semanticImport: true });
+              const issues = validation.issues.filter(({ severity, code }) => severity === "error" || code === "no_profile_items");
+              if (issues.length > 0) {
+                console.warn(`[engram extract] Semantic input has profile validation findings:
+${profileValidationResultToMarkdown({ ...validation, issues })}`);
+              }
             }
           }
-          semanticExtraction = makeExtractionPortable(ensureCliExtractionShape(input), root);
+          semanticExtraction = makeExtractionPortable(input, root);
           writeJson(paths.scratch.semantic, semanticExtraction);
         } else if (opts.backend) {
           const backend = String(opts.backend).trim().toLowerCase();

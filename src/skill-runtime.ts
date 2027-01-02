@@ -88,6 +88,7 @@ import { runConfiguredDataprep, type ProfileState } from "./configured-dataprep.
 import { buildProfileChunkPrompt, buildProfileExtractionPrompt, type ProfilePromptState } from "./profile-prompts.js";
 import { buildProfileDiscoveryPrompt } from "./profile-prompts.js";
 import { isRecord, validateProfileExtraction, profileValidationResultToMarkdown } from "./profile-validate.js";
+import { loadProfileValidationContext } from "./profile-validation-context.js";
 import { buildProfileReport } from "./profile-report.js";
 import { compileOntologyOutputs } from "./ontology-output.js";
 import {
@@ -831,11 +832,8 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .requiredOption("--input <path>", "Extraction JSON to validate")
     .option("--json", "Print JSON instead of markdown")
     .action((opts) => {
-      const context = loadProfileRuntimeContext(opts.profileState);
       const extraction = ensureExtractionShape(readJson<Partial<Extraction>>(opts.input));
-      const registryPath = join(dirname(resolve(opts.profileState)), "registry-extraction.json");
-      const registryExtraction = existsSync(registryPath) ? readJson<Extraction>(registryPath) : undefined;
-      const result = validateProfileExtraction(extraction, { ...context, registryExtraction });
+      const result = validateProfileExtraction(extraction, loadProfileValidationContext(opts.profileState));
       if (opts.json) {
         console.log(JSON.stringify(result, null, 2));
       } else {
