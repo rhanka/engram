@@ -20,6 +20,8 @@ import { inspectInputScope } from "./input-scope.js";
 import { markLifecycleAnalyzed, markLifecycleStale, readLifecycleMetadata } from "./lifecycle.js";
 import { engramEnv } from "./env.js";
 import { safeGitRevParse } from "./git.js";
+import { repoKey } from "./repo-key.js";
+import { dropUnsafeRepoRecords } from "./semantic-cleanup.js";
 import { checkAutomaticRebuildMemory, skipAutomaticRebuild } from "./hook-rebuild-guard.js";
 import { acquireSharedRebuildLock, rebuildLockStateDir, type RebuildLock } from "./rebuild-lock.js";
 import {
@@ -329,6 +331,7 @@ export async function rebuildCode(
     };
 
     const G = buildFromJson(relativeResult);
+    let droppedNodeIds: string[] = [];
     if (existsSync(paths.graph)) {
       try {
         assertGraphJsonFileSize(paths.graph, "read");
@@ -336,6 +339,7 @@ export async function rebuildCode(
           loadGraphFromData(JSON.parse(readFileSync(paths.graph, "utf-8")) as Record<string, unknown>),
           root,
         );
+        droppedNodeIds = dropUnsafeRepoRecords(existing, provenance?.source_id ?? repoKey(root));
         const newAstIds = new Set(G.nodes());
         existing.forEachNode((nodeId, attrs) => {
           if (newAstIds.has(nodeId)) {
@@ -554,6 +558,7 @@ export async function rebuildCode(
     const jsonWritten = persistGraphWithCitations(G, communities, paths.graph, {
       communityLabels: labels,
       force: options.force,
+      droppedNodeIds,
       ...(options.stagedStateDir ? { freshnessRoot: watchPath } : {}),
       ...(options.citationsTopK !== undefined ? { citations: { topK: options.citationsTopK } } : {}),
     });

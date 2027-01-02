@@ -33,6 +33,10 @@ describe("repo clone helpers", () => {
     expect(destination).toBe(join(cacheRoot, "acme", "alpha"));
     const credentialedUrl = "https://bot:FAKE-TOKEN@github.com/acme/alpha.git?token=FAKE-QUERY";
     expect(defaultCloneDestination(credentialedUrl, cacheRoot)).toBe(destination);
+    for (const mark of ["#", "?"]) {
+      expect(defaultCloneDestination(`https://FAKE-TOKEN${mark}x@github.com/acme/alpha.git`, cacheRoot))
+        .toMatch(/[\\/]external[\\/][a-f0-9]{64}$/);
+    }
   });
 
   it("clones a local repository into an explicit destination", () => {

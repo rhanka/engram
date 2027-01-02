@@ -58,6 +58,22 @@ export function repoKey(
   return `repo:local/${name}@${hash}`;
 }
 
+// A host name or a bracketed IPv6 address, then an optional port.
+const KEY_HOST = /^(?:[^/?#@%:[\]\s\p{Cc}]+|\[[\da-f:.]+\])(?::\d+)?$/iu;
+
+/**
+ * True when a key stored in an older graph can hold a secret of a remote URL:
+ * its host is not a host, or it holds a query, a fragment or an `@` in its first
+ * folder. The key computed now and a `repo:local/` key always pass.
+ */
+export function repoKeyCanHoldSecret(key: string, currentKey?: string): boolean {
+  if (key === currentKey || !key.startsWith("repo:") || key.startsWith("repo:local/")) return false;
+  // An "@" that opens the first folder, as in `@scope`, has no user part before it.
+  key = key.replace(/^(repo:[^/]*\/)(?:@|%(?:25)*40)/i, "$1");
+  const [host = "", firstFolder = ""] = key.slice("repo:".length).split("/", 2);
+  return /[?#]/.test(key) || !KEY_HOST.test(host) || /@|%(?:25)*40/i.test(firstFolder);
+}
+
 /** Stable identifier for a commit in the context of a repo key. */
 export function commitId(repoKeyStr: string, sha: string): string {
   return `commit:${repoKeyStr}@${sha}`;

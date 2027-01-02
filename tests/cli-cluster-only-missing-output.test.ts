@@ -2,7 +2,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as communityLabeling from "../src/community-labeling.js";
 
 const tempDirs: string[] = [];
 
@@ -31,6 +32,40 @@ function fixtureGraph() {
     ],
   };
 }
+
+it("leaves the saved labels intact if the graph grows during labeling", async () => {
+  const root = tempProject();
+  const stateDir = join(root, ".engram");
+  mkdirSync(stateDir);
+  const graphPath = join(stateDir, "graph.json");
+  const labelsPath = join(stateDir, ".engram_labels.json");
+  const graph = fixtureGraph();
+  const largerGraph = JSON.stringify({
+    ...graph,
+    nodes: [...graph.nodes, { id: "gamma", label: "GammaService", source_file: "src/gamma.ts", file_type: "code" }],
+  });
+  const savedLabels = '{"0":"Saved label"}';
+  writeFileSync(graphPath, JSON.stringify(graph));
+  writeFileSync(labelsPath, savedLabels);
+  const generateLabels = vi.spyOn(communityLabeling, "generateCommunityLabels").mockImplementation(async () => {
+    writeFileSync(graphPath, largerGraph);
+    return { labels: new Map([[0, "New label"]]), source: "assistant" };
+  });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { argv } = process;
+  try {
+    const { main } = await import("../src/cli.js");
+    process.argv = ["node", "engram", "label", root];
+    await expect(main()).rejects.toThrow(/graph\.json was not written/);
+    expect(generateLabels).toHaveBeenCalledOnce();
+    expect(readFileSync(graphPath, "utf8")).toBe(largerGraph);
+    expect(readFileSync(labelsPath, "utf8")).toBe(savedLabels);
+  } finally {
+    process.argv = argv;
+    generateLabels.mockRestore();
+    warn.mockRestore();
+  }
+});
 
 async function runSkillRuntime(args: string[]): Promise<{ exitCode: number; errors: string }> {
   const { main } = await import("../src/skill-runtime.js");

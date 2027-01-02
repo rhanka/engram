@@ -161,6 +161,11 @@ type JsonOptions = CommunityLabelOptions & {
    * (`PROJECTION_STALE`) instead of being written as a current view.
    */
   memoryHighWaterCursor?: string;
+  /**
+   * Ids of the nodes that the caller removed on purpose (`dropUnsafeRepoRecords`).
+   * The shrink guard leaves them out of the count of the old graph, and no other node.
+   */
+  droppedNodeIds?: readonly string[];
 };
 type SvgOptions = CommunityLabelOptions & { figsize?: [number, number] };
 type CanvasOptions = CommunityLabelOptions & { nodeFilenames?: StringMapLike<string> };
@@ -288,6 +293,10 @@ export function computeTopologySignature(G: Graph): string {
   return computeTopologySignatureFromLinks(nodes, links);
 }
 
+const SHRINK_RECOVERY =
+  "Inspect why nodes were dropped. If the smaller graph is expected, run engram update --force for a code rebuild. " +
+  "For a full rebuild, back up the existing graph.json before removing it and rebuilding.";
+
 export function toJson(
   G: Graph,
   communities: NumericMapLike<string[]>,
@@ -381,17 +390,19 @@ export function toJson(
   if (!forceWrite) {
     try {
       assertGraphJsonFileSize(outputPath, "read");
-      const existing = JSON.parse(readFileSync(outputPath, "utf-8")) as { nodes?: Array<{ file_type?: unknown }> };
+      const existing = JSON.parse(readFileSync(outputPath, "utf-8")) as { nodes?: Array<{ id?: unknown; file_type?: unknown }> };
       assertSupportedGraphFormat(existing as Record<string, unknown>, outputPath);
       // MCP-L3 (M10 l.1368): memory nodes reconcile separately, so the
       // shrink guard compares code nodes only; a memory-only shrinkage that
       // carries a revocation to disk never trips it.
-      const existingCodeNodeCount = (existing.nodes ?? []).filter((node) => node?.file_type !== "memory").length;
+      const dropped = new Set<unknown>(options?.droppedNodeIds?.filter((id) => !G.hasNode(id)));
+      const existingCodeNodeCount = (existing.nodes ?? [])
+        .filter((node) => node?.file_type !== "memory" && !dropped.has(node?.id)).length;
       const newCodeNodeCount = nodes.filter((node) => (node as { file_type?: unknown })?.file_type !== "memory").length;
       if (existingCodeNodeCount > newCodeNodeCount) {
         console.warn(
-          `[engram] WARNING: new graph has ${newCodeNodeCount} code nodes but existing graph.json has ` +
-          `${existingCodeNodeCount}. Refusing to overwrite; pass force=true to override.`,
+          `[engram] Refusing to overwrite graph.json: the new graph has ${newCodeNodeCount} code nodes, ` +
+          `and the existing graph has ${existingCodeNodeCount}. ${SHRINK_RECOVERY} In the JS API, use force: true.`,
         );
         return false;
       }
@@ -405,6 +416,18 @@ export function toJson(
   assertGraphJsonSize(Buffer.byteLength(serialized, "utf-8"), "write", outputPath);
   writeFileSync(outputPath, serialized, "utf-8");
   return true;
+}
+
+/** The writer already emitted the diagnostic for this refusal. */
+export class GraphWriteRefusedError extends Error {}
+
+/** Stop a command whose graph the shrink guard of {@link toJson} refused to write. */
+export function assertGraphWritten(written: boolean, outputPath: string): void {
+  if (!written) {
+    throw new GraphWriteRefusedError(
+      `${outputPath} was not written: the new graph has fewer nodes than the existing one. ${SHRINK_RECOVERY}`,
+    );
+  }
 }
 
 /**
@@ -436,6 +459,7 @@ export function persistGraphWithCitations(
       ...(options.force ? { force: true } : {}),
       ...(options.freshnessRoot ? { freshnessRoot: options.freshnessRoot } : {}),
       ...(typeof options.memoryHighWaterCursor === "string" ? { memoryHighWaterCursor: options.memoryHighWaterCursor } : {}),
+      ...(options.droppedNodeIds ? { droppedNodeIds: options.droppedNodeIds } : {}),
     }
     : undefined;
   const written = toJson(G, communities, outputPath, jsonOptions);

@@ -46,6 +46,7 @@ import {
   type ResolvedCitationPolicy,
 } from "./citation-policy.js";
 import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromData } from "./graph.js";
+import { GraphWriteRefusedError } from "./export.js";
 import { registerFragranceAdmissionCommands } from "./fragrance/proposal-admission-cli.js";
 import { registerPlanCommands } from "./plan-graph/cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
@@ -4253,7 +4254,7 @@ export async function main(): Promise<void> {
       const { cluster, scoreAll, remapCommunitiesToPrevious } = await import("./cluster.js");
       const { godNodes, surprisingConnections, suggestQuestions } = await import("./analyze.js");
       const { generate } = await import("./report.js");
-      const { toJson } = await import("./export.js");
+      const { assertGraphWritten, toJson } = await import("./export.js");
 
       let communities = cluster(G);
       // As in watch/update, map new cids to prior ones
@@ -4304,8 +4305,8 @@ export async function main(): Promise<void> {
           freshness: { builtFromCommit: safeGitRevParse(root, ["HEAD"]) },
         },
       );
+      assertGraphWritten(toJson(G, communities, paths.graph, { communityLabels: labels }), paths.graph);
       writeFileSync(paths.report, report, "utf-8");
-      toJson(G, communities, paths.graph, { communityLabels: labels });
       // Visual output: refresh the static Ontology Studio bundle (best-effort).
       await emitDefaultStaticStudio(paths.stateDir);
       persistCommunityLabels(labels, paths.scratch.labels);
@@ -4359,7 +4360,7 @@ export async function main(): Promise<void> {
       const { cluster, scoreAll, remapCommunitiesToPrevious } = await import("./cluster.js");
       const { godNodes, surprisingConnections, suggestQuestions } = await import("./analyze.js");
       const { generate } = await import("./report.js");
-      const { toJson } = await import("./export.js");
+      const { assertGraphWritten, toJson } = await import("./export.js");
       const { generateCommunityLabels } = await import("./community-labeling.js");
 
       let communities = cluster(G);
@@ -4402,10 +4403,6 @@ export async function main(): Promise<void> {
         instructionDir: join(paths.stateDir, "label-instructions"),
       });
 
-      if (source === "llm" || source === "assistant") {
-        persistCommunityLabels(labels, paths.scratch.labels);
-      }
-
       const questions = suggestQuestions(G, communities, labels);
       const detection = {
         files: { code: [], document: [], paper: [], image: [], video: [] },
@@ -4431,8 +4428,11 @@ export async function main(): Promise<void> {
           freshness: { builtFromCommit: safeGitRevParse(root, ["HEAD"]) },
         },
       );
+      assertGraphWritten(toJson(G, communities, paths.graph, { communityLabels: labels }), paths.graph);
+      if (source === "llm" || source === "assistant") {
+        persistCommunityLabels(labels, paths.scratch.labels);
+      }
       writeFileSync(paths.report, report, "utf-8");
-      toJson(G, communities, paths.graph, { communityLabels: labels });
       // Visual output: refresh the static Ontology Studio bundle (best-effort).
       await emitDefaultStaticStudio(paths.stateDir);
       const analysis = {
@@ -6202,16 +6202,17 @@ export async function main(): Promise<void> {
         const lock = acquireSharedRebuildLock(lockStateDir);
         if (!lock) return;
         try {
-          await rebuildHookGraph(root, scopeSelection, clearStale);
+          if (!await rebuildHookGraph(root, scopeSelection, clearStale)) process.exitCode = 1;
         } finally {
           lock.release();
         }
         return;
       }
       const { launchHookRebuild, runHookRebuild } = await import("./hook-rebuild-guard.js");
-      await runHookRebuild(root, clearStale, (stage, heapArg, lock) =>
+      const written = await runHookRebuild(root, clearStale, (stage, heapArg, lock) =>
         launchHookRebuild(pathToFileURL(__filename).href, root, scopeSelection, stage, heapArg, lock),
       { lockStateDir });
+      if (!written) process.exitCode = 1;
     }));
 
   program
@@ -6370,7 +6371,9 @@ function isDirectCliExecution(): boolean {
 
 if (isDirectCliExecution()) {
   main().catch((err) => {
-    console.error(err instanceof Error ? err.message : String(err));
+    if (!(err instanceof GraphWriteRefusedError)) {
+      console.error(err instanceof Error ? err.message : String(err));
+    }
     process.exit(1);
   });
 }

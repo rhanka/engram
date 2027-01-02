@@ -36,7 +36,7 @@ import {
   inspectInputScope,
   resolveCliInputScopeSelection,
 } from "./input-scope.js";
-import { persistGraphWithCitations, toCypher, toGraphml, toJson, toSvg, pushToNeo4j } from "./export.js";
+import { assertGraphWritten, GraphWriteRefusedError, persistGraphWithCitations, toCypher, toGraphml, toJson, toSvg, pushToNeo4j } from "./export.js";
 import { extractWithDiagnostics } from "./extract.js";
 import { prepareRelationGraphReplay, replayPreparedRelationEdges, type RelationContribution } from "./relation-replay.js";
 import { assertionIdentityOf, assertSupportedGraphFormat, mergeEdgeEvidenceAll, readerDegree, forEachTraversalNeighbor,
@@ -56,6 +56,8 @@ import { buildMinimalContext, minimalContextToText } from "./minimal-context.js"
 import { buildCommitRecommendation, commitRecommendationToText } from "./recommend.js";
 import { createReviewGraphStore } from "./review-store.js";
 import { safeGitRevParse } from "./git.js";
+import { repoKey } from "./repo-key.js";
+import { dropUnsafeRepoRecords } from "./semantic-cleanup.js";
 import {
   makeDetectionPortable,
   makeExtractionPortable,
@@ -343,6 +345,16 @@ function loadGraph(graphPath: string): Graph {
   return loadGraphFromData(raw);
 }
 
+/** Load the graph that an update starts from, without the records of an unsafe repository key. */
+function loadGraphToUpdate(
+  graphPath: string,
+  root: string,
+  options: { silent?: boolean } = {},
+): { graph: Graph; droppedNodeIds: string[] } {
+  const graph = makeGraphPortable(loadGraph(graphPath), root);
+  return { graph, droppedNodeIds: dropUnsafeRepoRecords(graph, repoKey(root), options) };
+}
+
 function shouldBuildDirected(
   opts: { directed?: boolean },
   existingGraph?: Graph,
@@ -497,6 +509,8 @@ async function finalizeRuntimeBuild(args: {
   priorSidecar?: CitationAggregateMap | null;
   /** Force overwrite of a protected/curated graph (first-run builds). */
   force?: boolean;
+  /** Ids of the unsafe records that the update dropped. */
+  droppedNodeIds?: readonly string[];
 }): Promise<{ report: string; questions: SuggestedQuestion[]; analysis: AnalysisFile }> {
   const { finalizeEnrichedGraphBuild } = await import("./finalize-enriched-graph.js");
   const { graph: G, detection, root, tokenCost, graphOut, labelsPath, analyzed } = args;
@@ -504,7 +518,7 @@ async function finalizeRuntimeBuild(args: {
 
   // Finalizer: salient labels (mutates `analyzed.labels`) → node descriptions →
   // citation projection writer. This IS the graph.json writer for these paths.
-  await finalizeEnrichedGraphBuild({
+  const { jsonWritten } = await finalizeEnrichedGraphBuild({
     graph: G,
     communities: analyzed.communities,
     labels: analyzed.labels,
@@ -514,7 +528,9 @@ async function finalizeRuntimeBuild(args: {
     gods: analyzed.gods,
     ...(args.force ? { force: true } : {}),
     ...(args.priorSidecar ? { citationsPriorSidecar: args.priorSidecar } : {}),
+    ...(args.droppedNodeIds ? { droppedNodeIds: args.droppedNodeIds } : {}),
   });
+  assertGraphWritten(jsonWritten, resolve(graphOut));
 
   // Re-derive report + questions from the FINALIZED labels (FIX 2).
   const questions = suggestQuestions(G, analyzed.communities, analyzed.labels);
@@ -1432,8 +1448,8 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       const extraction = makeExtractionPortable(mergeAstAndSemantic(ast, semantic, registryExtraction), root);
       const portableDetection = makeDetectionPortable(detection, root);
 
-      const oldGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
-      const mergedGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
+      const { graph: oldGraph, droppedNodeIds } = loadGraphToUpdate(opts.existingGraph, root);
+      const { graph: mergedGraph } = loadGraphToUpdate(opts.existingGraph, root, { silent: true });
       const newGraph = buildFromJson(extraction, {
         directed: shouldBuildDirected(opts, oldGraph),
       });
@@ -1471,6 +1487,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
         graphOut: opts.graphOut,
         labelsPath,
         analyzed,
+        droppedNodeIds,
         ...(finalizePriorSidecar ? { priorSidecar: finalizePriorSidecar } : {}),
       });
       writeFileSync(resolve(opts.reportOut), finalized.report, "utf-8");
@@ -1576,9 +1593,12 @@ export async function main(argv: string[] = process.argv): Promise<void> {
 
       analysis.questions = questions;
       analysis.labels = mapToObject(labels);
+      if (opts.graphOut) {
+        const graphOut = resolve(opts.graphOut);
+        assertGraphWritten(persistGraphWithCitations(G, communities, graphOut, { communityLabels: labels }), graphOut);
+      }
       writeFileSync(resolve(opts.reportOut), report, "utf-8");
       if (opts.graphOut) {
-        persistGraphWithCitations(G, communities, resolve(opts.graphOut), { communityLabels: labels });
         await emitSkillStaticStudio(dirname(resolve(opts.graphOut)));
       }
       writeJson(opts.analysis, analysis);
@@ -1727,8 +1747,8 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("--directed", "Build a directed graph (preserves source->target)")
     .action(async (opts) => {
       const root = resolve(opts.root);
-      const oldGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
-      const mergedGraph = makeGraphPortable(loadGraph(opts.existingGraph), root);
+      const { graph: oldGraph, droppedNodeIds } = loadGraphToUpdate(opts.existingGraph, root);
+      const { graph: mergedGraph } = loadGraphToUpdate(opts.existingGraph, root, { silent: true });
       const extraction = makeExtractionPortable(ensureExtractionShape(readJson<Partial<Extraction>>(opts.extract)), root);
       const detection = makeDetectionPortable(readDetection(opts.detect), root);
       const newGraph = buildFromJson(extraction, {
@@ -1766,6 +1786,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
         graphOut: opts.graphOut,
         labelsPath,
         analyzed,
+        droppedNodeIds,
         ...(mergeUpdatePriorSidecar ? { priorSidecar: mergeUpdatePriorSidecar } : {}),
       });
       writeFileSync(resolve(opts.reportOut), finalized.report, "utf-8");
@@ -1810,9 +1831,8 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       // inline citations are already K-trimmed, so re-emitting the sidecar here
       // would shrink its full list to K. Keep plain toJson and leave the
       // co-derived citations.json (emitted by the extract/assemble pass) intact.
-      toJson(G, analyzed.communities, resolve(opts.graphOut), {
-        communityLabels: analyzed.labels,
-      });
+      const graphOut = resolve(opts.graphOut);
+      assertGraphWritten(toJson(G, analyzed.communities, graphOut, { communityLabels: analyzed.labels }), graphOut);
       writeFileSync(resolve(opts.reportOut), analyzed.report, "utf-8");
       writeJson(opts.analysisOut, analyzed.analysis);
       persistCommunityLabels(analyzed.labels, labelsPath);
@@ -2191,8 +2211,9 @@ function isDirectRuntimeExecution(): boolean {
 
 if (isDirectRuntimeExecution()) {
   main().catch((error) => {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(message);
+    if (!(error instanceof GraphWriteRefusedError)) {
+      console.error(error instanceof Error ? error.message : String(error));
+    }
     process.exit(1);
   });
 }

@@ -108,6 +108,8 @@ export interface FinalizeEnrichedGraphBuildOptions {
   citationsPriorSidecar?: CitationAggregateMap | null;
   /** Force overwrite of a protected/curated graph. */
   force?: boolean;
+  /** Ids of the nodes that the caller removed on purpose. Forwarded to the shrink guard. */
+  droppedNodeIds?: readonly string[];
 }
 
 export interface FinalizeEnrichedGraphBuildResult {
@@ -192,12 +194,14 @@ export async function finalizeEnrichedGraphBuild(
   const jsonWritten = persistGraphWithCitations(G, communities, graphPath, {
     communityLabels: labels,
     ...(options.force ? { force: true } : {}),
+    ...(options.droppedNodeIds ? { droppedNodeIds: options.droppedNodeIds } : {}),
     ...(Object.keys(citationOptions).length > 0 ? { citations: citationOptions } : {}),
   });
 
   // Persist the (possibly salient-updated) labels even on the assistant /
-  // placeholder path so cluster-only / update reuse the active set.
-  persistCommunityLabels(labels, labelsPath);
+  // placeholder path so cluster-only / update reuse the active set. Labels are
+  // keyed by community number: without the graph they would name other groups.
+  if (jsonWritten) persistCommunityLabels(labels, labelsPath);
 
   return { jsonWritten, labelSource, descriptionsComplete };
 }

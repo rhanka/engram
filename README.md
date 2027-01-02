@@ -393,6 +393,8 @@ engram scope inspect . --scope auto
 
 Add an `.engramignore` file using `.gitignore` syntax to exclude folders.
 
+**Percent-encode a `/` in a password or a token.** In a remote URL, write it `%2F`, as Git itself needs: `https://bot:12%2Fabc@git.example.com/acme/r.git`. Without this, the `/` ends the host, and the rest of the password looks like a folder: Engram cannot tell it from a valid address, and it would enter the key and the graph. It is safer to keep passwords out of remote URLs and use a Git credential helper. If a credential was already in a remote URL when a graph was built, revoke it: a rebuild removes it from `graph.json`, but not from backups or from the Git history.
+
 ### MCP server
 
 Expose `graph.json` as a read-only MCP server for structured graph access (`query_graph`, `get_node`, `get_neighbors`, `shortest_path`, plus resources like `engram://report`, `engram://god-nodes`, `engram://audit`):

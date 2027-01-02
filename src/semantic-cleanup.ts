@@ -19,6 +19,8 @@
 import { existsSync } from "node:fs";
 import { isAbsolute, resolve as pathResolve } from "node:path";
 import type Graph from "graphology";
+import { repoKeyCanHoldSecret } from "./repo-key.js";
+import { sanitizeMetadata } from "./security.js";
 
 export interface CleanupStaleNodesOptions {
   /** Filesystem root used to resolve relative source_file paths. */
@@ -123,4 +125,46 @@ export function cleanupStaleNodes(
   }
 
   return { droppedNodes: toDrop, droppedEdges };
+}
+
+const REPO_RECORD_ID = /^(?:commit|branch|pr):/;
+
+/**
+ * Drop the commit, branch and pull request records of an older graph whose
+ * repository key can hold a secret, with their edges, their place in hyperedges
+ * and a provenance that carries such a key.
+ *
+ * The key is read in the field `repo`: in the id of a branch, a secret after "#"
+ * looks like a part of the branch name.
+ *
+ * @returns The list of dropped node IDs.
+ */
+export function dropUnsafeRepoRecords(graph: Graph, currentKey?: string, options: { silent?: boolean } = {}): string[] {
+  // Graph attributes are stored sanitized, so the current key has two spellings.
+  const storedKey = currentKey === undefined ? undefined : sanitizeMetadata({ key: currentKey }).key;
+  const unsafe = (key: unknown): boolean =>
+    typeof key === "string" && key !== storedKey && repoKeyCanHoldSecret(key, currentKey);
+
+  const dropped = graph.filterNodes((nodeId, attrs) => REPO_RECORD_ID.test(nodeId) && unsafe(attrs.repo));
+  for (const nodeId of dropped) graph.dropNode(nodeId);
+
+  const hyperedges: unknown = graph.getAttribute("hyperedges");
+  if (dropped.length > 0 && Array.isArray(hyperedges)) {
+    const gone = new Set<unknown>(dropped);
+    graph.setAttribute("hyperedges", hyperedges.flatMap((hyperedge: { nodes?: unknown } | null) => {
+      if (!Array.isArray(hyperedge?.nodes) || !hyperedge.nodes.some((member) => gone.has(member))) return [hyperedge];
+      const nodes = hyperedge.nodes.filter((member) => !gone.has(member));
+      return nodes.length > 1 ? [{ ...hyperedge, nodes }] : [];
+    }));
+  }
+  const provenance = graph.getAttribute("provenance") as { source_id?: unknown } | undefined;
+  if (unsafe(provenance?.source_id)) graph.removeAttribute("provenance");
+
+  if (dropped.length > 0 && !options.silent) {
+    console.warn(
+      `[engram] dropped ${dropped.length} record(s) of commits, branches or pull requests whose repository key ` +
+        "can hold a credential of the remote URL. Revoke this credential: backups and the Git history can still hold it.",
+    );
+  }
+  return dropped;
 }

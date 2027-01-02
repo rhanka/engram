@@ -69,6 +69,7 @@ export function skipAutomaticRebuild(
   caller: "hook" | "watch",
   reason: unknown,
   report = console.log,
+  status: "skipped" | "failed" = "skipped",
 ): void {
   let markerError = "";
   try {
@@ -78,7 +79,7 @@ export function skipAutomaticRebuild(
     markerError = " (could not write needs_update)";
   }
   const message = reason instanceof Error ? reason.message : String(reason);
-  report(`[engram ${caller}] Rebuild skipped: ${message.split(/[\r\n]/)[0] || "guard failed"}${markerError}`);
+  report(`[engram ${caller}] Rebuild ${status}: ${message.split(/[\r\n]/)[0] || "guard failed"}${markerError}`);
 }
 
 export function hookRebuildHeapArg(env = process.env): string {
@@ -156,6 +157,12 @@ export function launchHookRebuild(
   });
 }
 
+/**
+ * Run a rebuild in a worker and publish its files. A rebuild that a guard skips (memory,
+ * lock, time) only marks the graph as stale.
+ *
+ * @returns `false` when the worker ran to its end and wrote no graph.
+ */
 export async function runHookRebuild(
   root: string,
   clearStale: boolean,
@@ -170,15 +177,17 @@ export async function runHookRebuild(
     lockStateDir?: string;
     timeoutMs?: number;
   } = {},
-): Promise<void> {
+): Promise<boolean> {
   const paths = resolveEngramPaths({ root });
   const checkMemory = () => checkAutomaticRebuildMemory(env, freeMb && (() => {
     const mb = freeMb();
     return mb === undefined ? undefined : { mb, source: "provided memory reading" };
   }));
   let failure: Error | undefined;
-  const skip = (reason: unknown) => {
+  let refused = false;
+  const skip = (reason: unknown): boolean => {
     failure ??= reason instanceof Error ? reason : new Error(String(reason));
+    return !refused;
   };
 
   let stage: string | undefined;
@@ -237,16 +246,16 @@ export async function runHookRebuild(
         stop(error);
       }
     }, 1000);
-    let code: number | null;
+    let workerExit: { code: number | null; signal: NodeJS.Signals | null };
     let drain: ReturnType<typeof setTimeout> | undefined;
     try {
-      code = await new Promise<number | null>((resolve, reject) => {
+      workerExit = await new Promise<typeof workerExit>((resolve, reject) => {
         child.once("error", reject);
-        child.once("close", resolve);
+        child.once("close", (code, signal) => resolve({ code, signal }));
         // Drain diagnostics, but a grandchild retaining a pipe cannot keep
         // the operation waiting after the worker itself has exited.
-        child.once("exit", (exitCode) => {
-          drain = setTimeout(() => resolve(exitCode), 100);
+        child.once("exit", (code, signal) => {
+          drain = setTimeout(() => resolve({ code, signal }), 100);
         });
       });
     } finally {
@@ -260,9 +269,12 @@ export async function runHookRebuild(
     }
 
     if (stopped) return skip(stopped);
+    const { code, signal } = workerExit;
     if (code !== 0) {
       if (/heap out of memory|reached heap limit/i.test(stderr)) return skip("heap limit exceeded");
-      return skip(stderr.trim().split(/\r?\n/)[0] || output.trim().split(/\r?\n/).at(-1) || "worker failed");
+      if (code === null) return skip(signal ? `worker terminated by signal ${signal}` : "worker terminated by signal");
+      refused = true;
+      return skip(stderr.trim().split(/\r?\n/).at(-1) || output.trim().split(/\r?\n/).at(-1) || "worker failed");
     }
     const memoryDescription = checkMemory();
     if (safeGitRevParse(root, ["HEAD"]) !== head) return skip("HEAD changed during rebuild");
@@ -292,6 +304,7 @@ export async function runHookRebuild(
     } catch (error) {
       skip(error);
     }
-    if (failure) skipAutomaticRebuild(paths.stateDir, "hook", failure, report);
+    if (failure) skipAutomaticRebuild(paths.stateDir, "hook", failure, report, refused ? "failed" : "skipped");
   }
+  return true;
 }
