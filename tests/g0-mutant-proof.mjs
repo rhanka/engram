@@ -174,9 +174,11 @@ const compilerMutations = [
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "g0-type-proof-"));
 try {
   fs.cpSync(path.join(root, 'src'), path.join(scratch, 'src'), { recursive: true });
+  fs.cpSync(path.join(root, 'engram-memory', 'dist'), path.join(scratch, 'engram-memory', 'dist'), { recursive: true });
+  fs.cpSync(path.join(root, 'engram-memory', 'contracts', 'dist'), path.join(scratch, 'engram-memory', 'contracts', 'dist'), { recursive: true });
   fs.mkdirSync(path.join(scratch, 'tests'));
   fs.copyFileSync(path.join(root, 'tests/ontology-guardian-g0-typeproof.test.ts'), path.join(scratch, 'tests/ontology-guardian-g0-typeproof.test.ts'));
-  for (const file of ['tsconfig.json', 'tsconfig.g0-types.json']) fs.copyFileSync(path.join(root, file), path.join(scratch, file));
+  for (const file of ['package.json', 'tsconfig.json', 'tsconfig.g0-types.json']) fs.copyFileSync(path.join(root, file), path.join(scratch, file));
   fs.symlinkSync(path.join(root, 'node_modules'), path.join(scratch, 'node_modules'));
   function tsc(extra = []) {
     return spawnSync(process.execPath, [path.join(root, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', path.join(scratch, 'tsconfig.g0-types.json'), ...extra], { encoding: 'utf8', cwd: scratch });

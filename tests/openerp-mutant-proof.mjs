@@ -4,9 +4,10 @@
 import { build, stop } from "esbuild";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as chai from "chai";
@@ -14,6 +15,7 @@ import { JestChaiExpect, JestAsymmetricMatchers, setState } from "@vitest/expect
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = path.join(root, "src/ontology-guardian");
+const yamlModule = pathToFileURL(createRequire(import.meta.url).resolve("yaml")).href;
 process.env.OPENERP_TESTS_DIR = path.join(root, "tests");
 chai.use(JestChaiExpect); chai.use(JestAsymmetricMatchers);
 setState({ assertionCalls: 0, isExpectingAssertions: false }, chai.expect);
@@ -55,8 +57,7 @@ async function callbacks(mutation) {
     resolveDir: root }, bundle: true, platform: "node", format: "esm", write: false, logLevel: "silent",
     plugins: [{ name: "openerp-memory-mutants", setup(build) {
       build.onResolve({ filter: /^vitest$/ }, () => ({ path: "vitest", namespace: "openerp" }));
-      build.onResolve({ filter: /^yaml$/ }, () => ({ path: "yaml-stub", namespace: "openerp-yaml" }));
-      build.onLoad({ filter: /^yaml-stub$/, namespace: "openerp-yaml" }, () => ({ contents: "export const parse = () => { throw new Error('yaml-stub: never called by committed callbacks'); };", loader: "js" }));
+      build.onResolve({ filter: /^yaml$/ }, () => ({ path: yamlModule, external: true }));
       build.onLoad({ filter: /.*/, namespace: "openerp" }, () => ({ contents: 'export const { describe, it, expect } = globalThis[Symbol.for("openerp.committed.callbacks")];', loader: "js" }));
       build.onLoad({ filter: /ontology-guardian-openerp-.+\.test\.ts$/ }, args => ({ contents:
         `globalThis[Symbol.for("openerp.committed.callbacks")].file = ${JSON.stringify(path.basename(args.path))};\n` + fs.readFileSync(args.path, "utf8"), loader: "ts" }));
@@ -185,6 +186,8 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "openerp-type-proof-"));
 try {
   fs.mkdirSync(path.join(scratch, "src"), { recursive: true });
   fs.cpSync(path.join(root, "src"), path.join(scratch, "src"), { recursive: true });
+  fs.cpSync(path.join(root, "engram-memory", "dist"), path.join(scratch, "engram-memory", "dist"), { recursive: true });
+  fs.cpSync(path.join(root, "engram-memory", "contracts", "dist"), path.join(scratch, "engram-memory", "contracts", "dist"), { recursive: true });
   fs.mkdirSync(path.join(scratch, "tests"));
   fs.copyFileSync(path.join(root, "tests/ontology-guardian-openerp-typeproof.test.ts"), path.join(scratch, "tests/ontology-guardian-openerp-typeproof.test.ts"));
   for (const file of ["tsconfig.json", "tsconfig.openerp-types.json"]) fs.copyFileSync(path.join(root, file), path.join(scratch, file));
