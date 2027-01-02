@@ -6,6 +6,9 @@
 // Dependency-neutral: the pin arrives by type only, so this module adds no
 // runtime import to either producer and cannot rejoin the S9
 // profile-docs <-> archimate-docs-overlay cycle. Zero node:*.
+import { isEngram0xyVersion } from "./format-version.js";
+import { parseYamlCell } from "./yaml-cell.js";
+import { stringifyYamlCell } from "./yaml-emit.js";
 import type { NativeProfilePin } from "./types.js";
 
 /** §1.2: the closed format id every diagram-tab marker carries. */
@@ -43,4 +46,21 @@ export function markerCell(pin: MarkerPin, documentId: string, profileRefs: read
   const head = `format: ${schema.format}\ndocumentId: ${schema.documentId}\n${versionBlock}\nrevision: ${schema.revision}`;
   const refs = profileRefs.length === 0 ? "" : `\nprofileRefs: [${profileRefs.join(", ")}]`;
   return `${head}\nmetamodel: ${schema.metamodel}\nref: ${schema.ref}${refs}`;
+}
+
+export function markerSchema0xy(pin: MarkerPin, documentId = MARKER_DOCUMENT_ID, revision = 1) {
+  if (!isEngram0xyVersion(pin.ref)) throw new Error("Current Sheet templates require an exact profile triple");
+  return { ...markerSchema(pin, documentId), format: "engram.sheet-diagram/0.2.0",
+    schemaVersion: "0.2.0", revision, profileRefs: [`${pin.metamodel}@${pin.ref}`] } as const;
+}
+
+/** Reuse the authored example cells and issue their marker from the current profile pin. */
+export function currentExampleRows(rows: readonly (readonly string[])[], pin: MarkerPin) {
+  return rows.map(row => {
+    if (row[0] !== "meta" || row[1] !== "engram.diagram") return [...row];
+    const parsed = parseYamlCell(row[2] ?? "");
+    if (!parsed.ok || typeof parsed.value.documentId !== "string" || typeof parsed.value.revision !== "number")
+      throw new Error("Invalid Sheet documentation example marker");
+    return [row[0], row[1], stringifyYamlCell(markerSchema0xy(pin, parsed.value.documentId, parsed.value.revision)), ...row.slice(3)];
+  });
 }

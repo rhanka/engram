@@ -1,6 +1,8 @@
 // S3b1b: metamodel tab export + native rows (§2.1, §3.1 export half, §3.3).
 // Zero `node:*` imports. Imports parse-side validators from metamodel-rows;
 // never the reverse. Counted as per-lot S3b1b delta.
+import { buildArchimateDocs0xy } from "./archimate-docs-overlay.js";
+import { buildProfileDocs0xy } from "./profile-docs.js";
 import { ARCHI_0_3_0 } from "../ontology-guardian/archi2-profile.js";
 import { ARCHI_0_2_0, ARCHI_V1 } from "../ontology-guardian/archi-profile.js";
 import { BPMN_BUNDLE_0_3_0, BPMN_V2 } from "../bpmn-profile/bundle.js";
@@ -75,7 +77,12 @@ export function exportMetamodelRows(declarations: readonly SheetMetamodelDeclara
     value["entityTypes"] = sortKeys(arrays[0]); value["portTypes"] = sortKeys(arrays[1]); value["relationTypes"] = sortKeys(arrays[2]);
     value["constraints"] = constraints;
     value["limits"] = sortKeys(dec["limits"] ?? {});
-    if (options?.includeDocs !== false && dec["docs"] !== undefined) value["docs"] = dec["docs"];
+    if (options?.includeDocs !== false) {
+      const docs = current
+        ? d.metamodel === "archimate" ? buildArchimateDocs0xy() : buildProfileDocs0xy(d.profileId)
+        : dec["docs"];
+      if (docs !== undefined && docs !== null) value["docs"] = docs;
+    }
     for (const k of ["sheetColumns", "notes", "mapping"]) if (dec[k] !== undefined) value[k] = dec[k];
     const probe = checkValue(d.metamodel, d.ref, value, 0, 0, current);
     if (probe.diagnostics.length > 0) return { ok: false, rows: [], stats: emptyStats(), diagnostics: [{ ...probe.diagnostics[0]!, row: firstRow }] };

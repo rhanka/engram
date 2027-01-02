@@ -37,7 +37,7 @@ export { stringifyYamlCell } from "./sheet-ontology/yaml-emit.js";
 export { deriveMajor, NATIVE_DIAGRAM_PROFILE_PINS, expandMatrixEncoding } from "./sheet-ontology/metamodel-pins.js";
 export { FORMAT, isRecord, asArray, contentPreimage, parseMetamodelRows, checkValue } from "./sheet-ontology/metamodel-rows.js";
 export { diffMetamodelCore } from "./sheet-ontology/metamodel-diff-core.js";
-export { diffMetamodelAgainstNative } from "./sheet-ontology/metamodel-diff.js";
+export { diffMetamodelAgainstNative, diffMetamodelAgainstNative0xy } from "./sheet-ontology/metamodel-diff.js";
 export { exportBaselineTab, ordered, toPointer, sortDiagnostics } from "./sheet-ontology/diagram-export.js";
 export { stringifyHostRows } from "./sheet-ontology/diagram-import.js";
 export { METAMODELS_TAB, INDEX_FORMAT, isDiagramTab } from "./sheet-ontology/workbook-validate.js";

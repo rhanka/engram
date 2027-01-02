@@ -19,8 +19,8 @@ export { exportMetamodelRows, buildNativeMetamodelRows, buildNativeMetamodelRows
 export type { SheetMetamodelDeclaration, ExportMetamodelOptions, ExportMetamodelResult } from "./metamodel-export.js";
 export { diffMetamodelCore } from "./metamodel-diff-core.js";
 export type { GapKind as CoreGapKind, GapEntry as CoreGapEntry } from "./metamodel-diff-core.js";
-export { diffMetamodelAgainstNative } from "./metamodel-diff.js";
-export type { GapKind, GapEntry, RenameSuggestion, MetamodelGapReport, DiffOptions } from "./metamodel-diff.js";
+export { diffMetamodelAgainstNative, diffMetamodelAgainstNative0xy } from "./metamodel-diff.js";
+export type { GapKind, GapEntry, RenameSuggestion, MetamodelGapReport, MetamodelGapReport0xy, DiffOptions } from "./metamodel-diff.js";
 export { attributeSchemasOf, roleSchemasOf, forbiddenNumericSpelling, decodeAttributes, encodeAttributes, decodeEndpoints,
   encodeEndpoints } from "./value-codec.js";
 export type { RoleSchema, StructResolver, CodecResult } from "./value-codec.js";

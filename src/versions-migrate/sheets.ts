@@ -8,7 +8,7 @@ import { isRecord } from "../sheet-ontology/metamodel-rows.js";
 import { NODE_SHEET_CRYPTO_PORT as crypto } from "../sheet-ontology/node-crypto.js";
 import { importSheetTabs0xy, importSheetTabsV2 } from "../sheet-ontology/sheet-export-v2.js";
 import { SHEET_FORMAT_FAMILY } from "../sheet-ontology/sheet-format.js";
-import { currentResolver, decodeTab } from "../sheet-ontology/sheet-rows-v2.js";
+import { currentResolver, decodeTab, SheetV2Refusal } from "../sheet-ontology/sheet-rows-v2.js";
 import { exportSemanticRows0xy } from "../sheet-ontology/diagram-export.js";
 import type { NativeSemanticDocument0xy } from "../ontology-guardian/diagram-native-types.js";
 import { markerOf } from "../sheet-ontology/shared-semantics-marker.js";
@@ -22,6 +22,15 @@ import { METAMODELS_TAB } from "../sheet-ontology/workbook-validate.js";
 import { sheetIndexTuples } from "../sheet-ontology/workbook-0xy.js";
 import { assembleBookLinks } from "../sheet-ontology/book-links.js";
 import { isSemantic } from "../sheet-ontology/shared-semantics-marker.js";
+
+function decodeForMigration(tab: SheetTab, mode: false | "migration" | "current") {
+  try {
+    return decodeTab(tab, crypto, mode);
+  } catch (error) {
+    if (!(error instanceof SheetV2Refusal)) throw error;
+    throw new Error(`${tab.name} row ${error.row}: ${error.reason} ${error.subjectRef}`.trim());
+  }
+}
 
 function pinOf(value: Record<string, unknown>) {
   const source = NATIVE_EXACT_PINS.find(pin => pin.metamodel === value.metamodel && pin.ref === value.ref);
@@ -55,7 +64,7 @@ function convertTab(tab: SheetTab, decoded: ReturnType<typeof decodeTab>, baseli
     const document = migrateNativeDiagram(decoded.document as unknown as Record<string, unknown>, mappings) as unknown as NativeSemanticDocument0xy;
     const rendered = exportSemanticRows0xy(document, currentResolver);
     if (!rendered.ok) throw new Error(JSON.stringify(rendered.diagnostics[0]));
-    const source = decodeTab({ name: tab.name, rows: rendered.rows }, crypto, "current");
+    const source = decodeForMigration({ name: tab.name, rows: rendered.rows }, "current");
     for (const row of source.rows) if (isSemantic(row.type, row.key)) semantic.set(row.key, row.value);
   }
   const make = (row: typeof rows[number], nextKey: string, nextValue: Record<string, unknown>) => {
@@ -123,7 +132,7 @@ export function migrateSheetTabs(input: readonly SheetTab[], mappings?: NativeVe
   const legacy = diagrams.map(tab => {
     const format = markerOf(tab)?.value.format;
     const baseline = format === `${SHEET_FORMAT_FAMILY}/1` || format === `${SHEET_FORMAT_FAMILY}/0.1.0`;
-    return { tab, baseline, decoded: decodeTab(tab, crypto, baseline ? "migration" : false) };
+    return { tab, baseline, decoded: decodeForMigration(tab, baseline ? "migration" : false) };
   });
   const links = assembleBookLinks(legacy.map(({ decoded, tab }) => {
     if (decoded.sourceTab && decoded.rows.some(row => isSemantic(row.type, row.key))) throw new Error(`${tab.name} contains semantic rows beside a source link`);
