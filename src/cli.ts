@@ -3817,7 +3817,7 @@ ${profileValidationResultToMarkdown({ ...validation, issues })}`);
                 scopeOptions: { scope: opts.scope, all: opts.all },
                 extraExcludes: opts.exclude,
               });
-              console.log(`[engram extract] --backend claude-cli: no provider API key read; wrote assistant instructions to ${formatAssistantPath(instructionsPath)}.`);
+              console.log(`[engram extract] --backend claude-cli: no provider API key read; wrote assistant instructions to ${formatAssistantPath(instructionsPath)}`);
               return;
             }
             const { annotationClaimPrompt } = await import("./profile-prompts.js");

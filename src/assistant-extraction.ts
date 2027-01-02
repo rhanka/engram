@@ -21,20 +21,23 @@ export function discoverAssistantProfileConfig(root: string): string | undefined
   }
 }
 
-export function formatAssistantPath(path: string): string {
-  return JSON.stringify(path).replace(/[\u0085\u2028\u2029]/g, (char) =>
-    "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"),
-  );
-}
+const PATH_CONTROL = /[\x00-\x1f\x7f\u0085\u2028\u2029]/;
 
 function inlineCode(text: string): string {
   const fence = "`".repeat(1 + Math.max(0, ...[...text.matchAll(/\x60+/g)].map(([run]) => run.length)));
+  if (/^`|`$/.test(text) || (/^ | $/.test(text) && /[^ ]/.test(text))) text = ` ${text} `;
   return fence + text + fence;
 }
 
-function displayPath(path: string): string {
-  return inlineCode(formatAssistantPath(path));
+export function formatAssistantPath(path: string, markdown = false): string {
+  if (!PATH_CONTROL.test(path)) return markdown ? inlineCode(path) : path;
+  const json = JSON.stringify(path).replace(/[\x7f\u0085\u2028\u2029]/g, (char) =>
+    "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
+  return `${markdown ? inlineCode(json) : json} (JSON-encoded path)`;
 }
+
+const displayPath = (path: string) => formatAssistantPath(path, true);
 
 function quoteArgument(path: string): string {
   const lineBreak = /[\r\n\u0085\u2028\u2029]/g;
@@ -145,7 +148,6 @@ export async function prepareProfileAssistantExtraction(
     "Use the most precise available source location for unpaginated evidence.",
     "",
     "## Source fragments and pages",
-    "Paths are shown as JSON strings. Decode escaped characters when opening a file.",
     "Read images and PDF pages directly when your session can view them.",
     "Use OCR only when direct reading is unavailable and you need a text fallback.",
     ...transcriptNote,
