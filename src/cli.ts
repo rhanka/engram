@@ -3706,20 +3706,6 @@ export async function main(): Promise<void> {
 
         const outputRoot = resolve(opts.out ?? root);
         const paths = resolveEngramPaths({ root: outputRoot });
-        if (!opts.semantic && String(opts.backend).trim().toLowerCase() === "claude-cli") {
-          const { discoverAssistantProfileConfig, prepareProfileAssistantExtraction } = await import("./assistant-extraction.js");
-          const configPath = discoverAssistantProfileConfig(root);
-          if (configPath) {
-            const instructionsPath = await prepareProfileAssistantExtraction(root, {
-              configPath,
-              stateDir: opts.out ? paths.stateDir : undefined,
-              scopeOptions: { scope: opts.scope, all: opts.all },
-              extraExcludes: opts.exclude,
-            });
-            console.log(`[engram extract] --backend claude-cli: no provider API key read; wrote assistant instructions to ${instructionsPath}.`);
-            return;
-          }
-        }
         const { projectAnnotationAuthority, writeClaimDocuments } = await import("./annotation-authority/collection.js");
         const authority = projectAnnotationAuthority(root);
         let directFragments: readonly Extraction[] | undefined;
@@ -3836,6 +3822,18 @@ export async function main(): Promise<void> {
           // assistant harness) can complete the semantic step without
           // mixing API key paths.
           if (backend === "claude-cli") {
+            const { discoverAssistantProfileConfig, prepareProfileAssistantExtraction } = await import("./assistant-extraction.js");
+            const configPath = discoverAssistantProfileConfig(root);
+            if (configPath) {
+              const instructionsPath = await prepareProfileAssistantExtraction(root, {
+                configPath,
+                stateDir: opts.out ? paths.stateDir : undefined,
+                scopeOptions: { scope: opts.scope, all: opts.all },
+                extraExcludes: opts.exclude,
+              });
+              console.log(`[engram extract] --backend claude-cli: no provider API key read; wrote assistant instructions to ${instructionsPath}.`);
+              return;
+            }
             const { annotationClaimPrompt } = await import("./profile-prompts.js");
             const textSemanticFiles = [
               ...(rawDetection.files.document ?? []),

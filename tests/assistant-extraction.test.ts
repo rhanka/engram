@@ -156,3 +156,23 @@ it("excludes config and ontology detected through a folder symlink", async () =>
   expect(detection).toContain("manual.md");
   expect(detection).not.toMatch(/(?:engram|ontology-profile)\.yaml/);
 });
+
+it("keeps the ordinary extract artifacts for a mixed project with a profile", async () => {
+  const { readdirSync } = await import("node:fs");
+  const config = join(project, "engram.yaml");
+  const authored = readFileSync(config, "utf8");
+  writeFileSync(join(project, "valve.ts"), "export function openValve() { return 'open'; }\n");
+  writeFileSync(config, authored.replace("profile:\n  path: profile/ontology-profile.yaml\n", ""));
+  const state = join(project, ".engram");
+  await runCli("extract", project, "--backend", "claude-cli");
+  const before = readdirSync(state);
+  const ast = readFileSync(join(state, ".engram_ast.json"), "utf8");
+  expect(ast).toContain("openValve");
+  rmSync(state, { recursive: true });
+  writeFileSync(config, authored);
+  await runCli("extract", project, "--backend", "claude-cli");
+  expect(readdirSync(state)).toEqual([...before, "profile"].sort());
+  expect(readFileSync(join(state, ".engram_ast.json"), "utf8")).toBe(ast);
+  expect(readFileSync(join(state, ".engram_detect.json"), "utf8")).toContain("valve.ts");
+  expect(readFileSync(join(state, "manifest.json"), "utf8")).toContain("valve.ts");
+});
