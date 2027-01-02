@@ -3806,7 +3806,7 @@ ${profileValidationResultToMarkdown({ ...validation, issues })}`);
           // assistant harness) can complete the semantic step without
           // mixing API key paths.
           if (backend === "claude-cli") {
-            const { discoverAssistantProfileConfig, prepareProfileAssistantExtraction } = await import("./assistant-extraction.js");
+            const { discoverAssistantProfileConfig, formatAssistantPath, prepareProfileAssistantExtraction } = await import("./assistant-extraction.js");
             const configPath = discoverAssistantProfileConfig(root);
             if (configPath) {
               const instructionsPath = await prepareProfileAssistantExtraction(root, {
@@ -3815,7 +3815,7 @@ ${profileValidationResultToMarkdown({ ...validation, issues })}`);
                 scopeOptions: { scope: opts.scope, all: opts.all },
                 extraExcludes: opts.exclude,
               });
-              console.log(`[engram extract] --backend claude-cli: no provider API key read; wrote assistant instructions to ${instructionsPath}.`);
+              console.log(`[engram extract] --backend claude-cli: no provider API key read; wrote assistant instructions to ${formatAssistantPath(instructionsPath)}.`);
               return;
             }
             const { annotationClaimPrompt } = await import("./profile-prompts.js");

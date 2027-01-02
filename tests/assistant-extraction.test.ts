@@ -52,7 +52,7 @@ it("writes the active profile prompt before handing instructions to the session"
   expect(prompt).toContain("equipment-maintenance-demo");
   expect(prompt).toContain("MaintenanceProcess");
   expect(prompt).toContain("requires_tool");
-  expect(instructions()).toContain(promptPath);
+  expect(instructions()).toContain(JSON.stringify(promptPath));
 });
 
 it("assigns page-marked fragments and routes images to the assistant first", async () => {
@@ -235,4 +235,18 @@ it("validates workspace-relative PDF page images from a config under .engram", a
   save(1);
   await expect(runCli(...strictArgs)).rejects.toThrow("Unexpected CLI exit 1");
   expect((await runCli(...importArgs)).warnings).toContain("invalid_citation_page");
+});
+
+it.skipIf(process.platform === "win32")("keeps special source paths and the validation command on single lines", async () => {
+  const name = "spec \x60(v2)\nnew-line.md";
+  const source = join(project, "raw/manuals", name);
+  writeFileSync(source, "A valve.");
+  const out = join(project, "output \x60's\nfolder");
+  const result = await runCli("extract", project, "--backend", "claude-cli", "--out", out);
+  const handoff = readFileSync(join(out, ".engram/scratch/assistant-extract-instructions.md"), "utf8");
+  expect(handoff.split("\n").find((line) => line.startsWith("- ") && line.includes("new-line.md"))).toContain(JSON.stringify(source));
+  expect(handoff).not.toContain(name);
+  const command = handoff.trim().split("\n").at(-1);
+  expect(command).toMatch(/^\x60{2}engram profile validate-extraction .*\\u000a.* --input .*\x60{2}$/);
+  expect(result.logs).not.toContain("output \x60's\nfolder");
 });

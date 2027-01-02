@@ -46,7 +46,7 @@
   },
   {
     "file": "src/assistant-extraction.ts",
-    "line": 59,
+    "line": 102,
     "owner": "prepareProfileAssistantExtraction",
     "kind": "raw-graph-writer",
     "fingerprint": "3260d88881cfc91753fe9f721b581a22b3c5fd15dffe5a51dafe2368a5a91eb6",
@@ -55,10 +55,10 @@
   },
   {
     "file": "src/assistant-extraction.ts",
-    "line": 63,
+    "line": 131,
     "owner": "prepareProfileAssistantExtraction",
     "kind": "raw-graph-writer",
-    "fingerprint": "0a545814d5a7b7675e1d3657bac3d3a27ec4f2757eb6b996524eb72f57422935",
+    "fingerprint": "a4a47f7082a1ab68da1f4e0463999072c1aac79296c9b57d73f0c44261f92ba5",
     "reason": "Write the assistant handoff instructions markdown",
     "count": 1
   },
@@ -1801,7 +1801,7 @@
   },
   {
     "file": "src/cli.ts",
-    "line": 1473,
+    "line": 1460,
     "owner": "_antigravityWriteRulesWorkflows",
     "kind": "raw-graph-writer",
     "fingerprint": "1b5370fed6509da3732a997f8e91a62456106a206e86b8d2af072bd70ffd62fa",
