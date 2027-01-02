@@ -77,6 +77,30 @@ const R2_BASELINE: readonly BaselineViolation[] = [
     dated: "2026-12-28",
     reason: "0.38.0 bumped publisher only (pending entryVersion patch bump)",
   },
+  {
+    key: "mcp:sentropic.engram.memory",
+    fromPackageVersion: "0.35.0",
+    toPackageVersion: "0.39.0",
+    entryVersion: "1.0.0",
+    dated: "2027-01-02",
+    reason: "0.39.0 bumped publisher only; scripts/mcp-memory-l4-packed-acceptance.mjs:1281 pins 1.0.0",
+  },
+  {
+    key: "ontology:sentropic.engram.app-context",
+    fromPackageVersion: "0.35.0",
+    toPackageVersion: "0.39.0",
+    entryVersion: "1.0.0",
+    dated: "2027-01-02",
+    reason: "0.39.0 bumped publisher only (pending entryVersion patch bump)",
+  },
+  {
+    key: "ontology:sentropic.engram.togaf",
+    fromPackageVersion: "0.35.0",
+    toPackageVersion: "0.39.0",
+    entryVersion: "0.1.0",
+    dated: "2027-01-02",
+    reason: "0.39.0 bumped publisher only (pending entryVersion patch bump)",
+  },
 ];
 
 const entryKey = (entry: EntryRecord): string => `${entry.kind}:${entry.id}`;
