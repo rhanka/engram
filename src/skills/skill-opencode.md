@@ -10,6 +10,8 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 
 ## Usage
 
+If the prepared assistant-extract-instructions.md exists, follow it and run nothing else. The generic extraction JSON is for projects without a profile.
+
 ```
 /engram                                             # full pipeline on current directory → Obsidian vault
 /engram <path>                                      # full pipeline on specific path
@@ -278,7 +280,7 @@ confidence_score is REQUIRED on every edge - never omit it, never use 0.5 as a d
   Weak or speculative: 0.4-0.5. Most edges should be 0.6-0.9, not 0.5.
 - AMBIGUOUS edges: 0.1-0.3
 
-Output exactly this JSON (no other text):
+For projects without a profile, output exactly this JSON (no other text):
 {"nodes":[{"id":"filestem_entityname","label":"Human Readable Name","file_type":"code|document|paper|image|concept|rationale","source_file":"relative/path","source_location":null,"source_url":null,"captured_at":null,"author":null,"contributor":null,"rationale":null}],"edges":[{"source":"node_id","target":"node_id","relation":"calls|implements|references|cites|conceptually_related_to|shares_data_with|semantically_similar_to|rationale_for","confidence":"EXTRACTED|INFERRED|AMBIGUOUS","confidence_score":1.0,"source_file":"relative/path","source_location":null,"weight":1.0}],"hyperedges":[{"id":"snake_case_id","label":"Human Readable Label","nodes":["node_id1","node_id2","node_id3"],"relation":"participate_in|implement|form","confidence":"EXTRACTED|INFERRED","confidence_score":0.75,"source_file":"relative/path"}],"input_tokens":0,"output_tokens":0}
 ```
 
@@ -1289,13 +1291,16 @@ engram claude uninstall  # remove the section
 
 ## Configured Project Profiles
 
+For profile extraction, use the active profile prompt as the JSON contract for node_type, relation, and citations on nodes and edges. Use the declared node types and relation endpoints, and preserve the cited source file and page where available.
+
 The profile activation rule is explicit: use this branch when Engram discovers a project configuration (such as `engram.yaml` or `.engram/config.yaml`), or the invocation includes `--config` or `--profile`. If none is active, fallback to the existing non-profile workflow.
 
 Configured profile workflow:
+0. If the prepared assistant-extract-instructions.md exists, follow it and run nothing else. The generic extraction JSON is for projects without a profile.
 1. Keep the TypeScript runtime proof in `.engram/.engram_runtime.json`; it must contain `"runtime": "typescript"`.
 2. Run `project-config` to normalize config/profile artifacts.
 3. Run the `configured-dataprep` runtime command to produce `.engram/profile/profile-state.json`, semantic detection, and registry extraction.
-4. Run the `profile-prompt` runtime command and use that prompt for assistant semantic extraction.
+4. Use only the semantic inputs from dataprep and check their extraction cache before dispatch. Run `profile-prompt --chunk <text-file>` for each uncached text chunk and pass `--source <artifact-path>` when the chunk is stored in a separate file. For PDF page images, run `profile-prompt --chunk <image-path> --file-type image` and use the configured vision route. The prompt reads the original PDF and page from the image's preparation record. When `full_page_screenshot_vision` is enabled, dataprep supplies images for visual pages of converted PDFs and all pages of unconverted PDFs.
 5. Run base extraction validation, then the `profile-validate-extraction` runtime command.
 6. Merge `.engram/profile/registry-extraction.json` with AST and semantic extraction, then finalize through the existing build/report/export runtime commands.
 7. Run the `profile-report` runtime command to write `.engram/profile/profile-report.md`.
