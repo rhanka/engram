@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Check and migrate editable diagram sources to 0.x.y formats.** Run `engram versions migrate <source> --check` to preview the changes, or use `--out <unused-sibling>` to write a verified copy and a rollback manifest. The command supports native diagrams, Archi JSON and Mermaid, Sheet workbooks, governed declarations and detached JSON registry copies.
+
 ## 0.39.0 (2027-01-02)
 
 - **Refresh assistant skills, platform rules and Git hooks.** Run `engram install --platform <name>` again for each platform. Add `--project` for a project install. Run `engram hook install` in each repository.
