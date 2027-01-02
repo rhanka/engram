@@ -326,7 +326,7 @@ export async function runConfiguredDataprep(
   options: ConfiguredDataprepOptions = {},
 ): Promise<ConfiguredDataprepResult> {
   const resolvedRoot = resolve(root);
-  const { projectConfig: loadedProjectConfig, profile, registries, registryExtraction } = await preflightConfiguredProfile(
+  const { projectConfig: loadedProjectConfig, profile, registries, registryExtraction, missingGeneratedRoots } = await preflightConfiguredProfile(
     resolveConfigPath(resolvedRoot, options), resolvedRoot, options.profilePath,
   );
   const projectConfig = options.stateDir
@@ -345,7 +345,8 @@ export async function runConfiguredDataprep(
   const scopeSource = options.scope
     ? (options.scopeSource ?? "cli")
     : (options.scopeSource ?? scopeSelection.source);
-  const rootDetections = inputs.detectRoots.map((detectRoot) => {
+  const detectRoots = inputs.detectRoots.filter((detectRoot) => !missingGeneratedRoots.has(detectRoot));
+  const rootDetections = detectRoots.map((detectRoot) => {
     const inventory = inspectInputScope(detectRoot, {
       mode: scopeMode,
       source: scopeSource,

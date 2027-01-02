@@ -53,6 +53,32 @@ it("names the active profile, explains citations and ends with validation", asyn
   expect(instructions().trim()).toMatch(/\n~~~\nengram profile validate-extraction --profile-state .+ --input .+\n~~~$/);
 });
 
+it("validates and prepares a profile before its generated inputs exist", async () => {
+  const generated = join(project, "derived", "ocr");
+  rmSync(generated, { recursive: true });
+
+  await runCli("profile", "validate", "--root", project);
+  await runCli("profile", "dataprep", project);
+  await runCli("extract", project, "--backend", "claude-cli");
+
+  expect(existsSync(generated)).toBe(false);
+  expect(instructions()).toContain("raw/manuals/manual.md");
+});
+
+it("refuses a file in place of a generated directory", async () => {
+  const generated = join(project, "derived", "ocr");
+  rmSync(generated, { recursive: true });
+  writeFileSync(generated, "This is a file.");
+
+  await expect(runCli("profile", "validate", "--root", project)).rejects.toThrow(/inputs\.generated\[0\].*ENOTDIR/);
+});
+
+it("refuses a missing corpus directory", async () => {
+  rmSync(join(project, "raw", "manuals"), { recursive: true });
+
+  await expect(runCli("profile", "validate", "--root", project)).rejects.toThrow(/inputs\.corpus\[0\].*ENOENT/);
+});
+
 it("writes the active profile prompt before handing instructions to the session", async () => {
   const { logs } = await runCli("extract", project, "--backend", "claude-cli");
   const promptPath = join(project, ".engram/profile/profile-prompt.md");

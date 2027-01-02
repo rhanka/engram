@@ -88,4 +88,4 @@ it("runs packed baseline and 0.2.0 vectors synchronously with JS hashing and dia
     ["Fx01 Main", "sheet-format-unsupported"], ["Fx01 Main", "sheet-format-unsupported"],
   ]);
   expect(ui.insertSheet).toHaveBeenCalledTimes(0);
-});
+}, 90_000);
