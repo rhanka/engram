@@ -205,6 +205,22 @@ describe("profile bundle format version", () => {
     expect(verifyProfileBundle(current)).toEqual({ ok: true, schema: canonicalSchema, digest: current.digest });
   });
 
+  it("rejects a self-replacing bundle schema getter without invoking it", () => {
+    let reads = 0;
+    const forgedF4 = {
+      ...buildOpenerpSuccessorV2(),
+      tampered: true,
+      digest: frozenF4.predecessor.digest,
+      get schema() {
+        reads++;
+        Object.defineProperty(this, "schema", { value: "forged", enumerable: true, configurable: true });
+        return historicalSchema;
+      },
+    };
+    expect.soft(verifyProfileBundle(forgedF4)).toEqual({ ok: false, code: "invalid-bundle" });
+    expect(reads).toBe(0);
+  });
+
   it.each([...retiredVersions, [[1]], [["0.1.0"]]])("refuses a self-consistent bundle at disallowed OpenERP version %j", (version) => {
     const { schema: _schema, digest: _digest, profilePin: _pin, predecessor: _predecessor, ...old } = frozenF4;
     const documentProjection = { ...buildOpenerpSuccessorV2(), version, default_language: "fr" };

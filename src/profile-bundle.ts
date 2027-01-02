@@ -817,7 +817,8 @@ function resolveComparableSide(input: ProfileComparableInput): {
           recordsDigest: snap.recordsDigest,
         });
       }
-      if (regsOk && computeBundleDigest(docProj.value, projectedRegistries, b.registriesMode) === b.digest) {
+      const computedDigest = regsOk ? computeBundleDigest(docProj.value, projectedRegistries, b.registriesMode) : null;
+      if (computedDigest !== null && computedDigest === b.digest) {
         const rederived = bundleProfileInternal(docProj.value as unknown as OntologyProfile);
         if (rederived.result.ok) {
           const rb = rederived.result.bundle;
@@ -840,7 +841,7 @@ function resolveComparableSide(input: ProfileComparableInput): {
           ) {
             const resolvedBundle: ProfileBundleV1 = {
               schema: PROFILE_BUNDLE_SCHEMA_V1,
-              digest: b.digest,
+              digest: computedDigest,
               profileId: rb.profileId,
               profileVersion: rb.profileVersion,
               profileHash: rb.profileHash,
@@ -919,8 +920,12 @@ export function bundleProfileCanonical(...args: Parameters<typeof bundleProfile>
 
 export function verifyProfileBundle(input: unknown): ProfileBundleVerification {
   try {
-    if (!isPlainObj(input) || !Object.hasOwn(input, "schema")) return { ok: false, code: "invalid-bundle" };
-    const { schema, digest, profilePin, predecessor } = input;
+    const projected = toJsonValue(input);
+    if (!projected.ok || !isPlainObj(projected.value) || !Object.hasOwn(projected.value, "schema")) {
+      return { ok: false, code: "invalid-bundle" };
+    }
+    const bundle = deepFreeze(projected.value);
+    const { schema, digest, profilePin, predecessor } = bundle;
     if (typeof schema !== "string") return { ok: false, code: "invalid-bundle" };
     if (schema === PROFILE_BUNDLE_SCHEMA_0_1_0) {
       if (!isDigest(digest) ||
@@ -931,7 +936,7 @@ export function verifyProfileBundle(input: unknown): ProfileBundleVerification {
       }
       if (!parseFormatVersion(profilePin.version).ok) return { ok: false, code: "pin-mismatch" };
       const historical = resolveComparableSide({
-        ...input, schema: PROFILE_BUNDLE_SCHEMA_V1, digest: predecessor.digest,
+        ...bundle, schema: PROFILE_BUNDLE_SCHEMA_V1, digest: predecessor.digest,
       } as ProfileBundleV1).bundle;
       if (!historical) return { ok: false, code: "digest-mismatch" };
       const use = openerpVersionUse(historical.documentProjection, "canonical", {
@@ -951,10 +956,10 @@ export function verifyProfileBundle(input: unknown): ProfileBundleVerification {
       family: PROFILE_BUNDLE_FAMILY, legacy: schema,
     }, {
       checkGrammar: () => {
-        if (Object.hasOwn(input, "profilePin") || Object.hasOwn(input, "predecessor")) return false;
-        const historical = resolveComparableSide(input as unknown as ProfileBundleV1).bundle;
-        return historical !== null && openerpVersionUse(historical.documentProjection, "legacy", {
-          contentDigest: historical.profileHash, predecessor: { schema, digest },
+        if (Object.hasOwn(bundle, "profilePin") || Object.hasOwn(bundle, "predecessor")) return false;
+        const historical = resolveComparableSide(bundle as unknown as ProfileBundleV1).bundle;
+        return historical !== null && historical.digest === digest && openerpVersionUse(historical.documentProjection, "legacy", {
+          contentDigest: historical.profileHash, predecessor: { schema, digest: historical.digest },
         }) !== "refused";
       },
       verifyPin: () => true,
