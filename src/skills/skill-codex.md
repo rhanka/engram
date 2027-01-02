@@ -69,6 +69,8 @@ engram install --platform codex
 engram codex install
 ```
 
+For a prepared assistant extraction with an active profile, open the `assistant-extract-instructions.md` file reported by `engram extract --backend claude-cli`. Follow its source assignments and use the JSON contract in the linked profile prompt. If your session cannot write files, return the JSON for the caller to save and validate.
+
 ## What You Must Do When Invoked
 
 If no path was given, use `.`. Do not ask the user for a path.
@@ -648,6 +650,8 @@ Behavior:
 - docs, papers, images: the watcher marks that a semantic refresh is needed, then you should run `$engram --update`
 
 ## Configured Project Profiles
+
+For profile extraction, use the active profile prompt as the JSON contract for node_type, relation, and citations on nodes and edges. Use the declared node types and relation endpoints, and preserve the cited source file and page where available.
 
 The profile activation rule is explicit: use this branch when Engram discovers a project configuration (such as `engram.yaml` or `.engram/config.yaml`), or the invocation includes `--config` or `--profile`. If none is active, fallback to the existing non-profile workflow.
 

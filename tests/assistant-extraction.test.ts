@@ -118,3 +118,14 @@ it("points a project Antigravity workflow to its installed skill and keeps the d
     vi.unstubAllEnvs();
   }
 });
+
+it("uses the prepared profile JSON contract in the skill and documents the citation shape", async () => {
+  await runCli("extract", project, "--backend", "claude-cli");
+  const skill = readFileSync("src/skills/skill.md", "utf8");
+  const prompt = readFileSync(join(project, ".engram/profile/profile-prompt.md"), "utf8");
+  const handoff = skill.indexOf("assistant-extract-instructions.md");
+  expect(handoff).toBeGreaterThan(0);
+  expect(handoff).toBeLessThan(skill.indexOf("### Step 2 - Detect files"));
+  expect(skill).toContain("node_type, relation, and citations");
+  expect(prompt).toContain('"citations": [{"source_file": "manual.pdf", "page": 2}]');
+});

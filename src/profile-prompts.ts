@@ -177,6 +177,8 @@ function schemaSection(): string {
     "- profile nodes should include: node_type, status, review_status, citations, evidence_refs, attributes, and registry identifiers when matched.",
     "- edges require: source, target, relation, confidence, source_file.",
     "- profile edges should include citations, status, review_status, assertion_basis, derivation_method, evidence_refs, and attributes.",
+    "- Set node_type and relation to the exact names listed in the allowed node and relation sections. Match each relation's source and target types.",
+    '- Citation shape for a paginated source: `"citations": [{"source_file": "manual.pdf", "page": 2}]`. Use the actual source and page for each node and edge.',
     "- attributes is a JSON object keyed by declared attribute names. Include values supported by the source.",
     "- Optional profile v2 records: canonical_entities, mentions, occurrences, evidence, mappings.",
   ].join("\n");
