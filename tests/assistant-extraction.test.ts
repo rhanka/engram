@@ -262,3 +262,16 @@ it("short-circuits prepared profile handoffs in every skill variant", async () =
     expect(profiles, file).toContain(handoff);
   }
 });
+
+it("compresses page ranges and points large handoffs to the full source list", async () => {
+  const dir = join(project, "raw/manuals");
+  writeFileSync(join(dir, "marked.md"), [1, 2, 3, 5, 7, 8].map((page) => '<!-- engram-page: ' + page + ' -->\nText.').join("\n"));
+  await runCli("extract", project, "--backend", "claude-cli");
+  expect(instructions()).toMatch(/marked\.md.*pages 1–3, 5, 7–8/);
+  for (let index = 0; index < 201; index++) writeFileSync(join(dir, "extra-" + index + ".md"), "A valve.");
+  await runCli("extract", project, "--backend", "claude-cli");
+  const fullList = join(project, ".engram/profile/semantic-detection.json");
+  expect(instructions()).toContain(fullList);
+  expect(instructions().match(/^- .*extra-\d+\.md/gm)?.length ?? 0).toBeLessThanOrEqual(200);
+  expect(JSON.parse(readFileSync(fullList, "utf8")).files.document).toContain(join(dir, "extra-200.md"));
+});

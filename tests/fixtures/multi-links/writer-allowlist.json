@@ -46,7 +46,7 @@
   },
   {
     "file": "src/assistant-extraction.ts",
-    "line": 102,
+    "line": 126,
     "owner": "prepareProfileAssistantExtraction",
     "kind": "raw-graph-writer",
     "fingerprint": "3260d88881cfc91753fe9f721b581a22b3c5fd15dffe5a51dafe2368a5a91eb6",
@@ -55,7 +55,7 @@
   },
   {
     "file": "src/assistant-extraction.ts",
-    "line": 131,
+    "line": 155,
     "owner": "prepareProfileAssistantExtraction",
     "kind": "raw-graph-writer",
     "fingerprint": "a4a47f7082a1ab68da1f4e0463999072c1aac79296c9b57d73f0c44261f92ba5",
@@ -1801,7 +1801,7 @@
   },
   {
     "file": "src/cli.ts",
-    "line": 1460,
+    "line": 1462,
     "owner": "_antigravityWriteRulesWorkflows",
     "kind": "raw-graph-writer",
     "fingerprint": "1b5370fed6509da3732a997f8e91a62456106a206e86b8d2af072bd70ffd62fa",

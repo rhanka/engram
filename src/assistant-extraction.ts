@@ -2,10 +2,13 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runConfiguredDataprep, type ConfiguredDataprepOptions } from "./configured-dataprep.js";
 import { resolvePdfArtifactOrigin } from "./converted-provenance.js";
-import { extractPdfTextLayer, readPdfPageCount } from "./pdf-preflight.js";
+import { readPdfPageCount } from "./pdf-preflight.js";
 import { buildProfileExtractionPrompt } from "./profile-prompts.js";
 import { discoverProjectConfig, parseProjectConfig } from "./project-config.js";
 import type { DetectionResult } from "./types.js";
+
+const SOURCE_TYPES = ["document", "paper", "image", "video"] as const;
+const INLINE_SOURCE_LIMIT = 200;
 
 export function discoverAssistantProfileConfig(root: string): string | undefined {
   const { path } = discoverProjectConfig(root);
@@ -51,7 +54,15 @@ function quoteArgument(path: string): string {
 
 function markdownPages(file: string): string[] {
   try {
-    return [...readFileSync(file, "utf8").matchAll(/^<!-- engram-page: (\d+) -->\s*$/gm)].map((match) => match[1]);
+    const pages = [...readFileSync(file, "utf8").matchAll(/^<!-- engram-page: (\d+) -->\s*$/gm)]
+      .map((match) => Number(match[1])).sort((a, b) => a - b);
+    const ranges: Array<[number, number]> = [];
+    for (const page of new Set(pages)) {
+      const last = ranges.at(-1);
+      if (last && page === last[1] + 1) last[1] = page;
+      else ranges.push([page, page]);
+    }
+    return ranges.map(([first, last]) => first === last ? String(first) : `${first}–${last}`);
   } catch {
     return [];
   }
@@ -59,30 +70,43 @@ function markdownPages(file: string): string[] {
 
 async function pdfPages(file: string): Promise<number> {
   try {
-    return readPdfPageCount(file) ?? (await extractPdfTextLayer(file)).pageCount;
+    const count = readPdfPageCount(file);
+    if (count !== undefined) return count;
+    const { getDocumentProxy } = await import("unpdf");
+    const document = await getDocumentProxy(new Uint8Array(readFileSync(file)));
+    try {
+      return document.numPages;
+    } finally {
+      await document.destroy();
+    }
   } catch {
     return 0;
   }
 }
 
-async function sourceAssignments(root: string, files: DetectionResult["files"]): Promise<string[]> {
+async function sourceAssignments(root: string, files: DetectionResult["files"], fullListPath: string): Promise<string[]> {
   const assignments: string[] = [];
-  for (const file of files.document ?? []) {
+  const nextFiles = (type: typeof SOURCE_TYPES[number]) => (files[type] ?? []).slice(0, INLINE_SOURCE_LIMIT - assignments.length);
+  for (const file of nextFiles("document")) {
     const pages = /\.md$/i.test(file) ? markdownPages(file) : [];
     assignments.push(`- ${displayPath(file)} (text${pages.length ? `, pages ${pages.join(", ")}` : ", whole file"})`);
   }
-  for (const file of files.paper ?? []) {
+  for (const file of nextFiles("paper")) {
     const pageCount = await pdfPages(file);
     const pages = pageCount === 1 ? "page 1" : pageCount > 1 ? `pages 1–${pageCount}` : "all pages (page count unavailable)";
     assignments.push(`- ${displayPath(file)} (PDF, ${pages})`);
   }
-  for (const file of files.image ?? []) {
+  for (const file of nextFiles("image")) {
     const origin = resolvePdfArtifactOrigin(file, root);
     const page = origin?.page ? `page ${origin.page} of ${displayPath(origin.original)}` : "page 1";
     assignments.push(`- ${displayPath(file)} (image, ${page})`);
   }
-  for (const file of files.video ?? []) {
+  for (const file of nextFiles("video")) {
     assignments.push(`- ${displayPath(file)} (media, use the transcript if direct reading is unavailable)`);
+  }
+  const total = SOURCE_TYPES.reduce((sum, type) => sum + (files[type]?.length ?? 0), 0);
+  if (total > INLINE_SOURCE_LIMIT) {
+    assignments.unshift(`Showing the first ${INLINE_SOURCE_LIMIT} of ${total} sources. Read the full list at ${displayPath(fullListPath)}.`, "");
   }
   return assignments;
 }
@@ -100,7 +124,7 @@ export async function prepareProfileAssistantExtraction(
   const instructionsPath = join(instructionsDir, "assistant-extract-instructions.md");
   const promptPath = join(paths.profile.dir, "profile-prompt.md");
   writeFileSync(promptPath, buildProfileExtractionPrompt({ profile, projectConfig, registries }), "utf8");
-  const assignments = await sourceAssignments(root, semanticDetection.files);
+  const assignments = await sourceAssignments(root, semanticDetection.files, paths.profile.semanticDetection);
   const validationCommand = "engram profile validate-extraction" +
     ` --profile-state ${quoteArgument(paths.profile.state)} --input ${quoteArgument(paths.scratch.semantic)}`;
   const instructions = [
