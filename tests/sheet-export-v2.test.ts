@@ -45,20 +45,24 @@ it.each([["z".repeat(64)], [["a".repeat(64)]]])("refuses a malformed runtime occ
 
 it("converts a linked baseline workbook and reopens it with the current archi pin", async () => {
   const { migrateSheetTabs } = await import("../src/versions-migrate/sheets.js");
-  const archi = node.NATIVE_DIAGRAM_PROFILE_PINS.find(pin => pin.profileId === "archi@1")!;
+  const legacyDigest = "81ed1a11925f9bb1d644a839cad788555ffeea876c8c09d2d0a34d6981e8b344";
+  const currentDigest = "cc9a011c5a3f9186137ee7c838f2592b9131e8c98aef86fdbe4a0cc1f4104587";
   const tab = (name: string, source?: string) => ({ name, rows: [
     ["type", "key", "value"],
     ["meta", "engram.diagram", [
       "format: engram.sheet-diagram/1", "documentId: document:invented", "schemaVersion: {major: 1, minor: 1}",
-      "revision: 4", "metamodel: archi", "ref: 1.0.0", "contentDigest: " + archi.contentDigest,
+      "revision: 4", "metamodel: archi", "ref: 1.0.0", "contentDigest: " + legacyDigest,
       "profileRefs: [archi@1]", ...(source ? ["semanticSourceTab: " + source] : []),
     ].join("\n")],
     ...(source ? [["view", "view:north", "semanticDocumentId: document:invented\nrevision: 6\nviewSchemaVersion: '2'\nfilters: []\npresentation: {camera: {x: 0, y: 0, zoom: 1}}"]] : []),
   ] });
   const converted = migrateSheetTabs([tab("Source"), tab("North", "Source")]);
+  expect(converted[0]!.rows[1]![2]).toContain(currentDigest);
   for (const api of [node, browser]) {
-    const encoded = api.exportSheetTabs0xy(converted);
+    const withUserColumn = converted.map(tab => ({ ...tab, rows: tab.rows.map((row, index) => [...row, index ? "Keep" : "Équipe Notes"]) }));
+    const encoded = api.exportSheetTabs0xy(withUserColumn);
     if (!encoded.ok) throw encoded;
+    expect(encoded.tabs[0]!.rows[0]).toContain("Équipe Notes");
     expect(api.importSheetTabs0xy(encoded.tabs)).toMatchObject({ ok: true, bundles: [
       { document: { schemaVersion: "0.2.0", profileRefs: ["archi@0.2.0"], revision: 4 } },
       { meta: { semanticSourceTab: "Source" }, views: { north: { viewSchemaVersion: "0.3.0", view: { revision: 6 } } } },
@@ -66,7 +70,7 @@ it("converts a linked baseline workbook and reopens it with the current archi pi
   }
   expect(migrateSheetTabs(converted)).toEqual(converted);
   const stale = tab("Source");
-  stale.rows[1]![2] = stale.rows[1]![2]!.replace(archi.contentDigest, "a".repeat(64));
+  stale.rows[1]![2] = stale.rows[1]![2]!.replace(legacyDigest, "a".repeat(64));
   expect(() => migrateSheetTabs([stale, tab("North", "Source")])).toThrow();
   const draft = tab("Source");
   draft.rows[1]![2] = draft.rows[1]![2]!.replace("engram.sheet-diagram/1", "engram.sheet-diagram/2");
@@ -93,4 +97,22 @@ it("round trips BPMN DI with the explicit current Sheet profile", async () => {
   expect(node.importSheetTabs0xy([{ name: "BPMN", rows: current.rows }])).toMatchObject({
     ok: true, bundles: [{ views: { Diag_M: { viewSchemaVersion: "0.3.0" } } }],
   });
+});
+
+it("reissues baseline cards, typedefs and the full native metamodel tab", async () => {
+  const { migrateSheetTabs } = await import("../src/versions-migrate/sheets.js");
+  const presentationDigest = "74dadb9c31fff7653ca31692d8db3cfea782baea8d9268a3c20982ea8ab0aeae";
+  const tabs = structuredClone(fx.tabs);
+  for (const tab of tabs) for (const row of tab.rows) {
+    if (row[1]?.startsWith("view:")) row[2] = row[2]!.replace("b".repeat(64), presentationDigest);
+  }
+  const metamodels = node.buildNativeMetamodelRows();
+  if (!metamodels.ok) throw metamodels.diagnostics;
+  const notes = { name: "Notes", rows: [["Notes"], ["engram.diagram"]] };
+  const converted = migrateSheetTabs([...tabs, { name: "_engram_metamodels", rows: metamodels.rows }, notes]);
+  expect(converted.at(-1)).toEqual(notes);
+  expect(JSON.stringify(converted[0])).toContain("profile: generic@0.3.0");
+  expect(JSON.stringify(converted[0])).not.toContain("generic@2");
+  expect(JSON.stringify(converted.find(tab => tab.name === "_engram_metamodels"))).toContain("archimate-compact-0.1.0");
+  expect(node.importSheetTabs0xy(converted)).toMatchObject({ ok: true });
 });

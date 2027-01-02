@@ -31,6 +31,6 @@ export function admitSheetFormat(raw: unknown): SheetFormatAdmission {
 export function sheetFormatInfo(admission: SheetFormatAdmission, tab: string | undefined, row: number): readonly SheetDiagnostic[] {
   if (!admission.ok || !admission.legacy) return [];
   return [{ origin: "engram", severity: "info", code: "sheet-meta-field-invalid", nativeCode: "sheet-format-deprecated", path: "/format",
-    subjectRef: admission.spelling, message: `the historical ${admission.spelling} Sheet marker is accepted as ${SHEET_FORMAT_BASELINE} (§6 A1)`,
+    subjectRef: admission.spelling, message: `the historical ${admission.spelling} Sheet marker is permanently accepted as ${SHEET_FORMAT_BASELINE} (§6 A1)`,
     ...(tab === undefined ? {} : { tab }), row, column: 2 }];
 }

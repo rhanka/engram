@@ -133,6 +133,11 @@ const parsePart = (value: unknown): number | "none" | "bad" => value === null ||
 const parseIndexText = (value: unknown): string | null => typeof value === "string" ? value : value === null || value === undefined ? "" : null;
 
 /** §1.6/D-13: the derived row is advisory, so every unreadable shape reads `unreadable`, never a refusal. */
+export function sameSheetIndex(left: readonly (readonly string[])[], right: readonly (readonly string[])[]): boolean {
+  const sorted = (rows: readonly (readonly string[])[]) => rows.map(row => JSON.stringify(row)).sort().join("\u0000");
+  return sorted(left) === sorted(right);
+}
+
 export function readIndex(tab: SheetTab): IndexOutcome {
   const head = (tab.rows[0] ?? []).map((cell) => normHeader(txt(cell)));
   const mi = head.indexOf("metamodel"), ri = head.indexOf("ref"), vi = head.indexOf("value"), pi = head.indexOf("part");
@@ -161,9 +166,8 @@ function indexAdvisories(tabs: readonly SheetTab[], diagrams: readonly WorkbookD
   const stale = (message: string): readonly TabbedDiagnostic[] =>
     [[tabIndex, diagOf("info", "sheet-index-stale", "_workbook|index/1", message, METAMODELS_TAB, read.row, "/value")]];
   if (read.kind === "unreadable") return stale(`the derived _workbook | index/1 value of tab ${tab.name} is unreadable or not ${INDEX_FORMAT} (§1.6)`);
-  const declared = read.tuples.map((tuple) => JSON.stringify(tuple)).sort().join("\u0000");
-  const actual = diagrams.map((d) => JSON.stringify([d.documentId, d.viewId, d.name, d.metamodel, d.ref])).sort().join("\u0000");
-  if (declared === actual) return [];
+  const actual = diagrams.map(d => [d.documentId, d.viewId, d.name, d.metamodel, d.ref]);
+  if (sameSheetIndex(read.tuples, actual)) return [];
   return stale(`the derived _workbook | index/1 of tab ${tab.name} disagrees with ${diagrams.length} diagram tab(s) (§1.6)`);
 }
 

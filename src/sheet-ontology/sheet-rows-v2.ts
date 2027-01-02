@@ -1,4 +1,5 @@
 // Physical r3.3 tabs share the portable cell, semantic and exact native pin codecs with r3.2.
+import { orphanViewBinding } from "../ontology-guardian/diagram-view-shape.js";
 import { resolveViewSchemaPin0xy, DIAGRAM_VIEW_SCHEMA_0_3_0 } from "../ontology-guardian/diagram-schemas.js";
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import type { DiagramProfileProjection } from "../ontology-guardian/digests.js";
@@ -117,18 +118,25 @@ export function decodeTab({ name: tab, rows: raw }: SheetTab, crypto: SheetCrypt
   const targets = primary.metamodel === "bpmn" ? { ...document.entities, ...document.ports, ...document.relations } : document.entities;
   const legacy = baseline ? take(buildView(rows, mk)) : undefined;
   check([...shapeGuard(document, legacy?.view, legacy?.version ?? "2", mk, current), ...crossCheck(document, legacy?.view, mk, targets)]);
+  if (current) for (const definition of Object.values(document.typeDefinitions)) {
+    if (!document.profileRefs.includes(definition.profile)) throw new SheetV2Refusal("sheet-metamodel-unresolved", tab, definition.profile);
+  }
   const decoded = { tab, format: admitted.spelling, documentId: meta.documentId, rows, head, document, pin: primary, pins: requests,
     sourceTab: meta.semanticSourceTab, sheetColumns: decls.columns,
     ...(current ? { version: DIAGRAM_VIEW_SCHEMA_0_3_0.pin.version, current } : {}) } satisfies SheetImportV2Tab;
-  return { ...decoded, legacy, diagnostics: sheetFormatInfo(admitted, tab, marker.row) };
+  return { ...decoded, rawHead: raw[0]!, legacy, diagnostics: sheetFormatInfo(admitted, tab, marker.row) };
 }
 
 // Run after link resolution so references are checked against the actual inherited graph.
-export function checkBindings({ document, views }: SheetImportV2Bundle, tab: string) {
+export function checkBindings({ document, views }: SheetImportV2Bundle, tab: string, current = false) {
   function requireRef(records: object, ref: string) {
     if (!Object.hasOwn(records, ref)) throw new SheetV2Refusal("orphan-layout-binding", tab, ref);
   }
   for (const { view } of Object.values(views)) {
+    if (current) {
+      const ref = orphanViewBinding(view, document);
+      if (ref !== undefined) throw new SheetV2Refusal("orphan-layout-binding", tab, ref);
+    }
     for (const { entity, group } of Object.values(view.entityOccurrences)) {
       requireRef(document.entities, entity);
       if (group !== undefined) requireRef(view.groups, group);

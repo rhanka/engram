@@ -69,7 +69,7 @@ export function readMarker(row: DecodedRow, mk: Mk, format = "engram.sheet-diagr
   need(raw["subjectRepos"] !== undefined && !arrays("subjectRepos"), "/subjectRepos");
   for (const k of ["title", "shortTitle", "description", "semanticSourceTab"]) need(!strings(k), `/${k}`);
   need(pin !== undefined && (!isRecord(pin) || typeof pin["id"] !== "string" || pin["id"] === "" || typeof pin["version"] !== "string" || pin["version"] === ""
-    || typeof pin["contentDigest"] !== "string" || !HEX.test(pin["contentDigest"])), "/ruleSheetPin");
+    || (current && !isEngram0xyVersion(pin["version"])) || typeof pin["contentDigest"] !== "string" || !HEX.test(pin["contentDigest"])), "/ruleSheetPin");
   need(extra !== undefined && (!Array.isArray(extra) || !(extra as readonly unknown[]).every((p) => isRecord(p) && typeof p["metamodel"] === "string" && MM.test(p["metamodel"])
     && typeof p["ref"] === "string" && p["ref"] !== "" && (p["contentDigest"] === undefined || (typeof p["contentDigest"] === "string" && HEX.test(p["contentDigest"]))))), "/extraMetamodels");
   for (const k of Object.keys(raw)) need(!MARKER_KEYS.has(k), `/${k}`, k);

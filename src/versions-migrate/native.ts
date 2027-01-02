@@ -12,13 +12,14 @@ import {
   DIAGRAM_VIEW_SCHEMA, DIAGRAM_VIEW_SCHEMA_V2, DIAGRAM_VIEW_SCHEMA_0_3_0, resolveViewSchemaPin0xy,
 } from "../ontology-guardian/diagram-schemas.js";
 import { migrateViewSchemaV1ToV2, adoptViewSchemaV2 } from "../ontology-guardian/diagram-view-migration.js";
-import { checkViewShape0xy } from "../ontology-guardian/diagram-view-shape.js";
+import type { NativeSemanticDocument, NativeViewDocument } from "../ontology-guardian/diagram-native-types.js";
+import { checkViewShape0xy, orphanViewBinding } from "../ontology-guardian/diagram-view-shape.js";
+import { MAPPING_ODOO, MAPPING_OPEN_STANDARDS, MAPPING_SAP, recomputeMappingDigest } from "../ontology-guardian/openerp-mappings.js";
 import { OPENERP_PROFILE_V1 } from "../ontology-guardian/openerp-profile.js";
 import { NATIVE_DECLARATIONS, NATIVE_DECLARATIONS_0XY } from "../sheet-ontology/metamodel-export.js";
 import { NATIVE_EXACT_PINS, NATIVE_EXACT_PINS_0XY } from "../sheet-ontology/metamodel-pins.js";
 import { isRecord } from "../sheet-ontology/metamodel-rows.js";
 
-const legacyPresentation = CONTRACT_PIN;
 // Canonical declaration from the frozen pre-A3 replay fixture (128d4b576).
 const retiredOpenerpDeclaration = "3a72d38540fd734eaad3d39e4d1e287d14b98ea4f1af5057c8a1cedafc8109e4";
 
@@ -29,14 +30,32 @@ export interface NativeVersionMappings {
 
 export function targetProfile(profile: string) {
   const source = NATIVE_EXACT_PINS.find(pin => pin.profileId === profile);
-  const target = NATIVE_EXACT_PINS_0XY.find(pin => pin.metamodel === source?.metamodel);
+  const target = NATIVE_EXACT_PINS_0XY.find(pin => profile === "archi@2" ? pin.profileId === "archi@0.3.0"
+    : profile === "archi@1" ? pin.profileId === "archi@0.2.0" : pin.metamodel === source?.metamodel);
   if (!target) throw new Error(`Unregistered source profile ${profile}`);
   return target;
 }
 
+export function migrateQualifiedType(type: string): string {
+  const colon = type.indexOf(":");
+  if (colon < 0 || !type.slice(0, colon).includes("@")) return type;
+  return targetProfile(type.slice(0, colon)).profileId + type.slice(colon);
+}
+
+export function rewriteTypes(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(rewriteTypes);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key,
+    (key === "type" || key === "baseType") && typeof entry === "string" ? migrateQualifiedType(entry)
+      : (key === "targetTypes" || key === "types") && Array.isArray(entry)
+        ? entry.map(item => typeof item === "string" ? migrateQualifiedType(item) : item)
+        : rewriteTypes(entry),
+  ]));
+}
+
 export function migratePresentation(value: unknown): unknown {
   if (!isRecord(value) || !isRecord(value.diagram)) return value;
-  if (canonicalBytes(value.diagram.contractPin) !== canonicalBytes(legacyPresentation))
+  if (canonicalBytes(value.diagram.contractPin) !== canonicalBytes(CONTRACT_PIN))
     throw new Error("Unverified diagram presentation contract pin");
   return { ...value, diagram: { ...value.diagram, contractPin: DIAGRAM_PRESENTATION_PIN_0_1_0 } };
 }
@@ -64,11 +83,19 @@ function verifyBindings(document: MigDocument, views: readonly MigView[], curren
     ? { ...document.entities, ...document.relations, ...document.ports } : document.entities;
   for (const relation of Object.values(document.relations))
     if (relation.endpoints.some(end => !Object.hasOwn(endpoints, end.target))) throw new Error(`Dangling endpoint on ${relation.id}`);
+  for (const { scope } of (document.extensions ?? []) as NativeSemanticDocument["extensions"]) {
+    if (scope.kind !== "document") {
+      const targets = scope.kind === "entity" ? document.entities : scope.kind === "relation" ? document.relations : document.ports ?? {};
+      if (!Object.hasOwn(targets, scope.target)) throw new Error(`Dangling extension target ${scope.target}`);
+    }
+  }
   const ids = new Set<string>();
   for (const view of views) {
     if (view.semanticDocumentId !== document.documentId || ids.has(view.viewId)) throw new Error(`Conflicting view association ${view.viewId}`);
     ids.add(view.viewId);
     requireShape(checkRetainedView(view, document.entities, current), `View ${view.viewId}`);
+    const orphan = orphanViewBinding(view as unknown as NativeViewDocument, document as unknown as NativeSemanticDocument);
+    if (orphan !== undefined) throw new Error(`Dangling view binding ${orphan} in ${view.viewId}`);
     for (const [binding, occurrences, records] of [
       ["relation", view.relationOccurrences, document.relations],
       ["port", view.portOccurrences, document.ports ?? {}],
@@ -120,10 +147,10 @@ export function migrateNativeDiagram(value: Record<string, unknown>, mappings: N
   verifyBindings(converted, converted.views ?? []);
   for (const profile of converted.profileRefs) targetProfile(profile);
   const viewSchemas = Object.fromEntries((converted.views ?? []).map(view => [view.viewId, DIAGRAM_VIEW_SCHEMA_V2.pin]));
-  const options = { viewSchemas };
+  const options = { viewSchemas, currentReport: true };
   for (const ref of converted.profileRefs) {
     let report;
-    if (ref === "generic@1") report = migrateGenericV1ToV2(converted, { ...options, contractPin: legacyPresentation });
+    if (ref === "generic@1") report = migrateGenericV1ToV2(converted, { ...options, contractPin: CONTRACT_PIN });
     else if (ref === "archimate@1") {
       if (!mappings.archimate) throw new Error("Supply an explicit ArchiMate entityTypes mapping");
       report = migrateArchimateV1ToV2(converted, mappings.archimate, options);
@@ -135,16 +162,11 @@ export function migrateNativeDiagram(value: Record<string, unknown>, mappings: N
     converted = report.target;
   }
   const refs = new Map(converted.profileRefs.map(ref => [ref, targetProfile(ref).profileId]));
-  const rewriteType = (type: unknown) => typeof type === "string"
-    ? [...refs].reduce((text, [from, to]) => text.startsWith(from + ":") ? to + text.slice(from.length) : text, type)
-    : type;
   const rewriteRecord = (record: unknown) => {
     if (!isRecord(record) || typeof record.profile !== "string" || !refs.has(record.profile))
       throw new Error("Unverified record profile");
     return {
-      ...record, profile: refs.get(record.profile),
-      ...("type" in record ? { type: rewriteType(record.type) } : {}),
-      ...("baseType" in record ? { baseType: rewriteType(record.baseType) } : {}),
+      ...rewriteTypes(record) as Record<string, unknown>, profile: refs.get(record.profile),
     };
   };
   const { views: stagedViews, ...semantic } = converted;
@@ -154,10 +176,20 @@ export function migrateNativeDiagram(value: Record<string, unknown>, mappings: N
     ...output, ...Object.fromEntries(["entities", "relations", "ports", "typeDefinitions"].map(field =>
       [field, Object.fromEntries(Object.entries(tableSource[field]!).map(([id, record]) => [id, rewriteRecord(record)]))])),
     ...(stagedViews === undefined ? {} : { views: stagedViews.map(view => ({
-      ...view, presentation: migratePresentation(view.presentation), viewSchemaPin: DIAGRAM_VIEW_SCHEMA_0_3_0.pin,
+      ...view, filters: rewriteTypes(view.filters), presentation: migratePresentation(view.presentation), viewSchemaPin: DIAGRAM_VIEW_SCHEMA_0_3_0.pin,
     })) }),
   };
   return migrateNativeDiagram(target);
+}
+
+export function migrateOpenerpMapping(value: Record<string, unknown>) {
+  const target = [MAPPING_OPEN_STANDARDS, MAPPING_ODOO, MAPPING_SAP].find(mapping => mapping.mappingId === value.mappingId);
+  if (target) {
+    if (canonicalBytes(value) === canonicalBytes(target)) return value;
+    const old = { ...target, version: "1" };
+    if (canonicalBytes(value) === canonicalBytes({ ...old, contentDigest: recomputeMappingDigest(old) })) return target;
+  }
+  throw new Error(`Unverified OpenERP mapping ${value.mappingId}`);
 }
 
 export function migrateDeclaration(value: Record<string, unknown>): unknown {

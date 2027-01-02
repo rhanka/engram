@@ -155,3 +155,32 @@ export function checkGovernedViewShape(version: string, value: unknown): string 
   if (version === "2") return checkViewShapeV2(value);
   return "";
 }
+
+/** Resolve the view's occurrence and summary references after the semantic graph has been selected. */
+export function orphanViewBinding(
+  view: import("./diagram-native-types.js").NativeViewDocument,
+  document: Pick<import("./diagram-native-types.js").NativeSemanticDocument, "relations">,
+): string | undefined {
+  const occurrence = (id: string) => !Object.hasOwn(view.entityOccurrences, id);
+  for (const { group } of Object.values(view.entityOccurrences)) {
+    if (group !== undefined && !Object.hasOwn(view.groups ?? {}, group)) return group;
+  }
+  for (const { occurrence: id } of Object.values(view.groups ?? {})) {
+    if (id !== undefined && occurrence(id)) return id;
+  }
+  for (const { ownerOccurrence } of Object.values(view.portOccurrences ?? {})) {
+    if (occurrence(ownerOccurrence)) return ownerOccurrence;
+  }
+  for (const { endpoints } of Object.values(view.relationOccurrences ?? {})) {
+    for (const end of endpoints) {
+      if (occurrence(end.occurrence) && !Object.hasOwn(view.portOccurrences ?? {}, end.occurrence)) return end.occurrence;
+      if (end.sourceOccurrence !== undefined && occurrence(end.sourceOccurrence)) return end.sourceOccurrence;
+    }
+  }
+  for (const summary of Object.values(view.summaryLabels ?? {})) {
+    const missing = [summary.sourceOccurrence, summary.targetOccurrence].find(occurrence)
+      ?? summary.relationIds.find(id => !Object.hasOwn(document.relations, id))
+      ?? summary.relationOccurrences?.find(id => !Object.hasOwn(view.relationOccurrences ?? {}, id));
+    if (missing !== undefined) return missing;
+  }
+}

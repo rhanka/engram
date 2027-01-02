@@ -29,6 +29,7 @@ export const SEALED_STABLE_ID_ALLOCATIONS: readonly { readonly owner: string; re
 ];
 
 export const ORACLE_SCHEMA_VERSION = "m3-r4-oracle/1" as const;
+export const ORACLE_SCHEMA_VERSION_0XY = "m3-r4-oracle/0.1.0" as const;
 export const ORACLE_SOURCE = {
   sourceRef: "m3/SPEC_EVOL_GD_M3_DIAGRAM_MODEL-FROZEN-d3614ce3.md",
   sourceRevision: "d3614ce3d93b358b89a2c589a5609c8a3873aa3b8d9d0720fd7999e0cf81a91f",

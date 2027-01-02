@@ -10,6 +10,8 @@ import { checkLimits, groupRows, type Mk } from "../sheet-ontology/diagram-impor
 import { resolveNativeExactPin, type NativePinRefusalCode } from "../sheet-ontology/native-exact-pins.js";
 import { liftSheetImportV2, type SheetImportV2Bundle, type SheetImportV2Options, type SheetImportV2Refusal } from "../sheet-ontology/sheet-import-v2.js";
 import type { ResolvedMetamodel, SheetDiagnosticCode } from "../sheet-ontology/types.js";
+import { BPMN_PROFILE_ID_0_3_0 } from "./pins-constants.js";
+import { getTreeIndex } from "./tree-index.js";
 import { BPMN_BUNDLE_0_3_0, BPMN_V2 } from "./bundle.js";
 import { BpmnLoweringError } from "./lower-tables.js"; import { lowerToSemanticXml } from "./lower.js";
 import { DiPaintRefusal } from "./di-paint.js"; import { appendDiViewRows } from "./di-sheet-rows.js"; import { readBpmnDiXml } from "./di-xml-read.js"; import type { BpmnXmlRefusalCode } from "./xml-read.js";
@@ -46,8 +48,8 @@ export function importSemanticSheet(bytes: Uint8Array, options: Options): { ok: 
       const lifted = liftSheetImportV2([decoded], { crypto: options.crypto });
       if (!lifted.ok) return new SemanticSheetRefusal(lifted instanceof DiPaintRefusal ? lifted.reason : lifted.code);
       const bundle = lifted.bundles[0]!;
-      checkBindings(bundle, decoded.tab);
-      if (canonicalBytes(reconstructSemanticTree(bundle.document)) !== canonicalBytes(parsed.tree))
+      checkBindings(bundle, decoded.tab, true);
+      if (canonicalBytes(reconstructSemanticTree(bundle.document, { index: getTreeIndex({ profileId: BPMN_PROFILE_ID_0_3_0 }) })) !== canonicalBytes(parsed.tree))
         return new SemanticSheetRefusal("noncanonical-tree");
       return canonicalBytes(bundle.document) === canonicalBytes(document) ? { ok: true, bundle, rows } : new SemanticSheetRefusal("noncanonical-document");
     }
@@ -78,7 +80,8 @@ export function exportSemanticSheet(document: NativeSemanticDocument | NativeSem
   try {
     const original = tryCanonicalBytes(document); if (original === null || (options?.current ? checkSemanticShape0xy(document) : checkSemanticShape(document)) !== null) return new SemanticSheetRefusal("invalid-document");
     const root = `entity:${localIdOf(document.documentId)}`; if (document.entities[root]?.id !== root) return new SemanticSheetRefusal("invalid-document");
-    const { xml } = lowerToSemanticXml(reconstructSemanticTree(document)), checked = importSemanticSheet(new TextEncoder().encode(xml), options);
+    const profile = options?.current ? { profileId: BPMN_PROFILE_ID_0_3_0 } : undefined;
+    const { xml } = lowerToSemanticXml(reconstructSemanticTree(document, { index: getTreeIndex(profile) }), profile), checked = importSemanticSheet(new TextEncoder().encode(xml), options);
     if (!checked.ok) return checked;
     return canonicalBytes(checked.bundle.document) === original ? { ok: true, xml } : new SemanticSheetRefusal("noncanonical-document");
   } catch (error) {

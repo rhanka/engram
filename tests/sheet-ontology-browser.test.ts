@@ -44,6 +44,8 @@ function moduleReferences(): string[] {
       found.push(node.moduleSpecifier.getText(file));
     }
     if (ts.isImportEqualsDeclaration(node)) found.push(node.moduleReference.getText(file));
+    if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) &&
+        ts.isIdentifier(node.expression) && node.expression.text === "process") found.push(node.getText(file));
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
       if (callee.kind === ts.SyntaxKind.ImportKeyword) found.push(`import(${node.arguments.map((a) => a.getText(file)).join(",")})`);
@@ -79,7 +81,6 @@ describe("sheet-ontology browser bundle", () => {
     expect(offenders("import.meta.url")).toEqual([]);
     expect(offenders("__dirname")).toEqual([]);
     expect(offenders("createHash")).toEqual([]);
-    expect(offenders("process.")).toEqual([]);
   });
 
   it("carries no SHA-256 implementation (B2: all runtime hashing is the host port)", () => {

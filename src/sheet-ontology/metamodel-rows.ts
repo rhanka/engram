@@ -82,7 +82,7 @@ export function parseMetamodelRows(rows: readonly (readonly string[])[], options
 function expandConstraint(c: unknown, current: boolean): unknown {
   if (!isRecord(c) || !isRecord(c["matrixEncoding"])) return c;
   const m = c["matrixEncoding"];
-  if (m["format"] !== (current ? "0.1.0" : "archimate-compact-v1")) throw new Error("unknown matrixEncoding format");
+  if (m["format"] !== (current ? "archimate-compact-0.1.0" : "archimate-compact-v1")) throw new Error("unknown matrixEncoding format");
   const tuples = expandMatrixEncoding({ relationKey: m["relationKey"] as Readonly<Record<string, string>>, conceptNames: m["conceptNames"] as readonly string[], rows: m["rows"] as readonly string[] });
   if (c["tuples"] !== undefined && canonicalJsonBytes(tuples) !== canonicalJsonBytes(c["tuples"])) throw new Error("matrixEncoding and declared tuples disagree");
   return { ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== "matrixEncoding")), tuples };

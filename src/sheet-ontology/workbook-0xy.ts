@@ -5,7 +5,7 @@ import { resolveNativeExactPin0xy } from "./native-exact-pins.js";
 import type { SheetImportV2Tab } from "./sheet-import-v2.js";
 import { SheetV2Refusal } from "./sheet-rows-v2.js";
 import type { SheetCryptoPort, SheetTab } from "./types.js";
-import { readIndex } from "./workbook-validate.js";
+import { readIndex, sameSheetIndex } from "./workbook-validate.js";
 
 export function sheetIndexTuples(tabs: readonly SheetImportV2Tab[], bundles: readonly { readonly views: Readonly<Record<string, unknown>> }[]) {
   return tabs.flatMap((tab, i) => {
@@ -32,7 +32,6 @@ export function checkCurrentMetamodelTab(
   }
   const index = readIndex(tab);
   if (index.kind === "absent") return;
-  const sorted = (tuples: readonly (readonly string[])[]) => tuples.map(tuple => canonicalBytes(tuple)).sort().join("\n");
-  if (index.kind !== "read" || index.key !== "index/0.1.0" || sorted(index.tuples) !== sorted(sheetIndexTuples(tabs, bundles)))
+  if (index.kind !== "read" || index.key !== "index/0.1.0" || !sameSheetIndex(index.tuples, sheetIndexTuples(tabs, bundles)))
     throw new SheetV2Refusal("sheet-index-stale", tab.name, "_workbook", index.row);
 }

@@ -70,7 +70,7 @@ export function exportMetamodelRows(declarations: readonly SheetMetamodelDeclara
         nativeJson ??= canonicalJsonBytes(expandMatrixEncoding({ relationKey: RELATION_KEY, conceptNames: ARCHIMATE_CONCEPT_NAMES, rows: ARCHIMATE_MATRIX_CELLS }));
         if (canonicalJsonBytes(c["tuples"]) !== nativeJson) return ordered;
       } catch { return ordered; }
-      return sortKeys({ ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== "tuples")), matrixEncoding: { format: current ? "0.1.0" : "archimate-compact-v1", relationKey: RELATION_KEY, conceptNames: [...ARCHIMATE_CONCEPT_NAMES], rows: [...ARCHIMATE_MATRIX_CELLS] } });
+      return sortKeys({ ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== "tuples")), matrixEncoding: { format: current ? "archimate-compact-0.1.0" : "archimate-compact-v1", relationKey: RELATION_KEY, conceptNames: [...ARCHIMATE_CONCEPT_NAMES], rows: [...ARCHIMATE_MATRIX_CELLS] } });
     });
     const value: Record<string, unknown> = { format: current ? FORMAT_ALIAS : FORMAT, id: d.profileId, name: d.metamodel, version: d.ref, completeness: dec["completeness"], contentDigest: d.contentDigest };
     if (dec["baseRef"] !== undefined) value["baseRef"] = dec["baseRef"];

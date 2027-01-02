@@ -9,8 +9,7 @@ export { validateSheetTabsV2 } from "./sheet-validate-v2.js";
 import type { SheetCryptoPort, SheetTab } from "./types.js";
 import { render } from "./view-column-cells.js";
 import { checkCurrentMetamodelTab } from "./workbook-0xy.js";
-import { METAMODELS_TAB } from "./workbook-validate.js";
-import { markerOf } from "./shared-semantics-marker.js";
+import { isDiagramTab, METAMODELS_TAB } from "./workbook-validate.js";
 
 type Decoded = ReturnType<typeof decodeTab>;
 type Outcome<T> = T | SheetV2Refusal | DiPaintRefusal | CaughtRefusal;
@@ -20,12 +19,12 @@ function admit<T>(tabs: readonly SheetTab[], crypto: SheetCryptoPort, finish: (d
   try {
     const snapshot = current ? tabs.map(tab => ({ ...tab, rows: tab.rows.map(row => [...row]) })) : tabs;
     const metamodels = current ? snapshot.find(tab => tab.name === METAMODELS_TAB) : undefined;
-    const diagrams = current ? snapshot.filter(tab => tab.name !== METAMODELS_TAB && (markerOf(tab) || tab.rows.some(row => row.includes("engram.diagram")))) : snapshot;
+    const diagrams = current ? snapshot.filter(tab => tab.name !== METAMODELS_TAB && isDiagramTab(tab.rows)) : snapshot;
     if (current && (diagrams.length === 0 || new Set(snapshot.map(tab => tab.name)).size !== snapshot.length))
       return new SheetV2Refusal("invalid-sheet-import-v2", "");
     const decoded = diagrams.map(t => decodeTab(t, crypto, current ? "current" : false)), result = liftSheetImportV2(decoded, { crypto });
     if (result.ok) {
-      result.bundles.forEach((b, i) => checkBindings(b, decoded[i]!.tab));
+      result.bundles.forEach((b, i) => checkBindings(b, decoded[i]!.tab, current));
       if (metamodels) checkCurrentMetamodelTab(metamodels, decoded, result.bundles, crypto);
       return finish(decoded, result.bundles, snapshot);
     }
@@ -37,11 +36,11 @@ export function importSheetTabsV2(tabs: readonly SheetTab[], crypto = NODE_SHEET
   return admit(tabs, crypto, (_, bundles) => ({ ok: true as const, bundles }));
 }
 const rank = ({ type, key }: DecodedRow) => RANK[bucketOfRow(type, key)!.bucket as keyof typeof RANK] ?? 1;
-function write({ tab: name, head, rows: groups, sheetColumns }: Decoded): SheetTab {
+function write({ tab: name, head, rows: groups, sheetColumns, rawHead, current }: Decoded): SheetTab {
   const core = ["type", "key", "value", "part"].filter(h => head.includes(h)), indexes = core.map(h => head.indexOf(h));
   const declared = new Set(sheetColumns.map(column => column.header));
   const user = head.flatMap((header, i) => core.includes(header) || declared.has(header) ? [] : [i]);
-  const rows = [[...core, ...sheetColumns.map(c => c.header), ...user.map(i => head[i]!)]], blanks = sheetColumns.map(() => "");
+  const rows = [[...core, ...sheetColumns.map(c => c.header), ...user.map(i => (current ? rawHead : head)[i]!)]], blanks = sheetColumns.map(() => "");
   for (const group of [...groups].sort((a, b) => rank(a) - rank(b) || cmp(a.key, b.key))) {
     const { cells, continuations, key, row } = group, project = (r: readonly string[]) => indexes.map(i => r[i]!);
     const userCells = (r: readonly string[]) => user.map(i => r[i] ?? "");

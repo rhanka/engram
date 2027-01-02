@@ -10,7 +10,7 @@ import { LinkedRefusal } from "../retrieval/linked/refusal.js";
 import { localIdOf } from "../sheet-ontology/bpmn-comparison/record-keys.js";
 import { cmp } from "../sheet-ontology/diagram-export-guards.js";
 import type { Box } from "../sheet-ontology/layout-entity.js";
-import { importSheetTabsV2 } from "../sheet-ontology/sheet-export-v2.js";
+import { importSheetTabs0xy, importSheetTabsV2 } from "../sheet-ontology/sheet-export-v2.js";
 import { SheetV2Refusal } from "../sheet-ontology/sheet-rows-v2.js";
 import type { SheetImportV2Bundle, SheetImportV2View } from "../sheet-ontology/sheet-import-v2.js";
 import type { SheetTab } from "../sheet-ontology/types.js";
@@ -93,8 +93,9 @@ export function writeBpmnDiSheet(tab: SheetTab, options: SemanticSheetOptions): 
   try {
     const crypto = options?.crypto;
     if (typeof crypto?.sha256Hex !== "function") return new DiWriteRefusal("invalid-sheet-import-v2");
-    const lifted = importSheetTabsV2([tab], crypto);
-    if (!(lifted instanceof LinkedRefusal)) return writeBpmnDiXml(lifted.bundles[0]!, { ...options, crypto });
+    const open = options.current ? importSheetTabs0xy : importSheetTabsV2;
+    const lifted = open([tab], crypto);
+    if (!(lifted instanceof LinkedRefusal)) return writeBpmnDiXml(lifted.bundles[0]! as unknown as SheetImportV2Bundle, { ...options, crypto });
     const reason = lifted instanceof SheetV2Refusal || lifted instanceof DiPaintRefusal ? lifted.reason : undefined;
     const detail = lifted instanceof DiPaintRefusal ? { path: lifted.path, message: lifted.message === lifted.code ? undefined : lifted.message } : {};
     return new DiWriteRefusal(typeof reason === "string" ? reason : "invalid-sheet-import-v2", detail);
