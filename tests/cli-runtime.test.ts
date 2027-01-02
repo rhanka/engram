@@ -1709,6 +1709,7 @@ describe("skill runtime artifact parity", () => {
       "--out", discoveryDiffPath,
       "--report", discoveryReportPath,
     ], dir);
+    writeFileSync(join(dir, ".engram", "profile", "registries", "unused.json"), "{broken", "utf8");
     const validation = await runSkillRuntime([
       "profile-validate-extraction",
       "--profile-state", statePath,

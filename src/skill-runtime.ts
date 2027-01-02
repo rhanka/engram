@@ -84,11 +84,11 @@ import { loadProfileRegistries } from "./profile-registry.js";
 import { remapRegistryIds } from "./profile-registry-remap.js";
 import { authorityProjectRoot, captureAnnotationDocuments } from "./annotation-authority/collection.js";
 import { collisionDecider } from "./annotation-authority/identities.js";
-import { runConfiguredDataprep, type ProfileState } from "./configured-dataprep.js";
-import { buildProfileChunkPrompt, buildProfileExtractionPrompt, type ProfilePromptState } from "./profile-prompts.js";
+import { runConfiguredDataprep } from "./configured-dataprep.js";
+import { buildProfileChunkPrompt, buildProfileExtractionPrompt } from "./profile-prompts.js";
 import { buildProfileDiscoveryPrompt } from "./profile-prompts.js";
 import { isRecord, validateProfileExtraction, profileValidationResultToMarkdown } from "./profile-validate.js";
-import { loadProfileValidationContext } from "./profile-validation-context.js";
+import { loadProfileStateContext, loadProfileValidationContext } from "./profile-validation-context.js";
 import { buildProfileReport } from "./profile-report.js";
 import { compileOntologyOutputs } from "./ontology-output.js";
 import {
@@ -130,7 +130,6 @@ import type {
   SuggestedQuestion,
   SurpriseEntry,
   NormalizedOntologyProfile,
-  NormalizedProjectConfig,
   RegistryRecord,
 } from "./types.js";
 
@@ -183,23 +182,9 @@ function cacheOptionsFromRuntime(opts: { cacheNamespace?: string; profileState?:
   return { profileHash };
 }
 
-interface ProfileRuntimeContext extends ProfilePromptState {
-  profileState: ProfileState;
-  profile: NormalizedOntologyProfile;
-  projectConfig?: NormalizedProjectConfig;
-  registries?: Record<string, RegistryRecord[]>;
-}
-
-function loadProfileRuntimeContext(profileStatePath: string): ProfileRuntimeContext {
-  const resolvedStatePath = resolve(profileStatePath);
-  const profileDir = dirname(resolvedStatePath);
-  const profileState = readJson<ProfileState>(resolvedStatePath);
-  const profile = readJson<NormalizedOntologyProfile>(join(profileDir, "ontology-profile.normalized.json"));
-  const projectConfigPath = join(profileDir, "project-config.normalized.json");
-  const registriesDir = join(profileDir, "registries");
-  const projectConfig = existsSync(projectConfigPath)
-    ? readJson<NormalizedProjectConfig>(projectConfigPath)
-    : undefined;
+function loadProfilePromptContext(profileStatePath: string) {
+  const context = loadProfileStateContext(profileStatePath);
+  const registriesDir = join(dirname(resolve(profileStatePath)), "registries");
   const registries: Record<string, RegistryRecord[]> = {};
   if (existsSync(registriesDir)) {
     for (const file of readdirSync(registriesDir)) {
@@ -207,12 +192,7 @@ function loadProfileRuntimeContext(profileStatePath: string): ProfileRuntimeCont
       registries[file.slice(0, -".json".length)] = readJson<RegistryRecord[]>(join(registriesDir, file));
     }
   }
-  return {
-    profileState,
-    profile,
-    ...(projectConfig ? { projectConfig } : {}),
-    registries,
-  };
+  return { ...context, registries };
 }
 
 function getVersion(): string {
@@ -815,7 +795,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("--source <path>", "Source artifact when the text chunk is a separate file")
     .option("--file-type <type>", "Chunk file type", "document")
     .action((opts) => {
-      const context = loadProfileRuntimeContext(opts.profileState);
+      const context = loadProfilePromptContext(opts.profileState);
       const prompt = opts.chunk ? buildProfileChunkPrompt(context, {
         filePath: opts.source ?? opts.chunk,
         fileType: opts.fileType,
@@ -903,7 +883,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .requiredOption("--graph <path>", "Graph JSON path")
     .requiredOption("--out <path>", "Report markdown output path")
     .action((opts) => {
-      const context = loadProfileRuntimeContext(opts.profileState);
+      const context = loadProfileStateContext(opts.profileState);
       const graph = readJson<{ nodes?: unknown[]; links?: unknown[] }>(opts.graph);
       const report = buildProfileReport({ ...context, graph });
       writeFileSync(resolve(opts.out), report, "utf-8");
@@ -917,7 +897,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .requiredOption("--input <path>", "Extraction JSON to compile")
     .requiredOption("--out-dir <path>", "Ontology output directory")
     .action((opts) => {
-      const context = loadProfileRuntimeContext(opts.profileState);
+      const context = loadProfileStateContext(opts.profileState);
       const extraction = ensureExtractionShape(readJson<Partial<Extraction>>(opts.input));
       const authorityRoot = authorityProjectRoot(context.profileState.project_config_path);
       const result = compileOntologyOutputs({

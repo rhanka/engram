@@ -797,7 +797,7 @@ export function validateProfileExtraction(
     const registryRecords = buildRegistryRecords(profileState.registryExtraction);
     const loadedRegistryIds = profileState.loadedRegistryIds && new Set(profileState.loadedRegistryIds);
     const validateAttributes = !profile.data_model && profileState.validateAttributes !== false;
-    let usesProfile = typed.nodes.some((node) => Boolean(stringValue(node.node_type)));
+    let usesProfile = profileState.semanticImport && typed.nodes.some((node) => Boolean(stringValue(node.node_type)));
     typed.nodes.forEach((node, index) => {
       validateNode(node, profile, resolveOrigin, evidenceIds, registryRecords, loadedRegistryIds, issues, index, profileState.metamodelTemplate);
       if (validateAttributes && node.node_type && Object.hasOwn(profile.node_types, node.node_type)) {
