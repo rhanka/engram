@@ -244,11 +244,16 @@ export async function preflightConfiguredProfile(
   for (const kind of ["corpus", "generated", "registries"] as const) {
     for (const [index, path] of (config.inputs?.[kind] ?? []).entries()) requiredName(path, `inputs.${kind}[${index}]`);
   }
+  const missingGeneratedRoots = new Set<string>();
   for (const kind of validationOnly ? [] : ["corpus", "generated"] as const) {
     for (const [index, path] of projectConfig.inputs[kind].entries()) {
       try {
         opendirSync(path).closeSync();
       } catch (error) {
+        if (kind === "generated" && (error as NodeJS.ErrnoException).code === "ENOENT") {
+          missingGeneratedRoots.add(path);
+          continue;
+        }
         throw inputError(`inputs.${kind}[${index}]`, path, error);
       }
     }
@@ -283,5 +288,5 @@ export async function preflightConfiguredProfile(
     }
   }
   registryExtraction.edges = compileRegistryLinks(links, profile, registries, tables, ontologyName);
-  return { projectConfig, profile, registries, registryExtraction };
+  return { projectConfig, profile, registries, registryExtraction, missingGeneratedRoots };
 }

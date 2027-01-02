@@ -45,39 +45,29 @@ it.each(["factory", "rows", "resolver", "pin", "import", "validate", "readV2", "
     importSheetRowsToDiagram:()=>step("import"), validateWorkbookTabs:()=>step("validate"), importSheetTabsV2:()=>step("readV2"), validateSheetTabsV2:()=>step("validateV2"), exportSheetTabsV2:()=>step("writeV2")} }`;
   refused(checkSheetBrowser(Buffer.from(source), [tab], host, stripHost, [multi]), "invalid_input", "async");
 });
-it("runs packed baseline vectors synchronously with JS hashing, showing only dialogs", () => {
+it("runs packed baseline and 0.2.0 vectors synchronously with JS hashing and dialog-only failures", () => {
   const change = (from: string, to: string) => ({ ...tab, rows: tab.rows.map(row => row.map(s => s.replace(from, to))) });
+  const ui = { dialog: vi.fn(), insertSheet: vi.fn() };
   const bytes = packedBrowser(), tabs = [tab, change(digest, "a".repeat(64)), change("diagram/1", "diagram/2"), change("diagram/1", "diagram/0.2.0")];
-  const result = checkSheetBrowser(bytes, tabs, host);
+  const bad = [alter(format, "engram.sheet-diagram/1"), alter(format, "engram.sheet-diagram/2"), alter(digest,"a".repeat(64)),
+    alter("via: []","bpmnDi: {}"), alter("zoom: 1","zoom: bad")];
+  const result = checkSheetBrowser(bytes, tabs, ui, stripHost, [multi, diFixture().tab, ...bad]);
   assert(result.ok);
   expect(Buffer.from(result.served).equals(bytes)).toBe(true);
   expect(result.utf8).toBe("0a2452e9302ac96c00393d5ffb48fb72770a4fd9a64fbabcc7408d5bffc89849");
   expect(result.hashes).toContain(digest);
   expect(result.pin).toMatchObject({ profileId: "generic@2", ref: "2.0.0", contentDigest: digest,
     artifactDigest: "ee3de219d6d3ec29c3afcdbd9913d110df25e85409173c9b91894d8dc7920ec1" });
-  const [valid, badPin, draft, closed] = result.vectors;
-  expect(valid.imported).toMatchObject({ ok: true, meta: { format: "engram.sheet-diagram/1", documentId: "document:fx01", contentDigest: digest } });
-  expect(valid.book).toMatchObject({ ok: true, validated: true, tabs: [{ name: "Fx01 Main" }] });
-  expect(valid.imported.diagnostics).toMatchObject([{ severity: "info", code: "sheet-meta-field-invalid", nativeCode: "sheet-format-deprecated" }]);
+  const [validV1, badPin, draft, closed] = result.vectors;
+  expect(validV1.imported).toMatchObject({ ok: true, meta: { format: "engram.sheet-diagram/1", documentId: "document:fx01", contentDigest: digest } });
+  expect(validV1.book).toMatchObject({ ok: true, validated: true, tabs: [{ name: "Fx01 Main" }] });
+  expect(validV1.imported.diagnostics).toMatchObject([{ severity: "info", code: "sheet-meta-field-invalid", nativeCode: "sheet-format-deprecated" }]);
   for (const [vector, code] of [[badPin, "sheet-metamodel-digest-mismatch"], [draft, "sheet-format-unsupported"], [closed, "sheet-format-unsupported"]]) {
     for (const op of [vector.imported, vector.book]) {
       refused(op, "invalid_input", code);
       expect(op.diagnostics).toMatchObject([{ severity: "error", code, nativeCode: code }]);
     }
   }
-  expect(host.dialog.mock.calls.map(([d]) => [d.tab, d.nativeCode])).toEqual([
-    ["Fx01 Main", "sheet-format-deprecated"], ["Fx01 Main", "sheet-metamodel-digest-mismatch"],
-    ["Fx01 Main", "sheet-format-unsupported"], ["Fx01 Main", "sheet-format-unsupported"],
-  ]);
-  expect(host.insertSheet).toHaveBeenCalledTimes(0);
-}, 90_000);
-it("validates and writes packed 0.2.0 synchronously with the same host pin and dialog-only failures", () => {
-  const ui = { dialog: vi.fn(), insertSheet: vi.fn() }, bytes = packedBrowser();
-  const bad = [alter(format, "engram.sheet-diagram/1"), alter(format, "engram.sheet-diagram/2"), alter(digest,"a".repeat(64)),
-    alter("via: []","bpmnDi: {}"), alter("zoom: 1","zoom: bad")];
-  const result = checkSheetBrowser(bytes, [], ui, stripHost, [multi, diFixture().tab, ...bad]);
-  assert(result.ok);
-  expect(Buffer.from(result.served).equals(bytes)).toBe(true);
   expect(result.hashes).toContain("80934c0b10c42d1a3073cbe441ce4f56381a244b8709f9215beb31b1bc9a28ad");
   expect(result.hashes).toContain("ee3de219d6d3ec29c3afcdbd9913d110df25e85409173c9b91894d8dc7920ec1");
   const [valid,di,...rest] = result.v2;
@@ -91,6 +81,11 @@ it("validates and writes packed 0.2.0 synchronously with the same host pin and d
   const reasons = ["sheet-format-unsupported","sheet-format-unsupported","sheet-metamodel-digest-mismatch","invalid-model","invalid-layout-camera"];
   expect(rest).toHaveLength(5);
   rest.forEach(({read,book,write}, i) => { refused(book, "invalid_input", i === 0 ? "sheet-duplicate-key" : reasons[i]!); for (const op of [read,write]) refused(op, "invalid_input", reasons[i]!); });
-  expect(ui.dialog.mock.calls.map(([d]) => d.reason)).toEqual(reasons);
+  const dialogs = ui.dialog.mock.calls;
+  expect(dialogs.slice(0, reasons.length).map(([d]) => d.reason)).toEqual(reasons);
+  expect(dialogs.slice(reasons.length).map(([d]) => [d.tab, d.nativeCode])).toEqual([
+    ["Fx01 Main", "sheet-format-deprecated"], ["Fx01 Main", "sheet-metamodel-digest-mismatch"],
+    ["Fx01 Main", "sheet-format-unsupported"], ["Fx01 Main", "sheet-format-unsupported"],
+  ]);
   expect(ui.insertSheet).toHaveBeenCalledTimes(0);
-});
+}, 90_000);
