@@ -11,7 +11,6 @@ const DEFAULT_LOCKED_TEMPLATES: ReadonlyArray<{
   readonly templateVersion: string;
 }> = [
   { lineage: "archi", templateId: "archi", templateVersion: "1.0.0" },
-  { lineage: "archi", templateId: "archi", templateVersion: "0.2.0" },
 ];
 
 function checkLockedTemplate(
