@@ -5,20 +5,20 @@ import type { Pin } from "./ontology-guardian/types.js";
 
 export {
   ARCHI_DIAGNOSTIC_CODES,
-  checkArchi,
+  checkArchi, checkArchi0xy,
   type ArchiDiagnosticCode,
   type ArchiLanguage,
   type ArchiManifest,
   type ArchiVerbCards,
 } from "./ontology-guardian/archi-check.js";
-export { ARCHI_V1, ARCHI_V1_PIN } from "./ontology-guardian/archi-profile.js";
+export { ARCHI_V1, ARCHI_V1_PIN, ARCHI_0_2_0, ARCHI_0_2_0_PIN } from "./ontology-guardian/archi-profile.js";
 export {
   ARCHI_CARDS_CONTENT,
   ARCHI_CARDS_PIN,
   type ArchiCardsContent,
 } from "./ontology-guardian/archi-cards-data.js";
 export {
-  projectArchiCards,
+  projectArchiCards, projectArchiCards0xy,
   type ArchiActiveHierarchy,
   type ArchiCardsProjectionResult,
   type ArchiDiagramPresentation,
@@ -34,7 +34,7 @@ export {
 export type { ArchiSlotMeasurement } from "./ontology-guardian/archi-metrics.js";
 export {
   archiSummaries,
-  buildArchiSourceView,
+  buildArchiSourceView, buildArchiSourceView0xy,
   checkArchiView,
   type ArchiDsPort,
   type ArchiLayoutGroup,
@@ -74,6 +74,7 @@ export {
   type ArchiViewBinding,
 } from "./ontology-guardian/archi-shapes.js";
 export {
+  checkArchiExecutor0xy,
   createAtomicArchiWriter,
   createGitReadAt,
   createMemoryArchiWriter,
@@ -122,3 +123,5 @@ export {
 
 /** Governed diagram-view-schema@2 Pin carried by archi@1 bindings. */
 export const VIEW_SCHEMA_V2_PIN: Pin = DIAGRAM_VIEW_SCHEMA_V2.pin;
+
+export { parseArchiMermaid0xy, printArchiMermaid0xy, encodeArchiCarrier0xy, decodeArchiCarrier0xy, type ArchiSourceTriple0xy } from "./versions-migrate/archi.js";

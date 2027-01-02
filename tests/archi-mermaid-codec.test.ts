@@ -1703,3 +1703,15 @@ describe("engram.archi-mermaid/1 — Round 2 review regression suite (B1, M1, M2
     }
   });
 });
+
+it("reopens a migrated Archi Mermaid source and seals the current carrier", async () => {
+  const { migrateArchiMermaid, parseArchiMermaid0xy, printArchiMermaid0xy, encodeArchiCarrier0xy, decodeArchiCarrier0xy } = await import("../src/versions-migrate/archi.js");
+  const text = migrateArchiMermaid(unwrapPrint(JOINT_R2))!;
+  const triple = parseArchiMermaid0xy(text);
+  expect(triple.document).toMatchObject({ profileRefs: ["archi@0.2.0"], schemaVersion: "0.2.0" });
+  expect(printArchiMermaid0xy(triple)).toBe(text);
+  const view = triple.views[0]!.viewId.slice("view:".length);
+  const frame = encodeArchiCarrier0xy({ text, view, collapsed: [] });
+  expect(decodeArchiCarrier0xy(frame)).toMatchObject({ text, view });
+  expect(() => decodeArchiCarrier0xy(frame.replace("flowchart", "graph"))).toThrow("export-stale");
+});

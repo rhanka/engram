@@ -1,13 +1,16 @@
 // Proposed archi-cards@1 slot projection, status marks, detail fitting, footer derivation and legend carriage
 // (spec/SPEC_EVOL_ARCHI_CARDS.md §3.2–§3.7, §3.9, §5.5; PROTO:44-200, :224-266, :333-376).
+import { ARCHI_0_2_0 } from "./archi-profile.js";
+import { GENERIC_0_3_0 } from "./diagram-profiles.js";
+import { DIAGRAM_PRESENTATION_PIN_0_1_0 } from "./diagram-schemas.js";
 import { digestOfPreimage } from "./canonical.js";
 import { sortDiagnostics, type EngramDiagnostic } from "./diagnostics.js";
-import type { NativeSemanticDocument, NativeViewDocument } from "./diagram-native-types.js";
+import type { NativeSemanticDocument, NativeSemanticDocument0xy, NativeViewDocument } from "./diagram-native-types.js";
 import { CONTRACT_PIN } from "./diagram-registry.js";
 import type { Pin } from "./types.js";
 import type { ArchiLanguage } from "./archi-check.js";
 import {
-  ARCHI_CARDS_CONTENT,
+  ARCHI_CARDS_CONTENT, ARCHI_CARDS_CONTENT_0_1_0, ARCHI_CARDS_PIN_0_1_0,
   type ArchiCardKind,
   type ArchiCardsContent,
   type ArchiIconName,
@@ -21,6 +24,8 @@ import {
   type ArchiMeasuredSlotName,
   type ArchiSlotMeasurement,
 } from "./archi-metrics.js";
+
+type Cards = ArchiCardsContent | typeof ARCHI_CARDS_CONTENT_0_1_0;
 
 type NativeEntity = NativeSemanticDocument["entities"][string];
 type NativeRelation = NativeSemanticDocument["relations"][string];
@@ -125,19 +130,20 @@ export function markArchiStatus(
   text: string,
   status: ArchiLifecycle,
   language: ArchiLanguage = "fr",
-  cards: ArchiCardsContent = ARCHI_CARDS_CONTENT,
+  cards: Pick<ArchiCardsContent, "labels"> = ARCHI_CARDS_CONTENT,
 ): string {
   if (status === "current") return text;
   return `${text} (${cards.labels[language].status[status]})`;
 }
 
 /** Internal semantic model of the archi@1 family only (J3: other families are never read by archi checks; PROTO:48-81). */
-export function buildArchiSemanticModel(doc: NativeSemanticDocument) {
+export function buildArchiSemanticModel(doc: NativeSemanticDocument | NativeSemanticDocument0xy, current = false) {
+  const family = current ? ARCHI_0_2_0.declaration.id : FAMILY;
   const ents: Record<string, NativeEntity> = {};
   for (const [id, e] of Object.entries(doc.entities)) {
-    if (e.profile === FAMILY) ents[id] = e;
+    if (e.profile === family) ents[id] = e;
   }
-  const rels = Object.values(doc.relations).filter((r) => r.profile === FAMILY);
+  const rels = Object.values(doc.relations).filter((r) => r.profile === family);
   const end = (r: NativeRelation, role: string): string | undefined =>
     r.endpoints.find((p) => p.role === role)?.target;
   const outRel = (type: string, id: string): NativeRelation[] =>
@@ -305,15 +311,16 @@ export function archiPlacement(
 }
 
 /** generic@2 legend keys of one legend: category → key entity (§3.7; PROTO:257-266). */
-export function legendKeys(doc: NativeSemanticDocument, legendRef: string): Map<string, string> {
+export function legendKeys(doc: NativeSemanticDocument | NativeSemanticDocument0xy, legendRef: string, current = false): Map<string, string> {
+  const family = current ? GENERIC_0_3_0.declaration.id : LEGEND_FAMILY;
   const keys = new Map<string, string>();
   for (const r of Object.values(doc.relations)) {
-    if (r.profile !== LEGEND_FAMILY || r.type !== "contains") continue;
+    if (r.profile !== family || r.type !== "contains") continue;
     const p = r.endpoints.find((e) => e.role === "parent")?.target;
     const c = r.endpoints.find((e) => e.role === "child")?.target;
     const key = c ? doc.entities[c] : undefined;
     const cat = (key?.attributes["category"] as { readonly value?: unknown } | undefined)?.value;
-    if (p === legendRef && key?.profile === LEGEND_FAMILY && key.type === "legend-key" && typeof cat === "string" && c) {
+    if (p === legendRef && key?.profile === family && key.type === "legend-key" && typeof cat === "string" && c) {
       keys.set(cat, c);
     }
   }
@@ -325,7 +332,7 @@ function itemText(
   id: string,
   relsToIt: readonly NativeRelation[],
   language: ArchiLanguage,
-  cards: ArchiCardsContent,
+  cards: Cards,
 ): string {
   return markArchiStatus(m.title(id), worstArchiLifecycle(m.lifeE(id), ...relsToIt.map(m.life)), language, cards);
 }
@@ -334,7 +341,7 @@ function deriveFooter(
   m: ArchiSemanticModel,
   id: string,
   language: ArchiLanguage,
-  cards: ArchiCardsContent,
+  cards: Cards,
 ): { readonly absent?: true; readonly text?: string; readonly code?: "archi-footer-missing" | "archi-single-writer" } {
   const L = cards.labels[language].footer;
   const k = m.kindOf(id);
@@ -391,7 +398,7 @@ function deriveDetailItems(
   m: ArchiSemanticModel,
   id: string,
   language: ArchiLanguage,
-  cards: ArchiCardsContent,
+  cards: Cards,
 ): { readonly prefix: string; readonly items: readonly { readonly title: string; readonly status: ArchiLifecycle }[] } | null {
   const k = m.kindOf(id) as ArchiCardKind | undefined;
   const spec = k ? cards.detail[k] : undefined;
@@ -422,7 +429,7 @@ function fitDetailItems(
   items: readonly { readonly title: string; readonly status: ArchiLifecycle }[],
   available: number,
   language: ArchiLanguage,
-  cards: ArchiCardsContent,
+  cards: Cards,
 ): { readonly text: string; readonly shown?: number; readonly overflow?: true } {
   const collator = new Intl.Collator(language);
   const label = (it: { readonly title: string; readonly status: ArchiLifecycle }): string =>
@@ -471,6 +478,14 @@ export function projectArchiCards(
   binding: ArchiProjectionBinding,
   cards: ArchiCardsContent = ARCHI_CARDS_CONTENT,
 ): ArchiCardsProjectionResult {
+  return projectCards(document, sourceView, binding, cards, false);
+}
+
+export function projectArchiCards0xy(document: NativeSemanticDocument0xy, sourceView: NativeViewDocument, binding: ArchiProjectionBinding): ArchiCardsProjectionResult {
+  return projectCards(document, sourceView, binding, ARCHI_CARDS_CONTENT_0_1_0, true);
+}
+
+function projectCards(document: NativeSemanticDocument | NativeSemanticDocument0xy, sourceView: NativeViewDocument, binding: ArchiProjectionBinding, cards: Cards, current: boolean): ArchiCardsProjectionResult {
   const language = binding.language;
   if (language !== "fr" && language !== "en") {
     return {
@@ -490,8 +505,8 @@ export function projectArchiCards(
   }
   const L = cards.labels[language];
   const togglePrefix = L.toggle ?? (language === "fr" ? "Replier ou déplier" : "Collapse or expand");
-  const expectedContractPin = binding.presentationContractPin ?? binding.contractPin ?? CONTRACT_PIN;
-  const m = buildArchiSemanticModel(document);
+  const expectedContractPin = binding.presentationContractPin ?? binding.contractPin ?? (current ? DIAGRAM_PRESENTATION_PIN_0_1_0 : CONTRACT_PIN);
+  const m = buildArchiSemanticModel(document, current);
   const entities: Record<string, ArchiPresentationEntity> = {};
   const measures: Record<string, ArchiOccurrenceMeasures> = {};
   const renderOptions: Record<string, ArchiOccurrenceRenderOptions> = {};
@@ -501,7 +516,7 @@ export function projectArchiCards(
     const expectedCardsDigest = digestOfPreimage(cards);
     if (
       binding.cardsPin.id !== "archi-cards" ||
-      binding.cardsPin.version !== "1" ||
+      binding.cardsPin.version !== (current ? ARCHI_CARDS_PIN_0_1_0.version : "1") ||
       binding.cardsPin.contentDigest !== expectedCardsDigest
     ) {
       diagnostics.push({
@@ -542,7 +557,7 @@ export function projectArchiCards(
       zonesWithDrawnChild.add(parentId);
     }
   }
-  const keys = binding.legendRef ? legendKeys(document, binding.legendRef) : new Map<string, string>();
+  const keys = binding.legendRef ? legendKeys(document, binding.legendRef, current) : new Map<string, string>();
 
   for (const [o, oc] of Object.entries(sourceView.entityOccurrences).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     const id = oc.entity;

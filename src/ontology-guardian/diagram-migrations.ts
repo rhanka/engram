@@ -18,7 +18,7 @@
 // id. Record insertion order never changes report bytes: every map iteration
 // below walks UTF-16-sorted keys, including attribute maps.
 import { canonicalBytes, sha256Hex } from "./canonical.js";
-import { checkViewShape } from "./diagram-view-shape.js";
+import { checkViewShape, checkViewShape0xy } from "./diagram-view-shape.js";
 import { resolveViewSchemaVersion } from "./diagram-schemas.js";
 import {
   boundaryPreflightRefusal,
@@ -609,9 +609,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Structural validation of one committed retained view. Returns the first
  * offending path, or null when the view holds the pinned shape.
  */
-export function checkRetainedView(view: MigView, entities: Readonly<Record<string, MigEntity>>): string | null {
+export function checkRetainedView(view: MigView, entities: Readonly<Record<string, MigEntity>>, current = false): string | null {
   if (!isRecord(view)) return "views.<record>";
-  const shape = checkViewShape(view);
+  const shape = current ? checkViewShape0xy(view) : checkViewShape(view);
   if (shape !== null) return `views.${view.viewId}.${shape}`;
   const top = closedKeys(view as unknown as Record<string, unknown>, VIEW_TOP_FIELDS);
   if (top !== null) return `views.${view.viewId}.${top}`;

@@ -4,10 +4,11 @@ import { sortDiagnostics, type EngramDiagnostic } from "./diagnostics.js";
 import type {
   NativeDiagramPresentation,
   NativeEntityOccurrence,
-  NativeSemanticDocument,
+  NativeSemanticDocument, NativeSemanticDocument0xy,
   NativeViewDocument,
 } from "./diagram-native-types.js";
 import { GENERIC_V2 } from "./diagram-profiles.js";
+import { DIAGRAM_PRESENTATION_PIN_0_1_0 } from "./diagram-schemas.js";
 import { CONTRACT_PIN } from "./diagram-registry.js";
 import type { Pin } from "./types.js";
 import type { ArchiLanguage, ArchiVerbKey } from "./archi-check.js";
@@ -155,7 +156,23 @@ export function buildArchiSourceView(
   spec: ArchiViewSpec,
   contractPin: Pin = CONTRACT_PIN,
 ): NativeViewDocument {
-  const m = buildArchiSemanticModel(document);
+  return buildSourceView(document, spec, contractPin, false);
+}
+
+export function buildArchiSourceView0xy(
+  document: NativeSemanticDocument0xy,
+  spec: Omit<ArchiViewSpec, "format"> & { readonly format: "engram.archi-view/0.1.0" },
+): NativeViewDocument {
+  return buildSourceView(document, spec, DIAGRAM_PRESENTATION_PIN_0_1_0, true);
+}
+
+function buildSourceView(
+  document: NativeSemanticDocument | NativeSemanticDocument0xy,
+  spec: Omit<ArchiViewSpec, "format">,
+  contractPin: Pin,
+  current: boolean,
+): NativeViewDocument {
+  const m = buildArchiSemanticModel(document, current);
   const drawnSet = new Set(spec.draw.filter(m.isArchi));
   const entityOccurrences: Record<string, NativeEntityOccurrence> = {};
   const groups: Record<string, NativeViewDocument["groups"][string]> = {};

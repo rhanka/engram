@@ -42,3 +42,55 @@ it.each([["z".repeat(64)], [["a".repeat(64)]]])("refuses a malformed runtime occ
     expect(result).toMatchObject({ ok: false, code: "invalid_input", reason: "invalid-layout-key", tab: "DI", subjectRef: "o", row: 13 });
   }
 });
+
+it("converts a linked baseline workbook and reopens it with the current archi pin", async () => {
+  const { migrateSheetTabs } = await import("../src/versions-migrate/sheets.js");
+  const archi = node.NATIVE_DIAGRAM_PROFILE_PINS.find(pin => pin.profileId === "archi@1")!;
+  const tab = (name: string, source?: string) => ({ name, rows: [
+    ["type", "key", "value"],
+    ["meta", "engram.diagram", [
+      "format: engram.sheet-diagram/1", "documentId: document:invented", "schemaVersion: {major: 1, minor: 1}",
+      "revision: 4", "metamodel: archi", "ref: 1.0.0", "contentDigest: " + archi.contentDigest,
+      "profileRefs: [archi@1]", ...(source ? ["semanticSourceTab: " + source] : []),
+    ].join("\n")],
+    ...(source ? [["view", "view:north", "semanticDocumentId: document:invented\nrevision: 6\nviewSchemaVersion: '2'\nfilters: []\npresentation: {camera: {x: 0, y: 0, zoom: 1}}"]] : []),
+  ] });
+  const converted = migrateSheetTabs([tab("Source"), tab("North", "Source")]);
+  for (const api of [node, browser]) {
+    const encoded = api.exportSheetTabs0xy(converted);
+    if (!encoded.ok) throw encoded;
+    expect(api.importSheetTabs0xy(encoded.tabs)).toMatchObject({ ok: true, bundles: [
+      { document: { schemaVersion: "0.2.0", profileRefs: ["archi@0.2.0"], revision: 4 } },
+      { meta: { semanticSourceTab: "Source" }, views: { north: { viewSchemaVersion: "0.3.0", view: { revision: 6 } } } },
+    ] });
+  }
+  expect(migrateSheetTabs(converted)).toEqual(converted);
+  const stale = tab("Source");
+  stale.rows[1]![2] = stale.rows[1]![2]!.replace(archi.contentDigest, "a".repeat(64));
+  expect(() => migrateSheetTabs([stale, tab("North", "Source")])).toThrow();
+  const draft = tab("Source");
+  draft.rows[1]![2] = draft.rows[1]![2]!.replace("engram.sheet-diagram/1", "engram.sheet-diagram/2");
+  expect(() => migrateSheetTabs([draft])).toThrow(/format/);
+  expect(() => migrateSheetTabs([tab("Source"), tab("Source")])).toThrow(/Duplicate/);
+  const metamodels = node.buildNativeMetamodelRows0xy();
+  if (!metamodels.ok) throw metamodels.diagnostics;
+  expect(browser.buildNativeMetamodelRows0xy()).toEqual(metamodels);
+  expect(browser.importSheetTabs0xy([...converted, { name: "_engram_metamodels", rows: metamodels.rows }])).toMatchObject({ ok: true });
+});
+
+it("round trips BPMN DI with the explicit current Sheet profile", async () => {
+  const { DI_MINIMAL_XML } = await import("./bpmn/di-xml-fixture.js");
+  const bytes = new TextEncoder().encode(DI_MINIMAL_XML);
+  const original = browser.exchangeBpmnSheet(bytes);
+  if (!original.ok) throw new Error(original.reason);
+  const current = browser.exchangeBpmnSheet(bytes, { current: true });
+  if (!current.ok) throw new Error(current.reason);
+  expect(current.xml).toBe(original.xml);
+  const { migrateSheetTabs } = await import("../src/versions-migrate/sheets.js");
+  const migrated = migrateSheetTabs([{ name: "BPMN", rows: original.rows }]);
+  expect(browser.exportBpmnSheet(migrated, { current: true })).toMatchObject({ ok: true, xml: current.xml });
+  expect(current.bundle.document).toMatchObject({ profileRefs: ["bpmn@0.3.0"], schemaVersion: "0.2.0" });
+  expect(node.importSheetTabs0xy([{ name: "BPMN", rows: current.rows }])).toMatchObject({
+    ok: true, bundles: [{ views: { Diag_M: { viewSchemaVersion: "0.3.0" } } }],
+  });
+});

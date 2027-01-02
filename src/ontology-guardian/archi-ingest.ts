@@ -8,7 +8,7 @@ import { canonicalBytes, digestOfPreimage } from "./canonical.js";
 import { sortDiagnostics, type ArchiDsDiagnostic, type DsDiagnosticSeverity, type EngramDiagnostic } from "./diagnostics.js";
 import type {
   NativeDiagramPresentation,
-  NativeSemanticDocument,
+  NativeSemanticDocument, NativeSemanticDocument0xy,
   NativeViewDocument,
 } from "./diagram-native-types.js";
 import {
@@ -16,14 +16,15 @@ import {
   DS_COMMIT,
   DS_RENDERER_SHA256,
 } from "./diagram-presentation-pins.js";
-import { GENERIC_V2 } from "./diagram-profiles.js";
-import { ARCHI_CARDS_PIN, ARCHI_V1_PIN, CONTRACT_PIN, GENERIC_V2_PIN } from "./diagram-registry.js";
-import { DIAGRAM_VIEW_SCHEMA_V2 } from "./diagram-schemas.js";
+import { GENERIC_0_3_0, GENERIC_V2 } from "./diagram-profiles.js";
+import { ARCHI_CARDS_PIN, ARCHI_V1_PIN, CONTRACT_PIN, GENERIC_0_3_0_PIN, GENERIC_V2_PIN } from "./diagram-registry.js";
+import { DIAGRAM_VIEW_SCHEMA_V2, DIAGRAM_VIEW_SCHEMA_0_3_0 } from "./diagram-schemas.js";
 import { checkGovernedViewShape } from "./diagram-view-shape.js";
+import { pinProblem0xy } from "./pin-0xy.js";
 import type { Pin } from "./types.js";
-import { checkArchi, type ArchiManifest } from "./archi-check.js";
-import { ARCHI_V1 } from "./archi-profile.js";
-import { ARCHI_CARDS_CONTENT, type ArchiCardsContent } from "./archi-cards-data.js";
+import { checkArchi, checkArchi0xy, type ArchiManifest } from "./archi-check.js";
+import { ARCHI_0_2_0, ARCHI_0_2_0_PIN, ARCHI_V1 } from "./archi-profile.js";
+import { ARCHI_CARDS_CONTENT, ARCHI_CARDS_PIN_0_1_0, type ArchiCardsContent } from "./archi-cards-data.js";
 import { ARCHI_CONTAINER_KINDS, projectArchiCards, type ArchiProjectionBinding } from "./archi-cards.js";
 import {
   archiOccurrenceRef,
@@ -92,6 +93,32 @@ export interface ArchiIngestDsPort extends ArchiDsPort {
     options?: { readonly registry?: unknown; readonly bindings?: unknown },
   ): readonly RawDsDiagnostic[];
   bindingRowFor(profile: unknown, mechanismId: string): unknown;
+}
+
+/** Check native source pins before asking the selected DS executor to admit the same declarations. */
+export function checkArchiExecutor0xy(
+  document: NativeSemanticDocument0xy,
+  manifest: Pick<ArchiManifest, "language" | "profilePins" | "cardsPin" | "viewSchemaPin">,
+  ds: Pick<ArchiIngestDsPort, "validateProfile">,
+): readonly (EngramDiagnostic | ArchiDsDiagnostic)[] {
+  const authored = structuredClone({ document, manifest });
+  const native = checkArchi0xy(authored.document, ARCHI_CARDS_CONTENT, authored.manifest.language);
+  if (native.some(diagnostic => diagnostic.severity === "error")) return native;
+  const known = [
+    { declaration: ARCHI_0_2_0.declaration, pin: ARCHI_0_2_0_PIN },
+    { declaration: GENERIC_0_3_0.declaration, pin: GENERIC_0_3_0_PIN },
+  ];
+  const refs = authored.document.profileRefs;
+  const pins = authored.manifest.profilePins;
+  const declarations = refs.map(ref => known.find(item => item.declaration.id === ref));
+  if (refs.length !== pins.length || new Set(refs).size !== refs.length ||
+      declarations.some((item, index) => !item || pinProblem0xy(pins[index], item.pin)) ||
+      pinProblem0xy(authored.manifest.cardsPin, ARCHI_CARDS_PIN_0_1_0) ||
+      pinProblem0xy(authored.manifest.viewSchemaPin, DIAGRAM_VIEW_SCHEMA_0_3_0.pin)) {
+    return [makeArchiDiagnostic("archi-pin-mismatch", "/profilePins", authored.document.documentId, "Current Archi source pins must match the governed declarations.")];
+  }
+  return [...native, ...declarations.flatMap(item =>
+    ds.validateProfile(item!.declaration, "scoped-constraints@1").map(toArchiDsDiagnostic))];
 }
 
 /** proposed: pure readAt port reading committed bytes at (commit, path) (§5.1, §5.3 stage 1). */
