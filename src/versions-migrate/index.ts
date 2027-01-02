@@ -15,6 +15,7 @@ import { migrateSheetTabs } from "./sheets.js";
 
 const sha256Hex = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const MANIFEST = ".engram-versions-migration.json";
+const MANIFEST_FORMAT = "engram.versions-migration/0.1.0";
 const PENDING = ".engram-versions-incomplete";
 export type VersionsMigrationOptions = { readonly check?: boolean; readonly out?: string; readonly mappingFile?: string };
 
@@ -108,14 +109,15 @@ async function convert(value: unknown, mappings?: NativeVersionMappings): Promis
   if (marker || [value.format, value.schema].some(claim => typeof claim === "string" && /^engram[.:]/.test(claim))
       || (typeof value.id === "string" && /^(engram:|erd-ie@|openerp[-@])/.test(value.id))
       || (isRecord(value.document) && isRecord(value.view)))
-    throw new Error(`Unsupported Engram input (${marker ?? value.format ?? value.id ?? "document and view"})`);
+    throw new Error(`Unsupported Engram input (${marker ?? value.format ?? value.schema ?? value.id ?? "document and view"})`);
   return undefined;
 }
 
-async function plan(entries: readonly Entry[], root: string, mappings?: NativeVersionMappings) {
+async function plan(entries: readonly Entry[], root: string, check: boolean, mappings?: NativeVersionMappings) {
   const changes: Change[] = [];
   const recognized = new Set<string>();
   const archiViews = new Set<string>(), referenced = new Set<string>();
+  let sourceManifest: string | undefined;
   const byPath = new Map(entries.map(entry => [entry.path || basename(root), entry.content]));
   function read(name: string, files: ReadonlyMap<string, Buffer | undefined> = byPath) {
     const bytes = files.get(name);
@@ -127,7 +129,7 @@ async function plan(entries: readonly Entry[], root: string, mappings?: NativeVe
     if (!entry.content) return entry;
     if (entry.content.subarray(0, 16).toString() === "SQLite format 3\0" || /\.(sqlite3?|db)(?:-(?:wal|shm))?$/i.test(name))
       throw new Error(`${name}: live SQLite store; export a JSON registry copy with your storage adapter first`);
-    if (name === MANIFEST || !/\.(json|yaml|yml|mmd)$/i.test(name)) return entry;
+    if (!/\.(json|yaml|yml|mmd)$/i.test(name)) return entry;
     try {
       const text = new TextDecoder("utf-8", { fatal: true }).decode(entry.content);
       if (/\.mmd$/i.test(name)) {
@@ -144,6 +146,10 @@ async function plan(entries: readonly Entry[], root: string, mappings?: NativeVe
       if (/\.json$/i.test(name)) JSON.parse(text);
       const parsed = parse(text);
       refuseProof(parsed);
+      if (entry.path && name.endsWith(MANIFEST) && isRecord(parsed) && parsed.format === MANIFEST_FORMAT) {
+        sourceManifest ??= name;
+        return entry;
+      }
       if (isRecord(parsed) && /^engram\.archi-view\//.test(String(parsed.format))) archiViews.add(name);
       const archi = isRecord(parsed) ? migrateArchiJson(parsed, name, read, referenced) : undefined;
       const next = archi && isRecord(parsed) ? {
@@ -166,6 +172,8 @@ async function plan(entries: readonly Entry[], root: string, mappings?: NativeVe
   for (const view of archiViews) {
     if (!referenced.has(view)) throw new Error(`${view}: Archi view requires its verified manifest`);
   }
+  if (sourceManifest && !check)
+    throw new Error(`${sourceManifest}: Source contains a migration manifest. Use --check here or run --out on the original source`);
   if (!recognized.size) throw new Error("No supported editable diagram, declaration, workbook or registry copy found");
   const stagedFiles = new Map(output.map(entry => [entry.path || basename(root), entry.content]));
   for (const { path } of changes) {
@@ -203,6 +211,25 @@ function manifestPath(path: string, folder: boolean) {
   return folder ? join(path, MANIFEST) : path + MANIFEST;
 }
 
+async function checkComplete(input: string, folder: boolean) {
+  for (let path = input; ; path = dirname(path)) {
+    if (await exists(path + PENDING)) {
+      const complete = await readFile(manifestPath(path, folder || path !== input), "utf8").then(text => {
+        try {
+          const manifest: unknown = JSON.parse(text);
+          return isRecord(manifest) && manifest.format === MANIFEST_FORMAT
+            && manifest.output === path && Array.isArray(manifest.changes);
+        } catch { return false; }
+      }, error => {
+        if (missing(error)) return false;
+        throw error;
+      });
+      if (!complete) throw new Error(`Incomplete migration at ${path}. Use the original source and a fresh destination`);
+    }
+    if (path === dirname(path)) return;
+  }
+}
+
 /** Plan or install a verified copy. The original path is the rollback source. */
 export async function migrateVersions(source: string, options: VersionsMigrationOptions) {
   if ((options.check === true) === (options.out !== undefined) || options.out === "") throw new Error("Choose exactly one of --check or --out <unused-sibling>");
@@ -212,24 +239,12 @@ export async function migrateVersions(source: string, options: VersionsMigration
   const entry = await lstat(sourcePath);
   if (entry.isSymbolicLink()) throw new Error(`Symbolic link at source: ${sourcePath}`);
   const input = await realpath(sourcePath), folder = entry.isDirectory();
-  if (await exists(input + PENDING)) {
-    const complete = await readFile(manifestPath(input, folder), "utf8").then(text => {
-      try {
-        const manifest: unknown = JSON.parse(text);
-        return isRecord(manifest) && manifest.format === "engram.versions-migration/0.1.0"
-          && manifest.output === input && Array.isArray(manifest.changes);
-      } catch { return false; }
-    }, error => {
-      if (missing(error)) return false;
-      throw error;
-    });
-    if (!complete) throw new Error(`Incomplete migration at ${input}; use the original source and a fresh destination`);
-  }
+  await checkComplete(input, folder);
   const rawMappings = options.mappingFile ? parse(await readFile(options.mappingFile, "utf8")) : undefined;
   if (rawMappings !== undefined && (!isRecord(rawMappings) || Object.keys(rawMappings).some(key => key !== "archimate" && key !== "uml")))
     throw new Error("Mapping file must contain an archimate or uml mapping");
   const snapshot = await capture(input);
-  const { output, changes } = await plan(snapshot, input, rawMappings as NativeVersionMappings | undefined);
+  const { output, changes } = await plan(snapshot, input, options.check === true, rawMappings as NativeVersionMappings | undefined);
   const report = { input, changes };
   if (options.check) return report;
   const requested = resolve(options.out!), parent = await realpath(dirname(requested));
@@ -240,8 +255,8 @@ export async function migrateVersions(source: string, options: VersionsMigration
     if (await exists(path)) throw new Error(`Output already exists: ${path}`);
   }
   if (!changes.length) return { ...report, copyWritten: false };
-  if (output.some(entry => entry.path === MANIFEST)) throw new Error("Source already contains a migration manifest");
-  const manifest = JSON.stringify({ format: "engram.versions-migration/0.1.0", ...report, output: destination, rollbackSource: input }, null, 2) + "\n";
+  if (output.some(entry => entry.path === MANIFEST)) throw new Error(`Source uses the reserved filename ${MANIFEST}. Move it before running --out`);
+  const manifest = JSON.stringify({ format: MANIFEST_FORMAT, ...report, output: destination, rollbackSource: input }, null, 2) + "\n";
   let reserved = false, marked = false, evidenceReserved = false;
   try {
     await writeExclusive(pending, "", () => { marked = true; });

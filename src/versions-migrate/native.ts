@@ -1,6 +1,5 @@
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
-import { ARCHI1_DECLARATION, ARCHI_0_2_0 } from "../ontology-guardian/archi-profile.js";
-import { ARCHI2_DECLARATION, ARCHI_0_3_0 } from "../ontology-guardian/archi2-profile.js";
+import { ARCHI2_DECLARATION } from "../ontology-guardian/archi2-profile.js";
 import { checkSemanticShape, checkSemanticShape0xy } from "../ontology-guardian/diagram-document-shape.js";
 import {
   checkRetainedView, migrateArchimateV1ToV2, migrateGenericV1ToV2, migrateUmlV1ToV2,
@@ -203,9 +202,7 @@ export function migrateDeclaration(value: Record<string, unknown>): unknown {
   const current = NATIVE_DECLARATIONS_0XY[id];
   if (Object.hasOwn(NATIVE_DECLARATIONS_0XY, id) && canonicalBytes(value) === canonicalBytes(current)) return value;
   const legacy = Object.hasOwn(NATIVE_DECLARATIONS, id) ? NATIVE_DECLARATIONS[id] : undefined;
-  const source = id === "archi@2" ? ARCHI2_DECLARATION : id === "archi@1" ? ARCHI1_DECLARATION : legacy;
+  const source = id === "archi@2" ? ARCHI2_DECLARATION : legacy;
   if (!source || canonicalBytes(value) !== canonicalBytes(source)) throw new Error(`Unverified declaration ${id}`);
-  if (id === "archi@1") return ARCHI_0_2_0.declaration;
-  if (id === "archi@2") return ARCHI_0_3_0.declaration;
   return NATIVE_DECLARATIONS_0XY[targetProfile(id).profileId];
 }

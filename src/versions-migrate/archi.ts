@@ -7,7 +7,7 @@ import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import { GENERIC_V2_PIN, GENERIC_0_3_0_PIN } from "../ontology-guardian/diagram-registry.js";
 import { DIAGRAM_VIEW_SCHEMA_V2, DIAGRAM_VIEW_SCHEMA_0_3_0 } from "../ontology-guardian/diagram-schemas.js";
 import { checkArchi, checkArchi0xy } from "../ontology-guardian/archi-check.js";
-import { checkArchiManifestShape, checkArchiStage1CrossRefs, checkArchiViewSpecShape } from "../ontology-guardian/archi-shapes.js";
+import { checkArchiDocumentInvariants, checkArchiManifestShape, checkArchiStage1CrossRefs, checkArchiViewSpecShape } from "../ontology-guardian/archi-shapes.js";
 import type { Pin } from "../ontology-guardian/types.js";
 import { isRecord } from "../sheet-ontology/metamodel-rows.js";
 import { migrateNativeDiagram } from "./native.js";
@@ -83,10 +83,13 @@ function checkSource(
   const refs = manifest.profilePins.map(pin => profiles.find(binding => binding.to.id === pin.id)?.[current ? "toRef" : "fromRef"]);
   if (refs.length !== document.profileRefs.length || refs.some((ref, index) => ref !== document.profileRefs[index]))
     throw new Error("Archi manifest profile pins disagree with its document");
+  if (views.some(view => view.legend) && !manifest.profilePins.some(pin => pin.id === "generic"))
+    throw new Error("An Archi legend requires a generic profile pin");
+  const invariants = checkArchiDocumentInvariants(document, document.documentId, current);
   const native = current ? checkArchi0xy(document as unknown as NativeSemanticDocument0xy, ARCHI_CARDS_CONTENT_0_1_0, manifest.language)
     : checkArchi(document, ARCHI_CARDS_CONTENT, manifest.language);
   const cross = checkArchiStage1CrossRefs(manifest, document, views, current);
-  const issue = [...native, ...cross.manifestDiagnostics, ...[...cross.viewDiagnostics.values()].flat()]
+  const issue = [...invariants, ...native, ...cross.manifestDiagnostics, ...[...cross.viewDiagnostics.values()].flat()]
     .find(diagnostic => diagnostic.severity === "error");
   if (issue) throw new Error(JSON.stringify(issue));
 }

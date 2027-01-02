@@ -35,6 +35,82 @@ it("converts the C08–09 native diagram and retains its opaque extension", asyn
   expect(document.profileRefs).toEqual(["generic@1"]);
 });
 
+it("skips its file and folder manifests during folder checks and refuses to copy them", async () => {
+  const { migrateVersions } = await import("../src/versions-migrate/index.js");
+  const root = await mkdtemp(".tmp/versions-test-");
+  try {
+    const work = join(root, "work"), sub = join(work, "sub"), copy = join(work, "sub-copy");
+    const source = join(work, "source.json"), current = join(work, "current.json");
+    const out = join(root, "work-copy");
+    await mkdir(sub, { recursive: true });
+    await writeFile(source, JSON.stringify(ARCHI1_DECLARATION));
+    await writeFile(join(sub, "source.json"), JSON.stringify(ARCHI1_DECLARATION));
+    await migrateVersions(source, { out: current });
+    await migrateVersions(sub, { out: copy });
+
+    expect(await migrateVersions(work, { check: true })).toMatchObject({ changes: [{ path: "source.json" }, { path: join("sub", "source.json") }] });
+    expect(await migrateVersions(copy, { check: true })).toMatchObject({ changes: [] });
+    for (const [folder, destination] of [[work, out], [copy, join(work, "another-copy")]] as const) {
+      await expect(migrateVersions(folder, { out: destination })).rejects.toThrow(/migration manifest.*--check.*original source/i);
+      await expect(readFile(destination)).rejects.toMatchObject({ code: "ENOENT" });
+    }
+    await writeFile(join(copy, ".engram-versions-migration.json"), JSON.stringify({ schema: "engram:unsupported" }));
+    await expect(migrateVersions(copy, { check: true })).rejects.toThrow(/Unsupported Engram input \(engram:unsupported\)/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it("checks incomplete migration markers above files and subfolders", async () => {
+  const { migrateVersions } = await import("../src/versions-migrate/index.js");
+  const root = await mkdtemp(".tmp/versions-test-");
+  try {
+    const source = join(root, "source"), output = join(root, "output");
+    const sub = join(output, "sub"), file = join(sub, "document.json");
+    await mkdir(join(source, "sub"), { recursive: true });
+    await writeFile(join(source, "sub", "document.json"), JSON.stringify(ARCHI1_DECLARATION));
+    await migrateVersions(source, { out: output });
+    await writeFile(output + ".engram-versions-incomplete", "");
+    expect(await migrateVersions(file, { check: true })).toMatchObject({ changes: [] });
+    await rm(join(output, ".engram-versions-migration.json"));
+    await expect(migrateVersions(file, { check: true })).rejects.toThrow(/Incomplete migration.*output/);
+    await expect(migrateVersions(sub, { check: true })).rejects.toThrow(/Incomplete migration.*output/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it("refuses Archi JSON sources whose relation endpoints are out of order", async () => {
+  const { migrateVersions } = await import("../src/versions-migrate/index.js");
+  const root = await mkdtemp(".tmp/versions-test-");
+  try {
+    await cp("tests/fixtures/archi/joint-r2", root, { recursive: true });
+    const path = join(root, "document.json");
+    const document = JSON.parse(await readFile(path, "utf8"));
+    const relation = Object.values<{ endpoints: unknown[] }>(document.relations)[0]!;
+    relation.endpoints.reverse();
+    await writeFile(path, JSON.stringify(document));
+    await expect(migrateVersions(root, { check: true })).rejects.toThrow(/endpoints must follow declared role order/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it("requires the generic profile pin for an Archi JSON legend", async () => {
+  const { migrateVersions } = await import("../src/versions-migrate/index.js");
+  const root = await mkdtemp(".tmp/versions-test-");
+  try {
+    await cp("tests/fixtures/archi/joint-r2", root, { recursive: true });
+    const path = join(root, "view-specs", "roles.json");
+    const view = JSON.parse(await readFile(path, "utf8"));
+    const tint = JSON.parse(await readFile("tests/fixtures/archi/joint-r2-teintes/view-specs/roles-teintes.json", "utf8"));
+    await writeFile(path, JSON.stringify({ ...view, legend: tint.legend }));
+    await expect(migrateVersions(root, { check: true })).rejects.toThrow(/legend requires.*generic.*pin/i);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it("checks locked registry bytes and converts a directory without changing its unrelated files", async () => {
   const { migrateVersions } = await import("../src/versions-migrate/index.js");
   const root = await mkdtemp(".tmp/versions-test-");
