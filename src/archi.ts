@@ -34,8 +34,10 @@ export {
 export type { ArchiSlotMeasurement } from "./ontology-guardian/archi-metrics.js";
 export {
   archiSummaries,
+  archiSummaries0xy,
   buildArchiSourceView, buildArchiSourceView0xy,
   checkArchiView,
+  checkArchiView0xy,
   type ArchiDsPort,
   type ArchiLayoutGroup,
   type ArchiLayoutHints,
@@ -79,13 +81,16 @@ export {
   createGitReadAt,
   createMemoryArchiWriter,
   ingestArchitecture,
+  ingestArchitecture0xy,
   verifyArchiBinding,
+  verifyArchiBinding0xy,
   verifyArchiViewBinding,
   type ArchiAccepted,
   type ArchiIngestDsPort,
   type ArchiIngestInput,
   type ArchiIngestPorts,
   type ArchiIngestionResult,
+  type ArchiIngestionResult0xy,
   type ArchiMemoryWriterPort,
   type ArchiReadAtPort,
   type ArchiVerifyBindingInput,
@@ -124,4 +129,4 @@ export {
 /** Governed diagram-view-schema@2 Pin carried by archi@1 bindings. */
 export const VIEW_SCHEMA_V2_PIN: Pin = DIAGRAM_VIEW_SCHEMA_V2.pin;
 
-export { parseArchiMermaid0xy, printArchiMermaid0xy, encodeArchiCarrier0xy, decodeArchiCarrier0xy, type ArchiSourceTriple0xy } from "./versions-migrate/archi.js";
+export { checkArchiCarrier0xy, formatArchiMermaid0xy, parseArchiMermaid0xy, printArchiMermaid0xy, encodeArchiCarrier0xy, decodeArchiCarrier0xy, type ArchiSourceTriple0xy } from "./archi-mermaid/index.js";

@@ -1306,3 +1306,40 @@ describe("archi@1 strict Mermaid (.mmd) ingestion M2 & M3 (tier E)", () => {
     }
   });
 });
+
+it("issues and verifies current Archi bindings with the local executor fixture", async () => {
+  const { ingestArchitecture0xy, verifyArchiBinding0xy, checkArchiExecutor0xy } = await import("../src/ontology-guardian/archi-ingest.js");
+  const { migrateArchiMermaid } = await import("../src/versions-migrate/archi.js");
+  const text = migrateArchiMermaid(readText("joint-r2/architecture.mmd"))!;
+  const profiles: string[] = [];
+  const ds = createFakeDsPort({ validateProfile: profile => {
+    profiles.push((profile as { id: string }).id);
+    return [];
+  } });
+  const result = ingestArchitecture0xy({ repository: "fixture", commit: "0".repeat(40) }, {
+    readAt: (_commit, path) => path === ARCHI_MMD_PATH ? text : null,
+    ds,
+    write: createMemoryArchiWriter(),
+  });
+  if (result.outcome !== "accepted") throw new Error(JSON.stringify(result));
+  expect(profiles).toEqual(["archi@0.2.0"]);
+  expect(result.acceptance).toMatchObject({
+    format: "engram.archi-acceptance/0.1.0",
+    documentPin: { version: "0.1.0", revision: FIX_DOC.revision },
+    bindings: [expect.objectContaining({ version: "0.1.0", revision: FIX_DOC.revision }),
+      expect.anything(), expect.anything(), expect.anything()],
+  });
+  expect(checkArchiAcceptanceShape(result.acceptance, true)).toBeNull();
+  const document = JSON.parse(result.files["document.json"]!);
+  const manifest = JSON.parse(result.files["manifest.json"]!);
+  const view = JSON.parse(result.files["views/roles.json"]!);
+  const binding = JSON.parse(result.files["bindings/roles.json"]!);
+  expect(verifyArchiBinding0xy({ document, view, binding })).toEqual({ outcome: "ok" });
+  expect(verifyArchiBinding0xy({ document, view, binding: { ...binding, viewPin: { ...binding.viewPin, revision: view.revision + 1 } } }))
+    .toMatchObject({ outcome: "refused", stage: "pins" });
+  expect(checkArchiExecutor0xy(document, { ...manifest, profilePins: null }, ds)[0]?.code).toBe("archi-pin-mismatch");
+  expect(checkArchiExecutor0xy(document, { ...manifest, profilePins: FIX_MANIFEST.profilePins }, ds)[0]?.code).toBe("incompatible_version");
+  expect(checkArchiExecutor0xy(document, {
+    ...manifest, profilePins: [{ ...manifest.profilePins[0], contentDigest: "0".repeat(64) }],
+  }, ds)[0]?.code).toBe("digest-mismatch");
+});

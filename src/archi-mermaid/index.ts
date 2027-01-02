@@ -13,10 +13,12 @@ import type {
   ArchiViewSpecLegend,
   ArchiViewSpecLegendToken,
 } from "../ontology-guardian/archi-view.js";
+import { isEngram0xyVersion } from "../sheet-ontology/format-version.js";
 import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
 import type {
   NativeAttributeValue,
   NativeSemanticDocument,
+  NativeSemanticDocument0xy,
 } from "../ontology-guardian/diagram-native-types.js";
 import type { Pin } from "../ontology-guardian/types.js";
 
@@ -119,6 +121,19 @@ export interface ArchiSourceTriple {
   readonly document: NativeSemanticDocument;
   readonly views: readonly ArchiViewSpec[];
 }
+
+export interface ArchiSourceTriple0xy {
+  readonly manifest: Omit<ArchiManifest, "format"> & { readonly format: "engram.archi-manifest/0.1.0" };
+  readonly document: NativeSemanticDocument0xy;
+  readonly views: readonly (Omit<ArchiViewSpec, "format"> & { readonly format: "engram.archi-view/0.1.0" })[];
+}
+
+type CodecVersion = "1" | "0.1.0";
+const currentProfiles = { "archi@1": "archi@0.2.0", "generic@2": "generic@0.3.0" } as const;
+const profileRef = (profile: keyof typeof currentProfiles, version: CodecVersion) =>
+  version === "1" ? profile : currentProfiles[profile];
+const knownProfile = (ref: string, version: CodecVersion) =>
+  ref === profileRef("archi@1", version) || ref === profileRef("generic@2", version);
 
 export interface ArchiMermaidParseOptions {
   readonly checkCanonical?: boolean;
@@ -903,18 +918,18 @@ function emitAttributeLines(
   }
 }
 
-function validatePinForPrint(pin: unknown, path: string, subjectRef: string): Pin {
+function validatePinForPrint(pin: unknown, path: string, subjectRef: string, codec: CodecVersion): Pin {
   const p = assertExactKeysForPrint(pin, PIN_KEYS, path, subjectRef);
   const id = checkPrintString(p["id"], `${path}/id`, subjectRef);
   const version = checkPrintString(p["version"], `${path}/version`, subjectRef);
   const digest = checkPrintString(p["contentDigest"], `${path}/contentDigest`, subjectRef);
-  if (!WORD_RE.test(id) || !isSafeVersionString(version) || !HEX64_RE.test(digest)) {
+  if (!WORD_RE.test(id) || !(codec === "1" ? isSafeVersionString(version) : isEngram0xyVersion(version)) || !HEX64_RE.test(digest)) {
     failPrint(path, subjectRef, `Malformed pin fields at ${path}.`);
   }
   return pin as Pin;
 }
 
-function printOrRefuse(triple: unknown, defaultRef: string): string {
+function printOrRefuse(triple: unknown, defaultRef: string, codec: CodecVersion): string {
   const topObj = assertExactKeysForPrint(triple, TRIPLE_KEYS, "", defaultRef);
   const manifestObj = assertExactKeysForPrint(topObj["manifest"], MANIFEST_KEYS, "/manifest", defaultRef);
   const docObj = assertExactKeysForPrint(topObj["document"], DOCUMENT_KEYS, "/document", defaultRef);
@@ -935,9 +950,15 @@ function printOrRefuse(triple: unknown, defaultRef: string): string {
     failPrint("/document/documentId", docId, "Invalid document local id.");
   }
 
-  const sv = assertExactKeysForPrint(document.schemaVersion, SCHEMA_VERSION_KEYS, "/document/schemaVersion", docId);
-  if (!isNonNegSafeInt(sv["major"]) || !isNonNegSafeInt(sv["minor"])) {
-    failPrint("/document/schemaVersion", docId, "Invalid schemaVersion.");
+  let schema: string;
+  if (codec === "1") {
+    const sv = assertExactKeysForPrint(document.schemaVersion, SCHEMA_VERSION_KEYS, "/document/schemaVersion", docId);
+    if (!isNonNegSafeInt(sv["major"]) || !isNonNegSafeInt(sv["minor"]))
+      failPrint("/document/schemaVersion", docId, "Invalid schemaVersion.");
+    schema = `${sv["major"]}.${sv["minor"]}`;
+  } else {
+    if (docObj.schemaVersion !== "0.2.0") failPrint("/document/schemaVersion", docId, "Invalid schemaVersion.");
+    schema = "0.2.0";
   }
   if (!isNonNegSafeInt(document.revision)) {
     failPrint("/document/revision", docId, "Invalid revision.");
@@ -949,7 +970,7 @@ function printOrRefuse(triple: unknown, defaultRef: string): string {
   const profileRank = new Map<string, number>();
   for (let i = 0; i < document.profileRefs.length; i++) {
     const ref = checkPrintString(document.profileRefs[i], `/document/profileRefs/${i}`, docId);
-    if (ref !== "archi@1" && ref !== "generic@2") {
+    if (!knownProfile(ref, codec)) {
       failPrint(`/document/profileRefs/${i}`, docId, `Unsupported profileRef '${ref}'.`);
     }
     if (profileRank.has(ref)) {
@@ -995,7 +1016,7 @@ function printOrRefuse(triple: unknown, defaultRef: string): string {
     if (!spec) {
       failPrint(`${entPath}/type`, key, `Unsupported entity type '${String(entObj["type"])}'.`);
     }
-    if (entObj["profile"] !== spec.profile || !profileRank.has(spec.profile)) {
+    if (entObj["profile"] !== profileRef(spec.profile, codec) || !profileRank.has(profileRef(spec.profile, codec))) {
       failPrint(`${entPath}/profile`, key, `Entity profile '${String(entObj["profile"])}' mismatch or not in profileRefs.`);
     }
     checkAttributeMapForPrint(entObj["attributes"], spec.attrMap, {
@@ -1041,7 +1062,7 @@ function printOrRefuse(triple: unknown, defaultRef: string): string {
     if (!spec) {
       failPrint(`${relPath}/type`, key, `Unsupported relation type '${String(relObj["type"])}'.`);
     }
-    if (relObj["profile"] !== spec.profile || !profileRank.has(spec.profile)) {
+    if (relObj["profile"] !== profileRef(spec.profile, codec) || !profileRank.has(profileRef(spec.profile, codec))) {
       failPrint(`${relPath}/profile`, key, `Relation profile '${String(relObj["profile"])}' mismatch or not in profileRefs.`);
     }
     if (!Array.isArray(relObj["endpoints"]) || relObj["endpoints"].length !== 2) {
@@ -1084,7 +1105,7 @@ function printOrRefuse(triple: unknown, defaultRef: string): string {
       const childEnt = entities[childId]!;
       const parentEnt = entities[parentId]!;
       const parentSpec = entitySpecsById.get(parentId)!;
-      const expectedNestType = childEnt.profile === "archi@1" ? "partOf" : "contains";
+      const expectedNestType = childEnt.profile === profileRef("archi@1", codec) ? "partOf" : "contains";
       if (rel.type !== expectedNestType) {
         failPrint(`${relPath}/type`, key, `Nesting relation for ${childEnt.profile} child must be '${expectedNestType}'.`);
       }
@@ -1127,7 +1148,7 @@ function printOrRefuse(triple: unknown, defaultRef: string): string {
   }
 
   // Validate manifest (M9, M12)
-  if (manifest.format !== "engram.archi-manifest/1") {
+  if (manifest.format !== `engram.archi-manifest/${codec}`) {
     failPrint("/manifest/format", defaultRef, "Invalid manifest format.");
   }
   const lang = checkPrintString(manifest.language, "/manifest/language", defaultRef);
@@ -1146,16 +1167,16 @@ function printOrRefuse(triple: unknown, defaultRef: string): string {
   }
   const seenProfilePinIds = new Set<string>();
   for (let i = 0; i < manifest.profilePins.length; i++) {
-    const p = validatePinForPrint(manifest.profilePins[i], `/manifest/profilePins/${i}`, defaultRef);
+    const p = validatePinForPrint(manifest.profilePins[i], `/manifest/profilePins/${i}`, defaultRef, codec);
     if (seenProfilePinIds.has(p.id)) {
       failPrint(`/manifest/profilePins/${i}/id`, defaultRef, `Duplicate profilePin id '${p.id}'.`);
     }
     seenProfilePinIds.add(p.id);
   }
   if (manifest.cardsPin !== undefined) {
-    validatePinForPrint(manifest.cardsPin, "/manifest/cardsPin", defaultRef);
+    validatePinForPrint(manifest.cardsPin, "/manifest/cardsPin", defaultRef, codec);
   }
-  validatePinForPrint(manifest.viewSchemaPin, "/manifest/viewSchemaPin", defaultRef);
+  validatePinForPrint(manifest.viewSchemaPin, "/manifest/viewSchemaPin", defaultRef, codec);
 
   // Validate views (M1, M9, M10, M11, M12)
   const sortedViews: { readonly view: ArchiViewSpec; readonly localId: string; readonly specPath: string }[] = [];
@@ -1178,7 +1199,7 @@ function printOrRefuse(triple: unknown, defaultRef: string): string {
     if (i > 0 && cmpBytes(sortedViews[i - 1]!.specPath, specPath) >= 0) {
       failPrint(`${vPath}/viewId`, vId, "views array must be ordered by derived view-specs/<localId>.json path.");
     }
-    if (v.format !== "engram.archi-view/1") {
+    if (v.format !== `engram.archi-view/${codec}`) {
       failPrint(`${vPath}/format`, vId, "Invalid view format.");
     }
     const hierarchy = checkPrintString(v.activeHierarchy, `${vPath}/activeHierarchy`, vId);
@@ -1368,9 +1389,9 @@ function printOrRefuse(triple: unknown, defaultRef: string): string {
   // K2, K12: Head section
   const headLines: string[] = [
     "flowchart LR",
-    "%% @dl format engram.archi-mermaid/1",
+    `%% @dl format engram.archi-mermaid/${codec}`,
     `%% @dl document ${docLocal}`,
-    `%% @dl schema ${sv["major"]}.${sv["minor"]}`,
+    `%% @dl schema ${schema}`,
     `%% @dl revision ${document.revision}`,
     `%% @dl language ${manifest.language}`,
     `%% @dl owning-repo ${toEid(manifest.owningRepo)}`,
@@ -1688,7 +1709,8 @@ function classifyUnsupportedOrInvalidStatement(trimmed: string, lineIdx: number,
 function parseOrRefuse(
   text: unknown,
   options: { readonly checkCanonical?: boolean; readonly subjectRef: string },
-): ArchiSourceTriple {
+  codec: CodecVersion,
+): ArchiSourceTriple | ArchiSourceTriple0xy {
   const { subjectRef } = options;
   activeParseLines = [];
   if (typeof text !== "string" || text.length === 0) {
@@ -1765,7 +1787,7 @@ function parseOrRefuse(
   // Head state
   let seenFormat = false;
   let docLocal: string | undefined;
-  let schemaVersion: { readonly major: number; readonly minor: number } | undefined;
+  let schemaVersion: NativeSemanticDocument["schemaVersion"] | "0.2.0" | undefined;
   let revision: number | undefined;
   let language: ArchiLanguage | undefined;
   let owningRepoEid: { readonly eid: string; readonly lineIdx: number } | undefined;
@@ -1869,7 +1891,7 @@ function parseOrRefuse(
     }
     relations[relId] = {
       id: relId,
-      profile: spec.profile,
+      profile: profileRef(spec.profile, codec),
       type: relType,
       endpoints: [
         { role: spec.roles[0], target: srcId },
@@ -1914,7 +1936,7 @@ function parseOrRefuse(
     readonly lineIdx: number;
   }
   let openView: OpenViewBlock | undefined;
-  const parsedViews: ArchiViewSpec[] = [];
+  const parsedViews: (ArchiViewSpec | ArchiSourceTriple0xy["views"][number])[] = [];
   const seenViewIds = new Set<string>();
 
   const finalizeOpenView = (): void => {
@@ -1985,7 +2007,7 @@ function parseOrRefuse(
     }
 
     parsedViews.push({
-      format: "engram.archi-view/1",
+      format: `engram.archi-view/${codec}`,
       viewId: openView.viewId,
       activeHierarchy: openView.activeHierarchy,
       draw,
@@ -2037,7 +2059,7 @@ function parseOrRefuse(
         }
         if (kw === "format") {
           if (seenFormat) failParse("mermaid-strict-duplicate", idx, "Duplicate format line.", subjectRef);
-          if (rest !== "engram.archi-mermaid/1") {
+          if (rest !== `engram.archi-mermaid/${codec}`) {
             failParse("mermaid-strict-annotation-unknown", idx, `Unsupported format '${rest}'.`, subjectRef);
           }
           seenFormat = true;
@@ -2047,6 +2069,11 @@ function parseOrRefuse(
           docLocal = rest;
         } else if (kw === "schema") {
           if (schemaVersion !== undefined) failParse("mermaid-strict-duplicate", idx, "Duplicate schema line.", subjectRef);
+          if (codec !== "1") {
+            if (rest !== "0.2.0") failParse("mermaid-strict-invalid", idx, "Invalid schema version.", subjectRef);
+            schemaVersion = rest;
+            continue;
+          }
           const m = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.exec(rest);
           if (!m || !isSafeIntDecString(m[1]!) || !isSafeIntDecString(m[2]!)) {
             failParse("mermaid-strict-invalid", idx, "Invalid schema version.", subjectRef);
@@ -2066,10 +2093,11 @@ function parseOrRefuse(
           owningRepoEid = { eid: rest, lineIdx: idx };
         } else if (kw === "profile") {
           const profMatch = /^([a-z][a-z0-9-]*)@(0|[1-9][0-9]*)$/.exec(rest);
-          if (!profMatch || !isSafeIntDecString(profMatch[2]!)) {
+          if (codec === "1" ? !profMatch || !isSafeIntDecString(profMatch[2]!)
+            : !WORD_RE.test(rest.split("@")[0]!) || !isEngram0xyVersion(rest.split("@").slice(1).join("@"))) {
             failParse("mermaid-strict-invalid", idx, "Invalid profile reference syntax.", subjectRef);
           }
-          if (rest !== "archi@1" && rest !== "generic@2") {
+          if (!knownProfile(rest, codec)) {
             failParse("mermaid-strict-annotation-unknown", idx, `Unknown profile '${rest}'.`, subjectRef);
           }
           if (profileRefSet.has(rest)) {
@@ -2086,7 +2114,7 @@ function parseOrRefuse(
           if (role !== "profile" && role !== "cards" && role !== "view-schema") {
             failParse("mermaid-strict-annotation-unknown", idx, `Unknown pin role '${role}'.`, subjectRef);
           }
-          if (!WORD_RE.test(id) || !isSafeVersionString(version) || !HEX64_RE.test(digest)) {
+          if (!WORD_RE.test(id) || !(codec === "1" ? isSafeVersionString(version) : isEngram0xyVersion(version)) || !HEX64_RE.test(digest)) {
             failParse("mermaid-strict-invalid", idx, "Invalid pin arguments.", subjectRef);
           }
           const pinObj: Pin = { id, version, contentDigest: digest };
@@ -2136,7 +2164,7 @@ function parseOrRefuse(
         const entType = parts[0]!;
         const form = parts[1];
         const spec = ENTITY_SPECS.get(entType);
-        if (!spec || !profileRefSet.has(spec.profile)) {
+        if (!spec || !profileRefSet.has(profileRef(spec.profile, codec))) {
           failParse("mermaid-strict-annotation-unknown", idx, `Undeclared entity type '${entType}'.`, subjectRef);
         }
         if (form !== undefined) {
@@ -2196,7 +2224,7 @@ function parseOrRefuse(
             failParse("mermaid-strict-invalid", idx, "Invalid edge local id or relation type token.", subjectRef);
           }
           const spec = RELATION_SPECS.get(relType);
-          if (!spec || !profileRefSet.has(spec.profile)) {
+          if (!spec || !profileRefSet.has(profileRef(spec.profile, codec))) {
             failParse("mermaid-strict-annotation-unknown", idx, `Undeclared relation type '${relType}'.`, subjectRef);
           }
           if (relType === "partOf" || relType === "contains") {
@@ -2224,7 +2252,7 @@ function parseOrRefuse(
             failParse("mermaid-strict-invalid", idx, "Invalid rel arguments.", subjectRef);
           }
           const spec = RELATION_SPECS.get(relType);
-          if (!spec || !profileRefSet.has(spec.profile)) {
+          if (!spec || !profileRefSet.has(profileRef(spec.profile, codec))) {
             failParse("mermaid-strict-annotation-unknown", idx, `Undeclared relation type '${relType}'.`, subjectRef);
           }
           if (relType === "partOf" || relType === "contains") {
@@ -2654,7 +2682,7 @@ function parseOrRefuse(
 
       entities[entityId] = {
         id: entityId,
-        profile: openEntity.spec.profile,
+        profile: profileRef(openEntity.spec.profile, codec),
         type: openEntity.type,
         attributes: attrs,
       };
@@ -2678,7 +2706,7 @@ function parseOrRefuse(
               ];
         const relRecord: NativeRelation = {
           id: nest.relId,
-          profile: nest.spec.profile,
+          profile: profileRef(nest.spec.profile, codec),
           type: nest.spec.profile === "archi@1" ? "partOf" : "contains",
           endpoints,
           attributes: nest.attrBag.attrs,
@@ -2755,7 +2783,7 @@ function parseOrRefuse(
 
       relations[openRelation.relId] = {
         id: openRelation.relId,
-        profile: openRelation.spec.profile,
+        profile: profileRef(openRelation.spec.profile, codec),
         type: openRelation.relType,
         endpoints: [
           { role: openRelation.spec.roles[0], target: srcId },
@@ -2811,12 +2839,12 @@ function parseOrRefuse(
   }
 
   // Sort views by derived view-specs/<localId>.json path (manifest.views order)
-  const viewSpecPath = (v: ArchiViewSpec): string => `view-specs/${v.viewId.slice("view:".length)}.json`;
+  const viewSpecPath = (v: { readonly viewId: string }): string => `view-specs/${v.viewId.slice("view:".length)}.json`;
   parsedViews.sort((a, b) => cmpBytes(viewSpecPath(a), viewSpecPath(b)));
   const manifestViews = parsedViews.map(viewSpecPath);
 
-  const manifest: ArchiManifest = {
-    format: "engram.archi-manifest/1",
+  const manifest = {
+    format: `engram.archi-manifest/${codec}`,
     language: language!,
     owningRepo: owningRepoId,
     document: "document.json",
@@ -2826,7 +2854,7 @@ function parseOrRefuse(
     viewSchemaPin: viewSchemaPin!,
   };
 
-  const document: NativeSemanticDocument = {
+  const document = {
     documentId: `document:${docLocal!}`,
     schemaVersion: schemaVersion!,
     revision: revision!,
@@ -2839,14 +2867,14 @@ function parseOrRefuse(
     extensions: [],
   };
 
-  const triple: ArchiSourceTriple = {
+  const triple = {
     manifest,
     document,
     views: parsedViews,
-  };
+  } as ArchiSourceTriple | ArchiSourceTriple0xy;
 
   if (options.checkCanonical) {
-    const canonicalText = printOrRefuse(triple, subjectRef);
+    const canonicalText = printOrRefuse(triple, subjectRef, codec);
     if (canonicalText !== text) {
       const actualLines = text.split("\n");
       const expectedLines = canonicalText.split("\n");
@@ -2896,12 +2924,20 @@ export function parseArchiMermaid(
   text: unknown,
   options?: ArchiMermaidParseOptions,
 ): ArchiMermaidResult<ArchiSourceTriple> {
+  return parseVersionedMermaid(text, options, "1") as ArchiMermaidResult<ArchiSourceTriple>;
+}
+
+export function parseArchiMermaid0xy(text: unknown, options?: ArchiMermaidParseOptions): ArchiMermaidResult<ArchiSourceTriple0xy> {
+  return parseVersionedMermaid(text, options, "0.1.0") as ArchiMermaidResult<ArchiSourceTriple0xy>;
+}
+
+function parseVersionedMermaid(text: unknown, options: ArchiMermaidParseOptions | undefined, codec: CodecVersion) {
   const subjectRef = resolveSubjectRef(options);
   const checkCanonical =
     Boolean(options && typeof options === "object" && !Array.isArray(options)) &&
     (options as ArchiMermaidParseOptions).checkCanonical === true;
   return settle(
-    () => parseOrRefuse(text, { checkCanonical, subjectRef }),
+    () => parseOrRefuse(text, { checkCanonical, subjectRef }, codec),
     "mermaid-strict-invalid",
     "/0",
     subjectRef,
@@ -2917,9 +2953,17 @@ export function printArchiMermaid(
   triple: unknown,
   options?: ArchiMermaidPrintOptions,
 ): ArchiMermaidResult<string> {
+  return printVersionedMermaid(triple, options, "1");
+}
+
+export function printArchiMermaid0xy(triple: unknown, options?: ArchiMermaidPrintOptions): ArchiMermaidResult<string> {
+  return printVersionedMermaid(triple, options, "0.1.0");
+}
+
+function printVersionedMermaid(triple: unknown, options: ArchiMermaidPrintOptions | undefined, codec: CodecVersion) {
   const subjectRef = resolveSubjectRef(options);
   return settle(
-    () => printOrRefuse(triple, subjectRef),
+    () => printOrRefuse(triple, subjectRef, codec),
     "mermaid-strict-unrepresentable",
     "",
     subjectRef,
@@ -2935,13 +2979,21 @@ export function formatArchiMermaid(
   text: unknown,
   options?: ArchiMermaidFormatOptions,
 ): ArchiMermaidResult<string> {
+  return formatVersionedMermaid(text, options, "1");
+}
+
+export function formatArchiMermaid0xy(text: unknown, options?: ArchiMermaidFormatOptions): ArchiMermaidResult<string> {
+  return formatVersionedMermaid(text, options, "0.1.0");
+}
+
+function formatVersionedMermaid(text: unknown, options: ArchiMermaidFormatOptions | undefined, codec: CodecVersion) {
   const subjectRef = resolveSubjectRef(options);
   const check =
     Boolean(options && typeof options === "object" && !Array.isArray(options)) &&
     (options as ArchiMermaidFormatOptions).check === true;
-  const parsed = parseArchiMermaid(text, { checkCanonical: check, subjectRef });
+  const parsed = parseVersionedMermaid(text, { checkCanonical: check, subjectRef }, codec);
   if (!parsed.ok) return parsed;
-  return printArchiMermaid(parsed.value, { subjectRef });
+  return printVersionedMermaid(parsed.value, { subjectRef }, codec);
 }
 
 // ---------------------------------------------------------------------------
@@ -3133,8 +3185,8 @@ function settleCarrier<T>(
 }
 
 function computeDrawnContainersForView(
-  triple: ArchiSourceTriple,
-  viewSpec: ArchiViewSpec,
+  triple: ArchiSourceTriple | ArchiSourceTriple0xy,
+  viewSpec: Pick<ArchiViewSpec, "draw">,
 ): ReadonlySet<string> {
   const drawnContainers = new Set<string>();
   for (const entId of viewSpec.draw) {
@@ -3215,13 +3267,22 @@ export function encodeArchiCarrier(
   input: unknown,
   options?: ArchiCarrierOptions,
 ): ArchiMermaidResult<string, ArchiCarrierDiagnostic> {
+  return encodeVersionedCarrier(input, options, "1");
+}
+
+export function encodeArchiCarrier0xy(input: unknown, options?: ArchiCarrierOptions) {
+  return encodeVersionedCarrier(input, options, "0.1.0");
+}
+
+function encodeVersionedCarrier(input: unknown, options: ArchiCarrierOptions | undefined, codec: CodecVersion) {
   const subjectRef = resolveCarrierSubjectRef(options, DEFAULT_SUBJECT_REF);
-  return settleCarrier(() => encodeArchiCarrierUnchecked(input, subjectRef), "", subjectRef);
+  return settleCarrier(() => encodeArchiCarrierUnchecked(input, subjectRef, codec), "", subjectRef);
 }
 
 function encodeArchiCarrierUnchecked(
   input: unknown,
   subjectRef: string,
+  codec: CodecVersion,
 ): ArchiMermaidResult<string, ArchiCarrierDiagnostic> {
   // Step 1: Input object shape and primitive checks in listed order
   if (!isPlainObject(input)) {
@@ -3256,7 +3317,7 @@ function encodeArchiCarrierUnchecked(
   }
 
   // Step 3: Parse and canonical check on text (returns codec diagnostic unshifted)
-  const parsed = parseArchiMermaid(text, { checkCanonical: true, subjectRef });
+  const parsed = parseVersionedMermaid(text, { checkCanonical: true, subjectRef }, codec);
   if (!parsed.ok) {
     return parsed;
   }
@@ -3331,7 +3392,7 @@ function encodeArchiCarrierUnchecked(
     collapsedRefs.length === 0
       ? "-"
       : collapsedRefs.map(toEid).sort(cmpBytes).join(",");
-  const header = `archi-carrier 1 text=engram.archi-mermaid/1 sha256=${sha256} view=${view} collapsed=${collapsedToken}`;
+  const header = `archi-carrier ${codec} text=engram.archi-mermaid/${codec} sha256=${sha256} view=${view} collapsed=${collapsedToken}`;
   return {
     ok: true,
     value: `${header}\n${text}`,
@@ -3346,6 +3407,14 @@ export function decodeArchiCarrier(
   frame: unknown,
   options?: ArchiCarrierOptions,
 ): ArchiMermaidResult<ArchiCarrierDecoded, ArchiCarrierDiagnostic> {
+  return decodeVersionedCarrier(frame, options, "1");
+}
+
+export function decodeArchiCarrier0xy(frame: unknown, options?: ArchiCarrierOptions) {
+  return decodeVersionedCarrier(frame, options, "0.1.0");
+}
+
+function decodeVersionedCarrier(frame: unknown, options: ArchiCarrierOptions | undefined, codec: CodecVersion): ArchiMermaidResult<ArchiCarrierDecoded, ArchiCarrierDiagnostic> {
   const subjectRef = resolveCarrierSubjectRef(options, DEFAULT_CARRIER_SUBJECT_REF);
 
   // Step 1: Non-string, empty before or after N1–N5, or forbidden characters after N1–N5
@@ -3401,10 +3470,10 @@ export function decodeArchiCarrier(
   }
 
   // Token 1: version (INT != 1 -> mermaid-strict-unsupported whatever follows; missing or non-INT -> mermaid-strict-invalid)
-  if (headerTokens.length < 2 || !INT_RE.test(headerTokens[1]!)) {
+  if (headerTokens.length < 2 || !(codec === "1" ? INT_RE.test(headerTokens[1]!) : isEngram0xyVersion(headerTokens[1]))) {
     return makeCarrierRefusal("mermaid-strict-invalid", "Missing or invalid carrier version token on line 0.", "/0", subjectRef);
   }
-  if (headerTokens[1] !== "1") {
+  if (headerTokens[1] !== codec) {
     return makeCarrierRefusal(
       "mermaid-strict-unsupported",
       `Unsupported carrier grammar version '${headerTokens[1]}'.`,
@@ -3421,7 +3490,7 @@ export function decodeArchiCarrier(
   if (textFormat.length === 0) {
     return makeCarrierRefusal("mermaid-strict-invalid", "Empty 'text=' value in carrier header.", "/0", subjectRef);
   }
-  if (textFormat !== "engram.archi-mermaid/1") {
+  if (textFormat !== `engram.archi-mermaid/${codec}`) {
     return makeCarrierRefusal(
       "mermaid-strict-annotation-unknown",
       `Unsupported carrier payload format '${textFormat}'.`,
@@ -3478,7 +3547,7 @@ export function decodeArchiCarrier(
 
   // Step 3: Payload (lines 1..n of the N1–N5 frame) parsed with checkCanonical: true; shift path from "/<i>" to "/<i+1>"
   const payload = lines.length >= 2 ? `${lines.slice(1).join("\n")}\n` : "";
-  const parsed = parseArchiMermaid(payload, { checkCanonical: true, subjectRef });
+  const parsed = parseVersionedMermaid(payload, { checkCanonical: true, subjectRef }, codec);
   if (!parsed.ok) {
     const d = parsed.diagnostics[0];
     const m = /^\/(\d+)$/.exec(d.path);
@@ -3573,15 +3642,22 @@ export function checkArchiCarrier(
   committedText: unknown,
   options?: ArchiCarrierOptions,
 ): ArchiMermaidResult<ArchiCarrierDecoded, ArchiCarrierDiagnostic> {
-  // Step 1: Decode frame
-  const dec = decodeArchiCarrier(frame, options);
+  return checkVersionedCarrier(frame, committedText, options, "1");
+}
+
+export function checkArchiCarrier0xy(frame: unknown, committedText: unknown, options?: ArchiCarrierOptions) {
+  return checkVersionedCarrier(frame, committedText, options, "0.1.0");
+}
+
+function checkVersionedCarrier(frame: unknown, committedText: unknown, options: ArchiCarrierOptions | undefined, codec: CodecVersion): ArchiMermaidResult<ArchiCarrierDecoded, ArchiCarrierDiagnostic> {
+  const dec = decodeVersionedCarrier(frame, options, codec);
   if (!dec.ok) return dec;
 
   // Step 2: Validate committedText with subjectRef: DEFAULT_SUBJECT_REF
-  const com = parseArchiMermaid(committedText, {
+  const com = parseVersionedMermaid(committedText, {
     checkCanonical: true,
     subjectRef: DEFAULT_SUBJECT_REF,
-  });
+  }, codec);
   if (!com.ok) return com;
 
   // Step 3: Check staleness against committedText SHA-256

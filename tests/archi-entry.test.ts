@@ -26,6 +26,7 @@ describe("Archi public entries", () => {
       "archiRefOfArchimateId",
       "archiRelationTypeOfArchimate",
       "archiSummaries",
+      "archiSummaries0xy",
       "archiViewOfArchimateId",
       "archimateElementOf",
       "archimateIdOf",
@@ -39,11 +40,13 @@ describe("Archi public entries", () => {
       "checkArchi",
       "checkArchi0xy",
       "checkArchiAcceptanceShape",
+      "checkArchiCarrier0xy",
       "checkArchiDocumentInvariants",
       "checkArchiExecutor0xy",
       "checkArchiManifestShape",
       "checkArchiSourceTriple",
       "checkArchiView",
+      "checkArchiView0xy",
       "checkArchiViewBindingShape",
       "checkArchiViewSpecShape",
       "createAtomicArchiWriter",
@@ -51,7 +54,9 @@ describe("Archi public entries", () => {
       "createMemoryArchiWriter",
       "decodeArchiCarrier0xy",
       "encodeArchiCarrier0xy",
+      "formatArchiMermaid0xy",
       "ingestArchitecture",
+      "ingestArchitecture0xy",
       "parseArchiMermaid0xy",
       "parseStrictIJson",
       "printArchiMermaid0xy",
@@ -59,6 +64,7 @@ describe("Archi public entries", () => {
       "projectArchiCards0xy",
       "toArchiDsDiagnostic",
       "verifyArchiBinding",
+      "verifyArchiBinding0xy",
       "verifyArchiViewBinding",
     ]);
     expect(typeof archi["checkArchi"]).toBe("function");
@@ -82,11 +88,17 @@ describe("Archi public entries", () => {
       "ARCHI_CARRIER_DIAGNOSTIC_CODES",
       "ARCHI_MERMAID_DIAGNOSTIC_CODES",
       "checkArchiCarrier",
+      "checkArchiCarrier0xy",
       "decodeArchiCarrier",
+      "decodeArchiCarrier0xy",
       "encodeArchiCarrier",
+      "encodeArchiCarrier0xy",
       "formatArchiMermaid",
+      "formatArchiMermaid0xy",
       "parseArchiMermaid",
+      "parseArchiMermaid0xy",
       "printArchiMermaid",
+      "printArchiMermaid0xy",
     ]);
     expect(typeof archiMermaid["parseArchiMermaid"]).toBe("function");
     expect(typeof archiMermaid["printArchiMermaid"]).toBe("function");
@@ -112,7 +124,7 @@ it("refuses stale native pins before DS and passes the exact current declaration
   const checked: unknown[] = [];
   const peer = { validateProfile(declaration: unknown) { checked.push(declaration); return []; } };
   expect(checkArchiExecutor0xy(document, { ...manifest, profilePins: [ARCHI_V1_PIN] }, peer))
-    .toMatchObject([{ code: "archi-pin-mismatch" }]);
+    .toMatchObject([{ code: "incompatible_version" }]);
   expect(checked).toHaveLength(0);
   expect(checkArchiExecutor0xy(document, manifest, peer)).toEqual([]);
   expect(checked).toEqual([ARCHI_0_2_0.declaration]);
