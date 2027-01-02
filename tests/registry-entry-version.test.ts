@@ -105,3 +105,29 @@ it.each([
 ] as const)("refuses %s", (_name, entries, entry, previous, code) => {
   expect(registry.createDiagramRegistry(entries)(entry, previous)).toEqual({ ok: false, code });
 });
+
+it("resolves the ten explicit draft entries and checks fresh presentation predecessor links", () => {
+  const { DIAGRAM_CATALOG_0XY: entries, PRESENTATION_ENTRIES_0XY: presentation, CONTRACT_REVISIONS_0XY: links } = registry;
+  expect(entries.map((entry) => entry.entryVersion).sort()).toEqual([
+    ...Array(8).fill("0.1.0"), "0.2.0", "0.3.0",
+  ]);
+  for (const entry of entries) {
+    expect(registry.resolveDiagramCatalogEntry0xy(identity(entry))).toBe(entry);
+    expect(registry.resolveDiagramCatalogEntry0xy({ ...identity(entry), entryVersion: "1" })).toBeUndefined();
+    expect(entry.ontology).toMatchObject({ lifecycle: "draft", receipts: [], digests: { resultEvidence: { evidenceState: "unresolved" } } });
+  }
+  expect(registry.PRESENTATION_QUALIFICATION_ENTRY_0XY).toBe(presentation[2]);
+  expect(presentation.map((entry) => registry.resolveDiagramCatalogEntry0xy(identity(entry), "qualification")))
+    .toEqual([undefined, undefined, presentation[2]]);
+  expect(presentation.map((entry) => entry.ontology?.profilePin.version)).toEqual(["0.1.0", "0.1.0", "0.1.0"]);
+  for (const [index, link] of links.entries()) {
+    expect(registry.checkContractCatalogRevision(presentation[index + 1]!, presentation[index]!, link)).toEqual({ outcome: "ok" });
+    const changedPredecessor = { ...presentation[index]!, description: "Changed" };
+    expect(registry.checkContractCatalogRevision(presentation[index + 1]!, changedPredecessor, link)).toMatchObject({
+      outcome: "refused", path: "predecessor.entryDigest",
+    });
+  }
+  expect(registry.checkContractCatalogRevision(history[1]!, history[0]!)).toEqual({ outcome: "ok" });
+  expect(registry.createDiagramRegistry(presentation)({ ...candidate, id: "next" }, identity(presentation[1])))
+    .toEqual({ ok: false, code: "predecessor-not-head" });
+});

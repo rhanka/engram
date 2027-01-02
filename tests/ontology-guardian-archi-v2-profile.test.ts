@@ -125,7 +125,10 @@ describe("archi@2 G0 draft record/payload/envelope (P2)", () => {
     expect(RECORD_ARCHI_V2.digests?.contentDigest).toBe(ARCHI_V2_PIN.contentDigest);
     const isolated = async (sheet: R) => {
       vi.resetModules();
-      vi.doMock("../src/ontology-guardian/archi2-rules.js", () => ({ ARCHI2_DOSSIER_RULES_PIN: sheet }));
+      vi.doMock("../src/ontology-guardian/archi2-rules.js", async (importOriginal) => ({
+        ...await importOriginal<typeof import("../src/ontology-guardian/archi2-rules.js")>(),
+        ARCHI2_DOSSIER_RULES_PIN: sheet,
+      }));
       try {
         const m = (await import("../src/ontology-guardian/archi2-profile.js")) as unknown as R;
         return [m["ARCHI_V2_PIN"], m["RECORD_ARCHI_V2"].digests, m["PAYLOAD_ARCHI_V2"].digests];

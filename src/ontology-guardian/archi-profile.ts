@@ -1,12 +1,13 @@
 // Proposed archi@1 complete diagram profile and draft G0 registry record
 // (spec/SPEC_EVOL_ARCHI_CARDS.md §2.1–§2.5).
 import { constantDigest } from "./canonical.js";
-import type { OntologyPayload, RegistryEnvelope } from "./catalog.js";
-import { contentDiagramDigest, pinsDigestOf } from "./digests.js";
+import type { OntologyPayload, PublicRuleSheetRef, RegistryEnvelope } from "./catalog.js";
+import { contentDiagramDigest, pinsDigestOf, type DiagramProfileProjection } from "./digests.js";
 import type { GovernedProfile } from "./diagram-profiles.js";
 import type { CorpusFixturePin } from "./diagram-registry.js";
-import { DIAGRAM_SEMANTIC_SCHEMA } from "./diagram-schemas.js";
-import type { Digest, OntologyRecord, Pin } from "./types.js";
+import { DIAGRAM_SEMANTIC_SCHEMA, DIAGRAM_SEMANTIC_SCHEMA_0_2_0 } from "./diagram-schemas.js";
+import { pinProblem0xy } from "./pin-0xy.js";
+import type { Digest, OntologyRecord, Pin, PublicLineage } from "./types.js";
 
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
@@ -194,3 +195,67 @@ export const ENVELOPE_ARCHI_V1: RegistryEnvelope = deepFreeze({
   assets: [{ role: "profile-data", path: "profiles/archi-1.json", mediaType: "application/json", sha256: ARCHI_V1.artifactDigest }],
   ontology: PAYLOAD_ARCHI_V1,
 });
+
+export const ARCHI_0_2_0_DECLARATION = deepFreeze({
+  ...ARCHI1_DECLARATION,
+  id: "archi@0.2.0",
+  version: "0.2.0",
+  constraints: ARCHI1_DECLARATION.constraints.map((constraint) =>
+    constraint.kind === "relationship-matrix" ? { ...constraint, matrixId: "archi-0.2.0" } : constraint),
+});
+
+export const ARCHI_0_2_0 = governArchi0xy(ARCHI_0_2_0_DECLARATION);
+export const ARCHI_0_2_0_PIN = deepFreeze({ id: "archi", version: ARCHI_0_2_0_DECLARATION.version, contentDigest: ARCHI_0_2_0.contentDigest });
+const archiCorpus010 = "engram:diagram-archi-corpus/0.1.0";
+export const ARCHI_CORPUS_0_1_0 = deepFreeze({
+  ref: archiCorpus010,
+  digest: constantDigest(`corpus:${archiCorpus010}`, { corpus: archiCorpus010, fixtures: ARCHI_CORPUS_FIXTURES }),
+});
+
+export function governArchi0xy<T extends Omit<DiagramProfileProjection, "profile"> & { readonly id: string }>(declaration: T) {
+  const { id: profile, completeness, entityTypes, portTypes, relationTypes, constraints, limits, notes } = declaration;
+  return deepFreeze({
+    declaration,
+    contentDigest: contentDiagramDigest({ profile, completeness, entityTypes, portTypes, relationTypes, constraints, limits, notes }),
+    artifactDigest: constantDigest(`declaration:${profile}`, declaration),
+  });
+}
+
+export function archiEntry0xy(
+  profile: GovernedProfile, pin: Pin, corpusRef: OntologyPayload["corpusRef"],
+  historical: { record: OntologyRecord; payload: OntologyPayload; envelope: RegistryEnvelope },
+  lineage: PublicLineage, rules: readonly PublicRuleSheetRef[] = [],
+) {
+  const name = profile.declaration.id as string;
+  if (pinProblem0xy(pin, { id: "archi", version: profile.declaration.version as string, contentDigest: profile.contentDigest }) ||
+      name !== `archi@${pin.version}`) throw new Error("Invalid exact Archi declaration pin");
+  const canonicalRef = `engram:${name}`;
+  const digests = {
+    contentDigest: pin.contentDigest,
+    pinsDigest: pinsDigestOf({ layers: [pin], ruleSheets: rules.map(({ sheetPin }) => sheetPin) }),
+    resultEvidence: { evidenceState: "unresolved" as const },
+  };
+  const record: OntologyRecord = {
+    ...historical.record, visibility: "public", version: pin.version, profileRef: { canonicalRef, contentDigest: pin.contentDigest }, corpusRef, lineage, digests,
+  };
+  const payload: OntologyPayload = {
+    ...historical.payload, visibility: "public", artifactKind: "base", canonicalRef, profilePin: pin, stack: [pin], ruleSheets: rules, corpusRef, lineage, digests,
+    migrations: [...lineage.migrations], conflictPolicy: "engram:g0-conflicts@0.1.0",
+    artifactBinding: { artifactKind: "base", basePin: pin, bijectionEvidence: { evidenceState: "unresolved" } },
+  };
+  const schema = DIAGRAM_SEMANTIC_SCHEMA_0_2_0;
+  if (historical.envelope.kind !== "ontology") throw new Error("Invalid Archi catalogue envelope");
+  const envelope: RegistryEnvelope = {
+    ...historical.envelope, id: `engram-archi-${pin.version}`, name, description: `Governed ${name} architecture vocabulary (draft).`,
+    entryVersion: "0.1.0",
+    compatibility: { ...historical.envelope.compatibility, schemaProfiles: [`${schema.pin.id}/${schema.pin.version}`] },
+    parameters: { schemaVersion: schema.pin.version, schema: { $ref: "engram:diagram-semantic-schema/0.2.0" }, defaults: {} },
+    bindings: [{ key: "profile", contract: `engram:diagram-profile/0.1.0#sha256=${schema.digest}`, required: true }],
+    assets: [{ role: "profile-data", path: `profiles/archi-${pin.version}.json`, mediaType: "application/json", sha256: profile.artifactDigest }],
+    ontology: payload,
+  };
+  return deepFreeze({ record, payload, envelope });
+}
+export const ARCHI_ENTRY_0_2_0 = archiEntry0xy(ARCHI_0_2_0, ARCHI_0_2_0_PIN, ARCHI_CORPUS_0_1_0, {
+  record: RECORD_ARCHI_V1, payload: PAYLOAD_ARCHI_V1, envelope: ENVELOPE_ARCHI_V1,
+}, { parents: [], migrations: [], mappings: [] });

@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkArchi2, type Archi2CheckOptions } from "../src/ontology-guardian/archi2-check.js";
-import { ARCHI2_DOSSIER_DESCRIPTOR } from "../src/ontology-guardian/archi2-rules.js";
+import { ARCHI2_DOSSIER_DESCRIPTOR, ARCHI_DOSSIER_DESCRIPTOR_0_1_0 } from "../src/ontology-guardian/archi2-rules.js";
 import { ARCHI2_VERBS } from "../src/ontology-guardian/archi2-verbs.js";
 const load = (): any => JSON.parse(readFileSync(new URL("../tests/fixtures/archi2/mandat-v2/document.json", import.meta.url), "utf8"));
 const options = (extra: Partial<Archi2CheckOptions> = {}): Archi2CheckOptions =>
@@ -121,4 +121,21 @@ describe("archi@2 partOf walk (C1b)", () => {
     );
     expect(run(lattice)).toBe("");
   });
+});
+
+it("checks qualified referenceModel names against the current exact pins", () => {
+  const current = load();
+  current.schemaVersion = "0.2.0";
+  current.profileRefs = ["archi@0.3.0"];
+  for (const row of [...Object.values(current.entities), ...Object.values(current.relations)] as { profile: string }[]) {
+    if (row.profile === "archi@2") row.profile = "archi@0.3.0";
+  }
+  const currentOptions = options({ rules: ARCHI_DOSSIER_DESCRIPTOR_0_1_0 });
+  const diagnostics = () => checkArchi2(current, currentOptions).filter((d) => d.path.includes("/attributes/referenceModel/"));
+  const ref = current.entities[CMP].attributes.referenceModel = {
+    kind: "collection", items: ["archimate", "generic@0.3.0"].map((value) => ({ kind: "text", value })),
+  };
+  expect(diagnostics()).toEqual([]);
+  ref.items.push({ kind: "text", value: "archimate@2" }, { kind: "text", value: "generic@0.3.1" });
+  expect(diagnostics().map(({ code }) => code)).toEqual(["archi2-ref-unresolved", "archi2-ref-unresolved"]);
 });

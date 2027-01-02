@@ -1,6 +1,6 @@
 // archi@2 view admission + V1 checks (ENGRAM r3 D1, r4 §3.7 V1–V6, PLAN W1a).
 import { describe, expect, it } from "vitest";
-import { ARCHI2_DOSSIER_DESCRIPTOR } from "../src/ontology-guardian/archi2-rules.js";
+import { ARCHI2_DOSSIER_DESCRIPTOR, ARCHI_DOSSIER_DESCRIPTOR_0_1_0 } from "../src/ontology-guardian/archi2-rules.js";
 import { checkArchi2View, drawnEntityIds, type Archi2ViewKind, type Archi2ViewOptions } from "../src/ontology-guardian/archi2-view.js";
 import type { NativeEntityOccurrence, NativeSemanticDocument, NativeViewDocument } from "../src/ontology-guardian/diagram-native-types.js";
 const options = (viewKind: Archi2ViewKind): Archi2ViewOptions => ({ viewKind, rules: ARCHI2_DOSSIER_DESCRIPTOR });
@@ -99,4 +99,15 @@ describe("archi@2 view admission (W1b)", () => {
     expect(checkArchi2View(ok, view([occ("o1", "e-svc"), occ("o2", "e-rt")]), component)).toEqual([]);
     expect(codes(checkArchi2View(doc([ent("e-cmp", "component")], [rel("r1", "typoArrow", ends("e-cmp", "e-cmp"))]), undefined, component))).toEqual([]);
   });
+});
+
+it("admits the explicit draft and exact generic legend with the reissued rule sheet", () => {
+  const current = {
+    ...doc([ent("e-sys", "system", "archi@0.3.0"), ent("e-legend", "legend", "generic@0.3.0")]),
+    schemaVersion: "0.2.0" as const,
+    profileRefs: ["archi@0.3.0", "generic@0.3.0"],
+  };
+  const rendered = view([occ("o1", "e-sys"), occ("o2", "e-legend")]);
+  expect(checkArchi2View(current, rendered, { viewKind: "component", rules: ARCHI_DOSSIER_DESCRIPTOR_0_1_0 })).toEqual([]);
+  expect(codes(checkArchi2View(current, rendered, options("component")))).toEqual(["archi-input-invalid"]);
 });

@@ -4,6 +4,12 @@
 // admission test expects missing-receipt until U-QUAL resolves (DS + Engram).
 // Production namespace/owner lookups remain U-ID; "diagram"/"engram" below
 // are the specified candidate identities, not registry evidence.
+// The catalogue is also loaded by offline proofs with no vendored files beside the bundle.
+import { BPMN_BUNDLE_0_3_0 } from "../bpmn-profile/bundle-inline.js";
+import { isEngram0xyVersion } from "../sheet-ontology/format-version.js";
+import { ARCHI_ENTRY_0_2_0 } from "./archi-profile.js";
+import { ARCHI_ENTRY_0_3_0 } from "./archi2-profile.js";
+import { ENVELOPE_ARCHI_CARDS_0_1_0 } from "./archi-cards-data.js";
 import { constantDigest } from "./canonical.js";
 import { entryDigestOf, pinsDigestOf } from "./digests.js";
 import type { Digest, OntologyRecord, Pin } from "./types.js";
@@ -445,6 +451,39 @@ export const ENVELOPE_CONTRACT_FOLD = envelopeOf(
   "contracts/diagram-presentation-1.json", CONTRACT_CONTENT, PAYLOAD_CONTRACT_FOLD, "3",
 );
 
+/** Reissued revisions share one contract and retain the exact external compatibility references. */
+function presentationEnvelope0xy(version: string, compatibility: OntologyPayload["compatibility"]) {
+  const schema = DIAGRAM_PRESENTATION_CONTRACT_SCHEMA_0_1_0;
+  const artifact = DIAGRAM_PRESENTATION_DESCRIPTOR_0_1_0;
+  return deepFreeze(envelopeOf(
+    "engram-diagram-presentation-" + version, artifact.id, "Governed typed presentation contract (draft).",
+    schema, "contracts/diagram-presentation-0.1.0.json", presentationPin010.contentDigest,
+    { ...PAYLOAD_CONTRACT_0_1_0, compatibility }, version,
+    { ref: "engram:diagram-presentation-schema/0.1.0", contract: "engram:diagram-presentation/0.1.0#sha256=" + schema.digest },
+  ));
+}
+export const PRESENTATION_ENTRIES_0XY = deepFreeze([
+  presentationEnvelope0xy("0.1.0", TRANSITIONAL_COMPATIBILITY),
+  presentationEnvelope0xy("0.2.0", QUALIFIED_COMPATIBILITY_ENTRY_2),
+  presentationEnvelope0xy("0.3.0", QUALIFIED_COMPATIBILITY),
+] as const);
+export const PRESENTATION_QUALIFICATION_ENTRY_0XY = PRESENTATION_ENTRIES_0XY[2];
+export const DIAGRAM_CATALOG_0XY = deepFreeze([
+  GENERIC_ENTRY_0_3_0.envelope, ARCHIMATE_ENTRY_0_3_0.envelope, UML_ENTRY_0_3_0.envelope, BPMN_BUNDLE_0_3_0.envelope,
+  ARCHI_ENTRY_0_2_0.envelope, ARCHI_ENTRY_0_3_0.envelope, ENVELOPE_ARCHI_CARDS_0_1_0,
+  ...PRESENTATION_ENTRIES_0XY,
+]);
+
+export function resolveDiagramCatalogEntry0xy(
+  identity: RegistryEntryIdentity, purpose: "lookup" | "qualification" = "lookup",
+): RegistryEnvelope | undefined {
+  if (!isEngram0xyVersion(identity.entryVersion)) return;
+  const entry = findRegistryEntry(DIAGRAM_CATALOG_0XY, identity);
+  if (purpose === "qualification" && entry !== PRESENTATION_QUALIFICATION_ENTRY_0XY &&
+      PRESENTATION_ENTRIES_0XY.some((revision) => revision === entry)) return;
+  return entry;
+}
+
 /**
  * Catalog-revision relationship for the qualified entry, kept OUTSIDE the
  * closed G0 payload/envelope (no undeclared field is added to those shapes).
@@ -474,6 +513,16 @@ export const CONTRACT_FOLD_REVISION: CatalogRevisionLink = {
     entryDigest: "6f2a1717a967eb5323fc8e01e74509adc18a43ac1fa410948284612b5440a812",
   },
 };
+
+export const CONTRACT_REVISIONS_0XY: readonly CatalogRevisionLink[] = deepFreeze(
+  PRESENTATION_ENTRIES_0XY.slice(1).map(({ id, entryVersion }, index) => {
+    const predecessor = PRESENTATION_ENTRIES_0XY[index]!;
+    return {
+      successor: { id, entryVersion },
+      predecessor: { id: predecessor.id, entryVersion: predecessor.entryVersion, entryDigest: constantDigest("entry:" + predecessor.id, predecessor) },
+    };
+  }),
+);
 
 export type CatalogRevisionCheck =
   | { readonly outcome: "ok" }
@@ -519,7 +568,7 @@ export function envelopeEntryDigest(envelope: RegistryEnvelope): Digest {
 export { compareRegistryEntryVersions, findRegistryEntry } from "./registry-entry-version.js";
 export type { RefusalCode, RegistryEntryIdentity, RegistryEntryRevisionLink, WriteResult } from "./registry-entry-version.js";
 
-const historicalRevisions = [CONTRACT_QUALIFIED_REVISION, CONTRACT_FOLD_REVISION]
+const diagramRevisions = [CONTRACT_QUALIFIED_REVISION, CONTRACT_FOLD_REVISION, ...CONTRACT_REVISIONS_0XY]
   .map(({ successor, predecessor: { id, entryVersion } }) => ({
     kind: "ontology" as const, ...successor,
     predecessor: { kind: "ontology" as const, id, entryVersion },
@@ -537,7 +586,7 @@ export function createDiagramRegistry(initial: readonly (RegistryEnvelope | Stor
     entry: T & { readonly predecessor?: never }, predecessor?: RegistryEntryIdentity,
   ) {
     const links = stored.flatMap(({ entry: successor, predecessor }) => {
-      const parent = findRegistryEntry(historicalRevisions, successor)?.predecessor ?? predecessor;
+      const parent = findRegistryEntry(diagramRevisions, successor)?.predecessor ?? predecessor;
       return parent ? [{ successor, predecessor: parent }] : [];
     });
     const result = writeCanonicalRegistryEntry<T>({ entries: stored.map((row) => row.entry), links }, entry, predecessor);
