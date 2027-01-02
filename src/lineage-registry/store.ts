@@ -38,9 +38,8 @@ import { fromInternalDigest, pinsDigestOf, stableForHash, toInternalDigest } fro
 import { isDigest, type MappingFile, type Pin } from "../ontology-guardian/types.js";
 import { deepFreeze } from "../ontology-profile.js";
 import { bundleProfile, PROFILE_BUNDLE_SCHEMA_V1 } from "../profile-bundle.js";
-import { archiBootstrapRecord0xy, legacyArchiBootstrapColumns } from "./archi-bootstrap.js";
+import { archiBootstrapMismatch, legacyArchiBootstrapColumns } from "./archi-bootstrap.js";
 import {
-  ARCHI_BOOTSTRAP_KEY_0_2_0,
   ARCHI_V1_BOOTSTRAP_KEY,
   LINEAGE_REGISTRATION_RIGHTS,
   LINEAGE_SOLE_AUTHOR_PROVIDER,
@@ -1290,19 +1289,13 @@ function requireKeptMandate(row: Row, root: string): void {
  * then every derived column through the same derivation. Its mandate must be the one a registration of its
  * lineage keeps: granting the right, and unexpired when the row was written.
  */
-function hydrate(row: Row, root: string, offline = false): Hydrated {
+function hydrate(row: Row, root: string): Hydrated {
   const { columns, bytes } = row;
   const text = orNull(() => DECODER.decode(bytes));
-  const coordinate = keyTextOf(columns);
-  const locked = coordinate === BOOTSTRAP ? bootstrapRow()
-    : offline && coordinate === keyTextOf(ARCHI_BOOTSTRAP_KEY_0_2_0) ? archiBootstrapRecord0xy() : undefined;
-  if (locked) {
-    const legacy = coordinate === BOOTSTRAP && !offline;
-    for (const name of COLUMN_NAMES) {
-      if (!same(columns[name], locked[name])) refuse(INTEGRITY, `${root}.${name}`, legacy ? "be the one of archi@1" : "match the locked row");
-    }
-    if (!Buffer.from(bytes).equals(locked.pinnedRawBytes))
-      refuse(INTEGRITY, `${root}.pinnedRawBytes`, legacy ? "be the declaration of archi@1" : "match the locked row");
+  if (keyTextOf(columns) === BOOTSTRAP) {
+    const difference = archiBootstrapMismatch({ ...columns, pinnedRawBytes: bytes }, bootstrapRow());
+    if (difference !== undefined) refuse(INTEGRITY, `${root}.${difference}`,
+      difference === "pinnedRawBytes" ? "be the declaration of archi@1" : "be the one of archi@1");
     return recordOf(row, null);
   }
   if (sha256(bytes) !== columns.rawSha256) refuse(INTEGRITY, `${root}.rawSha256`, "be the SHA-256 of pinnedRawBytes");
@@ -1329,11 +1322,6 @@ function hydrate(row: Row, root: string, offline = false): Hydrated {
   }
   requireKeptMandate(row, root);
   return recordOf(row, accepted.template);
-}
-
-/** Verify a detached row with the same entry and hydration as live reads. */
-export function verifyOfflineRegistryRow(raw: unknown, path: string) {
-  return enter(path, () => hydrate(admitRow(raw, path, {}), path, true), undefined, INTEGRITY);
 }
 
 /** The storage of a registry, its three methods captured once, and the trust it verifies mandates against. */

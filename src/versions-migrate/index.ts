@@ -28,6 +28,8 @@ interface Change {
   readonly inputSha256: string;
   readonly outputSha256: string;
 }
+type Conversion = Pick<Change, "field" | "from" | "to" | "proof"> & { readonly value: unknown };
+
 interface Entry {
   readonly path: string;
   readonly content?: Buffer;
@@ -77,17 +79,17 @@ function refuseProof(value: unknown) {
   }
 }
 
-function convert(value: unknown, mappings?: NativeVersionMappings) {
+async function convert(value: unknown, mappings?: NativeVersionMappings): Promise<Conversion | undefined> {
   if (Array.isArray(value) && value.length > 0 && value.every(tab => isRecord(tab) && typeof tab.name === "string" && Array.isArray(tab.rows))) {
     return { value: migrateSheetTabs(value as SheetTab[], mappings), field: "/tabs/*/rows", from: "Sheet pins in source", to: "0.2.0 Sheet with current pins", proof: "source and target workbook admission" };
   }
-  if (!isRecord(value)) return;
+  if (!isRecord(value)) return undefined;
   if (Array.isArray(value.tabs)) {
-    const result = convert(value.tabs, mappings);
+    const result = await convert(value.tabs, mappings);
     if (result) return { ...result, value: { ...value, tabs: result.value } };
   }
   if (Array.isArray(value.rows) && value.rows.some(row => isRecord(row) && Object.hasOwn(row, "pinnedRawBytes")))
-    return { value: { ...value, rows: migrateRegistryRows(value.rows) }, field: "/rows/*/templateVersion", from: "1.0.0", to: "0.2.0", proof: "locked row and pinned declaration bytes" };
+    return { value: { ...value, rows: await migrateRegistryRows(value.rows) }, field: "/rows/*/templateVersion", from: "1.0.0", to: "0.2.0", proof: "locked row and pinned declaration bytes" };
   if ("documentId" in value && "profileRefs" in value && "entities" in value)
     return { value: migrateNativeDiagram(value, mappings), field: "/schemaVersion", from: value.schemaVersion ?? "missing", to: "0.2.0", proof: "native source and destination schemas and view associations" };
   if (typeof value.mappingId === "string" && value.mappingId.startsWith("openerp-"))
@@ -107,9 +109,10 @@ function convert(value: unknown, mappings?: NativeVersionMappings) {
       || (typeof value.id === "string" && /^(engram:|erd-ie@|openerp[-@])/.test(value.id))
       || (isRecord(value.document) && isRecord(value.view)))
     throw new Error(`Unsupported Engram input (${marker ?? value.format ?? value.id ?? "document and view"})`);
+  return undefined;
 }
 
-function plan(entries: readonly Entry[], root: string, mappings?: NativeVersionMappings) {
+async function plan(entries: readonly Entry[], root: string, mappings?: NativeVersionMappings) {
   const changes: Change[] = [];
   const recognized = new Set<string>();
   const archiViews = new Set<string>(), referenced = new Set<string>();
@@ -118,7 +121,7 @@ function plan(entries: readonly Entry[], root: string, mappings?: NativeVersionM
     const bytes = files.get(name);
     return bytes ? parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) : undefined;
   }
-  const output = entries.map(entry => {
+  async function convertEntry(entry: Entry): Promise<Entry> {
     const name = entry.path || basename(root);
     if (name.endsWith(PENDING)) throw new Error(`Incomplete migration beside ${name}; use its original source`);
     if (!entry.content) return entry;
@@ -145,7 +148,7 @@ function plan(entries: readonly Entry[], root: string, mappings?: NativeVersionM
       const archi = isRecord(parsed) ? migrateArchiJson(parsed, name, read, referenced) : undefined;
       const next = archi && isRecord(parsed) ? {
         value: archi, field: "/format", from: parsed.format, to: archi.format, proof: "Archi source shape and exact pins",
-      } : convert(parsed, mappings);
+      } : await convert(parsed, mappings);
       if (!next) return entry;
       recognized.add(name);
       if (JSON.stringify(parsed) === JSON.stringify(next.value)) return entry;
@@ -157,7 +160,9 @@ function plan(entries: readonly Entry[], root: string, mappings?: NativeVersionM
     } catch (error) {
       throw new Error(`${name}: ${error instanceof Error ? error.message : String(error)}`);
     }
-  });
+  }
+  const output: Entry[] = [];
+  for (const entry of entries) output.push(await convertEntry(entry));
   for (const view of archiViews) {
     if (!referenced.has(view)) throw new Error(`${view}: Archi view requires its verified manifest`);
   }
@@ -167,7 +172,7 @@ function plan(entries: readonly Entry[], root: string, mappings?: NativeVersionM
     if (/\.mmd$/i.test(path)) continue;
     const parsed = read(path, stagedFiles);
     const archi = isRecord(parsed) ? migrateArchiJson(parsed, path, name => read(name, stagedFiles)) : undefined;
-    const verified = archi ?? convert(parsed, mappings)?.value;
+    const verified = archi ?? (await convert(parsed, mappings))?.value;
     if (verified === undefined || JSON.stringify(verified) !== JSON.stringify(parsed))
       throw new Error(`Converted bytes did not reopen without changes at ${path}`);
   }
@@ -224,7 +229,7 @@ export async function migrateVersions(source: string, options: VersionsMigration
   if (rawMappings !== undefined && (!isRecord(rawMappings) || Object.keys(rawMappings).some(key => key !== "archimate" && key !== "uml")))
     throw new Error("Mapping file must contain an archimate or uml mapping");
   const snapshot = await capture(input);
-  const { output, changes } = plan(snapshot, input, rawMappings as NativeVersionMappings | undefined);
+  const { output, changes } = await plan(snapshot, input, rawMappings as NativeVersionMappings | undefined);
   const report = { input, changes };
   if (options.check) return report;
   const requested = resolve(options.out!), parent = await realpath(dirname(requested));

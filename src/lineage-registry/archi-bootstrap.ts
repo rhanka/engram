@@ -78,3 +78,14 @@ export function archiBootstrapRecord0xy(): LineageRegistryStoredRow {
   );
   return Object.freeze({ ...columns, pinnedRawBytes: new TextEncoder().encode(canonicalBytes(declaration)) });
 }
+
+/** Compare the complete detached bytes and every column of a governed lock. */
+export function archiBootstrapMismatch(row: Record<string, unknown>, expected: LineageRegistryStoredRow): string | undefined {
+  const { pinnedRawBytes, ...columns } = expected;
+  for (const [name, value] of Object.entries(columns)) {
+    if (!Object.hasOwn(row, name) || canonicalBytes(row[name]) !== canonicalBytes(value)) return name;
+  }
+  const supplied = row.pinnedRawBytes;
+  if (!(supplied instanceof Uint8Array) || !Buffer.from(supplied).equals(pinnedRawBytes)) return "pinnedRawBytes";
+  return Object.keys(row).find(name => !Object.hasOwn(expected, name));
+}

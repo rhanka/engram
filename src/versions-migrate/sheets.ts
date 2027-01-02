@@ -103,8 +103,10 @@ function convertTab(tab: SheetTab, decoded: ReturnType<typeof decodeTab>, baseli
       if (!value) throw new Error(`${tab.name}: self-contained Sheet row ${row.key} has no unique migrated row`);
       semantic.delete(row.key);
       next = value;
-    } else if ((row.type === "entity" || row.type === "relation" || row.key.startsWith("port:") || row.key.startsWith("typedef:")) && typeof next.profile === "string") {
-      next = { ...rewriteTypes(next) as Record<string, unknown>, profile: targetProfile(next.profile).profileId };
+    } else if (row.type === "entity" || row.type === "relation" || row.key.startsWith("port:") || row.key.startsWith("typedef:")) {
+      const rewritten = rewriteTypes(next) as Record<string, unknown>;
+      if (typeof next.profile === "string") rewritten.profile = targetProfile(next.profile).profileId;
+      if (JSON.stringify(rewritten) !== JSON.stringify(next)) next = rewritten;
     }
     make(row, nextKey, next);
   }

@@ -59,10 +59,16 @@ it("converts a linked baseline workbook and reopens it with the current archi pi
   const converted = migrateSheetTabs([tab("Source"), tab("North", "Source")]);
   expect(converted[0]!.rows[1]![2]).toContain(currentDigest);
   for (const api of [node, browser]) {
-    const withUserColumn = converted.map(tab => ({ ...tab, rows: tab.rows.map((row, index) => [...row, index ? "Keep" : "Équipe Notes"]) }));
+    const withUserColumn = converted.map(tab => {
+      const width = tab.rows[0]!.length;
+      return { ...tab, rows: tab.rows.map((row, index) => [
+        ...Array.from({ length: width }, (_, column) => row[column] ?? ""), index ? "Keep" : "Équipe Notes",
+      ]) };
+    });
     const encoded = api.exportSheetTabs0xy(withUserColumn);
     if (!encoded.ok) throw encoded;
-    expect(encoded.tabs[0]!.rows[0]).toContain("Équipe Notes");
+    expect(encoded.tabs[0]!.rows[0]!.at(-1)).toBe("Équipe Notes");
+    expect(encoded.tabs[0]!.rows[1]!.at(-1)).toBe("Keep");
     expect(api.importSheetTabs0xy(encoded.tabs)).toMatchObject({ ok: true, bundles: [
       { document: { schemaVersion: "0.2.0", profileRefs: ["archi@0.2.0"], revision: 4 } },
       { meta: { semanticSourceTab: "Source" }, views: { north: { viewSchemaVersion: "0.3.0", view: { revision: 6 } } } },
@@ -103,8 +109,11 @@ it("reissues baseline cards, typedefs and the full native metamodel tab", async 
   const { migrateSheetTabs } = await import("../src/versions-migrate/sheets.js");
   const presentationDigest = "74dadb9c31fff7653ca31692d8db3cfea782baea8d9268a3c20982ea8ab0aeae";
   const tabs = structuredClone(fx.tabs);
-  for (const tab of tabs) for (const row of tab.rows) {
-    if (row[1]?.startsWith("view:")) row[2] = row[2]!.replace("b".repeat(64), presentationDigest);
+  for (const tab of tabs) {
+    for (const row of tab.rows) {
+      if (row[1]?.startsWith("view:")) row[2] = row[2]!.replace("b".repeat(64), presentationDigest);
+    }
+    tab.rows.push(["entity", "entity:qualified", "type: generic@2:node\nattributes: {}"]);
   }
   const metamodels = node.buildNativeMetamodelRows();
   if (!metamodels.ok) throw metamodels.diagnostics;

@@ -44,7 +44,7 @@ it("checks locked registry bytes and converts a directory without changing its u
   try {
     await mkdir(source);
     await writeFile(join(source, "registry.json"), JSON.stringify({ rows: [{ ...row, rawSha256: "sha256:" + "0".repeat(64) }] }));
-    await expect(migrateVersions(source, { out: output })).rejects.toThrow(/locked row/);
+    await expect(migrateVersions(source, { out: output })).rejects.toThrow(/rawSha256/);
     await expect(readFile(join(output, "registry.json"))).rejects.toMatchObject({ code: "ENOENT" });
     await writeFile(join(source, "registry.json"), JSON.stringify({ rows: [row] }));
     const payload = Buffer.from([0, 255, 13, 10]);

@@ -183,4 +183,5 @@ export function orphanViewBinding(
       ?? summary.relationOccurrences?.find(id => !Object.hasOwn(view.relationOccurrences ?? {}, id));
     if (missing !== undefined) return missing;
   }
+  return undefined;
 }

@@ -13,7 +13,6 @@ import type {
   ArchiViewSpecLegend,
   ArchiViewSpecLegendToken,
 } from "../ontology-guardian/archi-view.js";
-import { isEngram0xyVersion } from "../sheet-ontology/format-version.js";
 import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
 import type {
   NativeAttributeValue,
@@ -528,6 +527,11 @@ function isSafeVersionString(s: string): boolean {
   return VERSION_RE.test(s) && s.split(".").every((seg) => Number.isSafeInteger(Number(seg)));
 }
 
+// The current codec carries only the working Archi/generic, cards and view-schema coordinates.
+function isCodecPinVersion(version: string, codec: CodecVersion): boolean {
+  return codec === "1" ? isSafeVersionString(version) : version === codec || version === "0.2.0" || version === "0.3.0";
+}
+
 function toEid(entityId: string): string {
   const local = entityId.slice("entity:".length);
   return `e_${local.replace(/-/g, "_")}`;
@@ -923,7 +927,7 @@ function validatePinForPrint(pin: unknown, path: string, subjectRef: string, cod
   const id = checkPrintString(p["id"], `${path}/id`, subjectRef);
   const version = checkPrintString(p["version"], `${path}/version`, subjectRef);
   const digest = checkPrintString(p["contentDigest"], `${path}/contentDigest`, subjectRef);
-  if (!WORD_RE.test(id) || !(codec === "1" ? isSafeVersionString(version) : isEngram0xyVersion(version)) || !HEX64_RE.test(digest)) {
+  if (!WORD_RE.test(id) || !isCodecPinVersion(version, codec) || !HEX64_RE.test(digest)) {
     failPrint(path, subjectRef, `Malformed pin fields at ${path}.`);
   }
   return pin as Pin;
@@ -2092,9 +2096,9 @@ function parseOrRefuse(
           if (!EID_RE.test(rest)) failParse("mermaid-strict-invalid", idx, "Invalid owning-repo EID.", subjectRef);
           owningRepoEid = { eid: rest, lineIdx: idx };
         } else if (kw === "profile") {
-          const profMatch = /^([a-z][a-z0-9-]*)@(0|[1-9][0-9]*)$/.exec(rest);
-          if (codec === "1" ? !profMatch || !isSafeIntDecString(profMatch[2]!)
-            : !WORD_RE.test(rest.split("@")[0]!) || !isEngram0xyVersion(rest.split("@").slice(1).join("@"))) {
+          const [family, version, ...extra] = rest.split("@");
+          if (!family || !WORD_RE.test(family) || !version || extra.length > 0 ||
+              !(codec === "1" ? isSafeIntDecString(version) : isSafeVersionString(version))) {
             failParse("mermaid-strict-invalid", idx, "Invalid profile reference syntax.", subjectRef);
           }
           if (!knownProfile(rest, codec)) {
@@ -2114,7 +2118,7 @@ function parseOrRefuse(
           if (role !== "profile" && role !== "cards" && role !== "view-schema") {
             failParse("mermaid-strict-annotation-unknown", idx, `Unknown pin role '${role}'.`, subjectRef);
           }
-          if (!WORD_RE.test(id) || !(codec === "1" ? isSafeVersionString(version) : isEngram0xyVersion(version)) || !HEX64_RE.test(digest)) {
+          if (!WORD_RE.test(id) || !isCodecPinVersion(version, codec) || !HEX64_RE.test(digest)) {
             failParse("mermaid-strict-invalid", idx, "Invalid pin arguments.", subjectRef);
           }
           const pinObj: Pin = { id, version, contentDigest: digest };
@@ -3470,7 +3474,7 @@ function decodeVersionedCarrier(frame: unknown, options: ArchiCarrierOptions | u
   }
 
   // Token 1: version (INT != 1 -> mermaid-strict-unsupported whatever follows; missing or non-INT -> mermaid-strict-invalid)
-  if (headerTokens.length < 2 || !(codec === "1" ? INT_RE.test(headerTokens[1]!) : isEngram0xyVersion(headerTokens[1]))) {
+  if (headerTokens.length < 2 || !(codec === "1" ? INT_RE.test(headerTokens[1]!) : isSafeVersionString(headerTokens[1]!))) {
     return makeCarrierRefusal("mermaid-strict-invalid", "Missing or invalid carrier version token on line 0.", "/0", subjectRef);
   }
   if (headerTokens[1] !== codec) {
